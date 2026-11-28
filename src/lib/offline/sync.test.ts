@@ -20,3 +20,17 @@ describe("offline sync adapter routing", () => {
     expect(source).toContain("mutationQueue.listReady(user.id)).filter((item) => isServerRelayStore(item.store))");
   });
 });
+
+
+describe("project reconnect sync safety", () => {
+  it("uses the cached authenticated session instead of a network user lookup", () => {
+    const source = readFileSync(path.join(process.cwd(), "src/lib/projects/sync.ts"), "utf8");
+    expect(source).toContain("supabase.auth.getSession()");
+    expect(source).not.toContain("supabase.auth.getUser()");
+  });
+
+  it("rejects queued project mutations owned by another account", () => {
+    const source = readFileSync(path.join(process.cwd(), "src/lib/projects/sync.ts"), "utf8");
+    expect(source).toContain("Queued project mutation owner does not match authenticated user");
+  });
+});
