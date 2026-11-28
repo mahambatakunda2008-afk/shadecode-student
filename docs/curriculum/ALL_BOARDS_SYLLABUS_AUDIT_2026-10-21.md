@@ -165,3 +165,17 @@ Official sources:
 ### Next ingestion gate
 
 For each exact edition, retrieve and hash the official PDF, extract every numbered outcome and assessment requirement, represent AS/A-Level boundaries and option routes explicitly, reconcile diagrams/data/fieldwork/case-study skills, and pass the full syllabus coverage gate. Do not serve the O-Level curated Business or Geography question banks as A-Level content. Economics past-paper PDFs and mark schemes are useful assessment evidence, not a substitute for the normalized syllabus and topic map.
+
+### Cambridge A-Level ingestion wiring (28 November 2026)
+
+The five newly identified Cambridge source editions are now registered as active, weekly monitored sources in the live curriculum_sources registry, with automatic promotion disabled:
+
+- Business 9609, 2026-2028 and 2029
+- Economics 9708, 2026-2028 and 2029
+- Geography 9696, 2027-2029
+
+The repository now includes matching source-watch definitions and initial board-specific extraction profiles. Economics 9708, Business 9609 and Geography 9696 numbered three-part syllabus statements are extracted into draft objective records. Geography's geographical-skills and fieldwork headings are separately typed rather than collapsed into generic topic text.
+
+A focused Economics extraction regression test and Business/Geography profile tests have been added. These tests remain unverified by a completed CI run at the time of this note.
+
+**This is ingestion-pipeline wiring, not syllabus ingestion or production curriculum coverage.** A live registry check confirms all five source rows are active with auto_promote = false, but each currently has zero linked curriculum_documents and zero curriculum_versions. The next gate is to run the source watcher, persist byte hashes and extracted text, reconcile every numbered outcome and assessment requirement, and then complete the 29-dimension verification workflow. No A-Level subject should be presented as verified until that gate passes.
