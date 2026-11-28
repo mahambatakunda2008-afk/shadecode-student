@@ -421,7 +421,7 @@ describe("Cambridge Economics 9708 2026–2028 extraction profile", () => {
         "7.1.1 definition and calculation of total utility and marginal utility",
         "11.6 Globalisation",
         "11.6.1 causes and consequences of globalisation",
-      ].join("\\n"),
+      ].join("\n"),
       {
         boardId: "cambridge",
         qualificationId: "cambridge-as-a-level",
