@@ -95,7 +95,7 @@ export const examMarkSchema = z.object({
   subject: z.string().min(1, 'Subject is required').max(100, 'Subject too long'),
   difficulty: z.string().optional(),
   questions: z.array(z.any()).min(1, 'At least 1 question required'),
-  answers: z.array(z.any()).min(1, 'At least 1 answer required'),
+  answers: z.array(z.any()),
   timeTaken: z.number().int().min(0, 'Time taken must be positive').optional(),
   attemptId: z.string().min(1, 'Attempt ID cannot be empty').max(200, 'Attempt ID too long').optional(),
   userId: z.string().uuid('Invalid user ID').optional(),
