@@ -1,5 +1,6 @@
-import type { ExamAnswer, ExamQuestion } from "@/lib/exam/types";
-import { submitExamLocally } from "./exam-result";
+import type { ExamAnswer, ExamQuestion, ExamResults } from "@/lib/exam/types";
+import { fetchWithTimeout } from "@/lib/async/fetchWithTimeout";
+import { getLocalExamResult, saveExamResult } from "./exam-result";
 import { localFirstStore } from "./store";
 
 export interface PendingExamSubmission {
@@ -12,6 +13,8 @@ export interface PendingExamSubmission {
   answers: ExamAnswer[];
   timeTaken: number;
   submittedAt: string;
+  paperProof?: string | null;
+  paperSubjectId?: string | null;
 }
 
 const idFor = (userId: string, attemptId: string) => `exam_submission:${userId}:${attemptId}`;
@@ -27,8 +30,70 @@ export async function getQueuedExamSubmission(userId: string, attemptId: string)
   return record?.userId === userId && !record.deletedAt ? record.payload : null;
 }
 
+/**
+ * Retry server marking for durable offline submissions. The queue entry is only
+ * removed after the server result is saved locally, so a failed write can safely
+ * retry against the server's idempotent attempt ledger.
+ */
+export async function syncQueuedExamSubmissions(userId: string, accessToken: string): Promise<{ synced: number; pending: number }> {
+  if (!userId || !accessToken) return { synced: 0, pending: 0 };
+  const records = await localFirstStore.list<PendingExamSubmission>("exam_submission", userId);
+  let synced = 0;
+  let pending = 0;
+  for (const record of records) {
+    if (record.userId !== userId || record.deletedAt || record.payload?.userId !== userId) continue;
+    const item = record.payload;
+    if (!item.attemptId || !item.questions?.length || !Array.isArray(item.answers)) continue;
+    try {
+      const response = await fetchWithTimeout("/api/exam/mark", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({
+          subject: item.subject,
+          subjectId: item.paperSubjectId ?? undefined,
+          paperProof: item.paperProof ?? undefined,
+          difficulty: item.level,
+          questions: item.questions,
+          answers: item.answers,
+          timeTaken: item.timeTaken,
+          attemptId: item.attemptId,
+        }),
+      }, 35000);
+      if (!response.ok) throw new Error(`Server marking failed (${response.status})`);
+      const serverResult = await response.json() as Partial<ExamResults> & { evidenceRecorded?: boolean; paperProvenanceVerified?: boolean; evidenceReason?: string };
+      if (!Array.isArray(serverResult.results) || typeof serverResult.totalScore !== "number" || typeof serverResult.maxScore !== "number") {
+        throw new Error("Server returned an incomplete exam result");
+      }
+      const local = await getLocalExamResult(userId, item.attemptId);
+      if (local) {
+        await saveExamResult({
+          ...local,
+          payload: {
+            ...local.payload,
+            ...serverResult,
+            subject: item.subject,
+            topic: item.topic,
+            attemptId: item.attemptId,
+            level: item.level,
+            questions: item.questions,
+            answers: item.answers,
+            source: "server",
+            pendingServerMark: false,
+            submittedAt: item.submittedAt,
+          },
+        });
+      }
+      await localFirstStore.remove({ id: record.id, entity: "exam_submission", userId });
+      synced += 1;
+    } catch {
+      pending += 1;
+    }
+  }
+  return { synced, pending };
+}
+
 export async function finalizeQueuedExamSubmission(input: PendingExamSubmission) {
-  const result = await submitExamLocally(input);
-  await localFirstStore.remove({ id: idFor(input.userId, input.attemptId), entity: "exam_submission", userId: input.userId });
-  return result;
+  const result = await getLocalExamResult(input.userId, input.attemptId);
+  if (result) return result;
+  throw new Error("Queued exam result is not available yet; retry server marking when online.");
 }
