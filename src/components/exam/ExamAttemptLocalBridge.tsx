@@ -152,8 +152,9 @@ export default function ExamAttemptLocalBridge({ children, subject = "", topic =
     };
     const onOnline = () => { void sync(); };
     window.addEventListener("online", onOnline);
+    const retryInterval = window.setInterval(() => { void sync(); }, 30000);
     void sync();
-    return () => { active = false; window.removeEventListener("online", onOnline); };
+    return () => { active = false; window.removeEventListener("online", onOnline); window.clearInterval(retryInterval); };
   }, [authReady, userId]);
 
   if (!hydrated) return null;
