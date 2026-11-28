@@ -64,7 +64,24 @@ class LocalFirstDB {
 
   private async transaction<T>(storeName: string, mode: IDBTransactionMode, run: (store: IDBObjectStore, resolve: (value: T) => void, reject: (reason?: unknown) => void) => void): Promise<T> {
     await this.init();
-    return new Promise<T>((resolve, reject) => { const transaction = this.db!.transaction(storeName, mode); const store = transaction.objectStore(storeName); run(store, resolve, reject); transaction.onerror = () => reject(transaction.error); });
+    return new Promise<T>((resolve, reject) => {
+      const transaction = this.db!.transaction(storeName, mode);
+      const store = transaction.objectStore(storeName);
+      let result: T;
+      let hasResult = false;
+      let settled = false;
+      const setResult = (value: T) => { result = value; hasResult = true; };
+      const fail = (reason?: unknown) => { if (!settled) { settled = true; reject(reason ?? new Error("IndexedDB transaction failed")); } };
+      run(store, setResult, fail);
+      transaction.oncomplete = () => {
+        if (settled) return;
+        settled = true;
+        if (hasResult) resolve(result!);
+        else reject(new Error("IndexedDB transaction completed without a result"));
+      };
+      transaction.onerror = () => fail(transaction.error);
+      transaction.onabort = () => fail(transaction.error ?? new Error("IndexedDB transaction aborted"));
+    });
   }
 
   async getOrCreateDeviceId(createId: () => string): Promise<string> {
