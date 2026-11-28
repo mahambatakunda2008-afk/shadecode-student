@@ -1,0 +1,107 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { syncQueuedExamSubmissions } from "@/lib/local-first/exam-submission-queue";
+
+const mocks = vi.hoisted(() => ({
+  list: vi.fn(),
+  remove: vi.fn(),
+  getLocalExamResult: vi.fn(),
+  saveExamResult: vi.fn(),
+  fetchWithTimeout: vi.fn(),
+}));
+
+vi.mock("@/lib/local-first/store", () => ({
+  localFirstStore: { list: mocks.list, remove: mocks.remove },
+}));
+vi.mock("@/lib/local-first/exam-result", () => ({
+  getLocalExamResult: mocks.getLocalExamResult,
+  saveExamResult: mocks.saveExamResult,
+}));
+vi.mock("@/lib/async/fetchWithTimeout", () => ({
+  fetchWithTimeout: mocks.fetchWithTimeout,
+}));
+
+const queued = {
+  id: "exam_submission:user-1:attempt-1",
+  userId: "user-1",
+  entity: "exam_submission",
+  deletedAt: undefined,
+  payload: {
+    userId: "user-1",
+    attemptId: "attempt-1",
+    subject: "Mathematics",
+    topic: "Algebra",
+    level: "A-Level standard",
+    questions: [{ id: 1, type: "multiple_choice", question: "2+2?", options: ["3", "4"], marks: 1, topic: "Algebra", modelAnswer: "4" }],
+    answers: [{ questionId: 1, answer: "4", timeSpent: 5 }],
+    timeTaken: 5,
+    submittedAt: "2026-11-28T10:00:00.000Z",
+    paperProof: "signed-proof",
+    paperSubjectId: "maths-9709",
+  },
+};
+
+describe("queued offline exam marking", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.list.mockResolvedValue([queued]);
+    mocks.getLocalExamResult.mockResolvedValue({
+      id: "exam_result:user-1:attempt-1",
+      userId: "user-1",
+      payload: {
+        attemptId: "attempt-1",
+        subject: "Mathematics",
+        level: "A-Level standard",
+        questions: queued.payload.questions,
+        answers: queued.payload.answers,
+        source: "local-deterministic",
+        pendingServerMark: true,
+        submittedAt: queued.payload.submittedAt,
+      },
+    });
+    mocks.saveExamResult.mockResolvedValue(undefined);
+    mocks.remove.mockResolvedValue(undefined);
+    mocks.fetchWithTimeout.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        results: [{ questionId: 1, score: 1, maxScore: 1, correct: true, feedback: "Correct", modelAnswer: "4", topic: "Algebra" }],
+        totalScore: 1,
+        maxScore: 1,
+        percentage: 100,
+        grade: "A*",
+        weakAreas: [],
+        strongAreas: ["Algebra"],
+        cortexInsight: "Strong work.",
+        evidenceRecorded: true,
+        paperProvenanceVerified: true,
+      }),
+    });
+  });
+
+  it("retries with the signed paper proof and only removes the queue after saving the server mark", async () => {
+    const result = await syncQueuedExamSubmissions("user-1", "access-token");
+    expect(result).toEqual({ synced: 1, pending: 0 });
+    expect(mocks.fetchWithTimeout).toHaveBeenCalledWith("/api/exam/mark", expect.objectContaining({
+      method: "POST",
+      headers: expect.objectContaining({ Authorization: "Bearer access-token" }),
+      body: expect.stringContaining('"paperProof":"signed-proof"'),
+    }), 35000);
+    expect(mocks.saveExamResult).toHaveBeenCalledWith(expect.objectContaining({
+      payload: expect.objectContaining({ source: "server", pendingServerMark: false, evidenceRecorded: true }),
+    }));
+    expect(mocks.remove).toHaveBeenCalledWith({ id: queued.id, entity: "exam_submission", userId: "user-1" });
+  });
+
+  it("keeps the durable queue when server marking fails", async () => {
+    mocks.fetchWithTimeout.mockRejectedValue(new Error("offline"));
+    const result = await syncQueuedExamSubmissions("user-1", "access-token");
+    expect(result).toEqual({ synced: 0, pending: 1 });
+    expect(mocks.remove).not.toHaveBeenCalled();
+  });
+
+  it("does not process records owned by another account", async () => {
+    mocks.list.mockResolvedValue([{ ...queued, userId: "user-2", payload: { ...queued.payload, userId: "user-2" } }]);
+    const result = await syncQueuedExamSubmissions("user-1", "access-token");
+    expect(result).toEqual({ synced: 0, pending: 0 });
+    expect(mocks.fetchWithTimeout).not.toHaveBeenCalled();
+  });
+});
