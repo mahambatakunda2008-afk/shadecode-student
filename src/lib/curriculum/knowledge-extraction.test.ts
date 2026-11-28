@@ -447,3 +447,61 @@ describe("Cambridge Economics 9708 2026–2028 extraction profile", () => {
     expect(items.some((item) => item.code === "7.1")).toBe(false);
   });
 });
+
+
+describe("Cambridge Business 9609 and Geography 9696 extraction profiles", () => {
+  it("keeps Business numbered syllabus statements version-bound and in draft", async () => {
+    const { getCurriculumExtractionProfile } = await import("./extraction-profiles");
+    const items = extractCurriculumKnowledge(
+      [
+        "1 Business and its environment",
+        "1.1 Enterprise",
+        "1.1.1 the role of the entrepreneur",
+        "1.1.2 the characteristics of successful entrepreneurs",
+        "2 Human resource management",
+        "2.1 Human resource management",
+        "2.1.1 the purpose of human resource management",
+      ].join("\n"),
+      {
+        boardId: "cambridge",
+        qualificationId: "cambridge-as-a-level",
+        level: "as_a_level",
+        syllabusId: "9609",
+        syllabusVersion: "2026-2028",
+        subjectId: "business-studies",
+      },
+      provenance,
+      getCurriculumExtractionProfile("cambridge-9609-2026-2028"),
+    );
+    const objectives = items.filter((item) => item.kind === "objective");
+    expect(objectives.map((item) => item.code)).toEqual(["1.1.1", "1.1.2", "2.1.1"]);
+    expect(objectives.every((item) => item.status === "draft")).toBe(true);
+  });
+
+  it("extracts Geography content statements and preserves skill-layer evidence", async () => {
+    const { getCurriculumExtractionProfile } = await import("./extraction-profiles");
+    const items = extractCurriculumKnowledge(
+      [
+        "Geographical skills",
+        "An understanding of the nature and use of different types of geographical information.",
+        "Topic 1 Hydrology, river processes and hazards",
+        "1.1 The drainage basin system",
+        "1.1.1 The concept of the drainage basin as an open system",
+        "1.1.2 Movement of water through the drainage system",
+      ].join("\n"),
+      {
+        boardId: "cambridge",
+        qualificationId: "cambridge-as-a-level",
+        level: "as_a_level",
+        syllabusId: "9696",
+        syllabusVersion: "2027-2029",
+        subjectId: "geography",
+      },
+      provenance,
+      getCurriculumExtractionProfile("cambridge-9696-2027-2029"),
+    );
+    expect(items.filter((item) => item.kind === "objective").map((item) => item.code)).toEqual(["1.1.1", "1.1.2"]);
+    expect(items.some((item) => item.kind === "skill" && item.content.includes("geographical information"))).toBe(true);
+    expect(items.every((item) => item.status === "draft")).toBe(true);
+  });
+});
