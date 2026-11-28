@@ -20,12 +20,19 @@ function evidenceRow(evidence: Record<string, unknown>, userId: string) {
 export async function syncProjectMutations(): Promise<{ synced: number; failed: number }> {
   if (typeof navigator !== "undefined" && !navigator.onLine) return { synced: 0, failed: 0 };
   const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  // Use the locally persisted session so reconnect sync does not depend on a
+  // separate auth-user lookup completing before queued work can be flushed.
+  const { data: { session } } = await supabase.auth.getSession();
+  const user = session?.user;
   if (!user) return { synced: 0, failed: 0 };
   const mutations = (await mutationQueue.listReady(user.id)).filter((item) => item.store === "projects" || item.store === "project_evidence");
   let synced = 0; let failed = 0;
   for (const mutation of mutations) {
     try {
+      const payloadOwner = (mutation.payload as { user_id?: unknown }).user_id;
+      if (payloadOwner !== undefined && payloadOwner !== user.id) {
+        throw new Error("Queued project mutation owner does not match authenticated user");
+      }
       if (mutation.store === "projects") {
         if (mutation.operation === "delete") {
           const id = (mutation.payload as { id?: string }).id;
