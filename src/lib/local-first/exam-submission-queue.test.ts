@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   remove: vi.fn(),
   getLocalExamResult: vi.fn(),
   saveExamResult: vi.fn(),
+  submitExamLocally: vi.fn(),
   fetchWithTimeout: vi.fn(),
 }));
 
@@ -15,6 +16,7 @@ vi.mock("@/lib/local-first/store", () => ({
 vi.mock("@/lib/local-first/exam-result", () => ({
   getLocalExamResult: mocks.getLocalExamResult,
   saveExamResult: mocks.saveExamResult,
+  submitExamLocally: mocks.submitExamLocally,
 }));
 vi.mock("@/lib/async/fetchWithTimeout", () => ({
   fetchWithTimeout: mocks.fetchWithTimeout,
@@ -59,6 +61,7 @@ describe("queued offline exam marking", () => {
       },
     });
     mocks.saveExamResult.mockResolvedValue(undefined);
+    mocks.submitExamLocally.mockResolvedValue({ id: "exam_result:user-1:attempt-1", userId: "user-1", payload: { source: "local-deterministic" } });
     mocks.remove.mockResolvedValue(undefined);
     mocks.fetchWithTimeout.mockResolvedValue({
       ok: true,
@@ -89,6 +92,15 @@ describe("queued offline exam marking", () => {
       payload: expect.objectContaining({ source: "server", pendingServerMark: false, evidenceRecorded: true }),
     }));
     expect(mocks.remove).toHaveBeenCalledWith({ id: queued.id, entity: "exam_submission", userId: "user-1" });
+  });
+
+  it("rebuilds a missing local result before acknowledging the queue", async () => {
+    mocks.getLocalExamResult.mockResolvedValue(null);
+    const result = await syncQueuedExamSubmissions("user-1", "access-token");
+    expect(result).toEqual({ synced: 1, pending: 0 });
+    expect(mocks.submitExamLocally).toHaveBeenCalled();
+    expect(mocks.saveExamResult).toHaveBeenCalled();
+    expect(mocks.remove).toHaveBeenCalled();
   });
 
   it("keeps the durable queue when server marking fails", async () => {
