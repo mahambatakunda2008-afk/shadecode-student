@@ -1,0 +1,55 @@
+name: Offline navigation checks
+
+# Signs in on a phone-sized Chromium, lets the app save its screens, turns the network off and opens every core screen
+# (hard navigation) plus taps through the bottom nav (soft navigation). Report-only: one annotation per screen shows
+# whether it worked offline, loaded the offline page, errored or came up blank. Run it after a deploy.
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: "App URL to check"
+        required: true
+        default: "https://shadecodestudent.vercel.app"
+
+jobs:
+  offline-navigation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+
+      - name: Run offline navigation checks
+        env:
+          BASE_URL: ${{ inputs.base_url }}
+          E2E_EMAIL: ${{ secrets.E2E_EMAIL }}
+          E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+        run: npx playwright test e2e/offline --reporter=github,list --retries=0
+
+      - name: Publish offline results
+        if: always()
+        run: |
+          node -e "
+          const fs=require('fs');
+          if(!fs.existsSync('offline-metrics/offline.json'))process.exit(0);
+          for(const m of JSON.parse(fs.readFileSync('offline-metrics/offline.json','utf8'))){
+            const {page,...rest}=m;
+            console.log('::notice title=offline '+page+'::'+JSON.stringify(rest).replace(/%/g,'%25').replace(/\r/g,'%0D').replace(/\n/g,'%0A'));
+          }"
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: offline-navigation-${{ github.run_number }}
+          path: |
+            offline-metrics/
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 14
