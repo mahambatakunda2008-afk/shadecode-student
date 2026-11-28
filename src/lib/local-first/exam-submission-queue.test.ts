@@ -103,6 +103,25 @@ describe("queued offline exam marking", () => {
     expect(mocks.remove).toHaveBeenCalled();
   });
 
+  it("keeps a proof-backed submission queued while trusted evidence finalization is pending", async () => {
+    mocks.fetchWithTimeout.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        results: [{ questionId: 1, score: 1, maxScore: 1, correct: true, feedback: "Correct", modelAnswer: "4", topic: "Algebra" }],
+        totalScore: 1,
+        maxScore: 1,
+        percentage: 100,
+        grade: "A*",
+        paperProvenanceVerified: true,
+        evidenceRecorded: false,
+        evidenceReason: "trusted_submission_finalization_pending",
+      }),
+    });
+    const result = await syncQueuedExamSubmissions("user-1", "access-token");
+    expect(result).toEqual({ synced: 0, pending: 1 });
+    expect(mocks.remove).not.toHaveBeenCalled();
+  });
+
   it("keeps the durable queue when server marking fails", async () => {
     mocks.fetchWithTimeout.mockRejectedValue(new Error("offline"));
     const result = await syncQueuedExamSubmissions("user-1", "access-token");
