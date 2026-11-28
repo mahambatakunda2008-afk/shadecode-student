@@ -192,3 +192,10 @@ A read-only production query was run for the learner-priority Cambridge A-Level 
 None of these records currently passes the conservative production readiness gate. The 9709 and 9702 version labels and objective counts are not enough to compensate for missing extracted source text, non-computed source fingerprints and incomplete coverage inventories. The 9618 record has a source/document state mismatch and only two complete coverage dimensions. Do not silently promote, demote or rewrite these rows. Re-ingest the exact official PDFs, reconcile their source hashes and extracted text, and repair the evidence one syllabus version at a time.
 
 This makes 9618 a particularly important blocker: its objective rows are marked verified, but the actual source text is absent and the version remains draft. The readiness gate correctly blocks exam/teaching claims until the source and whole-syllabus evidence agree.
+### Computer Science 9618 source recovery wiring (28 November 2026)
+
+The exact 9618 2027-2029 PDF has now been confirmed as Version 2, 49 pages, and its existing production source row is already the direct official PDF URL. The source row remains active with automatic promotion disabled, but its linked document still has no extracted text and the version remains draft.
+
+A direct, version-bound watcher now targets that exact PDF source ID. A dedicated extraction profile records the numbered topic/subtopic hierarchy and keeps the repeated 'Candidates should be able to' blocks and 'Notes and guidance' blocks separate as draft learning-outcome and guidance layers. The heading parser was expanded to recognize the Unicode dash and parentheses used in official syllabus headings. Regression coverage was added for AS and A-Level section hierarchy, outcome blocks and guidance.
+
+This improves the extraction path but does not repair the live document record yet. The watcher must successfully fetch the PDF, compute a real SHA-256 source-byte fingerprint, persist extracted text, and reconcile the full 9618 assessment and Paper 4 practical requirements before the version can pass readiness.
