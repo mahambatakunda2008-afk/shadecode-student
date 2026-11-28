@@ -15,7 +15,7 @@ import type { StudySpaceMode } from "@/lib/studyspace/types";
 import { buildGuaranteedExam } from "@/lib/exam/guaranteedExam";
 import ExamSourceNotice from "./ExamSourceNotice";
 import TeacherVerifiedBadge from "@/components/learn/TeacherVerifiedBadge";
-import { markExamOffline } from "@/lib/local-first/exam-marker";
+import { submitExamOffline } from "@/lib/local-first/exam-submission";
 import { deleteExamAttempt, getExamAttempt, getLatestActiveExamAttempt, saveExamAttempt, type LocalExamAttempt } from "@/lib/local-first/exam-attempt";
 import { sanitizeQuestions } from "@/lib/challenge/questions";
 import ChallengeFriend from "./ChallengeFriend";
@@ -316,18 +316,35 @@ export default function ExamWorkspace({ initialSubject = "", initialTopic = "", 
       }
 
       if (!markingData) {
-        const timeTaken = totalRef.current - secondsRef.current;
-        const localMarked = markExamOffline(questions, answersRef.current, timeTaken);
+        if (!userId || !workId.current) {
+          throw new Error("Your exam could not be safely submitted. Sign in and try again; your answers are still saved.");
+        }
+        const localAttempt: LocalExamAttempt = {
+          attemptId: workId.current,
+          userId,
+          subject,
+          topic,
+          level,
+          count,
+          questions: questions as LocalExamAttempt["questions"],
+          answers: answersRef.current,
+          current: currentRef.current,
+          seconds: secondsRef.current,
+          totalSeconds: totalRef.current,
+          startedAt,
+          flags,
+          canvas: canvasRef.current,
+          paperProof,
+          paperSubjectId,
+          status: "active",
+          updatedAt: new Date().toISOString(),
+        };
+        // Persist the marked result and pending submission before clearing the recovery snapshot.
+        const localResult = await submitExamOffline(localAttempt, questions);
         markingData = {
-          totalScore: localMarked.totalScore,
-          maxScore: localMarked.maxScore,
-          percentage: localMarked.percentage,
-          grade: localMarked.grade,
-          weakAreas: localMarked.weakAreas,
-          strongAreas: localMarked.strongAreas,
-          cortexInsight: localMarked.cortexInsight,
-          results: localMarked.results,
-          timeTaken: localMarked.timeTaken,
+          ...localResult,
+          subject: subject.trim(),
+          topic: topic.trim(),
         };
       }
 
