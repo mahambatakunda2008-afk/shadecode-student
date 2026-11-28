@@ -69,7 +69,7 @@ export async function syncQueuedExamSubmissions(userId: string, accessToken: str
       await saveExamResult({
           ...baseRecord,
           payload: {
-            ...local.payload,
+            ...baseRecord.payload,
             ...serverResult,
             subject: item.subject,
             topic: item.topic,
