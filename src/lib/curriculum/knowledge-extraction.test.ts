@@ -404,3 +404,46 @@ describe("Cambridge Biology practical extraction detail", () => {
     expect(expectations.every((item) => item.parentId === papers.find((paper) => paper.code === item.metadata?.paper)?.id)).toBe(true);
   });
 });
+
+
+describe("Cambridge Economics 9708 2026–2028 extraction profile", () => {
+  it("extracts three-part numbered syllabus statements without misclassifying topic headings", async () => {
+    const { getCurriculumExtractionProfile } = await import("./extraction-profiles");
+    const items = extractCurriculumKnowledge(
+      [
+        "1 Basic economic ideas and resource allocation (AS Level)",
+        "1.1 Scarcity, choice and opportunity cost",
+        "1.1.1 fundamental economic problem of scarcity",
+        "1.1.2 need to make choices at all levels (individuals, firms, governments)",
+        "1.2 Economic methodology",
+        "1.2.1 economics as a social science",
+        "7.1 Utility",
+        "7.1.1 definition and calculation of total utility and marginal utility",
+        "11.6 Globalisation",
+        "11.6.1 causes and consequences of globalisation",
+      ].join("\\n"),
+      {
+        boardId: "cambridge",
+        qualificationId: "cambridge-as-a-level",
+        level: "as_a_level",
+        syllabusId: "9708",
+        syllabusVersion: "2026-2028",
+        subjectId: "economics",
+      },
+      {
+        ...provenance,
+        authority: "Cambridge International Education",
+        sourceDocument: "https://www.cambridgeinternational.org/Images/697423-2026-2028-syllabus.pdf",
+        sourceUrl: "https://www.cambridgeinternational.org/Images/697423-2026-2028-syllabus.pdf",
+      },
+      getCurriculumExtractionProfile("cambridge-9708-2026-2028"),
+    );
+
+    const objectives = items.filter((item) => item.kind === "objective");
+    expect(objectives.map((item) => item.code)).toEqual(["1.1.1", "1.1.2", "1.2.1", "7.1.1", "11.6.1"]);
+    expect(objectives.every((item) => item.status === "draft")).toBe(true);
+    expect(objectives.find((item) => item.code === "1.1.2")?.content).toContain("individuals, firms, governments");
+    expect(items.some((item) => item.code === "1.1")).toBe(false);
+    expect(items.some((item) => item.code === "7.1")).toBe(false);
+  });
+});
