@@ -142,13 +142,16 @@ export default function ExamAttemptLocalBridge({ children, subject = "", topic =
   useEffect(() => {
     if (!authReady || !userId || typeof window === "undefined") return;
     let active = true;
+    let syncing = false;
     const sync = async () => {
-      if (!navigator.onLine) return;
+      if (!navigator.onLine || syncing) return;
+      syncing = true;
       try {
         const { data } = await createClient().auth.getSession();
         if (!active || data.session?.user?.id !== userId || !data.session.access_token) return;
         await syncQueuedExamSubmissions(userId, data.session.access_token);
       } catch { /* Keep the durable queue for the next reconnect attempt. */ }
+      finally { syncing = false; }
     };
     const onOnline = () => { void sync(); };
     window.addEventListener("online", onOnline);
