@@ -223,6 +223,61 @@ export const CURRICULUM_EXTRACTION_PROFILES: Record<string, CurriculumExtraction
     paperPatterns: COMMON_PAPER_PATTERNS,
   },
 
+
+  "cambridge-9609-2026-2028": {
+    // Business syllabus statements use three-part numbered codes. Keep them
+    // as draft objectives until the full document is reconciled and reviewed.
+    objectiveCodePattern: "^\\d+(?:\\.\\d+){2}$",
+    topicHeadings: COMMON_HEADINGS,
+    sectionKinds: {
+      "content overview": "content_scope",
+      "assessment objectives": "assessment_requirement",
+      assessment: "assessment_requirement",
+      "examination format": "examination_format",
+      "paper structure": "paper_component",
+      "command words": "terminology",
+      "ratios to support analysis of published accounts": "content_scope",
+      guidance: "guidance",
+    },
+    assessmentPatterns: COMMON_ASSESSMENT_PATTERNS,
+    paperPatterns: COMMON_PAPER_PATTERNS,
+  },
+  "cambridge-9609-2029": {
+    objectiveCodePattern: "^\\d+(?:\\.\\d+){2}$",
+    topicHeadings: COMMON_HEADINGS,
+    sectionKinds: {
+      "content overview": "content_scope",
+      "assessment objectives": "assessment_requirement",
+      assessment: "assessment_requirement",
+      "examination format": "examination_format",
+      "paper structure": "paper_component",
+      "command words": "terminology",
+      guidance: "guidance",
+    },
+    assessmentPatterns: COMMON_ASSESSMENT_PATTERNS,
+    paperPatterns: COMMON_PAPER_PATTERNS,
+  },
+  "cambridge-9696-2027-2029": {
+    // Geography uses three-part content codes and choice-based A Level
+    // options. The option model is retained in source evidence for review.
+    objectiveCodePattern: "^\\d+(?:\\.\\d+){2}$",
+    topicHeadings: COMMON_HEADINGS,
+    sectionKinds: {
+      "content overview": "content_scope",
+      "assessment objectives": "assessment_requirement",
+      assessment: "assessment_requirement",
+      "examination format": "examination_format",
+      "paper structure": "paper_component",
+      "geographical skills": "skill",
+      "resource skills": "skill",
+      "geography fieldwork and geographical investigations": "practical_activity",
+      "command words": "terminology",
+      guidance: "guidance",
+    },
+    assessmentPatterns: COMMON_ASSESSMENT_PATTERNS,
+    paperPatterns: COMMON_PAPER_PATTERNS,
+  },
+
   "cambridge-9708-2026-2028": {
     // Cambridge Economics 9708 publishes numbered content statements as
     // three-part codes (e.g. 1.1.1), not a separate "Learning outcomes" block.
