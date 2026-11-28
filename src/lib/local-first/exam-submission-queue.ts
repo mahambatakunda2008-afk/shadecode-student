@@ -1,6 +1,6 @@
 import type { ExamAnswer, ExamQuestion, ExamResults } from "@/lib/exam/types";
 import { fetchWithTimeout } from "@/lib/async/fetchWithTimeout";
-import { getLocalExamResult, saveExamResult } from "./exam-result";
+import { getLocalExamResult, saveExamResult, submitExamLocally } from "./exam-result";
 import { localFirstStore } from "./store";
 
 export interface PendingExamSubmission {
@@ -65,9 +65,9 @@ export async function syncQueuedExamSubmissions(userId: string, accessToken: str
         throw new Error("Server returned an incomplete exam result");
       }
       const local = await getLocalExamResult(userId, item.attemptId);
-      if (local) {
-        await saveExamResult({
-          ...local,
+      const baseRecord = local ?? await submitExamLocally(item);
+      await saveExamResult({
+          ...baseRecord,
           payload: {
             ...local.payload,
             ...serverResult,
@@ -82,7 +82,6 @@ export async function syncQueuedExamSubmissions(userId: string, accessToken: str
             submittedAt: item.submittedAt,
           },
         });
-      }
       await localFirstStore.remove({ id: record.id, entity: "exam_submission", userId });
       synced += 1;
     } catch {
