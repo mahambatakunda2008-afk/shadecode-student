@@ -144,3 +144,24 @@ The production `curriculum_sources` table currently contains 12 rows, and its bo
 The source registry also has a Cambridge Mathematics 9709 PDF row for 2026-2027 marked `active = false`, with no last-check timestamp. Its versioned curriculum data still exists in the database. Reactivate/replace source monitoring only after confirming the correct 2028-2030 URL and migration plan; do not reactivate the old-year source as if it were current.
 
 The 9700/9701/9702 source rows are tagged 2025-2027 and have no recent `last_checked_at` timestamp. The 9701/9702/9700 source records and version/document status inconsistencies should be reconciled together with the 2028-2030 ingestion, not in an isolated metadata-only edit.
+
+## Cambridge AS & A Level source discovery refresh (28 November 2026)
+
+The three previously flagged A-Level subjects now have their exact official source documents identified and recorded in `docs/curriculum/official-source-intake-queue.json`. This resolves source discovery only; it does **not** mean their normalized curriculum packs or learning content are complete.
+
+| Subject | Exam years | Official source edition | Current intake status | Important implementation boundary |
+|---|---:|---|---|---|
+| Business 9609 | 2026-2028 | Version 3, 46 pages | Source confirmed; content not ingested | AS covers topics 1.1-5.5; A Level extends through 10.4. Assessment uses Papers 1-4, including case-study decision-making and strategy. |
+| Business 9609 | 2029 | Version 2, 46 pages | Source confirmed; content not ingested | Separate immutable edition; compare against 2026-2028 rather than assuming equivalence. |
+| Economics 9708 | 2026-2028 | Version 2, 44 pages | Source confirmed; content not ingested | Preserve the December 2025 syllabus update. Six AS and five A-Level topic areas; Papers 1-4 include MCQ, data response and essays. |
+| Economics 9708 | 2029 | Separate 2029 syllabus, 44 pages | Source confirmed; content not ingested | Do not relabel the 2026-2028 pack as 2029. |
+| Geography 9696 | 2027-2029 | Version 1, 874 KB | Source confirmed; content not ingested | Preserve six AS key areas and the A-Level choice model (two Global Environments and two Global Themes). Include the compulsory AS Human Geography and new Paper 4 Global Themes. |
+
+Official sources:
+- Business 9609: https://www.cambridgeinternational.org/programmes-and-qualifications/cambridge-international-as-and-a-level-business-9609/ and https://www.cambridgeinternational.org/Images/697371-2026-2028-syllabus.pdf and https://www.cambridgeinternational.org/Images/764399-2029-syllabus.pdf
+- Economics 9708: https://www.cambridgeinternational.org/programmes-and-qualifications/cambridge-international-as-and-a-level-economics-9708/ and https://www.cambridgeinternational.org/Images/697423-2026-2028-syllabus.pdf and https://www.cambridgeinternational.org/Images/764392-2029-syllabus.pdf
+- Geography 9696: https://www.cambridgeinternational.org/programmes-and-qualifications/cambridge-international-as-and-a-level-geography-9696/ and https://www.cambridgeinternational.org/Images/718332-2027-2029-syllabus.pdf
+
+### Next ingestion gate
+
+For each exact edition, retrieve and hash the official PDF, extract every numbered outcome and assessment requirement, represent AS/A-Level boundaries and option routes explicitly, reconcile diagrams/data/fieldwork/case-study skills, and pass the full syllabus coverage gate. Do not serve the O-Level curated Business or Geography question banks as A-Level content. Economics past-paper PDFs and mark schemes are useful assessment evidence, not a substitute for the normalized syllabus and topic map.
