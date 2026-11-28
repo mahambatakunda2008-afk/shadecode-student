@@ -37,10 +37,15 @@ jobs:
           node -e "
           const fs=require('fs');
           if(!fs.existsSync('offline-metrics/offline.json'))process.exit(0);
-          for(const m of JSON.parse(fs.readFileSync('offline-metrics/offline.json','utf8'))){
+          const rows=JSON.parse(fs.readFileSync('offline-metrics/offline.json','utf8')).map(m=>{
             const {page,...rest}=m;
-            console.log('::notice title=offline '+page+'::'+JSON.stringify(rest).replace(/%/g,'%25').replace(/\r/g,'%0D').replace(/\n/g,'%0A'));
-          }"
+            return page+' => '+JSON.stringify(rest);
+          });
+          const text=rows.join('\\n');
+          const esc=text.replace(/%/g,'%25').replace(/\\r/g,'%0D').replace(/\\n/g,'%0A');
+          console.log('::notice title=offline results (all screens)::'+esc);
+          if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'## Offline results\\n\\n'+rows.map(r=>'- '+r).join('\\n')+'\\n');
+          "
 
       - name: Upload report
         if: always()
