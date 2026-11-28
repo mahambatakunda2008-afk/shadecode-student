@@ -24,4 +24,15 @@ describe("Exam Sim local autosave feedback", () => {
     expect(workspace).toContain('saveError ? "Save failed" : savedAt ? "Saved locally"');
     expect(workspace).toContain("Latest changes not saved · keep this exam open");
   });
+
+  it("persists local marking and its pending submission before clearing the recovery snapshot", () => {
+    const workspace = read("src/components/exam/ExamWorkspace.tsx");
+    const submitStart = workspace.indexOf("const submit = async");
+    const localSubmit = workspace.indexOf("await submitExamOffline(localAttempt, questions)", submitStart);
+    const clearSnapshot = workspace.indexOf("removeLocalExamSnapshot(userId)", submitStart);
+    expect(localSubmit).toBeGreaterThan(submitStart);
+    expect(clearSnapshot).toBeGreaterThan(localSubmit);
+    expect(workspace).toContain("Your exam could not be safely submitted");
+    expect(workspace).toContain('import { submitExamOffline } from "@/lib/local-first/exam-submission"');
+  });
 });
