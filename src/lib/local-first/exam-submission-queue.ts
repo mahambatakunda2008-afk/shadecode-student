@@ -64,6 +64,9 @@ export async function syncQueuedExamSubmissions(userId: string, accessToken: str
       if (!Array.isArray(serverResult.results) || typeof serverResult.totalScore !== "number" || typeof serverResult.maxScore !== "number") {
         throw new Error("Server returned an incomplete exam result");
       }
+      if (item.paperProof && serverResult.paperProvenanceVerified && serverResult.evidenceRecorded !== true) {
+        throw new Error("Verified exam evidence is still being finalized; keep the submission queued for retry.");
+      }
       const local = await getLocalExamResult(userId, item.attemptId);
       const baseRecord = local ?? await submitExamLocally(item);
       await saveExamResult({
