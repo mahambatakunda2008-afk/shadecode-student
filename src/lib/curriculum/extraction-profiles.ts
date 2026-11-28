@@ -222,6 +222,26 @@ export const CURRICULUM_EXTRACTION_PROFILES: Record<string, CurriculumExtraction
     assessmentPatterns: COMMON_ASSESSMENT_PATTERNS,
     paperPatterns: COMMON_PAPER_PATTERNS,
   },
+
+  "cambridge-9708-2026-2028": {
+    // Cambridge Economics 9708 publishes numbered content statements as
+    // three-part codes (e.g. 1.1.1), not a separate "Learning outcomes" block.
+    objectiveCodePattern: "^\\\\d+(?:\\\\.\\\\d+){2}$",
+    topicHeadings: COMMON_HEADINGS,
+    sectionKinds: {
+      "content overview": "content_scope",
+      "assessment objectives": "assessment_requirement",
+      assessment: "assessment_requirement",
+      "examination format": "examination_format",
+      "paper structure": "paper_component",
+      guidance: "guidance",
+      "command words": "terminology",
+      "changes to this syllabus": "note",
+    },
+    assessmentPatterns: COMMON_ASSESSMENT_PATTERNS,
+    paperPatterns: COMMON_PAPER_PATTERNS,
+  },
+
 };
 
 export function getCurriculumExtractionProfile(sourceId: string): CurriculumExtractionProfile {
