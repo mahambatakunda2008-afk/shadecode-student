@@ -179,3 +179,16 @@ The repository now includes matching source-watch definitions and initial board-
 A focused Economics extraction regression test and Business/Geography profile tests have been added. These tests remain unverified by a completed CI run at the time of this note.
 
 **This is ingestion-pipeline wiring, not syllabus ingestion or production curriculum coverage.** A live registry check confirms all five source rows are active with auto_promote = false, but each currently has zero linked curriculum_documents and zero curriculum_versions. The next gate is to run the source watcher, persist byte hashes and extracted text, reconcile every numbered outcome and assessment requirement, and then complete the 29-dimension verification workflow. No A-Level subject should be presented as verified until that gate passes.
+### Learner-priority Cambridge subject readiness recheck (28 November 2026)
+
+A read-only production query was run for the learner-priority Cambridge A-Level subjects Mathematics 9709, Physics 9702 and Computer Science 9618. These are exact version-level records, not board badges:
+
+| Subject/version | Stored version status | Source document state | Extracted text | Objectives | Coverage checks complete |
+|---|---|---|---:|---:|---:|
+| Mathematics 9709, 2026-2027 | verified | draft / manual extraction; placeholder non-computed hash | 0 characters | 159/159 marked verified | 25/29 |
+| Physics 9702, 2025-2027 | verified | draft / manual extraction; placeholder non-computed hash | 0 characters | 325/325 marked verified | 25/29 |
+| Computer Science 9618, 2027-2029 | draft | document marked verified but extraction status not_extracted; 32-character hash | 0 characters | 20/20 marked verified | 2/29 |
+
+None of these records currently passes the conservative production readiness gate. The 9709 and 9702 version labels and objective counts are not enough to compensate for missing extracted source text, non-computed source fingerprints and incomplete coverage inventories. The 9618 record has a source/document state mismatch and only two complete coverage dimensions. Do not silently promote, demote or rewrite these rows. Re-ingest the exact official PDFs, reconcile their source hashes and extracted text, and repair the evidence one syllabus version at a time.
+
+This makes 9618 a particularly important blocker: its objective rows are marked verified, but the actual source text is absent and the version remains draft. The readiness gate correctly blocks exam/teaching claims until the source and whole-syllabus evidence agree.
