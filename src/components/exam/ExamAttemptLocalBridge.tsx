@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { getExamAttempt, saveExamAttempt, type LocalExamAttempt } from "@/lib/local-first/exam-attempt";
 import { localFirstStore } from "@/lib/local-first/store";
 import { buildGuaranteedExam } from "@/lib/exam/guaranteedExam";
+import { syncQueuedExamSubmissions } from "@/lib/local-first/exam-submission-queue";
 
 const LEGACY_KEY = "shadecode-exam-workspace";
 
@@ -137,6 +138,23 @@ export default function ExamAttemptLocalBridge({ children, subject = "", topic =
     void hydrate();
     return () => { cancelled = true; };
   }, [authReady, count, level, subject, topic, userId]);
+
+  useEffect(() => {
+    if (!authReady || !userId || typeof window === "undefined") return;
+    let active = true;
+    const sync = async () => {
+      if (!navigator.onLine) return;
+      try {
+        const { data } = await createClient().auth.getSession();
+        if (!active || data.session?.user?.id !== userId || !data.session.access_token) return;
+        await syncQueuedExamSubmissions(userId, data.session.access_token);
+      } catch { /* Keep the durable queue for the next reconnect attempt. */ }
+    };
+    const onOnline = () => { void sync(); };
+    window.addEventListener("online", onOnline);
+    void sync();
+    return () => { active = false; window.removeEventListener("online", onOnline); };
+  }, [authReady, userId]);
 
   if (!hydrated) return null;
   return <>{children}</>;
