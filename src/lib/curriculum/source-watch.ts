@@ -341,6 +341,25 @@ export const CURRICULUM_SOURCE_WATCHES: CurriculumSourceWatch[] = [
     autoPromote: false,
   },
 
+
+  {
+    id: "cambridge-9618-2027-2029",
+    boardId: "cambridge",
+    qualificationId: "cambridge-as-a-level",
+    subjectId: "computer-science",
+    level: "a_level",
+    syllabusId: "cambridge-9618",
+    syllabusVersion: "2027-2029",
+    authority: "Cambridge International Education",
+    kind: "pdf",
+    url: "https://www.cambridgeinternational.org/Images/721397-2027-2029-syllabus.pdf",
+    allowedDomains: ["www.cambridgeinternational.org", "cambridgeinternational.org"],
+    frequency: "weekly",
+    discoverLinkedDocuments: false,
+    extractText: true,
+    autoPromote: false,
+  },
+
 ];
 
 export function getCurriculumSourceWatch(id: string): CurriculumSourceWatch | undefined {
