@@ -14,11 +14,13 @@ export async function submitExamOffline(attempt: LocalExamAttempt, questions: Ex
     attemptId: attempt.attemptId,
     subject: attempt.subject,
     topic: attempt.topic,
-    level: String(attempt.level),
+    level: ["O-Level standard", "A-Level standard", "university entrance standard"][Math.max(0, Math.min(2, Math.floor(attempt.level)))],
     questions,
     answers: attempt.answers,
     timeTaken: Math.max(0, attempt.totalSeconds - attempt.seconds),
     submittedAt: now,
+    paperProof: attempt.paperProof ?? null,
+    paperSubjectId: attempt.paperSubjectId ?? null,
   };
 
   await queueExamSubmission(pending);
