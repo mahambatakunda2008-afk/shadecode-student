@@ -505,3 +505,59 @@ describe("Cambridge Business 9609 and Geography 9696 extraction profiles", () =>
     expect(items.every((item) => item.status === "draft")).toBe(true);
   });
 });
+
+
+describe("Cambridge Computer Science 9618 2027–2029 extraction profile", () => {
+  it("preserves numbered topic hierarchy, outcome blocks and guidance as separate draft layers", async () => {
+    const { getCurriculumExtractionProfile } = await import("./extraction-profiles");
+    const items = extractCurriculumKnowledge(
+      [
+        "3 Subject content",
+        "AS content",
+        "1 Information representation",
+        "1.1 Data Representation",
+        "Candidates should be able to:",
+        "Show understanding of binary magnitudes and the difference between binary prefixes and decimal prefixes",
+        "Notes and guidance",
+        "Understand the difference between and use kibi and kilo",
+        "1.2 Multimedia – Graphics, Sound",
+        "Candidates should be able to:",
+        "Show understanding of how data for a bitmapped image are encoded",
+        "Notes and guidance",
+        "Use the terms pixel, file header and image resolution",
+        "A Level content",
+        "13 Data Representation",
+        "13.1 User-defined data types",
+        "Candidates should be able to:",
+        "Show understanding of user-defined data types",
+      ].join("\n"),
+      {
+        boardId: "cambridge",
+        qualificationId: "cambridge-as-a-level",
+        level: "a_level",
+        syllabusId: "cambridge-9618",
+        syllabusVersion: "2027-2029",
+        subjectId: "computer-science",
+      },
+      {
+        ...provenance,
+        authority: "Cambridge International Education",
+        sourceDocument: "https://www.cambridgeinternational.org/Images/721397-2027-2029-syllabus.pdf",
+        sourceUrl: "https://www.cambridgeinternational.org/Images/721397-2027-2029-syllabus.pdf",
+      },
+      getCurriculumExtractionProfile("cambridge-9618-2027-2029"),
+    );
+
+    const topics = items.filter((item) => item.kind === "topic");
+    const outcomes = items.filter((item) => item.kind === "learning_outcome");
+    const guidance = items.filter((item) => item.kind === "guidance");
+    expect(topics.some((item) => item.title.startsWith("1 Information representation"))).toBe(true);
+    expect(topics.some((item) => item.title.startsWith("1.1 Data Representation"))).toBe(true);
+    expect(topics.some((item) => item.title.startsWith("1.2 Multimedia"))).toBe(true);
+    expect(topics.some((item) => item.title.startsWith("13.1 User-defined data types"))).toBe(true);
+    expect(outcomes).toHaveLength(3);
+    expect(outcomes[0].content).toContain("binary magnitudes");
+    expect(guidance.some((item) => item.content.includes("kibi and kilo"))).toBe(true);
+    expect(items.every((item) => item.status === "draft")).toBe(true);
+  });
+});
