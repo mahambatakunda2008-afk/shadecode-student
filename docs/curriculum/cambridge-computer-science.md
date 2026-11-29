@@ -39,7 +39,11 @@ Cambridge's official 0478 page says the 2026–2028 syllabus updates the learnin
 
 ## 9618
 
-9618 is not treated as an extension of IGCSE. Its AS and A Level sections, assessment components and practical programming requirements are represented under its own syllabus identity and version. The official 2027–2029 syllabus specifies Paper 1 for sections 1–8, Paper 2 for sections 9–12, Paper 3 for sections 13–20 and Paper 4 as the practical component covering sections 19–20 with stated exclusions. urlOfficial Cambridge 9618 syllabushttps://www.cambridgeinternational.org/Images/721397-2027-2029-syllabus.pdf
+9618 is not treated as an extension of IGCSE. Its AS and A Level sections, assessment components and practical programming requirements are represented under its own syllabus identity and version. The official 2027–2029 syllabus specifies Paper 1 for sections 1–8, Paper 2 for sections 9–12, Paper 3 for sections 13–20 and Paper 4 as the practical component covering sections 19–20 with stated exclusions.
+
+The candidate requirements layer now contains 111 concise, section-linked learning requirements covering all 44 numbered subsections from 1.1 through 20.2. This includes AS theory and pseudocode, A Level advanced theory, algorithms, data structures, programming paradigms and practical file handling. All entries remain draft and the syllabus scope remains fail-closed until an independent line-by-line reconciliation and assessment review are complete.
+
+The assessment-objective model stores the distinct official weightings instead of flattening AS and A Level into one value: AS AO1/AO2/AO3 = 30/40/30; A Level AO1/AO2/AO3 = 30/30/40. urlOfficial Cambridge 9618 syllabushttps://www.cambridgeinternational.org/Images/721397-2027-2029-syllabus.pdf
 
 ## Progression
 
