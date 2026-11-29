@@ -194,8 +194,27 @@ None of these records currently passes the conservative production readiness gat
 This makes 9618 a particularly important blocker: its objective rows are marked verified, but the actual source text is absent and the version remains draft. The readiness gate correctly blocks exam/teaching claims until the source and whole-syllabus evidence agree.
 ### Computer Science 9618 source recovery wiring (28 November 2026)
 
-The exact 9618 2027-2029 PDF has now been confirmed as Version 2, 49 pages, and its existing production source row is already the direct official PDF URL. The source row remains active with automatic promotion disabled, but its linked document still has no extracted text and the version remains draft.
+The exact 9618 2027-2029 PDF is Version 1 (September 2024), 49 pages, and its existing production source row is already the direct official PDF URL. The earlier Version 2 label in this audit was incorrect and is corrected here. The source row remains active with automatic promotion disabled, but its linked document still has no extracted text and the version remains draft.
 
 A direct, version-bound watcher now targets that exact PDF source ID. A dedicated extraction profile records the numbered topic/subtopic hierarchy and keeps the repeated 'Candidates should be able to' blocks and 'Notes and guidance' blocks separate as draft learning-outcome and guidance layers. The heading parser was expanded to recognize the Unicode dash and parentheses used in official syllabus headings. Regression coverage was added for AS and A-Level section hierarchy, outcome blocks and guidance.
 
 This improves the extraction path but does not repair the live document record yet. The watcher must successfully fetch the PDF, compute a real SHA-256 source-byte fingerprint, persist extracted text, and reconcile the full 9618 assessment and Paper 4 practical requirements before the version can pass readiness.
+### CoMP-first delivery scope (29 November 2026)
+
+Following the end of the current candidate exam cycle, delivery priority is narrowed to the founder's own Cambridge CoMP subjects only:
+
+- Computer Science 9618
+- Mathematics 9709
+- Physics 9702
+
+Broader candidate-facing syllabus expansion, including Business 9609, Economics 9708, Geography 9696 and other boards/levels, is deferred until the CoMP experience is dependable. Do not spend implementation effort on expanding the subject catalogue while these three subjects still have unresolved source-evidence or learning-quality blockers.
+
+Official edition checks for the currently stored records:
+
+- Computer Science 9618: 2027-2029, Version 1 (September 2024), official PDF https://www.cambridgeinternational.org/Images/721397-2027-2029-syllabus.pdf
+- Mathematics 9709: 2026-2027, Version 3 (February 2025), official PDF https://www.cambridgeinternational.org/Images/697427-2026-2027-syllabus.pdf
+- Physics 9702: 2025-2027, official source PDF https://www.cambridgeinternational.org/Images/664565-2025-2027-syllabus.pdf
+
+Mathematics route selection must remain explicit: the 2026-2027 syllabus distinguishes the AS-only Pure Mathematics 1 + Pure Mathematics 2 route from routes that can contribute to A Level, and A-Level combinations have their own component constraints. Do not assume the student's applied-paper route from the syllabus code alone. Physics must include both theory and practical skills. Computer Science must include both written papers and the programming practical, with pseudocode and program evidence treated as distinct skills.
+
+CoMP completion means source files and byte hashes reconciled; every syllabus statement and assessment requirement mapped; topic teaching checked for correctness; original practice and mark-scheme-aligned feedback tested; practical/programming/diagram/data skills represented; timed attempts, answer persistence, offline recovery and student mastery records verified end-to-end. Broader catalogue expansion resumes only after these three subjects meet the same evidence-based release gate.
