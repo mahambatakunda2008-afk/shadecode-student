@@ -199,6 +199,31 @@ export const mathsGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "maths.trig-equation-sine",
+    subject: "Mathematics",
+    topic: "Trigonometry",
+    keywords: ["trigonometry", "trigonometric", "sine", "sin", "equation", "solve", "angles", "pure 1"],
+    build(rng) {
+      const cases = [
+        { theta: 30, value: "0.5" },
+        { theta: 45, value: "0.7071" },
+        { theta: 60, value: "0.8660" },
+      ] as const;
+      const selected = rng.pick(cases);
+      const answer = 180 - selected.theta;
+      return {
+        question: `Solve \\(\\sin x = ${selected.value}\\) for \\(0^\\circ \\leq x \\leq 180^\\circ\\). Give the larger solution in degrees.`,
+        numeric: exactInteger(answer),
+        working: [
+          `The acute solution is ${selected.theta}° (use the inverse sine or the exact special-angle value).`,
+          `Sine is also positive in the second quadrant, so the other solution is 180° − ${selected.theta}° = ${answer}°.`,
+        ],
+        marks: 2,
+        params: { theta: selected.theta, answer },
+      };
+    },
+  },
+  {
     id: "maths.mean",
     subject: "Mathematics",
     topic: "Statistics",
