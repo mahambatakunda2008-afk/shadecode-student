@@ -89,7 +89,17 @@ export default function PaperViewerPage() {
     const { data: { subscription } } = createClient().auth.onAuthStateChange((_event, session) => {
       if (initialAuthEvent) { initialAuthEvent = false; return; }
       const nextUserId = session?.user?.id ?? null;
-      if (nextUserId !== userIdRef.current) void load();
+      if (nextUserId !== userIdRef.current) {
+        if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+        objectUrlRef.current = null;
+        userIdRef.current = nextUserId;
+        setUserId(nextUserId);
+        setPaper(null);
+        setSignedUrl(null);
+        setDownloadedOffline(false);
+        setLoading(true);
+        void load();
+      }
     });
     return () => {
       loadSequenceRef.current += 1;
