@@ -109,7 +109,7 @@ function aLevelRequirement(
   kind: CambridgeLearningRequirement["kind"],
   requirement: string,
 ): CambridgeLearningRequirement {
-  return { id: \`9618-\${id}\`, syllabusId: "cambridge-9618", version: "2027-2029", section, kind, requirement, status: "draft" };
+  return { id: `9618-${id}`, syllabusId: "cambridge-9618", version: "2027-2029", section, kind, requirement, status: "draft" };
 }
 
 export const CAMBRIDGE_9618_CS_REQUIREMENTS: CambridgeLearningRequirement[] = [
