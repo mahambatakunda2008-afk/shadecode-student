@@ -22,6 +22,9 @@ export function buildOfflineRecoveryRecord(
   const record: OfflineLesson = {
     ...lesson,
     ownerUserId,
+    generationJobId: lesson.id,
+    generationPrompt: lesson.topic,
+    generationGoal: lesson.description || "Understand and apply the topic.",
     downloadedAt: now,
     size: 0,
     syncStatus: "pending",
@@ -31,20 +34,3 @@ export function buildOfflineRecoveryRecord(
   return record;
 }
 
-export function buildGeneratedLessonSyncPayload(
-  lesson: RecoverableGeneratedLesson,
-  userId: string,
-): Record<string, unknown> {
-  if (!userId) throw new Error("Syncing a generated lesson requires an authenticated owner.");
-  return {
-    id: lesson.id,
-    user_id: userId,
-    subject_id: lesson.subjectId,
-    topic: lesson.topic,
-    title: lesson.title,
-    description: lesson.description,
-    difficulty: lesson.difficulty,
-    blocks: lesson.blocks,
-    progress: lesson.progress,
-  };
-}
