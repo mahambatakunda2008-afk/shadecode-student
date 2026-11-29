@@ -110,7 +110,7 @@ export default function ExamSimulationClient() {
             const { data: { user } } = await supabase.auth.getUser();
             if (!user) return "";
             const { data: profile } = await supabase.from("profiles").select("subjects").eq("id", user.id).maybeSingle();
-            return defaultExamSubject(profile?.subjects);
+            return resolveCachedExamSubject("", profile?.subjects);
           })();
           const fallback = new Promise<string>((resolve) => setTimeout(() => resolve(""), 4000));
           const first = await Promise.race([lookup, fallback]);
