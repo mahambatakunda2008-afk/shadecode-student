@@ -22,6 +22,14 @@ const factorial = (value: number): number => (value <= 1 ? 1 : value * factorial
 const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
 
 
+  "maths.coordinate-distance": (p) => [
+    [n(p.dx) + n(p.dy), "added-coordinate-changes", "Distance is not the sum of the horizontal and vertical changes. Use Pythagoras: √(Δx² + Δy²)."],
+    [n(p.squared), "stopped-at-distance-squared", "You have found the square of the distance. Take the square root for the distance itself."],
+  ],
+  "maths.coordinate-line-intercept": (p) => [
+    [n(p.y) - n(p.x), "ignored-gradient", "Use y = mx + c and substitute the gradient as well as the point."],
+    [n(p.y) + n(p.m) * n(p.x), "wrong-sign-rearrangement", "Rearrange y = mx + c to c = y − mx. Keep the subtraction."],
+  ],
   "maths.quadratic-completing-square-minimum": (p) => [
     [n(p.h), "gave-turning-point-x", "That is the x-coordinate of the turning point. The question asks for the minimum y-value."],
     [n(p.c), "gave-constant-term", "The constant term is not generally the minimum. Complete the square to find the vertex."],
