@@ -25,7 +25,10 @@ export interface CambridgeAssessmentObjective {
   id: string;
   syllabusId: "cambridge-0478" | "cambridge-9618";
   statement: string;
-  weightingPercent: number;
+  /** Single-route weighting (used by 0478); 9618 has distinct AS and A Level weightings. */
+  weightingPercent?: number;
+  asLevelWeightingPercent?: number;
+  aLevelWeightingPercent?: number;
   status: "draft" | "verified";
 }
 
@@ -36,12 +39,12 @@ export interface CambridgeExamRequirement {
   status: "draft" | "verified";
 }
 
-const retrievedAt = "2026-09-10";
+const retrievedAt = "2026-11-29";
 
 export const CAMBRIDGE_CS_PROVENANCE: CurriculumProvenance = {
   authority: "Cambridge International",
-  sourceDocument: "Cambridge Computer Science syllabuses 0478/0984/2210 (2026-2028) and 9618 (2027-2029)",
-  sourceUrl: "https://www.cambridgeinternational.org/find-syllabus-materials/",
+  sourceDocument: "Cambridge Computer Science syllabuses 0478/0984/2210 (2026-2028) and 9618 (2027-2029, version 1 September 2024; version 2 update December 2025)",
+  sourceUrl: "https://www.cambridgeinternational.org/Images/721397-2027-2029-syllabus.pdf",
   retrievedAt,
   mappingStatus: "pending",
 };
@@ -97,6 +100,132 @@ export const CAMBRIDGE_2210_CS_REQUIREMENTS = CAMBRIDGE_IGCSE_CS_REQUIREMENTS.ma
   syllabusId: "cambridge-2210" as const,
 }));
 
+/** Detailed 9618 candidate requirements, paraphrased from the official 2027-2029 syllabus.
+ * They deliberately remain draft until reviewed against the complete syllabus and assessment guidance.
+ */
+function aLevelRequirement(
+  id: string,
+  section: string,
+  kind: CambridgeLearningRequirement["kind"],
+  requirement: string,
+): CambridgeLearningRequirement {
+  return { id: \`9618-\${id}\`, syllabusId: "cambridge-9618", version: "2027-2029", section, kind, requirement, status: "draft" };
+}
+
+export const CAMBRIDGE_9618_CS_REQUIREMENTS: CambridgeLearningRequirement[] = [
+  aLevelRequirement("1.1-r1", "1.1", "skill", "Convert and work with binary, denary and hexadecimal values, BCD, one’s complement and two’s complement; distinguish binary and decimal storage prefixes."),
+  aLevelRequirement("1.1-r2", "1.1", "skill", "Perform binary addition and subtraction with positive and negative values, identify overflow, and explain practical uses of BCD and hexadecimal."),
+  aLevelRequirement("1.1-r3", "1.1", "understanding", "Explain how ASCII, extended ASCII and Unicode represent character data in binary."),
+  aLevelRequirement("1.2-r1", "1.2", "skill", "Explain bitmap encoding and calculate bitmap file sizes using resolution, pixels, file headers and colour depth; relate changes to image quality and storage."),
+  aLevelRequirement("1.2-r2", "1.2", "understanding", "Explain vector graphics using drawing objects, properties and drawing lists, and justify bitmap or vector representation for a task."),
+  aLevelRequirement("1.2-r3", "1.2", "skill", "Explain sound sampling and calculate or compare the effects of sampling rate and sampling resolution on file size and accuracy."),
+  aLevelRequirement("1.3-r1", "1.3", "understanding", "Explain why compression is used, distinguish lossy from lossless compression, and justify a suitable method for a context."),
+  aLevelRequirement("1.3-r2", "1.3", "application", "Describe compression of text, bitmap, vector and sound data, including run-length encoding."),
+  aLevelRequirement("2.1-r1", "2.1", "understanding", "Explain networking devices, LANs and WANs, and compare client-server with peer-to-peer models and thin with thick clients."),
+  aLevelRequirement("2.1-r2", "2.1", "application", "Explain bus, star, mesh and hybrid topologies, trace packet transmission through a topology, and justify a topology for a scenario."),
+  aLevelRequirement("2.1-r3", "2.1", "understanding", "Explain public and private cloud computing, wired and wireless media, Ethernet and CSMA/CD, bit streaming and the distinction between the internet and WWW."),
+  aLevelRequirement("2.1-r4", "2.1", "knowledge", "Describe LAN and internet hardware including switches, servers, NICs, WNICs, WAPs, cables, bridges, repeaters, routers, modems and access networks."),
+  aLevelRequirement("2.1-r5", "2.1", "application", "Explain IPv4 and IPv6 addressing, subnetting, public and private addresses, static and dynamic allocation, URLs and the role of DNS."),
+  aLevelRequirement("3.1-r1", "3.1", "understanding", "Explain the roles of input, output, primary memory, secondary storage and embedded systems, including benefits and limitations."),
+  aLevelRequirement("3.1-r2", "3.1", "knowledge", "Describe the operation of laser and 3D printers, microphones, speakers, magnetic and solid-state storage, optical drives, touchscreens and VR headsets."),
+  aLevelRequirement("3.1-r3", "3.1", "understanding", "Explain buffers and compare RAM with ROM, SRAM with DRAM, and PROM with EPROM and EEPROM, including appropriate uses."),
+  aLevelRequirement("3.1-r4", "3.1", "application", "Explain monitoring and control systems using sensors, actuators and feedback, and distinguish monitoring from control."),
+  aLevelRequirement("3.2-r1", "3.2", "knowledge", "Recognise and explain NOT, AND, OR, NAND, NOR and XOR gate symbols and functions."),
+  aLevelRequirement("3.2-r2", "3.2", "skill", "Construct truth tables, logic circuits and Boolean expressions from problem statements and convert between these representations."),
+  aLevelRequirement("4.1-r1", "4.1", "understanding", "Explain the Von Neumann model, stored-program concept, general-purpose registers and the roles of PC, MDR, MAR, ACC, IX, CIR and status register."),
+  aLevelRequirement("4.1-r2", "4.1", "understanding", "Explain the ALU, control unit, system clock, immediate access store and address, data and control buses."),
+  aLevelRequirement("4.1-r3", "4.1", "application", "Explain how processor type and core count, bus width, clock speed and cache affect performance, and identify USB, HDMI and VGA ports."),
+  aLevelRequirement("4.1-r4", "4.1", "skill", "Describe and trace the fetch-execute cycle using register-transfer notation, and explain interrupt causes, detection, service routines and handling."),
+  aLevelRequirement("4.2-r1", "4.2", "understanding", "Explain the relationship between assembly language and machine code and describe the two-pass assembly process."),
+  aLevelRequirement("4.2-r2", "4.2", "skill", "Trace simple assembly programs and interpret data movement, input/output, arithmetic, conditional, unconditional and comparison instructions."),
+  aLevelRequirement("4.2-r3", "4.2", "skill", "Use immediate, direct, indirect, indexed and relative addressing modes when interpreting assembly instructions."),
+  aLevelRequirement("4.3-r1", "4.3", "skill", "Perform logical, arithmetic and cyclic binary shifts to the left and right and explain their effects."),
+  aLevelRequirement("4.3-r2", "4.3", "application", "Use bitwise AND, OR and XOR and bit masks to test or set bits in a device-control context."),
+  aLevelRequirement("5.1-r1", "5.1", "understanding", "Explain why an operating system is required and how it manages memory, files, security, hardware input/output and processes."),
+  aLevelRequirement("5.1-r2", "5.1", "knowledge", "Explain the purposes of utility software and program libraries, including dynamic link libraries and their benefits to developers."),
+  aLevelRequirement("5.2-r1", "5.2", "understanding", "Explain the roles of assemblers, compilers and interpreters, compare their benefits and limitations, and recognise hybrid translation such as Java."),
+  aLevelRequirement("5.2-r2", "5.2", "knowledge", "Describe IDE support for coding, context-sensitive prompts, syntax checking, code presentation and debugging."),
+  aLevelRequirement("6.1-r1", "6.1", "understanding", "Distinguish data security, privacy and integrity and explain why both data and computer systems need protection."),
+  aLevelRequirement("6.1-r2", "6.1", "application", "Explain security threats including malware, hackers, phishing and pharming, and evaluate protections such as authentication, biometrics, firewalls, anti-malware and encryption."),
+  aLevelRequirement("6.2-r1", "6.2", "skill", "Select and use validation checks including range, format, length, presence, existence, limit and check-digit checks."),
+  aLevelRequirement("6.2-r2", "6.2", "skill", "Explain and use verification methods including visual checking, double entry, byte and block parity, and checksums."),
+  aLevelRequirement("7.1-r1", "7.1", "understanding", "Explain professional computing ethics, the role of bodies such as BCS and IEEE, and the consequences of ethical and unethical decisions."),
+  aLevelRequirement("7.1-r2", "7.1", "understanding", "Explain why copyright legislation exists and compare software licensing models including open-source, shareware and commercial licensing."),
+  aLevelRequirement("7.1-r3", "7.1", "evaluation", "Discuss applications and social, economic and environmental impacts of artificial intelligence."),
+  aLevelRequirement("8.1-r1", "8.1", "understanding", "Explain limitations of file-based storage and retrieval and how relational databases address them."),
+  aLevelRequirement("8.1-r2", "8.1", "skill", "Use relational terminology and entity-relationship diagrams, including keys, relationships, referential integrity and indexing."),
+  aLevelRequirement("8.1-r3", "8.1", "skill", "Normalise database designs to 1NF, 2NF and 3NF, identify violations and produce a suitable normalised design."),
+  aLevelRequirement("8.2-r1", "8.2", "understanding", "Explain DBMS functions including data dictionaries, data modelling, logical schemas, integrity, security, backup, access rights, developer interfaces and query processors."),
+  aLevelRequirement("8.3-r1", "8.3", "understanding", "Distinguish DDL from DML and explain SQL as the standard language used to define and manipulate relational databases."),
+  aLevelRequirement("8.3-r2", "8.3", "skill", "Write and interpret SQL DDL for databases, tables, data types, alterations, primary keys and foreign keys."),
+  aLevelRequirement("8.3-r3", "8.3", "skill", "Write SQL DML for up to two related tables using SELECT, WHERE, ORDER BY, GROUP BY, INNER JOIN, aggregate functions, INSERT, DELETE and UPDATE."),
+  aLevelRequirement("9.1-r1", "9.1", "understanding", "Explain abstraction, why it is useful and how to construct an abstract model that retains essential system details."),
+  aLevelRequirement("9.1-r2", "9.1", "skill", "Decompose a problem into smaller sub-problems and identify suitable modules, procedures and functions."),
+  aLevelRequirement("9.2-r1", "9.2", "understanding", "Explain algorithms as defined problem-solving steps and select suitable identifiers for data, recording them in an identifier table."),
+  aLevelRequirement("9.2-r2", "9.2", "skill", "Write pseudocode using input, processing, output, sequence, selection and iteration."),
+  aLevelRequirement("9.2-r3", "9.2", "skill", "Translate between structured English, flowcharts and pseudocode, and use stepwise refinement and logical statements to develop solutions."),
+  aLevelRequirement("10.1-r1", "10.1", "application", "Select suitable INTEGER, REAL, CHAR, STRING, BOOLEAN and DATE data types for a problem."),
+  aLevelRequirement("10.1-r2", "10.1", "skill", "Define, read and write record structures that group fields of different data types under one identifier."),
+  aLevelRequirement("10.2-r1", "10.2", "understanding", "Use array terminology including index and upper and lower bounds, and choose suitable one-dimensional or two-dimensional arrays."),
+  aLevelRequirement("10.2-r2", "10.2", "skill", "Write pseudocode to declare, traverse and process one-dimensional and two-dimensional arrays using bubble sort and linear search."),
+  aLevelRequirement("10.3-r1", "10.3", "skill", "Explain why files are needed and write pseudocode to handle text files containing one or more lines."),
+  aLevelRequirement("10.4-r1", "10.4", "understanding", "Explain an abstract data type as data plus operations, and describe stacks, queues and linked lists and suitable use cases."),
+  aLevelRequirement("10.4-r2", "10.4", "skill", "Add, edit and delete stack, queue and linked-list data and describe array-based implementations."),
+  aLevelRequirement("11.1-r1", "11.1", "skill", "Convert a flowchart or structured-English design into pseudocode and write declarations, initialisation, assignment, expressions, input and output."),
+  aLevelRequirement("11.1-r2", "11.1", "application", "Use built-in functions and supplied library routines appropriately, including supplied string-manipulation functions."),
+  aLevelRequirement("11.2-r1", "11.2", "skill", "Write pseudocode using IF/ELSE and nested selection, CASE, count-controlled loops, pre-condition loops and post-condition loops."),
+  aLevelRequirement("11.2-r2", "11.2", "evaluation", "Choose and justify the most suitable selection or loop construct for a problem."),
+  aLevelRequirement("11.3-r1", "11.3", "skill", "Define and use procedures and functions, including headers, interfaces, parameters, arguments and return values."),
+  aLevelRequirement("11.3-r2", "11.3", "understanding", "Explain when to use procedures or functions and distinguish parameters passed by value from parameters passed by reference."),
+  aLevelRequirement("12.1-r1", "12.1", "understanding", "Explain the purpose, stages, benefits and limitations of waterfall, iterative and rapid application development life cycles."),
+  aLevelRequirement("12.1-r2", "12.1", "understanding", "Explain analysis, design, coding, testing and maintenance within the program development life cycle."),
+  aLevelRequirement("12.2-r1", "12.2", "skill", "Construct and interpret structure charts to decompose problems, show module relationships and express parameters; derive equivalent pseudocode."),
+  aLevelRequirement("12.2-r2", "12.2", "understanding", "Explain how state-transition diagrams document the behaviour of an algorithm."),
+  aLevelRequirement("12.3-r1", "12.3", "skill", "Identify, locate and correct syntax, logic and run-time errors and explain methods of exposing or avoiding faults."),
+  aLevelRequirement("12.3-r2", "12.3", "skill", "Select testing methods and test data, including dry runs, walkthroughs, white-box, black-box, integration, alpha, beta, acceptance and stub testing; distinguish normal, abnormal and boundary data."),
+  aLevelRequirement("12.3-r3", "12.3", "application", "Explain test strategies, test plans and corrective, adaptive and perfective maintenance, and amend existing programs to improve functionality."),
+  aLevelRequirement("13.1-r1", "13.1", "skill", "Define and use non-composite user-defined types such as enumerated and pointer types and composite types such as sets, records and classes/objects."),
+  aLevelRequirement("13.1-r2", "13.1", "application", "Choose and design an appropriate user-defined data type for a given problem."),
+  aLevelRequirement("13.2-r1", "13.2", "understanding", "Compare serial, sequential and random file organisation and select suitable file organisation and access methods."),
+  aLevelRequirement("13.2-r2", "13.2", "skill", "Use sequential and direct file access and describe and apply hashing algorithms to read and write records."),
+  aLevelRequirement("13.3-r1", "13.3", "skill", "Represent, convert and normalise binary floating-point values using two’s-complement mantissas and exponents."),
+  aLevelRequirement("13.3-r2", "13.3", "understanding", "Explain precision limits, rounding errors, overflow and underflow in binary floating-point representation."),
+  aLevelRequirement("14.1-r1", "14.1", "understanding", "Explain why protocols are needed, how protocol stacks divide communication into layers and the functions of the four TCP/IP layers."),
+  aLevelRequirement("14.1-r2", "14.1", "knowledge", "Explain the purposes of HTTP, FTP, POP3, IMAP, SMTP and BitTorrent."),
+  aLevelRequirement("14.2-r1", "14.2", "evaluation", "Compare circuit switching and packet switching, including their operation, advantages, limitations and suitable applications."),
+  aLevelRequirement("14.2-r2", "14.2", "application", "Explain how routers forward packets across networks, including the internet."),
+  aLevelRequirement("15.1-r1", "15.1", "understanding", "Compare RISC and CISC processors, including interrupt handling, pipelining and register use in RISC processors."),
+  aLevelRequirement("15.1-r2", "15.1", "understanding", "Explain SISD, SIMD, MISD and MIMD architectures, massively parallel computers and the benefits and limitations of virtual machines."),
+  aLevelRequirement("15.2-r1", "15.2", "skill", "Construct truth tables for circuits containing half adders and full adders, including gates with more than two inputs."),
+  aLevelRequirement("15.2-r2", "15.2", "skill", "Draw and derive truth tables for SR and JK flip-flops and explain their use as data-storage elements."),
+  aLevelRequirement("15.2-r3", "15.2", "skill", "Apply Boolean algebra and De Morgan’s laws to simplify logic expressions and circuits, and solve logic problems using Karnaugh maps."),
+  aLevelRequirement("16.1-r1", "16.1", "understanding", "Explain how operating systems maximise resource use and provide user interfaces that hide hardware complexity."),
+  aLevelRequirement("16.1-r2", "16.1", "understanding", "Explain multitasking, process states and the need for scheduling, including round robin, shortest job first, first come first served and shortest remaining time."),
+  aLevelRequirement("16.1-r3", "16.1", "application", "Explain kernel interrupt handling, virtual memory, paging, segmentation, page replacement and disk thrashing."),
+  aLevelRequirement("16.2-r1", "16.2", "understanding", "Explain interpretation and the stages of compilation, including lexical analysis, syntax analysis, code generation and optimisation."),
+  aLevelRequirement("16.2-r2", "16.2", "skill", "Interpret syntax diagrams and BNF grammar and evaluate expressions using Reverse Polish Notation."),
+  aLevelRequirement("17.1-r1", "17.1", "understanding", "Explain symmetric and asymmetric encryption, key pairs, encryption and decryption, and how keys support confidentiality and message verification."),
+  aLevelRequirement("17.1-r2", "17.1", "application", "Explain SSL/TLS in client-server communication, digital certificates, certificate acquisition and digital signatures; assess quantum cryptography."),
+  aLevelRequirement("18.1-r1", "18.1", "skill", "Explain graph structure and use A* and Dijkstra’s algorithms to search graphs without implementing graph structures."),
+  aLevelRequirement("18.1-r2", "18.1", "understanding", "Explain neural networks, deep learning, machine learning and reinforcement learning, including supervised and unsupervised learning."),
+  aLevelRequirement("18.1-r3", "18.1", "understanding", "Explain back propagation of errors and regression methods in machine learning."),
+  aLevelRequirement("19.1-r1", "19.1", "skill", "Write and trace linear and binary searches, including the preconditions and performance of binary search."),
+  aLevelRequirement("19.1-r2", "19.1", "skill", "Write and trace insertion sort and bubble sort and explain how input order and data volume affect performance."),
+  aLevelRequirement("19.1-r3", "19.1", "skill", "Search, insert and delete data in linked lists, binary trees, stacks and queues, and explain graph ADTs and suitable uses."),
+  aLevelRequirement("19.1-r4", "19.1", "understanding", "Explain how stacks, queues, linked lists, dictionaries and binary trees can be implemented using built-in types or other ADTs."),
+  aLevelRequirement("19.1-r5", "19.1", "application", "Compare algorithms using time and memory requirements and apply Big O notation to time and space complexity."),
+  aLevelRequirement("19.2-r1", "19.2", "understanding", "Explain recursion, its essential features, how it is expressed in a programming language and when it is beneficial."),
+  aLevelRequirement("19.2-r2", "19.2", "skill", "Write and trace recursive algorithms, including their base cases and recursive steps."),
+  aLevelRequirement("19.2-r3", "19.2", "understanding", "Explain how recursive calls use a stack and how a compiler/runtime unwinds recursive execution."),
+  aLevelRequirement("20.1-r1", "20.1", "understanding", "Explain programming paradigms and distinguish low-level, imperative/procedural, object-oriented and declarative approaches."),
+  aLevelRequirement("20.1-r2", "20.1", "skill", "Write low-level instructions using immediate, direct, indirect, indexed and relative addressing, and write imperative code using variables, constructs, procedures and functions."),
+  aLevelRequirement("20.1-r3", "20.1", "skill", "Design classes and write object-oriented code using objects, attributes, methods, inheritance, polymorphism, aggregation, encapsulation, getters and setters."),
+  aLevelRequirement("20.1-r4", "20.1", "skill", "Represent declarative solutions using appropriate facts, rules and goals."),
+  aLevelRequirement("20.2-r1", "20.2", "skill", "Write file-processing code to open files in read, write and append modes, close files, and read and write records in serial, sequential and random files."),
+  aLevelRequirement("20.2-r2", "20.2", "understanding", "Explain exceptions, when exception handling is appropriate and how it improves program reliability."),
+  aLevelRequirement("20.2-r3", "20.2", "skill", "Write program code that catches and handles exceptions appropriately."),
+];
+
 export const CAMBRIDGE_0478_ASSESSMENT_OBJECTIVES: CambridgeAssessmentObjective[] = [
   { id: "0478-AO1", syllabusId: "cambridge-0478", statement: "Know and understand computer-science principles and concepts.", weightingPercent: 40, status: "draft" },
   { id: "0478-AO2", syllabusId: "cambridge-0478", statement: "Apply principles and concepts to contexts, including analysing and designing computational or programming problems.", weightingPercent: 40, status: "draft" },
@@ -116,9 +245,9 @@ export const CAMBRIDGE_0478_COMMAND_WORDS = [
 ] as const;
 
 export const CAMBRIDGE_9618_ASSESSMENT_OBJECTIVES: CambridgeAssessmentObjective[] = [
-  { id: "9618-AO1", syllabusId: "cambridge-9618", statement: "Demonstrate knowledge and understanding of computer-science principles and concepts.", weightingPercent: 50, status: "draft" },
-  { id: "9618-AO2", syllabusId: "cambridge-9618", statement: "Apply knowledge and understanding to analyse and solve computer-science problems.", weightingPercent: 30, status: "draft" },
-  { id: "9618-AO3", syllabusId: "cambridge-9618", statement: "Design, program and evaluate computer-based solutions and make reasoned judgements.", weightingPercent: 20, status: "draft" },
+  { id: "9618-AO1", syllabusId: "cambridge-9618", statement: "Demonstrate knowledge and understanding of computer-science principles and concepts.", asLevelWeightingPercent: 30, aLevelWeightingPercent: 30, status: "draft" },
+  { id: "9618-AO2", syllabusId: "cambridge-9618", statement: "Apply knowledge and understanding to analyse and solve computer-science problems.", asLevelWeightingPercent: 40, aLevelWeightingPercent: 30, status: "draft" },
+  { id: "9618-AO3", syllabusId: "cambridge-9618", statement: "Design, program and evaluate computer-based solutions and make reasoned judgements.", asLevelWeightingPercent: 30, aLevelWeightingPercent: 40, status: "draft" },
 ];
 
 export const CAMBRIDGE_9618_EXAM_REQUIREMENTS: CambridgeExamRequirement[] = [
