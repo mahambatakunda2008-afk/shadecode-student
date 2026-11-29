@@ -51,5 +51,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: curriculum-watch-report
-          path: .curriculum-watch/latest-report.json
+          path: |
+            .curriculum-watch/latest-report.json
+            .curriculum-watch/documents/*.pdf
+            .curriculum-watch/documents/*.txt
           if-no-files-found: error
