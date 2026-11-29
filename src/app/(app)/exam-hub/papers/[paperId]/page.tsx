@@ -62,17 +62,6 @@ export default function PaperViewerPage() {
       if (sequence !== loadSequenceRef.current) return;
       setPaper(data.paper);
       if (!cached) setSignedUrl(data.signedUrl);
-      if (cached && !data.paper.state?.downloaded_offline) {
-        const stateResponse = await fetch(`/api/exam-hub/papers/${params.paperId}/state`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ downloaded_offline: true }),
-        }).catch(() => null);
-        if (stateResponse?.ok && sequence === loadSequenceRef.current) {
-          const stateData = await stateResponse.json().catch(() => null);
-          if (stateData) setPaper((previous) => previous ? { ...previous, state: stateData.state } : previous);
-        }
-      }
     } catch (err) {
       if (sequence !== loadSequenceRef.current) return;
       if (!cached) setError(err instanceof Error ? err.message : "Failed to load paper");
@@ -213,15 +202,6 @@ export default function PaperViewerPage() {
       setDownloadedOffline(true);
       setDownloadProgress(100);
       setSaveMessage("Saved on this device. You can now reopen this paper offline.");
-      const stateResponse = await fetch(`/api/exam-hub/papers/${params.paperId}/state`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ downloaded_offline: true }),
-      }).catch(() => null);
-      if (stateResponse?.ok) {
-        const stateData = await stateResponse.json().catch(() => null);
-        if (stateData) setPaper((previous) => previous ? { ...previous, state: stateData.state } : previous);
-      }
     } catch (err) {
       setSaveMessage(err instanceof Error ? err.message : "The paper could not be saved offline.");
     } finally {
