@@ -9,10 +9,13 @@ export function combineOfflineSyncStatus(
   queue: QueueSyncStatus,
   lessons: ReadonlyArray<Pick<OfflineLesson, "syncStatus">>,
 ): QueueSyncStatus {
-  const failedLessons = lessons.filter((lesson) => lesson.syncStatus === "retry-needed").length;
+  const pendingLessons = lessons.filter(
+    (lesson) => lesson.syncStatus === "pending" || lesson.syncStatus === "retry-needed",
+  );
+  const failedLessons = pendingLessons.filter((lesson) => lesson.syncStatus === "retry-needed").length;
   return {
-    // Retry-needed lessons are still unsynced and must remain visible as device-saved work.
-    pending: queue.pending + lessons.length,
+    // Only lessons awaiting cloud confirmation count as pending. Local-only and synced copies do not.
+    pending: queue.pending + pendingLessons.length,
     failed: queue.failed + failedLessons,
   };
 }
