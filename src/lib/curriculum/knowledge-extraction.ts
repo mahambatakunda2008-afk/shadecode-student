@@ -13,6 +13,7 @@ export interface CurriculumExtractionProfile {
   paperPatterns?: RegExp[];
   terminologyHeadings?: string[];
   cambridgeNumberedLearningOutcomes?: boolean;
+  cambridgeBulletLearningOutcomes?: boolean;
 }
 
 const DEFAULT_SECTION_KINDS: Record<string, CurriculumKnowledgeKind> = {
@@ -239,6 +240,76 @@ function extractPatternLines(
   });
 }
 
+
+
+function extractCambridgeBulletLearningOutcomes(
+  text: string,
+  identity: CurriculumKnowledgeIdentity,
+  provenance: CurriculumKnowledgeProvenance,
+  topics: CurriculumKnowledgeItem[],
+): CurriculumKnowledgeItem[] {
+  const topicByCode = new Map<string, CurriculumKnowledgeItem>();
+  for (const topic of topics) {
+    const match = topic.title.match(/^(\\d{1,2}\\.\\d{1,2})\\s+/);
+    if (match) topicByCode.set(match[1], topic);
+  }
+  const lines = text.split(/\\r?\\n/);
+  const items: CurriculumKnowledgeItem[] = [];
+  let currentTopic: CurriculumKnowledgeItem | undefined;
+  let inOutcomes = false;
+  let currentOutcome: CurriculumKnowledgeItem | undefined;
+  let startLine = 0;
+  const flush = (endLine: number) => {
+    if (!currentOutcome) return;
+    currentOutcome.content = currentOutcome.content.replace(/\\s+/g, " ").trim();
+    currentOutcome.title = currentOutcome.content;
+    currentOutcome.provenance = { ...currentOutcome.provenance, sectionOrPage: provenance.sectionOrPage ?? `Outcome ${currentOutcome.code}` };
+    currentOutcome.metadata = { ...(currentOutcome.metadata ?? {}), lineStart: startLine, lineEnd: endLine };
+    items.push(currentOutcome);
+    currentOutcome = undefined;
+  };
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index].trim();
+    if (!line) continue;
+    const subtopic = line.match(/^(\\d{1,2}\\.\\d{1,2})\\s+(.+)$/);
+    if (subtopic) {
+      flush(index);
+      currentTopic = topicByCode.get(subtopic[1]);
+      inOutcomes = false;
+      continue;
+    }
+    if (/^Candidates should be able to:?$/i.test(line)) {
+      flush(index);
+      inOutcomes = Boolean(currentTopic);
+      continue;
+    }
+    if (/^Notes and examples$/i.test(line)) {
+      flush(index);
+      inOutcomes = false;
+      continue;
+    }
+    if (!inOutcomes || !currentTopic) continue;
+    const bullet = line.match(/^[•●▪]\\s*(.+)$/);
+    if (bullet) {
+      flush(index);
+      const ordinal = items.filter((item) => item.parentId === currentTopic?.id).length + 1;
+      const code = `${currentTopic.code}.${ordinal}`;
+      startLine = index + 1;
+      currentOutcome = makeItem("learning_outcome", bullet[1], bullet[1], identity, provenance, items.length, {
+        code,
+        parentId: currentTopic.id,
+        metadata: {
+          extraction: "cambridge-bullet-learning-outcome",
+          stableKey: [identity.boardId, identity.qualificationId, identity.syllabusId, identity.syllabusVersion, identity.subjectId, "learning-outcome", code].join("|"),
+        },
+      });
+      continue;
+    }
+    if (currentOutcome) currentOutcome.content += ` ${line.replace(/^[–—-]\\s*/, "")}`;
+  }
+  flush(lines.length);
+  return items;
+}
 
 function extractCambridgePracticalAssessment(
   text: string,
@@ -629,7 +700,7 @@ export function extractCurriculumKnowledge(
   profile: CurriculumExtractionProfile = {},
 ): CurriculumKnowledgeItem[] {
   const sectionItems = extractSectionBlocks(text, identity, provenance, profile);
-  const biologyStructure = profile.cambridgeNumberedLearningOutcomes
+  const bulletLearningOutcomes = profile.cambridgeBulletLearningOutcomes\n    ? extractCambridgeBulletLearningOutcomes(text, identity, provenance, sectionItems.filter((item) => item.kind === "topic"))\n    : [];\n  const biologyStructure = profile.cambridgeNumberedLearningOutcomes
     ? extractCambridgeNumberedLearningOutcomes(text, identity, provenance, sectionItems.filter((item) => item.kind === "topic"))
     : [];
   const practicalAssessment = profile.cambridgeNumberedLearningOutcomes
@@ -643,7 +714,7 @@ export function extractCurriculumKnowledge(
   const papers = extractPatternLines(text, identity, provenance, profile.paperPatterns, "paper_component");
 
   const seen = new Set<string>();
-  return [...sectionItems, ...biologyStructure, ...practicalAssessment, ...practicalSkillExpectations, ...objectives, ...assessments, ...papers].filter((item) => {
+  return [...sectionItems, ...bulletLearningOutcomes, ...biologyStructure, ...practicalAssessment, ...practicalSkillExpectations, ...objectives, ...assessments, ...papers].filter((item) => {
     const key = `${item.kind}:${item.code ?? ""}:${item.kind === "topic" ? item.title.toLowerCase() + ":" : ""}${item.content.toLowerCase().replace(/\s+/g, " ")}`;
     if (seen.has(key)) return false;
     seen.add(key);
