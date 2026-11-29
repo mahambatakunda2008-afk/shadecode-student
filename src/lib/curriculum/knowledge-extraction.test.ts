@@ -97,7 +97,7 @@ describe("Cambridge Physics 9702 numbered candidate outcomes", () => {
     const outcomes = items.filter((item) => item.metadata?.extraction === "cambridge-numbered-candidate-outcome");
     expect(outcomes.map((item) => item.code)).toEqual(["1.1.1", "1.1.2", "1.2.1", "1.2.2", "2.1.1"]);
     expect(outcomes[2].content).toContain("temperature (K)");
-    expect(outcomes.every((item) => item.parentId === subtopics.find((topic) => topic.title.match(/^(\\d+\\.\\d+)/)?.[1] === item.code?.split(".").slice(0, 2).join("."))?.id)).toBe(true);
+    expect(outcomes.every((item) => item.parentId === subtopics.find((topic) => topic.title.match(/^(\d+\.\d+)/)?.[1] === item.code?.split(".").slice(0, 2).join("."))?.id)).toBe(true);
     expect(outcomes.every((item) => item.status === "draft")).toBe(true);
   });
 });
