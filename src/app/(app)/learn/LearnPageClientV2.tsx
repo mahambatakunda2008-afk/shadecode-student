@@ -152,10 +152,11 @@ export default function LearnPageClientV2() {
     const attempt: PendingGenerationAttempt = existingAttempt && existingAttempt.ownerUserId === userId
       ? existingAttempt
       : { id: crypto.randomUUID(), ownerUserId: userId, subject, topic: topic.trim(), difficulty, createdAt: new Date().toISOString() };
-    if (!savePendingGenerationAttempt(attempt)) {
-      setGenerateError("This browser could not save the recovery checkpoint. Enable site storage before generating a lesson.");
-      setGenerating(false);
-      return;
+    const checkpointSaved = savePendingGenerationAttempt(attempt);
+    if (!checkpointSaved) {
+      // Storage restrictions should not block a cloud-backed lesson. The stable
+      // ID remains in memory for this session, but restart recovery is unavailable.
+      setGenerateError("Browser storage is unavailable. This lesson can still generate, but an interrupted attempt may not survive a refresh.");
     }
     pendingGenerationAttempt.current = attempt;
     const generationId = attempt.id;
