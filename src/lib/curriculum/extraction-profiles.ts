@@ -238,6 +238,7 @@ export const CURRICULUM_EXTRACTION_PROFILES: Record<string, CurriculumExtraction
   },
 
   "cambridge-as-a-level-physics-9702": {
+    cambridgeBulletLearningOutcomes: true,
     topicHeadings: [
       "physical quantities and units", "kinematics", "dynamics", "forces, density and pressure",
       "work, energy and power", "deformation of solids", "waves", "superposition", "electricity",
