@@ -5,7 +5,7 @@ export type LocalEntity =
   | "task" | "subject" | "progress" | "xp" | "streak" | "achievement" | "insight"
   | "timetable" | "goal" | "settings" | "study_state" | "study_session" | "lesson_cache"
   | "exam_attempt" | "exam_result" | "exam_submission" | "education_profile"
-  | "virtual_lab_attempt" | "virtual_lab_analysis";
+  | "virtual_lab_attempt" | "virtual_lab_analysis" | "practical_attempt";
 
 export interface LocalRecord<T = unknown> {
   id: string;
