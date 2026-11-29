@@ -47,11 +47,11 @@ export const CURRICULUM_SOURCE_WATCHES: CurriculumSourceWatch[] = [
     autoPromote: false,
   },
   {
-    id: "cambridge-as-a-level-physics-9702-2025-2027",
+    id: "cambridge-9702-2025-2027",
     boardId: "cambridge",
     qualificationId: "cambridge-as-a-level",
     subjectId: "physics",
-    level: "as_level",
+    level: "as_a_level",
     syllabusId: "cambridge-9702",
     syllabusVersion: "2025-2027",
     authority: "Cambridge International Education",
@@ -116,10 +116,6 @@ export const CURRICULUM_SOURCE_WATCHES: CurriculumSourceWatch[] = [
   {
     id: "cambridge-as-a-level-computer-science-9618",
     boardId: "cambridge",
-    qualificationId: "cambridge-international-as-a-level",
-    subjectId: "computer-science-9618",
-    level: "a_level",
-    syllabusId: "9618",
     authority: "Cambridge International Education",
     kind: "landing-page",
     url: "https://www.cambridgeinternational.org/programmes-and-qualifications/cambridge-international-as-and-a-level-computer-science-9618/",
@@ -165,10 +161,6 @@ export const CURRICULUM_SOURCE_WATCHES: CurriculumSourceWatch[] = [
   {
     id: "cambridge-as-a-level-physics-9702-discovery",
     boardId: "cambridge",
-    qualificationId: "cambridge-as-a-level",
-    subjectId: "physics",
-    level: "as_a_level",
-    syllabusId: "cambridge-9702",
     authority: "Cambridge International Education",
     kind: "landing-page",
     url: "https://www.cambridgeinternational.org/programmes-and-qualifications/cambridge-international-as-and-a-level-physics-9702/",
@@ -181,10 +173,6 @@ export const CURRICULUM_SOURCE_WATCHES: CurriculumSourceWatch[] = [
   {
     id: "cambridge-as-a-level-mathematics-9709-discovery",
     boardId: "cambridge",
-    qualificationId: "cambridge-as-a-level",
-    subjectId: "mathematics",
-    level: "as_a_level",
-    syllabusId: "cambridge-9709",
     authority: "Cambridge International Education",
     kind: "landing-page",
     url: "https://www.cambridgeinternational.org/programmes-and-qualifications/cambridge-international-as-and-a-level-mathematics-9709/",
@@ -341,6 +329,24 @@ export const CURRICULUM_SOURCE_WATCHES: CurriculumSourceWatch[] = [
     autoPromote: false,
   },
 
+
+  {
+    id: "cambridge-9709-2026-2027",
+    boardId: "cambridge",
+    qualificationId: "cambridge-as-a-level",
+    subjectId: "mathematics",
+    level: "as_a_level",
+    syllabusId: "cambridge-9709",
+    syllabusVersion: "2026-2027",
+    authority: "Cambridge International Education",
+    kind: "pdf",
+    url: "https://www.cambridgeinternational.org/Images/697427-2026-2027-syllabus.pdf",
+    allowedDomains: ["www.cambridgeinternational.org", "cambridgeinternational.org"],
+    frequency: "weekly",
+    discoverLinkedDocuments: false,
+    extractText: true,
+    autoPromote: false,
+  },
 
   {
     id: "cambridge-9618-2027-2029",
