@@ -126,12 +126,12 @@ function extractSectionBlocks(
     const sectionContent = content || currentHeading.raw;
     // Remove previous siblings before resolving the parent, or same-level topics
     // become incorrectly nested beneath the preceding topic.
-    const preserveTopicContext = kind === "guidance" || kind === "note";
+    const preserveTopicContext = kind === "guidance" || kind === "note" || kind === "learning_outcome";
     if (!preserveTopicContext) {
       while (topicStack.length && topicStack[topicStack.length - 1].level >= currentHeading.level) topicStack.pop();
     }
     const parent = topicStack.length ? topicStack[topicStack.length - 1] : undefined;
-    const chunks = sectionContent.split(/\s*;\s*|(?<=\.)\s+(?=\d+\.\s)/).filter(Boolean);
+    const chunks = kind === "topic" ? [sectionContent] : sectionContent.split(/\s*;\s*|(?<=\.)\s+(?=\d+\.\s)/).filter(Boolean);
     chunks.forEach((chunk, index) => {
       const headingTitle = currentHeading!.raw;
       const item = makeItem(kind, headingTitle, chunk.trim(), identity, {
