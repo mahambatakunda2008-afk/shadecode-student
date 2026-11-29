@@ -87,8 +87,15 @@ for (const source of report.sources ?? []) {
     authority: source.authority,
     kind: source.kind,
     url: source.sourceUrl,
+    allowed_domains: source.allowedDomains ?? [],
+    frequency: source.frequency ?? "weekly",
+    discover_linked_documents: source.discoverLinkedDocuments ?? false,
+    extract_text: source.extractText ?? true,
+    auto_promote: source.autoPromote ?? false,
+    active: true,
     last_checked_at: source.checkedAt,
     last_status: source.status,
+    updated_at: new Date().toISOString(),
   }, { onConflict: "id" }).select("id").single();
   if (sourceError) throw new Error(`Source ${source.id}: ${sourceError.message}`);
 
