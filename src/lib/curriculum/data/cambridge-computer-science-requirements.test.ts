@@ -7,6 +7,7 @@ import {
   CAMBRIDGE_2210_CS_REQUIREMENTS,
   CAMBRIDGE_9618_ASSESSMENT_OBJECTIVES,
   CAMBRIDGE_9618_AS_REQUIREMENTS,
+  CAMBRIDGE_9618_AS_PROVENANCE,
   CAMBRIDGE_9618_COMMAND_WORDS,
   CAMBRIDGE_9618_EXAM_REQUIREMENTS,
   CAMBRIDGE_IGCSE_CS_REQUIREMENTS,
@@ -36,7 +37,10 @@ describe("Cambridge Computer Science requirements", () => {
     expect(CAMBRIDGE_9618_ASSESSMENT_OBJECTIVES.map((x) => x.weightingPercent)).toEqual([30, 40, 30]);
     expect(CAMBRIDGE_9618_ASSESSMENT_OBJECTIVES.reduce((sum, x) => sum + x.weightingPercent, 0)).toBe(100);
     expect(CAMBRIDGE_9618_EXAM_REQUIREMENTS).toHaveLength(6);
-    expect(CAMBRIDGE_9618_AS_REQUIREMENTS.length).toBeGreaterThanOrEqual(90);
+    expect(CAMBRIDGE_9618_AS_REQUIREMENTS).toHaveLength(117);
+    expect(new Set(CAMBRIDGE_9618_AS_REQUIREMENTS.map((r) => r.id)).size).toBe(117);
+    expect(CAMBRIDGE_9618_AS_PROVENANCE.sourceUrl).toBe("https://www.cambridgeinternational.org/Images/721397-2027-2029-syllabus.pdf");
+    expect(CAMBRIDGE_9618_AS_PROVENANCE.mappingStatus).toBe("pending");
     expect(new Set(CAMBRIDGE_9618_AS_REQUIREMENTS.map((r) => r.section))).toEqual(new Set(["1.1","1.2","1.3","2.1","3.1","3.2","4.1","4.2","4.3","5.1","5.2","6.1","6.2","7.1","8.1","8.2","8.3","9.1","9.2","10.1","10.2","10.3","10.4","11.1","11.2","11.3","12.1","12.2","12.3"]));
     expect(CAMBRIDGE_9618_AS_REQUIREMENTS.every((r) => r.syllabusId === "cambridge-9618" && r.version === "2027-2029" && r.status === "draft")).toBe(true);
     expect(CAMBRIDGE_9618_COMMAND_WORDS).toContain("justify");
