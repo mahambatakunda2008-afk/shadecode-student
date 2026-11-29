@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { deleteOfflinePaper, getOfflinePaper, MAX_OFFLINE_PAPER_BYTES, saveOfflinePaper } from "@/lib/offline/paperStorage";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Bookmark, BookmarkCheck, Download, CheckCircle2, Maximize2 } from "lucide-react";
 import type { PastPaperWithState } from "@/lib/exam-hub/types";
@@ -19,25 +21,79 @@ export default function PaperViewerPage() {
   const [showScoreModal, setShowScoreModal] = useState(false);
   const [scoreInput, setScoreInput] = useState("");
   const [scoreError, setScoreError] = useState<string | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [downloadedOffline, setDownloadedOffline] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadProgress, setDownloadProgress] = useState<number | null>(null);
+  const [isOnline, setIsOnline] = useState(true);
+  const objectUrlRef = useRef<string | null>(null);
+  const loadSequenceRef = useRef(0);
 
-  const load = useCallback(() => {
+  const load = useCallback(async () => {
+    const sequence = ++loadSequenceRef.current;
     setLoading(true);
     setError(null);
-    fetch(`/api/exam-hub/papers/${params.paperId}`)
-      .then((res) => {
-        if (!res.ok) throw new Error(res.status === 404 ? "This paper could not be found." : "The paper could not be loaded. Check your connection and try again.");
-        return res.json();
-      })
-      .then((data) => {
-        setPaper(data.paper);
-        setSignedUrl(data.signedUrl);
-      })
-      .catch((err) => setError(err instanceof Error ? err.message : "Failed to load paper"))
-      .finally(() => setLoading(false));
+    let cached = null as Awaited<ReturnType<typeof getOfflinePaper>>;
+    try {
+      const { data: { session } } = await createClient().auth.getSession();
+      if (sequence !== loadSequenceRef.current) return;
+      const currentUserId = session?.user?.id ?? null;
+      setUserId(currentUserId);
+      if (currentUserId) {
+        cached = await getOfflinePaper(currentUserId, params.paperId).catch(() => null);
+        if (sequence !== loadSequenceRef.current) return;
+        if (cached) {
+          const localUrl = URL.createObjectURL(cached.file);
+          if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+          objectUrlRef.current = localUrl;
+          setPaper(cached.paper);
+          setSignedUrl(localUrl);
+          setDownloadedOffline(true);
+          setLoading(false);
+          if (!navigator.onLine) return;
+        }
+      }
+      if (!navigator.onLine && !cached) {
+        throw new Error("This paper is not saved on this device yet. Reconnect and download it first.");
+      }
+      const response = await fetch(`/api/exam-hub/papers/${params.paperId}`);
+      if (!response.ok) throw new Error(response.status === 404 ? "This paper could not be found." : "The paper could not be loaded. Check your connection and try again.");
+      const data = await response.json();
+      if (sequence !== loadSequenceRef.current) return;
+      setPaper(data.paper);
+      if (!cached) setSignedUrl(data.signedUrl);
+      if (cached && !data.paper.state?.downloaded_offline) {
+        const stateResponse = await fetch(`/api/exam-hub/papers/${params.paperId}/state`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ downloaded_offline: true }),
+        }).catch(() => null);
+        if (stateResponse?.ok && sequence === loadSequenceRef.current) {
+          const stateData = await stateResponse.json().catch(() => null);
+          if (stateData) setPaper((previous) => previous ? { ...previous, state: stateData.state } : previous);
+        }
+      }
+    } catch (err) {
+      if (sequence !== loadSequenceRef.current) return;
+      if (!cached) setError(err instanceof Error ? err.message : "Failed to load paper");
+    } finally {
+      if (sequence === loadSequenceRef.current) setLoading(false);
+    }
   }, [params.paperId]);
 
   useEffect(() => {
-    load();
+    void load();
+    const updateOnline = () => setIsOnline(navigator.onLine);
+    updateOnline();
+    window.addEventListener("online", updateOnline);
+    window.addEventListener("offline", updateOnline);
+    return () => {
+      loadSequenceRef.current += 1;
+      window.removeEventListener("online", updateOnline);
+      window.removeEventListener("offline", updateOnline);
+      if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+      objectUrlRef.current = null;
+    };
   }, [load]);
 
   useEffect(() => {
@@ -111,8 +167,77 @@ export default function PaperViewerPage() {
     patchState({ status: "completed", score });
   }
 
-  function handleDownload() {
-    patchState({ downloaded_offline: true });
+  async function handleDownload() {
+    if (!paper || !userId || downloading || !isOnline) return;
+    setDownloading(true);
+    setDownloadProgress(0);
+    setSaveMessage(null);
+    try {
+      // Refresh the short-lived signed URL at click time; a paper may stay open
+      // longer than the ten-minute viewing URL.
+      const metadataResponse = await fetch(`/api/exam-hub/papers/${params.paperId}`);
+      if (!metadataResponse.ok) throw new Error("Reconnect and try downloading this paper again.");
+      const metadata = await metadataResponse.json();
+      const fileResponse = await fetch(metadata.signedUrl);
+      if (!fileResponse.ok) throw new Error("The paper file could not be downloaded. Please retry.");
+      const declaredLength = Number(fileResponse.headers.get("content-length") ?? 0);
+      if (declaredLength > MAX_OFFLINE_PAPER_BYTES) throw new Error("This paper is larger than the 50 MB offline limit.");
+      let file: Blob;
+      if (fileResponse.body) {
+        const reader = fileResponse.body.getReader();
+        const chunks: Blob[] = [];
+        let received = 0;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (!value) continue;
+          received += value.byteLength;
+          if (received > MAX_OFFLINE_PAPER_BYTES) {
+            await reader.cancel();
+            throw new Error("This paper is larger than the 50 MB offline limit.");
+          }
+          chunks.push(new Blob([new Uint8Array(value).buffer], { type: "application/pdf" }));
+          if (declaredLength > 0) setDownloadProgress(Math.min(99, Math.round((received / declaredLength) * 100)));
+        }
+        file = new Blob(chunks, { type: "application/pdf" });
+      } else {
+        file = await fileResponse.blob();
+      }
+      const saved = await saveOfflinePaper(userId, metadata.paper ?? paper, file);
+      const localUrl = URL.createObjectURL(saved.file);
+      if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+      objectUrlRef.current = localUrl;
+      setSignedUrl(localUrl);
+      setPaper(metadata.paper ?? paper);
+      setDownloadedOffline(true);
+      setDownloadProgress(100);
+      setSaveMessage("Saved on this device. You can now reopen this paper offline.");
+      const stateResponse = await fetch(`/api/exam-hub/papers/${params.paperId}/state`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ downloaded_offline: true }),
+      }).catch(() => null);
+      if (stateResponse?.ok) {
+        const stateData = await stateResponse.json().catch(() => null);
+        if (stateData) setPaper((previous) => previous ? { ...previous, state: stateData.state } : previous);
+      }
+    } catch (err) {
+      setSaveMessage(err instanceof Error ? err.message : "The paper could not be saved offline.");
+    } finally {
+      setDownloading(false);
+    }
+  }
+
+  async function removeOfflineCopy() {
+    if (!userId || !paper || !downloadedOffline) return;
+    await deleteOfflinePaper(userId, paper.id);
+    setDownloadedOffline(false);
+    if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+    objectUrlRef.current = null;
+    setSignedUrl(null);
+    setSaveMessage("Offline copy removed from this device.");
+    if (isOnline) void load();
+    else setError("The offline copy was removed. Reconnect to view this paper again.");
   }
 
   if (loading) {
@@ -176,15 +301,20 @@ export default function PaperViewerPage() {
               accent="var(--warning)"
               disabled={saving}
             />
-            <a
-              href={signedUrl}
-              download
-              onClick={handleDownload}
-              className="ssc-focus-ring inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-[var(--card-border)] bg-[var(--surface-2)] px-3.5 py-2 text-xs font-semibold text-[var(--foreground)] transition hover:border-[var(--primary)]"
-              style={{ textDecoration: "none" }}
+            <button
+              type="button"
+              onClick={() => void handleDownload()}
+              disabled={downloading || downloadedOffline || !userId || !isOnline}
+              className="ssc-focus-ring inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-[var(--card-border)] bg-[var(--surface-2)] px-3.5 py-2 text-xs font-semibold text-[var(--foreground)] transition hover:border-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              <Download size={14} aria-hidden="true" /> Download
-            </a>
+              <Download size={14} aria-hidden="true" />
+              {downloadedOffline ? "Saved offline" : downloading ? (downloadProgress === null ? "Downloading…" : `Saving ${downloadProgress}%`) : isOnline ? "Save offline" : "Connect to save"}
+            </button>
+            {downloadedOffline && (
+              <button type="button" onClick={() => void removeOfflineCopy()} className="ssc-focus-ring inline-flex min-h-11 items-center rounded-xl border border-[var(--card-border)] px-3 py-2 text-xs font-semibold text-[var(--muted-foreground)]">
+                Remove saved copy
+              </button>
+            )}
             <ActionButton
               icon={CheckCircle2}
               label={paper.state?.status === "completed" ? "Completed" : "Mark complete"}
