@@ -317,6 +317,28 @@ export const mathsGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "maths.coordinate-midpoint-x",
+    subject: "Mathematics",
+    topic: "Coordinate geometry",
+    keywords: ["coordinate", "geometry", "midpoint", "mid-point", "points", "pure 1"],
+    build(rng) {
+      const x1 = rng.int(-8, 4);
+      const y1 = rng.int(-8, 4);
+      const dx = 2 * rng.int(1, 6);
+      const dy = 2 * rng.int(1, 6);
+      const x2 = x1 + dx;
+      const y2 = y1 + dy;
+      const exact = (x1 + x2) / 2;
+      return {
+        question: `The points A(${x1}, ${y1}) and B(${x2}, ${y2}) are the endpoints of a line segment. Find the x-coordinate of its midpoint.`,
+        numeric: exactInteger(exact),
+        working: [`The midpoint x-coordinate is (x₁ + x₂) ÷ 2.`, `= (${x1} + ${x2}) ÷ 2 = ${exact}.`],
+        marks: 2,
+        params: { x1, y1, x2, y2 },
+      };
+    },
+  },
+  {
     id: "maths.coordinate-line-intercept",
     subject: "Mathematics",
     topic: "Coordinate geometry",
