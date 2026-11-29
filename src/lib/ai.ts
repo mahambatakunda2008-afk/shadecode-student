@@ -455,7 +455,10 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
             ...(groqModel.startsWith("openai/gpt-oss") ? { reasoning_effort: "low" } : {}),
           }),
         }, timeout);
-        if (!res.ok) {\n          const retryAfterMs = res.status === 429 ? parseRetryAfterMs(res.headers.get("retry-after")) : undefined;\n          throw new ProviderRequestError(`Groq HTTP ${res.status} (${groqModel})`, retryAfterMs);\n        }
+        if (!res.ok) {
+          const retryAfterMs = res.status === 429 ? parseRetryAfterMs(res.headers.get("retry-after")) : undefined;
+          throw new ProviderRequestError(`Groq HTTP ${res.status} (${groqModel})`, retryAfterMs);
+        }
         const data = await res.json() as any;
         return typeof data?.choices?.[0]?.message?.content === "string" ? data.choices[0].message.content : null;
       });
