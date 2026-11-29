@@ -153,6 +153,23 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(exact).toBe(expected);
     expect(n(p.result)).toBe(expected);
   },
+
+  "cs.bubble-sort-first-pass": (p, exact) => {
+    const values = String(p.values).split(",").map(Number);
+    let swaps = 0;
+    for (let i = 0; i < values.length - 1; i++) {
+      if (values[i] > values[i + 1]) {
+        const temporary = values[i];
+        values[i] = values[i + 1];
+        values[i + 1] = temporary;
+        swaps++;
+      }
+    }
+    expect(values.length).toBe(n(p.length));
+    expect(swaps).toBe(n(p.swaps));
+    expect(exact).toBe(swaps);
+    expect(n(p.comparisons)).toBe(values.length - 1);
+  },
   "cs.linear-search-comparisons": (p, exact) => {
     const values = String(p.values).split(",").map(Number);
     const target = n(p.target);
@@ -295,6 +312,8 @@ describe("Computer Science syllabus practice coverage", () => {
     expect(arrays).toContain("cs.array-element-update");
     const logic = matchGenerators("Computer Science", "Boolean logic").map((item) => item.id);
     expect(logic).toContain("cs.boolean-expression-evaluation");
+    const sorting = matchGenerators("Computer Science", "Sorting algorithms").map((item) => item.id);
+    expect(sorting).toContain("cs.bubble-sort-first-pass");
     const searching = matchGenerators("Computer Science", "Searching algorithms").map((item) => item.id);
     expect(searching).toContain("cs.linear-search-comparisons");
   });
