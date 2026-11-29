@@ -729,3 +729,52 @@ describe("Cambridge Mathematics 9709 2026–2027 extraction profile", () => {
   });
 
 });
+
+describe("Cambridge Physics 9702 canonical extraction profile", () => {
+  it("extracts numbered subtopics and bullet learning outcomes from the canonical PDF identity", async () => {
+    const { getCurriculumExtractionProfile } = await import("./extraction-profiles");
+    const items = extractCurriculumKnowledge(
+      [
+        "1 Physical quantities and units",
+        "1.1 Physical quantities",
+        "Candidates should be able to:",
+        "• use SI base quantities and their units.",
+        "Notes and guidance",
+        "1.2 SI units",
+        "Candidates should be able to:",
+        "• use the SI base units.",
+        "Notes and guidance",
+      ].join("\n"),
+      {
+        boardId: "cambridge",
+        qualificationId: "cambridge-as-a-level",
+        level: "as_a_level",
+        syllabusId: "cambridge-9702",
+        syllabusVersion: "2025-2027",
+        subjectId: "physics",
+      },
+      {
+        authority: "Cambridge International Education",
+        sourceDocument: "https://www.cambridgeinternational.org/Images/664565-2025-2027-syllabus.pdf",
+        sourceUrl: "https://www.cambridgeinternational.org/Images/664565-2025-2027-syllabus.pdf",
+        retrievedAt: "2026-11-29T00:00:00.000Z",
+        mappingStatus: "pending",
+      },
+      getCurriculumExtractionProfile("cambridge-9702-2025-2027"),
+    );
+
+    const topics = items.filter((item) => item.kind === "topic");
+    const outcomes = items.filter((item) => item.kind === "learning_outcome");
+    const component = topics.find((item) => item.title === "1 Physical quantities and units");
+    const quantities = topics.find((item) => item.title === "1.1 Physical quantities");
+    const siUnits = topics.find((item) => item.title === "1.2 SI units");
+    expect(topics).toHaveLength(3);
+    expect(quantities?.parentId).toBe(component?.id);
+    expect(siUnits?.parentId).toBe(component?.id);
+    expect(outcomes.map((item) => item.code)).toEqual(["1.1.1", "1.2.1"]);
+    expect(outcomes[0].parentId).toBe(quantities?.id);
+    expect(outcomes[1].parentId).toBe(siUnits?.id);
+    expect(outcomes.every((item) => item.status === "draft")).toBe(true);
+  });
+});
+
