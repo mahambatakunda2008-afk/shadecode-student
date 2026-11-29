@@ -101,9 +101,11 @@ export default function ExamSimulationClient() {
           setSubjectReady(true);
           return;
         }
-        const cachedDefault = resolveCachedExamSubject("", profile?.subjects);
-        if (cachedDefault) { setSubject(cachedDefault); setSubjectReady(true); return; }
-        if (!navigator.onLine) { setSubject(""); setSubjectReady(true); return; }
+        if (!navigator.onLine) {
+          setSubject(resolveCachedExamSubject("", profile?.subjects));
+          setSubjectReady(true);
+          return;
+        }
         try {
           const lookup = (async () => {
             const supabase = createClient();
@@ -127,9 +129,11 @@ export default function ExamSimulationClient() {
         setSubjectReady(true);
         return;
       }
-      const cachedMatch = resolveCachedExamSubject(requestedSubject, profile?.subjects);
-      if (cachedMatch) { setSubject(cachedMatch); setSubjectReady(true); return; }
-      if (!navigator.onLine) { setSubject(""); setSubjectReady(true); return; }
+      if (!navigator.onLine) {
+        setSubject(resolveCachedExamSubject(requestedSubject, profile?.subjects));
+        setSubjectReady(true);
+        return;
+      }
       try {
         const supabase = createClient();
         const { data: { user } } = await supabase.auth.getUser();
