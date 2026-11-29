@@ -18,6 +18,7 @@ export interface CambridgeLearningRequirement {
   section: string;
   kind: "knowledge" | "understanding" | "skill" | "application" | "evaluation" | "practical";
   requirement: string;
+  sourcePage?: number;
   status: "draft" | "verified";
 }
 
@@ -103,13 +104,33 @@ export const CAMBRIDGE_2210_CS_REQUIREMENTS = CAMBRIDGE_IGCSE_CS_REQUIREMENTS.ma
 /** Detailed 9618 candidate requirements, paraphrased from the official 2027-2029 syllabus.
  * They deliberately remain draft until reviewed against the complete syllabus and assessment guidance.
  */
+const CAMBRIDGE_9618_SOURCE_PAGE_BY_SECTION: Record<string, number> = {
+  "1.1": 14, "1.2": 15, "1.3": 16, "2.1": 16, "3.1": 17, "3.2": 18,
+  "4.1": 19, "4.2": 20, "4.3": 22, "5.1": 23, "5.2": 23, "6.1": 24,
+  "6.2": 24, "7.1": 25, "8.1": 25, "8.2": 25, "8.3": 26, "9.1": 27,
+  "9.2": 27, "10.1": 28, "10.2": 28, "10.3": 29, "10.4": 29, "11.1": 29,
+  "11.2": 29, "11.3": 30, "12.1": 30, "12.2": 30, "12.3": 31, "13.1": 32,
+  "13.2": 32, "13.3": 32, "14.1": 33, "14.2": 33, "15.1": 34, "15.2": 34,
+  "16.1": 35, "16.2": 35, "17.1": 36, "18.1": 36, "19.1": 37, "19.2": 37,
+  "20.1": 38, "20.2": 38,
+};
+
 function aLevelRequirement(
   id: string,
   section: string,
   kind: CambridgeLearningRequirement["kind"],
   requirement: string,
 ): CambridgeLearningRequirement {
-  return { id: `9618-${id}`, syllabusId: "cambridge-9618", version: "2027-2029", section, kind, requirement, status: "draft" };
+  return {
+    id: `9618-${id}`,
+    syllabusId: "cambridge-9618",
+    version: "2027-2029",
+    section,
+    sourcePage: CAMBRIDGE_9618_SOURCE_PAGE_BY_SECTION[section],
+    kind,
+    requirement,
+    status: "draft",
+  };
 }
 
 export const CAMBRIDGE_9618_CS_REQUIREMENTS: CambridgeLearningRequirement[] = [
