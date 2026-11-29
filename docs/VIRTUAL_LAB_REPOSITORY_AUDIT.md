@@ -4,9 +4,13 @@
 **Repository:** `mahambatakunda2008-afk/shadecode-student`  
 **Scope:** Default-branch source tree and the files listed below. This is a source inspection, not a live authenticated UI test, production database audit, or device test.
 
+## Priority decision
+
+**Virtual Lab is a later-phase product area, not the current main priority.** The immediate priority is the dependable daily study loop and complete, accurate CoMP learning support for Computer Science 9618, Mathematics 9709 and Physics 9702. Preserve the Virtual Lab persistence and Cortex-analysis foundations already built, and fix any critical data-loss or security issues, but do not expand the lab catalogue or build additional experiment surfaces until core learning, practice, feedback and mastery workflows are reliable.
+
 ## Executive finding
 
-The repository contains a meaningful Biology practical-practice implementation and substantial Computer Science Lab foundations. It does **not yet demonstrate one unified five-subject Virtual Lab**. The current Biology route is explicitly subject-specific, uses one unpublished 2028–2030 practice bank, and persists attempts and drawing/graph work in browser localStorage. Chemistry and Physics experiment environments were not established by this inspection. Mathematics investigation tools and Comp Lab exist as adjacent specialist surfaces, not yet proven to be integrated into a unified lab catalogue.
+The repository contains a meaningful Biology practical-practice implementation and substantial Computer Science Lab foundations. It does **not yet demonstrate one unified five-subject Virtual Lab**. The current Biology route is explicitly subject-specific and uses one unpublished 2028–2030 practice bank. Attempts and drawing/graph work still have a browser localStorage recovery path; signed-in practical attempts now also write to the shared local-first IndexedDB store through `src/lib/curriculum/practice/practical-attempt-persistence.ts`. This is on-device recovery only, not cross-device cloud sync. Chemistry and Physics experiment environments were not established by this inspection. Mathematics investigation tools and Comp Lab exist as adjacent specialist surfaces, not yet proven to be integrated into a unified lab catalogue.
 
 Do not describe the overall Virtual Lab as complete or fully offline based on these findings.
 
