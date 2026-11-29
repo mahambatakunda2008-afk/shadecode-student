@@ -40,7 +40,7 @@ const DEFAULT_SECTION_KINDS: Record<string, CurriculumKnowledgeKind> = {
 };
 
 function normalizeHeading(value: string): string {
-  return value.replace(/^[\s\d.()_-]+/, "").replace(/[\s:.-]+$/, "").trim().toLowerCase();
+  return value.replace(/^[\s\d.()_-]+/, "").replace(/[\s:.-]+$/, "").replace(/[’‘]/g, "'").trim().toLowerCase();
 }
 
 interface HeadingInfo {
@@ -51,7 +51,7 @@ interface HeadingInfo {
 
 function headingInfo(line: string): HeadingInfo | null {
   const cleaned = line.replace(/^#+\s*/, "").trim();
-  const match = cleaned.match(/^(?:(\d+(?:\.\d+)*?)[.)]?\s+)?([A-Za-z][A-Za-z0-9 ,/&'()_–—-]{2,100})\s*:?$/);
+  const match = cleaned.match(/^(?:(\d+(?:\.\d+)*?)[.)]?\s+)?([A-Za-z][A-Za-z0-9 ,/&'’()_–—-]{2,100})\s*:?$/);
   if (!match) return null;
   const level = match[1] ? match[1].split(".").length : 1;
   return { normalized: normalizeHeading(match[2]), level, raw: cleaned };
