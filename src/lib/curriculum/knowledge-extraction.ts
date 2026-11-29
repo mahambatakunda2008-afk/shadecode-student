@@ -126,7 +126,10 @@ function extractSectionBlocks(
     const sectionContent = content || currentHeading.raw;
     // Remove previous siblings before resolving the parent, or same-level topics
     // become incorrectly nested beneath the preceding topic.
-    while (topicStack.length && topicStack[topicStack.length - 1].level >= currentHeading.level) topicStack.pop();
+    const preserveTopicContext = profile.cambridgeBulletLearningOutcomes && (kind === "guidance" || kind === "note");
+    if (!preserveTopicContext) {
+      while (topicStack.length && topicStack[topicStack.length - 1].level >= currentHeading.level) topicStack.pop();
+    }
     const parent = topicStack.length ? topicStack[topicStack.length - 1] : undefined;
     const chunks = sectionContent.split(/\s*;\s*|(?<=\.)\s+(?=\d+\.\s)/).filter(Boolean);
     chunks.forEach((chunk, index) => {
@@ -286,7 +289,7 @@ function extractCambridgeBulletLearningOutcomes(
       inOutcomes = Boolean(currentTopic);
       continue;
     }
-    if (/^Notes and examples$/i.test(line)) {
+    if (/^(?:Notes(?: and examples)?|Notes and guidance|Additional guidance)$/i.test(line)) {
       flush(index);
       inOutcomes = false;
       continue;
