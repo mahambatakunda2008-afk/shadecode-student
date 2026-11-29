@@ -176,7 +176,7 @@ export const CAMBRIDGE_9618_AS_REQUIREMENTS: CambridgeLearningRequirement[] = [
   as9618Requirement("3.1","a","understanding","Explain the roles of input, output, primary memory and secondary or removable storage, including embedded systems and their trade-offs."),
   as9618Requirement("3.1","b","understanding","Describe the operation of laser printers, 3D printers, microphones, speakers, magnetic disks, flash memory, optical readers/writers, touchscreens and virtual-reality headsets."),
   as9618Requirement("3.1","c","understanding","Explain the purpose of buffers and compare RAM with ROM in appropriate systems."),
-  as9618Requirement("3.1","d","comparison","Compare SRAM and DRAM, explaining their characteristics and why each is suitable for different uses."),
+  as9618Requirement("3.1","d","evaluation","Compare SRAM and DRAM, explaining their characteristics and why each is suitable for different uses."),
   as9618Requirement("3.1","e","understanding","Distinguish PROM, EPROM and EEPROM and explain their uses."),
   as9618Requirement("3.1","f","application","Distinguish monitoring from control systems and explain the roles of sensors, actuators and feedback, including temperature, pressure, infrared and sound sensors."),
   // 3.2 Logic gates and logic circuits
@@ -261,7 +261,7 @@ export const CAMBRIDGE_9618_AS_REQUIREMENTS: CambridgeLearningRequirement[] = [
   as9618Requirement("10.3","b","skill","Write pseudocode to handle text files containing one or more lines, following the prescribed file operations."),
   // 10.4 Abstract data types
   as9618Requirement("10.4","a","understanding","Explain an abstract data type as a collection of data and operations, and identify stacks, queues and linked lists as examples."),
-  as9618Requirement("10.4","b","comparison","Describe stack, queue and linked-list behaviour and justify which is appropriate for a given situation."),
+  as9618Requirement("10.4","b","evaluation","Describe stack, queue and linked-list behaviour and justify which is appropriate for a given situation."),
   as9618Requirement("10.4","c","skill","Add, edit and delete data in stack, queue and linked-list structures without being required to write their pseudocode implementations."),
   as9618Requirement("10.4","d","understanding","Explain how stacks, queues and linked lists can be implemented using arrays."),
   // 11.1 Programming basics
@@ -280,7 +280,7 @@ export const CAMBRIDGE_9618_AS_REQUIREMENTS: CambridgeLearningRequirement[] = [
   as9618Requirement("11.3","e","application","Write clear, efficient and appropriately decomposed pseudocode using procedures and functions."),
   // 12.1 Program development life cycle
   as9618Requirement("12.1","a","understanding","Explain the purpose of a program development life cycle and the analysis, design, coding, testing and maintenance stages."),
-  as9618Requirement("12.1","b","comparison","Describe waterfall, iterative and rapid application development life cycles and compare their principles, benefits and drawbacks."),
+  as9618Requirement("12.1","b","evaluation","Describe waterfall, iterative and rapid application development life cycles and compare their principles, benefits and drawbacks."),
   as9618Requirement("12.1","c","application","Select and justify a development life cycle for a program based on its requirements and context."),
   // 12.2 Program design
   as9618Requirement("12.2","a","understanding","Explain how structure charts decompose a problem and show modules and the parameters passed between them."),
@@ -288,7 +288,7 @@ export const CAMBRIDGE_9618_AS_REQUIREMENTS: CambridgeLearningRequirement[] = [
   as9618Requirement("12.2","c","understanding","Explain how state-transition diagrams document algorithm behaviour and changes between states."),
   // 12.3 Program testing and maintenance
   as9618Requirement("12.3","a","understanding","Distinguish syntax, logic and run-time errors, locate faults and correct identified errors."),
-  as9618Requirement("12.3","b","comparison","Explain and select suitable dry runs, walkthroughs, white-box, black-box, integration, alpha, beta, acceptance and stub testing."),
+  as9618Requirement("12.3","b","evaluation","Explain and select suitable dry runs, walkthroughs, white-box, black-box, integration, alpha, beta, acceptance and stub testing."),
   as9618Requirement("12.3","c","skill","Create test strategies and plans and choose normal, abnormal and extreme or boundary test data."),
   as9618Requirement("12.3","d","understanding","Explain the need for continuing maintenance and distinguish perfective, adaptive and corrective maintenance."),
   as9618Requirement("12.3","e","application","Analyse an existing program and make justified amendments that improve its functionality."),
