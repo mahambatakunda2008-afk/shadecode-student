@@ -6,7 +6,7 @@ const lesson: RecoverableGeneratedLesson = {
   title: "Binary arithmetic",
   blocks: [{ type: "concept", content: "A binary number uses base two." }],
   subject: "Computer Science",
-  subjectId: "subject-1",
+  subjectId: "3f9c2a1e-aaaa-bbbb-cccc-1234567890ac",
   topic: "Binary arithmetic",
   description: "A lesson about binary arithmetic.",
   difficulty: "medium",
