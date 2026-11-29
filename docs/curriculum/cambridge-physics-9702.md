@@ -6,9 +6,10 @@ Cambridge International with code 9702).
 
 ## Source
 - Official PDF: `https://www.cambridgeinternational.org/Images/664565-2025-2027-syllabus.pdf`
-- Edition: **Version 1, published September 2022**; valid for exams in **2025, 2026 and 2027** (June and November
-  series; March series in India). Its own change note lists wording updates to outcomes 3.3.3, 7.5.2, 15.3.4, 25.3.1.
-- Read in full via web fetch on 2026-09-20. PDF byte hash not computed (placeholder
+- Edition: **Version 2, published October 2026**; valid for exams in **2025, 2026 and 2027** (June and November
+  series; March series in India). Version 2 only updates a web link; version 1's content wording updates to outcomes
+  3.3.3, 7.5.2, 15.3.4 and 25.3.1 remain in force and are independently asserted by the dataset test.
+- Read in full via web fetch on 2026-11-29. PDF byte hash not computed (placeholder
   `not-computed:web-fetch-2026-09-20`), as for 9709.
 
 ## Identity
@@ -39,7 +40,7 @@ Cambridge International with code 9702).
 - Read the official Content overview before writing: it lists **25** topics (not the 27 recalled from memory).
 
 ## Not done
-- The **practical assessment** (Papers 3 and 5) is documented as a coverage dimension but not modelled as objectives.
+- Practical assessment is now represented in `cambridge-9702-practical.ts` as 22 draft requirements across Papers 3 and 5 and a structured paper-format definition. Paper 3 is a 2-hour, 40-mark laboratory practical (23% AS / 11.5% A Level); Paper 5 is a 1-hour-15-minute, 30-mark written planning, analysis and evaluation paper (11.5% A Level). These are separate from theory objectives. They are not yet inserted into production curriculum records or connected to the student-facing practice workflow; teacher review and real apparatus validation remain required.
 - **11 syllabus coverage dimensions** for the `syllabus` tier (document, structure, scope, content_scope, competencies,
   skills, terminology, constraints, guidance, resources, provenance; all evidenced by the same PDF) and the whole
   knowledge layer (see the 0478 package for the target shape). The four exam-history dimensions are not needed for
