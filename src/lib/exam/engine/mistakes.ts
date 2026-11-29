@@ -22,6 +22,10 @@ const factorial = (value: number): number => (value <= 1 ? 1 : value * factorial
 const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
 
 
+  "maths.trig-equation-sine": (p) => [
+    [n(p.theta), "gave-acute-solution", "That is the acute solution. Sine is also positive in the second quadrant, so use 180° − θ for the larger solution."],
+    [180 + n(p.theta), "used-reflex-angle", "The interval ends at 180°. Reflect the acute angle in 180°, not 360°."],
+  ],
   "maths.coordinate-distance": (p) => [
     [n(p.dx) + n(p.dy), "added-coordinate-changes", "Distance is not the sum of the horizontal and vertical changes. Use Pythagoras: √(Δx² + Δy²)."],
     [n(p.squared), "stopped-at-distance-squared", "You have found the square of the distance. Take the square root for the distance itself."],
