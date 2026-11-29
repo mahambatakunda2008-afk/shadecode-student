@@ -20,6 +20,15 @@ const n = (value: number | string) => Number(value);
 const factorial = (value: number): number => (value <= 1 ? 1 : value * factorial(value - 1));
 
 const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
+
+  "maths.circular-measure-arc-length": (p) => [
+    [0.5 * n(p.r) * (n(p.thetaTenths) / 10), "used-half-sector-factor", "For arc length use rθ. The one-half factor belongs to the sector-area formula."],
+    [n(p.r) ** 2 * (n(p.thetaTenths) / 10), "used-radius-squared", "Arc length uses the radius once, not r². Check whether the question asks for length or area."],
+  ],
+  "maths.circular-measure-sector-area": (p) => [
+    [n(p.r) * (n(p.thetaTenths) / 10), "gave-arc-length", "That is the arc length rθ. Sector area is ½r²θ."],
+    [(Math.PI * n(p.r) ** 2 * (n(p.thetaTenths) / 10)) / 360, "treated-radians-as-degrees", "The angle is already in radians. Do not divide by 360 or multiply by π/180."],
+  ],
   "maths.quadratic-roots": (p) => [
     [n(p.low), "other-root", "That is the smaller root. The question asks for the larger one."],
     [-n(p.high), "sign-slip", "Check the sign: if (x − r) = 0 then x = +r."],
