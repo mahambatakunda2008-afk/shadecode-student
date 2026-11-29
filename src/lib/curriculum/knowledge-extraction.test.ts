@@ -59,6 +59,49 @@ Paper 1 is a written examination.
 });
 
 
+describe("Cambridge Physics 9702 numbered candidate outcomes", () => {
+  it("extracts numbered statements under their official subtopic codes and keeps wrapped text together", async () => {
+    const { getCurriculumExtractionProfile } = await import("./extraction-profiles");
+    const items = extractCurriculumKnowledge(
+      [
+        "1 Physical quantities and units",
+        "1.1 Physical quantities",
+        "Candidates should be able to:",
+        "1 understand that all physical quantities consist of a numerical magnitude and a unit",
+        "2 make reasonable estimates of physical quantities included within the syllabus",
+        "1.2 SI units",
+        "Candidates should be able to:",
+        "1 recall the following SI base quantities and their units: mass (kg), length (m), time (s), current (A),",
+        "temperature (K)",
+        "2 express derived units as products or quotients of the SI base units",
+        "Notes",
+        "Use SI base units to check the homogeneity of physical equations",
+        "2 Kinematics",
+        "2.1 Equations of motion",
+        "Candidates should be able to:",
+        "1 define and use displacement, speed, velocity and acceleration",
+      ].join("\n"),
+      {
+        boardId: "cambridge",
+        qualificationId: "cambridge-as-a-level",
+        level: "as_a_level",
+        syllabusId: "cambridge-9702",
+        syllabusVersion: "2025-2027",
+        subjectId: "physics",
+      },
+      provenance,
+      getCurriculumExtractionProfile("cambridge-9702-2025-2027"),
+    );
+
+    const subtopics = items.filter((item) => item.metadata?.extraction !== "cambridge-numbered-candidate-outcome" && item.kind === "topic" && /^\d+\.\d+/.test(item.title));
+    const outcomes = items.filter((item) => item.metadata?.extraction === "cambridge-numbered-candidate-outcome");
+    expect(outcomes.map((item) => item.code)).toEqual(["1.1.1", "1.1.2", "1.2.1", "1.2.2", "2.1.1"]);
+    expect(outcomes[2].content).toContain("temperature (K)");
+    expect(outcomes.every((item) => item.parentId === subtopics.find((topic) => topic.code === item.code?.split(".").slice(0, 2).join("."))?.id)).toBe(true);
+    expect(outcomes.every((item) => item.status === "draft")).toBe(true);
+  });
+});
+
 describe("Cambridge Biology 9700 2028–2030 extraction profile", () => {
   it("extracts all 19 numbered syllabus topics as draft topic records", async () => {
     const { getCurriculumExtractionProfile } = await import("./extraction-profiles");
