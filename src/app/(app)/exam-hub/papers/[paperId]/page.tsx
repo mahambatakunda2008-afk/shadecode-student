@@ -202,6 +202,7 @@ export default function PaperViewerPage() {
       setDownloadedOffline(true);
       setDownloadProgress(100);
       setSaveMessage("Saved on this device. You can now reopen this paper offline.");
+      window.dispatchEvent(new Event("shadecode:offline-paper-updated"));
     } catch (err) {
       setSaveMessage(err instanceof Error ? err.message : "The paper could not be saved offline.");
     } finally {
@@ -222,6 +223,7 @@ export default function PaperViewerPage() {
     objectUrlRef.current = null;
     setSignedUrl(null);
     setSaveMessage("Offline copy removed from this device.");
+    window.dispatchEvent(new Event("shadecode:offline-paper-updated"));
     if (isOnline) void load();
     else setError("The offline copy was removed. Reconnect to view this paper again.");
   }
