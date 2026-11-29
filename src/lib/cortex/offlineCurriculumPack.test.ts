@@ -31,6 +31,21 @@ describe("offline curriculum pack scope", () => {
     expect(readOfflineCurriculumPack("Physics", "Cambridge", "A Level")).toBeNull();
   });
 
+
+  it("does not guess a board or level when the request is unscoped", () => {
+    const localStorage = storage();
+    vi.stubGlobal("window", { localStorage });
+    writeOfflineCurriculumPack({
+      subject: "Physics",
+      board: "Cambridge",
+      level: "AS",
+      objectives: [{ id: "o1", statement: "Wave motion" }],
+      knowledge: [],
+    });
+
+    expect(readOfflineCurriculumPack("Physics")).toBeNull();
+  });
+
   it("does not fall back to another board when an exact scoped pack is missing", () => {
     const localStorage = storage();
     vi.stubGlobal("window", { localStorage });
