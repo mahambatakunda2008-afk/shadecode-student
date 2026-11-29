@@ -8,6 +8,7 @@ import PaperStudyLauncher from "./PaperStudyLauncher";
 import { AlertCircle, BookOpen, CheckCircle2, Clock3, RefreshCw, Sparkles, WifiOff, Zap } from "lucide-react";
 import { ShadecodeFeatureIcon } from "@/components/brand/ShadecodeFeatureIcon";
 import LearnerPracticeRecommendations from "./components/LearnerPracticeRecommendations";
+import ShadeNetKnowledgeSearch from "./ShadeNetKnowledgeSearch";
 import { readVerifyLearnerModel } from "@/lib/cortex/verify/learner-model-store";
 import { getLearningMode } from "@/lib/learningMode";
 import { offlineStorage } from "@/lib/offline/storage";
@@ -262,6 +263,8 @@ export default function LearnPageClientV2() {
         </header>
 
         {(offline || error) && <div role="alert" className="flex items-start gap-3 rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-4"><div className="rounded-lg bg-[var(--primary-glow)] p-2">{offline ? <WifiOff className="h-4 w-4 text-[var(--primary)]" /> : <AlertCircle className="h-4 w-4 text-[var(--primary)]" />}</div><div><p className="text-sm font-semibold">{offline ? "You're offline" : "Learn couldn't refresh"}</p><p className="mt-1 text-xs text-[var(--muted-foreground)]">{error || "Your cached lessons are still available."}</p></div></div>}
+
+        {data.subjects.length > 0 && <ShadeNetKnowledgeSearch subjects={data.subjects} />}
 
         <section className="rounded-3xl border border-[var(--card-border)] bg-[var(--card)] p-5 shadow-sm sm:p-6">
           <div className="flex items-center gap-2"><ShadecodeFeatureIcon feature="learn" size="sm" /><h2 className="font-bold">Generate a lesson</h2></div>
