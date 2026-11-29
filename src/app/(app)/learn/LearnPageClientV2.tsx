@@ -11,6 +11,7 @@ import LearnerPracticeRecommendations from "./components/LearnerPracticeRecommen
 import ShadeNetKnowledgeSearch from "./ShadeNetKnowledgeSearch";
 import { readVerifyLearnerModel } from "@/lib/cortex/verify/learner-model-store";
 import { getLearningMode } from "@/lib/learningMode";
+import { getLearningMode } from "@/lib/learningMode";
 import { offlineStorage } from "@/lib/offline/storage";
 import { offlineSync } from "@/lib/offline/sync";
 import { buildOfflineRecoveryRecord, type RecoverableGeneratedLesson } from "@/lib/learn/recoverableLesson";
