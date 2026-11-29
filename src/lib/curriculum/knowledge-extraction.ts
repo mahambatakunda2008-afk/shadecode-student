@@ -255,7 +255,7 @@ function extractCambridgeBulletLearningOutcomes(
     const match = topic.title.match(/^(\\d{1,2}\\.\\d{1,2})\\s+/);
     if (match) topicByCode.set(match[1], topic);
   }
-  const lines = text.split(/\\r?\\n/);
+  const lines = text.split(/\r?\n/);
   const items: CurriculumKnowledgeItem[] = [];
   let currentTopic: CurriculumKnowledgeItem | undefined;
   let inOutcomes = false;
@@ -702,7 +702,10 @@ export function extractCurriculumKnowledge(
   profile: CurriculumExtractionProfile = {},
 ): CurriculumKnowledgeItem[] {
   const sectionItems = extractSectionBlocks(text, identity, provenance, profile);
-  const bulletLearningOutcomes = profile.cambridgeBulletLearningOutcomes\n    ? extractCambridgeBulletLearningOutcomes(text, identity, provenance, sectionItems.filter((item) => item.kind === "topic"))\n    : [];\n  const biologyStructure = profile.cambridgeNumberedLearningOutcomes
+  const bulletLearningOutcomes = profile.cambridgeBulletLearningOutcomes
+    ? extractCambridgeBulletLearningOutcomes(text, identity, provenance, sectionItems.filter((item) => item.kind === "topic"))
+    : [];
+  const biologyStructure = profile.cambridgeNumberedLearningOutcomes
     ? extractCambridgeNumberedLearningOutcomes(text, identity, provenance, sectionItems.filter((item) => item.kind === "topic"))
     : [];
   const practicalAssessment = profile.cambridgeNumberedLearningOutcomes
