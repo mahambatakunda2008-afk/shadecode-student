@@ -96,12 +96,14 @@ export async function getOfflinePaper(userId: string, paperId: string): Promise<
   const db = await openDatabase();
   const transaction = db.transaction(STORE, "readonly");
   const committed = transactionDone(transaction);
-  const record = await requestResult(transaction.objectStore(STORE).get(offlinePaperKey(userId, paperId))) as OfflinePaperRecord | undefined;
-  await committed;
+  const [record] = await Promise.all([
+    requestResult(transaction.objectStore(STORE).get(offlinePaperKey(userId, paperId))) as Promise<OfflinePaperRecord | undefined>,
+    committed,
+  ]);
   if (!record || record.userId !== userId || record.paperId !== paperId) return null;
   try {
     await validateOfflinePaperBlob(record.file);
-    if (record.bytes !== record.file.size || await hashOfflinePaperBlob(record.file) !== record.sha256) throw new Error("The saved paper failed its integrity check.");
+    if (record.bytes !== record.file.size || (globalThis.crypto?.subtle && await hashOfflinePaperBlob(record.file) !== record.sha256)) throw new Error("The saved paper failed its integrity check.");
     return record;
   } catch {
     await deleteOfflinePaper(userId, paperId);
@@ -114,8 +116,10 @@ export async function listOfflinePapers(userId: string): Promise<OfflinePaperRec
   const db = await openDatabase();
   const transaction = db.transaction(STORE, "readonly");
   const committed = transactionDone(transaction);
-  const records = await requestResult(transaction.objectStore(STORE).index("userId").getAll(userId)) as OfflinePaperRecord[];
-  await committed;
+  const [records] = await Promise.all([
+    requestResult(transaction.objectStore(STORE).index("userId").getAll(userId)) as Promise<OfflinePaperRecord[]>,
+    committed,
+  ]);
   return records.filter((record) => record.userId === userId && record.paperId === record.paper?.id && record.file instanceof Blob)
     .sort((a, b) => b.downloadedAt.localeCompare(a.downloadedAt));
 }
