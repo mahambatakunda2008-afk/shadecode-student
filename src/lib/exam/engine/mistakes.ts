@@ -19,7 +19,10 @@ type Entry = [value: number, id: string, hint: string];
 const n = (value: number | string) => Number(value);
 const factorial = (value: number): number => (value <= 1 ? 1 : value * factorial(value - 1));
 
-const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
+const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {\n  "maths.coordinate-line-through-two-points": (p) => [[n(p.y1),"gave-point-y","A point's y-coordinate is not generally the y-intercept. Find the gradient and use y = mx + c."],[n(p.y2),"gave-second-point-y","The second point's y-coordinate is not the y-intercept unless x = 0."]],
+  "maths.coordinate-parallel-perpendicular": (p) => n(p.perpendicular) ? [[n(p.m),"copied-gradient","Perpendicular gradients are negative reciprocals, not equal."],[-n(p.m),"negated-not-reciprocal","Use the negative reciprocal: m₂ = −1/m₁."]] : [[-n(p.m),"negated-gradient","Parallel lines have equal gradients, not opposite gradients."],[1/n(p.m),"used-reciprocal","Parallel lines have equal gradients. Do not take the reciprocal."]],
+  "maths.coordinate-line-intersection-x": (p) => [[n(p.y),"gave-intersection-y","That is the y-coordinate. Solve both equations for x."],[n(p.c1),"used-intercept","The intercept is not generally the intersection's x-coordinate. Equate the line expressions."]],
+
 
 
   "maths.trig-equation-cosine": (p) => [

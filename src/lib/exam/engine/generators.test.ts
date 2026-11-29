@@ -12,7 +12,10 @@ type P = Record<string, number | string>;
 const n = (value: number | string) => Number(value);
 
 /** Independent re-derivations: written differently from the generators so a shared mistake is unlikely. */
-const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
+const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {\n  "maths.coordinate-line-through-two-points": (p,e) => { const x1=n(p.x1),y1=n(p.y1),x2=n(p.x2),y2=n(p.y2),m=(y2-y1)/(x2-x1),c=y1-m*x1; near(m,n(p.m)); near(c,e); near(c,n(p.c)); expect(y1).toBe(m*x1+c); expect(y2).toBe(m*x2+c); },
+  "maths.coordinate-parallel-perpendicular": (p,e) => { const m=n(p.m); if(n(p.perpendicular)) near(m*e,-1); else expect(e).toBe(m); expect(e).toBe(n(p.answer)); },
+  "maths.coordinate-line-intersection-x": (p,e) => { const m1=n(p.m1),m2=n(p.m2),c1=n(p.c1),c2=n(p.c2),x=n(p.x),y=n(p.y); expect(m1).not.toBe(m2); expect(m1*x+c1).toBe(y); expect(m2*x+c2).toBe(y); near((c2-c1)/(m1-m2),e); },
+
 
 
   "maths.trig-equation-cosine": (p, exact) => {
