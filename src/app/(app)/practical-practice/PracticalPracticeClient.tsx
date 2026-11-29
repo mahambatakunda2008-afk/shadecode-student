@@ -359,13 +359,17 @@ export default function PracticalPracticeClient() {
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify(attempt));
         deviceSaved = true;
       } catch { /* Continue to IndexedDB even if localStorage is unavailable. */ }
+      let accountSaved = false;
       try {
         const supabase = createSupabaseBrowserClient();
         const { data } = await supabase.auth.getSession();
         const userId = data.session?.user.id;
-        if (userId) await savePracticalAttempt(userId, set, attempt);
+        if (userId) {
+          await savePracticalAttempt(userId, set, attempt);
+          accountSaved = true;
+        }
       } catch { /* A local save remains useful when account storage is unavailable. */ }
-      if (active) setStorageStatus(deviceSaved || true ? "saved" : "unavailable");
+      if (active) setStorageStatus(deviceSaved || accountSaved ? "saved" : "unavailable");
     };
     void persist();
     return () => { active = false; };
