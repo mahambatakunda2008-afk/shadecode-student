@@ -26,6 +26,10 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.dx) + n(p.dy), "added-coordinate-changes", "Distance is not the sum of the horizontal and vertical changes. Use Pythagoras: √(Δx² + Δy²)."],
     [n(p.squared), "stopped-at-distance-squared", "You have found the square of the distance. Take the square root for the distance itself."],
   ],
+  "maths.coordinate-midpoint-x": (p) => [
+    [n(p.x2), "used-second-endpoint", "The midpoint is halfway between both endpoints. Add the two x-coordinates and divide by 2."],
+    [n(p.x1), "used-first-endpoint", "Do not use just the first endpoint. Average the two x-coordinates."],
+  ],
   "maths.coordinate-line-intercept": (p) => [
     [n(p.y) - n(p.x), "ignored-gradient", "Use y = mx + c and substitute the gradient as well as the point."],
     [n(p.y) + n(p.m) * n(p.x), "wrong-sign-rearrangement", "Rearrange y = mx + c to c = y − mx. Keep the subtraction."],
