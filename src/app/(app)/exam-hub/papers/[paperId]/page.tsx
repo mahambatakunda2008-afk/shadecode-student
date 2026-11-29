@@ -293,7 +293,7 @@ export default function PaperViewerPage() {
           </button>
           <div style={{ padding: 20, borderRadius: 18, background: "var(--danger-soft)", border: "1px solid color-mix(in srgb, var(--danger) 24%, transparent)" }}>
             <p role="alert" style={{ color: "var(--danger)", margin: 0 }}>{error ?? "Paper not found"}</p>
-            <button type="button" onClick={load} className="ssc-focus-ring mt-4 inline-flex min-h-11 items-center rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-foreground)]">Try again</button>
+            <button type="button" onClick={() => void load()} className="ssc-focus-ring mt-4 inline-flex min-h-11 items-center rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-foreground)]">Try again</button>
           </div>
         </div>
       </div>
