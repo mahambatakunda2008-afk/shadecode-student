@@ -32,7 +32,7 @@ function isValidAttempt(value: unknown, ownerUserId: string, now: number): value
   if (!value || typeof value !== "object") return false;
   const attempt = value as Partial<PendingGenerationAttempt>;
   const createdAt = typeof attempt.createdAt === "string" ? Date.parse(attempt.createdAt) : NaN;
-  return attempt.ownerUserId === ownerUserId
+  return ownerUserId.length > 0 && attempt.ownerUserId === ownerUserId
     && typeof attempt.id === "string" && UUID_PATTERN.test(attempt.id)
     && typeof attempt.subject === "string" && attempt.subject.trim().length > 0
     && typeof attempt.topic === "string" && attempt.topic.trim().length > 0
