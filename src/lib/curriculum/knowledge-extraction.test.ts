@@ -649,7 +649,7 @@ describe("Cambridge Mathematics 9709 2026–2027 extraction profile", () => {
         "• apply Newton’s laws of motion.",
         "Notes and examples",
         "Examples may involve friction.",
-      ].join("\\n"),
+      ].join("\n"),
       {
         boardId: "cambridge",
         qualificationId: "cambridge-as-a-level",
