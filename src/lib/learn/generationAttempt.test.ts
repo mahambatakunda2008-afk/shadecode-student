@@ -16,14 +16,14 @@ const attempt: PendingGenerationAttempt = {
   subject: "Computer Science",
   topic: "Binary arithmetic",
   difficulty: "medium",
-  createdAt: "2026-11-29T10:00:00.000Z",
+  createdAt: new Date().toISOString(),
 };
 
 describe("persistent lesson generation attempts", () => {
   it("restores the exact attempt after a page restart", () => {
     const storage = createStorage();
     expect(savePendingGenerationAttempt(attempt, storage)).toBe(true);
-    expect(loadPendingGenerationAttempt("student-1", storage, Date.parse("2026-11-29T10:01:00.000Z"))).toEqual(attempt);
+    expect(loadPendingGenerationAttempt("student-1", storage, Date.now() + 60_000)).toEqual(attempt);
   });
 
   it("isolates attempts by authenticated account", () => {
@@ -36,7 +36,8 @@ describe("persistent lesson generation attempts", () => {
   it("rejects and clears expired or malformed attempts", () => {
     const storage = createStorage();
     savePendingGenerationAttempt(attempt, storage);
-    expect(loadPendingGenerationAttempt("student-1", storage, Date.parse("2026-12-08T10:00:01.000Z"))).toBeNull();
+    const expiredAt = Date.parse(attempt.createdAt) + 8 * 24 * 60 * 60 * 1000;
+    expect(loadPendingGenerationAttempt("student-1", storage, expiredAt)).toBeNull();
     expect(loadPendingGenerationAttempt("student-1", storage)).toBeNull();
   });
 
