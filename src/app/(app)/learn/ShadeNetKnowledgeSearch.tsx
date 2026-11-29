@@ -153,7 +153,7 @@ export default function ShadeNetKnowledgeSearch({ subjects }: { subjects: Array<
         <div className="min-w-0 flex-1">
           <h2 id="shadenet-search-title" className="text-lg font-semibold">Knowledge search</h2>
           <p className="mt-1 text-sm leading-5 text-[var(--muted-foreground)]">
-            Search saved learning resources and the open web. Results retain their source links and are not treated as verified curriculum material.
+            Search saved learning resources and the public web without generative AI. Results keep their source links and are clearly labelled until verified.
           </p>
         </div>
       </div>
@@ -194,7 +194,7 @@ export default function ShadeNetKnowledgeSearch({ subjects }: { subjects: Array<
           <WifiOff size={14} aria-hidden="true" /> Local search, AI not required
         </span>
         <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--surface-2)] px-2.5 py-1">
-          <Wifi size={14} aria-hidden="true" /> Open web search when configured
+          <Wifi size={14} aria-hidden="true" /> Open web search when connected
         </span>
       </div>
 
