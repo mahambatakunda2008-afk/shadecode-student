@@ -17,7 +17,8 @@ describe("offline past-paper files", () => {
   });
 
   it("enforces the offline paper size ceiling", async () => {
-    const oversized = new Blob([new Uint8Array(MAX_OFFLINE_PAPER_BYTES + 1)]);
+    const oversized = new Blob(["%PDF-"]);
+    Object.defineProperty(oversized, "size", { value: MAX_OFFLINE_PAPER_BYTES + 1 });
     await expect(validateOfflinePaperBlob(oversized)).rejects.toThrow("50 MB");
   });
 
