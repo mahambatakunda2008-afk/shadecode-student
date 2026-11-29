@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { resolveLearnerSubjects } from "@/lib/subjects/resolveLearnerSubjects";
 import { isAllowedSubject } from "@/lib/academic/subjectContract";
-import { createOpenWebKnowledgeSourceFromEnv } from "@/lib/shadenet/web-search";
+import { createClassicPublicWebSearchSource, createOpenWebKnowledgeSourceFromEnv } from "@/lib/shadenet/web-search";
 import { applyRateLimit, aiEndpointLimiter } from "@/lib/rate-limit/limiter";
 import type { KnowledgeQuery } from "@/lib/shadenet/retrieval";
 
@@ -28,13 +28,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "This subject is not in your enrolled subjects." }, { status: 403 });
     }
 
-    const source = createOpenWebKnowledgeSourceFromEnv();
-    if (!source) {
-      return NextResponse.json({
-        error: "Open web search is not configured on this deployment yet. Local and downloaded ShadeNet resources remain available.",
-        code: "WEB_SEARCH_NOT_CONFIGURED",
-      }, { status: 503 });
-    }
+    // Prefer configured providers, but Classic must still be able to search the
+    // public web when no paid provider key is installed on this deployment.
+    const configuredSource = createOpenWebKnowledgeSourceFromEnv();
+    const source = configuredSource ?? createClassicPublicWebSearchSource();
+    const provider = configuredSource
+      ? process.env.BRAVE_SEARCH_API_KEY ? "Brave Search" : "Tavily"
+      : "Classic public web search";
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8_000);
@@ -46,7 +46,7 @@ export async function POST(request: Request) {
         syllabus: typeof body?.syllabus === "string" ? body.syllabus.slice(0, 40) : undefined,
         limit: Math.max(1, Math.min(8, Number(body?.limit) || 8)),
       }, controller.signal);
-      return NextResponse.json({ resources, provider: process.env.BRAVE_SEARCH_API_KEY ? "Brave Search" : "Tavily" }, {
+      return NextResponse.json({ resources, provider }, {
         headers: { "Cache-Control": "private, no-store" },
       });
     } finally {
