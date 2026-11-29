@@ -77,13 +77,13 @@ function requestResult<T>(request: IDBRequest<T>): Promise<T> {
 export async function saveOfflinePaper(userId: string, paper: PastPaperWithState, file: Blob): Promise<OfflinePaperRecord> {
   if (!userId.trim()) throw new Error("Sign in to save a paper on this device.");
   if (!paper?.id) throw new Error("A valid paper is required for offline storage.");
+  const db = await openDatabase();
   await validateOfflinePaperBlob(file);
   const sha256 = await hashOfflinePaperBlob(file);
   const record: OfflinePaperRecord = {
     key: offlinePaperKey(userId, paper.id), userId, paperId: paper.id, paper,
     file, bytes: file.size, sha256, downloadedAt: new Date().toISOString(),
   };
-  const db = await openDatabase();
   const transaction = db.transaction(STORE, "readwrite");
   const committed = transactionDone(transaction);
   transaction.objectStore(STORE).put(record);
@@ -95,8 +95,9 @@ export async function getOfflinePaper(userId: string, paperId: string): Promise<
   if (!userId || !paperId) return null;
   const db = await openDatabase();
   const transaction = db.transaction(STORE, "readonly");
+  const committed = transactionDone(transaction);
   const record = await requestResult(transaction.objectStore(STORE).get(offlinePaperKey(userId, paperId))) as OfflinePaperRecord | undefined;
-  await transactionDone(transaction);
+  await committed;
   if (!record || record.userId !== userId || record.paperId !== paperId) return null;
   try {
     await validateOfflinePaperBlob(record.file);
@@ -112,8 +113,9 @@ export async function listOfflinePapers(userId: string): Promise<OfflinePaperRec
   if (!userId) return [];
   const db = await openDatabase();
   const transaction = db.transaction(STORE, "readonly");
+  const committed = transactionDone(transaction);
   const records = await requestResult(transaction.objectStore(STORE).index("userId").getAll(userId)) as OfflinePaperRecord[];
-  await transactionDone(transaction);
+  await committed;
   return records.filter((record) => record.userId === userId && record.paperId === record.paper?.id && record.file instanceof Blob)
     .sort((a, b) => b.downloadedAt.localeCompare(a.downloadedAt));
 }
