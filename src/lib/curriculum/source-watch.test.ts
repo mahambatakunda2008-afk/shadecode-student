@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CURRICULUM_SOURCE_WATCHES, getCurriculumSourceWatch } from "./source-watch";
+import { getCurriculumExtractionProfile } from "./extraction-profiles";
 
 describe("CoMP official source registry", () => {
   it("keeps discovery pages separate from canonical curriculum identities", () => {
@@ -27,6 +28,7 @@ describe("CoMP official source registry", () => {
       {
         id: "cambridge-9618-2027-2029",
         subjectId: "computer-science",
+        level: "as_a_level",
         syllabusId: "cambridge-9618",
         syllabusVersion: "2027-2029",
         url: "https://www.cambridgeinternational.org/Images/721397-2027-2029-syllabus.pdf",
@@ -34,6 +36,7 @@ describe("CoMP official source registry", () => {
       {
         id: "cambridge-9709-2026-2027",
         subjectId: "mathematics",
+        level: "as_a_level",
         syllabusId: "cambridge-9709",
         syllabusVersion: "2026-2027",
         url: "https://www.cambridgeinternational.org/Images/697427-2026-2027-syllabus.pdf",
@@ -41,6 +44,7 @@ describe("CoMP official source registry", () => {
       {
         id: "cambridge-9702-2025-2027",
         subjectId: "physics",
+        level: "as_a_level",
         syllabusId: "cambridge-9702",
         syllabusVersion: "2025-2027",
         url: "https://www.cambridgeinternational.org/Images/664565-2025-2027-syllabus.pdf",
@@ -53,6 +57,7 @@ describe("CoMP official source registry", () => {
         boardId: "cambridge",
         qualificationId: "cambridge-as-a-level",
         subjectId: item.subjectId,
+        level: item.level,
         syllabusId: item.syllabusId,
         syllabusVersion: item.syllabusVersion,
         kind: "pdf",
@@ -62,6 +67,22 @@ describe("CoMP official source registry", () => {
         autoPromote: false,
       });
     }
+  });
+
+
+  it("uses canonical subject-aware extraction profiles for all CoMP PDFs", () => {
+    const mathematics = getCurriculumExtractionProfile("cambridge-9709-2026-2027");
+    expect(mathematics.sectionKinds?.["pure mathematics 1"]).toBe("topic");
+    expect(mathematics.sectionKinds?.quadratics).toBe("topic");
+    expect(mathematics.sectionKinds?.["hypothesis tests"]).toBe("topic");
+    expect(mathematics.objectiveCodePattern).toBeUndefined();
+
+    const physics = getCurriculumExtractionProfile("cambridge-9702-2025-2027");
+    expect(physics.topicHeadings).toContain("waves");
+    expect(physics.sectionKinds?.["practical assessment"]).toBe("practical_activity");
+
+    const computerScience = getCurriculumExtractionProfile("cambridge-9618-2027-2029");
+    expect(computerScience.sectionKinds?.["candidates should be able to"]).toBe("learning_outcome");
   });
 
   it("does not register duplicate source IDs", () => {
