@@ -101,6 +101,9 @@ export default function ExamSimulationClient() {
           setSubjectReady(true);
           return;
         }
+        const cachedDefault = defaultExamSubject(profile?.subjects);
+        if (cachedDefault) { setSubject(cachedDefault); setSubjectReady(true); return; }
+        if (!navigator.onLine) { setSubject(""); setSubjectReady(true); return; }
         try {
           const lookup = (async () => {
             const supabase = createClient();
@@ -124,6 +127,9 @@ export default function ExamSimulationClient() {
         setSubjectReady(true);
         return;
       }
+      const cachedMatch = matchAllowedSubject(requestedSubject, profile?.subjects);
+      if (cachedMatch) { setSubject(cachedMatch); setSubjectReady(true); return; }
+      if (!navigator.onLine) { setSubject(""); setSubjectReady(true); return; }
       try {
         const supabase = createClient();
         const { data: { user } } = await supabase.auth.getUser();
@@ -147,7 +153,7 @@ export default function ExamSimulationClient() {
     };
     void resolveSubject();
     return () => { cancelled = true; };
-  }, [requestedSubject, challengeId]);
+  }, [requestedSubject, challengeId, profile?.subjects]);
 
   useEffect(() => {
     if (!subjectReady) return;
