@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { extractCurriculumKnowledge } from "./knowledge-extraction";
+import { buildCambridge9709Rows } from "./data/cambridge-9709";
 
 const identity = {
   boardId: "example-board",
@@ -637,4 +638,55 @@ describe("Cambridge Mathematics 9709 2026–2027 extraction profile", () => {
     expect(outcomes.every((item) => item.status === "draft")).toBe(true);
     expect(outcomes.some((item) => item.content.includes("For example"))).toBe(false);
   });
+
+  it("reconstructs all 153 official 9709 learning outcomes under their 38 topics", async () => {
+    const { getCurriculumExtractionProfile } = await import("./extraction-profiles");
+    const rows = buildCambridge9709Rows();
+    const components = rows.filter((row) => row.parent_key === null);
+    const lines: string[] = [];
+
+    for (const component of components) {
+      lines.push(`${component.objective_key} ${component.title}`);
+      const componentRows = rows.filter((row) => row.parent_key === component.objective_key);
+      const topicKeys = [...new Set(componentRows.map((row) => row.topic).filter((key): key is string => Boolean(key)))];
+      for (const topicKey of topicKeys) {
+        const topicRows = componentRows.filter((row) => row.topic === topicKey);
+        lines.push(`${topicKey} ${topicRows[0].title}`, "Candidates should be able to:");
+        for (const outcome of topicRows) lines.push(`• ${outcome.description}`);
+        lines.push("Notes and examples", "This guidance must remain separate from learning outcomes.");
+      }
+    }
+
+    const items = extractCurriculumKnowledge(
+      lines.join("\\n"),
+      {
+        boardId: "cambridge",
+        qualificationId: "cambridge-as-a-level",
+        level: "as_a_level",
+        syllabusId: "cambridge-9709",
+        syllabusVersion: "2026-2027",
+        subjectId: "mathematics",
+      },
+      {
+        authority: "Cambridge International Education",
+        sourceDocument: "https://www.cambridgeinternational.org/Images/697427-2026-2027-syllabus.pdf",
+        sourceUrl: "https://www.cambridgeinternational.org/Images/697427-2026-2027-syllabus.pdf",
+        retrievedAt: "2026-11-29T00:00:00.000Z",
+        mappingStatus: "pending",
+      },
+      getCurriculumExtractionProfile("cambridge-9709-2026-2027"),
+    );
+
+    const topics = items.filter((item) => item.kind === "topic");
+    const outcomes = items.filter((item) => item.kind === "learning_outcome");
+    const expectedCodes = rows.filter((row) => row.parent_key !== null).map((row) => row.objective_key);
+    expect(topics).toHaveLength(44);
+    expect(outcomes).toHaveLength(153);
+    expect(outcomes.map((item) => item.code)).toEqual(expectedCodes);
+    expect(outcomes.every((item) => item.status === "draft")).toBe(true);
+    expect(outcomes.every((item) => item.parentId && topics.some((topic) => topic.id === item.parentId))).toBe(true);
+    expect(outcomes.every((item) => !item.content.includes("This guidance must remain separate"))).toBe(true);
+    expect(items.some((item) => item.kind === "objective")).toBe(false);
+  });
+
 });
