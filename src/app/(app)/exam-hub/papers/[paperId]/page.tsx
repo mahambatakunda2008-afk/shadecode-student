@@ -197,8 +197,9 @@ export default function PaperViewerPage() {
       const fileResponse = await fetch(metadata.signedUrl);
       if (!fileResponse.ok) throw new Error("The paper file could not be downloaded. Please retry.");
       const declaredLength = Number(fileResponse.headers.get("content-length") ?? 0);
-      if (declaredLength > MAX_OFFLINE_PAPER_BYTES) throw new Error("This paper is larger than the 50 MB offline limit.");
-      if (declaredLength > 0) setDownloadProgress(0);
+      const expectedLength = declaredLength || Number(metadata.paper?.file_size_bytes ?? 0);
+      if (expectedLength > MAX_OFFLINE_PAPER_BYTES) throw new Error("This paper is larger than the 50 MB offline limit.");
+      if (expectedLength > 0) setDownloadProgress(0);
       let file: Blob;
       if (fileResponse.body) {
         const reader = fileResponse.body.getReader();
@@ -214,11 +215,13 @@ export default function PaperViewerPage() {
             throw new Error("This paper is larger than the 50 MB offline limit.");
           }
           chunks.push(new Blob([new Uint8Array(value).buffer], { type: "application/pdf" }));
-          if (declaredLength > 0) setDownloadProgress(Math.min(99, Math.round((received / declaredLength) * 100)));
+          if (expectedLength > 0) setDownloadProgress(Math.min(99, Math.round((received / expectedLength) * 100)));
         }
+        if (expectedLength > 0 && received !== expectedLength) throw new Error("The paper download was incomplete. Please retry.");
         file = new Blob(chunks, { type: "application/pdf" });
       } else {
         file = await fileResponse.blob();
+        if (expectedLength > 0 && file.size !== expectedLength) throw new Error("The paper download was incomplete. Please retry.");
       }
       const saved = await saveOfflinePaper(userId, metadata.paper ?? paper, file);
       if (userIdRef.current !== userId) return;
