@@ -16,7 +16,10 @@ export function generateLocalLesson(subject: string, prompt: string, curriculumC
   // Never let a cached pack from another examination board or level silently
   // become the source of an offline lesson.
   const pack = readOfflineCurriculumPack(subject, scope.board, scope.level);
-  return buildOfflineLessonWithPack(subject, prompt, topic, pack) ?? buildOfflineLesson(subject, prompt, curriculumContext) ?? {
+  // Legacy flattened context has no reliable board/level metadata. It is safe
+  // only for genuinely unscoped requests; never let it bypass an exact-scope miss.
+  const legacyFallback = scope.board || scope.level ? null : buildOfflineLesson(subject, prompt, curriculumContext);
+  return buildOfflineLessonWithPack(subject, prompt, topic, pack) ?? legacyFallback ?? {
     id: `offline-unavailable-${Date.now().toString(36)}`,
     title: `${topic || prompt.trim()}: offline curriculum unavailable`,
     blocks: [
@@ -31,5 +34,6 @@ export function generateLocalLesson(subject: string, prompt: string, curriculumC
 export function hasLocalLessonFallback(subject: string, prompt: string, curriculumContext = "", scope: { board?: string; level?: string } = {}) {
   const topic = extractTopic(prompt);
   const pack = readOfflineCurriculumPack(subject, scope.board, scope.level);
-  return Boolean((pack && buildOfflineLessonWithPack(subject, prompt, topic, pack)) || buildOfflineLesson(subject, prompt, curriculumContext));
+  const legacyFallback = scope.board || scope.level ? null : buildOfflineLesson(subject, prompt, curriculumContext);
+  return Boolean((pack && buildOfflineLessonWithPack(subject, prompt, topic, pack)) || legacyFallback);
 }
