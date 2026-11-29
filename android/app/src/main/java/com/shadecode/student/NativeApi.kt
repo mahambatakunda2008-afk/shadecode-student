@@ -219,8 +219,43 @@ class NativeApi {
     }
 
     fun updateLessonProgress(session: NativeSession, lessonId: String, progress: Float) {
-        val percentage = kotlin.math.round(progress.coerceIn(0f, 1f) * 100f).toInt()
+        val percentage = nativeLessonProgressToDatabasePercentage(progress)
         request("PATCH", "/rest/v1/learn_lessons?id=eq.$lessonId&user_id=eq.${session.userId}", JSONObject().put("progress", percentage).toString(), session.accessToken, "return=minimal")
+    }
+
+    /**
+     * Idempotently persist a generated lesson using its stable cloud UUID.
+     * Progress is deliberately omitted so a retry cannot reset learner progress.
+     */
+    fun saveGeneratedLesson(session: NativeSession, payload: JSONObject) {
+        val lessonId = payload.optString("id").trim()
+        require(isCloudBackedNativeLessonId(lessonId)) {
+            "A cloud lesson must have a valid stable ID before it can sync."
+        }
+        val subjectId = payload.optString("subjectId").trim()
+        require(isCloudBackedNativeLessonId(subjectId)) {
+            "A valid subject is required before the lesson can sync."
+        }
+        val blocks = runCatching { JSONArray(payload.optString("blocksJson", "[]")) }
+            .getOrElse { throw IllegalArgumentException("The saved lesson content is invalid.") }
+        require(blocks.length() > 0) { "The saved lesson has no content and cannot sync." }
+        val row = JSONObject()
+            .put("id", lessonId)
+            .put("user_id", session.userId)
+            .put("subject_id", subjectId)
+            .put("topic", payload.optString("topic").take(500))
+            .put("title", payload.optString("title").take(255))
+            .put("description", payload.optString("description").take(1000))
+            .put("difficulty", normalizeNativeLessonDifficulty(payload.optString("difficulty")))
+            .put("blocks", blocks)
+            .put("updated_at", java.time.Instant.now().toString())
+        request(
+            "POST",
+            "/rest/v1/learn_lessons?on_conflict=id",
+            JSONArray().put(row).toString(),
+            accessToken = session.accessToken,
+            prefer = "resolution=merge-duplicates,return=minimal",
+        )
     }
 
     fun createSignedExamPaperUrl(session: NativeSession, paperId: String): String {

@@ -29,6 +29,9 @@ class NativeSyncWorker(
         // must never be used for the next operation.
         while (true) {
             val item = store.pendingOperations(session.userId).firstOrNull() ?: break
+            check(item.accountId == session.userId) {
+                "Pending operation belongs to a different learner account."
+            }
             try {
                 executePendingOperation(item, session, api, store)
                 store.removePendingOperation(session.userId, item.id)
@@ -82,6 +85,7 @@ class NativeSyncWorker(
     ) {
         val payload = JSONObject(item.payload)
         when (item.operation) {
+            "lesson_create" -> api.saveGeneratedLesson(session, payload)
             "task_create" -> {
                 val localId = payload.getString("localId")
                 val remote = api.createTask(
