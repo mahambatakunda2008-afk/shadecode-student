@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALL_GENERATORS, formatAnswer } from "./index";
+import { ALL_GENERATORS, buildEngineExam, formatAnswer, matchGenerators } from "./index";
 import { markNumeric } from "./numeric";
 import { createRng } from "./rng";
 import { AR, formulaMass } from "./generators/chemistry";
@@ -257,5 +257,26 @@ describe("formulaMass", () => {
     expect(formulaMass("CuSO4")).toBeCloseTo(159.6, 5);
     expect(formulaMass("H2SO4")).toBeCloseTo(98.1, 5);
     expect(Object.keys(AR)).toContain("Mg");
+  });
+});
+
+
+describe("Computer Science syllabus practice coverage", () => {
+  it("matches pseudocode tracing and array questions by learner-facing topic", () => {
+    const pseudocode = matchGenerators("Computer Science", "Algorithms and pseudocode").map((item) => item.id);
+    expect(pseudocode).toContain("cs.pseudocode-assignment-trace");
+    expect(pseudocode).toContain("cs.pseudocode-loop-accumulator");
+    const arrays = matchGenerators("Computer Science", "Arrays and data structures").map((item) => item.id);
+    expect(arrays).toContain("cs.array-element-update");
+  });
+
+  it("builds a reproducible pseudocode practice set without an AI provider", () => {
+    const options = { subject: "Computer Science", topic: "pseudocode", difficulty: "medium", count: 6, seed: 9618 };
+    const first = buildEngineExam(options);
+    const second = buildEngineExam(options);
+    expect(first).not.toBeNull();
+    expect(first?.questions).toHaveLength(6);
+    expect(first?.questions).toEqual(second?.questions);
+    expect(first?.questions.every((question) => question.modelAnswer && question.markingCriteria)).toBe(true);
   });
 });
