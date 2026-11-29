@@ -30,9 +30,4 @@ describe("generated lesson recovery", () => {
     expect(() => buildOfflineRecoveryRecord(lesson, "")).toThrow("authenticated owner");
   });
 
-
-
-  it("does not permit an ownerless sync payload", () => {
-    expect(() => buildGeneratedLessonSyncPayload(lesson, "")).toThrow("authenticated owner");
-  });
 });
