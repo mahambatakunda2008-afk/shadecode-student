@@ -194,9 +194,9 @@ None of these records currently passes the conservative production readiness gat
 This makes 9618 a particularly important blocker: its objective rows are marked verified, but the actual source text is absent and the version remains draft. The readiness gate correctly blocks exam/teaching claims until the source and whole-syllabus evidence agree.
 ### Computer Science 9618 source recovery wiring (28 November 2026)
 
-The exact 9618 2027-2029 PDF is Version 1 (September 2024), 49 pages, and its existing production source row is already the direct official PDF URL. The earlier Version 2 label in this audit was incorrect and is corrected here. The source row remains active with automatic promotion disabled, but its linked document still has no extracted text and the version remains draft.
+At the time of the original 28 November check, the 9618 2027-2029 PDF URL resolved to Version 1 (September 2024). Cambridge subsequently published a syllabus update in December 2025 stating that the latest syllabus is Version 2 and clarifying paper combinations and calculator use. Version 1 is therefore superseded for current 2027-2029 preparation. The direct PDF URL remains the source URL, but its current bytes and Version 2 content must be fetched and fingerprinted; the linked production document still has no extracted text and the version remains draft.
 
-A direct, version-bound watcher now targets that exact PDF source ID. A dedicated extraction profile records the numbered topic/subtopic hierarchy and keeps the repeated 'Candidates should be able to' blocks and 'Notes and guidance' blocks separate as draft learning-outcome and guidance layers. The heading parser was expanded to recognize the Unicode dash and parentheses used in official syllabus headings. Regression coverage was added for AS and A-Level section hierarchy, outcome blocks and guidance.
+A direct, version-bound watcher targets the official PDF URL, and a second watcher now tracks the official December 2025 syllabus-update notice. The extraction profile records the numbered topic/subtopic hierarchy and keeps the repeated 'Candidates should be able to' blocks and 'Notes and guidance' blocks separate as draft learning-outcome and guidance layers. The heading parser was expanded to recognize the Unicode dash and parentheses used in official syllabus headings. Regression coverage was added for AS and A-Level section hierarchy, outcome blocks and guidance.
 
 This improves the extraction path but does not repair the live document record yet. The watcher must successfully fetch the PDF, compute a real SHA-256 source-byte fingerprint, persist extracted text, and reconcile the full 9618 assessment and Paper 4 practical requirements before the version can pass readiness.
 ### CoMP-first delivery scope (29 November 2026)
@@ -211,7 +211,7 @@ Broader candidate-facing syllabus expansion, including Business 9609, Economics 
 
 Official edition checks for the currently stored records:
 
-- Computer Science 9618: 2027-2029, Version 1 (September 2024), official PDF https://www.cambridgeinternational.org/Images/721397-2027-2029-syllabus.pdf
+- Computer Science 9618: 2027-2029, **Version 2 (December 2025)**, official PDF https://www.cambridgeinternational.org/Images/721397-2027-2029-syllabus.pdf; official update notice https://www.cambridgeinternational.org/Images/747147-2027-2029-syllabus-update.pdf. Version 2 clarifies paper combinations and calculator use. Re-fetch and hash the current PDF bytes before treating the production source record as reconciled.
 - Mathematics 9709: 2026-2027, Version 3 (February 2025), official PDF https://www.cambridgeinternational.org/Images/697427-2026-2027-syllabus.pdf
 - Physics 9702: 2025-2027, official source PDF https://www.cambridgeinternational.org/Images/664565-2025-2027-syllabus.pdf
 
