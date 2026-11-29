@@ -353,7 +353,7 @@ export const CURRICULUM_SOURCE_WATCHES: CurriculumSourceWatch[] = [
     boardId: "cambridge",
     qualificationId: "cambridge-as-a-level",
     subjectId: "computer-science",
-    level: "a_level",
+    level: "as_a_level",
     syllabusId: "cambridge-9618",
     syllabusVersion: "2027-2029",
     authority: "Cambridge International Education",
