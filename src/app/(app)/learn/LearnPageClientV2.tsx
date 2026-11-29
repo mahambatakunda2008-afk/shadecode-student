@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { getLessonCache, saveLessonCache, type LocalLessonList } from "@/lib/local-first/lesson-cache";
@@ -10,6 +10,9 @@ import { ShadecodeFeatureIcon } from "@/components/brand/ShadecodeFeatureIcon";
 import LearnerPracticeRecommendations from "./components/LearnerPracticeRecommendations";
 import { readVerifyLearnerModel } from "@/lib/cortex/verify/learner-model-store";
 import { getLearningMode } from "@/lib/learningMode";
+import { offlineStorage } from "@/lib/offline/storage";
+import { offlineSync } from "@/lib/offline/sync";
+import { buildGeneratedLessonSyncPayload, buildOfflineRecoveryRecord, type RecoverableGeneratedLesson } from "@/lib/learn/recoverableLesson";
 
 const REQUEST_TIMEOUT_MS = 12000;
 const GENERATE_TIMEOUT_MS = 65000;
@@ -32,7 +35,10 @@ async function requestJson<T>(url: string, init: RequestInit, timeoutMs: number)
     try { data = text ? JSON.parse(text) : {}; } catch { throw new Error("Invalid server response."); }
     if (!response.ok) {
       const message = typeof data === "object" && data && "error" in data ? String((data as { error?: unknown }).error ?? "Request failed") : `Request failed (${response.status})`;
-      throw new Error(message);
+      const recoverableLesson = typeof data === "object" && data && "recoverableLesson" in data
+        ? (data as { recoverableLesson?: RecoverableGeneratedLesson }).recoverableLesson
+        : undefined;
+      throw Object.assign(new Error(message), recoverableLesson ? { recoverableLesson } : {});
     }
     return data as T;
   } catch (error) {
@@ -68,6 +74,7 @@ export default function LearnPageClientV2() {
   const [offline, setOffline] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [generateError, setGenerateError] = useState<string | null>(null);
+  const pendingGenerationId = useRef<string | null>(null);
 
   const refresh = useCallback(async (id: string, accessToken: string, silent = false) => {
     if (!navigator.onLine) { setOffline(true); return; }
@@ -124,11 +131,14 @@ export default function LearnPageClientV2() {
     if (!token || !subject || !topic.trim() || generating || offline) return;
     setGenerating(true);
     setGenerateError(null);
+    const generationId = pendingGenerationId.current ?? crypto.randomUUID();
+    pendingGenerationId.current = generationId;
     try {
       const result = await requestJson<{ id?: string; error?: string }>("/api/learn/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({
+          id: generationId,
           subject,
           topic: topic.trim(),
           difficulty,
@@ -139,10 +149,59 @@ export default function LearnPageClientV2() {
         }),
       }, GENERATE_TIMEOUT_MS);
       if (!result.id) throw new Error(result.error || "The lesson was not created.");
-      router.push(`/learn/${result.id}`);
+      pendingGenerationId.current = null;
+      router.push("/learn/" + result.id);
     } catch (e) {
+      const recovered = e && typeof e === "object" && "recoverableLesson" in e
+        ? (e as { recoverableLesson?: RecoverableGeneratedLesson }).recoverableLesson
+        : undefined;
+      if (recovered && userId && recovered.id === generationId) {
+        try {
+          await offlineStorage.saveLesson(buildOfflineRecoveryRecord(recovered, userId));
+          let queued = false;
+          try {
+            await offlineSync.queueMutation({
+              operation: "create",
+              store: "learn_lessons",
+              payload: buildGeneratedLessonSyncPayload(recovered, userId),
+              clientVersion: 1,
+              baseVersion: 0,
+            });
+            queued = true;
+          } catch (queueError) {
+            await offlineStorage.updateLesson(recovered.id, userId, {
+              syncStatus: "retry-needed",
+              syncError: queueError instanceof Error ? queueError.message.slice(0, 240) : "Sync queue unavailable",
+            });
+            console.error("[Learn] Recovery sync queue failed; local lesson retained.");
+          }
+          if (queued && navigator.onLine) void offlineSync.syncAll();
+          pendingGenerationId.current = null;
+          router.push("/learn/" + recovered.id);
+          return;
+        } catch (saveError) {
+          console.error("[Learn] Could not preserve recoverable lesson locally:", saveError);
+          setGenerateError("The lesson was generated, but this device could not store its recovery copy. Keep this page open and try again.");
+          return;
+        }
+      }
       const message = e instanceof Error ? e.message : "Generation failed.";
-      setGenerateError(message === "REQUEST_TIMEOUT" ? "Generation took too long. Try again or use a smaller topic." : message);
+      if (message === "REQUEST_TIMEOUT" && token) {
+        try {
+          const recoveredResult = await requestJson<{ lesson?: { id?: string } }>("/api/learn?lessonId=" + encodeURIComponent(generationId),
+            { headers: { Authorization: `Bearer ${token}` } }, REQUEST_TIMEOUT_MS);
+          if (recoveredResult.lesson?.id) {
+            pendingGenerationId.current = null;
+            router.push("/learn/" + recoveredResult.lesson.id);
+            return;
+          }
+        } catch {
+          // A 404 can mean generation is still finishing. Keep the same ID for retry.
+        }
+        setGenerateError("Generation timed out. Cortex may still be saving your lesson. Try Generate again to reconcile the same request before starting another lesson.");
+      } else {
+        setGenerateError(message);
+      }
     } finally { setGenerating(false); }
   }
 
