@@ -31,14 +31,13 @@ class NativeLessonSyncTest {
             progress = 0.63f,
         )
         val payload = buildNativeLessonSyncPayload(lesson)
-        assertEquals(lesson.id, payload.getString("id"))
-        assertEquals(lesson.subjectId, payload.getString("subjectId"))
-        assertEquals("medium", payload.getString("difficulty"))
-        assertTrue(payload.getString("blocksJson").contains("substantive explanation"))
-        assertFalse(payload.has("progress"))
+        assertEquals(lesson.id, payload.id)
+        assertEquals(lesson.subjectId, payload.subjectId)
+        assertEquals("medium", payload.difficulty)
+        assertTrue(payload.blocksJson.contains("substantive explanation"))
     }
 
-    @Test fun refusesLocalOrEmptyLessons() {
+    @Test fun refusesLocalIdsAndEmptyLessonContent() {
         val local = NativeLessonEntity(
             id = "local:gguf:lesson",
             subjectId = "550e8400-e29b-41d4-a716-446655440001",
@@ -51,6 +50,13 @@ class NativeLessonSyncTest {
         )
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
             buildNativeLessonSyncPayload(local)
+        }
+        val empty = local.copy(
+            id = "550e8400-e29b-41d4-a716-446655440000",
+            blocksJson = "[]",
+        )
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            buildNativeLessonSyncPayload(empty)
         }
     }
 

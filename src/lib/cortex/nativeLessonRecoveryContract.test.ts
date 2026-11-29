@@ -1,0 +1,22 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+const read = (rel: string) => readFileSync(path.join(process.cwd(), rel), "utf8");
+
+describe("native generated lesson recovery contract", () => {
+  it("assigns a stable lesson UUID before cloud generation and returns the exact payload if persistence fails", () => {
+    const route = read("src/app/api/learn/generate/route.ts");
+    expect(route).toContain("const lessonId = typeof body?.id === \"string\" && UUID_RE.test(body.id) ? body.id : randomUUID();");
+    expect(route).toContain("insert({ id: lessonId,");
+    expect(route).toContain("recoverableLesson");
+    expect(route).toContain("The lesson was generated but could not be saved.");
+  });
+
+  it("reads recoverable lesson content on Android instead of discarding a failed save response", () => {
+    const client = read("android/app/src/main/java/com/shadecode/student/NativeCloudCortex.kt");
+    expect(client).toContain(".put(\"id\", generationId)");
+    expect(client).toContain("response.optJSONObject(\"recoverableLesson\")");
+    expect(client).toContain("id != generationId");
+  });
+});

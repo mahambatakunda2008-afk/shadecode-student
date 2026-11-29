@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
@@ -21,6 +22,7 @@ export const maxDuration = 60;
 
 type LessonBlock = { type: string; title?: string; content: string; formula?: string; example?: { question: string; answer: string }; options?: string[]; answer?: string };
 type AuthContext = { supabase: SupabaseClient; user: User };
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function adminClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -230,6 +232,10 @@ export async function POST(req: Request) {
     if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const body = await req.json().catch(() => ({}));
+    // The native client supplies this stable UUID before generation starts. If a
+    // request is retried, the same identity can be reconciled without duplicating
+    // the lesson or losing generated content after a database write failure.
+    const lessonId = typeof body?.id === "string" && UUID_RE.test(body.id) ? body.id : randomUUID();
     if (body?.learningMode === "classic") {
       return NextResponse.json({
         error: "Classic mode does not use generative AI for new lesson creation. Switch to Cortex AI or use available saved and verified resources.",
@@ -257,13 +263,26 @@ export async function POST(req: Request) {
 
     const subjectId = subjectAccess.subjectId;
     const lessonTitle = normalizeGeneratedLessonTitle(parsed.title, generationRequest.topic);
-    const { data: inserted, error } = await auth.supabase.from("learn_lessons").insert({ user_id: auth.user.id, subject_id: subjectId, topic: generationRequest.topic.slice(0, 500), title: lessonTitle, description: `A complete ${generationRequest.intent} lesson on ${generationRequest.topic}`.slice(0, 1000), difficulty: generationRequest.difficulty, progress: 0, blocks: parsed.blocks }).select("id").single();
+    const description = `A complete ${generationRequest.intent} lesson on ${generationRequest.topic}`.slice(0, 1000);
+    const recoverableLesson = {
+      id: lessonId,
+      title: lessonTitle,
+      blocks: parsed.blocks,
+      subject: authorizedSubject,
+      subjectId,
+      topic: generationRequest.topic.slice(0, 500),
+      description,
+      difficulty: generationRequest.difficulty,
+      progress: 0,
+      completed: false,
+    };
+    const { data: inserted, error } = await auth.supabase.from("learn_lessons").insert({ id: lessonId, user_id: auth.user.id, subject_id: subjectId, topic: recoverableLesson.topic, title: lessonTitle, description, difficulty: generationRequest.difficulty, progress: 0, blocks: parsed.blocks }).select("id").single();
     if (error || !inserted?.id) {
       log.lessonGenerationFailed({ userId: auth.user.id, subject: generationRequest.subject, topic: generationRequest.topic, difficulty: generationRequest.difficulty, error: error?.message || "Insert returned no lesson id" });
-      return NextResponse.json({ error: "The lesson was generated but could not be saved." }, { status: 500 });
+      return NextResponse.json({ error: "The lesson was generated but could not be saved.", recoverableLesson }, { status: 500 });
     }
 
-    return NextResponse.json({ id: inserted.id, title: lessonTitle, blocks: parsed.blocks, subject: authorizedSubject, subjectId });
+    return NextResponse.json({ id: inserted.id, title: lessonTitle, blocks: parsed.blocks, subject: authorizedSubject, subjectId, topic: recoverableLesson.topic, description, difficulty: generationRequest.difficulty });
   } catch (error) {
     log.apiFailure({ route: "/api/learn/generate", method: "POST", error: error instanceof Error ? error.message : String(error), userId: auth?.user.id });
     return NextResponse.json({ error: "Something went wrong while Cortex was generating the lesson." }, { status: 500 });

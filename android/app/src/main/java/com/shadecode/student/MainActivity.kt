@@ -337,6 +337,7 @@ private fun LoginScreen(onSignedIn: (NativeSession) -> Unit, sessionStore: Nativ
 
 @Composable
 private fun StudentShell(session: NativeSession, onSignOut: () -> Unit, sessionStore: NativeStore) {
+    val appContext = LocalContext.current
     val api = remember { NativeApi() }; val database = remember { NativeDatabase.get(sessionStore.context()) }
     var profile by remember { mutableStateOf<NativeProfile?>(null) }; var subjects by remember { mutableStateOf<List<NativeSubjectEntity>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }; var error by remember { mutableStateOf<String?>(null) }; var selected by remember { mutableStateOf(0) }
@@ -348,6 +349,15 @@ private fun StudentShell(session: NativeSession, onSignOut: () -> Unit, sessionS
     var focusCompletionHandled by remember { mutableStateOf(false) }
     var focusStatus by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+
+    // Re-enqueue durable work on app restart. This closes the small crash window
+    // between persisting a queued operation and scheduling WorkManager.
+    LaunchedEffect(session.userId) {
+        val hasPending = withContext(Dispatchers.IO) {
+            sessionStore.pendingOperations(session.userId).isNotEmpty()
+        }
+        if (hasPending) NativeSyncWorker.schedule(appContext)
+    }
 
     // Keep the countdown above tab navigation so learners can move into Learn without losing the sprint.
     LaunchedEffect(focusRunning) {
@@ -1080,7 +1090,7 @@ private fun LearnNativeScreen(
                                                 sessionStore.enqueuePendingOperation(
                                                     session.userId,
                                                     "lesson_create",
-                                                    buildNativeLessonSyncPayload(saved),
+                                                    buildNativeLessonSyncPayload(saved).toJson(),
                                                 )
                                             }.isSuccess else false
                                             // Queue before exposing the new cache row. If Android is
@@ -1118,7 +1128,7 @@ private fun LearnNativeScreen(
                                                 sessionStore.enqueuePendingOperation(
                                                     session.userId,
                                                     "lesson_create",
-                                                    buildNativeLessonSyncPayload(pendingLesson),
+                                                    buildNativeLessonSyncPayload(pendingLesson).toJson(),
                                                 )
                                             }.isSuccess
                                         }

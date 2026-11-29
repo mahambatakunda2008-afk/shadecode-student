@@ -4,6 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.UUID
 
 /**
  * Remote Cortex adapter. The Android client does not choose a cloud model.
@@ -21,6 +22,7 @@ class NativeCloudCortex(
         topic: String,
         level: String,
     ): NativeLessonEntity? {
+        val generationId = UUID.randomUUID().toString()
         val connection = (URL("${baseUrl.trimEnd('/')}/api/learn/generate").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 6000
@@ -33,27 +35,32 @@ class NativeCloudCortex(
 
         return try {
             val request = JSONObject()
+                .put("id", generationId)
                 .put("subject", subject)
                 .put("topic", topic)
                 .put("level", level.ifBlank { "student" })
                 .put("prompt", "Teach $topic clearly and practically.")
 
             connection.outputStream.use { it.write(request.toString().toByteArray(Charsets.UTF_8)) }
-            if (connection.responseCode !in 200..299) return null
-            val body = connection.inputStream.bufferedReader().use { it.readText() }
-            val value = JSONObject(body)
+            val responseCode = connection.responseCode
+            val stream = if (responseCode in 200..299) connection.inputStream else connection.errorStream
+            val body = stream?.bufferedReader()?.use { it.readText() } ?: return null
+            val response = JSONObject(body)
+            val recovered = responseCode !in 200..299
+            val value = if (recovered) response.optJSONObject("recoverableLesson") ?: return null else response
             val id = value.optString("id").trim()
             val title = value.optString("title").trim().ifBlank { topic }
             val blocks = value.optJSONArray("blocks") ?: return null
-            if (id.isBlank() || blocks.length() < 8) return null
+            if (id != generationId || blocks.length() < 8) return null
+            if (value.optString("subjectId").isNotBlank() && value.optString("subjectId") != subjectId) return null
 
             NativeLessonEntity(
                 id = id,
                 subjectId = subjectId,
-                topic = topic.take(500),
+                topic = value.optString("topic").ifBlank { topic }.take(500),
                 title = title.take(255),
-                description = "A Cortex lesson on ${topic.trim()}".take(1000),
-                difficulty = "adaptive",
+                description = if (recovered) "Cloud save failed. This generated lesson is preserved on this device and queued for recovery." else value.optString("description").ifBlank { "A Cortex lesson on ${topic.trim()}" }.take(1000),
+                difficulty = value.optString("difficulty").ifBlank { "medium" },
                 blocksJson = normalizeBlocks(blocks),
                 progress = 0f,
             )
