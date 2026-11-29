@@ -12,7 +12,7 @@ import { readVerifyLearnerModel } from "@/lib/cortex/verify/learner-model-store"
 import { getLearningMode } from "@/lib/learningMode";
 import { offlineStorage } from "@/lib/offline/storage";
 import { offlineSync } from "@/lib/offline/sync";
-import { buildGeneratedLessonSyncPayload, buildOfflineRecoveryRecord, type RecoverableGeneratedLesson } from "@/lib/learn/recoverableLesson";
+import { buildOfflineRecoveryRecord, type RecoverableGeneratedLesson } from "@/lib/learn/recoverableLesson";
 import { clearPendingGenerationAttempt, loadPendingGenerationAttempt, savePendingGenerationAttempt, type PendingGenerationAttempt } from "@/lib/learn/generationAttempt";
 
 const REQUEST_TIMEOUT_MS = 12000;
@@ -187,24 +187,10 @@ export default function LearnPageClientV2() {
       if (recovered && userId && recovered.id === generationId) {
         try {
           await offlineStorage.saveLesson(buildOfflineRecoveryRecord(recovered, userId));
-          let queued = false;
-          try {
-            await offlineSync.queueMutation({
-              operation: "create",
-              store: "learn_lessons",
-              payload: buildGeneratedLessonSyncPayload(recovered, userId),
-              clientVersion: 1,
-              baseVersion: 0,
-            });
-            queued = true;
-          } catch (queueError) {
-            await offlineStorage.updateLesson(recovered.id, userId, {
-              syncStatus: "retry-needed",
-              syncError: queueError instanceof Error ? queueError.message.slice(0, 240) : "Sync queue unavailable",
-            });
-            console.error("[Learn] Recovery sync queue failed; local lesson retained.");
-          }
-          if (queued && navigator.onLine) void offlineSync.syncAll();
+          // The canonical generated-lesson sync engine retries this exact content
+          // using generationJobId + generationPrompt. Do not enqueue a second,
+          // competing generic learn_lessons mutation.
+          if (navigator.onLine) void offlineSync.syncAll();
           clearPendingGenerationAttempt(userId);
           pendingGenerationAttempt.current = null;
           pendingGenerationId.current = null;
@@ -219,9 +205,9 @@ export default function LearnPageClientV2() {
       const message = e instanceof Error ? e.message : "Generation failed.";
       if (message === "REQUEST_TIMEOUT" && token) {
         try {
-          const recoveredResult = await requestJson<{ lesson?: { id?: string } }>("/api/learn?lessonId=" + encodeURIComponent(generationId),
+          const recoveredResult = await requestJson<{ lesson?: { id?: string; blocks?: unknown[] } }>("/api/learn?lessonId=" + encodeURIComponent(generationId),
             { headers: { Authorization: `Bearer ${token}` } }, REQUEST_TIMEOUT_MS);
-          if (recoveredResult.lesson?.id) {
+          if (recoveredResult.lesson?.id && Array.isArray(recoveredResult.lesson.blocks) && recoveredResult.lesson.blocks.length > 0) {
             clearPendingGenerationAttempt(userId);
             pendingGenerationAttempt.current = null;
             pendingGenerationId.current = null;
