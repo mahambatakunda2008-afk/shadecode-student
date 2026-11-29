@@ -31,15 +31,16 @@ export default function PaperViewerPage() {
   const userIdRef = useRef<string | null>(null);
   const loadSequenceRef = useRef(0);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (requestedUserId?: string | null) => {
     const sequence = ++loadSequenceRef.current;
     setLoading(true);
     setError(null);
     let cached = null as Awaited<ReturnType<typeof getOfflinePaper>>;
     try {
-      const { data: { session } } = await createClient().auth.getSession();
+      const currentUserId = requestedUserId === undefined
+        ? (await createClient().auth.getSession()).data.session?.user?.id ?? null
+        : requestedUserId;
       if (sequence !== loadSequenceRef.current) return;
-      const currentUserId = session?.user?.id ?? null;
       if (userIdRef.current !== currentUserId) {
         if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
         objectUrlRef.current = null;
@@ -100,7 +101,7 @@ export default function PaperViewerPage() {
         setSignedUrl(null);
         setDownloadedOffline(false);
         setLoading(true);
-        void load();
+        void load(nextUserId);
       }
     });
     return () => {
