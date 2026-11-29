@@ -1,5 +1,6 @@
 import { createResource, type ShadeNetResource } from "./content";
 import type { KnowledgeQuery, KnowledgeSource } from "./retrieval";
+import { extractClassicSearchCandidates, rankClassicResearchResults, unwrapClassicSearchUrl } from "@/lib/cortex/classicResearch";
 
 interface WebSearchItem {
   title: string;
@@ -151,4 +152,79 @@ export function createOpenWebKnowledgeSourceFromEnv(fetcher: Fetcher = fetch): K
   const tavilyKey = process.env.TAVILY_API_KEY?.trim();
   if (tavilyKey) return createTavilyWebSearchSource(tavilyKey, fetcher);
   return null;
+}
+
+
+const MAX_SEARCH_HTML_BYTES = 1_500_000;
+
+async function readBoundedSearchHtml(response: Response): Promise<string> {
+  const declared = Number(response.headers.get("content-length") ?? 0);
+  if (declared > MAX_SEARCH_HTML_BYTES) throw new Error("The search provider response was too large.");
+  if (!response.body) {
+    const text = await response.text();
+    if (text.length > MAX_SEARCH_HTML_BYTES) throw new Error("The search provider response was too large.");
+    return text;
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let total = 0;
+  let output = "";
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_SEARCH_HTML_BYTES) {
+        await reader.cancel();
+        throw new Error("The search provider response was too large.");
+      }
+      output += decoder.decode(value, { stream: true });
+    }
+    output += decoder.decode();
+    return output;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+/**
+ * Public search-engine fallback for Classic mode. It retrieves links and excerpts
+ * only; source pages remain unverified until the learner opens and reads them.
+ * The provider URL is fixed, redirects are disabled, and the caller supplies a
+ * bounded AbortSignal. No generative-AI or paid search key is required.
+ */
+export function createClassicPublicWebSearchSource(fetcher: Fetcher = fetch): KnowledgeSource {
+  return {
+    kind: "online",
+    async search(query, signal) {
+      const searchText = [query.subject, query.query].filter(Boolean).join(" ").slice(0, 240);
+      const url = new URL("https://html.duckduckgo.com/html/");
+      url.searchParams.set("q", searchText);
+      const response = await fetcher(url.toString(), {
+        method: "GET",
+        redirect: "error",
+        cache: "no-store",
+        signal,
+        headers: {
+          accept: "text/html",
+          "user-agent": "ShadeNet-Classic-Research/1.0",
+        },
+      });
+      if (!response.ok) throw new Error(`Public search returned HTTP ${response.status}.`);
+      const html = await readBoundedSearchHtml(response);
+      const candidates = extractClassicSearchCandidates(html)
+        .map((candidate) => ({ ...candidate, url: unwrapClassicSearchUrl(candidate.url) }))
+        .filter((candidate) => Boolean(candidate.url));
+      const ranked = rankClassicResearchResults(
+        candidates,
+        query.subject ?? "",
+        query.query,
+        Math.max(1, Math.min(8, query.limit ?? 8)),
+      );
+      return toResources(ranked.map((item) => ({
+        ...item,
+        publisher: new URL(item.url).hostname,
+      })), query);
+    },
+  };
 }
