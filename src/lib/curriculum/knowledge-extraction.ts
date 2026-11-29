@@ -66,7 +66,8 @@ function isHeading(line: string, profile: CurriculumExtractionProfile): HeadingI
     ...(profile.topicHeadings ?? []).map(normalizeHeading),
     ...(profile.terminologyHeadings ?? []).map(normalizeHeading),
   ]);
-  return allowed.has(info.normalized) ? info : null;
+  const numberedSubtopic = profile.cambridgeBulletLearningOutcomes && /^\d{1,2}\.\d{1,2}\s+/.test(info.raw);
+  return allowed.has(info.normalized) || numberedSubtopic ? info : null;
 }
 
 function getBiologyCurriculumStage(identity: CurriculumKnowledgeIdentity, topicCode?: string | null): string | undefined {
@@ -117,7 +118,7 @@ function extractSectionBlocks(
     // Cambridge Biology learning outcomes are parsed below into individually
     // numbered records. Avoid emitting the whole block as one generic outcome.
     if (profile.cambridgeNumberedLearningOutcomes && currentHeading.normalized === "learning outcomes") return;
-    const kind = profile.sectionKinds?.[currentHeading.normalized] ?? DEFAULT_SECTION_KINDS[currentHeading.normalized];
+    const kind = profile.sectionKinds?.[currentHeading.normalized] ?? DEFAULT_SECTION_KINDS[currentHeading.normalized] ?? (profile.cambridgeBulletLearningOutcomes && currentHeading.level > 1 ? "topic" : undefined);
     if (!kind || (!content && kind !== "topic")) return;
     // Topic headings are useful draft structure even when a source extractor
     // has not attached body text yet. Keep the title as a non-empty placeholder
@@ -295,7 +296,9 @@ function extractCambridgeBulletLearningOutcomes(
     if (bullet) {
       flush(index);
       const ordinal = items.filter((item) => item.parentId === currentTopic?.id).length + 1;
-      const code = `${currentTopic.code}.${ordinal}`;
+      const topicCode = currentTopic.title.match(/^(\d{1,2}\.\d{1,2})\s+/)?.[1] ?? currentTopic.code;
+      if (!topicCode) continue;
+      const code = `${topicCode}.${ordinal}`;
       startLine = index + 1;
       currentOutcome = makeItem("learning_outcome", bullet[1], bullet[1], identity, provenance, items.length, {
         code,
