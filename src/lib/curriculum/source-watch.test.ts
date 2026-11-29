@@ -76,9 +76,14 @@ describe("CoMP official source registry", () => {
     expect(mathematics.sectionKinds?.quadratics).toBe("topic");
     expect(mathematics.sectionKinds?.["hypothesis tests"]).toBe("topic");
     expect(mathematics.objectiveCodePattern).toBeUndefined();
+    expect(mathematics.cambridgeBulletLearningOutcomes).toBe(true);
 
     const physics = getCurriculumExtractionProfile("cambridge-9702-2025-2027");
+    expect(physics.cambridgeBulletLearningOutcomes).toBe(true);
     expect(physics.topicHeadings).toContain("waves");
+    expect(physics.sectionKinds?.["physical quantities and units"]).toBe("topic");
+    expect(physics.sectionKinds?.waves).toBe("topic");
+    expect(physics.sectionKinds?.["astronomy and cosmology"]).toBe("topic");
     expect(physics.sectionKinds?.["practical assessment"]).toBe("practical_activity");
 
     const computerScience = getCurriculumExtractionProfile("cambridge-9618-2027-2029");
