@@ -110,11 +110,11 @@ export default function PaperViewerPage() {
 
   // Best-effort: mark in_progress the first time the paper is opened.
   useEffect(() => {
-    if (paper && (!paper.state || paper.state.status === "not_started")) {
+    if (isOnline && paper && (!paper.state || paper.state.status === "not_started")) {
       patchState({ status: "in_progress" });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paper?.id]);
+  }, [paper?.id, isOnline]);
 
   async function patchState(patch: Record<string, unknown>) {
     setSaving(true);
@@ -170,7 +170,7 @@ export default function PaperViewerPage() {
   async function handleDownload() {
     if (!paper || !userId || downloading || !isOnline) return;
     setDownloading(true);
-    setDownloadProgress(0);
+    setDownloadProgress(null);
     setSaveMessage(null);
     try {
       // Refresh the short-lived signed URL at click time; a paper may stay open
@@ -182,6 +182,7 @@ export default function PaperViewerPage() {
       if (!fileResponse.ok) throw new Error("The paper file could not be downloaded. Please retry.");
       const declaredLength = Number(fileResponse.headers.get("content-length") ?? 0);
       if (declaredLength > MAX_OFFLINE_PAPER_BYTES) throw new Error("This paper is larger than the 50 MB offline limit.");
+      if (declaredLength > 0) setDownloadProgress(0);
       let file: Blob;
       if (fileResponse.body) {
         const reader = fileResponse.body.getReader();
@@ -230,7 +231,12 @@ export default function PaperViewerPage() {
 
   async function removeOfflineCopy() {
     if (!userId || !paper || !downloadedOffline) return;
-    await deleteOfflinePaper(userId, paper.id);
+    try {
+      await deleteOfflinePaper(userId, paper.id);
+    } catch {
+      setSaveMessage("The saved paper could not be removed. Please try again.");
+      return;
+    }
     setDownloadedOffline(false);
     if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
     objectUrlRef.current = null;
