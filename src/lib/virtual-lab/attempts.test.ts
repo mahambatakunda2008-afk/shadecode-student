@@ -37,6 +37,19 @@ describe("Virtual Lab attempts", () => {
     expect(validateVirtualLabAttempt({ ...attempt, status: "reviewed" }).some(issue => issue.path === "review")).toBe(true);
   });
 
+  it("requires an explicit teacher review before marking work reviewed", () => {
+    const submitted = transitionVirtualLabAttempt(base(), "submitted", "2026-11-29T10:03:00.000Z");
+    expect(() => transitionVirtualLabAttempt(submitted, "reviewed")).toThrow(/review record is required/i);
+    const reviewed = transitionVirtualLabAttempt(submitted, "reviewed", "2026-11-29T10:04:00.000Z", {
+      reviewerId: "teacher-1",
+      reviewedAt: "2026-11-29T10:04:00.000Z",
+      outcome: "needs_revision",
+      feedback: "Repeat the measurements and explain the control variables.",
+    });
+    expect(reviewed.status).toBe("reviewed");
+    expect(reviewed.review?.reviewerId).toBe("teacher-1");
+  });
+
   it("rejects illegal state transitions", () => {
     const submitted = transitionVirtualLabAttempt(base(), "submitted", "2026-11-29T10:03:00.000Z");
     expect(() => transitionVirtualLabAttempt(submitted, "in_progress")).toThrow(/Invalid Virtual Lab attempt transition/);
