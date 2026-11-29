@@ -18,6 +18,7 @@ export interface PendingExamSubmission {
 }
 
 const idFor = (userId: string, attemptId: string) => `exam_submission:${userId}:${attemptId}`;
+const syncInFlightByUser = new Map<string, Promise<{ synced: number; pending: number }>>();
 
 export async function queueExamSubmission(input: PendingExamSubmission) {
   if (!input.userId || !input.attemptId) throw new Error("Queued exam submission requires identity");
@@ -35,8 +36,17 @@ export async function getQueuedExamSubmission(userId: string, attemptId: string)
  * removed after the server result is saved locally, so a failed write can safely
  * retry against the server's idempotent attempt ledger.
  */
-export async function syncQueuedExamSubmissions(userId: string, accessToken: string): Promise<{ synced: number; pending: number }> {
-  if (!userId || !accessToken) return { synced: 0, pending: 0 };
+export function syncQueuedExamSubmissions(userId: string, accessToken: string): Promise<{ synced: number; pending: number }> {
+  if (!userId || !accessToken) return Promise.resolve({ synced: 0, pending: 0 });
+  const existing = syncInFlightByUser.get(userId);
+  if (existing) return existing;
+  const run = runQueuedExamSubmissionSync(userId, accessToken);
+  syncInFlightByUser.set(userId, run);
+  void run.finally(() => { if (syncInFlightByUser.get(userId) === run) syncInFlightByUser.delete(userId); }).catch(() => undefined);
+  return run;
+}
+
+async function runQueuedExamSubmissionSync(userId: string, accessToken: string): Promise<{ synced: number; pending: number }> {
   const records = await localFirstStore.list<PendingExamSubmission>("exam_submission", userId);
   let synced = 0;
   let pending = 0;
