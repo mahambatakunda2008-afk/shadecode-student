@@ -178,4 +178,53 @@ export const computingGenerators: QuestionGenerator[] = [
       };
     },
   },
+,
+  {
+    id: "cs.boolean-expression-evaluation",
+    subject: "Computer Science",
+    topic: "Boolean logic",
+    keywords: ["boolean", "logic", "logical", "operators", "and", "or", "not", "truth table", "expression"],
+    build(rng) {
+      const a = rng.int(0, 1);
+      const b = rng.int(0, 1);
+      const c = rng.int(0, 1);
+      const result = (a === 1 && b === 0) || c === 1 ? 1 : 0;
+      return {
+        question: `A = ${a}, B = ${b}, C = ${c}. Evaluate the Boolean expression (A AND NOT B) OR C. Give 1 for TRUE or 0 for FALSE.`,
+        numeric: exactInteger(result),
+        working: [
+          `NOT B = ${b === 0 ? 1 : 0}.`,
+          `A AND NOT B = ${a === 1 && b === 0 ? 1 : 0}.`,
+          `(A AND NOT B) OR C = ${result}.`,
+        ],
+        marks: 2,
+        params: { a, b, c, result },
+      };
+    },
+  },
+  {
+    id: "cs.linear-search-comparisons",
+    subject: "Computer Science",
+    topic: "Searching algorithms",
+    keywords: ["linear", "search", "searching", "algorithm", "array", "comparison", "comparisons", "trace"],
+    build(rng) {
+      const length = rng.int(5, 9);
+      const values = rng.shuffle(Array.from({ length: 12 }, (_, index) => (index + 1) * 3)).slice(0, length);
+      const found = rng.int(0, 1) === 1;
+      const target = found ? values[rng.int(0, length - 1)] : 100 + rng.int(1, 20);
+      const result = found ? values.indexOf(target) + 1 : length;
+      return {
+        question: `A linear search checks this array from left to right: [${values.join(", ")}]. The target is ${target}. How many comparisons are made before the algorithm finds the target, or confirms it is absent?`,
+        numeric: exactInteger(result),
+        working: [
+          `Compare the target (${target}) with each value in order, stopping at the first match.`,
+          found
+            ? `The target is at position ${result}, so ${result} comparison(s) are made.`
+            : `The target is absent, so every one of the ${length} elements is checked.`,
+        ],
+        marks: 2,
+        params: { values: values.join(","), target, found: found ? 1 : 0, length, result },
+      };
+    },
+  }
 ];
