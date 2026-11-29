@@ -83,7 +83,7 @@ export default function PastPapersPage() {
 
   useEffect(() => {
     let cancelled = false;
-    void (async () => {
+    const loadOfflinePapers = async () => {
       try {
         const { data: { session } } = await createClient().auth.getSession();
         if (!session?.user?.id) return;
@@ -94,8 +94,13 @@ export default function PastPapersPage() {
       } catch {
         // The online catalogue remains usable when local offline storage is unavailable.
       }
-    })();
-    return () => { cancelled = true; };
+    };
+    void loadOfflinePapers();
+    window.addEventListener("shadecode:offline-paper-updated", loadOfflinePapers);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("shadecode:offline-paper-updated", loadOfflinePapers);
+    };
   }, []);
 
   useEffect(() => {
