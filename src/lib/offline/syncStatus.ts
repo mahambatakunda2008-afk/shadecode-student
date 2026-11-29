@@ -12,7 +12,7 @@ export function combineOfflineSyncStatus(
   const failedLessons = lessons.filter((lesson) => lesson.syncStatus === "retry-needed").length;
   return {
     // Retry-needed lessons are still unsynced and must remain visible as device-saved work.
-    pending: queue.pending + lessons.length,
+    pending: queue.pending + lessons.filter((lesson) => lesson.syncStatus === "pending" || lesson.syncStatus === "retry-needed").length,
     failed: queue.failed + failedLessons,
   };
 }
