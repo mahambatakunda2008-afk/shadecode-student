@@ -53,7 +53,7 @@ describe("Classic public web search fallback", () => {
         <a class="result__a" href="https://biology.example.org/photosynthesis">Photosynthesis</a>
         <div class="result__snippet">Photosynthesis converts light energy into chemical energy.</div>
       </div>`;
-    const fetcher = vi.fn(async () => new Response(html, {
+    const fetcher = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response(html, {
       status: 200,
       headers: { "content-type": "text/html" },
     }));
