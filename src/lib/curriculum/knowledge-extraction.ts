@@ -14,6 +14,7 @@ export interface CurriculumExtractionProfile {
   terminologyHeadings?: string[];
   cambridgeNumberedLearningOutcomes?: boolean;
   cambridgeBulletLearningOutcomes?: boolean;
+  cambridgeNumberedCandidateOutcomes?: boolean;
 }
 
 const DEFAULT_SECTION_KINDS: Record<string, CurriculumKnowledgeKind> = {
@@ -316,6 +317,100 @@ function extractCambridgeBulletLearningOutcomes(
     if (currentOutcome) currentOutcome.content += ` ${line.replace(/^[–—-]\s*/, "")}`;
   }
   flush(lines.length);
+  return items;
+}
+
+function extractCambridgeNumberedCandidateOutcomes(
+  text: string,
+  identity: CurriculumKnowledgeIdentity,
+  provenance: CurriculumKnowledgeProvenance,
+  topics: CurriculumKnowledgeItem[],
+): CurriculumKnowledgeItem[] {
+  const topicByTitle = new Map(topics.map((topic) => [topic.title.trim().toLowerCase(), topic]));
+  const subtopicByCode = new Map(
+    topics.flatMap((topic) => {
+      const match = topic.title.match(/^(\d{1,2}\.\d{1,2})\s+/);
+      return match ? [[match[1], topic] as const] : [];
+    }),
+  );
+  const lines = text.split(/\r?\n/);
+  const items: CurriculumKnowledgeItem[] = [];
+  let currentSubtopic: CurriculumKnowledgeItem | undefined;
+  let currentTopic: CurriculumKnowledgeItem | undefined;
+  let inOutcomes = false;
+  let currentOutcome: CurriculumKnowledgeItem | undefined;
+
+  const flush = () => {
+    if (!currentOutcome) return;
+    currentOutcome.content = currentOutcome.content.replace(/\s+/g, " ").trim();
+    currentOutcome.title = currentOutcome.content;
+    items.push(currentOutcome);
+    currentOutcome = undefined;
+  };
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) continue;
+
+    const topLevel = line.match(/^(\d{1,2})\s+(.+)$/);
+    if (topLevel) {
+      const topic = topicByTitle.get(line.toLowerCase());
+      if (topic && currentTopic?.id !== topic.id) {
+        flush();
+        currentTopic = topic;
+        currentSubtopic = undefined;
+        inOutcomes = false;
+        continue;
+      }
+    }
+
+    const subtopic = line.match(/^(\d{1,2}\.\d{1,2})\s+(.+)$/);
+    if (subtopic) {
+      flush();
+      currentSubtopic = subtopicByCode.get(subtopic[1]);
+      currentTopic = currentSubtopic?.parentId
+        ? topics.find((topic) => topic.id === currentSubtopic?.parentId)
+        : currentTopic;
+      inOutcomes = false;
+      continue;
+    }
+
+    if (/^Candidates should be able to:?$/i.test(line)) {
+      flush();
+      inOutcomes = Boolean(currentSubtopic);
+      continue;
+    }
+
+    if (/^(?:Notes(?: and examples)?|Notes and guidance|Additional guidance)$/i.test(line)) {
+      flush();
+      inOutcomes = false;
+      continue;
+    }
+
+    if (!inOutcomes || !currentSubtopic) continue;
+
+    const numberedOutcome = line.match(/^(\d{1,2})\s+(.+)$/);
+    if (numberedOutcome) {
+      flush();
+      const topicCode = currentSubtopic.title.match(/^(\d{1,2}\.\d{1,2})\s+/)?.[1];
+      if (!topicCode) continue;
+      const code = topicCode + "." + numberedOutcome[1];
+      currentOutcome = makeItem("learning_outcome", numberedOutcome[2], numberedOutcome[2], identity, provenance, items.length, {
+        code,
+        parentId: currentSubtopic.id,
+        metadata: {
+          extraction: "cambridge-numbered-candidate-outcome",
+          stableKey: [identity.boardId, identity.qualificationId, identity.syllabusId, identity.syllabusVersion, identity.subjectId, "learning-outcome", code].join("|"),
+          topicCode: currentTopic?.title.match(/^(\d{1,2})/)?.[1] ?? null,
+        },
+      });
+      continue;
+    }
+
+    if (currentOutcome) currentOutcome.content += " " + line.replace(/^[•●▪–—-]\s*/, "");
+  }
+
+  flush();
   return items;
 }
 
@@ -711,6 +806,9 @@ export function extractCurriculumKnowledge(
   const bulletLearningOutcomes = profile.cambridgeBulletLearningOutcomes
     ? extractCambridgeBulletLearningOutcomes(text, identity, provenance, sectionItems.filter((item) => item.kind === "topic"))
     : [];
+  const numberedCandidateOutcomes = profile.cambridgeNumberedCandidateOutcomes
+    ? extractCambridgeNumberedCandidateOutcomes(text, identity, provenance, sectionItems.filter((item) => item.kind === "topic"))
+    : [];
   const biologyStructure = profile.cambridgeNumberedLearningOutcomes
     ? extractCambridgeNumberedLearningOutcomes(text, identity, provenance, sectionItems.filter((item) => item.kind === "topic"))
     : [];
@@ -725,7 +823,7 @@ export function extractCurriculumKnowledge(
   const papers = extractPatternLines(text, identity, provenance, profile.paperPatterns, "paper_component");
 
   const seen = new Set<string>();
-  return [...sectionItems, ...bulletLearningOutcomes, ...biologyStructure, ...practicalAssessment, ...practicalSkillExpectations, ...objectives, ...assessments, ...papers].filter((item) => {
+  return [...sectionItems, ...bulletLearningOutcomes, ...numberedCandidateOutcomes, ...biologyStructure, ...practicalAssessment, ...practicalSkillExpectations, ...objectives, ...assessments, ...papers].filter((item) => {
     const key = `${item.kind}:${item.code ?? ""}:${item.kind === "topic" ? item.title.toLowerCase() + ":" : ""}${item.content.toLowerCase().replace(/\s+/g, " ")}`;
     if (seen.has(key)) return false;
     seen.add(key);
