@@ -1,0 +1,159 @@
+import { test, devices, expect } from "@playwright/test";
+import fs from "node:fs";
+import { signIn } from "../learn/auth";
+import { classify, visitThenGoOffline, clock } from "./helpers";
+
+/**
+ * Offline FUNCTIONALITY, not just page loading: use the features with the network off, reload offline to prove the
+ * work stayed on the device, reconnect and confirm it synced without being lost or duplicated.
+ * Tasks and Focus assert (the app promises they work without internet). Lessons, exams and the extra screens only
+ * record what happened, so the matrix shows where work remains. Output: offline-metrics/functionality.json
+ */
+const { defaultBrowserType: _ignored, ...pixel } = devices["Pixel 7"];
+void _ignored;
+test.use({ ...pixel, viewport: { width: 390, height: 800 }, serviceWorkers: "allow" });
+
+const OUT = "offline-metrics";
+const results: Record<string, unknown>[] = [];
+test.beforeAll(() => fs.mkdirSync(OUT, { recursive: true }));
+test.afterAll(() => fs.writeFileSync(`${OUT}/functionality.json`, JSON.stringify(results, null, 2)));
+test.beforeEach(async ({ page }) => { page.on("dialog", (d) => void d.accept()); });
+
+test("tasks: add subject, add task and complete it offline; survives reload; syncs on reconnect", async ({ page, context }) => {
+  test.setTimeout(240_000);
+  await signIn(page);
+  const stamp = clock();
+  const subject = `OfflineQA ${stamp}`;
+  const task = `Offline task ${stamp}`;
+  const row: Record<string, unknown> = { page: "tasks offline workflow" };
+  try {
+    await visitThenGoOffline(page, context, "/tasks");
+    await page.goto("/tasks", { waitUntil: "domcontentloaded" });
+    await page.getByLabel("Subject name").fill(subject);
+    await page.getByLabel("Subject name").press("Enter");
+    await expect(page.getByText(subject).first()).toBeVisible({ timeout: 8000 });
+    row.addSubjectOffline = "ok";
+    const taskInput = page.getByLabel(`New task for ${subject}`);
+    await taskInput.fill(task);
+    await taskInput.press("Enter");
+    await expect(page.getByText(task).first()).toBeVisible({ timeout: 8000 });
+    row.addTaskOffline = "ok";
+    await page.getByRole("button", { name: `Complete ${task}` }).click();
+    await expect(page.getByRole("button", { name: `${task} completed` })).toBeVisible({ timeout: 8000 });
+    row.completeTaskOffline = "ok";
+
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForTimeout(3000);
+    row.persistsAfterOfflineReload = (await page.getByText(task).count()) > 0 ? "ok" : "LOST";
+    expect(row.persistsAfterOfflineReload, "the task must still be there after reloading offline").toBe("ok");
+
+    await context.setOffline(false);
+    await page.waitForTimeout(12_000); // allow auto-sync
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForTimeout(4000);
+    const count = await page.getByText(task, { exact: true }).count();
+    row.afterReconnect = count === 1 ? "ok (1 copy)" : count === 0 ? "LOST after sync" : `DUPLICATED x${count}`;
+    expect(count, "after reconnecting the task should exist exactly once").toBe(1);
+  } finally {
+    results.push(row);
+    await context.setOffline(false);
+    await page.getByRole("button", { name: `Delete ${subject}` }).click({ timeout: 4000 }).catch(() => undefined);
+  }
+});
+
+test("focus: timer starts and counts down offline", async ({ page, context }) => {
+  test.setTimeout(180_000);
+  await signIn(page);
+  const row: Record<string, unknown> = { page: "focus timer offline" };
+  try {
+    await visitThenGoOffline(page, context, "/focus");
+    await page.goto("/focus", { waitUntil: "domcontentloaded" });
+    const readTime = async () => ((await page.locator("body").innerText()).match(/\b\d{1,2}:\d{2}\b/) ?? [""])[0];
+    await expect.poll(readTime, { timeout: 10_000 }).not.toBe("");
+    const before = await readTime();
+    await page.getByRole("button", { name: /start focus/i }).first().click();
+    await page.waitForTimeout(4000);
+    const after = await readTime();
+    row.before = before; row.after = after;
+    row.verdict = before !== after ? "ok (counting down)" : "NOT RUNNING";
+    expect(after, "the timer should be counting down offline").not.toBe(before);
+  } finally {
+    results.push(row);
+    await context.setOffline(false);
+  }
+});
+
+test("lesson: open a saved lesson offline and interact with it", async ({ page, context }) => {
+  test.setTimeout(180_000);
+  await signIn(page);
+  const row: Record<string, unknown> = { page: "lesson offline interaction" };
+  try {
+    await page.goto("/learn/history", { waitUntil: "domcontentloaded" });
+    await page.waitForTimeout(2500);
+    const href = await page.evaluate(() => {
+      const skip = /^\/learn\/(history|paper|subjects|tutorials|components)(\/|$)/;
+      return Array.from(document.querySelectorAll<HTMLAnchorElement>('a[href^="/learn/"]')).map((a) => a.getAttribute("href") ?? "").find((h) => !skip.test(h)) ?? null;
+    });
+    row.lesson = href ?? "none found";
+    if (!href) return;
+    await visitThenGoOffline(page, context, href);
+    await page.goto(href, { waitUntil: "domcontentloaded" });
+    await page.waitForTimeout(3500);
+    Object.assign(row, await classify(page));
+    const before = await page.locator("body").innerText();
+    const target = page.locator('[role="radio"], [role="option"], button:has-text("Check"), button:has-text("Submit"), button:has-text("Reveal"), button:has-text("Show answer")').first();
+    row.interactiveControls = await page.locator('[role="radio"], [role="option"], button:has-text("Check"), button:has-text("Submit"), button:has-text("Reveal"), button:has-text("Show answer")').count();
+    if (await target.count()) {
+      await target.click({ timeout: 4000 }).catch(() => undefined);
+      await page.waitForTimeout(1500);
+      row.reactedToTap = (await page.locator("body").innerText()) !== before ? "yes" : "no change";
+    }
+  } finally {
+    results.push(row);
+    await context.setOffline(false);
+  }
+});
+
+test("exam simulation: can an exam be started offline", async ({ page, context }) => {
+  test.setTimeout(180_000);
+  await signIn(page);
+  const row: Record<string, unknown> = { page: "exam-sim offline start" };
+  const failed: string[] = [];
+  try {
+    await visitThenGoOffline(page, context, "/exam-sim");
+    page.on("requestfailed", (r) => failed.push(new URL(r.url()).pathname));
+    await page.goto("/exam-sim", { waitUntil: "domcontentloaded" });
+    await page.waitForTimeout(3000);
+    row.buttons = (await page.getByRole("button").allInnerTexts()).map((t) => t.trim()).filter(Boolean).slice(0, 14);
+    const start = page.getByRole("button", { name: /start|begin|build|generate|create/i }).first();
+    if (await start.count()) {
+      await start.click({ timeout: 4000 }).catch(() => undefined);
+      await page.waitForTimeout(5000);
+      Object.assign(row, await classify(page));
+      row.urlAfter = new URL(page.url()).pathname;
+    } else row.start = "no start control found";
+    row.failedRequests = [...new Set(failed)].slice(0, 8);
+  } finally {
+    results.push(row);
+    await context.setOffline(false);
+  }
+});
+
+test("more screens open offline", async ({ page, context }) => {
+  test.setTimeout(280_000);
+  await signIn(page);
+  const routes = ["/analytics", "/insights", "/leaderboard", "/projects", "/subjects", "/studyspace", "/workmate", "/code-lab", "/comp-lab", "/practical-practice", "/math-checker", "/discovery", "/support", "/feedback"];
+  for (const r of routes) { await page.goto(r, { waitUntil: "domcontentloaded" }).catch(() => undefined); await page.waitForTimeout(1500); }
+  await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+  await page.waitForTimeout(2500);
+  await context.setOffline(true);
+  for (const r of routes) {
+    const started = Date.now();
+    const nav = await page.goto(r, { waitUntil: "domcontentloaded", timeout: 15_000 }).then(() => "loaded").catch(() => "load-failed");
+    const ms = Date.now() - started;
+    await page.waitForTimeout(2500);
+    const c = nav === "load-failed" ? { verdict: "load-failed", heading: "", textLength: 0 } : await classify(page);
+    results.push({ page: `hard ${r}`, ...c, domContentLoadedMs: ms });
+  }
+  await context.setOffline(false);
+});
