@@ -335,4 +335,30 @@ export const mathsGenerators: QuestionGenerator[] = [
     },
   },
 
+
+  {
+    id: "maths.quadratic-completing-square-minimum",
+    subject: "Mathematics",
+    topic: "Quadratic equations",
+    keywords: ["quadratic", "quadratics", "completing", "complete", "square", "turning", "point", "minimum", "vertex", "pure 1"],
+    build(rng) {
+      const a = rng.int(1, 4);
+      const h = rng.int(-5, 5);
+      const k = rng.int(-8, 8);
+      const b = -2 * a * h;
+      const c = a * h * h + k;
+      return {
+        question: `The curve has equation \\(y = ${polynomial([[a, "x^2"], [b, "x"], [c, ""]])}\\). Find the minimum value of \\(y\\).`,
+        numeric: exactInteger(k),
+        working: [
+          `Factorise the quadratic terms: \\(y = ${a} (x^2 ${signed(-2 * h)}x) + ${c}\\).`,
+          `Complete the square: \\(y = ${a}(x ${signed(-h)})^2 ${signed(k)}\\).`,
+          `Since \\(a > 0\\), the square term is non-negative. The minimum value is ${k}.`,
+        ],
+        marks: 3,
+        params: { a, b, c, h, k },
+      };
+    },
+  },
+
 ];
