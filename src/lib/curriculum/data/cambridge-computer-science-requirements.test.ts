@@ -6,6 +6,9 @@ import {
   CAMBRIDGE_0984_CS_REQUIREMENTS,
   CAMBRIDGE_2210_CS_REQUIREMENTS,
   CAMBRIDGE_9618_ASSESSMENT_OBJECTIVES,
+  CAMBRIDGE_9618_COMPONENTS,
+  CAMBRIDGE_9618_ROUTES,
+  CAMBRIDGE_CS_PROVENANCE,
   CAMBRIDGE_9618_CS_REQUIREMENTS,
   CAMBRIDGE_9618_COMMAND_WORDS,
   CAMBRIDGE_9618_EXAM_REQUIREMENTS,
@@ -40,6 +43,26 @@ describe("Cambridge Computer Science requirements", () => {
     expect(CAMBRIDGE_9618_EXAM_REQUIREMENTS).toHaveLength(6);
     expect(CAMBRIDGE_9618_COMMAND_WORDS).toContain("justify");
     expect(CAMBRIDGE_9618_COMMAND_WORDS).toContain("analyse");
+  });
+
+  it("models the current 9618 version 3 paper structure, routes and restrictions", () => {
+    expect(CAMBRIDGE_CS_PROVENANCE.sourceDocument).toContain("version 3 October 2026");
+    expect(CAMBRIDGE_9618_COMPONENTS.map((paper) => paper.paper)).toEqual([1, 2, 3, 4]);
+    expect(CAMBRIDGE_9618_COMPONENTS.every((paper) => paper.calculatorAllowed === false)).toBe(true);
+    expect(CAMBRIDGE_9618_COMPONENTS.every((paper) => paper.ao1 + paper.ao2 + paper.ao3 === 100)).toBe(true);
+    expect(CAMBRIDGE_9618_COMPONENTS[0]).toMatchObject({
+      durationMinutes: 90, marks: 75, asLevelWeightingPercent: 50, aLevelWeightingPercent: 25,
+    });
+    expect(CAMBRIDGE_9618_COMPONENTS[1]).toMatchObject({
+      durationMinutes: 120, marks: 75, format: "written-pseudocode",
+    });
+    expect(CAMBRIDGE_9618_COMPONENTS[3]).toMatchObject({
+      durationMinutes: 150, marks: 75, internetAllowed: false, emailAllowed: false,
+      completeProgramCodeRequired: true, testingEvidenceRequired: true,
+      evidenceDocumentRequired: true, autosaveRecommended: true, sourceFilesContainBinaryFiles: false,
+    });
+    expect(CAMBRIDGE_9618_ROUTES.find((route) => route.route === "AS Level only")?.papers).toEqual([1, 2]);
+    expect(CAMBRIDGE_9618_ROUTES.find((route) => route.route === "A Level linear")?.papers).toEqual([1, 2, 3, 4]);
   });
 
   it("covers all 44 9618 syllabus subsections with draft learning requirements", () => {
