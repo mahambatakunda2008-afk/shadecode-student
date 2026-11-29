@@ -15,7 +15,29 @@ function polynomial(terms: Array<[number, string]>): string {
   return parts.join(" ") || "0";
 }
 
-export const mathsGenerators: QuestionGenerator[] = [
+export const mathsGenerators: QuestionGenerator[] = [\n  {
+    id: "maths.linear-equation-brackets",
+    subject: "Mathematics", topic: "Algebra",
+    keywords: ["algebra", "equations", "linear", "brackets", "solve", "pure 1"],
+    build(rng) {
+      const a=rng.int(2,6), x=rng.int(-6,6), b=rng.int(-5,5), c=a*(x+b);
+      return {question: `Solve ${a}(x ${signed(b)}) = ${c}.`, numeric:exactInteger(x),
+        working:[`Divide both sides by ${a}: x ${signed(b)} = ${c/a}.`,`Rearrange to obtain x = ${x}.`],
+        marks:2,params:{a,x,b,c} };
+    },
+  },
+  {
+    id: "maths.indices-negative-power",
+    subject: "Mathematics", topic: "Indices",
+    keywords: ["indices", "index", "negative", "powers", "exponent", "pure 1"],
+    build(rng) {
+      const base=rng.pick([2,3,4,5] as const), power=rng.int(1,4), exact=1/(base**power);
+      return {question:`Evaluate ${base}^{-${power}}. Give your answer as a decimal.`,numeric:{exact,tolerance:1e-8},
+        working:[`A negative index means take the reciprocal.`,`${base}^{-${power}} = 1/${base}^{${power}} = ${exact}.`],
+        marks:2,params:{base,power,answer:exact} };
+    },
+  },
+
   {
     id: "maths.quadratic-roots",
     subject: "Mathematics",
