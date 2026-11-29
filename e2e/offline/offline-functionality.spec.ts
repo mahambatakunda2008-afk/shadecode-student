@@ -79,7 +79,7 @@ test("focus: timer starts and counts down offline", async ({ page, context }) =>
     expect(after, "the timer should be counting down offline").not.toBe(before);
   } finally {
     results.push(row);
-    await context.setOffline(false);
+    await context.setOffline(false).catch(() => undefined);
   }
 });
 
@@ -89,7 +89,7 @@ test("lesson: open a saved lesson offline and interact with it", async ({ page, 
   const row: Record<string, unknown> = { page: "lesson offline interaction" };
   try {
     await page.goto("/learn/history", { waitUntil: "domcontentloaded" });
-    await page.waitForTimeout(2500);
+    await page.locator('a[href^="/learn/"]:not([href^="/learn/history"]):not([href^="/learn/paper"]):not([href^="/learn/subjects"]):not([href^="/learn/tutorials"])').first().waitFor({ timeout: 12_000 }).catch(() => undefined);
     const href = await page.evaluate(() => {
       const skip = /^\/learn\/(history|paper|subjects|tutorials|components)(\/|$)/;
       return Array.from(document.querySelectorAll<HTMLAnchorElement>('a[href^="/learn/"]')).map((a) => a.getAttribute("href") ?? "").find((h) => !skip.test(h)) ?? null;
@@ -110,7 +110,7 @@ test("lesson: open a saved lesson offline and interact with it", async ({ page, 
     }
   } finally {
     results.push(row);
-    await context.setOffline(false);
+    await context.setOffline(false).catch(() => undefined);
   }
 });
 
@@ -125,7 +125,7 @@ test("exam simulation: can an exam be started offline", async ({ page, context }
     await page.goto("/exam-sim", { waitUntil: "domcontentloaded" });
     await page.waitForTimeout(3000);
     row.buttons = (await page.getByRole("button").allInnerTexts()).map((t) => t.trim()).filter(Boolean).slice(0, 14);
-    const start = page.getByRole("button", { name: /start|begin|build|generate|create/i }).first();
+    const start = page.getByRole("button", { name: /enter exam room|start|begin|build|generate/i }).first();
     if (await start.count()) {
       await start.click({ timeout: 4000 }).catch(() => undefined);
       await page.waitForTimeout(5000);
@@ -135,7 +135,7 @@ test("exam simulation: can an exam be started offline", async ({ page, context }
     row.failedRequests = [...new Set(failed)].slice(0, 8);
   } finally {
     results.push(row);
-    await context.setOffline(false);
+    await context.setOffline(false).catch(() => undefined);
   }
 });
 
@@ -155,5 +155,5 @@ test("more screens open offline", async ({ page, context }) => {
     const c = nav === "load-failed" ? { verdict: "load-failed", heading: "", textLength: 0 } : await classify(page);
     results.push({ page: `hard ${r}`, ...c, domContentLoadedMs: ms });
   }
-  await context.setOffline(false);
+  await context.setOffline(false).catch(() => undefined);
 });

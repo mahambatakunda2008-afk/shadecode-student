@@ -36,16 +36,15 @@ jobs:
         run: |
           node -e "
           const fs=require('fs');
-          const files=['offline-metrics/offline.json','offline-metrics/functionality.json'].filter(f=>fs.existsSync(f));
-          if(!files.length)process.exit(0);
-          const rows=files.flatMap(f=>JSON.parse(fs.readFileSync(f,'utf8'))).map(m=>{
-            const {page,...rest}=m;
-            return page+' => '+JSON.stringify(rest);
-          });
-          const text=rows.join('\\n');
-          const esc=text.replace(/%/g,'%25').replace(/\\r/g,'%0D').replace(/\\n/g,'%0A');
-          console.log('::notice title=offline results (all screens)::'+esc);
-          if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'## Offline results\\n\\n'+rows.map(r=>'- '+r).join('\\n')+'\\n');
+          const slim=m=>{const {page,failedRequests,...rest}=m; if(Array.isArray(failedRequests))rest.failedRequests=failedRequests.length; return page+' => '+JSON.stringify(rest);};
+          const esc=t=>t.replace(/%/g,'%25').replace(/\\r/g,'%0D').replace(/\\n/g,'%0A');
+          for(const [f,title] of [['functionality','offline FUNCTIONALITY'],['offline','offline NAVIGATION']]){
+            const path='offline-metrics/'+f+'.json';
+            if(!fs.existsSync(path))continue;
+            const rows=JSON.parse(fs.readFileSync(path,'utf8')).map(slim);
+            console.log('::notice title='+title+'::'+esc(rows.join('\\n')));
+            if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'## '+title+'\\n\\n'+rows.map(r=>'- '+r).join('\\n')+'\\n');
+          }
           "
 
       - name: Upload report
