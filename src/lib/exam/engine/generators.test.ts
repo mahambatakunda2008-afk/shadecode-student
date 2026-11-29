@@ -123,6 +123,22 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
   "cs.hex-to-denary": (p, exact) => expect(exact).toBe(parseInt(String(p.hex), 16)),
   "cs.image-file-size": (p, exact) => expect(exact * 8).toBe(n(p.w) * n(p.h) * n(p.depth)),
   "cs.sound-file-size": (p, exact) => expect(exact * 8).toBe(n(p.rate) * n(p.seconds) * n(p.depth)),
+  "cs.pseudocode-assignment-trace": (p, exact) => {
+    expect(n(p.x)).toBe(n(p.a) * n(p.b) + n(p.c));
+    expect(exact).toBe(n(p.x) - n(p.a));
+    expect(exact).toBe(n(p.result));
+  },
+  "cs.pseudocode-loop-accumulator": (p, exact) => {
+    let total = 0;
+    for (let counter = 1; counter <= n(p.n); counter++) total += counter * n(p.step);
+    expect(exact).toBe(total);
+    expect(exact).toBe(n(p.result));
+  },
+  "cs.array-element-update": (p, exact) => {
+    expect(exact).toBe(n(p.first) + n(p.second));
+    expect(exact).toBe(n(p.result));
+    expect(n(p.third)).not.toBe(exact);
+  },
   // Form 1-4 Mathematics
   "maths.jr.percentage-of": (p, exact) => near((n(p.amount) / 100) * n(p.pct), exact),
   "maths.jr.percentage-change": (p, exact) => near((Math.abs(n(p.newValue) - n(p.oldValue)) / n(p.oldValue)) * 100, exact, 1e-9),
