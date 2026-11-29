@@ -256,7 +256,7 @@ function extractCambridgeBulletLearningOutcomes(
 ): CurriculumKnowledgeItem[] {
   const topicByCode = new Map<string, CurriculumKnowledgeItem>();
   for (const topic of topics) {
-    const match = topic.title.match(/^(\\d{1,2}\\.\\d{1,2})\\s+/);
+    const match = topic.title.match(/^(\d{1,2}\.\d{1,2})\s+/);
     if (match) topicByCode.set(match[1], topic);
   }
   const lines = text.split(/\r?\n/);
@@ -267,7 +267,7 @@ function extractCambridgeBulletLearningOutcomes(
   let startLine = 0;
   const flush = (endLine: number) => {
     if (!currentOutcome) return;
-    currentOutcome.content = currentOutcome.content.replace(/\\s+/g, " ").trim();
+    currentOutcome.content = currentOutcome.content.replace(/\s+/g, " ").trim();
     currentOutcome.title = currentOutcome.content;
     currentOutcome.provenance = { ...currentOutcome.provenance, sectionOrPage: provenance.sectionOrPage ?? `Outcome ${currentOutcome.code}` };
     currentOutcome.metadata = { ...(currentOutcome.metadata ?? {}), lineStart: startLine, lineEnd: endLine };
@@ -277,7 +277,7 @@ function extractCambridgeBulletLearningOutcomes(
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index].trim();
     if (!line) continue;
-    const subtopic = line.match(/^(\\d{1,2}\\.\\d{1,2})\\s+(.+)$/);
+    const subtopic = line.match(/^(\d{1,2}\.\d{1,2})\s+(.+)$/);
     if (subtopic) {
       flush(index);
       currentTopic = topicByCode.get(subtopic[1]);
@@ -295,7 +295,7 @@ function extractCambridgeBulletLearningOutcomes(
       continue;
     }
     if (!inOutcomes || !currentTopic) continue;
-    const bullet = line.match(/^[•●▪]\\s*(.+)$/);
+    const bullet = line.match(/^[•●▪]\s*(.+)$/);
     if (bullet) {
       flush(index);
       const ordinal = items.filter((item) => item.parentId === currentTopic?.id).length + 1;
@@ -313,7 +313,7 @@ function extractCambridgeBulletLearningOutcomes(
       });
       continue;
     }
-    if (currentOutcome) currentOutcome.content += ` ${line.replace(/^[–—-]\\s*/, "")}`;
+    if (currentOutcome) currentOutcome.content += ` ${line.replace(/^[–—-]\s*/, "")}`;
   }
   flush(lines.length);
   return items;
