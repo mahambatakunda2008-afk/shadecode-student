@@ -156,6 +156,73 @@ export const CURRICULUM_EXTRACTION_PROFILES: Record<string, CurriculumExtraction
     paperPatterns: COMMON_PAPER_PATTERNS,
   },
 
+  "cambridge-9709-2026-2027": {
+    // 9709 headings are numbered topic names grouped beneath six selectable
+    // components. Preserve that hierarchy rather than treating every numbered
+    // heading as a learning objective.
+    topicHeadings: [
+      "pure mathematics 1", "pure mathematics 2", "pure mathematics 3",
+      "mechanics", "probability & statistics 1", "probability & statistics 2",
+      "quadratics", "functions", "coordinate geometry", "circular measure",
+      "trigonometry", "series", "differentiation", "integration", "algebra",
+      "logarithmic and exponential functions", "numerical solution of equations",
+      "vectors", "differential equations", "complex numbers", "forces and equilibrium",
+      "kinematics of motion in a straight line", "momentum", "newton's laws of motion",
+      "energy, work and power", "representation of data", "permutations and combinations",
+      "probability", "discrete random variables", "the normal distribution",
+      "the poisson distribution", "linear combinations of random variables",
+      "continuous random variables", "sampling and estimation", "hypothesis tests",
+    ],
+    sectionKinds: {
+      "content overview": "content_scope",
+      "subject content": "content_scope",
+      "pure mathematics 1": "topic",
+      "pure mathematics 2": "topic",
+      "pure mathematics 3": "topic",
+      mechanics: "topic",
+      "probability & statistics 1": "topic",
+      "probability & statistics 2": "topic",
+      quadratics: "topic",
+      functions: "topic",
+      "coordinate geometry": "topic",
+      "circular measure": "topic",
+      trigonometry: "topic",
+      series: "topic",
+      differentiation: "topic",
+      integration: "topic",
+      algebra: "topic",
+      "logarithmic and exponential functions": "topic",
+      "numerical solution of equations": "topic",
+      vectors: "topic",
+      "differential equations": "topic",
+      "complex numbers": "topic",
+      "forces and equilibrium": "topic",
+      "kinematics of motion in a straight line": "topic",
+      momentum: "topic",
+      "newton's laws of motion": "topic",
+      "energy, work and power": "topic",
+      "representation of data": "topic",
+      "permutations and combinations": "topic",
+      probability: "topic",
+      "discrete random variables": "topic",
+      "the normal distribution": "topic",
+      "the poisson distribution": "topic",
+      "linear combinations of random variables": "topic",
+      "continuous random variables": "topic",
+      "sampling and estimation": "topic",
+      "hypothesis tests": "topic",
+      assessment: "assessment_requirement",
+      "assessment overview": "assessment_requirement",
+      "assessment objectives": "assessment_requirement",
+      "examination format": "examination_format",
+      "paper structure": "paper_component",
+      "command words": "terminology",
+      "prior knowledge": "prerequisite",
+    },
+    assessmentPatterns: COMMON_ASSESSMENT_PATTERNS,
+    paperPatterns: COMMON_PAPER_PATTERNS,
+  },
+
   "cambridge-as-a-level-physics-9702": {
     topicHeadings: [
       "physical quantities and units", "kinematics", "dynamics", "forces, density and pressure",
@@ -363,8 +430,13 @@ export const CURRICULUM_EXTRACTION_PROFILES: Record<string, CurriculumExtraction
 
 };
 
+const CURRICULUM_EXTRACTION_PROFILE_ALIASES: Record<string, string> = {
+  "cambridge-9702-2025-2027": "cambridge-as-a-level-physics-9702",
+};
+
 export function getCurriculumExtractionProfile(sourceId: string): CurriculumExtractionProfile {
-  return CURRICULUM_EXTRACTION_PROFILES[sourceId] ?? {
+  const profileId = CURRICULUM_EXTRACTION_PROFILE_ALIASES[sourceId] ?? sourceId;
+  return CURRICULUM_EXTRACTION_PROFILES[profileId] ?? {
     topicHeadings: COMMON_HEADINGS,
     assessmentPatterns: COMMON_ASSESSMENT_PATTERNS,
     paperPatterns: COMMON_PAPER_PATTERNS,
