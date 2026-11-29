@@ -639,6 +639,36 @@ describe("Cambridge Mathematics 9709 2026–2027 extraction profile", () => {
     expect(outcomes.some((item) => item.content.includes("For example"))).toBe(false);
   });
 
+  it("recognizes curly apostrophes in official 9709 topic headings", async () => {
+    const { getCurriculumExtractionProfile } = await import("./extraction-profiles");
+    const items = extractCurriculumKnowledge(
+      [
+        "4 Mechanics",
+        "4.4 Newton’s laws of motion",
+        "Candidates should be able to:",
+        "• apply Newton’s laws of motion.",
+        "Notes and examples",
+        "Examples may involve friction.",
+      ].join("\\n"),
+      {
+        boardId: "cambridge",
+        qualificationId: "cambridge-as-a-level",
+        level: "as_a_level",
+        syllabusId: "cambridge-9709",
+        syllabusVersion: "2026-2027",
+        subjectId: "mathematics",
+      },
+      provenance,
+      getCurriculumExtractionProfile("cambridge-9709-2026-2027"),
+    );
+    const component = items.find((item) => item.title === "4 Mechanics");
+    const topic = items.find((item) => item.title === "4.4 Newton’s laws of motion");
+    const outcome = items.find((item) => item.kind === "learning_outcome");
+    expect(topic?.parentId).toBe(component?.id);
+    expect(outcome?.code).toBe("4.4.1");
+    expect(outcome?.parentId).toBe(topic?.id);
+  });
+
   it("reconstructs all 153 official 9709 learning outcomes under their 38 topics", async () => {
     const { getCurriculumExtractionProfile } = await import("./extraction-profiles");
     const rows = buildCambridge9709Rows();
