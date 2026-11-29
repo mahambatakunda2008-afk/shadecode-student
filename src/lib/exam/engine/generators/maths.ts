@@ -295,6 +295,47 @@ export const mathsGenerators: QuestionGenerator[] = [
   },
 
   {
+    id: "maths.coordinate-distance",
+    subject: "Mathematics",
+    topic: "Coordinate geometry",
+    keywords: ["coordinate", "geometry", "distance", "midpoint", "points", "pure 1"],
+    build(rng) {
+      const x1 = rng.int(-8, 5);
+      const y1 = rng.int(-8, 5);
+      const dx = rng.int(1, 8);
+      const dy = rng.int(1, 8);
+      const squared = dx * dx + dy * dy;
+      const exact = Math.sqrt(squared);
+      const { value, tolerance } = roundSF(exact, 3);
+      return {
+        question: `Find the distance between the points \\(A(${x1}, ${y1})\\) and \\(B(${x1 + dx}, ${y1 + dy})\\). Give your answer to 3 significant figures.`,
+        numeric: { exact, tolerance },
+        working: [`\\(AB = \\sqrt{(${dx})^2 + (${dy})^2}\\)`, `\\(AB = ${value}\\)`],
+        marks: 2,
+        params: { x1, y1, dx, dy, squared },
+      };
+    },
+  },
+  {
+    id: "maths.coordinate-line-intercept",
+    subject: "Mathematics",
+    topic: "Coordinate geometry",
+    keywords: ["coordinate", "geometry", "straight line", "gradient", "intercept", "equation", "pure 1"],
+    build(rng) {
+      const m = rng.int(-5, 5) || 2;
+      const x = rng.int(-6, 6);
+      const y = rng.int(-8, 8);
+      const c = y - m * x;
+      return {
+        question: `A straight line has gradient ${m} and passes through \\((${x}, ${y})\\). Find its y-intercept.`,
+        numeric: exactInteger(c),
+        working: [`Use \\(y = mx + c\\).`, `\\(c = y - mx = ${y} - (${m})(${x}) = ${c}\\)`],
+        marks: 2,
+        params: { m, x, y, c },
+      };
+    },
+  },
+  {
     id: "maths.circular-measure-arc-length",
     subject: "Mathematics",
     topic: "Circular measure",
