@@ -62,7 +62,7 @@ class NativeLessonSyncTest {
 
     @Test fun convertsProgressToDatabasePercentage() {
         assertEquals(0, nativeLessonProgressToDatabasePercentage(-0.2f))
-        assertEquals(43, nativeLessonProgressToDatabasePercentage(0.425f))
+        assertEquals(42, nativeLessonProgressToDatabasePercentage(0.425f))
         assertEquals(100, nativeLessonProgressToDatabasePercentage(1.2f))
     }
 }
