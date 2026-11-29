@@ -20,6 +20,17 @@ function isAllowed(url, allowedDomains) {
   } catch { return false; }
 }
 
+function discoverDocumentRevision(text) {
+  const match = text.match(/(?:This is )?version\\s+(\\d+)\\s*,?\\s*published\\s+([A-Za-z]+\\s+\\d{4})/i)
+    ?? text.match(/\\bversion\\s+(\\d+)\\b/i);
+  if (!match) return null;
+  return {
+    version: Number(match[1]),
+    publication: match[2] ?? null,
+    evidence: match[0].trim(),
+  };
+}
+
 function extractPdfLinks(html, pageUrl, allowedDomains) {
   const links = new Set();
   const pattern = /href=["']([^"']+)["']/gi;
@@ -114,6 +125,7 @@ for (const source of CURRICULUM_SOURCE_WATCHES) {
         const sourceFile = `${snapshotDir}/${contentHash}.pdf`;
         const snapshotFile = `${snapshotDir}/${contentHash}.txt`;
         const discovery = discoverSyllabusVersion(text, sourcePdf.url);
+        const documentRevision = discoverDocumentRevision(text);
 
         await writeFile(sourceFile, sourcePdf.bytes);
         if (text) await writeFile(snapshotFile, text, "utf8");
@@ -140,6 +152,9 @@ for (const source of CURRICULUM_SOURCE_WATCHES) {
           syllabusVersionSource: resolvedVersion.source,
           syllabusVersionConfidence: resolvedVersion.confidence,
           syllabusVersionEvidence: resolvedVersion.evidence,
+          documentRevision: documentRevision?.version ?? null,
+          documentPublication: documentRevision?.publication ?? null,
+          documentRevisionEvidence: documentRevision?.evidence ?? null,
           contentHash,
           sourceBytesPath: sourceFile,
           extractionHash,
