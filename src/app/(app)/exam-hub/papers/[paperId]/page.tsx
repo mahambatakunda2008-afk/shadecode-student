@@ -27,6 +27,7 @@ export default function PaperViewerPage() {
   const [downloadProgress, setDownloadProgress] = useState<number | null>(null);
   const [isOnline, setIsOnline] = useState(true);
   const objectUrlRef = useRef<string | null>(null);
+  const userIdRef = useRef<string | null>(null);
   const loadSequenceRef = useRef(0);
 
   const load = useCallback(async () => {
@@ -38,6 +39,14 @@ export default function PaperViewerPage() {
       const { data: { session } } = await createClient().auth.getSession();
       if (sequence !== loadSequenceRef.current) return;
       const currentUserId = session?.user?.id ?? null;
+      if (userIdRef.current !== currentUserId) {
+        if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+        objectUrlRef.current = null;
+        setPaper(null);
+        setSignedUrl(null);
+        setDownloadedOffline(false);
+      }
+      userIdRef.current = currentUserId;
       setUserId(currentUserId);
       if (currentUserId) {
         cached = await getOfflinePaper(currentUserId, params.paperId).catch(() => null);
@@ -76,12 +85,20 @@ export default function PaperViewerPage() {
     updateOnline();
     window.addEventListener("online", updateOnline);
     window.addEventListener("offline", updateOnline);
+    let initialAuthEvent = true;
+    const { data: { subscription } } = createClient().auth.onAuthStateChange((_event, session) => {
+      if (initialAuthEvent) { initialAuthEvent = false; return; }
+      const nextUserId = session?.user?.id ?? null;
+      if (nextUserId !== userIdRef.current) void load();
+    });
     return () => {
       loadSequenceRef.current += 1;
+      subscription.unsubscribe();
       window.removeEventListener("online", updateOnline);
       window.removeEventListener("offline", updateOnline);
       if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
       objectUrlRef.current = null;
+      userIdRef.current = null;
     };
   }, [load]);
 
@@ -194,6 +211,7 @@ export default function PaperViewerPage() {
         file = await fileResponse.blob();
       }
       const saved = await saveOfflinePaper(userId, metadata.paper ?? paper, file);
+      if (userIdRef.current !== userId) return;
       const localUrl = URL.createObjectURL(saved.file);
       if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
       objectUrlRef.current = localUrl;
