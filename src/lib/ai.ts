@@ -41,6 +41,30 @@ const OLLAMA_MODEL = process.env.OLLAMA_MODEL || "qwen2.5:7b";
 // instead of costing every request its full budget, so working providers later in the chain are reached
 // sooner. One probe request per provider tests recovery once the pause ends. State is per server instance.
 const providerBreakers = new Map<string, CircuitBreaker>();
+
+/** Parse the standard Retry-After header (delta-seconds or HTTP-date). */
+export function parseRetryAfterMs(value: string | null, now = Date.now()): number | undefined {
+  if (!value?.trim()) return undefined;
+  const header = value.trim();
+  if (/^\\d+(?:\\.\\d+)?$/.test(header)) {
+    const milliseconds = Number(header) * 1000;
+    return Number.isFinite(milliseconds) && milliseconds > 0 ? Math.ceil(milliseconds) : undefined;
+  }
+  const timestamp = Date.parse(header);
+  if (!Number.isFinite(timestamp)) return undefined;
+  const milliseconds = timestamp - now;
+  return milliseconds > 0 ? milliseconds : undefined;
+}
+
+class ProviderRequestError extends Error {
+  readonly retryAfterMs?: number;
+
+  constructor(message: string, retryAfterMs?: number) {
+    super(message);
+    this.name = "ProviderRequestError";
+    this.retryAfterMs = retryAfterMs;
+  }
+}
 function providerBreaker(provider: string): CircuitBreaker {
   let breaker = providerBreakers.get(provider);
   if (!breaker) {
@@ -431,7 +455,7 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
             ...(groqModel.startsWith("openai/gpt-oss") ? { reasoning_effort: "low" } : {}),
           }),
         }, timeout);
-        if (!res.ok) throw new Error(`Groq HTTP ${res.status} (${groqModel})`);
+        if (!res.ok) {\n          const retryAfterMs = res.status === 429 ? parseRetryAfterMs(res.headers.get("retry-after")) : undefined;\n          throw new ProviderRequestError(`Groq HTTP ${res.status} (${groqModel})`, retryAfterMs);\n        }
         const data = await res.json() as any;
         return typeof data?.choices?.[0]?.message?.content === "string" ? data.choices[0].message.content : null;
       });
