@@ -106,4 +106,76 @@ export const computingGenerators: QuestionGenerator[] = [
       };
     },
   },
+
+  {
+    id: "cs.pseudocode-assignment-trace",
+    subject: "Computer Science",
+    topic: "Algorithms and pseudocode",
+    keywords: ["pseudocode", "algorithm", "trace", "tracing", "assignment", "variables", "arithmetic", "programming"],
+    build(rng) {
+      const a = rng.int(2, 9);
+      const b = rng.int(2, 9);
+      const c = rng.int(1, 9);
+      const x = a * b + c;
+      const result = x - a;
+      return {
+        question: `Trace this pseudocode and state the value output:\nA ← ${a}\nB ← ${b}\nC ← ${c}\nX ← A * B + C\nX ← X - A\nOUTPUT X`,
+        numeric: exactInteger(result),
+        working: [
+          `A = ${a}, B = ${b}, C = ${c}`,
+          `First assignment: X = ${a} × ${b} + ${c} = ${x}`,
+          `Second assignment overwrites X: X = ${x} − ${a} = ${result}`,
+          `OUTPUT displays ${result}.`,
+        ],
+        marks: 2,
+        params: { a, b, c, x, result },
+      };
+    },
+  },
+  {
+    id: "cs.pseudocode-loop-accumulator",
+    subject: "Computer Science",
+    topic: "Algorithms and pseudocode",
+    keywords: ["pseudocode", "algorithm", "trace", "tracing", "loop", "iteration", "for", "total", "accumulator", "programming"],
+    build(rng) {
+      const n = rng.int(3, 8);
+      const step = rng.int(2, 6);
+      const result = step * n * (n + 1) / 2;
+      return {
+        question: `A program executes:\nTotal ← 0\nFOR Counter ← 1 TO ${n}\n    Total ← Total + Counter * ${step}\nNEXT Counter\nOUTPUT Total\n\nState the value output.`,
+        numeric: exactInteger(result),
+        working: [
+          `The loop runs ${n} times, with Counter taking values 1 to ${n}.`,
+          `Total adds ${step} × (1 + 2 + ... + ${n}).`,
+          `1 + 2 + ... + ${n} = ${n} × (${n} + 1) ÷ 2 = ${n * (n + 1) / 2}.`,
+          `Total = ${step} × ${n * (n + 1) / 2} = ${result}.`,
+        ],
+        marks: 2,
+        params: { n, step, result },
+      };
+    },
+  },
+  {
+    id: "cs.array-element-update",
+    subject: "Computer Science",
+    topic: "Arrays and data structures",
+    keywords: ["array", "arrays", "index", "indexing", "element", "data", "structure", "pseudocode", "assignment"],
+    build(rng) {
+      const first = rng.int(2, 20);
+      const second = rng.int(2, 20);
+      const third = rng.int(2, 20);
+      const result = first + second;
+      return {
+        question: `An array uses indexes starting at 1. Its values are:\nValues[1] = ${first}\nValues[2] = ${second}\nValues[3] = ${third}\n\nThe statement Values[3] ← Values[1] + Values[2] is executed. State the new value of Values[3].`,
+        numeric: exactInteger(result),
+        working: [
+          `The right-hand side is evaluated first: Values[1] + Values[2] = ${first} + ${second} = ${result}.`,
+          `The result overwrites the old value at index 3 (${third}).`,
+          `The new value of Values[3] is ${result}.`,
+        ],
+        marks: 2,
+        params: { first, second, third, result },
+      };
+    },
+  },
 ];
