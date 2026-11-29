@@ -448,5 +448,47 @@ export const mathsGenerators: QuestionGenerator[] = [
       };
     },
   },
+  {
+    id: "maths.trig-equation-cosine",
+    subject: "Mathematics",
+    topic: "Trigonometry",
+    keywords: ["trigonometry", "trigonometric", "cosine", "cos", "equation", "solve", "angles", "pure 1"],
+    build(rng) {
+      const theta = rng.pick([30, 45, 60] as const);
+      const answer = 360 - theta;
+      const value = theta === 30 ? "0.8660" : theta === 45 ? "0.7071" : "0.5";
+      return {
+        question: `Solve \\(\\cos x = ${value}\\) for \\(0^\\circ \\leq x \\leq 360^\\circ\\). Give the larger solution in degrees.`,
+        numeric: exactInteger(answer),
+        working: [
+          `The principal solution is ${theta}°.`,
+          `Cosine is also positive in the fourth quadrant, so the larger solution is 360° − ${theta}° = ${answer}°.`,
+        ],
+        marks: 2,
+        params: { theta, answer },
+      };
+    },
+  },
+  {
+    id: "maths.trig-equation-tangent",
+    subject: "Mathematics",
+    topic: "Trigonometry",
+    keywords: ["trigonometry", "trigonometric", "tangent", "tan", "equation", "solve", "angles", "pure 1"],
+    build(rng) {
+      const theta = rng.pick([30, 45, 60] as const);
+      const answer = theta + 180;
+      const value = theta === 30 ? "0.5774" : theta === 45 ? "1" : "1.7321";
+      return {
+        question: `Solve \\(\\tan x = ${value}\\) for \\(0^\\circ \\leq x \\leq 360^\\circ\\). Give the larger solution in degrees.`,
+        numeric: exactInteger(answer),
+        working: [
+          `The principal solution is ${theta}°.`,
+          `Tangent has period 180°, so the other solution is ${theta}° + 180° = ${answer}°.`,
+        ],
+        marks: 2,
+        params: { theta, answer },
+      };
+    },
+  },
 
 ];

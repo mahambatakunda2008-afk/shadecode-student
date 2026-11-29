@@ -22,6 +22,14 @@ const factorial = (value: number): number => (value <= 1 ? 1 : value * factorial
 const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
 
 
+  "maths.trig-equation-cosine": (p) => [
+    [n(p.theta), "gave-principal-cosine-solution", "That is the smaller principal solution. The larger solution in this interval is 360° − θ."],
+    [180 - n(p.theta), "used-second-quadrant-reflection", "Cosine is negative in the second quadrant. The second positive solution is in the fourth quadrant: 360° − θ."],
+  ],
+  "maths.trig-equation-tangent": (p) => [
+    [n(p.theta), "gave-principal-tangent-solution", "That is the principal solution. Tangent repeats every 180°, so add 180° for the larger solution."],
+    [180 - n(p.theta), "used-cosine-reflection", "For tangent, use its 180° period. The second solution is θ + 180°, not 180° − θ."],
+  ],
   "maths.trig-equation-sine": (p) => [
     [n(p.theta), "gave-acute-solution", "That is the acute solution. Sine is also positive in the second quadrant, so use 180° − θ for the larger solution."],
     [180 + n(p.theta), "used-reflex-angle", "The interval ends at 180°. Reflect the acute angle in 180°, not 360°."],
