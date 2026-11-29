@@ -293,4 +293,46 @@ export const mathsGenerators: QuestionGenerator[] = [
       };
     },
   },
+
+  {
+    id: "maths.circular-measure-arc-length",
+    subject: "Mathematics",
+    topic: "Circular measure",
+    keywords: ["circular", "measure", "radians", "radian", "arc", "length", "sector", "pure 1"],
+    build(rng) {
+      const r = rng.int(3, 15);
+      const thetaTenths = rng.int(2, 12);
+      const theta = thetaTenths / 10;
+      const exact = r * theta;
+      const { value, tolerance } = roundSF(exact, 3);
+      return {
+        question: `A circle has radius ${r} cm. The angle subtended at the centre is ${theta.toFixed(1)} radians. Find the arc length, giving your answer to 3 significant figures (cm).`,
+        numeric: { exact, tolerance, unit: "cm" },
+        working: [`Use arc length \\(s = r\\theta\\) because the angle is in radians.`, `\\(s = ${r} \\times ${theta.toFixed(1)} = ${value}\\) cm`],
+        marks: 2,
+        params: { r, thetaTenths },
+      };
+    },
+  },
+  {
+    id: "maths.circular-measure-sector-area",
+    subject: "Mathematics",
+    topic: "Circular measure",
+    keywords: ["circular", "measure", "radians", "radian", "sector", "area", "pure 1"],
+    build(rng) {
+      const r = rng.int(3, 15);
+      const thetaTenths = rng.int(2, 12);
+      const theta = thetaTenths / 10;
+      const exact = 0.5 * r * r * theta;
+      const { value, tolerance } = roundSF(exact, 3);
+      return {
+        question: `A sector has radius ${r} cm and angle ${theta.toFixed(1)} radians. Find the area of the sector, giving your answer to 3 significant figures (cm²).`,
+        numeric: { exact, tolerance, unit: "cm²" },
+        working: [`Use sector area \\(A = \\frac{1}{2}r^2\\theta\\) because the angle is in radians.`, `\\(A = \\frac{1}{2} \\times ${r}^2 \\times ${theta.toFixed(1)} = ${value}\\) cm²`],
+        marks: 2,
+        params: { r, thetaTenths },
+      };
+    },
+  },
+
 ];
