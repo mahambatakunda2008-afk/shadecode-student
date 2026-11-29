@@ -106,16 +106,17 @@ export default function PastPapersPage() {
         // The online catalogue remains usable when local offline storage is unavailable.
       }
     };
+    const handleOfflinePaperUpdated = () => { void loadOfflinePapers(); };
     void loadOfflinePapers();
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       void loadOfflinePapers(session?.user?.id ?? null);
     });
-    window.addEventListener("shadecode:offline-paper-updated", () => { void loadOfflinePapers(); });
+    window.addEventListener("shadecode:offline-paper-updated", handleOfflinePaperUpdated);
     return () => {
       cancelled = true;
       sequence += 1;
       subscription.unsubscribe();
-      window.removeEventListener("shadecode:offline-paper-updated", () => { void loadOfflinePapers(); });
+      window.removeEventListener("shadecode:offline-paper-updated", handleOfflinePaperUpdated);
     };
   }, []);
 
