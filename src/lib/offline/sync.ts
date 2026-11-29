@@ -27,10 +27,41 @@ export class OfflineSync {
   private onlineHandler: (() => void) | null = null;
   startAutoSync(): void { if (this.syncInterval) return; if (typeof window !== "undefined") { this.onlineHandler = () => void this.syncAll(); window.addEventListener("online", this.onlineHandler); } this.syncInterval = setInterval(() => { if (typeof navigator !== "undefined" && navigator.onLine) void this.syncAll(); }, 30000); }
   stopAutoSync(): void { if (this.syncInterval) clearInterval(this.syncInterval); this.syncInterval = null; if (typeof window !== "undefined" && this.onlineHandler) window.removeEventListener("online", this.onlineHandler); this.onlineHandler = null; }
-  async syncAll(): Promise<void> { if (this.syncInProgress || (typeof navigator !== "undefined" && !navigator.onLine)) return; this.syncInProgress = true; try { await this.bridgeLocalOperations(); await syncProjectMutations(); await this.syncMutations(); await this.syncExamSubmissions(); } catch (error) { console.error("[OfflineSync] Sync failed:", error); } finally { this.syncInProgress = false; } }
+  async syncAll(options: { manual?: boolean } = {}): Promise<void> {
+    if (this.syncInProgress || (typeof navigator !== "undefined" && !navigator.onLine)) return;
+    this.syncInProgress = true;
+    try {
+      await this.bridgeLocalOperations();
+      await syncProjectMutations();
+      await this.syncPendingGeneratedLessons(options);
+      await this.syncMutations();
+      await this.syncExamSubmissions();
+    } catch (error) {
+      console.error("[OfflineSync] Sync failed:", error);
+    } finally {
+      this.syncInProgress = false;
+    }
+  }
   async queueMutation<T>(input: Omit<OfflineMutation<T>, "id" | "createdAt" | "attempts" | "ownerId">): Promise<OfflineMutation<T>> { const auth = await this.getCurrentUser(); if (!auth) throw new Error("Cannot queue offline mutation without an authenticated user"); return mutationQueue.enqueue({ ...input, ownerId: auth.user.id }); }
   private async getCurrentUser() { const supabase = createClient(); const { data: { session } } = await supabase.auth.getSession(); if (!session?.user) return null; return { supabase, user: session.user, session }; }
   private async syncExamSubmissions(): Promise<void> { const auth = await this.getCurrentUser(); if (!auth?.session?.access_token) return; const result = await syncQueuedExamSubmissions(auth.user.id, auth.session.access_token); if (result.pending > 0) console.warn("[OfflineSync] Exam submissions remain pending:", result.pending); }
+  private async syncPendingGeneratedLessons(options: { manual?: boolean }): Promise<void> {
+    try {
+      const auth = await this.getCurrentUser();
+      if (!auth) return;
+      const { offlineStorage } = await import("./storage");
+      const pending = await offlineStorage.getPendingLessonSync(auth.user.id);
+      if (pending.length === 0) return;
+      // Load the larger generation engine only when this learner actually has
+      // device-preserved lessons waiting for cloud persistence.
+      const { retryPendingGeneratedLessonSync } = await import("@/lib/cortex/lessonGenerationClient");
+      const result = await retryPendingGeneratedLessonSync({ manual: options.manual === true });
+      if (result.pending > 0) console.warn("[OfflineSync] Generated lessons remain pending:", result.pending);
+    } catch (error) {
+      // A lesson-sync failure must not block tasks, projects, progress or exam sync.
+      console.error("[OfflineSync] Generated lesson sync failed:", error);
+    }
+  }
   private async bridgeLocalOperations(): Promise<void> { const auth = await this.getCurrentUser(); if (!auth) return; const operations = await localFirstStore.listPendingOperations(auth.user.id), deviceId = await localFirstStore.deviceId(); for (const operation of operations) { if (operation.entity === "education_profile" || operation.entity === "exam_attempt") continue; try { await mutationQueue.enqueue({ ...this.operationToMutation(operation, deviceId), ownerId: auth.user.id }); } catch (error) { console.error("[OfflineSync] Failed to bridge local operation:", operation.id, error); } } }
   private operationToMutation(operation: LocalOperation, deviceId: string): Omit<OfflineMutation, "id" | "createdAt" | "attempts" | "ownerId"> { const store = operation.entity === "task" ? "tasks" : operation.entity === "subject" ? "subjects" : operation.entity === "progress" ? "learn_lessons" : null; if (!store) throw new Error(`Unsupported local sync entity: ${operation.entity}`); if (operation.entity === "progress") {
       if (operation.kind === "delete") throw new Error("Lesson progress cannot delete its parent lesson");

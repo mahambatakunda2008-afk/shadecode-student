@@ -14,10 +14,25 @@ describe("offline sync adapter routing", () => {
     expect(isServerRelayStore("exam_attempts")).toBe(false);
   });
 
-  it("runs the dedicated project adapter before the generic revision relay", () => {
+  it("runs project and generated-lesson recovery before the generic revision relay", () => {
     const source = readFileSync(path.join(process.cwd(), "src/lib/offline/sync.ts"), "utf8");
-    expect(source).toContain("await this.bridgeLocalOperations(); await syncProjectMutations(); await this.syncMutations();");
+    const order = [
+      source.indexOf("await this.bridgeLocalOperations();"),
+      source.indexOf("await syncProjectMutations();"),
+      source.indexOf("await this.syncPendingGeneratedLessons(options);"),
+      source.indexOf("await this.syncMutations();"),
+    ];
+    expect(order.every((index) => index >= 0)).toBe(true);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(source).toContain("retryPendingGeneratedLessonSync({ manual: options.manual === true })");
     expect(source).toContain("mutationQueue.listReady(user.id)).filter((item) => isServerRelayStore(item.store))");
+  });
+
+  it("starts automatic reconnect sync and exposes generated lesson sync state globally", () => {
+    const source = readFileSync(path.join(process.cwd(), "src/components/OfflineShell.tsx"), "utf8");
+    expect(source).toContain("offlineSync.startAutoSync()");
+    expect(source).toContain("offlineStorage.getPendingLessonSync(user.id)");
+    expect(source).toContain("offlineSync.syncAll({ manual: true })");
   });
 });
 

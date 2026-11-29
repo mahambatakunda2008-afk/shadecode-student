@@ -6,7 +6,9 @@ import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { BrandMark } from "@/components/brand/BrandMark";
 import { createClient } from "@/lib/supabase/client";
 import { mutationQueue } from "@/lib/offline/mutationQueue";
+import { offlineStorage } from "@/lib/offline/storage";
 import { offlineSync } from "@/lib/offline/sync";
+import { combineOfflineSyncStatus, summarizePendingLessonFailures } from "@/lib/offline/syncStatus";
 import { summarizeFailedMutations, type FailedChangeSummary } from "@/lib/offline/failureSummary";
 
 type SyncStatus = { pending: number; failed: number };
@@ -22,6 +24,12 @@ export default function OfflineShell() {
   const [detailsOpen, setDetailsOpen] = useState(false);
 
   useEffect(() => {
+    offlineSync.startAutoSync();
+    void offlineSync.syncAll();
+    return () => offlineSync.stopAutoSync();
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
     const refresh = async () => {
       try {
@@ -30,9 +38,24 @@ export default function OfflineShell() {
         // against Supabase and can fail precisely when this status must work offline.
         const { data: { session } } = await supabase.auth.getSession();
         const user = session?.user;
-        if (!user || cancelled) return;
-        const next = await mutationQueue.getStatus(user.id);
-        const items = next.failed > 0 ? summarizeFailedMutations(await mutationQueue.listFailed(user.id)) : [];
+        if (!user) {
+          if (!cancelled) {
+            setStatus({ pending: 0, failed: 0 });
+            setFailedItems([]);
+            setDetailsOpen(false);
+          }
+          return;
+        }
+        if (cancelled) return;
+        const [queueStatus, pendingLessons] = await Promise.all([
+          mutationQueue.getStatus(user.id),
+          offlineStorage.getPendingLessonSync(user.id).catch(() => []),
+        ]);
+        const next = combineOfflineSyncStatus(queueStatus, pendingLessons);
+        const mutationFailures = queueStatus.failed > 0
+          ? summarizeFailedMutations(await mutationQueue.listFailed(user.id))
+          : [];
+        const items = [...mutationFailures, ...summarizePendingLessonFailures(pendingLessons)];
         if (cancelled) return;
         setStatus(next);
         setFailedItems(items);
@@ -55,14 +78,24 @@ export default function OfflineShell() {
     setSyncing(true);
     try {
       const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { session } } = await supabase.auth.getSession();
+      const user = session?.user;
       if (!user) return;
       if (status.failed > 0) await mutationQueue.resetFailed(user.id);
-      await offlineSync.syncAll();
-      const next = await mutationQueue.getStatus(user.id);
+      await offlineSync.syncAll({ manual: true });
+      const [queueStatus, pendingLessons] = await Promise.all([
+        mutationQueue.getStatus(user.id),
+        offlineStorage.getPendingLessonSync(user.id).catch(() => []),
+      ]);
+      const next = combineOfflineSyncStatus(queueStatus, pendingLessons);
+      const mutationFailures = queueStatus.failed > 0
+        ? summarizeFailedMutations(await mutationQueue.listFailed(user.id))
+        : [];
       setStatus(next);
-      setFailedItems(next.failed > 0 ? summarizeFailedMutations(await mutationQueue.listFailed(user.id)) : []);
+      setFailedItems([...mutationFailures, ...summarizePendingLessonFailures(pendingLessons)]);
       if (next.failed === 0) setDetailsOpen(false);
+    } catch (error) {
+      console.warn("[OfflineShell] Manual sync failed:", error);
     } finally {
       setSyncing(false);
     }
