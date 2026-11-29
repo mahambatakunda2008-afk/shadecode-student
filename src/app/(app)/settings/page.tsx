@@ -25,6 +25,7 @@ import { ShadeNetSettingsCard } from "@/components/settings/ShadeNetSettingsCard
 import { WhatsAppSettingsCard } from "@/components/settings/WhatsAppSettingsCard";
 import { LearningModeCard } from "@/components/settings/LearningModeCard";
 import { getAcademicExperience, normalizeStudyLevel } from "@/lib/academic/experience";
+import { resolveUser } from "@/lib/offline/resolveUser";
 import { ShadecodeFeatureIcon } from "@/components/brand/ShadecodeFeatureIcon";
 
 export default function Settings() {
@@ -39,6 +40,7 @@ export default function Settings() {
   const [signingOut, setSigningOut] = useState(false);
   const [toast, setToast] = useState("");
   const [userId, setUserId] = useState("");
+  const [offline, setOffline] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const router = useRouter();
@@ -55,10 +57,16 @@ export default function Settings() {
 
     async function initialise() {
       try {
-        const { data: { user }, error: authError } = await supabase.auth.getUser();
-        if (authError) throw authError;
+        const user = await resolveUser(supabase);
         if (!user) {
           router.replace("/auth/login");
+          return;
+        }
+        if (user.source === "remembered") {
+          // Offline: appearance and device settings still work; profile and account data need a connection.
+          if (cancelled) return;
+          setUserId(user.id);
+          setOffline(true);
           return;
         }
 
@@ -181,6 +189,12 @@ export default function Settings() {
         <div role="status" aria-live="polite" aria-atomic="true" className="fixed left-1/2 top-6 z-[10000] flex -translate-x-1/2 items-center gap-2 rounded-full border border-[var(--card-border)] bg-[var(--surface)] px-4 py-2 text-sm font-semibold text-[var(--foreground)] shadow-[var(--shadow-lg)]">
           <Check size={16} aria-hidden="true" className="text-[var(--accent)]" />
           {toast}
+        </div>
+      )}
+
+      {offline && (
+        <div role="status" className="ssc-card mb-4 p-4 text-sm text-[var(--muted-foreground)]">
+          You&apos;re offline, so profile and account changes need a connection. Appearance settings still work.
         </div>
       )}
 

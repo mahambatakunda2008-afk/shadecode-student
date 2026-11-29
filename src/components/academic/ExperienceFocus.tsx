@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { useUser } from "@/contexts/UserContext";
 import { getAcademicExperience, normalizeStudyLevel } from "@/lib/academic/experience";
 import { trackEvent } from "@/lib/traction/client";
+import { resolveUser } from "@/lib/offline/resolveUser";
 import { readFocusDailyStats, readFocusSession, saveFocusDailyStats, saveFocusSession } from "@/lib/local-first/focus";
 
 type Preset = { label: string; minutes: number; };
@@ -90,7 +91,7 @@ export default function ExperienceFocus() {
   useEffect(() => {
     let mounted = true;
     void (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = await resolveUser(supabase);
       if (!mounted) return;
       if (!user) { router.push("/auth/login"); return; }
       setUserId(user.id);

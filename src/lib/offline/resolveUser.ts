@@ -1,0 +1,51 @@
+import { getRememberedUserId } from "@/lib/local-first/identity";
+
+export interface ResolvedUser {
+  id: string;
+  email: string | null;
+  /** "session" = confirmed by Supabase's stored session; "remembered" = last signed-in learner on this device (offline). */
+  source: "session" | "remembered";
+}
+
+interface AuthLike {
+  auth: { getSession: () => PromiseLike<{ data: { session: { user: { id: string; email?: string | null } } | null }; error?: unknown }> };
+}
+
+const SESSION_TIMEOUT_MS = 2_000;
+
+async function withTimeout<T>(promise: PromiseLike<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([promise, new Promise<T>((_, reject) => { timer = setTimeout(() => reject(new Error("timeout")), ms); })]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+/**
+ * Who is using the app, without a network round-trip.
+ * `supabase.auth.getUser()` always calls the server, so offline it fails and screens mistake that for "signed out"
+ * and redirect to /auth/login (a blank page offline). This reads the stored session instead and, when the network is
+ * unavailable, falls back to the learner remembered on this device. Returns null only when the learner is truly signed
+ * out (online, no session, no error), which is the one case that should redirect to login.
+ * The remembered id is only used to open local data and the screen shell; server data stays protected by RLS.
+ */
+export async function resolveUser(
+  supabase: AuthLike,
+  deps: { online?: boolean; remembered?: string | null; timeoutMs?: number } = {},
+): Promise<ResolvedUser | null> {
+  const online = deps.online ?? (typeof navigator === "undefined" ? true : navigator.onLine);
+  const remembered = deps.remembered !== undefined ? deps.remembered : getRememberedUserId();
+  const fallback = (): ResolvedUser | null => (remembered ? { id: remembered, email: null, source: "remembered" } : null);
+
+  if (!online) return fallback();
+  try {
+    const { data, error } = await withTimeout(supabase.auth.getSession(), deps.timeoutMs ?? SESSION_TIMEOUT_MS);
+    const user = data?.session?.user;
+    if (user?.id) return { id: user.id, email: user.email ?? null, source: "session" };
+    // No session and no error: signed out. A transient error (weak network, refresh failed) is not a sign-out.
+    return error ? fallback() : null;
+  } catch {
+    return fallback();
+  }
+}

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 import PageSkeleton from "@/components/ui/PageSkeleton";
+import { resolveUser } from "@/lib/offline/resolveUser";
 
 interface Exam {
   id: string;
@@ -18,14 +19,16 @@ export default function Exams() {
   const [userId, setUserId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [offline, setOffline] = useState(false);
   const router = useRouter();
   const supabase = createClient();
 
   useEffect(() => {
     const init = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = await resolveUser(supabase);
       if (!user) { router.push("/auth/login"); return; }
       setUserId(user.id);
+      if (user.source === "remembered") { setOffline(true); setLoading(false); return; }
 
       const { data } = await supabase
         .from("exams")
@@ -122,6 +125,12 @@ export default function Exams() {
           Track your upcoming exams
         </p>
       </div>
+
+      {offline && (
+        <div role="status" style={{ ...cardStyle, fontSize: "13px", color: "var(--muted-foreground)" }}>
+          You&apos;re offline, so your saved exam dates will show again when you reconnect.
+        </div>
+      )}
 
       {deleteError && (
         <div style={{ ...cardStyle, borderColor: "var(--danger, #ef4444)", color: "var(--danger, #ef4444)", fontSize: "13px" }}>
