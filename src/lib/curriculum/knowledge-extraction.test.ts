@@ -552,10 +552,14 @@ describe("Cambridge Computer Science 9618 2027–2029 extraction profile", () =>
     const topics = items.filter((item) => item.kind === "topic");
     const outcomes = items.filter((item) => item.kind === "learning_outcome");
     const guidance = items.filter((item) => item.kind === "guidance");
-    expect(topics.some((item) => item.title.startsWith("1 Information representation"))).toBe(true);
-    expect(topics.some((item) => item.title.startsWith("1.1 Data Representation"))).toBe(true);
-    expect(topics.some((item) => item.title.startsWith("1.2 Multimedia"))).toBe(true);
-    expect(topics.some((item) => item.title.startsWith("13.1 User-defined data types"))).toBe(true);
+    const informationRepresentation = topics.find((item) => item.title.startsWith("1 Information representation"));
+    const dataRepresentation = topics.find((item) => item.title.startsWith("1.1 Data Representation"));
+    const multimedia = topics.find((item) => item.title.startsWith("1.2 Multimedia"));
+    const userDefinedTypes = topics.find((item) => item.title.startsWith("13.1 User-defined data types"));
+    expect(informationRepresentation).toBeDefined();
+    expect(dataRepresentation?.parentId).toBe(informationRepresentation?.id);
+    expect(multimedia?.parentId).toBe(informationRepresentation?.id);
+    expect(userDefinedTypes).toBeDefined();
     expect(outcomes).toHaveLength(3);
     expect(outcomes[0].content).toContain("binary magnitudes");
     expect(guidance.some((item) => item.content.includes("kibi and kilo"))).toBe(true);
