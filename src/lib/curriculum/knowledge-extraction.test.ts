@@ -107,6 +107,15 @@ describe("Cambridge Biology 9700 2028–2030 extraction profile", () => {
     expect(topics).toHaveLength(19);
     expect(topics.map((item) => item.title)).toEqual(headings.map((heading, index) => `${index + 1} ${heading}`));
     expect(topics.every((item) => item.status === "draft")).toBe(true);
+    const outcomes = items.filter((item) => item.kind === "learning_outcome");
+    expect(outcomes.map((item) => item.code)).toEqual(["1.1.1", "1.1.2", "1.2.1", "4.1.1", "6.5.1"]);
+    expect(outcomes[0].parentId).toBe(quadratics?.id);
+    expect(outcomes[1].parentId).toBe(quadratics?.id);
+    expect(outcomes[2].parentId).toBe(functions?.id);
+    expect(outcomes[3].parentId).toBe(forces?.id);
+    expect(outcomes[4].parentId).toBe(hypothesisTests?.id);
+    expect(outcomes.every((item) => item.status === "draft")).toBe(true);
+    expect(outcomes.some((item) => item.content.includes("For example"))).toBe(false);
     expect(topics.every((item) => item.identity.syllabusVersion === "2028-2030")).toBe(true);
   });
 
@@ -570,15 +579,28 @@ describe("Cambridge Mathematics 9709 2026–2027 extraction profile", () => {
       [
         "1 Pure Mathematics 1",
         "1.1 Quadratics",
-        "Candidates should be able to solve quadratic equations.",
+        "Candidates should be able to:",
+        "• solve quadratic equations.",
+        "• use the discriminant to determine the nature of the roots.",
+        "Notes and examples",
+        "For example, solve a quadratic equation by factorisation.",
         "1.2 Functions",
-        "Candidates should be able to find inverse functions.",
+        "Candidates should be able to:",
+        "• find inverse functions.",
+        "Notes and examples",
+        "Graphical examples may be used.",
         "4 Mechanics",
         "4.1 Forces and equilibrium",
-        "Candidates should be able to resolve forces.",
+        "Candidates should be able to:",
+        "• resolve forces into components.",
+        "Notes and examples",
+        "A diagram may be useful.",
         "6 Probability & Statistics 2",
         "6.5 Hypothesis tests",
-        "Candidates should be able to carry out a hypothesis test.",
+        "Candidates should be able to:",
+        "• carry out a hypothesis test.",
+        "Notes and examples",
+        "Interpret the result in context.",
       ].join("\\n"),
       {
         boardId: "cambridge",
