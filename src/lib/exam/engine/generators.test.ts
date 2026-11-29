@@ -15,6 +15,13 @@ const n = (value: number | string) => Number(value);
 const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
 
 
+  "maths.trig-equation-sine": (p, exact) => {
+    const theta=n(p.theta);
+    expect([30,45,60]).toContain(theta);
+    expect(exact).toBe(180-theta);
+    expect(Math.sin(exact*Math.PI/180)).toBeCloseTo(Math.sin(theta*Math.PI/180), 10);
+    expect(exact).toBe(n(p.answer));
+  },
   "maths.coordinate-distance": (p, exact) => {
     const dx = n(p.dx), dy = n(p.dy);
     expect(dx * dx + dy * dy).toBe(n(p.squared));
@@ -350,6 +357,8 @@ describe("Cambridge AS Mathematics Pure 1 practice coverage", () => {
     expect(coordinate).toContain("maths.gradient");
     expect(coordinate).toContain("maths.coordinate-distance");
     expect(coordinate).toContain("maths.coordinate-midpoint-x");
+    const trigonometry = matchGenerators("Mathematics", "Trigonometry").map((item) => item.id);
+    expect(trigonometry).toContain("maths.trig-equation-sine");
     expect(coordinate).toContain("maths.coordinate-line-intercept");
   });
 
