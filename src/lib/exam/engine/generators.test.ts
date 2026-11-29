@@ -15,6 +15,17 @@ const n = (value: number | string) => Number(value);
 const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
 
 
+  "maths.coordinate-distance": (p, exact) => {
+    const dx = n(p.dx), dy = n(p.dy);
+    expect(dx * dx + dy * dy).toBe(n(p.squared));
+    near(Math.hypot(dx, dy), exact);
+    expect(exact).toBeGreaterThan(0);
+  },
+  "maths.coordinate-line-intercept": (p, exact) => {
+    const m = n(p.m), x = n(p.x), y = n(p.y), c = n(p.c);
+    expect(y).toBe(m * x + c);
+    expect(exact).toBe(c);
+  },
   "maths.quadratic-completing-square-minimum": (p, exact) => {
     const a = n(p.a), h = n(p.h), k = n(p.k), b = n(p.b), c = n(p.c);
     const curve = (x: number) => a * x * x + b * x + c;
@@ -327,6 +338,13 @@ describe("formulaMass", () => {
 
 
 describe("Cambridge AS Mathematics Pure 1 practice coverage", () => {
+  it("matches coordinate geometry practice by learner-facing topic", () => {
+    const coordinate = matchGenerators("Mathematics", "Coordinate geometry").map((item) => item.id);
+    expect(coordinate).toContain("maths.gradient");
+    expect(coordinate).toContain("maths.coordinate-distance");
+    expect(coordinate).toContain("maths.coordinate-line-intercept");
+  });
+
   it("matches circular measure by learner-facing topic", () => {
     const circular = matchGenerators("Mathematics", "Circular measure").map((item) => item.id);
     expect(circular).toContain("maths.circular-measure-arc-length");
