@@ -18,6 +18,7 @@ export default function PaperViewerPage() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  const [saveMessageTone, setSaveMessageTone] = useState<"success" | "error" | null>(null);
   const [showScoreModal, setShowScoreModal] = useState(false);
   const [scoreInput, setScoreInput] = useState("");
   const [scoreError, setScoreError] = useState<string | null>(null);
@@ -135,6 +136,7 @@ export default function PaperViewerPage() {
   async function patchState(patch: Record<string, unknown>) {
     setSaving(true);
     setSaveMessage(null);
+    setSaveMessageTone(null);
     try {
       const res = await fetch(`/api/exam-hub/papers/${params.paperId}/state`, {
         method: "POST",
@@ -145,8 +147,10 @@ export default function PaperViewerPage() {
       const data = await res.json();
       setPaper((prev) => (prev ? { ...prev, state: data.state } : prev));
       setSaveMessage("Progress saved.");
+      setSaveMessageTone("success");
     } catch (err) {
       setSaveMessage(err instanceof Error ? err.message : "Your progress could not be saved. Check your connection and try again.");
+      setSaveMessageTone("error");
     } finally {
       setSaving(false);
     }
@@ -188,6 +192,7 @@ export default function PaperViewerPage() {
     setDownloading(true);
     setDownloadProgress(null);
     setSaveMessage(null);
+    setSaveMessageTone(null);
     try {
       // Refresh the short-lived signed URL at click time; a paper may stay open
       // longer than the ten-minute viewing URL.
@@ -233,9 +238,11 @@ export default function PaperViewerPage() {
       setDownloadedOffline(true);
       setDownloadProgress(100);
       setSaveMessage("Saved on this device. You can now reopen this paper offline.");
+      setSaveMessageTone("success");
       window.dispatchEvent(new Event("shadecode:offline-paper-updated"));
     } catch (err) {
       setSaveMessage(err instanceof Error ? err.message : "The paper could not be saved offline.");
+      setSaveMessageTone("error");
     } finally {
       setDownloading(false);
     }
@@ -247,6 +254,7 @@ export default function PaperViewerPage() {
       await deleteOfflinePaper(userId, paper.id);
     } catch {
       setSaveMessage("The saved paper could not be removed. Please try again.");
+      setSaveMessageTone("error");
       return;
     }
     setDownloadedOffline(false);
@@ -254,6 +262,7 @@ export default function PaperViewerPage() {
     objectUrlRef.current = null;
     setSignedUrl(null);
     setSaveMessage("Offline copy removed from this device.");
+    setSaveMessageTone("success");
     window.dispatchEvent(new Event("shadecode:offline-paper-updated"));
     if (isOnline) void load();
     else setError("The offline copy was removed. Reconnect to view this paper again.");
@@ -299,7 +308,7 @@ export default function PaperViewerPage() {
           <ArrowLeft size={16} /> Back to papers
         </button>
 
-        {saveMessage && <p role="status" className={`mb-3 rounded-xl border p-3 text-sm ${saveMessage === "Progress saved." ? "border-[var(--border-subtle)] bg-[var(--surface)] text-[var(--muted-foreground)]" : "border-[var(--danger)]/20 bg-[var(--danger-soft)] text-[var(--danger)]"}`}>{saveMessage}</p>}
+        {saveMessage && <p role="status" className={`mb-3 rounded-xl border p-3 text-sm ${saveMessageTone === "success" ? "border-[var(--border-subtle)] bg-[var(--surface)] text-[var(--muted-foreground)]" : "border-[var(--danger)]/20 bg-[var(--danger-soft)] text-[var(--danger)]"}`}>{saveMessage}</p>}
 
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12, marginBottom: 16 }}>
           <div>
