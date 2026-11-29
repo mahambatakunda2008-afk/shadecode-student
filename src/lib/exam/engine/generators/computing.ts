@@ -178,7 +178,6 @@ export const computingGenerators: QuestionGenerator[] = [
       };
     },
   },
-,
   {
     id: "cs.boolean-expression-evaluation",
     subject: "Computer Science",
