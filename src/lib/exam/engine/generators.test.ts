@@ -66,6 +66,11 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
   "maths.binomial-coefficient": (p, exact) => expect(exact).toBe(factorial(n(p.n)) / (factorial(n(p.r)) * factorial(n(p.n) - n(p.r)))),
   "maths.gradient": (p, exact) => expect((n(p.y1) + n(p.m) * n(p.dx) - n(p.y1)) / ((n(p.x1) + n(p.dx)) - n(p.x1))).toBe(exact),
   "physics.density": (p, exact) => near(n(p.mass) / n(p.volume), exact),
+  "physics.practical-percentage-uncertainty": (p, exact) => {
+    expect(n(p.measured)).toBeGreaterThan(0);
+    expect(n(p.absoluteUncertainty)).toBeGreaterThan(0);
+    near((n(p.absoluteUncertainty) / n(p.measured)) * 100, exact);
+  },
   "physics.practical-graph-gradient": (p, exact) => {
     expect(n(p.x2) - n(p.x1)).toBe(n(p.dx));
     expect(n(p.y2) - n(p.y1)).toBe(n(p.gradient) * n(p.dx));
