@@ -247,6 +247,13 @@ export const CURRICULUM_EXTRACTION_PROFILES: Record<string, CurriculumExtraction
       ...COMMON_HEADINGS,
     ],
     sectionKinds: {
+      ...Object.fromEntries([
+        "physical quantities and units", "kinematics", "dynamics", "forces, density and pressure",
+        "work, energy and power", "deformation of solids", "waves", "superposition", "electricity",
+        "d.c. circuits", "particle physics", "motion in a circle", "gravitational fields", "temperature",
+        "ideal gases", "thermodynamics", "oscillations", "electric fields", "capacitance", "magnetic fields",
+        "alternating currents", "quantum physics", "nuclear physics", "medical physics", "astronomy and cosmology",
+      ].map((heading) => [heading, "topic" as const])),
       "assessment objectives": "assessment_requirement",
       assessment: "assessment_requirement",
       "examination format": "examination_format",
