@@ -53,10 +53,16 @@ describe("Classic public web search fallback", () => {
         <a class="result__a" href="https://biology.example.org/photosynthesis">Photosynthesis</a>
         <div class="result__snippet">Photosynthesis converts light energy into chemical energy.</div>
       </div>`;
-    const fetcher = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response(html, {
-      status: 200,
-      headers: { "content-type": "text/html" },
-    }));
+    let requestedUrl = "";
+    let requestedInit: RequestInit | undefined;
+    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      requestedUrl = String(input);
+      requestedInit = init;
+      return new Response(html, {
+        status: 200,
+        headers: { "content-type": "text/html" },
+      });
+    });
     const source = createClassicPublicWebSearchSource(fetcher as unknown as typeof fetch);
     const results = await source.search({
       query: "wave interference diffraction",
@@ -65,8 +71,8 @@ describe("Classic public web search fallback", () => {
     }, new AbortController().signal);
 
     expect(fetcher).toHaveBeenCalledOnce();
-    expect(String(fetcher.mock.calls[0][0])).toContain("html.duckduckgo.com/html/");
-    expect(fetcher.mock.calls[0][1]).toMatchObject({ redirect: "error", method: "GET" });
+    expect(requestedUrl).toContain("html.duckduckgo.com/html/");
+    expect(requestedInit).toMatchObject({ redirect: "error", method: "GET" });
     expect(results).toHaveLength(1);
     expect(results[0].metadata).toMatchObject({
       title: "Wave interference and diffraction",
