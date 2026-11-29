@@ -13,6 +13,17 @@ const n = (value: number | string) => Number(value);
 
 /** Independent re-derivations: written differently from the generators so a shared mistake is unlikely. */
 const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
+
+  "maths.circular-measure-arc-length": (p, exact) => {
+    const radius = n(p.r), angle = n(p.thetaTenths) / 10;
+    near((angle / (2 * Math.PI)) * (2 * Math.PI * radius), exact);
+    expect(exact).toBeGreaterThan(0);
+  },
+  "maths.circular-measure-sector-area": (p, exact) => {
+    const radius = n(p.r), angle = n(p.thetaTenths) / 10;
+    near((angle / (2 * Math.PI)) * (Math.PI * radius * radius), exact);
+    expect(exact).toBeGreaterThan(0);
+  },
   "maths.quadratic-roots": (p, exact) => {
     expect(exact).toBe(n(p.high));
     expect(n(p.high) ** 2 + n(p.b) * n(p.high) + n(p.c)).toBe(0);
@@ -302,6 +313,15 @@ describe("formulaMass", () => {
   });
 });
 
+
+
+describe("Cambridge AS Mathematics Pure 1 practice coverage", () => {
+  it("matches circular measure by learner-facing topic", () => {
+    const circular = matchGenerators("Mathematics", "Circular measure").map((item) => item.id);
+    expect(circular).toContain("maths.circular-measure-arc-length");
+    expect(circular).toContain("maths.circular-measure-sector-area");
+  });
+});
 
 describe("Computer Science syllabus practice coverage", () => {
   it("matches pseudocode tracing and array questions by learner-facing topic", () => {
