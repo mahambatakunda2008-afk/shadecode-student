@@ -6,6 +6,7 @@ import {
   CAMBRIDGE_0984_CS_REQUIREMENTS,
   CAMBRIDGE_2210_CS_REQUIREMENTS,
   CAMBRIDGE_9618_ASSESSMENT_OBJECTIVES,
+  CAMBRIDGE_9618_CS_REQUIREMENTS,
   CAMBRIDGE_9618_COMMAND_WORDS,
   CAMBRIDGE_9618_EXAM_REQUIREMENTS,
   CAMBRIDGE_IGCSE_CS_REQUIREMENTS,
@@ -22,7 +23,7 @@ describe("Cambridge Computer Science requirements", () => {
 
   it("captures the three 0478 assessment objectives", () => {
     expect(CAMBRIDGE_0478_ASSESSMENT_OBJECTIVES.map((x) => x.weightingPercent)).toEqual([40, 40, 20]);
-    expect(CAMBRIDGE_0478_ASSESSMENT_OBJECTIVES.reduce((sum, x) => sum + x.weightingPercent, 0)).toBe(100);
+    expect(CAMBRIDGE_0478_ASSESSMENT_OBJECTIVES.reduce((sum, x) => sum + (x.weightingPercent ?? 0), 0)).toBe(100);
   });
 
   it("captures 0478 exam-specific constraints", () => {
@@ -31,12 +32,29 @@ describe("Cambridge Computer Science requirements", () => {
     expect(CAMBRIDGE_0478_COMMAND_WORDS).toContain("suggest");
   });
 
-  it("captures 9618 assessment objectives and exam model", () => {
-    expect(CAMBRIDGE_9618_ASSESSMENT_OBJECTIVES.map((x) => x.weightingPercent)).toEqual([50, 30, 20]);
-    expect(CAMBRIDGE_9618_ASSESSMENT_OBJECTIVES.reduce((sum, x) => sum + x.weightingPercent, 0)).toBe(100);
+  it("captures the distinct official 9618 AS and A Level assessment-objective weightings", () => {
+    expect(CAMBRIDGE_9618_ASSESSMENT_OBJECTIVES.map((x) => x.asLevelWeightingPercent)).toEqual([30, 40, 30]);
+    expect(CAMBRIDGE_9618_ASSESSMENT_OBJECTIVES.map((x) => x.aLevelWeightingPercent)).toEqual([30, 30, 40]);
+    expect(CAMBRIDGE_9618_ASSESSMENT_OBJECTIVES.reduce((sum, x) => sum + (x.asLevelWeightingPercent ?? 0), 0)).toBe(100);
+    expect(CAMBRIDGE_9618_ASSESSMENT_OBJECTIVES.reduce((sum, x) => sum + (x.aLevelWeightingPercent ?? 0), 0)).toBe(100);
     expect(CAMBRIDGE_9618_EXAM_REQUIREMENTS).toHaveLength(6);
     expect(CAMBRIDGE_9618_COMMAND_WORDS).toContain("justify");
     expect(CAMBRIDGE_9618_COMMAND_WORDS).toContain("analyse");
+  });
+
+  it("covers all 44 9618 syllabus subsections with draft learning requirements", () => {
+    const expectedSections = [
+      "1.1", "1.2", "1.3", "2.1", "3.1", "3.2", "4.1", "4.2", "4.3",
+      "5.1", "5.2", "6.1", "6.2", "7.1", "8.1", "8.2", "8.3", "9.1", "9.2",
+      "10.1", "10.2", "10.3", "10.4", "11.1", "11.2", "11.3", "12.1", "12.2", "12.3",
+      "13.1", "13.2", "13.3", "14.1", "14.2", "15.1", "15.2", "16.1", "16.2",
+      "17.1", "18.1", "19.1", "19.2", "20.1", "20.2",
+    ];
+    expect(CAMBRIDGE_9618_CS_REQUIREMENTS.length).toBeGreaterThanOrEqual(100);
+    expect([...new Set(CAMBRIDGE_9618_CS_REQUIREMENTS.map((item) => item.section))].sort()).toEqual(expectedSections.sort());
+    expect(CAMBRIDGE_9618_CS_REQUIREMENTS.every((item) =>
+      item.syllabusId === "cambridge-9618" && item.version === "2027-2029" && item.status === "draft",
+    )).toBe(true);
   });
 
   it("keeps every requirement fail-closed until reconciliation", () => {
@@ -44,6 +62,7 @@ describe("Cambridge Computer Science requirements", () => {
       ...CAMBRIDGE_IGCSE_CS_REQUIREMENTS,
       ...CAMBRIDGE_0984_CS_REQUIREMENTS,
       ...CAMBRIDGE_2210_CS_REQUIREMENTS,
+      ...CAMBRIDGE_9618_CS_REQUIREMENTS,
       ...CAMBRIDGE_0478_ASSESSMENT_OBJECTIVES,
       ...CAMBRIDGE_9618_ASSESSMENT_OBJECTIVES,
       ...CAMBRIDGE_0478_EXAM_REQUIREMENTS,
