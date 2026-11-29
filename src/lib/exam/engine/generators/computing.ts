@@ -225,7 +225,7 @@ export const computingGenerators: QuestionGenerator[] = [
         params: { values: values.join(","), target, found: found ? 1 : 0, length, result },
       };
     },
-  }
+  },
   {
     id: "cs.bubble-sort-first-pass",
     subject: "Computer Science",
