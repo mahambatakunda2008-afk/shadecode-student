@@ -2,6 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { PDFParse } from "pdf-parse";
 import { CURRICULUM_SOURCE_WATCHES } from "../src/lib/curriculum/source-watch.ts";
 import { discoverSyllabusVersion } from "../src/lib/curriculum/version-discovery.ts";
+import { discoverCurriculumDocumentRevision } from "../src/lib/curriculum/document-revision.ts";
 import { fingerprintExtractedText, fingerprintPdfBytes } from "../src/lib/curriculum/source-fingerprint.ts";
 import { resolveWatchedSyllabusVersion, summarizeCurriculumWatchStatus } from "../src/lib/curriculum/source-watch-status.ts";
 
@@ -20,16 +21,6 @@ function isAllowed(url, allowedDomains) {
   } catch { return false; }
 }
 
-function discoverDocumentRevision(text) {
-  const match = text.match(/(?:This is )?version\s+(\d+)\s*,?\s*published\s+([A-Za-z]+\s+\d{4})/i)
-    ?? text.match(/\bversion\s+(\d+)\b/i);
-  if (!match) return null;
-  return {
-    version: Number(match[1]),
-    publication: match[2] ?? null,
-    evidence: match[0].trim(),
-  };
-}
 
 function extractPdfLinks(html, pageUrl, allowedDomains) {
   const links = new Set();
@@ -125,7 +116,7 @@ for (const source of CURRICULUM_SOURCE_WATCHES) {
         const sourceFile = `${snapshotDir}/${contentHash}.pdf`;
         const snapshotFile = `${snapshotDir}/${contentHash}.txt`;
         const discovery = discoverSyllabusVersion(text, sourcePdf.url);
-        const documentRevision = discoverDocumentRevision(text);
+        const documentRevision = discoverCurriculumDocumentRevision(text);
 
         await writeFile(sourceFile, sourcePdf.bytes);
         if (text) await writeFile(snapshotFile, text, "utf8");
