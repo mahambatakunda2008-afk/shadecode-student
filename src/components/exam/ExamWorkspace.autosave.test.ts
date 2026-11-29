@@ -35,4 +35,16 @@ describe("Exam Sim local autosave feedback", () => {
     expect(workspace).toContain("Your exam could not be safely submitted");
     expect(workspace).toContain('import { submitExamOffline } from "@/lib/local-first/exam-submission"');
   });
+  it("marks answers, navigation, and timer changes unsaved before persistence", () => {
+    const workspace = read("src/components/exam/ExamWorkspace.tsx");
+    expect(workspace).toContain("markUnsaved(); answersRef.current = next; setAnswers(next);");
+    expect(workspace).toContain("markUnsaved(); currentRef.current = index; setCurrent(index);");
+    expect(workspace).toContain("setSavedAt(null); setSaveError(null); setSeconds(next);");
+  });
+
+  it("restores exam time from the original deadline after a restart", () => {
+    const workspace = read("src/components/exam/ExamWorkspace.tsx");
+    expect(workspace).toContain("restoreExamSeconds(saved.seconds, saved.totalSeconds, saved.startedAt)");
+  });
+
 });

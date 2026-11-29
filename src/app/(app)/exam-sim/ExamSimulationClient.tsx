@@ -9,7 +9,7 @@ import { examCompletedEvent, examStartedEvent, questionAttemptedEvent } from "@/
 import { trackEvent } from "@/lib/traction/client";
 import { createClient } from "@/lib/supabase/client";
 import { matchAllowedSubject, isGeneralSubject } from "@/lib/academic/subjectContract";
-import { defaultExamSubject } from "@/lib/exam/defaultSubject";
+import { resolveCachedExamSubject } from "@/lib/exam/offlineSubject";
 import type { ExamQuestion, ExamResults } from "@/lib/exam/types";
 import { resolveExamLearningContext } from "@/lib/exam/learningContext";
 import { normalizeLearningContext } from "@/lib/intelligence/learningContextKey";
@@ -101,19 +101,24 @@ export default function ExamSimulationClient() {
           setSubjectReady(true);
           return;
         }
+        if (!navigator.onLine) {
+          setSubject(resolveCachedExamSubject("", profile?.subjects));
+          setSubjectReady(true);
+          return;
+        }
         try {
           const lookup = (async () => {
             const supabase = createClient();
             const { data: { user } } = await supabase.auth.getUser();
             if (!user) return "";
             const { data: profile } = await supabase.from("profiles").select("subjects").eq("id", user.id).maybeSingle();
-            return defaultExamSubject(profile?.subjects);
+            return resolveCachedExamSubject("", profile?.subjects);
           })();
-          const fallback = new Promise<string>((resolve) => setTimeout(() => resolve(""), 4000));
+          const fallback = new Promise<string>((resolve) => setTimeout(() => resolve(resolveCachedExamSubject("", profile?.subjects)), 4000));
           const first = await Promise.race([lookup, fallback]);
           if (!cancelled) setSubject(first);
         } catch {
-          if (!cancelled) setSubject("");
+          if (!cancelled) setSubject(resolveCachedExamSubject("", profile?.subjects));
         } finally {
           if (!cancelled) setSubjectReady(true);
         }
@@ -121,6 +126,11 @@ export default function ExamSimulationClient() {
       }
       if (isGeneralSubject(requestedSubject)) {
         setSubject("");
+        setSubjectReady(true);
+        return;
+      }
+      if (!navigator.onLine) {
+        setSubject(resolveCachedExamSubject(requestedSubject, profile?.subjects));
         setSubjectReady(true);
         return;
       }
@@ -140,14 +150,14 @@ export default function ExamSimulationClient() {
         const match = matchAllowedSubject(requestedSubject, profile?.subjects);
         setSubject(match ?? "");
       } catch {
-        if (!cancelled) setSubject("");
+        if (!cancelled) setSubject(resolveCachedExamSubject(requestedSubject, profile?.subjects));
       } finally {
         if (!cancelled) setSubjectReady(true);
       }
     };
     void resolveSubject();
     return () => { cancelled = true; };
-  }, [requestedSubject, challengeId]);
+  }, [requestedSubject, challengeId, profile?.subjects]);
 
   useEffect(() => {
     if (!subjectReady) return;

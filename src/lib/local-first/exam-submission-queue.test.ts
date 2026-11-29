@@ -129,6 +129,28 @@ describe("queued offline exam marking", () => {
     expect(mocks.remove).not.toHaveBeenCalled();
   });
 
+  it("coalesces overlapping reconnect retries for the same learner", async () => {
+    let resolveFetch!: (response: { ok: boolean; json: () => Promise<Record<string, unknown>> }) => void;
+    mocks.fetchWithTimeout.mockImplementation(() => new Promise((resolve) => { resolveFetch = resolve; }));
+    const first = syncQueuedExamSubmissions("user-1", "access-token");
+    await vi.waitFor(() => expect(mocks.fetchWithTimeout).toHaveBeenCalledTimes(1));
+    const second = syncQueuedExamSubmissions("user-1", "access-token");
+    expect(mocks.list).toHaveBeenCalledTimes(1);
+    expect(mocks.fetchWithTimeout).toHaveBeenCalledTimes(1);
+    resolveFetch({
+      ok: true,
+      json: async () => ({
+        results: [{ questionId: 1, score: 1, maxScore: 1, correct: true, feedback: "Correct", modelAnswer: "4", topic: "Algebra" }],
+        totalScore: 1, maxScore: 1, percentage: 100, grade: "A*",
+        weakAreas: [], strongAreas: ["Algebra"], cortexInsight: "Strong work.",
+        evidenceRecorded: true, paperProvenanceVerified: true,
+      }),
+    });
+    const results = await Promise.all([first, second]);
+    expect(results).toEqual([{ synced: 1, pending: 0 }, { synced: 1, pending: 0 }]);
+    expect(mocks.remove).toHaveBeenCalledTimes(1);
+  });
+
   it("does not process records owned by another account", async () => {
     mocks.list.mockResolvedValue([{ ...queued, userId: "user-2", payload: { ...queued.payload, userId: "user-2" } }]);
     const result = await syncQueuedExamSubmissions("user-1", "access-token");
