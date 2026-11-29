@@ -21,6 +21,13 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     near(Math.hypot(dx, dy), exact);
     expect(exact).toBeGreaterThan(0);
   },
+  "maths.coordinate-midpoint-x": (p, exact) => {
+    const x1=n(p.x1), x2=n(p.x2), y1=n(p.y1), y2=n(p.y2);
+    expect(x2).toBeGreaterThan(x1);
+    expect(y2).toBeGreaterThan(y1);
+    expect((x1 + x2) / 2).toBe(exact);
+    expect((y1 + y2) / 2).toBe((y1 + y2) / 2);
+  },
   "maths.coordinate-line-intercept": (p, exact) => {
     const m = n(p.m), x = n(p.x), y = n(p.y), c = n(p.c);
     expect(y).toBe(m * x + c);
@@ -342,6 +349,7 @@ describe("Cambridge AS Mathematics Pure 1 practice coverage", () => {
     const coordinate = matchGenerators("Mathematics", "Coordinate geometry").map((item) => item.id);
     expect(coordinate).toContain("maths.gradient");
     expect(coordinate).toContain("maths.coordinate-distance");
+    expect(coordinate).toContain("maths.coordinate-midpoint-x");
     expect(coordinate).toContain("maths.coordinate-line-intercept");
   });
 
