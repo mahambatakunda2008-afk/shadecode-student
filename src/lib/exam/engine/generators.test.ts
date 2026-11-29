@@ -14,6 +14,17 @@ const n = (value: number | string) => Number(value);
 /** Independent re-derivations: written differently from the generators so a shared mistake is unlikely. */
 const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
 
+
+  "maths.quadratic-completing-square-minimum": (p, exact) => {
+    const a = n(p.a), h = n(p.h), k = n(p.k), b = n(p.b), c = n(p.c);
+    const curve = (x: number) => a * x * x + b * x + c;
+    expect(b).toBe(-2 * a * h);
+    expect(c).toBe(a * h * h + k);
+    expect(curve(h)).toBe(exact);
+    expect(curve(h - 1)).toBeGreaterThan(exact);
+    expect(curve(h + 1)).toBeGreaterThan(exact);
+    expect(exact).toBe(k);
+  },
   "maths.circular-measure-arc-length": (p, exact) => {
     const radius = n(p.r), angle = n(p.thetaTenths) / 10;
     near((angle / (2 * Math.PI)) * (2 * Math.PI * radius), exact);
