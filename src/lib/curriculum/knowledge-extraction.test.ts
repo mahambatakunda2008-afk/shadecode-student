@@ -561,3 +561,58 @@ describe("Cambridge Computer Science 9618 2027–2029 extraction profile", () =>
     expect(items.every((item) => item.status === "draft")).toBe(true);
   });
 });
+
+
+describe("Cambridge Mathematics 9709 2026–2027 extraction profile", () => {
+  it("preserves component-to-topic hierarchy without inventing objective codes", async () => {
+    const { getCurriculumExtractionProfile } = await import("./extraction-profiles");
+    const items = extractCurriculumKnowledge(
+      [
+        "1 Pure Mathematics 1",
+        "1.1 Quadratics",
+        "Candidates should be able to solve quadratic equations.",
+        "1.2 Functions",
+        "Candidates should be able to find inverse functions.",
+        "4 Mechanics",
+        "4.1 Forces and equilibrium",
+        "Candidates should be able to resolve forces.",
+        "6 Probability & Statistics 2",
+        "6.5 Hypothesis tests",
+        "Candidates should be able to carry out a hypothesis test.",
+      ].join("\\n"),
+      {
+        boardId: "cambridge",
+        qualificationId: "cambridge-as-a-level",
+        level: "as_a_level",
+        syllabusId: "cambridge-9709",
+        syllabusVersion: "2026-2027",
+        subjectId: "mathematics",
+      },
+      {
+        authority: "Cambridge International Education",
+        sourceDocument: "https://www.cambridgeinternational.org/Images/697427-2026-2027-syllabus.pdf",
+        sourceUrl: "https://www.cambridgeinternational.org/Images/697427-2026-2027-syllabus.pdf",
+        retrievedAt: "2026-11-29T00:00:00.000Z",
+        mappingStatus: "pending",
+      },
+      getCurriculumExtractionProfile("cambridge-9709-2026-2027"),
+    );
+
+    const topics = items.filter((item) => item.kind === "topic");
+    const pure1 = topics.find((item) => item.title === "1 Pure Mathematics 1");
+    const quadratics = topics.find((item) => item.title === "1.1 Quadratics");
+    const functions = topics.find((item) => item.title === "1.2 Functions");
+    const mechanics = topics.find((item) => item.title === "4 Mechanics");
+    const forces = topics.find((item) => item.title === "4.1 Forces and equilibrium");
+    const statistics2 = topics.find((item) => item.title === "6 Probability & Statistics 2");
+    const hypothesisTests = topics.find((item) => item.title === "6.5 Hypothesis tests");
+
+    expect(topics).toHaveLength(7);
+    expect(quadratics?.parentId).toBe(pure1?.id);
+    expect(functions?.parentId).toBe(pure1?.id);
+    expect(forces?.parentId).toBe(mechanics?.id);
+    expect(hypothesisTests?.parentId).toBe(statistics2?.id);
+    expect(items.some((item) => item.kind === "objective")).toBe(false);
+    expect(topics.every((item) => item.status === "draft")).toBe(true);
+  });
+});
