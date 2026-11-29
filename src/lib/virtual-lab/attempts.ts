@@ -170,6 +170,7 @@ export function transitionVirtualLabAttempt(
   attempt: VirtualLabAttempt,
   next: VirtualLabAttemptStatus,
   now = new Date().toISOString(),
+  review?: VirtualLabReview,
 ): VirtualLabAttempt {
   const allowed: Record<VirtualLabAttemptStatus, VirtualLabAttemptStatus[]> = {
     in_progress: ["paused", "submitted"],
@@ -180,12 +181,16 @@ export function transitionVirtualLabAttempt(
   if (!allowed[attempt.status].includes(next)) {
     throw new Error(`Invalid Virtual Lab attempt transition: ${attempt.status} -> ${next}`);
   }
+  if (next === "reviewed" && !review) {
+    throw new Error("A review record is required before an attempt can be marked reviewed.");
+  }
   const updated: VirtualLabAttempt = {
     ...attempt,
     status: next,
     revision: attempt.revision + 1,
     updatedAt: now,
     ...(next === "submitted" ? { submittedAt: now } : {}),
+    ...(next === "reviewed" && review ? { review } : {}),
   };
   const issues = validateVirtualLabAttempt(updated);
   if (issues.length) throw new Error(`Invalid Virtual Lab attempt: ${issues.map(issue => issue.path).join(", ")}`);
