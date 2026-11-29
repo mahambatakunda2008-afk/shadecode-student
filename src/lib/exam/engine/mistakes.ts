@@ -168,6 +168,10 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.first), "used-first-element-only", "Evaluate the complete expression on the right-hand side of the assignment."],
     [n(p.second), "used-second-element-only", "The new element is the sum of Values[1] and Values[2], not just one of them."],
   ],
+  "physics.practical-percentage-uncertainty": (p) => [
+    [n(p.absoluteUncertainty) * 100, "forgot-to-divide-by-measured-value", "Divide the absolute uncertainty by the measured value before multiplying by 100."],
+    [(n(p.measured) / n(p.absoluteUncertainty)) * 100, "inverted-uncertainty-ratio", "Use absolute uncertainty ÷ measured value, not measured value ÷ uncertainty."],
+  ],
   "physics.practical-graph-gradient": (p) => [
     [n(p.y2) - n(p.y1), "used-rise-only", "Gradient is rise divided by run. Divide the change in voltage by the change in time."],
     [n(p.dx) / n(p.gradient), "inverted-gradient", "Gradient is Δy ÷ Δx, not Δx ÷ Δy."],
