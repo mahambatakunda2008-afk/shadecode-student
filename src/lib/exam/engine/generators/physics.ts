@@ -258,4 +258,31 @@ export const physicsGenerators: QuestionGenerator[] = [
       };
     },
   },
+
+  {
+    id: "physics.practical-graph-gradient",
+    subject: "Physics",
+    topic: "Practical skills: graphs and gradients",
+    keywords: ["practical", "experiment", "graph", "gradient", "slope", "best fit", "data", "analysis", "plot"],
+    build(rng) {
+      const x1 = rng.int(1, 5);
+      const dx = rng.int(3, 8);
+      const gradient = rng.int(2, 9);
+      const intercept = rng.int(1, 12);
+      const x2 = x1 + dx;
+      const y1 = gradient * x1 + intercept;
+      const y2 = gradient * x2 + intercept;
+      return {
+        question: `A straight line of best fit on an experimental graph passes through the points (${x1}, ${y1}) and (${x2}, ${y2}). Calculate its gradient. Include the units if the vertical axis is measured in V and the horizontal axis in s.`,
+        numeric: exactInteger(gradient, "V s^-1"),
+        working: [
+          "Choose two well-separated points on the best-fit line, not necessarily original data points.",
+          `Gradient = change in y ÷ change in x = (${y2} − ${y1}) ÷ (${x2} − ${x1}).`,
+          `= ${y2 - y1} ÷ ${dx} = ${gradient} V s⁻¹.`,
+        ],
+        marks: 2,
+        params: { x1, x2, y1, y2, dx, gradient, intercept },
+      };
+    },
+  },
 ];
