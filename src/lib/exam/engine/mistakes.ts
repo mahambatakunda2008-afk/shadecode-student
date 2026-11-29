@@ -155,6 +155,23 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
   "cs.hex-to-denary": (p) => [[parseInt(String(p.hex)[0], 16) * 10 + parseInt(String(p.hex)[1], 16), "read-as-decimal", "Each hex digit is worth 16 times the one to its right, not 10."]],
   "cs.image-file-size": (p) => [[n(p.w) * n(p.h) * n(p.depth), "left-in-bits", "That is in bits. Divide by 8 to get bytes."]],
   "cs.sound-file-size": (p) => [[n(p.rate) * n(p.seconds) * n(p.depth), "left-in-bits", "That is in bits. Divide by 8 to get bytes."]],
+  "cs.pseudocode-assignment-trace": (p) => [
+    [n(p.x), "ignored-overwrite", "The second assignment replaces X. Trace the updated value, not the first calculation."],
+    [n(p.a) * n(p.b), "ignored-final-addend", "Include C in the first assignment before applying the second assignment."],
+  ],
+  "cs.pseudocode-loop-accumulator": (p) => [
+    [n(p.step) * n(p.n) * (n(p.n) - 1) / 2, "stopped-before-final-iteration", "The FOR loop includes its final counter value. Check the TO limit."],
+    [n(p.n) * (n(p.n) + 1) / 2, "forgot-step-multiplier", "Each counter is multiplied by the step value before it is added to Total."],
+  ],
+  "cs.array-element-update": (p) => [
+    [n(p.third), "kept-old-element", "The assignment changes Values[3]. Do not report the value that was there before the statement."],
+    [n(p.first), "used-first-element-only", "Evaluate the complete expression on the right-hand side of the assignment."],
+    [n(p.second), "used-second-element-only", "The new element is the sum of Values[1] and Values[2], not just one of them."],
+  ],
+  "physics.practical-graph-gradient": (p) => [
+    [n(p.y2) - n(p.y1), "used-rise-only", "Gradient is rise divided by run. Divide the change in voltage by the change in time."],
+    [n(p.dx) / n(p.gradient), "inverted-gradient", "Gradient is Δy ÷ Δx, not Δx ÷ Δy."],
+  ],
 };
 
 export const MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = { ...CORE_MISTAKES, ...JUNIOR_MISTAKES };
