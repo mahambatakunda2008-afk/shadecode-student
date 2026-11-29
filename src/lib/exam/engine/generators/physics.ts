@@ -270,7 +270,7 @@ export const physicsGenerators: QuestionGenerator[] = [
       const exact = (absoluteUncertainty / measured) * 100;
       const { rounded, numeric } = sf3(exact, "%");
       return {
-        question: `A measured quantity is (\u001b) ${measured} ± ${absoluteUncertainty} units. Calculate the percentage uncertainty to 3 significant figures.`.replace("(\u001b)", ""),
+        question: `A measured quantity is ${measured} ± ${absoluteUncertainty} units. Calculate the percentage uncertainty to 3 significant figures.`,
         numeric,
         working: [
           "Percentage uncertainty = (absolute uncertainty ÷ measured value) × 100%.",
