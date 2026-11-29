@@ -160,7 +160,8 @@ export const CURRICULUM_EXTRACTION_PROFILES: Record<string, CurriculumExtraction
     // 9709 headings are numbered topic names grouped beneath six selectable
     // components. Preserve that hierarchy rather than treating every numbered
     // heading as a learning objective.
-    cambridgeBulletLearningOutcomes: true,\n    topicHeadings: [
+    cambridgeBulletLearningOutcomes: true,
+    topicHeadings: [
       "pure mathematics 1", "pure mathematics 2", "pure mathematics 3",
       "mechanics", "probability & statistics 1", "probability & statistics 2",
       "quadratics", "functions", "coordinate geometry", "circular measure",
