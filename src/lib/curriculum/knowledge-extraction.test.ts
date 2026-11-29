@@ -658,7 +658,7 @@ describe("Cambridge Mathematics 9709 2026–2027 extraction profile", () => {
     }
 
     const items = extractCurriculumKnowledge(
-      lines.join("\\n"),
+      lines.join("\n"),
       {
         boardId: "cambridge",
         qualificationId: "cambridge-as-a-level",
