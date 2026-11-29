@@ -20,7 +20,7 @@ export async function requestVirtualLabAnalysis(
       "Content-Type": "application/json",
       Authorization: `Bearer ${accessToken}`,
     },
-    body: JSON.stringify({ activity, attempt }),
+    body: JSON.stringify({ activityId: activity.id, activityVersion: activity.version, attempt }),
   });
   const payload: unknown = await response.json().catch(() => null);
   if (!response.ok) {
