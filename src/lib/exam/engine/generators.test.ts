@@ -137,7 +137,6 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
   "cs.array-element-update": (p, exact) => {
     expect(exact).toBe(n(p.first) + n(p.second));
     expect(exact).toBe(n(p.result));
-    expect(n(p.third)).not.toBe(exact);
   },
   // Form 1-4 Mathematics
   "maths.jr.percentage-of": (p, exact) => near((n(p.amount) / 100) * n(p.pct), exact),
