@@ -47,6 +47,7 @@ describe("Cambridge 9702 (2025-2027) curriculum data", () => {
       syllabusVersion: "2025-2027",
       subjectId: "physics",
       sourceUrl: "https://www.cambridgeinternational.org/Images/664565-2025-2027-syllabus.pdf",
+      edition: "Version 2, published October 2026; version 1 content wording updates retained",
     });
     expect(CAMBRIDGE_9702_IDENTITY.effectiveFrom < CAMBRIDGE_9702_IDENTITY.effectiveTo).toBe(true);
   });
