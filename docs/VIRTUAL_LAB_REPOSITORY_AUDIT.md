@@ -129,3 +129,33 @@ Use three modes where appropriate: guided learning, independent investigation an
 7. Verify each platform and publish only activities that pass provenance, correctness, accessibility, persistence and safety checks.
 
 Tracking issue: #702, **Build the unified five-subject Virtual Lab and investigation environment**.
+
+## Implementation progress — 29 November 2026
+
+### Local-first persistence foundation started
+
+The following changes are now on `main`:
+
+- `src/lib/local-first/types.ts` now recognises `virtual_lab_attempt` and `virtual_lab_analysis` as local-first entity types.
+- `src/lib/virtual-lab/persistence.ts` saves and reads attempts through the existing `localFirstStore`, using account-scoped record identities and the existing IndexedDB operation log.
+- Cortex analysis is stored as a separate record, pinned to the exact attempt and activity version. It does not overwrite the original evidence.
+- `src/lib/virtual-lab/persistence.test.ts` covers account scoping, ownership rejection, separate analysis storage, version mismatch rejection and stable record identity.
+
+### Important status boundary
+
+This is **local persistence only**, not end-to-end cloud sync. The current `src/lib/offline/sync.ts` bridge does not yet translate Virtual Lab operations into a supported server relay mutation. The current `/api/sync` allowlist and database RPC support only `tasks`, `subjects` and `learn_lessons`. Do not mark Virtual Lab cloud sync as enabled until the table, RLS, database mutation contract, queue mapping, remote hydration and cross-device tests are implemented.
+
+The existing encrypted backup bundle is account-scoped, but automatic backup scheduling and restore verification for Virtual Lab have not yet been established.
+
+No ShardNet/ShadNet implementation or integration was found in the inspected repository tree. Its API, ownership model, encryption, replication guarantees, retention and retrieval semantics must be verified before implementation. Do not claim distributed recovery is available.
+
+### Next implementation sequence
+
+1. Verify the new local persistence changes through CI and fix any failures.
+2. Add focused local-first restore/recovery tests, including reload/process interruption behaviour where the test environment supports it.
+3. Design the dedicated server schema and RLS policies for Virtual Lab attempts and analysis.
+4. Extend the revision-aware sync RPC and HTTP relay with strict per-entity validation and ownership checks.
+5. Extend the offline operation bridge and queue mapping; add remote hydration and conflict handling.
+6. Add backup snapshot/restore coverage for the new records.
+7. Inspect and integrate ShardNet/ShadNet only after its real interface and guarantees are confirmed.
+8. Connect the persistence layer to the student-facing experiment workspace.
