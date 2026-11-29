@@ -21,8 +21,8 @@ function isAllowed(url, allowedDomains) {
 }
 
 function discoverDocumentRevision(text) {
-  const match = text.match(/(?:This is )?version\\s+(\\d+)\\s*,?\\s*published\\s+([A-Za-z]+\\s+\\d{4})/i)
-    ?? text.match(/\\bversion\\s+(\\d+)\\b/i);
+  const match = text.match(/(?:This is )?version\s+(\\d+)\s*,?\s*published\s+([A-Za-z]+\s+\\d{4})/i)
+    ?? text.match(/\bversion\s+(\\d+)\b/i);
   if (!match) return null;
   return {
     version: Number(match[1]),
