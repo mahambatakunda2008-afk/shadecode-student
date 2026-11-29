@@ -76,7 +76,8 @@ describe("Cambridge Computer Science requirements", () => {
     expect(CAMBRIDGE_9618_CS_REQUIREMENTS.length).toBeGreaterThanOrEqual(100);
     expect([...new Set(CAMBRIDGE_9618_CS_REQUIREMENTS.map((item) => item.section))].sort()).toEqual(expectedSections.sort());
     expect(CAMBRIDGE_9618_CS_REQUIREMENTS.every((item) =>
-      item.syllabusId === "cambridge-9618" && item.version === "2027-2029" && item.status === "draft",
+      item.syllabusId === "cambridge-9618" && item.version === "2027-2029" && item.status === "draft" &&
+      typeof item.sourcePage === "number" && item.sourcePage >= 14 && item.sourcePage <= 38,
     )).toBe(true);
   });
 
