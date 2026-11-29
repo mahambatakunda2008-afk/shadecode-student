@@ -103,7 +103,9 @@ export async function getOfflinePaper(userId: string, paperId: string): Promise<
   if (!record || record.userId !== userId || record.paperId !== paperId) return null;
   try {
     await validateOfflinePaperBlob(record.file);
-    if (record.bytes !== record.file.size || (globalThis.crypto?.subtle && await hashOfflinePaperBlob(record.file) !== record.sha256)) throw new Error("The saved paper failed its integrity check.");
+    if (record.bytes !== record.file.size) throw new Error("The saved paper failed its size check.");
+    const actualHash = globalThis.crypto?.subtle ? await hashOfflinePaperBlob(record.file).catch(() => null) : null;
+    if (actualHash && actualHash !== record.sha256) throw new Error("The saved paper failed its integrity check.");
     return record;
   } catch {
     await deleteOfflinePaper(userId, paperId);
@@ -120,7 +122,7 @@ export async function listOfflinePapers(userId: string): Promise<OfflinePaperRec
     requestResult(transaction.objectStore(STORE).index("userId").getAll(userId)) as Promise<OfflinePaperRecord[]>,
     committed,
   ]);
-  return records.filter((record) => record.userId === userId && record.paperId === record.paper?.id && record.file instanceof Blob)
+  return records.filter((record) => Boolean(record && record.userId === userId && record.paperId === record.paper?.id && record.file instanceof Blob))
     .sort((a, b) => b.downloadedAt.localeCompare(a.downloadedAt));
 }
 
