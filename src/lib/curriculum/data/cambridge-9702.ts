@@ -11,3 +11,4 @@ import { buildSyllabusRows, type SyllabusDataset } from "./syllabus-dataset";
  */
 export const CAMBRIDGE_9702_IDENTITY = syllabus.meta;
 export const buildCambridge9702Rows = () => buildSyllabusRows(syllabus as SyllabusDataset);
+\nexport { CAMBRIDGE_9702_PRACTICAL_ASSESSMENT, CAMBRIDGE_9702_PRACTICAL_REQUIREMENTS } from "./cambridge-9702-practical";\n
