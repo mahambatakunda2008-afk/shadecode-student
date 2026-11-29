@@ -43,7 +43,7 @@ const retrievedAt = "2026-11-29";
 
 export const CAMBRIDGE_CS_PROVENANCE: CurriculumProvenance = {
   authority: "Cambridge International",
-  sourceDocument: "Cambridge Computer Science syllabuses 0478/0984/2210 (2026-2028) and 9618 (2027-2029, version 1 September 2024; version 2 update December 2025)",
+  sourceDocument: "Cambridge Computer Science syllabuses 0478/0984/2210 (2026-2028) and 9618 (2027-2029, version 3 October 2026; version 2 assessment clarification December 2025)",
   sourceUrl: "https://www.cambridgeinternational.org/Images/721397-2027-2029-syllabus.pdf",
   retrievedAt,
   mappingStatus: "pending",
@@ -251,13 +251,88 @@ export const CAMBRIDGE_9618_ASSESSMENT_OBJECTIVES: CambridgeAssessmentObjective[
 ];
 
 export const CAMBRIDGE_9618_EXAM_REQUIREMENTS: CambridgeExamRequirement[] = [
-  { id: "9618-as-paper-1", syllabusId: "cambridge-9618", requirement: "AS Paper 1 assesses Sections 1-8 through an external written theory paper.", status: "draft" },
-  { id: "9618-as-paper-2", syllabusId: "cambridge-9618", requirement: "AS Paper 2 assesses Sections 9-12 and tests problem-solving/programming skills using pseudocode rather than requiring programming code.", status: "draft" },
-  { id: "9618-a-paper-3", syllabusId: "cambridge-9618", requirement: "A Level Paper 3 assesses Sections 13-20 as an external written advanced-theory paper.", status: "draft" },
-  { id: "9618-a-paper-4", syllabusId: "cambridge-9618", requirement: "A Level Paper 4 is a practical programming assessment focused on Sections 19-20, excluding low-level and declarative programming.", status: "draft" },
-  { id: "9618-practical-languages", syllabusId: "cambridge-9618", requirement: "Centre programming experience should use Java console mode, Visual Basic console mode or Python console mode.", status: "draft" },
-  { id: "9618-guided-hours", syllabusId: "cambridge-9618", requirement: "Cambridge designs the course around about 180 guided learning hours for AS and about 360 for the full A Level.", status: "draft" },
+  { id: "9618-as-paper-1", syllabusId: "cambridge-9618", requirement: "AS Paper 1: Theory Fundamentals; 1 hour 30 minutes, 75 marks, Sections 1-8, external written paper; 50% of AS and 25% of A Level.", status: "draft" },
+  { id: "9618-as-paper-2", syllabusId: "cambridge-9618", requirement: "AS Paper 2: Fundamental Problem-solving and Programming Skills; 2 hours, 75 marks, Sections 9-12; external written paper requiring Cambridge pseudocode, not program code; 50% of AS and 25% of A Level.", status: "draft" },
+  { id: "9618-a-paper-3", syllabusId: "cambridge-9618", requirement: "A Level Paper 3: Advanced Theory; 1 hour 30 minutes, 75 marks, Sections 13-20, external written paper; 25% of A Level.", status: "draft" },
+  { id: "9618-a-paper-4", syllabusId: "cambridge-9618", requirement: "A Level Paper 4: Practical; 2 hours 30 minutes, 75 marks, Sections 19-20 except low-level and declarative programming; candidates submit complete program code and testing evidence on a centre computer without internet or email; 25% of A Level.", status: "draft" },
+  { id: "9618-practical-languages", syllabusId: "cambridge-9618", requirement: "Paper 4 and course practice use Java console mode, Visual Basic console mode or Python console mode. The Paper 4 source files supplied by Cambridge do not contain binary files.", status: "draft" },
+  { id: "9618-guided-hours", syllabusId: "cambridge-9618", requirement: "Cambridge designs the course around about 180 guided learning hours for AS and about 360 for the full A Level. Candidates should practise programming systematically and save Paper 4 work regularly; the evidence document is required for marks.", status: "draft" },
 ];
+
+export const CAMBRIDGE_9618_COMPONENTS = [
+  {
+    paper: 1 as const,
+    title: "Theory Fundamentals",
+    durationMinutes: 90,
+    marks: 75,
+    syllabusSections: ["1", "2", "3", "4", "5", "6", "7", "8"],
+    format: "written" as const,
+    asLevelWeightingPercent: 50,
+    aLevelWeightingPercent: 25,
+    ao1: 60,
+    ao2: 40,
+    ao3: 0,
+    calculatorAllowed: false,
+  },
+  {
+    paper: 2 as const,
+    title: "Fundamental Problem-solving and Programming Skills",
+    durationMinutes: 120,
+    marks: 75,
+    syllabusSections: ["9", "10", "11", "12"],
+    format: "written-pseudocode" as const,
+    asLevelWeightingPercent: 50,
+    aLevelWeightingPercent: 25,
+    ao1: 0,
+    ao2: 40,
+    ao3: 60,
+    calculatorAllowed: false,
+  },
+  {
+    paper: 3 as const,
+    title: "Advanced Theory",
+    durationMinutes: 90,
+    marks: 75,
+    syllabusSections: ["13", "14", "15", "16", "17", "18", "19", "20"],
+    format: "written" as const,
+    asLevelWeightingPercent: 0,
+    aLevelWeightingPercent: 25,
+    ao1: 60,
+    ao2: 40,
+    ao3: 0,
+    calculatorAllowed: false,
+  },
+  {
+    paper: 4 as const,
+    title: "Practical",
+    durationMinutes: 150,
+    marks: 75,
+    syllabusSections: ["19", "20"],
+    excludedContent: ["low-level programming", "declarative programming"],
+    format: "practical-programming" as const,
+    asLevelWeightingPercent: 0,
+    aLevelWeightingPercent: 25,
+    ao1: 0,
+    ao2: 0,
+    ao3: 100,
+    calculatorAllowed: false,
+    internetAllowed: false,
+    emailAllowed: false,
+    programmingLanguages: ["Java (console mode)", "Visual Basic (.NET console mode)", "Python (console mode)"],
+    completeProgramCodeRequired: true,
+    testingEvidenceRequired: true,
+    evidenceDocumentRequired: true,
+    autosaveRecommended: true,
+    sourceFilesContainBinaryFiles: false,
+  },
+] as const;
+
+export const CAMBRIDGE_9618_ROUTES = [
+  { route: "AS Level only", year: 1, papers: [1, 2] },
+  { route: "A Level staged", year: 1, papers: [1, 2] },
+  { route: "A Level staged", year: 2, papers: [3, 4] },
+  { route: "A Level linear", year: 1, papers: [1, 2, 3, 4] },
+] as const;
 
 export const CAMBRIDGE_9618_COMMAND_WORDS = [
   "analyse", "assess", "calculate", "comment", "compare", "complete", "consider", "contrast", "define", "demonstrate", "describe", "develop", "discuss", "draw", "evaluate", "examine", "explain", "give", "identify", "justify", "outline", "predict", "sketch", "state", "suggest", "summarise", "write",
