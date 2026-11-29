@@ -274,7 +274,7 @@ export const physicsGenerators: QuestionGenerator[] = [
       const y2 = gradient * x2 + intercept;
       return {
         question: `A straight line of best fit on an experimental graph passes through the points (${x1}, ${y1}) and (${x2}, ${y2}). Calculate its gradient. Include the units if the vertical axis is measured in V and the horizontal axis in s.`,
-        numeric: exactInteger(gradient, "V s^-1"),
+        numeric: { ...exactInteger(gradient), unit: "V s^-1" },
         working: [
           "Choose two well-separated points on the best-fit line, not necessarily original data points.",
           `Gradient = change in y ÷ change in x = (${y2} − ${y1}) ÷ (${x2} − ${x1}).`,
