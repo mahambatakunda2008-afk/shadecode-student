@@ -38,6 +38,25 @@ describe("circuit breaker", () => {
     expect(breaker.shouldAttempt()).toBe(true);
   });
 
+  it("extends an open breaker to honor a longer provider cooldown", () => {
+    const { breaker, advance } = setup();
+    breaker.recordFailure(); breaker.recordFailure(); breaker.recordFailure();
+    advance(100_000);
+    breaker.recordFailure(600_000);
+    expect(breaker.state()).toBe("open");
+    advance(200_000);
+    expect(breaker.shouldAttempt()).toBe(false);
+    advance(401_000);
+    expect(breaker.shouldAttempt()).toBe(true);
+  });
+
+  it("opens immediately when a provider reports a rate-limit cooldown", () => {
+    const { breaker } = setup();
+    breaker.recordFailure(30_000);
+    expect(breaker.state()).toBe("open");
+    expect(breaker.shouldAttempt()).toBe(false);
+  });
+
   it("re-opens immediately when the probe fails", () => {
     const { breaker, advance } = setup();
     for (let i = 0; i < 3; i++) breaker.recordFailure();
