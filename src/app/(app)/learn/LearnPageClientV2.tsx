@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { getLessonCache, saveLessonCache, type LocalLessonList } from "@/lib/local-first/lesson-cache";
@@ -10,6 +10,10 @@ import { ShadecodeFeatureIcon } from "@/components/brand/ShadecodeFeatureIcon";
 import LearnerPracticeRecommendations from "./components/LearnerPracticeRecommendations";
 import { readVerifyLearnerModel } from "@/lib/cortex/verify/learner-model-store";
 import { getLearningMode } from "@/lib/learningMode";
+import { offlineStorage } from "@/lib/offline/storage";
+import { offlineSync } from "@/lib/offline/sync";
+import { buildOfflineRecoveryRecord, type RecoverableGeneratedLesson } from "@/lib/learn/recoverableLesson";
+import { clearPendingGenerationAttempt, loadPendingGenerationAttempt, savePendingGenerationAttempt, type PendingGenerationAttempt } from "@/lib/learn/generationAttempt";
 
 const REQUEST_TIMEOUT_MS = 12000;
 const GENERATE_TIMEOUT_MS = 65000;
@@ -32,7 +36,10 @@ async function requestJson<T>(url: string, init: RequestInit, timeoutMs: number)
     try { data = text ? JSON.parse(text) : {}; } catch { throw new Error("Invalid server response."); }
     if (!response.ok) {
       const message = typeof data === "object" && data && "error" in data ? String((data as { error?: unknown }).error ?? "Request failed") : `Request failed (${response.status})`;
-      throw new Error(message);
+      const recoverableLesson = typeof data === "object" && data && "recoverableLesson" in data
+        ? (data as { recoverableLesson?: RecoverableGeneratedLesson }).recoverableLesson
+        : undefined;
+      throw Object.assign(new Error(message), recoverableLesson ? { recoverableLesson } : {});
     }
     return data as T;
   } catch (error) {
@@ -68,6 +75,8 @@ export default function LearnPageClientV2() {
   const [offline, setOffline] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [generateError, setGenerateError] = useState<string | null>(null);
+  const pendingGenerationId = useRef<string | null>(null);
+  const pendingGenerationAttempt = useRef<PendingGenerationAttempt | null>(null);
 
   const refresh = useCallback(async (id: string, accessToken: string, silent = false) => {
     if (!navigator.onLine) { setOffline(true); return; }
@@ -98,6 +107,15 @@ export default function LearnPageClientV2() {
       const id = session.user.id;
       setUserId(id);
       setToken(session.access_token);
+      const pendingAttempt = loadPendingGenerationAttempt(id);
+      if (pendingAttempt) {
+        pendingGenerationAttempt.current = pendingAttempt;
+        pendingGenerationId.current = pendingAttempt.id;
+        setSubject(pendingAttempt.subject);
+        setTopic(pendingAttempt.topic);
+        setDifficulty(pendingAttempt.difficulty);
+        setGenerateError("An unfinished lesson request was restored. Select Generate to resume the same lesson.");
+      }
       const cached = await getLessonCache(id);
       if (cached && alive) setData({ subjects: cached.subjects, lessons: cached.lessons, summary: cached.summary });
       if (!alive) return;
@@ -120,18 +138,58 @@ export default function LearnPageClientV2() {
 
   const visibleLessons = useMemo(() => subject ? data.lessons.filter((lesson) => lesson.subject === subject || lesson.subjectId === subject) : data.lessons, [data.lessons, subject]);
 
+  function discardPendingGeneration() {
+    if (userId) clearPendingGenerationAttempt(userId);
+    pendingGenerationAttempt.current = null;
+    pendingGenerationId.current = null;
+  }
+
   async function generate() {
-    if (!token || !subject || !topic.trim() || generating || offline) return;
+    if (!token || !userId || !subject || !topic.trim() || generating || offline) return;
     setGenerating(true);
     setGenerateError(null);
+    const existingAttempt = pendingGenerationAttempt.current;
+    const attempt: PendingGenerationAttempt = existingAttempt && existingAttempt.ownerUserId === userId
+      ? existingAttempt
+      : { id: crypto.randomUUID(), ownerUserId: userId, subject, topic: topic.trim(), difficulty, createdAt: new Date().toISOString() };
+    const checkpointSaved = savePendingGenerationAttempt(attempt);
+    if (!checkpointSaved) {
+      // Storage restrictions should not block a cloud-backed lesson. The stable
+      // ID remains in memory for this session, but restart recovery is unavailable.
+      setGenerateError("Browser storage is unavailable. This lesson can still generate, but an interrupted attempt may not survive a refresh.");
+    }
+    pendingGenerationAttempt.current = attempt;
+    const generationId = attempt.id;
+    pendingGenerationId.current = generationId;
     try {
+      // A previous request may have committed just before the tab closed. Reconcile
+      // the stable ID first so reopening the page never regenerates saved content.
+      if (existingAttempt) {
+        try {
+          const existing = await requestJson<{ lesson?: { id?: string; blocks?: unknown[] } }>(
+            "/api/learn?lessonId=" + encodeURIComponent(generationId),
+            { headers: { Authorization: `Bearer ${token}` } },
+            REQUEST_TIMEOUT_MS,
+          );
+          if (existing.lesson?.id && Array.isArray(existing.lesson.blocks) && existing.lesson.blocks.length > 0) {
+            clearPendingGenerationAttempt(userId);
+            pendingGenerationAttempt.current = null;
+            pendingGenerationId.current = null;
+            router.push("/learn/" + existing.lesson.id);
+            return;
+          }
+        } catch {
+          // A 404 means the original save has not reached the cloud yet. Reuse the ID.
+        }
+      }
       const result = await requestJson<{ id?: string; error?: string }>("/api/learn/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({
-          subject,
-          topic: topic.trim(),
-          difficulty,
+          id: generationId,
+          subject: attempt.subject,
+          topic: attempt.topic,
+          difficulty: attempt.difficulty,
           learningMode: getLearningMode(),
           learnerEvidence: userId
             ? { topics: readVerifyLearnerModel(userId).topics.filter(item => item.subject.toLocaleLowerCase("en") === subject.toLocaleLowerCase("en")).slice(0, 6) }
@@ -139,10 +197,51 @@ export default function LearnPageClientV2() {
         }),
       }, GENERATE_TIMEOUT_MS);
       if (!result.id) throw new Error(result.error || "The lesson was not created.");
-      router.push(`/learn/${result.id}`);
+      clearPendingGenerationAttempt(userId);
+      pendingGenerationAttempt.current = null;
+      pendingGenerationId.current = null;
+      router.push("/learn/" + result.id);
     } catch (e) {
+      const recovered = e && typeof e === "object" && "recoverableLesson" in e
+        ? (e as { recoverableLesson?: RecoverableGeneratedLesson }).recoverableLesson
+        : undefined;
+      if (recovered && userId && recovered.id === generationId) {
+        try {
+          await offlineStorage.saveLesson(buildOfflineRecoveryRecord(recovered, userId));
+          // The canonical generated-lesson sync engine retries this exact content
+          // using generationJobId + generationPrompt. Do not enqueue a second,
+          // competing generic learn_lessons mutation.
+          if (navigator.onLine) void offlineSync.syncAll();
+          clearPendingGenerationAttempt(userId);
+          pendingGenerationAttempt.current = null;
+          pendingGenerationId.current = null;
+          router.push("/learn/" + recovered.id);
+          return;
+        } catch (saveError) {
+          console.error("[Learn] Could not preserve recoverable lesson locally:", saveError);
+          setGenerateError("The lesson was generated, but this device could not store its recovery copy. Keep this page open and try again.");
+          return;
+        }
+      }
       const message = e instanceof Error ? e.message : "Generation failed.";
-      setGenerateError(message === "REQUEST_TIMEOUT" ? "Generation took too long. Try again or use a smaller topic." : message);
+      if (message === "REQUEST_TIMEOUT" && token) {
+        try {
+          const recoveredResult = await requestJson<{ lesson?: { id?: string; blocks?: unknown[] } }>("/api/learn?lessonId=" + encodeURIComponent(generationId),
+            { headers: { Authorization: `Bearer ${token}` } }, REQUEST_TIMEOUT_MS);
+          if (recoveredResult.lesson?.id && Array.isArray(recoveredResult.lesson.blocks) && recoveredResult.lesson.blocks.length > 0) {
+            clearPendingGenerationAttempt(userId);
+            pendingGenerationAttempt.current = null;
+            pendingGenerationId.current = null;
+            router.push("/learn/" + recoveredResult.lesson.id);
+            return;
+          }
+        } catch {
+          // A 404 can mean generation is still finishing. Keep the same ID for retry.
+        }
+        setGenerateError("Generation timed out. Cortex may still be saving your lesson. Try Generate again to reconcile the same request before starting another lesson.");
+      } else {
+        setGenerateError(message);
+      }
     } finally { setGenerating(false); }
   }
 
@@ -167,12 +266,12 @@ export default function LearnPageClientV2() {
         <section className="rounded-3xl border border-[var(--card-border)] bg-[var(--card)] p-5 shadow-sm sm:p-6">
           <div className="flex items-center gap-2"><ShadecodeFeatureIcon feature="learn" size="sm" /><h2 className="font-bold">Generate a lesson</h2></div>
           <div className="mt-4 grid gap-3 lg:grid-cols-[1fr_1.5fr_auto]">
-            <select value={subject} onChange={(e) => setSubject(e.target.value)} className="min-h-12 rounded-xl border border-[var(--card-border)] bg-[var(--surface)] px-3 text-sm outline-none focus:border-[var(--primary)]"><option value="">Choose a subject</option>{data.subjects.map((s) => <option key={s.id} value={s.name}>{s.name}</option>)}</select>
-            <input value={topic} onChange={(e) => setTopic(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void generate(); }} placeholder="e.g. Deformation of solids" className="min-h-12 rounded-xl border border-[var(--card-border)] bg-[var(--surface)] px-4 text-sm outline-none focus:border-[var(--primary)]" />
+            <select value={subject} onChange={(e) => { if (e.target.value !== subject) discardPendingGeneration(); setSubject(e.target.value); }} className="min-h-12 rounded-xl border border-[var(--card-border)] bg-[var(--surface)] px-3 text-sm outline-none focus:border-[var(--primary)]"><option value="">Choose a subject</option>{data.subjects.map((s) => <option key={s.id} value={s.name}>{s.name}</option>)}</select>
+            <input value={topic} onChange={(e) => { if (e.target.value !== topic) discardPendingGeneration(); setTopic(e.target.value); }} onKeyDown={(e) => { if (e.key === "Enter") void generate(); }} placeholder="e.g. Deformation of solids" className="min-h-12 rounded-xl border border-[var(--card-border)] bg-[var(--surface)] px-4 text-sm outline-none focus:border-[var(--primary)]" />
             <button type="button" onClick={() => void generate()} disabled={!subject || !topic.trim() || generating || offline} className="min-h-12 rounded-xl bg-[var(--primary)] px-5 text-sm font-bold text-[var(--primary-foreground)] disabled:cursor-not-allowed disabled:opacity-50">{generating ? "Generating…" : "Generate"}</button>
           </div>
           <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="Lesson difficulty">
-            {(["easy", "medium", "hard"] as Difficulty[]).map((value) => <button key={value} type="button" role="radio" aria-checked={difficulty === value} onClick={() => setDifficulty(value)} className={`rounded-lg border px-3 py-2 text-xs font-semibold capitalize ${difficulty === value ? "border-[var(--primary)] bg-[var(--primary-glow)] text-[var(--primary)]" : "border-[var(--card-border)] text-[var(--muted-foreground)]"}`}>{value === "easy" ? "Guided" : value === "medium" ? "Standard" : "Challenge"}</button>)}
+            {(["easy", "medium", "hard"] as Difficulty[]).map((value) => <button key={value} type="button" role="radio" aria-checked={difficulty === value} onClick={() => { if (value !== difficulty) discardPendingGeneration(); setDifficulty(value); }} className={`rounded-lg border px-3 py-2 text-xs font-semibold capitalize ${difficulty === value ? "border-[var(--primary)] bg-[var(--primary-glow)] text-[var(--primary)]" : "border-[var(--card-border)] text-[var(--muted-foreground)]"}`}>{value === "easy" ? "Guided" : value === "medium" ? "Standard" : "Challenge"}</button>)}
           </div>
           {generateError && <p className="mt-3 flex items-center gap-2 text-xs font-medium text-[var(--destructive,#ef4444)]"><AlertCircle className="h-4 w-4" /> {generateError}</p>}
         </section>
