@@ -722,12 +722,12 @@ describe("Cambridge Mathematics 9709 2026–2027 extraction profile", () => {
     expect(outcomes.every((item) => item.parentId && topics.some((topic) => topic.id === item.parentId))).toBe(true);
     const componentByCode = new Map(
       topics
-        .filter((topic) => /^\\d{1,2}\\s+/.test(topic.title))
-        .map((topic) => [topic.title.match(/^(\\d{1,2})\\s+/)![1], topic]),
+        .filter((topic) => /^\d{1,2}\s+/.test(topic.title))
+        .map((topic) => [topic.title.match(/^(\d{1,2})\s+/)![1], topic]),
     );
-    const syllabusTopics = topics.filter((topic) => /^\\d{1,2}\\.\\d{1,2}\\s+/.test(topic.title));
+    const syllabusTopics = topics.filter((topic) => /^\d{1,2}\.\d{1,2}\s+/.test(topic.title));
     expect(syllabusTopics).toHaveLength(38);
-    expect(syllabusTopics.every((topic) => topic.parentId === componentByCode.get(topic.title.match(/^(\\d{1,2})\\./)![1])?.id)).toBe(true);
+    expect(syllabusTopics.every((topic) => topic.parentId === componentByCode.get(topic.title.match(/^(\d{1,2})\./)![1])?.id)).toBe(true);
     expect(outcomes.every((item) => item.parentId === syllabusTopics.find((topic) => topic.title.startsWith(item.code!.split(".").slice(0, 2).join(".") + " "))?.id)).toBe(true);
     expect(outcomes.every((item) => !item.content.includes("This guidance must remain separate"))).toBe(true);
     expect(items.some((item) => item.kind === "objective")).toBe(false);
