@@ -84,6 +84,7 @@ export default function PastPapersPage() {
   useEffect(() => {
     let cancelled = false;
     let sequence = 0;
+    let activeUserId: string | null = null;
     const supabase = createClient();
     const loadOfflinePapers = async (requestedUserId?: string | null) => {
       const requestSequence = ++sequence;
@@ -91,13 +92,14 @@ export default function PastPapersPage() {
         const resolvedUserId = requestedUserId === undefined
           ? (await supabase.auth.getSession()).data.session?.user?.id ?? null
           : requestedUserId;
-        if (!resolvedUserId) {
+        if (resolvedUserId !== activeUserId) {
+          activeUserId = resolvedUserId;
           if (!cancelled && requestSequence === sequence) {
             setOfflinePapers([]);
             setOfflinePaperBytes(0);
           }
-          return;
         }
+        if (!resolvedUserId) return;
         const saved = await listOfflinePapers(resolvedUserId);
         if (cancelled || requestSequence !== sequence) return;
         setOfflinePapers(saved.map((record) => record.paper));
