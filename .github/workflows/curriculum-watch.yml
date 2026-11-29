@@ -53,6 +53,10 @@ jobs:
           name: curriculum-watch-report
           path: |
             .curriculum-watch/latest-report.json
-            .curriculum-watch/documents/*.pdf
-            .curriculum-watch/documents/*.txt
+            .curriculum-watch/documents/8f9760322176c7e4a1c21d16d6f0c0b14ea89953e364c225bf6973fff6075764.pdf
+            .curriculum-watch/documents/8f9760322176c7e4a1c21d16d6f0c0b14ea89953e364c225bf6973fff6075764.txt
+            .curriculum-watch/documents/860f4c66a7a6ad8ab3ab361037485321b91284a002c2e2acc79963f6aad0eb01.pdf
+            .curriculum-watch/documents/860f4c66a7a6ad8ab3ab361037485321b91284a002c2e2acc79963f6aad0eb01.txt
+            .curriculum-watch/documents/eac7dddfa6868364b4bf65b5175565ac220ebc61423403a37815882e2c290f4d.pdf
+            .curriculum-watch/documents/eac7dddfa6868364b4bf65b5175565ac220ebc61423403a37815882e2c290f4d.txt
           if-no-files-found: error
