@@ -83,12 +83,23 @@ export default function PastPapersPage() {
 
   useEffect(() => {
     let cancelled = false;
-    const loadOfflinePapers = async () => {
+    let sequence = 0;
+    const supabase = createClient();
+    const loadOfflinePapers = async (requestedUserId?: string | null) => {
+      const requestSequence = ++sequence;
       try {
-        const { data: { session } } = await createClient().auth.getSession();
-        if (!session?.user?.id) return;
-        const saved = await listOfflinePapers(session.user.id);
-        if (cancelled) return;
+        const resolvedUserId = requestedUserId === undefined
+          ? (await supabase.auth.getSession()).data.session?.user?.id ?? null
+          : requestedUserId;
+        if (!resolvedUserId) {
+          if (!cancelled && requestSequence === sequence) {
+            setOfflinePapers([]);
+            setOfflinePaperBytes(0);
+          }
+          return;
+        }
+        const saved = await listOfflinePapers(resolvedUserId);
+        if (cancelled || requestSequence !== sequence) return;
         setOfflinePapers(saved.map((record) => record.paper));
         setOfflinePaperBytes(saved.reduce((total, record) => total + record.bytes, 0));
       } catch {
@@ -96,10 +107,15 @@ export default function PastPapersPage() {
       }
     };
     void loadOfflinePapers();
-    window.addEventListener("shadecode:offline-paper-updated", loadOfflinePapers);
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      void loadOfflinePapers(session?.user?.id ?? null);
+    });
+    window.addEventListener("shadecode:offline-paper-updated", () => { void loadOfflinePapers(); });
     return () => {
       cancelled = true;
-      window.removeEventListener("shadecode:offline-paper-updated", loadOfflinePapers);
+      sequence += 1;
+      subscription.unsubscribe();
+      window.removeEventListener("shadecode:offline-paper-updated", () => { void loadOfflinePapers(); });
     };
   }, []);
 
