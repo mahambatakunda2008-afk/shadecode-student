@@ -148,6 +148,21 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(exact).toBe(n(p.first) + n(p.second));
     expect(exact).toBe(n(p.result));
   },
+  "cs.boolean-expression-evaluation": (p, exact) => {
+    const expected = (n(p.a) === 1 && n(p.b) === 0) || n(p.c) === 1 ? 1 : 0;
+    expect(exact).toBe(expected);
+    expect(n(p.result)).toBe(expected);
+  },
+  "cs.linear-search-comparisons": (p, exact) => {
+    const values = String(p.values).split(",").map(Number);
+    const target = n(p.target);
+    const index = values.indexOf(target);
+    const comparisons = index < 0 ? values.length : index + 1;
+    expect(values.length).toBe(n(p.length));
+    expect(exact).toBe(comparisons);
+    expect(n(p.result)).toBe(comparisons);
+    expect(index >= 0 ? 1 : 0).toBe(n(p.found));
+  },
   // Form 1-4 Mathematics
   "maths.jr.percentage-of": (p, exact) => near((n(p.amount) / 100) * n(p.pct), exact),
   "maths.jr.percentage-change": (p, exact) => near((Math.abs(n(p.newValue) - n(p.oldValue)) / n(p.oldValue)) * 100, exact, 1e-9),
