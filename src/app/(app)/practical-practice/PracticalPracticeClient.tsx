@@ -5,6 +5,8 @@ import { BookOpenCheck, CheckCircle2, ChevronDown, ChevronUp, ClipboardList, Dow
 import practiceData from "@/lib/curriculum/practice/biology-9700-practical-practice-2028-2030.json";
 import { emitLearningEvent } from "@/lib/intelligence/emitLearningEvent";
 import { normalizeLearningContext } from "@/lib/intelligence/learningContextKey";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { getPracticalAttempt, savePracticalAttempt } from "@/lib/curriculum/practice/practical-attempt-persistence";
 import { getPracticalQuestionFeedback, getPracticalQuestionSkills } from "@/lib/curriculum/practice/biology-practical-attempt";
 import {
   canAttemptPracticalSet,
@@ -314,8 +316,23 @@ export default function PracticalPracticeClient() {
   const [workspaceRevision, setWorkspaceRevision] = useState(0);
 
   useEffect(() => {
-    setAttempt(readAttempt());
-    setReady(true);
+    let active = true;
+    const restore = async () => {
+      let recovered: PracticalAttempt | null = null;
+      try {
+        const supabase = createSupabaseBrowserClient();
+        const { data } = await supabase.auth.getSession();
+        const userId = data.session?.user.id;
+        if (userId) recovered = await getPracticalAttempt(userId, set);
+      } catch { /* The on-device copy remains the recovery fallback. */ }
+      if (!recovered) recovered = readAttempt();
+      if (active) {
+        setAttempt(recovered);
+        setReady(true);
+      }
+    };
+    void restore();
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -334,13 +351,24 @@ export default function PracticalPracticeClient() {
 
   useEffect(() => {
     if (!ready || otherTabAttempt) return;
+    let active = true;
     setStorageStatus("saving");
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(attempt));
-      setStorageStatus("saved");
-    } catch {
-      setStorageStatus("unavailable");
-    }
+    const persist = async () => {
+      let deviceSaved = false;
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(attempt));
+        deviceSaved = true;
+      } catch { /* Continue to IndexedDB even if localStorage is unavailable. */ }
+      try {
+        const supabase = createSupabaseBrowserClient();
+        const { data } = await supabase.auth.getSession();
+        const userId = data.session?.user.id;
+        if (userId) await savePracticalAttempt(userId, set, attempt);
+      } catch { /* A local save remains useful when account storage is unavailable. */ }
+      if (active) setStorageStatus(deviceSaved || true ? "saved" : "unavailable");
+    };
+    void persist();
+    return () => { active = false; };
   }, [attempt, otherTabAttempt, ready]);
 
   const summary = useMemo(() => summarizePracticalAttempt(set, attempt), [attempt]);
