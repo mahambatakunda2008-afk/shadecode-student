@@ -46,7 +46,7 @@ const providerBreakers = new Map<string, CircuitBreaker>();
 export function parseRetryAfterMs(value: string | null, now = Date.now()): number | undefined {
   if (!value?.trim()) return undefined;
   const header = value.trim();
-  if (/^\\d+(?:\\.\\d+)?$/.test(header)) {
+  if (/^\d+(?:\.\d+)?$/.test(header)) {
     const milliseconds = Number(header) * 1000;
     return Number.isFinite(milliseconds) && milliseconds > 0 ? Math.ceil(milliseconds) : undefined;
   }
