@@ -9,7 +9,7 @@ import { examCompletedEvent, examStartedEvent, questionAttemptedEvent } from "@/
 import { trackEvent } from "@/lib/traction/client";
 import { createClient } from "@/lib/supabase/client";
 import { matchAllowedSubject, isGeneralSubject } from "@/lib/academic/subjectContract";
-import { defaultExamSubject } from "@/lib/exam/defaultSubject";
+import { resolveCachedExamSubject } from "@/lib/exam/offlineSubject";
 import type { ExamQuestion, ExamResults } from "@/lib/exam/types";
 import { resolveExamLearningContext } from "@/lib/exam/learningContext";
 import { normalizeLearningContext } from "@/lib/intelligence/learningContextKey";
@@ -101,7 +101,7 @@ export default function ExamSimulationClient() {
           setSubjectReady(true);
           return;
         }
-        const cachedDefault = defaultExamSubject(profile?.subjects);
+        const cachedDefault = resolveCachedExamSubject("", profile?.subjects);
         if (cachedDefault) { setSubject(cachedDefault); setSubjectReady(true); return; }
         if (!navigator.onLine) { setSubject(""); setSubjectReady(true); return; }
         try {
@@ -127,7 +127,7 @@ export default function ExamSimulationClient() {
         setSubjectReady(true);
         return;
       }
-      const cachedMatch = matchAllowedSubject(requestedSubject, profile?.subjects);
+      const cachedMatch = resolveCachedExamSubject(requestedSubject, profile?.subjects);
       if (cachedMatch) { setSubject(cachedMatch); setSubjectReady(true); return; }
       if (!navigator.onLine) { setSubject(""); setSubjectReady(true); return; }
       try {
