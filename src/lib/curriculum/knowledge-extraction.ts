@@ -126,7 +126,7 @@ function extractSectionBlocks(
     const sectionContent = content || currentHeading.raw;
     // Remove previous siblings before resolving the parent, or same-level topics
     // become incorrectly nested beneath the preceding topic.
-    const preserveTopicContext = profile.cambridgeBulletLearningOutcomes && (kind === "guidance" || kind === "note");
+    const preserveTopicContext = kind === "guidance" || kind === "note";
     if (!preserveTopicContext) {
       while (topicStack.length && topicStack[topicStack.length - 1].level >= currentHeading.level) topicStack.pop();
     }
