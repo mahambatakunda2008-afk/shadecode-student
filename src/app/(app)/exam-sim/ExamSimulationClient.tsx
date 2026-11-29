@@ -114,11 +114,11 @@ export default function ExamSimulationClient() {
             const { data: profile } = await supabase.from("profiles").select("subjects").eq("id", user.id).maybeSingle();
             return resolveCachedExamSubject("", profile?.subjects);
           })();
-          const fallback = new Promise<string>((resolve) => setTimeout(() => resolve(""), 4000));
+          const fallback = new Promise<string>((resolve) => setTimeout(() => resolve(resolveCachedExamSubject("", profile?.subjects)), 4000));
           const first = await Promise.race([lookup, fallback]);
           if (!cancelled) setSubject(first);
         } catch {
-          if (!cancelled) setSubject("");
+          if (!cancelled) setSubject(resolveCachedExamSubject("", profile?.subjects));
         } finally {
           if (!cancelled) setSubjectReady(true);
         }
@@ -150,7 +150,7 @@ export default function ExamSimulationClient() {
         const match = matchAllowedSubject(requestedSubject, profile?.subjects);
         setSubject(match ?? "");
       } catch {
-        if (!cancelled) setSubject("");
+        if (!cancelled) setSubject(resolveCachedExamSubject(requestedSubject, profile?.subjects));
       } finally {
         if (!cancelled) setSubjectReady(true);
       }
