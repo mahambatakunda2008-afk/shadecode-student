@@ -34,9 +34,9 @@ export function summarizePendingLessonFailures(
     .map((lesson) => {
       const reason = classifyFailure(lesson.syncError);
       return {
-        key: \`lesson-sync:\${lesson.id}\`,
+        key: "lesson-sync:" + lesson.id,
         store: "learn_lessons",
-        label: \`Lesson: \${lesson.title.trim().slice(0, 72) || "Saved lesson"}\`,
+        label: "Lesson: " + (lesson.title.trim().slice(0, 72) || "Saved lesson"),
         count: 1,
         reason,
         message: LESSON_FAILURE_MESSAGES[reason],
