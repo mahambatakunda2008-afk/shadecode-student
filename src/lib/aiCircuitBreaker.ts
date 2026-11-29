@@ -23,7 +23,7 @@ export interface CircuitBreakerOptions {
 export interface CircuitBreaker {
   shouldAttempt(): boolean;
   recordSuccess(): void;
-  recordFailure(): void;
+  recordFailure(cooldownMs?: number): void;
   state(): "closed" | "open" | "half-open";
 }
 
@@ -49,13 +49,15 @@ export function createCircuitBreaker(options: CircuitBreakerOptions): CircuitBre
       openUntil = 0;
       probing = false;
     },
-    recordFailure() {
+    recordFailure(cooldownMs = 0) {
       const current = now();
       probing = false;
       failures = failures.filter((time) => current - time < options.windowMs);
       failures.push(current);
-      if (openUntil > 0 || failures.length >= options.failureThreshold) {
-        openUntil = current + options.openMs;
+      const providerCooldown = Number.isFinite(cooldownMs) ? Math.max(0, cooldownMs) : 0;
+      if (providerCooldown > 0 || openUntil > 0 || failures.length >= options.failureThreshold) {
+        // A provider-supplied cooldown may be longer than our local default, never shorter.
+        openUntil = Math.max(openUntil, current + Math.max(options.openMs, providerCooldown));
         failures = [];
       }
     },
