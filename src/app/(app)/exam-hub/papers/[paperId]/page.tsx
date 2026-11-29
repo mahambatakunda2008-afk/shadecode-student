@@ -52,6 +52,7 @@ export default function PaperViewerPage() {
       if (currentUserId) {
         cached = await getOfflinePaper(currentUserId, params.paperId).catch(() => null);
         if (sequence !== loadSequenceRef.current) return;
+        if (!cached) setDownloadedOffline(false);
         if (cached) {
           const localUrl = URL.createObjectURL(cached.file);
           if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
