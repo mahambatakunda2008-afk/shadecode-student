@@ -11,7 +11,7 @@ const SUB: Record<string, string> = { "0": "₀", "1": "₁", "2": "₂", "3": "
 const mapChars = (value: string, table: Record<string, string>) => [...value].map((c) => table[c] ?? c).join("");
 
 export function latexToPlain(input: string): string {
-  let text = input.replace(/\$/g, "");
+  let text = input.replace(/\\\(|\\\)|\\\[|\\\]|\$/g, "");
 
   // Nested \frac{a}{b}: resolve innermost first.
   for (let i = 0; i < 6 && /\\frac\{[^{}]*\}\{[^{}]*\}/.test(text); i++) {
