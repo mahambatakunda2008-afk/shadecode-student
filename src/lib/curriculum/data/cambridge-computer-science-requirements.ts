@@ -246,7 +246,7 @@ export const CAMBRIDGE_9618_AS_REQUIREMENTS: CambridgeLearningRequirement[] = [
   as9618Requirement("9.2","b","skill","Choose meaningful identifiers, document them in an identifier table and write pseudocode using input, processing and output."),
   as9618Requirement("9.2","c","skill","Write and trace pseudocode using sequence, selection and iteration, and express algorithms using structured English, flowcharts or pseudocode."),
   as9618Requirement("9.2","d","skill","Translate between structured English, flowcharts and pseudocode, including drawing a flowchart from either textual or pseudocode descriptions."),
-  as9618Requirement("9.2","e","skill","Apply stepwise refinement and logic statements to develop algorithms to a level suitable for programming."),
+  as9618Requirement("9.2","e","skill","Apply stepwise refinement and logic statements to develop algorithms to a level suitable for programming, using Cambridge pseudocode conventions."),
   // 10.1 Data types and records
   as9618Requirement("10.1","a","skill","Select appropriate INTEGER, REAL, CHAR, STRING, BOOLEAN, DATE, ARRAY and FILE data types for a problem."),
   as9618Requirement("10.1","b","understanding","Explain how a record groups related fields of different data types under one identifier."),
