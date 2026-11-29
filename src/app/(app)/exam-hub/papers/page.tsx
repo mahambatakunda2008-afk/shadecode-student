@@ -2,9 +2,11 @@
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
-import { ChevronRight, FileText, Bookmark, BookmarkCheck, CheckCircle2, Search, X } from "lucide-react";
+import { ChevronRight, FileText, Bookmark, BookmarkCheck, CheckCircle2, Search, X, Download } from "lucide-react";
 import type { PastPaperWithState, Syllabus, PaperKind } from "@/lib/exam-hub/types";
 import { PAPER_KIND_LABELS } from "@/lib/exam-hub/types";
+import { createClient } from "@/lib/supabase/client";
+import { listOfflinePapers } from "@/lib/offline/paperStorage";
 
 interface Facets {
   levels: string[];
@@ -75,6 +77,26 @@ export default function PastPapersPage() {
 
   const [papers, setPapers] = useState<PastPaperWithState[]>([]);
   const [loadingPapers, setLoadingPapers] = useState(false);
+  const [offlinePapers, setOfflinePapers] = useState<PastPaperWithState[]>([]);
+  const [offlinePaperBytes, setOfflinePaperBytes] = useState(0);
+
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const { data: { session } } = await createClient().auth.getSession();
+        if (!session?.user?.id) return;
+        const saved = await listOfflinePapers(session.user.id);
+        if (cancelled) return;
+        setOfflinePapers(saved.map((record) => record.paper));
+        setOfflinePaperBytes(saved.reduce((total, record) => total + record.bytes, 0));
+      } catch {
+        // The online catalogue remains usable when local offline storage is unavailable.
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     fetch("/api/exam-hub/syllabi?scope=browse")
@@ -202,6 +224,15 @@ export default function PastPapersPage() {
     <div className="ssc-page min-h-screen px-4 py-5 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-6xl">
         <header className="ssc-page-header mb-6"><p className="mb-1 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--primary)]">Exam Hub</p><h1 className="text-2xl font-bold tracking-tight text-[var(--foreground)] sm:text-3xl">Past papers</h1><p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--muted-foreground)]">Find a paper by exam board, level, subject, session and year, or search the library directly.</p></header>
+        {offlinePapers.length > 0 && (
+          <section aria-label="Papers saved on this device" className="mb-7 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface)] p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-semibold text-[var(--foreground)]"><Download size={15} /> Saved on this device</div>
+              <span className="text-xs text-[var(--muted-foreground)]">{offlinePapers.length} paper{offlinePapers.length === 1 ? "" : "s"} · {(offlinePaperBytes / (1024 * 1024)).toFixed(1)} MB</span>
+            </div>
+            <PapersList papers={offlinePapers} />
+          </section>
+        )}
         <div className="relative mb-5">
           <Search size={16} color="var(--muted-foreground)" style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)" }} />
           <label htmlFor="past-paper-search" className="sr-only">Search past papers</label>
