@@ -226,4 +226,38 @@ export const computingGenerators: QuestionGenerator[] = [
       };
     },
   }
+  ,
+  {
+    id: "cs.bubble-sort-first-pass",
+    subject: "Computer Science",
+    topic: "Sorting algorithms",
+    keywords: ["bubble", "sort", "sorting", "algorithm", "pass", "swap", "swaps", "comparison", "comparisons"],
+    build(rng) {
+      const length = rng.int(5, 8);
+      const values = rng.shuffle(Array.from({ length: 10 }, (_, index) => (index + 1) * 4)).slice(0, length);
+      const working = [...values];
+      const trace: string[] = [];
+      let swaps = 0;
+      for (let index = 0; index < working.length - 1; index++) {
+        const left = working[index];
+        const right = working[index + 1];
+        if (left > right) {
+          working[index] = right;
+          working[index + 1] = left;
+          swaps++;
+          trace.push(`Compare ${left} and ${right}: swap → [${working.join(", ")}]`);
+        } else {
+          trace.push(`Compare ${left} and ${right}: no swap`);
+        }
+      }
+      return {
+        question: `A bubble sort arranges values into ascending order. The algorithm makes one complete left-to-right pass, comparing adjacent values and swapping them only when the left value is greater.\n\nStarting array: [${values.join(", ")}]\n\nHow many swaps are made during this first pass?`,
+        numeric: exactInteger(swaps),
+        working: [...trace, `Total swaps in the first pass = ${swaps}.`],
+        marks: 2,
+        params: { values: values.join(","), swaps, comparisons: length - 1, length },
+      };
+    },
+  }
+
 ];
