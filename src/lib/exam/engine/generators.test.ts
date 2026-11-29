@@ -293,6 +293,10 @@ describe("Computer Science syllabus practice coverage", () => {
     expect(pseudocode).toContain("cs.pseudocode-loop-accumulator");
     const arrays = matchGenerators("Computer Science", "Arrays and data structures").map((item) => item.id);
     expect(arrays).toContain("cs.array-element-update");
+    const logic = matchGenerators("Computer Science", "Boolean logic").map((item) => item.id);
+    expect(logic).toContain("cs.boolean-expression-evaluation");
+    const searching = matchGenerators("Computer Science", "Searching algorithms").map((item) => item.id);
+    expect(searching).toContain("cs.linear-search-comparisons");
   });
 
   it("builds a reproducible pseudocode practice set without an AI provider", () => {
