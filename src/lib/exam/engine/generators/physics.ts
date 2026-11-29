@@ -260,6 +260,28 @@ export const physicsGenerators: QuestionGenerator[] = [
   },
 
   {
+    id: "physics.practical-percentage-uncertainty",
+    subject: "Physics",
+    topic: "Practical skills: uncertainty and measurements",
+    keywords: ["practical", "experiment", "uncertainty", "percentage uncertainty", "absolute uncertainty", "measurement", "error", "precision"],
+    build(rng) {
+      const measured = rng.int(20, 100);
+      const absoluteUncertainty = rng.int(1, 5);
+      const exact = (absoluteUncertainty / measured) * 100;
+      const { rounded, numeric } = sf3(exact, "%");
+      return {
+        question: `A measured quantity is (\u001b) ${measured} ± ${absoluteUncertainty} units. Calculate the percentage uncertainty to 3 significant figures.`.replace("(\u001b)", ""),
+        numeric,
+        working: [
+          "Percentage uncertainty = (absolute uncertainty ÷ measured value) × 100%.",
+          `= (${absoluteUncertainty} ÷ ${measured}) × 100% = ${rounded}%.`,
+        ],
+        marks: 2,
+        params: { measured, absoluteUncertainty },
+      };
+    },
+  },
+  {
     id: "physics.practical-graph-gradient",
     subject: "Physics",
     topic: "Practical skills: graphs and gradients",
