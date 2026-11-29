@@ -107,15 +107,6 @@ describe("Cambridge Biology 9700 2028–2030 extraction profile", () => {
     expect(topics).toHaveLength(19);
     expect(topics.map((item) => item.title)).toEqual(headings.map((heading, index) => `${index + 1} ${heading}`));
     expect(topics.every((item) => item.status === "draft")).toBe(true);
-    const outcomes = items.filter((item) => item.kind === "learning_outcome");
-    expect(outcomes.map((item) => item.code)).toEqual(["1.1.1", "1.1.2", "1.2.1", "4.1.1", "6.5.1"]);
-    expect(outcomes[0].parentId).toBe(quadratics?.id);
-    expect(outcomes[1].parentId).toBe(quadratics?.id);
-    expect(outcomes[2].parentId).toBe(functions?.id);
-    expect(outcomes[3].parentId).toBe(forces?.id);
-    expect(outcomes[4].parentId).toBe(hypothesisTests?.id);
-    expect(outcomes.every((item) => item.status === "draft")).toBe(true);
-    expect(outcomes.some((item) => item.content.includes("For example"))).toBe(false);
     expect(topics.every((item) => item.identity.syllabusVersion === "2028-2030")).toBe(true);
   });
 
@@ -601,7 +592,7 @@ describe("Cambridge Mathematics 9709 2026–2027 extraction profile", () => {
         "• carry out a hypothesis test.",
         "Notes and examples",
         "Interpret the result in context.",
-      ].join("\\n"),
+      ].join("\n"),
       {
         boardId: "cambridge",
         qualificationId: "cambridge-as-a-level",
@@ -636,5 +627,14 @@ describe("Cambridge Mathematics 9709 2026–2027 extraction profile", () => {
     expect(hypothesisTests?.parentId).toBe(statistics2?.id);
     expect(items.some((item) => item.kind === "objective")).toBe(false);
     expect(topics.every((item) => item.status === "draft")).toBe(true);
+    const outcomes = items.filter((item) => item.kind === "learning_outcome");
+    expect(outcomes.map((item) => item.code)).toEqual(["1.1.1", "1.1.2", "1.2.1", "4.1.1", "6.5.1"]);
+    expect(outcomes[0].parentId).toBe(quadratics?.id);
+    expect(outcomes[1].parentId).toBe(quadratics?.id);
+    expect(outcomes[2].parentId).toBe(functions?.id);
+    expect(outcomes[3].parentId).toBe(forces?.id);
+    expect(outcomes[4].parentId).toBe(hypothesisTests?.id);
+    expect(outcomes.every((item) => item.status === "draft")).toBe(true);
+    expect(outcomes.some((item) => item.content.includes("For example"))).toBe(false);
   });
 });
