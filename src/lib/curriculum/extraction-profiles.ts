@@ -335,7 +335,7 @@ export const CURRICULUM_EXTRACTION_PROFILES: Record<string, CurriculumExtraction
       "file processing and exception handling": "topic",
       "assessment objectives": "assessment_requirement", assessment: "assessment_requirement",
       "examination format": "examination_format", "paper structure": "paper_component",
-      "command words": "terminology", guidance: "guidance", "teacher guidance": "guidance",
+      "command words": "terminology", "notes and guidance": "guidance", guidance: "guidance", "teacher guidance": "guidance",
       "candidates should be able to": "learning_outcome",
     },
     assessmentPatterns: COMMON_ASSESSMENT_PATTERNS,
