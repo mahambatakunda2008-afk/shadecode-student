@@ -162,6 +162,26 @@ export default function LearnPageClientV2() {
     const generationId = attempt.id;
     pendingGenerationId.current = generationId;
     try {
+      // A previous request may have committed just before the tab closed. Reconcile
+      // the stable ID first so reopening the page never regenerates saved content.
+      if (existingAttempt) {
+        try {
+          const existing = await requestJson<{ lesson?: { id?: string; blocks?: unknown[] } }>(
+            "/api/learn?lessonId=" + encodeURIComponent(generationId),
+            { headers: { Authorization: `Bearer ${token}` } },
+            REQUEST_TIMEOUT_MS,
+          );
+          if (existing.lesson?.id && Array.isArray(existing.lesson.blocks) && existing.lesson.blocks.length > 0) {
+            clearPendingGenerationAttempt(userId);
+            pendingGenerationAttempt.current = null;
+            pendingGenerationId.current = null;
+            router.push("/learn/" + existing.lesson.id);
+            return;
+          }
+        } catch {
+          // A 404 means the original save has not reached the cloud yet. Reuse the ID.
+        }
+      }
       const result = await requestJson<{ id?: string; error?: string }>("/api/learn/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
