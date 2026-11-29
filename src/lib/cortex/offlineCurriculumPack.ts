@@ -73,16 +73,10 @@ export function readOfflineCurriculumPack(subject: string, board?: string, level
     const storage = window.localStorage;
     const exact = storage.getItem(key(subject, board, level));
     const parsed = exact ? normalizePack(JSON.parse(exact) as Partial<OfflineCurriculumPack>) : null;
-    if (parsed) return parsed;
-    if (board || level) return null;
-    const prefix = PREFIX;
-    for (let i = 0; i < storage.length; i++) {
-      const storageKey = storage.key(i);
-      if (!storageKey?.startsWith(prefix)) continue;
-      const candidate = normalizePack(JSON.parse(storage.getItem(storageKey) || "null") as Partial<OfflineCurriculumPack>);
-      if (candidate?.subject.trim().toLowerCase() === subject.trim().toLowerCase()) return candidate;
-    }
-    return null;
+    // An unscoped request may use only an unscoped pack. Scanning for the
+    // first matching subject can silently select another board or qualification,
+    // making offline lessons confidently teach the wrong syllabus.
+    return parsed;
   } catch { return null; }
 }
 
