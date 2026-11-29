@@ -21,6 +21,11 @@ const factorial = (value: number): number => (value <= 1 ? 1 : value * factorial
 
 const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
 
+
+  "maths.quadratic-completing-square-minimum": (p) => [
+    [n(p.h), "gave-turning-point-x", "That is the x-coordinate of the turning point. The question asks for the minimum y-value."],
+    [n(p.c), "gave-constant-term", "The constant term is not generally the minimum. Complete the square to find the vertex."],
+  ],
   "maths.circular-measure-arc-length": (p) => [
     [0.5 * n(p.r) * (n(p.thetaTenths) / 10), "used-half-sector-factor", "For arc length use rθ. The one-half factor belongs to the sector-area formula."],
     [n(p.r) ** 2 * (n(p.thetaTenths) / 10), "used-radius-squared", "Arc length uses the radius once, not r². Check whether the question asks for length or area."],
