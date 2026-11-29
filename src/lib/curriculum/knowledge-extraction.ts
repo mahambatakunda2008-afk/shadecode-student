@@ -123,6 +123,9 @@ function extractSectionBlocks(
     // has not attached body text yet. Keep the title as a non-empty placeholder
     // so downstream knowledge records remain valid and reviewable.
     const sectionContent = content || currentHeading.raw;
+    // Remove previous siblings before resolving the parent, or same-level topics
+    // become incorrectly nested beneath the preceding topic.
+    while (topicStack.length && topicStack[topicStack.length - 1].level >= currentHeading.level) topicStack.pop();
     const parent = topicStack.length ? topicStack[topicStack.length - 1] : undefined;
     const chunks = sectionContent.split(/\s*;\s*|(?<=\.)\s+(?=\d+\.\s)/).filter(Boolean);
     chunks.forEach((chunk, index) => {
@@ -148,7 +151,6 @@ function extractSectionBlocks(
       items.push(item);
 
       if (kind === "topic") {
-        while (topicStack.length && topicStack[topicStack.length - 1].level >= currentHeading!.level) topicStack.pop();
         const key = `${kind}||${currentHeading!.normalized}`;
         topicStack.push({ level: currentHeading!.level, id: item.id, key });
       }
