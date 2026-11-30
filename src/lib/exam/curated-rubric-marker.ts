@@ -23,7 +23,7 @@ export interface CuratedAnswerMark {
 }
 
 function normalizePhrase(value: string): string {
-  return value.toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, " ").trim().replace(/\\s+/g, " ");
+  return value.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
 }
 
 function containsAcceptedPhrase(answer: string, phrase: string): boolean {
