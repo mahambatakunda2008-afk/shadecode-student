@@ -220,7 +220,7 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.length), "counted-array-elements", "A pass compares adjacent pairs. Trace each pair and count only actual exchanges."],
   ],
 
-  "cs.recursive-factorial-trace": (p) => [
+  "cs.array-traversal-accumulator": (p) => [\n    [n(p.total) - n(p.values.split(",").map(Number)[0]), "skipped-first-element", "The loop starts at index 1, but array index 1 is the first element in this pseudocode. Include every value exactly once."],\n    [n(p.total) + n(p.values.split(",").map(Number)[0]), "added-first-element-twice", "Initialize Total to zero, then add each array element once during the traversal."],\n  ],\n  "cs.recursive-factorial-trace": (p) => [
     [factorial(n(p.value) - 1), "stopped-one-call-early", "The recursive calls continue until N = 1. Multiply every returned value on the way back up."],
     [n(p.value) * n(p.value), "multiplied-input-by-itself", "Factorial is N × Factorial(N − 1), not N × N."],
   ],
