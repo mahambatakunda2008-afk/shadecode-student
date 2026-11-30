@@ -31,7 +31,10 @@ describe("Learn practice respects the learner's level", () => {
 
   it("serves Form 1-4 topics to an O-Level learner and still honours an explicit A-Level topic", () => {
     expect(newPracticeQuestion("Mathematics", "Percentages", 5, undefined, "easy")!.generator).toMatch(/^maths\.jr\.percentage/);
-    expect(newPracticeQuestion("Mathematics", "Differentiation", 5, undefined, "easy")!.generator).toBe("maths.differentiate-at-point");
+    const differentiation = newPracticeQuestion("Mathematics", "Differentiation", 5, undefined, "easy")!;
+    expect(differentiation).not.toBeNull();
+    expect(level(differentiation.generator)).toBe("alevel");
+    expect(ALL_GENERATORS.find((generator) => generator.id === differentiation.generator)?.topic).toBe("Differentiation");
   });
 
   it("marks a practice question the same whichever level it was chosen for", () => {
