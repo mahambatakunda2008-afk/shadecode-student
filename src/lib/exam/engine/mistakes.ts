@@ -26,6 +26,11 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.squaredModulus), "stopped-at-squared-modulus", "You have found |z|². Take the square root to obtain the modulus |z|."],
   ],
 
+
+  "maths.integration-by-parts-x-cos": (p) => [
+    [Math.PI / (2 * n(p.k)) + 1 / (n(p.k) ** 2), "wrong-boundary-sign", "Evaluate the antiderivative at the upper limit minus the lower limit. The cosine boundary contribution at zero is subtracted."],
+    [Math.PI / (2 * n(p.k)), "omitted-cosine-boundary-term", "The antiderivative contains both x sin(kx)/k and cos(kx)/k². Evaluate both at both limits."],
+  ],
   "maths.complex-square-root-cartesian": (p) => [
     [n(p.v), "used-imaginary-part-as-real", "Use a² = (|z| + Re(z)) ÷ 2 for the positive real part of the square root."],
     [Math.sqrt(n(p.modulus)), "used-modulus-as-root-part", "The modulus of z is a² + b², not the real part a. Use the half-sum formula."],

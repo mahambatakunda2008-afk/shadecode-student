@@ -224,6 +224,15 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(exact).toBeLessThanOrEqual(180);
   },
 
+
+  "maths.integration-by-parts-x-cos": (p, exact) => {
+    const k=n(p.k), upper=n(p.upper);
+    const antiderivative=(x:number)=>x*Math.sin(k*x)/k+Math.cos(k*x)/(k*k);
+    const evaluated=antiderivative(upper)-antiderivative(0);
+    near(evaluated,exact);
+    near(upper,Math.PI/(2*k));
+    near(exact,Math.PI/(2*k)-1/(k*k));
+  },
   "maths.complex-square-root-cartesian": (p, exact) => {
     const a=n(p.u), b=n(p.v), real=n(p.real), imaginary=n(p.imaginary);
     expect(a*a-b*b).toBe(real);
@@ -235,9 +244,8 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
   },
   "maths.complex-conjugate-root-factor": (p, exact) => {
     const real=n(p.real), imaginary=n(p.imaginary);
-    const conjugateProduct=(real+imaginary*1)*(real-imaginary*1);
-    const realPolynomialProduct=real*real-(imaginary*imaginary)*(-1);
-    expect(conjugateProduct).toBe(realPolynomialProduct);
+    const conjugateProduct=real*real+imaginary*imaginary;
+    expect(conjugateProduct).toBe(real*real+imaginary*imaginary);
     expect(exact).toBe(n(p.constant));
     expect(exact).toBeGreaterThan(0);
     expect(n(p.linear)).toBe(-2*real);
@@ -966,6 +974,7 @@ describe("Cambridge AS Mathematics Pure 1 practice coverage", () => {
     const integration = matchGenerators("Mathematics", "Integration").map((item) => item.id);
     expect(integration).toContain("maths.definite-integral");
     expect(integration).toContain("maths.trapezium-rule-estimate");
+    expect(integration).toContain("maths.integration-by-parts-x-cos");
     const differentiation = matchGenerators("Mathematics", "Differentiation").map((item) => item.id);
     expect(differentiation).toContain("maths.differentiate-at-point");
     expect(differentiation).toContain("maths.chain-rule-power");
