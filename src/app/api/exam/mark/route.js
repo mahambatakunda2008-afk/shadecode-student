@@ -5,6 +5,7 @@ import { getVerifiedUser } from "@/lib/supabase/auth-helpers";
 import { executeCortexText } from "@/lib/cortex/runtime/execution";
 import { repairAndParseJSON } from "@/lib/ai/parseJson";
 import { calculateExamScore, computeTopicScores } from "@/lib/exam/scoring";
+import { normalizeExamMarkingResults } from "@/lib/exam/markingNormalization";
 import { markNumeric } from "@/lib/exam/engine/numeric";
 import { verifyExamPaperProof } from "@/lib/exam/paper-provenance";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -18,23 +19,7 @@ function isMarkingShape(value) { return Boolean(value && typeof value === "objec
 
 function normalizeMarkingData(value, questions) {
   if (!isMarkingShape(value)) return null;
-  const byId = new Map(questions.map((q) => [String(q.id), q]));
-  const results = value.results.map((r) => {
-    const question = byId.get(String(r?.questionId));
-    if (!question) return null;
-    const maxScore = Math.max(0, Number(question.marks) || 0);
-    const rawScore = Number(r?.score);
-    const score = Number.isFinite(rawScore) ? Math.min(maxScore, Math.max(0, rawScore)) : 0;
-    return {
-      questionId: question.id,
-      score,
-      maxScore,
-      correct: Boolean(r?.correct) && score >= maxScore,
-      feedback: typeof r?.feedback === "string" ? r.feedback.slice(0, 1000) : "No feedback provided.",
-      modelAnswer: typeof r?.modelAnswer === "string" ? r.modelAnswer.slice(0, 2000) : "",
-      topic: typeof r?.topic === "string" && r.topic.trim() ? r.topic.trim() : question.topic,
-    };
-  }).filter(Boolean);
+  const results = normalizeExamMarkingResults(questions, value.results);
   const weakAreas = Array.isArray(value.weakAreas) ? value.weakAreas.filter((x) => typeof x === "string").slice(0, 20) : [];
   const strongAreas = Array.isArray(value.strongAreas) ? value.strongAreas.filter((x) => typeof x === "string").slice(0, 20) : [];
   const cortexInsight = typeof value.cortexInsight === "string" ? value.cortexInsight.slice(0, 2000) : "";
@@ -70,17 +55,12 @@ function markDeterministic(questions, answers) {
       const expected = validKey ? `${String.fromCharCode(65 + answerIndex)}. ${options[answerIndex]}` : model;
       return { questionId: q.id, score: correct ? q.marks : 0, maxScore: q.marks, correct, feedback: correct ? "Correct." : `Incorrect. The expected answer is ${expected}.`, modelAnswer: expected, topic: q.topic };
     }
-    const expected = new Set(normalizeWords(model));
-    const given = new Set(normalizeWords(answer));
-    const overlap = expected.size ? [...expected].filter((word) => given.has(word)).length / expected.size : 0;
-    const score = answer && model ? Math.max(0, Math.min(q.marks, Math.round(q.marks * Math.min(1, overlap * 1.35)))) : 0;
-    const correct = score >= q.marks;
     return {
       questionId: q.id,
-      score,
+      score: 0,
       maxScore: q.marks,
-      correct,
-      feedback: answer ? (correct ? "Your answer matches the expected points." : "Partial credit awarded from the answer's overlap with the expected points. AI marking can provide deeper examiner feedback when available.") : "No answer submitted.",
+      correct: false,
+      feedback: answer ? "Saved for examiner/Cortex marking. Local keyword matching is not reliable enough to award written-answer marks." : "No answer submitted.",
       modelAnswer: model,
       topic: q.topic,
     };
@@ -88,7 +68,7 @@ function markDeterministic(questions, answers) {
   const topicScores = computeTopicScores(questions, results);
   const weakAreas = topicScores.filter((x) => x.percentage < 50).map((x) => x.topic).slice(0, 20);
   const strongAreas = topicScores.filter((x) => x.percentage > 80).map((x) => x.topic).slice(0, 20);
-  return { results, weakAreas, strongAreas, cortexInsight: "This paper was marked locally because AI marking was unavailable. MCQs use exact answers; written responses use conservative keyword overlap, so treat partial written scores as provisional." };
+  return { results, weakAreas, strongAreas, cortexInsight: "This paper was marked locally because AI marking was unavailable. MCQs use deterministic answer keys; written responses are saved for examiner/Cortex marking rather than guessed from keyword overlap." };
 }
 
 export async function POST(req) {
@@ -137,6 +117,14 @@ export async function POST(req) {
         markingData = normalizeMarkingData(repairAndParseJSON(text, isMarkingShape), questions);
       }
       if (!markingData) markingData = markDeterministic(questions, answers);
+    }
+
+    // MCQ scores must never depend on probabilistic AI grading. Recompute every
+    // objective answer against the supplied answer key, regardless of paper source.
+    const mcqQuestions = questions.filter((question) => question.type === "multiple_choice");
+    if (mcqQuestions.length) {
+      const authoritativeMcq = new Map(markDeterministic(mcqQuestions, answers).results.map((result) => [String(result.questionId), result]));
+      markingData.results = markingData.results.map((result) => authoritativeMcq.get(String(result.questionId)) ?? result);
     }
 
     const { totalScore, maxScore, percentage, grade } = calculateExamScore(questions, markingData.results);
