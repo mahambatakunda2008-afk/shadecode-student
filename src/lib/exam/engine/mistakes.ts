@@ -237,6 +237,11 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.a) === 1 && n(p.b) === 0 ? 1 : 0, "stopped-before-or", "You evaluated A AND NOT B but omitted the final OR C operation."],
   ],
 
+  "cs.queue-operation-trace": (p) => {
+    const initial=String(p.initial).split(",").filter(Boolean).map(Number); const operations=String(p.operations).split(",");
+    const enqueues=operations.filter(x=>x.startsWith("ENQUEUE:")).length; const dequeues=operations.filter(x=>x==="DEQUEUE").length;
+    return [[initial.length+enqueues,"ignored-dequeue-operations","Each DEQUEUE removes the item at the front of the queue."],[initial.length-dequeues,"ignored-enqueue-operations","Each ENQUEUE adds one item at the rear of the queue."],[initial.length+enqueues-dequeues+1,"off-by-one-queue-size","Count the initial items, add every ENQUEUE, and subtract every DEQUEUE."]];
+  },
   "cs.stack-operation-trace": (p) => {
     const initial=String(p.initial).split(",").filter(Boolean).map(Number); const operations=String(p.operations).split(",");
     const pushes=operations.filter(x=>x.startsWith("PUSH:")).length; const pops=operations.filter(x=>x==="POP").length;

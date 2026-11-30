@@ -458,4 +458,38 @@ export const computingGenerators: QuestionGenerator[] = [
     },
   },
 
+  {
+    id: "cs.queue-operation-trace",
+    subject: "Computer Science",
+    topic: "Arrays and data structures",
+    keywords: ["queue", "enqueue", "dequeue", "fifo", "data structure", "trace", "front", "rear"],
+    build(rng) {
+      const queue = [rng.int(10, 19), rng.int(20, 29)];
+      const initial = [...queue];
+      const operations: string[] = [];
+      const trace: string[] = [`Initial queue (front → rear): [${queue.join(", ")}]`];
+      for (let i = 0; i < 8; i++) {
+        const enqueue = queue.length === 0 || (queue.length < 6 && rng.int(0, 1) === 1);
+        if (enqueue) {
+          const value = rng.int(30, 99);
+          queue.push(value); operations.push(`ENQUEUE:${value}`);
+          trace.push(`ENQUEUE ${value}: [${queue.join(", ")}]`);
+        } else {
+          const removed = queue.shift()!;
+          operations.push("DEQUEUE");
+          trace.push(`DEQUEUE removes ${removed}: [${queue.join(", ")}]`);
+        }
+      }
+      const expected = queue.length;
+      const operationText = operations.map((op, i) => `${i + 1}. ${op.replace(":", " ")}`).join("\\n");
+      return {
+        question: `A queue initially contains [${initial.join(", ")}], with the leftmost item at the front. Trace these operations in order:\\n${operationText}\\n\\nHow many items remain in the queue?`,
+        numeric: exactInteger(expected),
+        working: [...trace, "A queue uses FIFO: the first item added is the first item removed.", `There are ${expected} item(s) remaining.`],
+        marks: 3,
+        params: { initial: initial.join(","), operations: operations.join(","), finalSize: expected },
+      };
+    },
+  },
+
 ];

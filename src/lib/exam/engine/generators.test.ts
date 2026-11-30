@@ -363,6 +363,14 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(n(p.result)).toBe(expected);
   },
 
+  "cs.queue-operation-trace": (p,e) => {
+    const queue=String(p.initial).split(",").map(Number);
+    for (const operation of String(p.operations).split(",")) {
+      if (operation.startsWith("ENQUEUE:")) queue.push(Number(operation.slice(8)));
+      else if (operation==="DEQUEUE") { expect(queue.length).toBeGreaterThan(0); queue.shift(); }
+    }
+    expect(queue.length).toBe(e); expect(queue.length).toBe(n(p.finalSize));
+  },
   "cs.stack-operation-trace": (p,e) => {
     const initial=String(p.initial).split(",").filter(Boolean).map(Number);
     const stack=[...initial];
@@ -662,6 +670,7 @@ describe("Computer Science syllabus practice coverage", () => {
     expect(arrays).toContain("cs.array-element-update");
     expect(arrays).toContain("cs.array-traversal-accumulator");
     expect(arrays).toContain("cs.stack-operation-trace");
+    expect(arrays).toContain("cs.queue-operation-trace");
     const logic = matchGenerators("Computer Science", "Boolean logic").map((item) => item.id);
     expect(logic).toContain("cs.boolean-expression-evaluation");
     const sorting = matchGenerators("Computer Science", "Sorting algorithms").map((item) => item.id);
