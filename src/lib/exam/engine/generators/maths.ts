@@ -606,6 +606,33 @@ export const mathsGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "maths.discrete-random-variable-expectation",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "Discrete random variables",
+    keywords: ["discrete random variable", "expectation", "expected value", "probability distribution"],
+    build(rng) {
+      const p0 = rng.int(1, 7);
+      const p1 = rng.int(1, 8 - p0);
+      const p2 = rng.int(1, 9 - p0 - p1);
+      const p3 = 10 - p0 - p1 - p2;
+      const weightedTotal = p1 + 2 * p2 + 3 * p3;
+      const exact = weightedTotal / 10;
+      const { tolerance } = roundSF(exact, 3);
+      return {
+        question: `The discrete random variable X has the following probability distribution:\\n\\n${"x:        0       1       2       3"}\\n${"P(X=x):  " + p0 + "/10    " + p1 + "/10    " + p2 + "/10    " + p3 + "/10"}\\n\\nFind E(X), giving your answer to 3 significant figures.`,
+        numeric: { exact, tolerance },
+        working: [
+          "For a discrete random variable, E(X) = Σ xP(X = x).",
+          `= 0 × ${p0}/10 + 1 × ${p1}/10 + 2 × ${p2}/10 + 3 × ${p3}/10.`,
+          `= ${weightedTotal}/10 = ${exact.toPrecision(3)}.`,
+        ],
+        marks: 3,
+        params: { p0, p1, p2, p3, weightedTotal },
+      };
+    },
+  },
+  {
     id: "maths.coordinate-distance",
     subject: "Mathematics",
     topic: "Coordinate geometry",

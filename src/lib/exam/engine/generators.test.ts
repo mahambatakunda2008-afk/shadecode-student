@@ -214,6 +214,14 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     near(exact, numerator / denominator);
     near(exact * denominator, numerator);
   },
+  "maths.discrete-random-variable-expectation": (p, exact) => {
+    const probabilities = [n(p.p0), n(p.p1), n(p.p2), n(p.p3)];
+    expect(probabilities.every(value => value > 0)).toBe(true);
+    expect(probabilities.reduce((sum, value) => sum + value, 0)).toBe(10);
+    const weightedTotal = probabilities.reduce((sum, probability, value) => sum + value * probability, 0);
+    expect(n(p.weightedTotal)).toBe(weightedTotal);
+    near(exact, weightedTotal / 10);
+  },
   
   "maths.complex-multiplication-real-part": (p, exact) => {
     const a=n(p.a), b=n(p.b), c=n(p.c), d=n(p.d);

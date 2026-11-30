@@ -315,6 +315,11 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
   },
   "maths.mean": (p) => [[String(p.data).split(",").map(Number).reduce((s, v) => s + v, 0), "forgot-to-divide", "Divide the total by how many values there are."]],
   "maths.median": (p) => [[Math.max(...String(p.data).split(",").map(Number)), "used-largest-value", "The median is the middle value after sorting, not the largest value." ]],
+  "maths.discrete-random-variable-expectation": (p) => [
+    [1.5, "unweighted-mean", "The outcomes are not equally likely. Multiply each value by its probability before adding."],
+    [(n(p.p1) + 2 * n(p.p2) + 3 * n(p.p3)) / 100, "probabilities-squared-scale", "Use x × P(X = x), not x × P(X = x)²."],
+    [3, "maximum-outcome", "The expected value is a weighted average of all outcomes, not simply the largest outcome."],
+  ],
   "maths.bayes-theorem": (p) => [
     [n(p.prior) / 10, "used-prior-only", "The positive result changes the probability. Use Bayes' theorem and divide the joint probability by the total probability of a positive result."],
     [n(p.likelihoodA) / 10, "used-forward-conditional", "P(positive | A) is not P(A | positive). Reverse the conditional using Bayes' theorem."],
