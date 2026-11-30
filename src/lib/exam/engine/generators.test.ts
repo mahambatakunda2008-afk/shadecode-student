@@ -167,7 +167,13 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(exact).toBe(mass * (initial + final));
     expect(Math.abs(mass * (-final - initial))).toBe(exact);
   },
-  "physics.impulse-from-force-time": (p, exact) => {
+    "physics.final-velocity-from-impulse": (p, exact) => {
+    const mass=n(p.mass), initial=n(p.initial), impulse=n(p.impulse);
+    expect(mass).toBeGreaterThan(0); expect(impulse).toBeGreaterThan(0);
+    near(mass*(exact-initial),impulse);
+    near(initial+impulse/mass,exact);
+  },
+"physics.impulse-from-force-time": (p, exact) => {
     expect(n(p.force)).toBeGreaterThan(0);
     expect(n(p.time)).toBeGreaterThan(0);
     expect(exact).toBe(n(p.force) * n(p.time));
@@ -657,6 +663,7 @@ describe("Cambridge AS Physics practice coverage", () => {
     expect(momentum).toContain("physics.momentum-collision");
     expect(momentum).toContain("physics.momentum-opposite-directions");
     expect(momentum).toContain("physics.impulse-from-force-time");
+    expect(momentum).toContain("physics.final-velocity-from-impulse");
     expect(momentum).toContain("physics.impulse-change-in-momentum");
     expect(momentum).toContain("physics.impulse-triangular-force-time-graph");
     expect(momentum).toContain("physics.impulse-trapezoidal-force-time-graph");

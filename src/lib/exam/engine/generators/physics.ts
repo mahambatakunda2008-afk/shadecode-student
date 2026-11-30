@@ -525,6 +525,26 @@ export const physicsGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "physics.final-velocity-from-impulse",
+    subject: "Physics",
+    topic: "Momentum",
+    keywords: ["impulse", "change in momentum", "final velocity", "momentum"],
+    build(rng) {
+      const mass = rng.int(2, 10);
+      const initial = rng.int(2, 12);
+      const impulse = rng.int(1, 8) * 10;
+      const exact = initial + impulse / mass;
+      const numeric = exactInteger(roundSF(exact, 3), "m s^-1");
+      return {
+        question: `A ${mass} kg object initially moves to the right at ${initial} m s⁻¹. A resultant impulse of ${impulse} N s acts to the right. Calculate its final velocity, to 3 significant figures (m s⁻¹).`,
+        numeric,
+        working: ["Impulse equals change in momentum: J = m(v − u).", "Rearrange to v = u + J/m, taking right as positive.", `v = ${initial} + ${impulse} ÷ ${mass} = ${roundSF(exact,3)} m s⁻¹.`],
+        marks: 3,
+        params: { mass, initial, impulse },
+      };
+    },
+  },
+  {
     id: "physics.impulse-from-force-time",
     subject: "Physics",
     topic: "Momentum",

@@ -297,6 +297,10 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.mass) * Math.abs(n(p.finalSpeed) - n(p.initialSpeed)), "subtracted-rebound-speeds", "The ball reverses direction. Use signed velocities: Δp = m(−v − u), so the magnitudes add."],
     [n(p.mass) * (n(p.initialSpeed) + n(p.finalSpeed)) + n(p.mass), "added-mass-to-impulse", "Impulse is change in momentum, mass multiplied by the change in velocity. Do not add the mass."],
   ],
+  "physics.final-velocity-from-impulse": (p) => [
+    [n(p.initial) + n(p.impulse), "added-impulse-directly", "Impulse changes momentum, not velocity directly. Divide impulse by mass before adding to initial velocity."],
+    [n(p.initial) - n(p.impulse)/n(p.mass), "wrong-impulse-sign", "The impulse acts rightward. Add the change in velocity, J/m, to the initial velocity."],
+  ],
   "physics.impulse-from-force-time": (p) => [
     [n(p.force) / n(p.time), "divided-force-by-time", "Impulse is force multiplied by the time interval, not force divided by time."],
     [n(p.force) + n(p.time), "added-force-and-time", "Multiply the resultant force by the time for which it acts."],
