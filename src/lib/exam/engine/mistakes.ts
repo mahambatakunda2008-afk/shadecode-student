@@ -220,7 +220,11 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.length), "counted-array-elements", "A pass compares adjacent pairs. Trace each pair and count only actual exchanges."],
   ],
 
-  "cs.array-traversal-accumulator": (p) => [\n    [n(p.total) - n(p.values.split(",").map(Number)[0]), "skipped-first-element", "The loop starts at index 1, but array index 1 is the first element in this pseudocode. Include every value exactly once."],\n    [n(p.total) + n(p.values.split(",").map(Number)[0]), "added-first-element-twice", "Initialize Total to zero, then add each array element once during the traversal."],\n  ],\n  "cs.recursive-factorial-trace": (p) => [
+  "cs.array-traversal-accumulator": (p) => [
+    [n(p.total) - n(p.values.split(",").map(Number)[0]), "skipped-first-element", "The loop starts at index 1, but array index 1 is the first element in this pseudocode. Include every value exactly once."],
+    [n(p.total) + n(p.values.split(",").map(Number)[0]), "added-first-element-twice", "Initialize Total to zero, then add each array element once during the traversal."],
+  ],
+  "cs.recursive-factorial-trace": (p) => [
     [factorial(n(p.value) - 1), "stopped-one-call-early", "The recursive calls continue until N = 1. Multiply every returned value on the way back up."],
     [n(p.value) * n(p.value), "multiplied-input-by-itself", "Factorial is N × Factorial(N − 1), not N × N."],
   ],
@@ -244,7 +248,11 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.result) - 1, "off-by-one-comparisons", "Count the comparison that finds the target. If it is absent, every array element is compared."],
     [n(p.found) === 1 ? n(p.length) : n(p.length) - 1, "assumed-full-scan", "A linear search stops as soon as it finds the target. It scans the whole array only when the target is absent."],
   ],
-  "physics.acceleration-from-velocity-time": (p) => [\n    [n(p.final) - n(p.initial), "forgot-to-divide-by-time", "Acceleration is change in velocity divided by the time interval, not just the change in velocity."],\n    [(n(p.initial) - n(p.final)) / n(p.time), "reversed-velocity-change", "Use final velocity minus initial velocity, then divide by the time interval."],\n  ],\n  "physics.hookes-law-spring-constant": (p) => [
+  "physics.acceleration-from-velocity-time": (p) => [
+    [n(p.final) - n(p.initial), "forgot-to-divide-by-time", "Acceleration is change in velocity divided by the time interval, not just the change in velocity."],
+    [(n(p.initial) - n(p.final)) / n(p.time), "reversed-velocity-change", "Use final velocity minus initial velocity, then divide by the time interval."],
+  ],
+  "physics.hookes-law-spring-constant": (p) => [
     [n(p.force) * n(p.extension), "multiplied-force-by-extension", "Rearrange F = kx to make k the subject. Divide force by extension."],
     [n(p.force), "reported-force", "The spring constant is force per unit extension, not the applied force."],
   ],
