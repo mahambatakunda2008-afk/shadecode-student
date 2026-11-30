@@ -19,6 +19,82 @@ it("marks a stored MCQ deterministically", () => {
   expect(result.source).toBe("local-deterministic");
 });
 
+it("uses a verified curated rubric for bounded offline partial credit", () => {
+  const source = {
+    id: "reviewed-physics-9702",
+    title: "Reviewed Physics marking source",
+    kind: "teacher_authored_scheme" as const,
+    access: "teacher_upload" as const,
+    reuse: "personal_study" as const,
+    review: "verified" as const,
+    authority: "Teacher reviewer",
+    sourceDocument: "physics-mark-scheme.pdf",
+    contentSha256: "c".repeat(64),
+    syllabusIdentity: {
+      boardId: "cambridge",
+      qualificationId: "as-a-level",
+      level: "AS",
+      subjectId: "physics",
+      syllabusId: "9702",
+      syllabusVersion: "2025-2027",
+    },
+  };
+  const question: ExamQuestion = {
+    id: 8,
+    type: "structured",
+    question: "State two properties of the relationship.",
+    marks: 3,
+    topic: "Electricity",
+    offlineMarking: {
+      version: 1,
+      source,
+      reviewerId: "teacher-1",
+      reviewedAt: "2026-11-20T10:00:00.000Z",
+      limitations: ["Phrase matching does not assess diagrams."],
+      criteria: [
+        { id: "relationship", description: "States direct proportionality", marks: 1, acceptedAnswers: ["directly proportional"] },
+        { id: "quantity", description: "Identifies potential difference", marks: 2, acceptedAnswers: ["potential difference"] },
+      ],
+    },
+  };
+  const result = markExamOffline([question], [
+    { questionId: 8, answer: "Potential difference is directly proportional.", timeSpent: 10 },
+  ], 10);
+  expect(result.totalScore).toBe(3);
+  expect(result.results[0].correct).toBe(true);
+  expect(result.results[0].feedback).toContain("Matched");
+});
+
+it("does not use a curated rubric whose source has not been verified", () => {
+  const question: ExamQuestion = {
+    id: 9,
+    type: "structured",
+    question: "Define a quantity.",
+    marks: 1,
+    topic: "Physics",
+    offlineMarking: {
+      version: 1,
+      source: {
+        id: "unverified-source",
+        title: "Unverified",
+        kind: "teacher_authored_scheme",
+        access: "teacher_upload",
+        reuse: "personal_study",
+        review: "reviewed",
+        authority: "Teacher",
+        syllabusIdentity: { boardId: "cambridge", qualificationId: "as-a-level", level: "AS", subjectId: "physics", syllabusId: "9702", syllabusVersion: "2025-2027" },
+      },
+      reviewerId: "teacher-1",
+      reviewedAt: "2026-11-20T10:00:00.000Z",
+      limitations: ["Phrase matching only."],
+      criteria: [{ id: "definition", description: "Defines the quantity", marks: 1, acceptedAnswers: ["rate of change"] }],
+    },
+  };
+  const result = markExamOffline([question], [{ questionId: 9, answer: "rate of change", timeSpent: 2 }], 2);
+  expect(result.totalScore).toBe(0);
+  expect(result.results[0].feedback).toContain("Saved for marking");
+});
+
 it("does not guess written-answer partial credit", () => {
   const result = markExamOffline(questions, [
     { questionId: 1, answer: "Strain", timeSpent: 10 },
