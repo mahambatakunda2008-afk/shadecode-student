@@ -75,6 +75,11 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.populationStandardDeviation)**2/n(p.sampleSize), "gave-variance-not-standard-deviation", "That is the variance of the sample mean. Take its square root to obtain the standard deviation."],
     [n(p.populationStandardDeviation), "used-population-standard-deviation", "Averaging n independent observations reduces the spread of the sample mean by a factor of √n."],
   ],
+  "maths.normal-mean-hypothesis-test-statistic": (p) => [
+    [n(p.sampleMean)-n(p.hypothesisedMean), "omitted-standard-error", "The difference in means must be divided by the standard error σ/√n to obtain the z test statistic."],
+    [(n(p.sampleMean)-n(p.hypothesisedMean))/n(p.populationStandardDeviation), "used-sigma-not-standard-error", "Use σ/√n, not σ alone. The sampling distribution of the sample mean has a smaller standard deviation."],
+    [(n(p.hypothesisedMean)-n(p.sampleMean))/n(p.standardError), "reversed-test-statistic", "For the upper-tailed alternative, calculate (sample mean − hypothesised mean)/standard error."],
+  ],
   "maths.binomial-normal-continuity-z": (p) => [
     [(n(p.boundary)-n(p.mean))/n(p.standardDeviation), "omitted-continuity-correction", "For X ≤ k, the continuous normal boundary is k + 0.5. Add the half-unit before standardising."],
     [(n(p.boundary)-0.5-n(p.mean))/n(p.standardDeviation), "corrected-in-wrong-direction", "For P(X ≤ k), extend the boundary upwards to k + 0.5, not downwards."],

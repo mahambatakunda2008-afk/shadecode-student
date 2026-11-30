@@ -1455,6 +1455,34 @@ export const mathsGenerators: QuestionGenerator[] = [
   },
 
   {
+    id: "maths.normal-mean-hypothesis-test-statistic",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "Hypothesis tests",
+    keywords: ["hypothesis test", "population mean", "normal distribution", "test statistic", "statistics 2"],
+    build(rng) {
+      const hypothesisedMean = 50;
+      const populationStandardDeviation = rng.pick([8, 10, 12, 16]);
+      const sampleSize = rng.pick([64, 100, 144]);
+      const standardError = populationStandardDeviation / Math.sqrt(sampleSize);
+      const zOptions = [1.5, 1.8, 2.1, 2.4, 2.7];
+      const z = rng.pick(zOptions);
+      const sampleMean = hypothesisedMean + z * standardError;
+      const exact = z;
+      return {
+        question: `A random sample of \\(n=${sampleSize}\\) observations is taken from a normally distributed population with known standard deviation \\(\\sigma=${populationStandardDeviation}\\). The null hypothesis is \\(H_0:\\mu=${hypothesisedMean}\\). The sample mean is \\(\\bar x=${sampleMean}\\). Calculate the test statistic for testing \\(H_1:\\mu>${hypothesisedMean}\\). Give your answer to 2 decimal places.`,
+        numeric: { exact, tolerance: 0.000001 },
+        working: [
+          `The standard error is \\(\\frac{\\sigma}{\\sqrt n}=\\frac{${populationStandardDeviation}}{\\sqrt{${sampleSize}}}=${standardError}\\).`,
+          `The test statistic is \\(z=\\frac{\\bar x-\\mu_0}{\\sigma/\\sqrt n}=\\frac{${sampleMean}-${hypothesisedMean}}{${standardError}}=${z.toFixed(2)}\\).`,
+        ],
+        marks: 3,
+        params: { hypothesisedMean, populationStandardDeviation, sampleSize, standardError, sampleMean, exact },
+      };
+    },
+  },
+
+  {
     id: "maths.binomial-normal-continuity-z",
     subject: "Mathematics",
     level: "alevel",
