@@ -97,6 +97,17 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(exact).toBe(independentlyDifferentiated);
     expect(exact).toBe(n(p.derivative));
   },
+  "maths.quotient-rule-linear-functions": (p, exact) => {
+    const x = n(p.k);
+    const u = n(p.a) * x + n(p.b);
+    const v = n(p.c) * x + n(p.d);
+    expect(v).not.toBe(0);
+    const independentlyDifferentiated = (n(p.a) * v - n(p.c) * u) / (v * v);
+    expect(u).toBe(n(p.numeratorAtPoint));
+    expect(v).toBe(n(p.denominatorAtPoint));
+    expect(exact).toBe(independentlyDifferentiated);
+    expect(exact).toBe(n(p.derivative));
+  },
   "maths.chain-rule-power": (p, exact) => {
     const inside = n(p.a) * n(p.k) + n(p.b);
     const independentlyDifferentiated = n(p.power) * n(p.a) * inside ** (n(p.power) - 1);
@@ -794,6 +805,14 @@ describe("Cambridge AS Mathematics Pure 1 practice coverage", () => {
     const circular = matchGenerators("Mathematics", "Circular measure").map((item) => item.id);
     expect(circular).toContain("maths.circular-measure-arc-length");
     expect(circular).toContain("maths.circular-measure-sector-area");
+  });
+
+  it("matches the AS/A Level differentiation methods that have dedicated practice", () => {
+    const differentiation = matchGenerators("Mathematics", "Differentiation").map((item) => item.id);
+    expect(differentiation).toContain("maths.differentiate-at-point");
+    expect(differentiation).toContain("maths.chain-rule-power");
+    expect(differentiation).toContain("maths.product-rule-linear-factors");
+    expect(differentiation).toContain("maths.quotient-rule-linear-functions");
   });
 });
 

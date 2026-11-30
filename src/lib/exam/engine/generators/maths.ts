@@ -111,12 +111,12 @@ export const mathsGenerators: QuestionGenerator[] = [
     keywords: ["product rule", "differentiation", "differentiate", "product", "derivative", "gradient"],
     build(rng) {
       const a = rng.int(1, 5);
-      const b = rng.int(-5, 5);
       const c = rng.int(1, 5);
-      const d = rng.int(-5, 5);
       const k = rng.int(-3, 3);
-      const first = a * k + b;
-      const second = c * k + d;
+      const first = rng.pick([-5, -4, -3, -2, 2, 3, 4, 5] as const);
+      const second = rng.pick([-5, -4, -3, -2, 2, 3, 4, 5] as const);
+      const b = first - a * k;
+      const d = second - c * k;
       const derivative = a * second + c * first;
       const term = (coefficient: number, constant: number) => "(" + coefficient + "x " + (constant < 0 ? "− " + Math.abs(constant) : "+ " + constant) + ")";
       return {
@@ -125,6 +125,37 @@ export const mathsGenerators: QuestionGenerator[] = [
         working: ["Let u = " + term(a, b) + " and v = " + term(c, d) + ".", "Product rule: f′(x) = u′v + uv′.", "u′ = " + a + ", v′ = " + c + ".", "At x = " + k + ": u = " + first + ", v = " + second + ".", "f′(" + k + ") = " + a + " × " + second + " + " + first + " × " + c + " = " + derivative + "."],
         marks: 3,
         params: { a, b, c, d, k, first, second, derivative },
+      };
+    },
+  },
+  {
+    id: "maths.quotient-rule-linear-functions",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "Differentiation",
+    keywords: ["quotient rule", "differentiation", "differentiate", "quotient", "rational function", "derivative"],
+    build(rng) {
+      const a = rng.int(1, 5);
+      const c = rng.int(1, 5);
+      const k = rng.int(-3, 3);
+      const numeratorAtPoint = rng.pick([-5, -4, -3, -2, 2, 3, 4, 5] as const);
+      const denominatorAtPoint = rng.pick([-1, 1] as const);
+      const b = numeratorAtPoint - a * k;
+      const d = denominatorAtPoint - c * k;
+      const derivative = (a * denominatorAtPoint - c * numeratorAtPoint) / denominatorAtPoint ** 2;
+      const numerator = (a * k) + b;
+      const denominator = (c * k) + d;
+      return {
+        question: "Given f(x) = (" + a + "x " + (b < 0 ? "− " + Math.abs(b) : "+ " + b) + ") ÷ (" + c + "x " + (d < 0 ? "− " + Math.abs(d) : "+ " + d) + "), find f′(" + k + ").",
+        numeric: { exact: derivative, tolerance: 1e-8 },
+        working: [
+          "Let u = " + a + "x " + (b < 0 ? "− " + Math.abs(b) : "+ " + b) + " and v = " + c + "x " + (d < 0 ? "− " + Math.abs(d) : "+ " + d) + ".",
+          "Quotient rule: f′(x) = (u′v − uv′) ÷ v².",
+          "At x = " + k + ": u = " + numerator + ", v = " + denominator + ", u′ = " + a + " and v′ = " + c + ".",
+          "f′(" + k + ") = (" + a + " × " + denominator + " − " + numerator + " × " + c + ") ÷ " + denominator + "² = " + derivative + ".",
+        ],
+        marks: 3,
+        params: { a, b, c, d, k, numeratorAtPoint, denominatorAtPoint, derivative },
       };
     },
   },
