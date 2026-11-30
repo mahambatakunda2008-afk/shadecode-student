@@ -188,6 +188,20 @@ describe("markWithCuratedRubric", () => {
     expect(markWithCuratedRubric("4", invalid, 3).valid).toBe(false);
   });
 
+  it("rejects follow-through dependencies on non-numeric criteria", () => {
+    const invalid = {
+      ...rubric,
+      criteria: [
+        { id: "method", description: "Method", marks: 1, acceptedAnswers: ["method"] },
+        { id: "result", description: "Result", marks: 2, acceptedAnswers: [], check: {
+          kind: "numeric" as const, tolerance: 0.01,
+          followThrough: { fromCriterionId: "method", operation: "multiply" as const, operand: 2 },
+        } },
+      ],
+    };
+    expect(markWithCuratedRubric("method; 4", invalid, 3).valid).toBe(false);
+  });
+
   it("fails closed on malformed persisted rubric data", () => {
     const malformed = { ...rubric, criteria: [null] } as unknown as CuratedOfflineRubric;
     const result = markWithCuratedRubric("potential difference", malformed, 3);
