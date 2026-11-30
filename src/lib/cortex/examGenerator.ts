@@ -11,6 +11,8 @@ export interface ExamQuestion {
   type: QuestionType;
   question: string;
   options?: string[];
+  /** Zero-based correct option for deterministic MCQ marking and review. */
+  correctOptionIndex?: number;
   marks: number;
   topic: string;
   difficulty: "easy" | "medium" | "hard";
@@ -119,6 +121,15 @@ function isQuestion(value: unknown): value is Partial<ExamQuestion> {
   return typeof q.question === "string" && q.question.trim().length >= 24 && Number.isFinite(Number(q.marks));
 }
 
+export function correctMultipleChoiceOption(options: string[], modelAnswer: string): number | null {
+  if (options.length !== 4) return null;
+  const answer = normalizedText(modelAnswer);
+  if (!answer) return null;
+  const letter = modelAnswer.trim().match(/^(?:option\s*)?([A-D])(?:[).:\s-]|$)/i)?.[1]?.toUpperCase();
+  if (letter) return letter.charCodeAt(0) - 65;
+  const matches = options.map((option, index) => normalizedText(option) === answer ? index : -1).filter(index => index >= 0);
+  return matches.length === 1 ? matches[0] : null;
+}
 export function topicMatchesAny(requestedTopics: string[], questionTopic: string, questionText: string): boolean {
   const wanted = requestedTopics.map(topic => normalizedText(cleanTopic(topic))).filter(Boolean);
   if (!wanted.length) return true;
@@ -163,9 +174,13 @@ function normalizeQuestion(q: Partial<ExamQuestion>, index: number, difficulty: 
     ? (Array.isArray(q.options) ? q.options.filter((o): o is string => typeof o === "string" && o.trim().length > 0).map(o => o.trim()).slice(0, 4) : [])
     : undefined;
 
+  let correctOptionIndex: number | undefined;
   if (requestedType === "multiple_choice") {
     const unique = new Set((options || []).map(normalizedText));
     if ((options || []).length !== 4 || unique.size !== 4) return null;
+    const answerIndex = correctMultipleChoiceOption(options || [], typeof q.modelAnswer === "string" ? q.modelAnswer : "");
+    if (answerIndex === null) return null;
+    correctOptionIndex = answerIndex;
   }
 
   const modelAnswer = typeof q.modelAnswer === "string" ? q.modelAnswer.trim() : "";
@@ -183,6 +198,7 @@ function normalizeQuestion(q: Partial<ExamQuestion>, index: number, difficulty: 
     type: requestedType,
     question: q.question!.trim().slice(0, 5000),
     options,
+    ...(correctOptionIndex === undefined ? {} : { correctOptionIndex }),
     marks,
     topic: questionTopic.slice(0, 255) || requestedTopics.map(cleanTopic).join(", ").slice(0, 255) || "General",
     difficulty: normalizedDifficulty,
