@@ -135,7 +135,7 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
   "maths.gradient": (p, exact) => expect((n(p.y1) + n(p.m) * n(p.dx) - n(p.y1)) / ((n(p.x1) + n(p.dx)) - n(p.x1))).toBe(exact),
   "physics.density": (p, exact) => near(n(p.mass) / n(p.volume), exact),
   "physics.practical-repeat-readings": (p, exact) => {
-    const readings = p.readings as number[];
+    const readings = String(p.readings).split(",").map(Number);
     expect(readings.length).toBe(4);
     const range = Math.max(...readings) - Math.min(...readings);
     expect(range).toBe(n(p.spread));
