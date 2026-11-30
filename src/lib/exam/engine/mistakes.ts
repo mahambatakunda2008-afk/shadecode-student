@@ -42,8 +42,8 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.a)*Math.log(2)+n(p.b)*Math.log(3), "used-upper-log-only", "A definite logarithmic integral requires evaluating the antiderivative at both 1 and 0."],
   ],
   "maths.integration-by-parts-x-cos": (p) => [
-    [Math.PI / (2 * n(p.k)) + 1 / (n(p.k) ** 2), "wrong-boundary-sign", "Evaluate the antiderivative at the upper limit minus the lower limit. The cosine boundary contribution at zero is subtracted."],
-    [Math.PI / (2 * n(p.k)), "omitted-cosine-boundary-term", "The antiderivative contains both x sin(kx)/k and cos(kx)/k². Evaluate both at both limits."],
+    [Math.PI / (2 * n(p.k) ** 2) + 1 / (n(p.k) ** 2), "wrong-boundary-sign", "Evaluate the antiderivative at the upper limit minus the lower limit. The cosine boundary contribution at zero is subtracted."],
+    [Math.PI / (2 * n(p.k) ** 2), "omitted-cosine-boundary-term", "The antiderivative contains both x sin(kx)/k and cos(kx)/k². Evaluate both at both limits."],
   ],
   "maths.complex-square-root-cartesian": (p) => [
     [n(p.v), "used-imaginary-part-as-real", "Use a² = (|z| + Re(z)) ÷ 2 for the positive real part of the square root."],

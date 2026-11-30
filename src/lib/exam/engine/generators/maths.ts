@@ -994,7 +994,7 @@ export const mathsGenerators: QuestionGenerator[] = [
     build(rng) {
       const k = rng.int(1, 4);
       const upper = Math.PI / (2 * k);
-      const exact = upper - 1 / (k * k);
+      const exact = upper / k - 1 / (k * k);
       const rounded = roundSF(exact, 3);
       return {
         question: `Evaluate \\(\\int_0^{\\frac{\\pi}{${2*k}}} x\\cos(${k}x)\\,dx\\), giving your answer to 3 significant figures. Angles are in radians.`,
@@ -1002,8 +1002,8 @@ export const mathsGenerators: QuestionGenerator[] = [
         working: [
           `Use integration by parts with \\(u=x\\), \\(dv=\\cos(${k}x)dx\\), so \\(du=dx\\) and \\(v=\\frac{1}{${k}}\\sin(${k}x)\\).`,
           `\\(\\int x\\cos(${k}x)dx=\\frac{x\\sin(${k}x)}{${k}}+\\frac{\\cos(${k}x)}{${k*k}}+C\\).`,
-          `At the upper limit \\(x=\\frac{\\pi}{2${k}}\\), the sine is 1 and cosine is 0. At x=0, both boundary terms give 0 and \\(1/${k*k}\\), respectively.`,
-          `The definite integral is \\(\\frac{\\pi}{2${k}}-\\frac{1}{${k*k}}\\approx ${rounded.value}\\).`,
+          `At the upper limit, the first term is \\(\\frac{\\pi}{2${k*k}}\\) and the cosine term is 0. At x=0, the cosine term is \\(1/${k*k}\\).`,
+          `The definite integral is \\(\\frac{\\pi}{2${k*k}}-\\frac{1}{${k*k}}\\approx ${rounded.value}\\).`,
         ],
         marks: 4,
         params: { k, upper, exact },

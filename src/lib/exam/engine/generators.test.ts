@@ -257,7 +257,7 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     const evaluated=antiderivative(upper)-antiderivative(0);
     near(evaluated,exact);
     near(upper,Math.PI/(2*k));
-    near(exact,Math.PI/(2*k)-1/(k*k));
+    near(exact,Math.PI/(2*k*k)-1/(k*k));
   },
   "maths.complex-square-root-cartesian": (p, exact) => {
     const a=n(p.u), b=n(p.v), real=n(p.real), imaginary=n(p.imaginary);
