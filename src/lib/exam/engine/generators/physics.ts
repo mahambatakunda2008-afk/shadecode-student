@@ -114,6 +114,24 @@ export const physicsGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "physics.work-done",
+    subject: "Physics",
+    topic: "Work, energy and power",
+    keywords: ["work", "energy", "force", "displacement", "joule", "mechanics"],
+    build(rng) {
+      const force = rng.int(12, 90);
+      const distance = rng.int(2, 25) / 2;
+      const exact = force * distance;
+      return {
+        question: `A constant force of ${force} N moves an object ${distance} m in the direction of the force. Calculate the work done (J).`,
+        numeric: { exact, tolerance: 1e-8, unit: "J" },
+        working: ["Work done = force × displacement in the direction of the force.", `W = ${force} × ${distance} = ${exact} J.`],
+        marks: 2,
+        params: { force, distance },
+      };
+    },
+  },
+  {
     id: "physics.momentum-collision",
     subject: "Physics",
     topic: "Momentum",
