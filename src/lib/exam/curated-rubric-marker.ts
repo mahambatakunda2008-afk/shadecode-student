@@ -35,6 +35,37 @@ export function markWithCuratedRubric(
   rubric: CuratedOfflineRubric,
   questionMarks: number,
 ): CuratedAnswerMark {
+  const maxScore = Math.max(0, Number(questionMarks) || 0);
+  const structurallyValid = Boolean(
+    rubric &&
+    Array.isArray(rubric.criteria) &&
+    rubric.criteria.length > 0 &&
+    rubric.criteria.every((criterion) =>
+      criterion &&
+      typeof criterion.id === "string" &&
+      typeof criterion.description === "string" &&
+      typeof criterion.marks === "number" &&
+      Array.isArray(criterion.acceptedAnswers) &&
+      criterion.acceptedAnswers.every((phrase) => typeof phrase === "string")
+    ) &&
+    rubric.source &&
+    typeof rubric.source === "object" &&
+    rubric.source.syllabusIdentity &&
+    Array.isArray(rubric.limitations) &&
+    typeof rubric.reviewerId === "string" &&
+    typeof rubric.reviewedAt === "string"
+  );
+  if (!structurallyValid) {
+    return {
+      valid: false,
+      score: 0,
+      maxScore,
+      awardedCriteria: [],
+      feedback: "Saved for examiner/Cortex marking. The offline rubric is incomplete or malformed.",
+      reason: "Rubric structure is invalid.",
+    };
+  }
+
   const candidate: CuratedMarkingRubric = {
     version: rubric.version,
     criteria: rubric.criteria,
@@ -46,7 +77,6 @@ export function markWithCuratedRubric(
     limitations: rubric.limitations,
   };
   const validation = validateCuratedMarkingRubric(candidate, rubric.source);
-  const maxScore = Math.max(0, Number(questionMarks) || 0);
   if (!validation.valid || Math.abs(candidate.totalMarks - maxScore) > 1e-8) {
     return {
       valid: false,
