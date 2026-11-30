@@ -647,7 +647,8 @@ describe("Computer Science syllabus practice coverage", () => {
     const logic = matchGenerators("Computer Science", "Boolean logic").map((item) => item.id);
     expect(logic).toContain("cs.boolean-expression-evaluation");
     const sorting = matchGenerators("Computer Science", "Sorting algorithms").map((item) => item.id);
-    expect(sorting).toContain("cs.bubble-sort-first-pass");\n    expect(sorting).toContain("cs.bubble-sort-comparisons");
+    expect(sorting).toContain("cs.bubble-sort-first-pass");
+    expect(sorting).toContain("cs.bubble-sort-comparisons");
     expect(sorting).toContain("cs.insertion-sort-shifts");
     expect(sorting).toContain("cs.selection-sort-comparisons");
     expect(sorting).toContain("cs.merge-sort-comparisons");
