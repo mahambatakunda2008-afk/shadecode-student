@@ -266,6 +266,24 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(boundary).toBeGreaterThan(0);
     expect(boundary).toBeLessThan(trials);
   },
+  "maths.binomial-normal-continuity-interval": (p, exact) => {
+    const trials=n(p.trials), probability=n(p.probability), mean=n(p.mean);
+    const sd=n(p.standardDeviation), lower=n(p.lower), upper=n(p.upper);
+    const correctedLower=lower-0.5, correctedUpper=upper+0.5;
+    const lowerZ=(correctedLower-mean)/sd, upperZ=(correctedUpper-mean)/sd;
+    const cdf: Record<string,number> = {"-1.7":0.0446,"-1.1":0.1357,"-0.9":0.1841,"-0.7":0.2420,"-0.5":0.3085,"0.7":0.7580,"0.9":0.8159,"1.1":0.8643,"1.3":0.9032,"1.7":0.9554};
+    near(mean,trials*probability);
+    near(sd,Math.sqrt(trials*probability*(1-probability)));
+    near(n(p.correctedLower),correctedLower);
+    near(n(p.correctedUpper),correctedUpper);
+    near(lowerZ,n(p.lowerZ));
+    near(upperZ,n(p.upperZ));
+    expect(cdf[String(lowerZ)]).toBe(n(p.lowerArea));
+    expect(cdf[String(upperZ)]).toBe(n(p.upperArea));
+    near(exact,n(p.upperArea)-n(p.lowerArea));
+    near(exact,n(p.exact));
+    expect(lower).toBeLessThan(upper);
+  },
   "maths.binomial-normal-continuity-z": (p, exact) => {
     const trials=n(p.trials), probability=n(p.probability), boundary=n(p.boundary);
     const mean=trials*probability;

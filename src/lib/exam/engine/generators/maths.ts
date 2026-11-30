@@ -1281,6 +1281,47 @@ export const mathsGenerators: QuestionGenerator[] = [
   },
 
   {
+    id: "maths.binomial-normal-continuity-interval",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "The normal distribution",
+    keywords: ["binomial distribution", "normal approximation", "continuity correction", "probability interval", "statistics 2"],
+    build(rng) {
+      const trials = 100;
+      const probability = 0.5;
+      const mean = trials * probability;
+      const variance = trials * probability * (1 - probability);
+      const standardDeviation = Math.sqrt(variance);
+      const options = [
+        { lower: 45, upper: 55, lowerZ: -1.1, upperZ: 1.1, lowerArea: 0.1357, upperArea: 0.8643, uncorrected: 0.6826, wrongLower: 0.6802 },
+        { lower: 48, upper: 54, lowerZ: -0.5, upperZ: 0.9, lowerArea: 0.3085, upperArea: 0.8159, uncorrected: 0.4435, wrongLower: 0.4338 },
+        { lower: 42, upper: 58, lowerZ: -1.7, upperZ: 1.7, lowerArea: 0.0446, upperArea: 0.9554, uncorrected: 0.9282, wrongLower: 0.8886 },
+        { lower: 46, upper: 53, lowerZ: -0.9, upperZ: 0.7, lowerArea: 0.1841, upperArea: 0.7580, uncorrected: 0.5670, wrongLower: 0.5160 },
+        { lower: 47, upper: 56, lowerZ: -0.7, upperZ: 1.3, lowerArea: 0.2420, upperArea: 0.9032, uncorrected: 0.6730, wrongLower: 0.5947 },
+      ];
+      const selected = options[rng.int(0, options.length - 1)];
+      const correctedLower = selected.lower - 0.5;
+      const correctedUpper = selected.upper + 0.5;
+      const lowerZ = (correctedLower - mean) / standardDeviation;
+      const upperZ = (correctedUpper - mean) / standardDeviation;
+      const exact = selected.upperArea - selected.lowerArea;
+      return {
+        question: `A random variable \\(X\\) has distribution \\(X\\sim B(${trials},${probability})\\). Use a normal approximation with a continuity correction to estimate \\(P(${selected.lower}\\leq X\\leq ${selected.upper})\\). Use the standard normal table and give your answer to 4 decimal places.`,
+        numeric: { exact, tolerance: 0.00005 },
+        working: [
+          `The approximating normal distribution has mean \\(\\mu=np=${mean}\\) and standard deviation \\(\\sigma=\\sqrt{np(1-p)}=${standardDeviation}\\).`,
+          `Apply both continuity corrections: the interval becomes \\(${correctedLower}<Y<${correctedUpper}\\).`,
+          `Standardise: \\(z_1=${lowerZ.toFixed(2)}\\) and \\(z_2=${upperZ.toFixed(2)}\\).`,
+          `From the table, \\(P(Z<${selected.upperZ})=${selected.upperArea}\\) and \\(P(Z<${selected.lowerZ})=${selected.lowerArea}\\).`,
+          `Subtract the cumulative areas: ${selected.upperArea} − ${selected.lowerArea} = ${exact.toFixed(4)}.`,
+        ],
+        marks: 4,
+        params: { trials, probability, mean, variance, standardDeviation, lower: selected.lower, upper: selected.upper, correctedLower, correctedUpper, lowerZ: selected.lowerZ, upperZ: selected.upperZ, lowerArea: selected.lowerArea, upperArea: selected.upperArea, uncorrectedProbability: selected.uncorrected, wrongLowerCorrectionProbability: selected.wrongLower, exact },
+      };
+    },
+  },
+
+  {
     id: "maths.binomial-normal-continuity-z",
     subject: "Mathematics",
     level: "alevel",
