@@ -127,6 +127,14 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     for (let i = 1; i < steps; i++) sum += g((i * k) / steps) * (i % 2 ? 4 : 2);
     expect(Math.abs((sum * k) / (3 * steps) - exact)).toBeLessThan(1e-6);
   },
+  "maths.trapezium-rule-estimate": (p, exact) => {
+    const ys = String(p.ordinates).split(",").map(Number);
+    expect(ys).toHaveLength(5);
+    const h = n(p.h);
+    const independentlyEstimated = (h / 2) * (ys[0] + ys[4] + 2 * (ys[1] + ys[2] + ys[3]));
+    expect(exact).toBe(independentlyEstimated);
+    expect(exact).toBe(n(p.estimate));
+  },
   "maths.arithmetic-sum": (p, exact) => {
     let sum = 0;
     for (let i = 0; i < n(p.n); i++) sum += n(p.a) + i * n(p.d);
@@ -808,6 +816,9 @@ describe("Cambridge AS Mathematics Pure 1 practice coverage", () => {
   });
 
   it("matches the AS/A Level differentiation methods that have dedicated practice", () => {
+    const integration = matchGenerators("Mathematics", "Integration").map((item) => item.id);
+    expect(integration).toContain("maths.definite-integral");
+    expect(integration).toContain("maths.trapezium-rule-estimate");
     const differentiation = matchGenerators("Mathematics", "Differentiation").map((item) => item.id);
     expect(differentiation).toContain("maths.differentiate-at-point");
     expect(differentiation).toContain("maths.chain-rule-power");

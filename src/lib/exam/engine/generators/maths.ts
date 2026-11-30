@@ -208,6 +208,32 @@ export const mathsGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "maths.trapezium-rule-estimate",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "Integration",
+    keywords: ["trapezium rule", "trapezoidal rule", "numerical integration", "estimate", "area", "integration"],
+    build(rng) {
+      const h = rng.int(1, 3);
+      const ordinates = Array.from({ length: 5 }, () => rng.int(2, 12));
+      const weightedSum = ordinates[0] + ordinates[4] + 2 * (ordinates[1] + ordinates[2] + ordinates[3]);
+      const estimate = (h / 2) * weightedSum;
+      const rows = ordinates.map((value, index) => "x = " + (index * h) + ", y = " + value);
+      return {
+        question: "The following values are equally spaced at intervals of " + h + ". Use the trapezium rule with four strips to estimate the area under the curve from x = 0 to x = " + (4 * h) + ".\n" + rows.join("\n") + "\nGive your answer to 3 significant figures.",
+        numeric: { exact: estimate, tolerance: Math.max(0.005, Math.abs(estimate) * 0.0005) },
+        working: [
+          "There are four strips, each of width h = " + h + ".",
+          "Trapezium rule: area ≈ (h ÷ 2) × [y₀ + y₄ + 2(y₁ + y₂ + y₃)].",
+          "= (" + h + " ÷ 2) × [" + ordinates[0] + " + " + ordinates[4] + " + 2(" + ordinates[1] + " + " + ordinates[2] + " + " + ordinates[3] + ")].",
+          "Estimated area = " + estimate + ".",
+        ],
+        marks: 3,
+        params: { h, ordinates: ordinates.join(","), estimate },
+      };
+    },
+  },
+  {
     id: "maths.arithmetic-sum",
     subject: "Mathematics",
     level: "alevel",

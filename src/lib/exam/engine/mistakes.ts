@@ -100,6 +100,14 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
       [3 * a * k ** 3 + 2 * b * k ** 2 + c * k, "forgot-to-divide", "When integrating, divide by the new power: xⁿ becomes xⁿ⁺¹ ÷ (n + 1)."],
     ];
   },
+  "maths.trapezium-rule-estimate": (p) => {
+    const ys = String(p.ordinates).split(",").map(Number);
+    const h = n(p.h);
+    return [
+      [(h / 2) * (ys[0] + ys[4] + ys[1] + ys[2] + ys[3]), "forgot-double-interior", "The interior ordinates are counted twice because each lies at the meeting point of two adjacent trapezia."],
+      [(h / 2) * (2 * ys[0] + 2 * ys[4] + 2 * (ys[1] + ys[2] + ys[3])), "doubled-all-ordinates", "Only the interior ordinates are doubled. The first and last ordinates appear once."],
+    ];
+  },
   "maths.arithmetic-sum": (p) => [
     [n(p.n) * (2 * n(p.a) + (n(p.n) - 1) * n(p.d)), "forgot-half", "Remember the ½: Sₙ = (n/2)(2a + (n − 1)d)."],
     [n(p.a) + (n(p.n) - 1) * n(p.d), "nth-term", "That is the nth term, not the sum of n terms."],
