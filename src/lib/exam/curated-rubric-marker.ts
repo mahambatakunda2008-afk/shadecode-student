@@ -41,10 +41,14 @@ function significantFigureCount(token: string): number {
   return hasDecimal ? withoutLeadingZeros.length : withoutLeadingZeros.replace(/0+$/, "").length;
 }
 
-function extractNumericValue(answer: string): number | null {
-  const match = answer.trim().match(/([-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[-+]?\\d+)?)/i);
-  if (!match) return null;
-  const value = Number(match[1]);
+function extractNumericValues(answer: string): string[] {
+  return [...answer.matchAll(/[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[-+]?\\d+)?/gi)].map(match => match[0]);
+}
+
+function extractNumericValue(answer: string, valueIndex = 0): number | null {
+  const token = extractNumericValues(answer)[valueIndex];
+  if (!token) return null;
+  const value = Number(token);
   return Number.isFinite(value) ? value : null;
 }
 
@@ -62,11 +66,12 @@ function followThroughValue(rule: CuratedFollowThroughRule, carried: number): nu
 
 function matchesNumericCheck(
   answer: string,
+  token: string | undefined,
+  value: number | null,
   check: CuratedNumericAnswerCheck,
   carriedValues: Map<string, number>,
 ): boolean {
-  const value = extractNumericValue(answer);
-  if (value === null) return false;
+  if (value === null || !token) return false;
   const expectedValues = check.followThrough
     ? (() => {
         const carried = carriedValues.get(check.followThrough!.fromCriterionId);
@@ -76,13 +81,12 @@ function matchesNumericCheck(
       })()
     : check.acceptedValues;
   if (!expectedValues.some(target => Math.abs(value - target) <= check.tolerance)) return false;
-  const match = answer.trim().match(/([-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[-+]?\\d+)?)/i);
-  if (!match) return false;
-  const unit = answer.slice((match.index ?? 0) + match[0].length).trim();
+  const tokenIndex = answer.indexOf(token);
+  const unit = answer.slice(tokenIndex + token.length).split(/[;,\\n]/, 1)[0].trim();
   const acceptedUnits = (check.acceptedUnits ?? []).map(normalizeUnit);
   if (check.requireUnit && !unit) return false;
   if (acceptedUnits.length && !acceptedUnits.includes(normalizeUnit(unit))) return false;
-  if (check.significantFigures !== undefined && significantFigureCount(match[1]) !== check.significantFigures) return false;
+  if (check.significantFigures !== undefined && significantFigureCount(token) !== check.significantFigures) return false;
   return true;
 }
 
@@ -167,11 +171,19 @@ export function markWithCuratedRubric(
 
   const normalizedAnswer = normalizePhrase(answer);
   const carriedValues = new Map<string, number>();
+  const numericTokens = extractNumericValues(answer);
+  let numericCriterionIndex = 0;
   const awardedCriteria = rubric.criteria.filter((criterion) => {
-    const numericValue = criterion.check?.kind === "numeric" ? extractNumericValue(answer) : null;
-    if (numericValue !== null) carriedValues.set(criterion.id, numericValue);
+    let numericMatch = false;
+    if (criterion.check?.kind === "numeric") {
+      const valueIndex = criterion.check.valueIndex ?? numericCriterionIndex;
+      numericCriterionIndex += 1;
+      const token = numericTokens[valueIndex];
+      const numericValue = extractNumericValue(answer, valueIndex);
+      if (numericValue !== null) carriedValues.set(criterion.id, numericValue);
+      numericMatch = matchesNumericCheck(answer, token, numericValue, criterion.check, carriedValues);
+    }
     const phraseMatch = criterion.acceptedAnswers.some((phrase) => containsAcceptedPhrase(normalizedAnswer, phrase));
-    const numericMatch = criterion.check?.kind === "numeric" && matchesNumericCheck(answer, criterion.check, carriedValues);
     return phraseMatch || numericMatch;
   });
   const score = Math.min(maxScore, awardedCriteria.reduce((sum, criterion) => sum + criterion.marks, 0));
