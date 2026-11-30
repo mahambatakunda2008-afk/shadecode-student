@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { topicMatchesAny } from "./examGenerator";
+import { correctMultipleChoiceOption, topicMatchesAny } from "./examGenerator";
 
 describe("topicMatchesAny", () => {
   it("accepts a question assigned to any one of the selected topics", () => {
@@ -24,5 +24,21 @@ describe("topicMatchesAny", () => {
   it("preserves parent and child topic matching", () => {
     expect(topicMatchesAny(["Mechanics"], "Mechanics: Kinematics", "Calculate acceleration.")).toBe(true);
     expect(topicMatchesAny(["Kinematics: SUVAT"], "Kinematics", "Use SUVAT equations.")).toBe(true);
+  });
+});
+
+
+describe("multiple-choice answer integrity", () => {
+  it("resolves a labelled answer to a zero-based option index", () => {
+    expect(correctMultipleChoiceOption(["TCP", "UDP", "IP", "HTTP"], "B. UDP is connectionless.")).toBe(1);
+  });
+
+  it("resolves an exact answer when no option letter is supplied", () => {
+    expect(correctMultipleChoiceOption(["TCP", "UDP", "IP", "HTTP"], "UDP")).toBe(1);
+  });
+
+  it("rejects unresolvable and malformed answer keys", () => {
+    expect(correctMultipleChoiceOption(["TCP", "UDP", "IP", "HTTP"], "It depends on the situation.")).toBe(null);
+    expect(correctMultipleChoiceOption(["TCP", "UDP", "IP"], "A")).toBe(null);
   });
 });
