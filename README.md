@@ -151,6 +151,7 @@ Never commit secrets. Environment requirements belong in deployment configuratio
 - `docs/PRIMARY_DISCOVERY_V1.md` — Primary Discovery first implementation contract
 - `docs/architecture/PLATFORM_BOUNDARIES.md` — shared platform and experience ownership
 - `docs/architecture/canonical-learning-events.md` — canonical learning-event contract and durable implementation
+- `docs/architecture/CORTEX_INSPIRED_ARCHITECTURE_CONTRACT.md` — system-wide cortex-inspired design contract for every Shadecode Cortex, including Student / Cortex OS
 - `docs/PROJECT_STATUS_2026-08-29.md` — current product truth and release posture
 - `docs/architecture/project-studio-finish-line.md` — Project Studio completion boundary
 - `docs/LEARNING_EXPERIENCE_V2.md` — Learning Experience direction
