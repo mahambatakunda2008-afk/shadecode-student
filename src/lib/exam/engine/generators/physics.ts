@@ -680,7 +680,7 @@ export const physicsGenerators: QuestionGenerator[] = [
   {
     id: "physics.equilibrium-moments-beam",
     subject: "Physics",
-    level: "aslevel",
+    level: "alevel",
     topic: "Moments",
     keywords: ["moments", "equilibrium", "balanced beam", "pivot", "clockwise", "anticlockwise", "turning effect"],
     build(rng) {
