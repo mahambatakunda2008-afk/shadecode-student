@@ -109,7 +109,6 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     ];
   },
   "maths.vector-angle-dot-product": (p) => {
-    const ax = n(p.ax), ay = n(p.ay), bx = n(p.bx), by = n(p.by);
     const dot = n(p.dot);
     const denominator = n(p.magnitudeA) * n(p.magnitudeB);
     const cosine = dot / denominator;
