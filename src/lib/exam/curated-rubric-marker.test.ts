@@ -53,6 +53,12 @@ describe("markWithCuratedRubric", () => {
     expect(result.score).toBe(0);
   });
 
+  it("does not award a shorter accepted phrase nested inside a negated longer phrase", () => {
+    const result = markWithCuratedRubric("The current is not directly proportional to potential difference.", rubric, 3);
+    expect(result.score).toBe(2);
+    expect(result.awardedCriteria).toEqual(["quantity"]);
+  });
+
   it("does not award a criterion when its accepted phrase is explicitly negated", () => {
     const result = markWithCuratedRubric("The current is not directly proportional to potential difference.", rubric, 3);
     expect(result.score).toBe(2);
