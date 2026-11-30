@@ -739,4 +739,32 @@ export const mathsGenerators: QuestionGenerator[] = [
     },
   },
 
+
+  {
+    id: "maths.complex-multiplication-real-part",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "Complex numbers",
+    keywords: ["complex numbers", "complex", "imaginary", "real part", "cartesian", "multiplication", "pure 3"],
+    build(rng) {
+      const a = rng.int(-6, 6) || 2;
+      const b = rng.int(-6, 6) || -3;
+      const c = rng.int(-6, 6) || 4;
+      const d = rng.int(-6, 6) || 5;
+      const real = a * c - b * d;
+      const imaginary = a * d + b * c;
+      return {
+        question: `Given \\(z_1 = ${a} ${signed(b)}i\\) and \\(z_2 = ${c} ${signed(d)}i\\), calculate the real part of \\(z_1z_2\\).`,
+        numeric: exactInteger(real),
+        working: [
+          `Expand: \\((${a} ${signed(b)}i)(${c} ${signed(d)}i)\\).`,
+          `The real terms are ${a * c} and ${b * d}i². Since \\(i²=-1\\), the real part is ${a * c} - (${b * d}) = ${real}.`,
+          `The imaginary part is ${imaginary}i, so \\(z_1z_2=${real}${imaginary < 0 ? " - " : " + "}${Math.abs(imaginary)}i\\).`,
+        ],
+        marks: 3,
+        params: { a, b, c, d, real, imaginary },
+      };
+    },
+  },
+
 ];

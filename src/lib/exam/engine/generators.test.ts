@@ -183,7 +183,17 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(values[3]).toBe(exact);
   },
   "maths.independent-probability": (p, exact) => near(1 / (n(p.a) * n(p.b)), exact),
-    "maths.discrete-frequency-mean": (p, exact) => {
+  
+  "maths.complex-multiplication-real-part": (p, exact) => {
+    const a=n(p.a), b=n(p.b), c=n(p.c), d=n(p.d);
+    const realPart = a*c - b*d;
+    const imaginaryPart = a*d + b*c;
+    expect(realPart).toBe(n(p.real));
+    expect(imaginaryPart).toBe(n(p.imaginary));
+    expect(exact).toBe(realPart);
+    expect(exact).toBe(n(p.real));
+  },
+  "maths.discrete-frequency-mean": (p, exact) => {
       const values = String(p.values).split(",").map(Number);
       const frequencies = String(p.frequencies).split(",").map(Number);
       expect(values).toHaveLength(4); expect(frequencies).toHaveLength(4);
@@ -851,6 +861,11 @@ describe("Cambridge AS Mathematics Pure 1 practice coverage", () => {
   });
 
   it("matches statistics practice by learner-facing topic", () => { const stats=matchGenerators("Mathematics", "Statistics").map(item=>item.id); expect(stats).toContain("maths.variance"); expect(stats).toContain("maths.sample-standard-deviation"); });
+
+  it("matches complex-number multiplication through the A-Level topic", () => {
+    const complex = matchGenerators("Mathematics", "Complex numbers").map((item) => item.id);
+    expect(complex).toContain("maths.complex-multiplication-real-part");
+  });
 
   it("matches circular measure by learner-facing topic", () => {
     const circular = matchGenerators("Mathematics", "Circular measure").map((item) => item.id);
