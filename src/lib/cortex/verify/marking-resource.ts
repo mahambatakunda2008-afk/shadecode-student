@@ -112,6 +112,7 @@ export interface CuratedFollowThroughRule {
 
 export interface CuratedNumericAnswerCheck {
   kind: "numeric";
+  assessment?: "value" | "unit" | "significant_figures";
   acceptedValues?: number[];
   tolerance: number;
   acceptedUnits?: string[];
@@ -156,7 +157,11 @@ export function validateCuratedMarkingRubric(
     item.acceptedAnswers.some(answer => !answer.trim()) ||
     (item.check && (
       item.check.kind !== "numeric" ||
-      (!item.check.followThrough && !item.check.acceptedValues?.length) ||
+      ((item.check.assessment ?? "value") === "value" && !item.check.followThrough && !item.check.acceptedValues?.length) ||
+      ((item.check.assessment ?? "value") !== "value" && item.check.followThrough !== undefined) ||
+      ((item.check.assessment ?? "value") === "unit" && !item.check.acceptedUnits?.length) ||
+      ((item.check.assessment ?? "value") === "significant_figures" && item.check.significantFigures === undefined) ||
+      (item.check.assessment !== undefined && !["value", "unit", "significant_figures"].includes(item.check.assessment)) ||
       (item.check.acceptedValues ?? []).some(value => !Number.isFinite(value)) ||
       !Number.isFinite(item.check.tolerance) || item.check.tolerance < 0 ||
       (item.check.requireUnit && !item.check.acceptedUnits?.length) ||
