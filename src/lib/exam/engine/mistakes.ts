@@ -227,6 +227,10 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.step) * n(p.n) * (n(p.n) - 1) / 2, "stopped-before-final-iteration", "The FOR loop includes its final counter value. Check the TO limit."],
     [n(p.n) * (n(p.n) + 1) / 2, "forgot-step-multiplier", "Each counter is multiplied by the step value before it is added to Total."],
   ],
+  "cs.pseudocode-nested-loops": (p) => [
+    [n(p.result) - n(p.multiplier) * n(p.outerLimit) * n(p.outerLimit), "skipped-final-inner-iteration", "The inner loop runs from 1 through Outer, including the final value. Trace every inner iteration."],
+    [n(p.result) + n(p.multiplier) * n(p.outerLimit), "ran-inner-loop-one-extra-time", "The inner loop ends when Inner equals Outer. Do not include Outer + 1."],
+  ],
   "cs.array-element-update": (p) => [
     [n(p.third), "kept-old-element", "The assignment changes Values[3]. Do not report the value that was there before the statement."],
     [n(p.first), "used-first-element-only", "Evaluate the complete expression on the right-hand side of the assignment."],

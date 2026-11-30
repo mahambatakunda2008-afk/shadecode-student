@@ -156,6 +156,35 @@ export const computingGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "cs.pseudocode-nested-loops",
+    subject: "Computer Science",
+    topic: "Algorithms and pseudocode",
+    keywords: ["pseudocode", "nested loop", "nested loops", "trace table", "iteration", "for", "algorithm", "loop"],
+    build(rng) {
+      const outerLimit = rng.int(2, 5);
+      const multiplier = rng.int(2, 4);
+      let total = 0;
+      const trace: string[] = ["Total ← 0"];
+      for (let outer = 1; outer <= outerLimit; outer++) {
+        let rowTotal = 0;
+        for (let inner = 1; inner <= outer; inner++) {
+          const value = outer * inner * multiplier;
+          rowTotal += value;
+          trace.push(`Outer = ${outer}, Inner = ${inner}: add ${outer} × ${inner} × ${multiplier} = ${value}`);
+        }
+        total += rowTotal;
+        trace.push(`After outer iteration ${outer}, row total = ${rowTotal}; running Total = ${total}`);
+      }
+      return {
+        question: `A program executes the following pseudocode:\nTotal ← 0\nFOR Outer ← 1 TO ${outerLimit}\n    FOR Inner ← 1 TO Outer\n        Total ← Total + Outer * Inner * ${multiplier}\n    NEXT Inner\nNEXT Outer\nOUTPUT Total\n\nState the value output.`,
+        numeric: exactInteger(total),
+        working: [...trace, `The inner loop runs Outer times on each outer iteration. The final output is ${total}.`],
+        marks: 4,
+        params: { outerLimit, multiplier, result: total },
+      };
+    },
+  },
+  {
     id: "cs.array-element-update",
     subject: "Computer Science",
     topic: "Arrays and data structures",

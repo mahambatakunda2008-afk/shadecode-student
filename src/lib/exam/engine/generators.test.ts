@@ -353,6 +353,14 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(exact).toBe(total);
     expect(exact).toBe(n(p.result));
   },
+  "cs.pseudocode-nested-loops": (p, exact) => {
+    let total = 0;
+    for (let outer = 1; outer <= n(p.outerLimit); outer++) {
+      for (let inner = 1; inner <= outer; inner++) total += outer * inner * n(p.multiplier);
+    }
+    expect(exact).toBe(total);
+    expect(exact).toBe(n(p.result));
+  },
   "cs.array-element-update": (p, exact) => {
     expect(exact).toBe(n(p.first) + n(p.second));
     expect(exact).toBe(n(p.result));
@@ -698,6 +706,7 @@ describe("Computer Science syllabus practice coverage", () => {
     const pseudocode = matchGenerators("Computer Science", "Algorithms and pseudocode").map((item) => item.id);
     expect(pseudocode).toContain("cs.pseudocode-assignment-trace");
     expect(pseudocode).toContain("cs.pseudocode-loop-accumulator");
+    expect(pseudocode).toContain("cs.pseudocode-nested-loops");
     const arrays = matchGenerators("Computer Science", "Arrays and data structures").map((item) => item.id);
     expect(arrays).toContain("cs.array-element-update");
     expect(arrays).toContain("cs.array-traversal-accumulator");
