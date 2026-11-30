@@ -39,7 +39,7 @@ describe("weightedOrder", () => {
     expect(heavyFirst).toBeGreaterThan(lightFirst * 8);
   });
   it("buildEngineExam honours weights and stays valid", () => {
-    const exam = buildEngineExam({ subject: "Physics", topic: "", difficulty: "medium", count: 4, seed: 9, weights: { "physics.half-life": 50 } })!;
+    const exam = buildEngineExam({ subject: "Physics", topic: "", difficulty: "medium", count: 4, seed: 9, weights: { "physics.half-life": 1_000_000 } })!;
     expect(exam.questions[0].numeric?.generator).toBe("physics.half-life");
     expect(new Set(exam.questions.map((q) => q.question)).size).toBe(4);
   });

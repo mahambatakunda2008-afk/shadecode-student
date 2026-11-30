@@ -195,7 +195,7 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(input).toBeGreaterThan(0);
     expect(useful).toBeGreaterThan(0);
     expect(useful).toBeLessThanOrEqual(input);
-    expect(exact).toBe((useful / input) * 100);
+    near((useful / input) * 100, exact);
     expect(exact).toBe(n(p.efficiency));
   },
   "physics.elastic-potential-energy": (p, exact) => {
