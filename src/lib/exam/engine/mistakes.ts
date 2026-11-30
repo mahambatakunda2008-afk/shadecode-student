@@ -108,6 +108,16 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
       [(h / 2) * (2 * ys[0] + 2 * ys[4] + 2 * (ys[1] + ys[2] + ys[3])), "doubled-all-ordinates", "Only the interior ordinates are doubled. The first and last ordinates appear once."],
     ];
   },
+  "maths.vector-angle-dot-product": (p) => {
+    const ax = n(p.ax), ay = n(p.ay), bx = n(p.bx), by = n(p.by);
+    const dot = n(p.dot);
+    const denominator = n(p.magnitudeA) * n(p.magnitudeB);
+    const cosine = dot / denominator;
+    return [
+      [Math.asin(Math.min(1, Math.abs(cosine))) * 180 / Math.PI, "used-sine-instead-of-cosine", "The scalar product formula uses cos θ, so isolate θ with the inverse cosine."],
+      [dot / denominator, "stopped-at-cosine", "This is cos θ. Apply the inverse cosine to obtain the angle in degrees."],
+    ];
+  },
   "maths.fixed-point-iteration-two-steps": (p) => [
     [n(p.x1), "stopped-after-first-iteration", "The question asks for x₂. Substitute the calculated x₁ into the formula one more time."],
     [Math.sqrt(5 + n(p.x0)), "reused-initial-value", "For the second iteration, use x₁, not the original starting value x₀."],

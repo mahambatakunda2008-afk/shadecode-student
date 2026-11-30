@@ -257,6 +257,37 @@ export const mathsGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "maths.vector-angle-dot-product",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "Vectors",
+    keywords: ["vectors", "scalar product", "dot product", "angle between vectors", "magnitude", "direction"],
+    build(rng) {
+      const candidates = [[1, 2], [2, 1], [3, -1], [-2, 3], [4, 1], [1, -3], [-3, -2]] as const;
+      const first = rng.pick(candidates);
+      const second = rng.pick(candidates.filter(([x, y]) => first[0] * y - first[1] * x !== 0));
+      const ax = first[0], ay = first[1], bx = second[0], by = second[1];
+      const dot = ax * bx + ay * by;
+      const magnitudeA = Math.sqrt(ax * ax + ay * ay);
+      const magnitudeB = Math.sqrt(bx * bx + by * by);
+      const cosine = dot / (magnitudeA * magnitudeB);
+      const angle = Math.acos(Math.max(-1, Math.min(1, cosine))) * 180 / Math.PI;
+      return {
+        question: "Given vectors a = " + ax + "i " + (ay < 0 ? "− " + Math.abs(ay) : "+ " + ay) + "j and b = " + bx + "i " + (by < 0 ? "− " + Math.abs(by) : "+ " + by) + "j, calculate the angle between a and b, giving your answer to 1 decimal place.",
+        numeric: { exact: angle, tolerance: 0.05, unit: "°" },
+        working: [
+          "Use the scalar product: a · b = |a||b| cos θ.",
+          "a · b = (" + ax + " × " + bx + ") + (" + ay + " × " + by + ") = " + dot + ".",
+          "|a| = √(" + ax + "² + " + ay + "²) = " + magnitudeA.toFixed(3) + " and |b| = √(" + bx + "² + " + by + "²) = " + magnitudeB.toFixed(3) + ".",
+          "cos θ = " + dot + " ÷ (" + magnitudeA.toFixed(3) + " × " + magnitudeB.toFixed(3) + ").",
+          "θ = cos⁻¹(" + cosine.toFixed(5) + ") = " + angle.toFixed(1) + "°.",
+        ],
+        marks: 4,
+        params: { ax, ay, bx, by, dot, magnitudeA, magnitudeB, angle },
+      };
+    },
+  },
+  {
     id: "maths.arithmetic-sum",
     subject: "Mathematics",
     level: "alevel",

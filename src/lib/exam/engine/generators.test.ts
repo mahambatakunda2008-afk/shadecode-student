@@ -135,6 +135,18 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(exact).toBe(independentlyEstimated);
     expect(exact).toBe(n(p.estimate));
   },
+  "maths.vector-angle-dot-product": (p, exact) => {
+    const ax = n(p.ax), ay = n(p.ay), bx = n(p.bx), by = n(p.by);
+    const dot = ax * bx + ay * by;
+    const magnitudeA = Math.sqrt(ax * ax + ay * ay);
+    const magnitudeB = Math.sqrt(bx * bx + by * by);
+    const independentlyCalculatedAngle = Math.acos(dot / (magnitudeA * magnitudeB)) * 180 / Math.PI;
+    expect(dot).toBe(n(p.dot));
+    near(magnitudeA, n(p.magnitudeA));
+    near(magnitudeB, n(p.magnitudeB));
+    near(exact, independentlyCalculatedAngle);
+    near(exact, n(p.angle));
+  },
   "maths.fixed-point-iteration-two-steps": (p, exact) => {
     const x0 = n(p.x0);
     const x1 = Math.sqrt(5 + x0);
@@ -841,6 +853,8 @@ describe("Cambridge AS Mathematics Pure 1 practice coverage", () => {
   });
 
   it("matches the AS/A Level differentiation methods that have dedicated practice", () => {
+    const vectors = matchGenerators("Mathematics", "Vectors").map((item) => item.id);
+    expect(vectors).toContain("maths.vector-angle-dot-product");
     const numerical = matchGenerators("Mathematics", "Numerical solution of equations").map((item) => item.id);
     expect(numerical).toContain("maths.fixed-point-iteration-two-steps");
     const integration = matchGenerators("Mathematics", "Integration").map((item) => item.id);
