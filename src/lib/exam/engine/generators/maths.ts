@@ -15,7 +15,8 @@ function polynomial(terms: Array<[number, string]>): string {
   return parts.join(" ") || "0";
 }
 
-export const mathsGenerators: QuestionGenerator[] = [\n  {
+export const mathsGenerators: QuestionGenerator[] = [
+  {
     id: "maths.linear-equation-brackets",
     subject: "Mathematics", topic: "Algebra",
     keywords: ["algebra", "equations", "linear", "brackets", "solve", "pure 1"],
