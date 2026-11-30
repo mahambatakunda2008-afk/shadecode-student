@@ -177,6 +177,13 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     near((n(p.v2) - n(p.v1)) / elapsed, exact);
     expect(exact).toBe(n(p.a));
   },
+  "physics.elastic-potential-energy": (p, exact) => {
+    const k = n(p.stiffness), extension = n(p.extension);
+    expect(k).toBeGreaterThan(0);
+    expect(extension).toBeGreaterThan(0);
+    expect(0.5 * k * extension * extension).toBeCloseTo(exact, 12);
+    expect(exact).toBe(n(p.answer));
+  },
   "physics.work-done": (p, exact) => {
     const force = n(p.force), displacement = n(p.distance);
     expect(force).toBeGreaterThan(0);
@@ -569,6 +576,7 @@ describe("Cambridge AS Physics practice coverage", () => {
   it("matches work and energy questions through the learner-facing topic", () => {
     const workEnergy = matchGenerators("Physics", "Work, energy and power").map((item) => item.id);
     expect(workEnergy).toContain("physics.work-done");
+    expect(workEnergy).toContain("physics.elastic-potential-energy");
     expect(workEnergy).toContain("physics.kinetic-energy");
     expect(workEnergy).toContain("physics.gravitational-pe");
     expect(workEnergy).toContain("physics.power");
