@@ -1322,6 +1322,44 @@ export const mathsGenerators: QuestionGenerator[] = [
   },
 
   {
+    id: "maths.binomial-normal-continuity-upper-tail",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "The normal distribution",
+    keywords: ["binomial distribution", "normal approximation", "continuity correction", "upper tail", "statistics 2"],
+    build(rng) {
+      const trials = 100;
+      const probability = 0.5;
+      const mean = trials * probability;
+      const variance = trials * probability * (1 - probability);
+      const standardDeviation = Math.sqrt(variance);
+      const options = [
+        { boundary: 42, z: -1.7, cumulative: 0.0446, uncorrected: 0.0548, reversed: 0.0668 },
+        { boundary: 45, z: -1.1, cumulative: 0.1357, uncorrected: 0.1587, reversed: 0.1841 },
+        { boundary: 50, z: -0.1, cumulative: 0.4602, uncorrected: 0.5, reversed: 0.5398 },
+        { boundary: 55, z: 0.9, cumulative: 0.8159, uncorrected: 0.8413, reversed: 0.8643 },
+        { boundary: 58, z: 1.5, cumulative: 0.9332, uncorrected: 0.9452, reversed: 0.9554 },
+      ];
+      const selected = options[rng.int(0, options.length - 1)];
+      const correctedBoundary = selected.boundary - 0.5;
+      const z = (correctedBoundary - mean) / standardDeviation;
+      const exact = 1 - selected.cumulative;
+      return {
+        question: `A random variable \\(X\\) has distribution \\(X\\sim B(${trials},${probability})\\). Use a normal approximation with a continuity correction to estimate \\(P(X\\geq ${selected.boundary})\\). Use the standard normal table and give your answer to 4 decimal places.`,
+        numeric: { exact, tolerance: 0.00005 },
+        working: [
+          `The approximating normal distribution has mean \\(\\mu=np=${mean}\\) and standard deviation \\(\\sigma=\\sqrt{np(1-p)}=${standardDeviation}\\).`,
+          `For \\(P(X\\geq ${selected.boundary})\\), apply the continuity correction: \\(P(Y>${correctedBoundary})\\).`,
+          `Standardise: \\(z=\\frac{${correctedBoundary}-${mean}}{${standardDeviation}}=${z.toFixed(2)}\\).`,
+          `The table gives \\(P(Z<${selected.z})=${selected.cumulative}\\). Therefore the required upper-tail probability is \\(1-${selected.cumulative}=${exact.toFixed(4)}\\).`,
+        ],
+        marks: 4,
+        params: { trials, probability, mean, variance, standardDeviation, boundary: selected.boundary, correctedBoundary, z: selected.z, cumulative: selected.cumulative, uncorrectedProbability: selected.uncorrected, reversedCorrectionProbability: selected.reversed, exact },
+      };
+    },
+  },
+
+  {
     id: "maths.binomial-normal-continuity-z",
     subject: "Mathematics",
     level: "alevel",

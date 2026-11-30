@@ -50,6 +50,11 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.wrongLowerCorrectionProbability), "moved-lower-boundary-up", "The lower edge of an inclusive integer interval is lower − 0.5, not lower + 0.5."],
     [n(p.upperArea), "used-upper-cumulative-area", "That is the area below the upper boundary only. Subtract the cumulative area below the corrected lower boundary."],
   ],
+  "maths.binomial-normal-continuity-upper-tail": (p) => [
+    [n(p.uncorrectedProbability), "omitted-continuity-correction", "For P(X ≥ k), the continuous normal boundary is k − 0.5. Subtract the half-unit before standardising."],
+    [n(p.reversedCorrectionProbability), "corrected-in-wrong-direction", "The lower edge for an upper-tail probability moves to k − 0.5, not k + 0.5."],
+    [n(p.cumulative), "used-lower-tail", "The table value is the area to the left of z. The question asks for the area to the right, so subtract it from 1."],
+  ],
   "maths.binomial-normal-continuity-z": (p) => [
     [(n(p.boundary)-n(p.mean))/n(p.standardDeviation), "omitted-continuity-correction", "For X ≤ k, the continuous normal boundary is k + 0.5. Add the half-unit before standardising."],
     [(n(p.boundary)-0.5-n(p.mean))/n(p.standardDeviation), "corrected-in-wrong-direction", "For P(X ≤ k), extend the boundary upwards to k + 0.5, not downwards."],
