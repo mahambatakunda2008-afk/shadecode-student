@@ -234,6 +234,29 @@ export const mathsGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "maths.fixed-point-iteration-two-steps",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "Numerical solution of equations",
+    keywords: ["iteration", "iterative formula", "fixed point", "numerical solution", "root", "sequence of approximations"],
+    build() {
+      const x0 = 1;
+      const x1 = Math.sqrt(6);
+      const x2 = Math.sqrt(5 + x1);
+      return {
+        question: "An iterative formula is xₙ₊₁ = √(5 + xₙ), with x₀ = 1. Calculate x₂, giving your answer to 3 decimal places.",
+        numeric: { exact: x2, tolerance: 0.0005 },
+        working: [
+          "Substitute x₀ = 1 into the formula: x₁ = √(5 + 1) = √6 ≈ " + x1.toFixed(6) + ".",
+          "Use this unrounded value for the next iteration: x₂ = √(5 + " + x1.toFixed(6) + ") ≈ " + x2.toFixed(6) + ".",
+          "To 3 decimal places, x₂ = " + x2.toFixed(3) + ".",
+        ],
+        marks: 3,
+        params: { x0, x1, x2 },
+      };
+    },
+  },
+  {
     id: "maths.arithmetic-sum",
     subject: "Mathematics",
     level: "alevel",

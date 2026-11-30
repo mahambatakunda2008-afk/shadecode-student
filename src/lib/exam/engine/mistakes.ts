@@ -108,6 +108,10 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
       [(h / 2) * (2 * ys[0] + 2 * ys[4] + 2 * (ys[1] + ys[2] + ys[3])), "doubled-all-ordinates", "Only the interior ordinates are doubled. The first and last ordinates appear once."],
     ];
   },
+  "maths.fixed-point-iteration-two-steps": (p) => [
+    [n(p.x1), "stopped-after-first-iteration", "The question asks for x₂. Substitute the calculated x₁ into the formula one more time."],
+    [Math.sqrt(5 + n(p.x0)), "reused-initial-value", "For the second iteration, use x₁, not the original starting value x₀."],
+  ],
   "maths.arithmetic-sum": (p) => [
     [n(p.n) * (2 * n(p.a) + (n(p.n) - 1) * n(p.d)), "forgot-half", "Remember the ½: Sₙ = (n/2)(2a + (n − 1)d)."],
     [n(p.a) + (n(p.n) - 1) * n(p.d), "nth-term", "That is the nth term, not the sum of n terms."],

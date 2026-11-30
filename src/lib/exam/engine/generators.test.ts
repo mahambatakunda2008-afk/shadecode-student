@@ -135,6 +135,15 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(exact).toBe(independentlyEstimated);
     expect(exact).toBe(n(p.estimate));
   },
+  "maths.fixed-point-iteration-two-steps": (p, exact) => {
+    const x0 = n(p.x0);
+    const x1 = Math.sqrt(5 + x0);
+    const x2 = Math.sqrt(5 + x1);
+    near(x1, n(p.x1));
+    near(x2, n(p.x2));
+    near(exact, x2);
+    expect(exact).not.toBeCloseTo(x1, 3);
+  },
   "maths.arithmetic-sum": (p, exact) => {
     let sum = 0;
     for (let i = 0; i < n(p.n); i++) sum += n(p.a) + i * n(p.d);
@@ -816,6 +825,8 @@ describe("Cambridge AS Mathematics Pure 1 practice coverage", () => {
   });
 
   it("matches the AS/A Level differentiation methods that have dedicated practice", () => {
+    const numerical = matchGenerators("Mathematics", "Numerical solution of equations").map((item) => item.id);
+    expect(numerical).toContain("maths.fixed-point-iteration-two-steps");
     const integration = matchGenerators("Mathematics", "Integration").map((item) => item.id);
     expect(integration).toContain("maths.definite-integral");
     expect(integration).toContain("maths.trapezium-rule-estimate");
