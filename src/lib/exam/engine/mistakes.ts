@@ -253,6 +253,10 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.force) * n(p.extension), "multiplied-force-by-extension", "Rearrange F = kx to make k the subject. Divide force by extension."],
     [n(p.force), "reported-force", "The spring constant is force per unit extension, not the applied force."],
   ],
+  "physics.work-done": (p) => [
+    [n(p.force) + n(p.distance), "added-force-and-distance", "Work done is force multiplied by displacement in the force direction, not their sum."],
+    [n(p.force) / n(p.distance), "divided-by-displacement", "Use W = F × s for a constant force parallel to the displacement."],
+  ],
   "physics.impulse-from-force-time": (p) => [
     [n(p.force) / n(p.time), "divided-force-by-time", "Impulse is force multiplied by the time interval, not force divided by time."],
     [n(p.force) + n(p.time), "added-force-and-time", "Multiply the resultant force by the time for which it acts."],
