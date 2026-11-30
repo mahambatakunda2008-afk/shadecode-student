@@ -1208,7 +1208,8 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
   },
 
 
-  "cs.packet-header-overhead": (p,e) => { const count=n(p.packetCount),payload=n(p.payloadBytes),header=n(p.headerBytes); expect(e).toBe(count*(payload+header)); expect(n(p.totalBytes)).toBe(e); expect(n(p.overheadBytes)).toBe(count*header); },\n  "cs.parity-bit-calculation": (p,e) => {
+  "cs.packet-header-overhead": (p,e) => { const count=n(p.packetCount),payload=n(p.payloadBytes),header=n(p.headerBytes); expect(e).toBe(count*(payload+header)); expect(n(p.totalBytes)).toBe(e); expect(n(p.overheadBytes)).toBe(count*header); },
+  "cs.parity-bit-calculation": (p,e) => {
     const bits=String(p.bits), ones=[...bits].filter(bit=>bit==="1").length, parity=String(p.parity);
     expect(ones).toBe(n(p.ones));
     expect(parity==="even" ? (ones+n(p.parityBit))%2===0 : (ones+n(p.parityBit))%2===1).toBe(true);
@@ -1471,7 +1472,8 @@ describe("Cambridge networking practice coverage", () => {
     const networks = matchGenerators("Computer Science", "Networks and communication").map((item) => item.id);
     expect(networks).toContain("cs.ipv4-subnet-usable-hosts");
     expect(networks).toContain("cs.network-transmission-time");
-    const dataRepresentation = matchGenerators("Computer Science", "Data representation").map((item) => item.id);\n    expect(dataRepresentation).toContain("cs.parity-bit-calculation");
+    const dataRepresentation = matchGenerators("Computer Science", "Data representation").map((item) => item.id);
+    expect(dataRepresentation).toContain("cs.parity-bit-calculation");
   });
 
   it("builds reproducible network practice without an AI provider", () => {
