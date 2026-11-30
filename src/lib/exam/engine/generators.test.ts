@@ -133,6 +133,11 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
   },
   "maths.binomial-coefficient": (p, exact) => expect(exact).toBe(factorial(n(p.n)) / (factorial(n(p.r)) * factorial(n(p.n) - n(p.r)))),
   "maths.gradient": (p, exact) => expect((n(p.y1) + n(p.m) * n(p.dx) - n(p.y1)) / ((n(p.x1) + n(p.dx)) - n(p.x1))).toBe(exact),
+  "physics.impulse-from-force-time": (p, exact) => {
+    expect(n(p.force)).toBeGreaterThan(0);
+    expect(n(p.time)).toBeGreaterThan(0);
+    expect(exact).toBe(n(p.force) * n(p.time));
+  },
   "physics.density": (p, exact) => near(n(p.mass) / n(p.volume), exact),
   "physics.practical-repeat-readings": (p, exact) => {
     const readings = String(p.readings).split(",").map(Number);

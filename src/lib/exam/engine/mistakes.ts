@@ -223,6 +223,10 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.result) - 1, "off-by-one-comparisons", "Count the comparison that finds the target. If it is absent, every array element is compared."],
     [n(p.found) === 1 ? n(p.length) : n(p.length) - 1, "assumed-full-scan", "A linear search stops as soon as it finds the target. It scans the whole array only when the target is absent."],
   ],
+  "physics.impulse-from-force-time": (p) => [
+    [n(p.force) / n(p.time), "divided-force-by-time", "Impulse is force multiplied by the time interval, not force divided by time."],
+    [n(p.force) + n(p.time), "added-force-and-time", "Multiply the resultant force by the time for which it acts."],
+  ],
   "physics.practical-repeat-readings": (p) => [
     [n(p.spread), "used-full-range", "The estimated absolute uncertainty from repeated readings is half the range, not the full range."],
     [n(p.spread) / 4, "used-quarter-range", "Find the difference between the highest and lowest readings, then divide by two."],
