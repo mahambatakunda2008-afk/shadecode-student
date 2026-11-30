@@ -356,4 +356,46 @@ export const physicsGenerators: QuestionGenerator[] = [
       };
     },
   },
+  {
+    id: "physics.impulse-from-force-time",
+    subject: "Physics",
+    topic: "Momentum and impulse",
+    keywords: ["impulse", "momentum", "force", "time", "change", "mechanics"],
+    build(rng) {
+      const force = rng.int(20, 180);
+      const time = rng.int(2, 20) / 10;
+      const exact = force * time;
+      const { rounded, numeric } = sf3(exact, "N s");
+      return {
+        question: `A constant resultant force of ${force} N acts on an object for ${time} s. Calculate the impulse delivered, to 3 significant figures (N s).`,
+        numeric,
+        working: ["Impulse = force × time interval.", `J = ${force} × ${time} = ${rounded} N s.`],
+        marks: 2,
+        params: { force, time },
+      };
+    },
+  },
+  {
+    id: "physics.hookes-law-spring-constant",
+    subject: "Physics",
+    topic: "Deformation of solids",
+    keywords: ["hooke", "hooks", "law", "spring", "constant", "extension", "force", "stiffness"],
+    build(rng) {
+      const springConstant = rng.int(1, 10) * 50;
+      const extensionMm = rng.int(1, 5) * 20;
+      const extension = extensionMm / 1000;
+      const force = springConstant * extension;
+      return {
+        question: `A spring extends by ${extensionMm} mm when a force of ${force} N is applied. Calculate the spring constant, k, in N m⁻¹.`,
+        numeric: exactInteger(springConstant),
+        working: [
+          "Convert the extension into metres before using F = kx.",
+          `x = ${extensionMm} ÷ 1000 = ${extension} m.`,
+          `k = F ÷ x = ${force} ÷ ${extension} = ${springConstant} N m⁻¹.`,
+        ],
+        marks: 2,
+        params: { force, extension, springConstant },
+      };
+    },
+  },
 ];
