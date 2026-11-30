@@ -315,6 +315,16 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
   },
   "maths.mean": (p) => [[String(p.data).split(",").map(Number).reduce((s, v) => s + v, 0), "forgot-to-divide", "Divide the total by how many values there are."]],
   "maths.median": (p) => [[Math.max(...String(p.data).split(",").map(Number)), "used-largest-value", "The median is the middle value after sorting, not the largest value." ]],
+  "maths.discrete-random-variable-variance": (p) => {
+    const probabilities = [n(p.p0), n(p.p1), n(p.p2), n(p.p3)];
+    const mean = probabilities.reduce((sum, probability, value) => sum + value * probability, 0) / 10;
+    const secondMoment = probabilities.reduce((sum, probability, value) => sum + value * value * probability, 0) / 10;
+    return [
+      [secondMoment, "used-second-moment-only", "Variance is E(X²) − [E(X)]². Do not stop at E(X²)."],
+      [mean, "used-mean-as-variance", "The mean is E(X), not the variance. Calculate the second moment as well."],
+      [secondMoment - mean, "subtracted-mean-once", "The formula requires the square of the mean, not the mean itself."],
+    ];
+  },
   "maths.discrete-random-variable-expectation": (p) => [
     [1.5, "unweighted-mean", "The outcomes are not equally likely. Multiply each value by its probability before adding."],
     [(n(p.p1) + 2 * n(p.p2) + 3 * n(p.p3)) / 100, "probabilities-squared-scale", "Use x × P(X = x), not x × P(X = x)²."],

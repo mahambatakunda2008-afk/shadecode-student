@@ -222,6 +222,17 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(n(p.weightedTotal)).toBe(weightedTotal);
     near(exact, weightedTotal / 10);
   },
+  "maths.discrete-random-variable-variance": (p, exact) => {
+    const probabilities = [n(p.p0), n(p.p1), n(p.p2), n(p.p3)];
+    expect(probabilities.every(value => value > 0)).toBe(true);
+    expect(probabilities.reduce((sum, value) => sum + value, 0)).toBe(10);
+    const mean = probabilities.reduce((sum, probability, value) => sum + value * probability, 0) / 10;
+    const secondMoment = probabilities.reduce((sum, probability, value) => sum + value * value * probability, 0) / 10;
+    near(n(p.meanNumerator), mean * 10);
+    near(n(p.secondMomentNumerator), secondMoment * 10);
+    near(exact, secondMoment - mean * mean);
+    expect(exact).toBeGreaterThan(0);
+  },
   
   "maths.complex-multiplication-real-part": (p, exact) => {
     const a=n(p.a), b=n(p.b), c=n(p.c), d=n(p.d);

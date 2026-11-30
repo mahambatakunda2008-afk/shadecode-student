@@ -633,6 +633,37 @@ export const mathsGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "maths.discrete-random-variable-variance",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "Discrete random variables",
+    keywords: ["discrete random variable", "variance", "expected value", "probability distribution"],
+    build(rng) {
+      const p0 = rng.int(1, 7);
+      const p1 = rng.int(1, 8 - p0);
+      const p2 = rng.int(1, 9 - p0 - p1);
+      const p3 = 10 - p0 - p1 - p2;
+      const meanNumerator = p1 + 2 * p2 + 3 * p3;
+      const secondMomentNumerator = p1 + 4 * p2 + 9 * p3;
+      const mean = meanNumerator / 10;
+      const secondMoment = secondMomentNumerator / 10;
+      const exact = secondMoment - mean * mean;
+      const { tolerance } = roundSF(exact, 3);
+      return {
+        question: `The discrete random variable X takes values 0, 1, 2 and 3 with probabilities ${p0}/10, ${p1}/10, ${p2}/10 and ${p3}/10 respectively. Find Var(X), giving your answer to 3 significant figures.`,
+        numeric: { exact, tolerance },
+        working: [
+          `E(X) = (${p1} + 2 × ${p2} + 3 × ${p3})/10 = ${mean.toPrecision(4)}.`,
+          `E(X²) = (${p1} + 4 × ${p2} + 9 × ${p3})/10 = ${secondMoment.toPrecision(4)}.`,
+          `Var(X) = E(X²) − [E(X)]² = ${secondMoment.toPrecision(4)} − (${mean.toPrecision(4)})².`,
+          `= ${exact.toPrecision(3)} to 3 significant figures.`,
+        ],
+        marks: 4,
+        params: { p0, p1, p2, p3, meanNumerator, secondMomentNumerator },
+      };
+    },
+  },
+  {
     id: "maths.coordinate-distance",
     subject: "Mathematics",
     topic: "Coordinate geometry",
