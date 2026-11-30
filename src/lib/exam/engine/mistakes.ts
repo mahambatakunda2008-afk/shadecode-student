@@ -237,6 +237,7 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.a) === 1 && n(p.b) === 0 ? 1 : 0, "stopped-before-or", "You evaluated A AND NOT B but omitted the final OR C operation."],
   ],
 
+  "cs.linked-list-traversal": (p) => [[n(p.values.split(",")[0]), "returned-head-value", "The head is the first node. Follow NEXT once to reach the second node."],[n(p.values.split(",")[2]), "skipped-a-node", "Move through exactly one NEXT pointer from Node1."],[n(p.values.split(",")[3]), "returned-tail-value", "The final node is reached only after following the second node’s NEXT pointer twice."]],
   "cs.circular-queue-wraparound": () => [
     [3, "forgot-wraparound", "When an index reaches the capacity, MOD capacity wraps it back to zero."],
     [4, "advanced-head-on-enqueue", "ENQUEUE advances tail. DEQUEUE advances head."],

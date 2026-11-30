@@ -529,4 +529,24 @@ export const computingGenerators: QuestionGenerator[] = [
     },
   },
 
+  {
+    id: "cs.linked-list-traversal",
+    subject: "Computer Science",
+    topic: "Arrays and data structures",
+    keywords: ["linked list", "traversal", "node", "next pointer", "null", "data structure"],
+    build(rng) {
+      const values = [rng.int(2, 9), rng.int(10, 19), rng.int(20, 29), rng.int(30, 39)];
+      const target = values[1];
+      const nodes = values.map((value, index) => `Node${index + 1}(${value})`);
+      const trace = nodes.map((node, index) => `Visit ${node}; follow NEXT to ${index === nodes.length - 1 ? "NULL" : nodes[index + 1]}.`);
+      return {
+        question: `A singly linked list is:${values.map((value, index) => `\\nNode${index + 1}: DATA = ${value}, NEXT = ${index === values.length - 1 ? "NULL" : `Node${index + 2}`}`).join("")}\\n\\nTraversal starts at Node1 and follows NEXT until NULL. What is the DATA value in the second node visited?`,
+        numeric: exactInteger(target),
+        working: ["Start at the head, Node1.", ...trace, `The second node visited is Node2, whose DATA value is ${target}.`],
+        marks: 2,
+        params: { values: values.join(","), target, visitedIndex: 2 },
+      };
+    },
+  },
+
 ];
