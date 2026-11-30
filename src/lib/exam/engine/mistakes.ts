@@ -71,6 +71,10 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.b) ** 2 - n(p.a) * n(p.c), "forgot-4", "The discriminant is b² − 4ac. Don't forget the 4."],
     [n(p.b) ** 2 + 4 * n(p.a) * n(p.c), "sign-of-4ac", "The 4ac term is subtracted, so mind its sign."],
   ],
+  "maths.product-rule-linear-factors": (p) => [
+    [n(p.a) * n(p.second), "omitted-second-product-term", "The product rule has two terms: u′v + uv′. Include the derivative of both factors."],
+    [n(p.c) * n(p.first), "omitted-first-product-term", "The product rule has two terms: u′v + uv′. Include the derivative of both factors."],
+  ],
   "maths.chain-rule-power": (p) => [
     [n(p.power) * n(p.inside) ** (n(p.power) - 1), "forgot-inner-derivative", "Differentiate the inside as well. The derivative of ax + b is a, so multiply by a."],
     [n(p.a) * n(p.inside) ** n(p.power), "used-original-power", "The power rule reduces the exponent by one and brings the original power to the front."],

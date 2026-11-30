@@ -104,6 +104,31 @@ export const mathsGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "maths.product-rule-linear-factors",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "Differentiation",
+    keywords: ["product rule", "differentiation", "differentiate", "product", "derivative", "gradient"],
+    build(rng) {
+      const a = rng.int(1, 5);
+      const b = rng.int(-5, 5);
+      const c = rng.int(1, 5);
+      const d = rng.int(-5, 5);
+      const k = rng.int(-3, 3);
+      const first = a * k + b;
+      const second = c * k + d;
+      const derivative = a * second + c * first;
+      const term = (coefficient: number, constant: number) => "(" + coefficient + "x " + (constant < 0 ? "− " + Math.abs(constant) : "+ " + constant) + ")";
+      return {
+        question: "Given f(x) = " + term(a, b) + term(c, d) + ", find f′(" + k + ").",
+        numeric: exactInteger(derivative),
+        working: ["Let u = " + term(a, b) + " and v = " + term(c, d) + ".", "Product rule: f′(x) = u′v + uv′.", "u′ = " + a + ", v′ = " + c + ".", "At x = " + k + ": u = " + first + ", v = " + second + ".", "f′(" + k + ") = " + a + " × " + second + " + " + first + " × " + c + " = " + derivative + "."],
+        marks: 3,
+        params: { a, b, c, d, k, first, second, derivative },
+      };
+    },
+  },
+  {
     id: "maths.chain-rule-power",
     subject: "Mathematics",
     level: "alevel",
