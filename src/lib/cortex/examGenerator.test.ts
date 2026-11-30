@@ -69,6 +69,19 @@ describe("deterministic multiple-choice marking", () => {
     expect(markMultipleChoiceAnswer(question, "A")?.score).toBe(0);
   });
 
+  it("rejects duplicate options even when an explicit answer index is supplied", () => {
+    expect(markMultipleChoiceAnswer({ ...question, options: ["UDP", "UDP", "TCP", "HTTP"], correctOptionIndex: 0 }, "A")).toBe(null);
+  });
+
+  it("rejects blank and duplicate-normalized option labels", () => {
+    expect(markMultipleChoiceAnswer({ ...question, options: ["TCP", " ", "HTTP", "FTP"] }, "A")).toBe(null);
+    expect(markMultipleChoiceAnswer({ ...question, options: ["TCP", " tcp ", "HTTP", "FTP"] }, "A")).toBe(null);
+  });
+
+  it("rejects an explicit answer index outside the option range", () => {
+    expect(markMultipleChoiceAnswer({ ...question, correctOptionIndex: 4 }, "A")).toBe(null);
+  });
+
   it("does not invent a mark when the answer key cannot be resolved", () => {
     expect(markMultipleChoiceAnswer({ ...question, modelAnswer: "Depends on context" }, "B")).toBe(null);
   });
