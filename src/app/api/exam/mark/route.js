@@ -26,8 +26,6 @@ function normalizeMarkingData(value, questions) {
   return { results, weakAreas, strongAreas, cortexInsight };
 }
 
-function normalizeWords(value) { return String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(/\s+/).filter((x) => x.length > 2); }
-
 function markDeterministic(questions, answers) {
   const answerMap = new Map((answers || []).map((a) => [String(a.questionId), String(a.answer || "").trim()]));
   const results = questions.map((q) => {
@@ -53,7 +51,12 @@ function markDeterministic(questions, answers) {
       const validKey = options.length >= 2 && normalizedOptions.every(Boolean) && new Set(normalizedOptions).size === options.length && Number.isInteger(answerIndex) && answerIndex >= 0 && answerIndex < options.length;
       const correct = Boolean(answer && validKey && selectedIndex === answerIndex);
       const expected = validKey ? `${String.fromCharCode(65 + answerIndex)}. ${options[answerIndex]}` : model;
-      return { questionId: q.id, score: correct ? q.marks : 0, maxScore: q.marks, correct, feedback: correct ? "Correct." : `Incorrect. The expected answer is ${expected}.`, modelAnswer: expected, topic: q.topic };
+      const feedback = !answer
+        ? "No answer submitted."
+        : !validKey
+          ? "Unable to mark this MCQ reliably because its answer key or options are invalid."
+          : correct ? "Correct." : `Incorrect. The correct option is ${expected}.`;
+      return { questionId: q.id, score: correct ? q.marks : 0, maxScore: q.marks, correct, feedback, modelAnswer: expected, topic: q.topic };
     }
     return {
       questionId: q.id,
