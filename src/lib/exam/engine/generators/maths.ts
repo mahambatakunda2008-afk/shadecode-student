@@ -1214,4 +1214,31 @@ export const mathsGenerators: QuestionGenerator[] = [
     },
   },
 
+
+  {
+    id: "maths.binomial-variance",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "Discrete random variables",
+    keywords: ["binomial distribution", "variance", "B(n,p)", "statistics 1", "expectation"],
+    build(rng) {
+      const trials = rng.int(6, 15);
+      const numerator = rng.int(1, 4);
+      const probability = numerator / 5;
+      const exact = trials * probability * (1-probability);
+      const rounded = roundSF(exact, 3);
+      return {
+        question: `A random variable \\(X\\) has distribution \\(X\\sim B(${trials},\\frac{${numerator}}{5})\\). Find \\(\\operatorname{Var}(X)\\).`,
+        numeric: { exact, tolerance: rounded.tolerance },
+        working: [
+          `For \\(X\\sim B(n,p)\\), the variance is \\(\\operatorname{Var}(X)=np(1-p)\\).`,
+          `Here \\(n=${trials}\\), \\(p=\\frac{${numerator}}{5}\\), and \\(1-p=\\frac{${5-numerator}}{5}\\).`,
+          `\\(\\operatorname{Var}(X)=${trials}\\times\\frac{${numerator}}{5}\\times\\frac{${5-numerator}}{5}=${rounded.value}\\).`,
+        ],
+        marks: 2,
+        params: { trials, numerator, probability, exact },
+      };
+    },
+  },
+
 ];

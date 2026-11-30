@@ -33,6 +33,12 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
 
 
 
+
+  "maths.binomial-variance": (p) => [
+    [n(p.trials)*n(p.probability), "used-binomial-mean", "That is the mean np. For the variance, multiply by the probability of failure (1 − p) as well."],
+    [n(p.trials)*n(p.probability)**2*(1-n(p.probability)), "squared-success-probability", "The binomial variance is np(1 − p), not np²(1 − p)."],
+    [n(p.trials)*n(p.probability)*(1-n(p.probability))**2, "squared-failure-probability", "Use one factor of p and one factor of (1 − p): np(1 − p)."],
+  ],
   "maths.poisson-exact-probability": (p) => [
     [Math.exp(-n(p.lambda))*n(p.lambda)**n(p.events), "omitted-factorial", "Divide by r factorial. It accounts for the different orderings of the r events."],
     [Math.exp(-n(p.lambda))*n(p.lambda)**(n(p.events)+1)/n(p.factorial), "power-one-too-large", "The power of λ is exactly the number of events r, not r + 1."],

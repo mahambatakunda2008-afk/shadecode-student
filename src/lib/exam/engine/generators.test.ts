@@ -231,6 +231,15 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
 
 
 
+
+  "maths.binomial-variance": (p, exact) => {
+    const trials=n(p.trials), probability=n(p.probability);
+    near(exact,trials*probability*(1-probability));
+    expect(n(p.numerator)/5).toBe(probability);
+    expect(trials).toBeGreaterThan(0);
+    expect(probability).toBeGreaterThan(0);
+    expect(probability).toBeLessThan(1);
+  },
   "maths.poisson-exact-probability": (p, exact) => {
     const lambda=n(p.lambda), events=n(p.events);
     let factorial=1;
@@ -1050,6 +1059,7 @@ describe("Cambridge AS Mathematics Pure 1 practice coverage", () => {
     const discrete = matchGenerators("Mathematics", "Discrete random variables").map((item) => item.id);
     expect(discrete).toContain("maths.binomial-exact-probability");
     expect(discrete).toContain("maths.geometric-first-success");
+    expect(discrete).toContain("maths.binomial-variance");
     const differentiation = matchGenerators("Mathematics", "Differentiation").map((item) => item.id);
     expect(differentiation).toContain("maths.differentiate-at-point");
     expect(differentiation).toContain("maths.chain-rule-power");
