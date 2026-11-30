@@ -124,7 +124,7 @@ export const physicsGenerators: QuestionGenerator[] = [
       const exact = force * velocity;
       return {
         question: `A constant force of ${force} N acts in the direction of motion of an object travelling at ${velocity} m s⁻¹. Calculate the power transferred, in W.`,
-        numeric: exactInteger(exact, "W"),
+        numeric: { ...exactInteger(exact), unit: "W" },
         working: ["Power = force × velocity when force and velocity are parallel.", `P = ${force} × ${velocity} = ${exact} W.`],
         marks: 2,
         params: { force, velocity },
