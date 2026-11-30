@@ -2,6 +2,7 @@ import {
   validateCuratedMarkingRubric,
   type CuratedMarkingRubric,
   type CuratedNumericAnswerCheck,
+  type CuratedFollowThroughRule,
   type MarkingResourceEvidence,
 } from "@/lib/cortex/verify/marking-resource";
 
@@ -40,11 +41,43 @@ function significantFigureCount(token: string): number {
   return hasDecimal ? withoutLeadingZeros.length : withoutLeadingZeros.replace(/0+$/, "").length;
 }
 
-function matchesNumericCheck(answer: string, check: CuratedNumericAnswerCheck): boolean {
-  const match = answer.trim().match(/([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?)/i);
-  if (!match) return false;
+function extractNumericValue(answer: string): number | null {
+  const match = answer.trim().match(/([-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[-+]?\\d+)?)/i);
+  if (!match) return null;
   const value = Number(match[1]);
-  if (!Number.isFinite(value) || !check.acceptedValues.some(target => Math.abs(value - target) <= check.tolerance)) return false;
+  return Number.isFinite(value) ? value : null;
+}
+
+function followThroughValue(rule: CuratedFollowThroughRule, carried: number): number | null {
+  switch (rule.operation) {
+    case "add": return carried + rule.operand;
+    case "subtract": return carried - rule.operand;
+    case "multiply": return carried * rule.operand;
+    case "divide": return rule.operand === 0 ? null : carried / rule.operand;
+    case "operand_divided_by_carried": return carried === 0 ? null : rule.operand / carried;
+    case "carried_divided_by_operand": return rule.operand === 0 ? null : carried / rule.operand;
+    default: return null;
+  }
+}
+
+function matchesNumericCheck(
+  answer: string,
+  check: CuratedNumericAnswerCheck,
+  carriedValues: Map<string, number>,
+): boolean {
+  const value = extractNumericValue(answer);
+  if (value === null) return false;
+  const expectedValues = check.followThrough
+    ? (() => {
+        const carried = carriedValues.get(check.followThrough!.fromCriterionId);
+        if (carried === undefined) return [];
+        const expected = followThroughValue(check.followThrough!, carried);
+        return expected === null || !Number.isFinite(expected) ? [] : [expected];
+      })()
+    : check.acceptedValues;
+  if (!expectedValues.some(target => Math.abs(value - target) <= check.tolerance)) return false;
+  const match = answer.trim().match(/([-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[-+]?\\d+)?)/i);
+  if (!match) return false;
   const unit = answer.slice((match.index ?? 0) + match[0].length).trim();
   const acceptedUnits = (check.acceptedUnits ?? []).map(normalizeUnit);
   if (check.requireUnit && !unit) return false;
@@ -133,9 +166,12 @@ export function markWithCuratedRubric(
   }
 
   const normalizedAnswer = normalizePhrase(answer);
+  const carriedValues = new Map<string, number>();
   const awardedCriteria = rubric.criteria.filter((criterion) => {
+    const numericValue = criterion.check?.kind === "numeric" ? extractNumericValue(answer) : null;
+    if (numericValue !== null) carriedValues.set(criterion.id, numericValue);
     const phraseMatch = criterion.acceptedAnswers.some((phrase) => containsAcceptedPhrase(normalizedAnswer, phrase));
-    const numericMatch = criterion.check?.kind === "numeric" && matchesNumericCheck(answer, criterion.check);
+    const numericMatch = criterion.check?.kind === "numeric" && matchesNumericCheck(answer, criterion.check, carriedValues);
     return phraseMatch || numericMatch;
   });
   const score = Math.min(maxScore, awardedCriteria.reduce((sum, criterion) => sum + criterion.marks, 0));
