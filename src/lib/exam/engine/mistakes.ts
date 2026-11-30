@@ -29,6 +29,12 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
 
 
 
+
+  "maths.binomial-exact-probability": (p) => [
+    [n(p.combinations)*n(p.probability)**n(p.successes)*(1-n(p.probability))**(n(p.trials)-n(p.successes)-1), "one-fewer-failure-factor", "The exponent of (1 − p) is n − r. Count every trial that is not a success."],
+    [n(p.combinations)*n(p.probability)**(n(p.trials)-n(p.successes))*(1-n(p.probability))**n(p.successes), "swapped-success-and-failure-powers", "The power of p is the number of successes r. The power of (1 − p) is n − r."],
+    [n(p.probability)**n(p.successes)*(1-n(p.probability))**(n(p.trials)-n(p.successes)), "omitted-combination-factor", "There are nCr different arrangements of r successes among n trials. Include the binomial coefficient."],
+  ],
   "maths.integration-substitution-power": (p) => [
     [(2**(n(p.power)+1)+1)/(n(p.power)+1), "added-lower-limit", "Subtract the value of the antiderivative at u = 1 from its value at u = 2."],
     [(2**n(p.power)-1)/n(p.power), "forgot-power-rule-increment", "When integrating uⁿ, increase the power to n+1 and divide by n+1."],

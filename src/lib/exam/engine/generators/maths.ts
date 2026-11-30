@@ -1093,4 +1093,35 @@ export const mathsGenerators: QuestionGenerator[] = [
     },
   },
 
+
+  {
+    id: "maths.binomial-exact-probability",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "Discrete random variables",
+    keywords: ["probability", "binomial distribution", "B(n,p)", "discrete random variables", "statistics 1"],
+    build(rng) {
+      const trials = rng.int(5, 10);
+      const numerator = rng.int(1, 4);
+      const probability = numerator / 5;
+      const successes = rng.int(1, trials - 1);
+      let combinations = 1;
+      for (let i = 1; i <= successes; i += 1) combinations = combinations * (trials - i + 1) / i;
+      const exact = combinations * probability ** successes * (1 - probability) ** (trials - successes);
+      const rounded = roundSF(exact, 3);
+      return {
+        question: `A random variable \\(X\\) has a binomial distribution \\(X\\sim B(${trials},\\frac{${numerator}}{5})\\). Find \\(P(X=${successes})\\), giving your answer to 3 significant figures.`,
+        numeric: { exact, tolerance: rounded.tolerance },
+        working: [
+          `For a binomial distribution, \\(P(X=r)=\\binom{n}{r}p^r(1-p)^{n-r}\\).`,
+          `Here \\(n=${trials}\\), \\(r=${successes}\\), and \\(p=\\frac{${numerator}}{5}\\).`,
+          `\\(P(X=${successes})=\\binom{${trials}}{${successes}}(\\frac{${numerator}}{5})^${successes}(\\frac{${5-numerator}}{5})^${trials-successes}\\).`,
+          `\\(P(X=${successes})\\approx ${rounded.value}\\) to 3 significant figures.`,
+        ],
+        marks: 3,
+        params: { trials, numerator, probability, successes, combinations, exact },
+      };
+    },
+  },
+
 ];

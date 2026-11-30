@@ -227,6 +227,19 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
 
 
 
+
+  "maths.binomial-exact-probability": (p, exact) => {
+    const trials=n(p.trials), successes=n(p.successes), probability=n(p.probability);
+    let choose=1;
+    for(let i=1;i<=successes;i+=1) choose=choose*(trials-i+1)/i;
+    const independentlyCalculated=choose*probability**successes*(1-probability)**(trials-successes);
+    near(exact,independentlyCalculated);
+    near(n(p.combinations),choose);
+    expect(successes).toBeGreaterThan(0);
+    expect(successes).toBeLessThan(trials);
+    expect(probability).toBeGreaterThan(0);
+    expect(probability).toBeLessThan(1);
+  },
   "maths.integration-substitution-power": (p, exact) => {
     const power=n(p.power);
     const antiderivative=(u:number)=>u**(power+1)/(power+1);
@@ -270,8 +283,10 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
   },
   "maths.complex-conjugate-root-factor": (p, exact) => {
     const real=n(p.real), imaginary=n(p.imaginary);
-    const conjugateProduct=real*real+imaginary*imaginary;
-    expect(conjugateProduct).toBe(real*real+imaginary*imaginary);
+    const productReal=real*real-imaginary*(-imaginary);
+    const productImaginary=real*(-imaginary)+imaginary*real;
+    expect(productReal).toBe(real*real+imaginary*imaginary);
+    expect(productImaginary).toBe(0);
     expect(exact).toBe(n(p.constant));
     expect(exact).toBeGreaterThan(0);
     expect(n(p.linear)).toBe(-2*real);
@@ -1003,6 +1018,8 @@ describe("Cambridge AS Mathematics Pure 1 practice coverage", () => {
     expect(integration).toContain("maths.integration-by-parts-x-cos");
     expect(integration).toContain("maths.partial-fractions-log-integral");
     expect(integration).toContain("maths.integration-substitution-power");
+    const discrete = matchGenerators("Mathematics", "Discrete random variables").map((item) => item.id);
+    expect(discrete).toContain("maths.binomial-exact-probability");
     const differentiation = matchGenerators("Mathematics", "Differentiation").map((item) => item.id);
     expect(differentiation).toContain("maths.differentiate-at-point");
     expect(differentiation).toContain("maths.chain-rule-power");
