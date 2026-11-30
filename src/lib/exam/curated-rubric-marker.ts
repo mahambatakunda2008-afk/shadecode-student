@@ -42,7 +42,7 @@ function significantFigureCount(token: string): number {
 }
 
 function extractNumericValues(answer: string): string[] {
-  return [...answer.matchAll(/[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[-+]?\\d+)?/gi)].map(match => match[0]);
+  return [...answer.matchAll(/[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?/gi)].map(match => match[0]);
 }
 
 function extractNumericValue(answer: string, valueIndex = 0): number | null {
@@ -79,10 +79,10 @@ function matchesNumericCheck(
         const expected = followThroughValue(check.followThrough!, carried);
         return expected === null || !Number.isFinite(expected) ? [] : [expected];
       })()
-    : check.acceptedValues;
+    : (check.acceptedValues ?? []);
   if (!expectedValues.some(target => Math.abs(value - target) <= check.tolerance)) return false;
   const tokenIndex = answer.indexOf(token);
-  const unit = answer.slice(tokenIndex + token.length).split(/[;,\\n]/, 1)[0].trim();
+  const unit = answer.slice(tokenIndex + token.length).split(/[;,\n]/, 1)[0].trim();
   const acceptedUnits = (check.acceptedUnits ?? []).map(normalizeUnit);
   if (check.requireUnit && !unit) return false;
   if (acceptedUnits.length && !acceptedUnits.includes(normalizeUnit(unit))) return false;
