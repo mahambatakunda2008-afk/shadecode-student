@@ -1,5 +1,6 @@
 import { performance } from "node:perf_hooks";
 import { CAMBRIDGE_9709_LOG_EXP_GRAPH } from "./cambridge-9709-log-exp-graph";
+import { CAMBRIDGE_COMP_FOUNDATIONS_GRAPH } from "./cambridge-comp-foundations-graph";
 import { retrieveCortexKnowledge, type CortexKnowledgeGraph } from "./knowledge-graph";
 
 export interface CortexRetrievalBenchmarkCase {
@@ -32,6 +33,31 @@ export const CORTEX_RETRIEVAL_BENCHMARK: readonly CortexRetrievalBenchmarkCase[]
     expectedConceptIds: [
       "cambridge.9709.2026-2027.functions",
       "cambridge.9709.2026-2027.exponential-functions",
+    ],
+  },
+
+  {
+    id: "pure-mathematics-1-calculus",
+    query: "pure mathematics 1 differentiation integration calculus",
+    seedConceptId: "cambridge.9709.2026-2027.pure-mathematics-1",
+    expectedConceptIds: [
+      "cambridge.9709.2026-2027.p1-differentiation",
+      "cambridge.9709.2026-2027.p1-integration",
+    ],
+  },
+  {
+    id: "physics-kinematics",
+    query: "kinematics equations of motion velocity acceleration",
+    seedConceptId: "cambridge.9702.2025-2027.kinematics",
+    expectedConceptIds: ["cambridge.9702.2025-2027.equations-of-motion"],
+  },
+  {
+    id: "physics-electricity",
+    query: "electricity current resistance resistivity",
+    seedConceptId: "cambridge.9702.2025-2027.electricity",
+    expectedConceptIds: [
+      "cambridge.9702.2025-2027.electric-current",
+      "cambridge.9702.2025-2027.resistance-resistivity",
     ],
   },
 ];
@@ -72,7 +98,12 @@ function keywordRetrieve(graph: CortexKnowledgeGraph, query: string, seedId: str
 
 /** Run locally/offline. Timings are machine-dependent and should not be compared across unlike devices. */
 export function runCortexRetrievalBenchmark(
-  graph: CortexKnowledgeGraph = CAMBRIDGE_9709_LOG_EXP_GRAPH,
+  graph: CortexKnowledgeGraph = {
+    graphId: "cambridge-cortex-retrieval-benchmark",
+    version: 1,
+    nodes: [...CAMBRIDGE_9709_LOG_EXP_GRAPH.nodes, ...CAMBRIDGE_COMP_FOUNDATIONS_GRAPH.nodes],
+    edges: [...CAMBRIDGE_9709_LOG_EXP_GRAPH.edges, ...CAMBRIDGE_COMP_FOUNDATIONS_GRAPH.edges],
+  },
 ): CortexRetrievalBenchmarkScore[] {
   const scores: CortexRetrievalBenchmarkScore[] = [];
   const methods = [
