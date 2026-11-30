@@ -70,6 +70,31 @@ describe("markWithCuratedRubric", () => {
     expect(markWithCuratedRubric("potential difference", rubric, 4).valid).toBe(false);
   });
 
+  it("marks numeric answers only when value, unit and significant figures match", () => {
+    const numericRubric: CuratedOfflineRubric = {
+      ...rubric,
+      criteria: [{
+        id: "speed",
+        description: "Calculates speed with the correct unit and precision",
+        marks: 3,
+        acceptedAnswers: [],
+        check: {
+          kind: "numeric",
+          acceptedValues: [12.5],
+          tolerance: 0.05,
+          acceptedUnits: ["m/s"],
+          requireUnit: true,
+          significantFigures: 3,
+        },
+      }],
+    };
+    expect(markWithCuratedRubric("12.5 m/s", numericRubric, 3).score).toBe(3);
+    expect(markWithCuratedRubric("12.5", numericRubric, 3).score).toBe(0);
+    expect(markWithCuratedRubric("12.5 km/h", numericRubric, 3).score).toBe(0);
+    expect(markWithCuratedRubric("12.50 m/s", numericRubric, 3).score).toBe(0);
+    expect(markWithCuratedRubric("13.0 m/s", numericRubric, 3).score).toBe(0);
+  });
+
   it("fails closed on malformed persisted rubric data", () => {
     const malformed = { ...rubric, criteria: [null] } as unknown as CuratedOfflineRubric;
     const result = markWithCuratedRubric("potential difference", malformed, 3);
