@@ -800,4 +800,32 @@ export const mathsGenerators: QuestionGenerator[] = [
     },
   },
 
+
+  {
+    id: "maths.differential-equation-power",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "Differential equations",
+    keywords: ["differential equations", "integration", "initial condition", "pure 3"],
+    build(rng) {
+      const power = rng.int(1, 4);
+      const integratedCoefficient = rng.int(1, 5);
+      const coefficient = integratedCoefficient * (power + 1);
+      const constant = rng.int(-8, 8);
+      const x = rng.int(1, 4);
+      const exact = integratedCoefficient * x ** (power + 1) + constant;
+      return {
+        question: `A function satisfies \\(\\frac{dy}{dx} = ${coefficient}x^${power}\\) and \\(y=${constant}\\) when \\(x=0\\). Find y when \\(x=${x}\\).`,
+        numeric: exactInteger(exact),
+        working: [
+          `Integrate: \\(y = \\int ${coefficient}x^${power} dx = ${integratedCoefficient}x^${power + 1} + C\\).`,
+          `Use \\(y=${constant}\\) at \\(x=0\\), so \\(C=${constant}\\).`,
+          `At \\(x=${x}\\): \\(y=${integratedCoefficient}(${x})^${power + 1}+${constant}=${exact}\\).`,
+        ],
+        marks: 4,
+        params: { power, integratedCoefficient, coefficient, constant, x, exact },
+      };
+    },
+  },
+
 ];

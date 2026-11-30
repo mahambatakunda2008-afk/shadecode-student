@@ -20,6 +20,12 @@ const n = (value: number | string) => Number(value);
 const factorial = (value: number): number => (value <= 1 ? 1 : value * factorial(value - 1));
 
 const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
+
+  "maths.differential-equation-power": (p) => [
+    [n(p.integratedCoefficient)*n(p.x)**n(p.power)+n(p.constant), "did-not-increase-power", "Increase the power by one when integrating xⁿ, then divide the coefficient by n + 1."],
+    [n(p.integratedCoefficient)*n(p.x)**(n(p.power)+1), "forgot-integration-constant", "Use the given initial condition to determine the integration constant C before substituting x."],
+    [n(p.coefficient)*n(p.x)**n(p.power)+n(p.constant), "differentiated-instead-of-integrated", "You need to integrate dy/dx to obtain y. Apply the power rule for integration."],
+  ],
   "maths.complex-division-real-part": (p) => [
     [(n(p.a)*n(p.c)-n(p.b)*n(p.d))/n(p.denominator), "used-wrong-conjugate-sign", "When multiplying by the conjugate, the real numerator is ac + bd. Check the sign created by i² = −1."],
     [n(p.numeratorReal), "forgot-to-divide-by-modulus-squared", "After multiplying by the conjugate, divide the real numerator by c² + d²."],

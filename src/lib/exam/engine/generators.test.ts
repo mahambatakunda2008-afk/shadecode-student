@@ -205,6 +205,14 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(denominator).toBeGreaterThan(0);
     expect(denominator).toBe(n(p.denominator));
   },
+
+  "maths.differential-equation-power": (p, exact) => {
+    const power=n(p.power), coefficient=n(p.coefficient), constant=n(p.constant), x=n(p.x);
+    const integratedCoefficient=n(p.integratedCoefficient);
+    near(coefficient/(power+1), integratedCoefficient);
+    near(integratedCoefficient*x**(power+1)+constant, exact);
+    expect(exact).toBe(n(p.exact));
+  },
   "maths.discrete-frequency-mean": (p, exact) => {
       const values = String(p.values).split(",").map(Number);
       const frequencies = String(p.frequencies).split(",").map(Number);
@@ -878,6 +886,11 @@ describe("Cambridge AS Mathematics Pure 1 practice coverage", () => {
     const complex = matchGenerators("Mathematics", "Complex numbers").map((item) => item.id);
     expect(complex).toContain("maths.complex-multiplication-real-part");
     expect(complex).toContain("maths.complex-division-real-part");
+  });
+
+  it("matches differential equations through the A-Level topic", () => {
+    const items=matchGenerators("Mathematics", "Differential equations").map(item=>item.id);
+    expect(items).toContain("maths.differential-equation-power");
   });
 
   it("matches circular measure by learner-facing topic", () => {
