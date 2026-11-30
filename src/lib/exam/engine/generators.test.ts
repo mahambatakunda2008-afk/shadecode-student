@@ -1470,7 +1470,8 @@ describe("Cambridge networking practice coverage", () => {
   it("matches network arithmetic through networking syllabus topics", () => {
     const networks = matchGenerators("Computer Science", "Networks and communication").map((item) => item.id);
     expect(networks).toContain("cs.ipv4-subnet-usable-hosts");
-    expect(networks).toContain("cs.network-transmission-time");\n    const dataRepresentation = matchGenerators("Computer Science", "Data representation").map((item) => item.id);\n    expect(dataRepresentation).toContain("cs.parity-bit-calculation");
+    expect(networks).toContain("cs.network-transmission-time");
+    const dataRepresentation = matchGenerators("Computer Science", "Data representation").map((item) => item.id);\n    expect(dataRepresentation).toContain("cs.parity-bit-calculation");
   });
 
   it("builds reproducible network practice without an AI provider", () => {
