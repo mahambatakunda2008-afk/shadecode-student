@@ -367,6 +367,21 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(local + n(p.offset)).toBe(exact);
     expect(exact).toBe(n(p.result));
   },
+  "cs.local-global-variable-trace": (p, exact) => {
+    const local = n(p.argument) * 2 + n(p.increment);
+    expect(local).toBe(n(p.localResult));
+    expect(local + n(p.globalStart)).toBe(exact);
+    expect(exact).toBe(n(p.result));
+  },
+  "cs.array-parameter-subroutine": (p, exact) => {
+    const values = String(p.values).split(",").map(Number);
+    const first = values[n(p.firstIndex) - 1];
+    const second = values[n(p.secondIndex) - 1];
+    expect(first).toBe(n(p.first));
+    expect(second).toBe(n(p.second));
+    expect(first * 2 + second).toBe(exact);
+    expect(exact).toBe(n(p.result));
+  },
   "cs.array-element-update": (p, exact) => {
     expect(exact).toBe(n(p.first) + n(p.second));
     expect(exact).toBe(n(p.result));
@@ -714,6 +729,8 @@ describe("Computer Science syllabus practice coverage", () => {
     expect(pseudocode).toContain("cs.pseudocode-loop-accumulator");
     expect(pseudocode).toContain("cs.pseudocode-nested-loops");
     expect(pseudocode).toContain("cs.procedure-parameter-return");
+    expect(pseudocode).toContain("cs.local-global-variable-trace");
+    expect(pseudocode).toContain("cs.array-parameter-subroutine");
     const arrays = matchGenerators("Computer Science", "Arrays and data structures").map((item) => item.id);
     expect(arrays).toContain("cs.array-element-update");
     expect(arrays).toContain("cs.array-traversal-accumulator");

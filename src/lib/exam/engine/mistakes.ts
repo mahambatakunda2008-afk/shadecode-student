@@ -235,6 +235,14 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.local), "ignored-return-offset", "The function returns LocalValue plus the offset. Include the final addition."],
     [n(p.input) + n(p.offset), "ignored-multiplication", "The argument is multiplied inside the function before the offset is added."],
   ],
+  "cs.local-global-variable-trace": (p) => [
+    [n(p.localResult), "assumed-local-overwrites-global", "The procedure's local Total is separate from the global Total. After the procedure ends, the global value is unchanged."],
+    [n(p.globalStart) * 2 + n(p.increment), "used-global-inside-procedure", "The declared local Total shadows the global variable inside the procedure. Calculate using the local scope."],
+  ],
+  "cs.array-parameter-subroutine": (p) => [
+    [n(p.first) + n(p.second), "forgot-first-value-doubling", "The function doubles Data[FirstIndex] before adding Data[SecondIndex]."],
+    [n(p.first) * 2 + n(p.first), "reused-first-index", "Use the second index supplied to the function for the final array lookup."],
+  ],
   "cs.array-element-update": (p) => [
     [n(p.third), "kept-old-element", "The assignment changes Values[3]. Do not report the value that was there before the statement."],
     [n(p.first), "used-first-element-only", "Evaluate the complete expression on the right-hand side of the assignment."],

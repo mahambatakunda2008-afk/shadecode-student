@@ -210,6 +210,56 @@ export const computingGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "cs.local-global-variable-trace",
+    subject: "Computer Science",
+    topic: "Algorithms and pseudocode",
+    keywords: ["local variable", "global variable", "scope", "procedure", "function", "pseudocode", "trace"],
+    build(rng) {
+      const globalStart = rng.int(8, 20);
+      const argument = rng.int(3, 9);
+      const increment = rng.int(2, 6);
+      const localResult = argument * 2 + increment;
+      const result = globalStart + localResult;
+      return {
+        question: `A program uses a global variable and a local variable:\nGLOBAL Total ← ${globalStart}\n\nPROCEDURE Update(Value)\n    DECLARE Total : INTEGER\n    Total ← Value * 2 + ${increment}\n    OUTPUT Total\nENDPROCEDURE\n\nCALL Update(${argument})\nOUTPUT Total\n\nWhat two values are output, in order?`,
+        numeric: exactInteger(result),
+        working: [
+          `Inside Update, the local Total is calculated as ${argument} × 2 + ${increment} = ${localResult}.`,
+          "The local Total exists only inside the procedure and does not overwrite the global Total.",
+          `The procedure outputs ${localResult}; after it finishes, the global Total is still ${globalStart}.`,
+          `The final output is ${globalStart}. The sum of the two displayed values is ${localResult} + ${globalStart} = ${result}.`,
+        ],
+        marks: 4,
+        params: { globalStart, argument, increment, localResult, result },
+      };
+    },
+  },
+  {
+    id: "cs.array-parameter-subroutine",
+    subject: "Computer Science",
+    topic: "Arrays and data structures",
+    keywords: ["array", "parameter", "function", "procedure", "subroutine", "pseudocode", "index"],
+    build(rng) {
+      const values = [rng.int(2, 9), rng.int(3, 10), rng.int(4, 11), rng.int(5, 12)];
+      const firstIndex = rng.int(1, 2);
+      const secondIndex = rng.int(3, 4);
+      const first = values[firstIndex - 1];
+      const second = values[secondIndex - 1];
+      const result = first * 2 + second;
+      return {
+        question: `An array Data is passed as a parameter to this function:\nFUNCTION Calculate(Data : ARRAY[1:4] OF INTEGER, FirstIndex : INTEGER, SecondIndex : INTEGER) RETURNS INTEGER\n    RETURN Data[FirstIndex] * 2 + Data[SecondIndex]\nENDFUNCTION\n\nData contains [${values.join(", ")}]. The program calls Calculate(Data, ${firstIndex}, ${secondIndex}).\n\nState the value returned.`,
+        numeric: exactInteger(result),
+        working: [
+          `FirstIndex = ${firstIndex}, so Data[FirstIndex] = ${first}.`,
+          `SecondIndex = ${secondIndex}, so Data[SecondIndex] = ${second}.`,
+          `The function returns ${first} × 2 + ${second} = ${result}.`,
+        ],
+        marks: 3,
+        params: { values: values.join(","), firstIndex, secondIndex, first, second, result },
+      };
+    },
+  },
+  {
     id: "cs.array-element-update",
     subject: "Computer Science",
     topic: "Arrays and data structures",
