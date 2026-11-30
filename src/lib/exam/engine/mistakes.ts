@@ -658,6 +658,10 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
   ],
 
 
+  "cs.parity-bit-calculation": (p) => [
+    [1-n(p.parityBit), "wrong-parity-bit", "Check the parity target. Even parity requires an even number of 1-bits, while odd parity requires an odd number."],
+    [n(p.ones)%2, "counted-data-parity-only", "The parity bit is added to the original data. Count the existing 1-bits and choose the bit that makes the total parity correct."],
+  ],
   "cs.network-transmission-time": (p) => [
     [n(p.sizeMB)/n(p.rateMbps), "forgot-bits-to-bytes-conversion", "Convert megabytes to megabits first. Each MB contains 8 Mbit under the stated decimal convention."],
     [n(p.sizeMB)*8*n(p.rateMbps), "multiplied-instead-of-divided", "Transmission time is data divided by data rate, not multiplied by it."],

@@ -1208,6 +1208,13 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
   },
 
 
+  "cs.parity-bit-calculation": (p,e) => {
+    const bits=String(p.bits), ones=[...bits].filter(bit=>bit==="1").length, parity=String(p.parity);
+    expect(ones).toBe(n(p.ones));
+    expect(parity==="even" ? (ones+n(p.parityBit))%2===0 : (ones+n(p.parityBit))%2===1).toBe(true);
+    expect(e).toBe(n(p.parityBit));
+    expect(e).toBe(parity==="even" ? ones%2 : (ones+1)%2);
+  },
   "cs.network-transmission-time": (p,e) => {
     const sizeMB=n(p.sizeMB), rate=n(p.rateMbps);
     const independent=sizeMB*8/rate;
@@ -1463,7 +1470,7 @@ describe("Cambridge networking practice coverage", () => {
   it("matches network arithmetic through networking syllabus topics", () => {
     const networks = matchGenerators("Computer Science", "Networks and communication").map((item) => item.id);
     expect(networks).toContain("cs.ipv4-subnet-usable-hosts");
-    expect(networks).toContain("cs.network-transmission-time");
+    expect(networks).toContain("cs.network-transmission-time");\n    const dataRepresentation = matchGenerators("Computer Science", "Data representation").map((item) => item.id);\n    expect(dataRepresentation).toContain("cs.parity-bit-calculation");
   });
 
   it("builds reproducible network practice without an AI provider", () => {

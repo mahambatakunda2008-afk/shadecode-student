@@ -966,4 +966,23 @@ export const computingGenerators: QuestionGenerator[] = [
     },
   },
 
-];
+  {
+    id: "cs.parity-bit-calculation",
+    subject: "Computer Science",
+    topic: "Data representation",
+    keywords: ["parity", "parity bit", "data transmission", "error detection", "binary", "data representation"],
+    level: "alevel",
+    build(rng) {
+      const bits = Array.from({ length: rng.int(6, 10) }, () => String(rng.int(0, 1))).join("");
+      const ones = [...bits].filter((bit) => bit === "1").length;
+      const parity = rng.pick(["even", "odd"] as const);
+      const parityBit = parity === "even" ? ones % 2 : (ones + 1) % 2;
+      return {
+        question: `A data packet contains the bit sequence ${bits}. An ${parity}-parity system is used. Calculate the parity bit that must be added so that the complete sequence has the required parity.`,
+        numeric: exactInteger(parityBit),
+        working: [`The data contains ${ones} one-bits.`, parity === "even" ? "Even parity requires an even total number of 1-bits." : "Odd parity requires an odd total number of 1-bits.", `Therefore, the parity bit is ${parityBit}.`],
+        marks: 2,
+        params: { bits, ones, parity, parityBit },
+      };
+    },
+  },
