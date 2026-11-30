@@ -64,7 +64,8 @@ export function markExamOffline(questions: MarkableQuestion[], answers: ExamAnsw
       const selectedLabel = answer.trim().match(/^(?:option\s*)?([A-D])(?:[).:\s-]|$)/i)?.[1]?.toUpperCase();
       const selectedMatches = options.map((option, index) => normalize(option) === normalize(answer) ? index : -1).filter(index => index >= 0);
       const selectedIndex = selectedLabel ? selectedLabel.charCodeAt(0) - 65 : selectedMatches.length === 1 ? selectedMatches[0] : -1;
-      const keyIsValid = options.length >= 2 && new Set(options.map(normalize)).size === options.length && Number.isInteger(answerIndex) && answerIndex >= 0 && answerIndex < options.length;
+      const normalizedOptions = options.map(normalize);
+      const keyIsValid = options.length >= 2 && normalizedOptions.every(Boolean) && new Set(normalizedOptions).size === options.length && Number.isInteger(answerIndex) && answerIndex >= 0 && answerIndex < options.length;
       if (keyIsValid) {
         const correct = selectedIndex === answerIndex;
         const score = correct ? maxScoreForQuestion : 0;
