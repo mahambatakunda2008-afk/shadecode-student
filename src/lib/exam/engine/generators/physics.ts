@@ -704,6 +704,30 @@ export const physicsGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "physics.specific-heat-capacity-energy",
+    subject: "Physics",
+    level: "alevel",
+    topic: "Temperature",
+    keywords: ["specific heat capacity", "thermal energy", "temperature change", "heating", "energy supplied"],
+    build(rng) {
+      const mass = rng.int(2, 5);
+      const specificHeatCapacity = rng.pick([400, 800, 1000] as const);
+      const temperatureChange = rng.int(1, 4) * 5;
+      const energy = mass * specificHeatCapacity * temperatureChange;
+      return {
+        question: "A " + mass + " kg metal block has a specific heat capacity of " + specificHeatCapacity + " J kg⁻¹ K⁻¹. Calculate the thermal energy required to raise its temperature by " + temperatureChange + " °C.",
+        numeric: exactInteger(energy),
+        working: [
+          "Use E = mcΔT.",
+          "m = " + mass + " kg, c = " + specificHeatCapacity + " J kg⁻¹ K⁻¹ and ΔT = " + temperatureChange + " K.",
+          "E = " + mass + " × " + specificHeatCapacity + " × " + temperatureChange + " = " + energy + " J.",
+        ],
+        marks: 2,
+        params: { mass, specificHeatCapacity, temperatureChange, energy },
+      };
+    },
+  },
+  {
     id: "physics.moment-of-force",
     subject: "Physics",
     topic: "Moments",
