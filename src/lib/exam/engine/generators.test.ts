@@ -232,6 +232,15 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
 
 
 
+
+  "maths.normal-below-threshold": (p, exact) => {
+    const mean=n(p.mean), standardDeviation=n(p.standardDeviation), threshold=n(p.threshold), z=n(p.z);
+    near((threshold-mean)/standardDeviation,z);
+    const table: Record<number,number> = {0.5:0.6915,1:0.8413,1.5:0.9332,2:0.9772};
+    expect(table[z]).toBe(exact);
+    expect(exact).toBe(n(p.probability));
+    expect(threshold).toBeGreaterThan(mean);
+  },
   "maths.binomial-variance": (p, exact) => {
     const trials=n(p.trials), probability=n(p.probability);
     near(exact,trials*probability*(1-probability));

@@ -34,6 +34,11 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
 
 
 
+  "maths.normal-below-threshold": (p) => [
+    [1-n(p.probability), "used-upper-tail", "The table value selected is the area to the left of z. You have taken the complementary upper-tail area."],
+    [n(p.z), "reported-standard-score", "The z-score is an intermediate value, not the probability. Read the cumulative probability from the standard normal table."],
+    [0.5, "assumed-symmetry-at-mean", "The threshold is above the mean, so the cumulative probability must be greater than 0.5."],
+  ],
   "maths.binomial-variance": (p) => [
     [n(p.trials)*n(p.probability), "used-binomial-mean", "That is the mean np. For the variance, multiply by the probability of failure (1 − p) as well."],
     [n(p.trials)*n(p.probability)**2*(1-n(p.probability)), "squared-success-probability", "The binomial variance is np(1 − p), not np²(1 − p)."],

@@ -1241,4 +1241,36 @@ export const mathsGenerators: QuestionGenerator[] = [
     },
   },
 
+
+  {
+    id: "maths.normal-below-threshold",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "The normal distribution",
+    keywords: ["normal distribution", "standardisation", "normal tables", "probability", "statistics 1"],
+    build(rng) {
+      const mean = rng.int(40, 80);
+      const standardDeviation = rng.int(3, 8);
+      const options = [
+        { z: 0.5, probability: 0.6915 },
+        { z: 1, probability: 0.8413 },
+        { z: 1.5, probability: 0.9332 },
+        { z: 2, probability: 0.9772 },
+      ];
+      const selected = options[rng.int(0, options.length - 1)];
+      const threshold = mean + selected.z * standardDeviation;
+      return {
+        question: `A random variable \\(X\\) is normally distributed with mean \\(\\mu=${mean}\\) and standard deviation \\(\\sigma=${standardDeviation}\\). Using the standard normal tables, find \\(P(X<${threshold})\\). Give your answer to 4 decimal places.`,
+        numeric: { exact: selected.probability, tolerance: 0.00005 },
+        working: [
+          `Standardise the value: \\(z=\\frac{${threshold}-${mean}}{${standardDeviation}}=${selected.z}\\).`,
+          `The standard normal table gives \\(P(Z<${selected.z})=${selected.probability}\\).`,
+          `Therefore \\(P(X<${threshold})=${selected.probability}\\).`,
+        ],
+        marks: 3,
+        params: { mean, standardDeviation, threshold, z: selected.z, probability: selected.probability },
+      };
+    },
+  },
+
 ];
