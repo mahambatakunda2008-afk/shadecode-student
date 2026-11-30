@@ -658,6 +658,26 @@ export const physicsGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "physics.centripetal-force",
+    subject: "Physics",
+    level: "alevel",
+    topic: "Circular motion",
+    keywords: ["circular motion", "centripetal", "centripetal force", "mass", "speed", "radius", "acceleration"],
+    build(rng) {
+      const mass = rng.int(1, 5);
+      const speed = rng.int(2, 8) * 2;
+      const radius = 2 ** rng.int(0, 2);
+      const force = mass * speed * speed / radius;
+      return {
+        question: "A vehicle of mass " + mass + " kg travels at a constant speed of " + speed + " m s⁻¹ around a circular path of radius " + radius + " m. Calculate the resultant centripetal force in newtons.",
+        numeric: exactInteger(force),
+        working: ["For circular motion, F = mv² ÷ r.", "F = " + mass + " × " + speed + "² ÷ " + radius + ".", "F = " + mass + " × " + (speed * speed) + " ÷ " + radius + " = " + force + " N."],
+        marks: 2,
+        params: { mass, speed, radius, force },
+      };
+    },
+  },
+  {
     id: "physics.moment-of-force",
     subject: "Physics",
     topic: "Moments",

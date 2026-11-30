@@ -142,6 +142,10 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [-n(p.m), "sign-slip", "Check the signs when you subtract the coordinates."],
   ],
 
+  "physics.centripetal-force": (p) => [
+    [n(p.mass) * n(p.speed) / n(p.radius), "forgot-square-on-speed", "The centripetal force equation contains speed squared: F = mv²/r."],
+    [n(p.mass) * n(p.speed) ** 2 * n(p.radius), "multiplied-by-radius", "Radius is in the denominator: F = mv²/r."],
+  ],
   "physics.moment-of-force": (p) => [
     [n(p.force), "ignored-perpendicular-distance", "Moment depends on both force and perpendicular distance from the pivot. Use M = Fd."],
     [n(p.force) * n(p.distanceCm), "forgot-centimetre-conversion", "Convert the distance from centimetres to metres before calculating the moment in N m."],
