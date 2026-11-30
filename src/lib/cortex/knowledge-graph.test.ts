@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { retrieveCortexKnowledge, type CortexKnowledgeGraph } from "./knowledge-graph";
+import { CAMBRIDGE_9709_LOG_EXP_GRAPH } from "./cambridge-9709-log-exp-graph";
+import { runCortexRetrievalBenchmark, summarizeCortexRetrievalBenchmark } from "./knowledge-graph.benchmark";
 
 const graph: CortexKnowledgeGraph = {
   graphId: "math-foundations-demo",
@@ -66,4 +68,32 @@ describe("Cortex knowledge graph", () => {
     expect(result.excludedSeedIds).toEqual(["not-in-graph"]);
     expect(result.nodes).toEqual([]);
   });
+
+  it("navigates hierarchy from a parent to its part-of child without reversing edge meaning", () => {
+    const result = retrieveCortexKnowledge(CAMBRIDGE_9709_LOG_EXP_GRAPH, {
+      seedConceptIds: ["cambridge.9709.2026-2027.logarithms"],
+      intent: "hierarchy",
+    });
+    expect(result.nodes.map(node => node.conceptId)).toContain("cambridge.9709.2026-2027.log-laws");
+    expect(result.edges).toContainEqual(expect.objectContaining({
+      edgeId: "9709-log-laws-part-of-logarithms",
+      fromConceptId: "cambridge.9709.2026-2027.log-laws",
+      toConceptId: "cambridge.9709.2026-2027.logarithms",
+    }));
+  });
+
+  it("runs a labelled retrieval benchmark with bounded metrics", () => {
+    const scores = runCortexRetrievalBenchmark();
+    expect(scores).toHaveLength(8);
+    for (const score of scores) {
+      expect(score.precision).toBeGreaterThanOrEqual(0);
+      expect(score.precision).toBeLessThanOrEqual(1);
+      expect(score.recall).toBeGreaterThanOrEqual(0);
+      expect(score.recall).toBeLessThanOrEqual(1);
+      expect(score.f1).toBeGreaterThanOrEqual(0);
+      expect(score.f1).toBeLessThanOrEqual(1);
+    }
+    expect(summarizeCortexRetrievalBenchmark(scores)).toHaveLength(4);
+  });
+
 });
