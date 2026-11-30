@@ -41,7 +41,7 @@ function significantFigureCount(token: string): number {
 }
 
 function matchesNumericCheck(answer: string, check: CuratedNumericAnswerCheck): boolean {
-  const match = answer.trim().match(/([-+]?(?:\d+(?:\\.\d*)?|\\.\d+)(?:e[-+]?\d+)?)/i);
+  const match = answer.trim().match(/([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?)/i);
   if (!match) return false;
   const value = Number(match[1]);
   if (!Number.isFinite(value) || !check.acceptedValues.some(target => Math.abs(value - target) <= check.tolerance)) return false;
