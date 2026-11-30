@@ -179,6 +179,9 @@ export function validateCuratedMarkingRubric(
     if (sourcePosition === undefined || sourcePosition >= index) {
       reasons.push("Follow-through must reference an earlier criterion in the same question.");
     }
+    if (!["add", "subtract", "multiply", "divide", "operand_divided_by_carried", "carried_divided_by_operand"].includes(rule.operation)) {
+      reasons.push("Follow-through operation is unsupported.");
+    }
     if (!Number.isFinite(rule.operand)) reasons.push("Follow-through operands must be finite numbers.");
   });
   const sum = rubric.criteria.reduce((total, item) => total + item.marks, 0);
