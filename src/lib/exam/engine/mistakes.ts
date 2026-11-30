@@ -150,9 +150,9 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.u1), "ignored-masses", "Use conservation of momentum: m₁u₁ = (m₁ + m₂)v."],
     [(n(p.m1) * n(p.u1)) / n(p.m2), "used-one-mass", "After they stick together both masses move: divide by m₁ + m₂."],
   ],
-  "physics.momentum-opposite-directions": (p, exact) => [
+  "physics.momentum-opposite-directions": (p) => [
     [(n(p.m1) * n(p.u1) + n(p.m2) * n(p.u2)) / (n(p.m1) + n(p.m2)), "treated-directions-as-same", "Opposite directions have opposite signs. Choose a positive direction before adding momentum."],
-    [Math.abs(exact), "reported-speed-only", "Velocity includes direction. Keep the sign to show whether the combined trolley moves left or right."],
+    [(n(p.m1) * n(p.u1)) / (n(p.m1) + n(p.m2)), "ignored-second-trolley", "Include the momentum of both trolleys, using a negative sign for the trolley moving left."],
   ],
   "physics.parallel-resistors": (p) => [
     [n(p.r1) + n(p.r2), "added-as-series", "That is the series total. For parallel, add the reciprocals."],
@@ -280,6 +280,10 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
   "physics.work-done": (p) => [
     [n(p.force) + n(p.distance), "added-force-and-distance", "Work done is force multiplied by displacement in the force direction, not their sum."],
     [n(p.force) / n(p.distance), "divided-by-displacement", "Use W = F × s for a constant force parallel to the displacement."],
+  ],
+  "physics.impulse-change-in-momentum": (p) => [
+    [n(p.mass) * Math.abs(n(p.finalSpeed) - n(p.initialSpeed)), "subtracted-rebound-speeds", "The ball reverses direction. Use signed velocities: Δp = m(−v − u), so the magnitudes add."],
+    [n(p.mass) * (n(p.initialSpeed) + n(p.finalSpeed)) + n(p.mass), "added-mass-to-impulse", "Impulse is change in momentum, mass multiplied by the change in velocity. Do not add the mass."],
   ],
   "physics.impulse-from-force-time": (p) => [
     [n(p.force) / n(p.time), "divided-force-by-time", "Impulse is force multiplied by the time interval, not force divided by time."],

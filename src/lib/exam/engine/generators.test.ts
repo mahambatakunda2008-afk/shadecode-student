@@ -139,6 +139,15 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(exact).toBe(n(p.springConstant));
     near(force / extension, exact);
   },
+  "physics.impulse-change-in-momentum": (p, exact) => {
+    const mass = n(p.mass), initial = n(p.initialSpeed), final = n(p.finalSpeed);
+    expect(mass).toBeGreaterThan(0);
+    expect(initial).toBeGreaterThan(0);
+    expect(final).toBeGreaterThan(0);
+    // Rebound reverses velocity, so Δp = m(−v − u); impulse magnitude is m(u + v).
+    expect(exact).toBe(mass * (initial + final));
+    expect(Math.abs(mass * (-final - initial))).toBe(exact);
+  },
   "physics.impulse-from-force-time": (p, exact) => {
     expect(n(p.force)).toBeGreaterThan(0);
     expect(n(p.time)).toBeGreaterThan(0);
@@ -617,6 +626,7 @@ describe("Cambridge AS Physics practice coverage", () => {
     expect(momentum).toContain("physics.momentum-collision");
     expect(momentum).toContain("physics.momentum-opposite-directions");
     expect(momentum).toContain("physics.impulse-from-force-time");
+    expect(momentum).toContain("physics.impulse-change-in-momentum");
   });
 
   it("matches work and energy questions through the learner-facing topic", () => {

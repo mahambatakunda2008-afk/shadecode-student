@@ -516,6 +516,30 @@ export const physicsGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "physics.impulse-change-in-momentum",
+    subject: "Physics",
+    topic: "Momentum",
+    keywords: ["impulse", "momentum", "change in momentum", "rebound", "collision", "velocity"],
+    build(rng) {
+      const mass = rng.int(1, 8);
+      const initialSpeed = rng.int(2, 15);
+      const finalSpeed = rng.int(2, 15);
+      const exact = mass * (initialSpeed + finalSpeed);
+      const { rounded, numeric } = sf3(exact, "N s");
+      return {
+        question: `A ball of mass ${mass} kg moves to the right at ${initialSpeed} m s⁻¹. It rebounds to the left at ${finalSpeed} m s⁻¹. Calculate the magnitude of the impulse on the ball (N s).`,
+        numeric,
+        working: [
+          "Take right as positive. The initial velocity is +u and the final velocity is −v.",
+          `Change in momentum = m(v − u) = ${mass} × (−${finalSpeed} − ${initialSpeed}) = −${rounded} kg m s⁻¹.`,
+          `Impulse magnitude = magnitude of change in momentum = ${rounded} N s.`,
+        ],
+        marks: 3,
+        params: { mass, initialSpeed, finalSpeed },
+      };
+    },
+  },
+  {
     id: "physics.hookes-law-spring-constant",
     subject: "Physics",
     topic: "Deformation of solids",
