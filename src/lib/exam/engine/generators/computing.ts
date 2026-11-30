@@ -509,8 +509,8 @@ export const computingGenerators: QuestionGenerator[] = [
       ];
       for (const [index, op] of operations.entries()) {
         if (op.type === "ENQUEUE") {
-          buffer[tail] = op.value;
-          trace.push(`ENQUEUE ${op.value} at index ${tail}`);
+          buffer[tail] = op.value!;
+          trace.push(`ENQUEUE ${op.value!} at index ${tail}`);
           tail = (tail + 1) % capacity; count++;
         } else {
           const removed = buffer[head]; buffer[head] = "";
