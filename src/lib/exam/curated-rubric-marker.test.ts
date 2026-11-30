@@ -117,6 +117,9 @@ describe("markWithCuratedRubric", () => {
     const result = markWithCuratedRubric("Distance divided by time gives 12.5 m/s", independentChecks, 3);
     expect(result.score).toBe(3);
     expect(result.awardedCriteria).toEqual(["method", "unit", "precision"]);
+    const wrongValueRightUnit = markWithCuratedRubric("Distance divided by time gives 13.5 m/s", independentChecks, 3);
+    expect(wrongValueRightUnit.awardedCriteria).toEqual(["method", "unit"]);
+    expect(wrongValueRightUnit.score).toBe(2);
   });
 
   it("awards follow-through marks for correct work using an earlier carried value", () => {
