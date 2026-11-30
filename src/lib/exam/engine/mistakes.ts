@@ -57,7 +57,7 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
   ],
   "maths.continuous-pdf-linear-probability": (p) => [
     [n(p.upper)-n(p.lower), "used-width-only", "Probability is the area under the density curve, not simply the interval width. Integrate f(x) over the interval."],
-    [n(p.upper*n(p.upper)-p.lower*n(p.lower)), "forgot-half-factor", "Integrating x/2 gives x²/4. Keep the factor of one half when finding the area."],
+    [n(p.upper)*n(p.upper)-n(p.lower)*n(p.lower), "forgot-half-factor", "Integrating x/2 gives x²/4. Keep the factor of one half when finding the area."],
     [1, "assumed-total-probability", "The total area under the density is 1, but the question asks for the area over only the specified interval."],
   ],
   "maths.continuous-pdf-mean": (p) => [
