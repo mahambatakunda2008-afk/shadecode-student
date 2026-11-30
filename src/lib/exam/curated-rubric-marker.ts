@@ -72,6 +72,16 @@ function matchesNumericCheck(
   carriedValues: Map<string, number>,
 ): boolean {
   if (value === null || !token) return false;
+  const assessment = check.assessment ?? "value";
+  const tokenIndex = answer.indexOf(token);
+  const unit = answer.slice(tokenIndex + token.length).split(/[;,\n]/, 1)[0].trim();
+  const acceptedUnits = (check.acceptedUnits ?? []).map(normalizeUnit);
+  if (assessment === "unit") {
+    return Boolean(unit) && acceptedUnits.includes(normalizeUnit(unit));
+  }
+  if (assessment === "significant_figures") {
+    return check.significantFigures !== undefined && significantFigureCount(token) === check.significantFigures;
+  }
   const expectedValues = check.followThrough
     ? (() => {
         const carried = carriedValues.get(check.followThrough!.fromCriterionId);
@@ -81,9 +91,6 @@ function matchesNumericCheck(
       })()
     : (check.acceptedValues ?? []);
   if (!expectedValues.some(target => Math.abs(value - target) <= check.tolerance)) return false;
-  const tokenIndex = answer.indexOf(token);
-  const unit = answer.slice(tokenIndex + token.length).split(/[;,\n]/, 1)[0].trim();
-  const acceptedUnits = (check.acceptedUnits ?? []).map(normalizeUnit);
   if (check.requireUnit && !unit) return false;
   if (acceptedUnits.length && !acceptedUnits.includes(normalizeUnit(unit))) return false;
   if (check.significantFigures !== undefined && significantFigureCount(token) !== check.significantFigures) return false;
@@ -178,10 +185,12 @@ export function markWithCuratedRubric(
     let numericMatch = false;
     if (criterion.check?.kind === "numeric") {
       const valueIndex = criterion.check.valueIndex ?? numericCriterionIndex;
-      numericCriterionIndex += 1;
+      if ((criterion.check.assessment ?? "value") === "value") numericCriterionIndex += 1;
       const token = numericTokens[valueIndex];
       const numericValue = extractNumericValue(answer, valueIndex);
-      if (numericValue !== null) carriedValues.set(criterion.id, numericValue);
+      if ((criterion.check.assessment ?? "value") === "value" && numericValue !== null) {
+        carriedValues.set(criterion.id, numericValue);
+      }
       numericMatch = matchesNumericCheck(answer, token, numericValue, criterion.check, carriedValues);
     }
     const phraseMatch = criterion.acceptedAnswers.some((phrase) => containsAcceptedPhrase(normalizedAnswer, phrase));
