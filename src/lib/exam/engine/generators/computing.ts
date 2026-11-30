@@ -392,4 +392,23 @@ export const computingGenerators: QuestionGenerator[] = [
     },
   },
 
+  {
+    id: "cs.array-traversal-accumulator",
+    subject: "Computer Science",
+    topic: "Arrays and data structures",
+    keywords: ["array", "traversal", "loop", "trace", "accumulator", "total", "iteration", "pseudocode"],
+    build(rng) {
+      const values = Array.from({ length: 6 }, () => rng.int(1, 12));
+      const total = values.reduce((sum, value) => sum + value, 0);
+      const trace = values.map((value, index) => `Iteration ${index + 1}: Total ← ${index === 0 ? 0 : values.slice(0, index).reduce((s, v) => s + v, 0)} + ${value} = ${values.slice(0, index + 1).reduce((s, v) => s + v, 0)}.`);
+      return {
+        question: `An array Values contains [${values.join(", ")}]. Trace this pseudocode:\\nTotal ← 0\\nFOR Index ← 1 TO 6\\n  Total ← Total + Values[Index]\\nENDFOR\\n\\nState the final value of Total.`,
+        numeric: exactInteger(total),
+        working: [...trace, `Final Total = ${total}.`],
+        marks: 2,
+        params: { values: values.join(","), total, length: values.length },
+      };
+    },
+  },
+
 ];
