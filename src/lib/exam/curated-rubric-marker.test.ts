@@ -63,4 +63,12 @@ describe("markWithCuratedRubric", () => {
   it("rejects a rubric whose mark total does not match the question", () => {
     expect(markWithCuratedRubric("potential difference", rubric, 4).valid).toBe(false);
   });
+
+  it("fails closed on malformed persisted rubric data", () => {
+    const malformed = { ...rubric, criteria: [null] } as unknown as CuratedOfflineRubric;
+    const result = markWithCuratedRubric("potential difference", malformed, 3);
+    expect(result.valid).toBe(false);
+    expect(result.score).toBe(0);
+    expect(result.feedback).toContain("incomplete or malformed");
+  });
 });
