@@ -6,6 +6,8 @@ export type ExamQuestion = {
   type: "multiple_choice" | "short_answer" | "structured" | "essay";
   question: string;
   options?: string[];
+  /** Zero-based answer key for deterministic multiple-choice marking. */
+  correctOptionIndex?: number;
   marks: number;
   topic: string;
   modelAnswer?: string;
