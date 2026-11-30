@@ -398,4 +398,24 @@ export const physicsGenerators: QuestionGenerator[] = [
       };
     },
   },
+  {
+    id: "physics.acceleration-from-velocity-time",
+    subject: "Physics",
+    topic: "Motion",
+    keywords: ["acceleration", "velocity", "speed", "motion", "kinematics", "change", "time"],
+    build(rng) {
+      const initial = rng.int(2, 12);
+      const final = initial + rng.int(2, 15);
+      const time = rng.int(2, 10);
+      const acceleration = (final - initial) / time;
+      return {
+        question: `An object increases its velocity uniformly from ${initial} m s⁻¹ to ${final} m s⁻¹ in ${time} s. Calculate its acceleration in m s⁻².`,
+        numeric: exactInteger(acceleration),
+        working: [`Acceleration = change in velocity ÷ time.`, `a = (${final} − ${initial}) ÷ ${time} = ${acceleration} m s⁻².`],
+        marks: 2,
+        params: { initial, final, time, acceleration },
+      };
+    },
+  },
+
 ];
