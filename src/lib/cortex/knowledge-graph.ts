@@ -166,7 +166,12 @@ export function retrieveCortexKnowledge(
       add(edge.toConceptId, edge, edge.fromConceptId);
     } else {
       add(edge.fromConceptId, edge, edge.toConceptId);
-      if (query.intent === "all") add(edge.toConceptId, edge, edge.fromConceptId);
+      // Hierarchy retrieval is navigable in both directions while preserving
+      // the source edge's semantic direction (child part_of parent, instance
+      // instance_of class). This lets a parent seed retrieve its children.
+      if (query.intent === "all" || (query.intent === "hierarchy" && (edge.relation === "part_of" || edge.relation === "instance_of"))) {
+        add(edge.toConceptId, edge, edge.fromConceptId);
+      }
     }
   }
   for (const list of adjacency.values()) {
