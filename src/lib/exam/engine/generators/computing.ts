@@ -285,6 +285,29 @@ export const computingGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "cs.selection-counter-trace",
+    subject: "Computer Science",
+    topic: "Algorithms and pseudocode",
+    keywords: ["selection", "iteration", "if", "else", "counter", "trace table", "pseudocode", "condition"],
+    build(rng) {
+      const passMark = rng.int(50, 70);
+      const scores = [passMark - 8, passMark + 5, passMark - 3, passMark + 12, passMark + 1];
+      let passed = 0;
+      const trace = scores.map((score, index) => {
+        const qualifies = score >= passMark;
+        if (qualifies) passed++;
+        return "Index " + (index + 1) + ": Score = " + score + "; " + score + " >= " + passMark + " is " + (qualifies ? "TRUE, Passed increases to " + passed : "FALSE, Passed remains " + passed) + ".";
+      });
+      return {
+        question: "A program counts how many students achieve the pass mark.\nPassed ← 0\nPassMark ← " + passMark + "\nScores ← [" + scores.join(", ") + "]\nFOR Index ← 1 TO 5\n    IF Scores[Index] >= PassMark THEN\n        Passed ← Passed + 1\n    ELSE\n        Passed ← Passed\n    ENDIF\nNEXT Index\nOUTPUT Passed\n\nComplete a trace of the IF condition for each array element. State the final value output.",
+        numeric: exactInteger(passed),
+        working: [...trace, "The condition is TRUE for " + passed + " score(s), so the final value of Passed is " + passed + "."],
+        marks: 3,
+        params: { scores: scores.join(","), passMark, passed },
+      };
+    },
+  },
+  {
     id: "cs.while-loop-trace",
     subject: "Computer Science",
     topic: "Algorithms and pseudocode",

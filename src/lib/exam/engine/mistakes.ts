@@ -247,6 +247,10 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.first) + n(p.second), "forgot-first-value-doubling", "The function doubles Data[FirstIndex] before adding Data[SecondIndex]."],
     [n(p.first) * 2 + n(p.first), "reused-first-index", "Use the second index supplied to the function for the final array lookup."],
   ],
+  "cs.selection-counter-trace": (p) => [
+    [5 - n(p.passed), "counted-failed-scores", "Only increase Passed when Score is greater than or equal to PassMark. Scores below the threshold must not be counted."],
+    [n(p.passed) + 1, "counted-boundary-twice", "Each array element is tested exactly once. Do not add an extra count for a score that meets the threshold."],
+  ],
   "cs.while-loop-trace": (p) => [
     [n(p.iterations) - 1, "counted-final-failed-test-as-body", "WHILE checks its condition before entering the body. Count only executions where Value is still below the limit."],
     [n(p.iterations) + 1, "ran-after-condition-false", "Stop as soon as the condition becomes FALSE. The body does not execute again after the limit is reached or passed."],
