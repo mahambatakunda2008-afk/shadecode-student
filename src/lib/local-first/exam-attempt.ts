@@ -5,6 +5,7 @@ export type LocalExamQuestion = {
   id: number;
   type: "multiple_choice" | "short_answer" | "structured" | "essay";
   modelAnswer?: string;
+  correctOptionIndex?: number;
   markingCriteria?: string;
   numeric?: unknown;
   syllabusIdentity?: unknown;
