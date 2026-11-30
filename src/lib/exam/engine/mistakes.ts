@@ -40,6 +40,11 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [1-(n(p.upperArea)-n(p.lowerArea)), "used-complementary-region", "You have found the area outside the interval. Subtract the lower cumulative area from the upper cumulative area."],
   ],
   
+  "maths.binomial-normal-continuity-probability": (p) => [
+    [n(p.uncorrectedProbability), "omitted-continuity-correction", "For P(X ≤ k), include the half-unit by using k + 0.5 as the normal boundary before standardising."],
+    [n(p.reversedCorrectionProbability), "corrected-in-wrong-direction", "The upper-tail edge for P(X ≤ k) moves to k + 0.5, not k − 0.5."],
+    [1-n(p.exact), "used-complementary-tail", "The question asks for the area to the left of the corrected boundary. Do not give the upper-tail complement."],
+  ],
   "maths.binomial-normal-continuity-z": (p) => [
     [(n(p.boundary)-n(p.mean))/n(p.standardDeviation), "omitted-continuity-correction", "For X ≤ k, the continuous normal boundary is k + 0.5. Add the half-unit before standardising."],
     [(n(p.boundary)-0.5-n(p.mean))/n(p.standardDeviation), "corrected-in-wrong-direction", "For P(X ≤ k), extend the boundary upwards to k + 0.5, not downwards."],

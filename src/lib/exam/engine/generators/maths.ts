@@ -1244,6 +1244,43 @@ export const mathsGenerators: QuestionGenerator[] = [
 
 
   {
+    id: "maths.binomial-normal-continuity-probability",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "The normal distribution",
+    keywords: ["binomial distribution", "normal approximation", "continuity correction", "probability", "statistics 2"],
+    build(rng) {
+      const trials = 100;
+      const probability = 0.5;
+      const mean = trials * probability;
+      const variance = trials * probability * (1 - probability);
+      const standardDeviation = Math.sqrt(variance);
+      const options = [
+        { boundary: 42, z: -1.5, cumulative: 0.0668, uncorrected: 0.0548, reversed: 0.0446 },
+        { boundary: 45, z: -0.9, cumulative: 0.1841, uncorrected: 0.1587, reversed: 0.1357 },
+        { boundary: 50, z: 0.1, cumulative: 0.5398, uncorrected: 0.5, reversed: 0.4602 },
+        { boundary: 55, z: 1.1, cumulative: 0.8643, uncorrected: 0.8413, reversed: 0.8159 },
+        { boundary: 58, z: 1.7, cumulative: 0.9554, uncorrected: 0.9452, reversed: 0.9332 },
+      ];
+      const selected = options[rng.int(0, options.length - 1)];
+      const correctedBoundary = selected.boundary + 0.5;
+      const correctedZ = (correctedBoundary - mean) / standardDeviation;
+      return {
+        question: `A random variable \\(X\\) has distribution \\(X\\sim B(${trials},${probability})\\). Use a normal approximation with a continuity correction to estimate \\(P(X\\leq ${selected.boundary})\\). Use the standard normal table and give your answer to 4 decimal places.`,
+        numeric: { exact: selected.cumulative, tolerance: 0.00005 },
+        working: [
+          `The approximating normal distribution has mean \\(\\mu=np=${mean}\\) and variance \\(np(1-p)=${variance}\\), so \\(\\sigma=${standardDeviation}\\).`,
+          `Apply the continuity correction: \\(P(X\\leq ${selected.boundary})\\) becomes \\(P(Y<${correctedBoundary})\\).`,
+          `Standardise: \\(z=\\frac{${correctedBoundary}-${mean}}{${standardDeviation}}=${correctedZ.toFixed(2)}\\).`,
+          `From the standard normal table, \\(P(Z<${selected.z})=${selected.cumulative}\\). The estimated probability is ${selected.cumulative}.`,
+        ],
+        marks: 4,
+        params: { trials, probability, mean, variance, standardDeviation, boundary: selected.boundary, correctedBoundary, z: selected.z, uncorrectedProbability: selected.uncorrected, reversedCorrectionProbability: selected.reversed, exact: selected.cumulative },
+      };
+    },
+  },
+
+  {
     id: "maths.binomial-normal-continuity-z",
     subject: "Mathematics",
     level: "alevel",

@@ -248,6 +248,24 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(n(p.exact)).toBeCloseTo(exact,10);
   },
   
+  "maths.binomial-normal-continuity-probability": (p, exact) => {
+    const trials=n(p.trials), probability=n(p.probability), boundary=n(p.boundary);
+    const mean=trials*probability;
+    const variance=trials*probability*(1-probability);
+    const sd=Math.sqrt(variance);
+    const correctedBoundary=boundary+0.5;
+    const z=(correctedBoundary-mean)/sd;
+    const cdf: Record<string,number> = {"-1.5":0.0668,"-0.9":0.1841,"0.1":0.5398,"1.1":0.8643,"1.7":0.9554};
+    near(n(p.mean),mean);
+    near(n(p.variance),variance);
+    near(n(p.standardDeviation),sd);
+    near(n(p.correctedBoundary),correctedBoundary);
+    near(z,n(p.z));
+    expect(cdf[String(z)]).toBe(exact);
+    expect(exact).toBe(n(p.exact));
+    expect(boundary).toBeGreaterThan(0);
+    expect(boundary).toBeLessThan(trials);
+  },
   "maths.binomial-normal-continuity-z": (p, exact) => {
     const trials=n(p.trials), probability=n(p.probability), boundary=n(p.boundary);
     const mean=trials*probability;
