@@ -290,6 +290,39 @@ export const computingGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "cs.selection-sort-comparisons",
+    subject: "Computer Science",
+    topic: "Sorting algorithms",
+    keywords: ["selection", "sort", "sorting", "algorithm", "pass", "comparison", "comparisons", "trace"],
+    build(rng) {
+      const length = rng.int(5, 8);
+      const values = rng.shuffle(Array.from({ length: 10 }, (_, index) => (index + 1) * 5)).slice(0, length);
+      const working = [...values];
+      const trace: string[] = [];
+      let comparisons = 0;
+      let swaps = 0;
+      for (let start = 0; start < working.length - 1; start++) {
+        let minimum = start;
+        for (let index = start + 1; index < working.length; index++) {
+          comparisons++;
+          if (working[index] < working[minimum]) minimum = index;
+        }
+        if (minimum !== start) {
+          [working[start], working[minimum]] = [working[minimum], working[start]];
+          swaps++;
+        }
+        trace.push(`Pass ${start + 1}: smallest remaining value is ${working[start]}; array = [${working.join(", ")}]`);
+      }
+      return {
+        question: `A selection sort arranges values into ascending order. Starting array: [${values.join(", ")}]. On each pass, it scans the unsorted section to find its smallest value, then places that value at the start of the section. How many value-to-value comparisons are made during the complete sort?`,
+        numeric: exactInteger(comparisons),
+        working: [...trace, `There are ${length - 1} passes. The comparisons are ${length - 1} + ${length - 2} + ... + 1 = ${comparisons}.`, `The number of swaps (${swaps}) is not the number of comparisons.`],
+        marks: 2,
+        params: { values: values.join(","), comparisons, swaps, length },
+      };
+    },
+  },
+  {
     id: "cs.insertion-sort-shifts",
     subject: "Computer Science",
     topic: "Sorting algorithms",

@@ -288,6 +288,30 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(comparisons).toBe(n(p.comparisons));
     expect(exact).toBe(shifts);
   },
+  "cs.selection-sort-comparisons": (p, exact) => {
+    const values = String(p.values).split(",").map(Number);
+    const working = [...values];
+    let comparisons = 0;
+    let swaps = 0;
+    for (let start = 0; start < working.length - 1; start++) {
+      let minimum = start;
+      for (let index = start + 1; index < working.length; index++) {
+        comparisons++;
+        if (working[index] < working[minimum]) minimum = index;
+      }
+      if (minimum !== start) {
+        const temporary = working[start];
+        working[start] = working[minimum];
+        working[minimum] = temporary;
+        swaps++;
+      }
+    }
+    expect(working).toEqual([...values].sort((a, b) => a - b));
+    expect(comparisons).toBe((values.length * (values.length - 1)) / 2);
+    expect(comparisons).toBe(n(p.comparisons));
+    expect(swaps).toBe(n(p.swaps));
+    expect(exact).toBe(comparisons);
+  },
   "cs.binary-search-comparisons": (p, exact) => {
     const values = String(p.values).split(",").map(Number);
     const target = n(p.target);
@@ -472,6 +496,7 @@ describe("Computer Science syllabus practice coverage", () => {
     const sorting = matchGenerators("Computer Science", "Sorting algorithms").map((item) => item.id);
     expect(sorting).toContain("cs.bubble-sort-first-pass");
     expect(sorting).toContain("cs.insertion-sort-shifts");
+    expect(sorting).toContain("cs.selection-sort-comparisons");
     const searching = matchGenerators("Computer Science", "Searching algorithms").map((item) => item.id);
     expect(searching).toContain("cs.linear-search-comparisons");
     expect(searching).toContain("cs.binary-search-comparisons");

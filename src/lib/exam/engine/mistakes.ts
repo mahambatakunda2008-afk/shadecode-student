@@ -220,6 +220,10 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.length), "counted-array-elements", "A pass compares adjacent pairs. Trace each pair and count only actual exchanges."],
   ],
 
+  "cs.selection-sort-comparisons": (p) => [
+    [n(p.comparisons) - 1, "missed-one-comparison", "Each pass compares the selected minimum with every remaining value. Include the final comparison on each pass."],
+    [n(p.length) - 1, "counted-passes-as-comparisons", "A pass makes several comparisons. Add (n − 1) + (n − 2) + ... + 1, not just the number of passes."],
+  ],
   "cs.insertion-sort-shifts": (p) => [
     [n(p.comparisons), "counted-comparisons-as-shifts", "A comparison does not always move an item. Count only the times a larger value is shifted one position to the right."],
     [n(p.length) - 1, "counted-passes-as-shifts", "There is one insertion pass per item after the first, but each pass may shift several values."],
