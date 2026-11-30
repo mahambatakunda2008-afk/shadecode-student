@@ -1,0 +1,88 @@
+import {
+  validateCuratedMarkingRubric,
+  type CuratedMarkingRubric,
+  type MarkingResourceEvidence,
+} from "@/lib/cortex/verify/marking-resource";
+
+export interface CuratedOfflineRubric {
+  version: 1;
+  criteria: CuratedMarkingRubric["criteria"];
+  source: MarkingResourceEvidence;
+  reviewerId: string;
+  reviewedAt: string;
+  limitations: string[];
+}
+
+export interface CuratedAnswerMark {
+  valid: boolean;
+  score: number;
+  maxScore: number;
+  awardedCriteria: string[];
+  feedback: string;
+  reason?: string;
+}
+
+function normalizePhrase(value: string): string {
+  return value.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
+}
+
+/**
+ * Applies only teacher-reviewed, rights-cleared, syllabus-bound criteria.
+ * Phrase matches use token boundaries and never award more than a criterion once.
+ */
+export function markWithCuratedRubric(
+  answer: string,
+  rubric: CuratedOfflineRubric,
+  questionMarks: number,
+): CuratedAnswerMark {
+  const candidate: CuratedMarkingRubric = {
+    version: rubric.version,
+    criteria: rubric.criteria,
+    totalMarks: rubric.criteria.reduce((sum, criterion) => sum + criterion.marks, 0),
+    sourceEvidenceId: rubric.source.id,
+    syllabusIdentity: rubric.source.syllabusIdentity,
+    reviewerId: rubric.reviewerId,
+    reviewedAt: rubric.reviewedAt,
+    limitations: rubric.limitations,
+  };
+  const validation = validateCuratedMarkingRubric(candidate, rubric.source);
+  const maxScore = Math.max(0, Number(questionMarks) || 0);
+  if (!validation.valid || Math.abs(candidate.totalMarks - maxScore) > 1e-8) {
+    return {
+      valid: false,
+      score: 0,
+      maxScore,
+      awardedCriteria: [],
+      feedback: "Saved for examiner/Cortex marking. The offline rubric is missing valid review, rights or mark-allocation evidence.",
+      reason: validation.reasons.join(" ") || "Rubric marks do not match the question total.",
+    };
+  }
+
+  const normalizedAnswer = normalizePhrase(answer);
+  const awardedCriteria = rubric.criteria.filter((criterion) => {
+    return criterion.acceptedAnswers.some((phrase) => {
+      const normalizedPhrase = normalizePhrase(phrase);
+      return Boolean(normalizedPhrase) && (
+        normalizedAnswer === normalizedPhrase ||
+        normalizedAnswer.startsWith(normalizedPhrase + " ") ||
+        normalizedAnswer.endsWith(" " + normalizedPhrase) ||
+        normalizedAnswer.includes(" " + normalizedPhrase + " ")
+      );
+    });
+  });
+  const score = Math.min(maxScore, awardedCriteria.reduce((sum, criterion) => sum + criterion.marks, 0));
+  const missed = rubric.criteria.filter((criterion) => !awardedCriteria.includes(criterion));
+  const feedback = [
+    awardedCriteria.length ? `Matched: ${awardedCriteria.map((criterion) => criterion.description).join("; ")}.` : "No approved marking points were identified.",
+    missed.length ? `Review: ${missed.map((criterion) => criterion.description).join("; ")}.` : "All rubric criteria were matched.",
+    "Phrase-based offline marking cannot assess diagrams, equivalent wording or method unless those are explicitly represented in the reviewed rubric.",
+  ].join(" ");
+
+  return {
+    valid: true,
+    score,
+    maxScore,
+    awardedCriteria: awardedCriteria.map((criterion) => criterion.id),
+    feedback,
+  };
+}
