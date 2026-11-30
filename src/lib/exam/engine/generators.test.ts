@@ -368,6 +368,14 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(n(p.result)).toBe(comparisons);
     expect(index >= 0 ? 1 : 0).toBe(n(p.found));
   },
+    "cs.array-traversal-accumulator": (p, exact) => {
+    const values = String(p.values).split(",").map(Number);
+    let total = 0;
+    for (let index = 0; index < values.length; index++) total += values[index];
+    expect(values.length).toBe(n(p.length));
+    expect(total).toBe(n(p.total));
+    expect(exact).toBe(total);
+  },
   // Form 1-4 Mathematics
   "maths.jr.percentage-of": (p, exact) => near((n(p.amount) / 100) * n(p.pct), exact),
   "maths.jr.percentage-change": (p, exact) => near((Math.abs(n(p.newValue) - n(p.oldValue)) / n(p.oldValue)) * 100, exact, 1e-9),
