@@ -282,6 +282,32 @@ export const physicsGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "physics.practical-graph-intercept",
+    subject: "Physics",
+    topic: "Practical skills: graphs and gradients",
+    keywords: ["practical", "experiment", "graph", "intercept", "y-intercept", "gradient", "best fit", "analysis"],
+    build(rng) {
+      const x1 = rng.int(1, 5);
+      const dx = rng.int(3, 8);
+      const gradient = rng.int(2, 9);
+      const intercept = rng.int(2, 15);
+      const x2 = x1 + dx;
+      const y1 = gradient * x1 + intercept;
+      const y2 = gradient * x2 + intercept;
+      return {
+        question: `A straight line of best fit on an experimental graph passes through (${x1}, ${y1}) and (${x2}, ${y2}). Its equation is y = mx + c. Calculate the y-intercept, c. The vertical axis is measured in V and the horizontal axis in s. Give your answer with the correct unit.`,
+        numeric: { ...exactInteger(intercept), unit: "V" },
+        working: [
+          "First calculate the gradient, then substitute one point into y = mx + c.",
+          `m = (${y2} − ${y1}) ÷ (${x2} − ${x1}) = ${gradient} V s⁻¹.`,
+          `c = y − mx = ${y1} − (${gradient} × ${x1}) = ${intercept} V.`,
+        ],
+        marks: 3,
+        params: { x1, x2, y1, y2, gradient, intercept },
+      };
+    },
+  },
+  {
     id: "physics.practical-graph-gradient",
     subject: "Physics",
     topic: "Practical skills: graphs and gradients",
