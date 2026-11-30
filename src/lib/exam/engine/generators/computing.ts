@@ -288,9 +288,7 @@ export const computingGenerators: QuestionGenerator[] = [
         params: { values: values.join(","), target, targetIndex, comparisons, length },
       };
     },
-  }
-
-
+  },
   {
     id: "cs.insertion-sort-shifts",
     subject: "Computer Science",
