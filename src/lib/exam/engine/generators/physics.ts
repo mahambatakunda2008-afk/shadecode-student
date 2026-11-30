@@ -172,6 +172,27 @@ export const physicsGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "physics.energy-conservation",
+    subject: "Physics",
+    topic: "Work, energy and power",
+    keywords: ["energy", "conservation", "transfer", "dissipated", "wasted", "useful", "thermal"],
+    build(rng) {
+      const input = rng.int(3, 20) * 100;
+      const useful = input * rng.int(3, 9) / 10;
+      const dissipated = input - useful;
+      return {
+        question: `A system receives ${input} J of energy. ${useful} J is transferred usefully and the rest is dissipated to the surroundings. Calculate the energy dissipated (J).`,
+        numeric: exactInteger(dissipated),
+        working: [
+          "Energy is conserved: total input energy = useful energy + dissipated energy.",
+          `Dissipated energy = input energy − useful energy = ${input} − ${useful} = ${dissipated} J.`,
+        ],
+        marks: 2,
+        params: { input, useful, dissipated },
+      };
+    },
+  },
+  {
     id: "physics.elastic-potential-energy",
     subject: "Physics",
     topic: "Work, energy and power",

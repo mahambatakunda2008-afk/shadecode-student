@@ -198,6 +198,15 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     near((useful / input) * 100, exact);
     expect(exact).toBe(n(p.efficiency));
   },
+  "physics.energy-conservation": (p, exact) => {
+    const input = n(p.input), useful = n(p.useful), dissipated = n(p.dissipated);
+    expect(input).toBeGreaterThan(0);
+    expect(useful).toBeGreaterThan(0);
+    expect(useful).toBeLessThan(input);
+    expect(dissipated).toBeGreaterThan(0);
+    expect(useful + dissipated).toBe(input);
+    expect(exact).toBe(dissipated);
+  },
   "physics.elastic-potential-energy": (p, exact) => {
     const k = n(p.stiffness), extension = n(p.extension);
     expect(k).toBeGreaterThan(0);

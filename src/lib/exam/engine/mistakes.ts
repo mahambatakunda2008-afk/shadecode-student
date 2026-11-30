@@ -265,6 +265,10 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.input) / n(p.useful) * 100, "inverted-energy-ratio", "Efficiency uses useful output divided by total input, then multiplied by 100."],
     [n(p.useful) / n(p.input), "forgot-times-100", "Multiply the output-to-input ratio by 100 to express efficiency as a percentage."],
   ],
+  "physics.energy-conservation": (p) => [
+    [n(p.input) + n(p.useful), "added-useful-to-input", "The useful energy is part of the input, not additional energy. Subtract useful output from total input."],
+    [n(p.useful) - n(p.input), "reversed-energy-subtraction", "Dissipated energy = total input energy − useful energy output."],
+  ],
   "physics.elastic-potential-energy": (p) => [
     [n(p.stiffness) * n(p.extension) ** 2, "forgot-half-factor", "Elastic potential energy is ½kx². Include the factor of one half."],
     [0.5 * n(p.stiffness) * n(p.extension), "forgot-to-square-extension", "The extension is squared: E = ½kx², not ½kx."],
