@@ -55,6 +55,21 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.reversedCorrectionProbability), "corrected-in-wrong-direction", "The lower edge for an upper-tail probability moves to k − 0.5, not k + 0.5."],
     [n(p.cumulative), "used-lower-tail", "The table value is the area to the left of z. The question asks for the area to the right, so subtract it from 1."],
   ],
+  "maths.continuous-pdf-linear-probability": (p) => [
+    [n(p.upper)-n(p.lower), "used-width-only", "Probability is the area under the density curve, not simply the interval width. Integrate f(x) over the interval."],
+    [n(p.upper*n(p.upper)-p.lower*n(p.lower)), "forgot-half-factor", "Integrating x/2 gives x²/4. Keep the factor of one half when finding the area."],
+    [1, "assumed-total-probability", "The total area under the density is 1, but the question asks for the area over only the specified interval."],
+  ],
+  "maths.continuous-pdf-mean": (p) => [
+    [n(p.secondMoment), "calculated-second-moment", "You have found E(X²). For the mean, integrate x f(x), not x² f(x)."],
+    [0.5, "used-uniform-mean", "This density is not uniform. Weight each value by its density and integrate x f(x)."],
+    [1, "used-upper-endpoint", "The mean is a weighted average over the interval, not its upper endpoint."],
+  ],
+  "maths.linear-combination-independent-variance": (p) => [
+    [n(p.coefficientX)*n(p.varianceX)+n(p.coefficientY)*n(p.varianceY), "forgot-squared-coefficients", "When scaling a random variable by a, its variance is multiplied by a². Square both coefficients."],
+    [n(p.coefficientX)**2*n(p.varianceX)-n(p.coefficientY)**2*n(p.varianceY), "subtracted-independent-variances", "For independent variables, the variances add even when the expression contains a subtraction."],
+    [n(p.coefficientX)*n(p.coefficientX)*n(p.varianceX)+n(p.coefficientY)*n(p.varianceY), "squared-only-one-coefficient", "Both coefficients must be squared before multiplying by their respective variances."],
+  ],
   "maths.binomial-normal-continuity-z": (p) => [
     [(n(p.boundary)-n(p.mean))/n(p.standardDeviation), "omitted-continuity-correction", "For X ≤ k, the continuous normal boundary is k + 0.5. Add the half-unit before standardising."],
     [(n(p.boundary)-0.5-n(p.mean))/n(p.standardDeviation), "corrected-in-wrong-direction", "For P(X ≤ k), extend the boundary upwards to k + 0.5, not downwards."],

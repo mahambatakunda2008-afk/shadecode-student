@@ -1360,6 +1360,78 @@ export const mathsGenerators: QuestionGenerator[] = [
   },
 
   {
+    id: "maths.continuous-pdf-linear-probability",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "Continuous random variables",
+    keywords: ["probability density function", "continuous random variable", "probability", "integration", "statistics 2"],
+    build(rng) {
+      const lowerOptions = [0.25, 0.5, 0.75, 1];
+      const lower = lowerOptions[rng.int(0, lowerOptions.length - 1)];
+      const upper = lower + 0.5;
+      const normalisingConstant = 0.5;
+      const exact = (upper * upper - lower * lower) / 4;
+      return {
+        question: `A continuous random variable \\(X\\) has probability density function \\(f(x)=kx\\) for \\(0<x<2\\), and \\(f(x)=0\\) otherwise. (i) Find the value of \\(k\\). (ii) Find \\(P(${lower}<X<${upper})\\).`,
+        numeric: { exact, tolerance: 0.000001 },
+        working: [
+          `A probability density function has total area 1: \\(\\int_0^2 kx\\,dx=1\\).`,
+          `Thus \\(k[\\frac{x^2}{2}]_0^2=2k=1\\), so \\(k=\\frac12\\).`,
+          `The required probability is \\(\\int_{${lower}}^{${upper}}\\frac{x}{2}\\,dx=[\\frac{x^2}{4}]_{${lower}}^{${upper}}=\\frac{${upper}^2-${lower}^2}{4}=${exact}\\).`,
+        ],
+        marks: 4,
+        params: { lower, upper, normalisingConstant, exact },
+      };
+    },
+  },
+  {
+    id: "maths.continuous-pdf-mean",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "Continuous random variables",
+    keywords: ["probability density function", "mean", "expectation", "continuous random variable", "statistics 2"],
+    build() {
+      const normalisingConstant = 3;
+      const exact = 0.75;
+      return {
+        question: `A continuous random variable \\(X\\) has probability density function \\(f(x)=3x^2\\) for \\(0<x<1\\), and \\(f(x)=0\\) otherwise. Find \\(E(X)\\).`,
+        numeric: { exact, tolerance: 0.000001 },
+        working: [
+          `For a continuous random variable, \\(E(X)=\\int_{-\\infty}^{\\infty}xf(x)\\,dx\\).`,
+          `Here, \\(E(X)=\\int_0^1 3x^3\\,dx=[\\frac{3x^4}{4}]_0^1=\\frac34=0.75\\).`,
+        ],
+        marks: 3,
+        params: { normalisingConstant, exact, secondMoment: 0.6 },
+      };
+    },
+  },
+  {
+    id: "maths.linear-combination-independent-variance",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "Linear combinations of random variables",
+    keywords: ["linear combinations", "independent random variables", "variance", "statistics 2"],
+    build(rng) {
+      const coefficientX = rng.pick([2, 3, 4]);
+      const coefficientY = rng.pick([2, 3, 5]);
+      const varianceX = rng.int(2, 8);
+      const varianceY = rng.int(2, 8);
+      const exact = coefficientX ** 2 * varianceX + coefficientY ** 2 * varianceY;
+      return {
+        question: `The independent random variables \\(X\\) and \\(Y\\) have variances \\(\\operatorname{Var}(X)=${varianceX}\\) and \\(\\operatorname{Var}(Y)=${varianceY}\\). Find \\(\\operatorname{Var}(${coefficientX}X-${coefficientY}Y)\\).`,
+        numeric: exactInteger(exact),
+        working: [
+          `For independent random variables, \\(\\operatorname{Var}(aX+bY)=a^2\\operatorname{Var}(X)+b^2\\operatorname{Var}(Y)\\).`,
+          `Therefore \\(\\operatorname{Var}(${coefficientX}X-${coefficientY}Y)=${coefficientX}^2( ${varianceX})+(-${coefficientY})^2(${varianceY})\\).`,
+          `Hence the variance is ${coefficientX ** 2 * varianceX} + ${coefficientY ** 2 * varianceY} = ${exact}.`,
+        ],
+        marks: 3,
+        params: { coefficientX, coefficientY, varianceX, varianceY, exact },
+      };
+    },
+  },
+
+  {
     id: "maths.binomial-normal-continuity-z",
     subject: "Mathematics",
     level: "alevel",

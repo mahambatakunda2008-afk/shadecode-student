@@ -301,6 +301,36 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(boundary).toBeGreaterThan(0);
     expect(boundary).toBeLessThan(trials);
   },
+  "maths.continuous-pdf-linear-probability": (p, exact) => {
+    const lower=n(p.lower), upper=n(p.upper);
+    const k=1/2;
+    near(n(p.normalisingConstant),k);
+    near(2*k,1);
+    near(upper,lower+0.5);
+    near(exact,(upper*upper-lower*lower)/4);
+    near(exact,n(p.exact));
+    expect(lower).toBeGreaterThan(0);
+    expect(upper).toBeLessThan(2);
+  },
+  "maths.continuous-pdf-mean": (p, exact) => {
+    const k=n(p.normalisingConstant);
+    near(k/3,1);
+    near(exact,k/4);
+    near(n(p.secondMoment),k/5);
+    near(exact,0.75);
+    near(exact,n(p.exact));
+  },
+  "maths.linear-combination-independent-variance": (p, exact) => {
+    const a=n(p.coefficientX), b=n(p.coefficientY);
+    const varianceX=n(p.varianceX), varianceY=n(p.varianceY);
+    const independentlyCalculated=a*a*varianceX+b*b*varianceY;
+    near(exact,independentlyCalculated);
+    near(exact,n(p.exact));
+    expect(a).toBeGreaterThan(0);
+    expect(b).toBeGreaterThan(0);
+    expect(varianceX).toBeGreaterThan(0);
+    expect(varianceY).toBeGreaterThan(0);
+  },
   "maths.binomial-normal-continuity-z": (p, exact) => {
     const trials=n(p.trials), probability=n(p.probability), boundary=n(p.boundary);
     const mean=trials*probability;
