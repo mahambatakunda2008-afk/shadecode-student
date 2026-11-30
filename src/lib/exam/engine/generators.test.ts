@@ -1073,7 +1073,8 @@ describe("Cambridge AS Mathematics Pure 1 practice coverage", () => {
     const normal = matchGenerators("Mathematics", "The normal distribution").map((item) => item.id);
     expect(normal).toContain("maths.normal-upper-tail-quantile");
   });
-\ndescribe("Computer Science syllabus practice coverage", () => {
+
+describe("Computer Science syllabus practice coverage", () => {
   it("matches pseudocode tracing and array questions by learner-facing topic", () => {
     const pseudocode = matchGenerators("Computer Science", "Algorithms and pseudocode").map((item) => item.id);
     expect(pseudocode).toContain("cs.pseudocode-assignment-trace");
