@@ -36,7 +36,7 @@ vi.mock("@/lib/local-first/exam-result", () => ({
 }));
 
 const questions = [
-  { id: 1, type: "multiple_choice" as const, question: "2 + 2?", options: ["3", "4"], marks: 1, topic: "Arithmetic", modelAnswer: "4" },
+  { id: 1, type: "multiple_choice" as const, question: "2 + 2?", options: ["3", "4"], correctOptionIndex: 1, marks: 1, topic: "Arithmetic", modelAnswer: "4" },
   { id: 2, type: "short_answer" as const, question: "Explain why.", marks: 2, topic: "Reasoning", modelAnswer: "A reason" },
 ];
 
@@ -66,6 +66,7 @@ describe("submitExamOffline", () => {
     expect(result.maxScore).toBe(3);
     expect(result.source).toBe("local-deterministic");
     expect(result.results).toHaveLength(2);
+    expect(result.questions[0].correctOptionIndex).toBe(1);
   });
 
   it("rejects a second submission", async () => {
