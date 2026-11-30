@@ -95,11 +95,13 @@ export function runCortexRetrievalBenchmark(
             maxEdges: 80,
           }).nodes.map(node => node.conceptId);
       const elapsedMs = performance.now() - start;
+      // The seed is the query anchor, not a retrieved recommendation.
+      const candidates = retrieved.filter(id => id !== testCase.seedConceptId);
       scores.push({
         method: method.method,
         caseId: testCase.id,
-        ...metrics(retrieved, testCase.expectedConceptIds),
-        retrievedCount: retrieved.length,
+        ...metrics(candidates, testCase.expectedConceptIds),
+        retrievedCount: candidates.length,
         expectedCount: testCase.expectedConceptIds.length,
         elapsedMs: Number(elapsedMs.toFixed(4)),
       });
