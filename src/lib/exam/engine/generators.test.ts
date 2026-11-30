@@ -864,6 +864,16 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(n(p.result)).toBe(expected);
   },
 
+  "cs.logic-gates-combined-output": (p,e) => {
+    const a=n(p.a), b=n(p.b), c=n(p.c);
+    const independentlyCalculated=(a & (1-b)) | (b ^ c);
+    expect(n(p.notB)).toBe(1-b);
+    expect(n(p.andTerm)).toBe(a & (1-b));
+    expect(n(p.xorTerm)).toBe(b ^ c);
+    expect(e).toBe(independentlyCalculated);
+    expect(e).toBe(n(p.expected));
+    expect([0,1]).toContain(e);
+  },
   "cs.combined-array-stack-queue-trace": (p,e) => {
     const array=String(p.array).split(",").map(Number);
     const total=array.reduce((sum,value)=>sum+value,0);

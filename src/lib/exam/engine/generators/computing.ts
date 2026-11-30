@@ -806,6 +806,34 @@ export const computingGenerators: QuestionGenerator[] = [
 
 
   {
+    id: "cs.logic-gates-combined-output",
+    subject: "Computer Science",
+    topic: "Logic gates",
+    keywords: ["logic gates", "truth table", "AND", "OR", "NOT", "XOR", "Boolean logic", "digital circuits"],
+    build(rng) {
+      const a = rng.int(0, 1);
+      const b = rng.int(0, 1);
+      const c = rng.int(0, 1);
+      const notB = 1 - b;
+      const andTerm = a & notB;
+      const xorTerm = b ^ c;
+      const result = andTerm | xorTerm;
+      return {
+        question: `A logic circuit has three inputs A, B and C. Its output is defined by the Boolean expression \\(Q=(A \\ AND \\ NOT \\ B) \\ OR \\ (B \\ XOR \\ C)\\).\n\nThe input values are A = ${a}, B = ${b} and C = ${c}. Determine the output Q.`,
+        numeric: exactInteger(result),
+        working: [
+          `NOT B = 1 − ${b} = ${notB}.`,
+          `A AND NOT B = ${a} AND ${notB} = ${andTerm}.`,
+          `B XOR C = ${b} XOR ${c} = ${xorTerm}; XOR is 1 when the inputs differ.`,
+          `Q = ${andTerm} OR ${xorTerm} = ${result}.`,
+        ],
+        marks: 4,
+        params: { a, b, c, notB, andTerm, xorTerm, expected: result },
+      };
+    },
+  },
+
+  {
     id: "cs.combined-array-stack-queue-trace",
     subject: "Computer Science",
     topic: "Arrays and data structures",
