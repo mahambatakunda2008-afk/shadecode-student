@@ -28,6 +28,15 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
 
 
 
+
+  "maths.integration-substitution-power": (p) => [
+    [(2**(n(p.power)+1)+1)/(n(p.power)+1), "added-lower-limit", "Subtract the value of the antiderivative at u = 1 from its value at u = 2."],
+    [(2**n(p.power)-1)/n(p.power), "forgot-power-rule-increment", "When integrating uⁿ, increase the power to n+1 and divide by n+1."],
+  ],
+  "maths.complex-locus-circle-maximum-modulus": (p) => [
+    [Math.max(Math.abs(n(p.a)),Math.abs(n(p.b)))+n(p.radius), "used-coordinate-component", "The centre's distance from the origin is √(a²+b²), not the larger coordinate component."],
+    [Math.hypot(n(p.a),n(p.b))-n(p.radius), "found-minimum-modulus", "For the greatest modulus, move from the origin through the centre and out to the far side of the circle. Add the radius."],
+  ],
   "maths.partial-fractions-log-integral": (p) => [
     [n(p.a)*Math.log(1.5)+n(p.b)*Math.log(2), "swapped-partial-fractions", "Keep each coefficient with its own denominator: A/(x+1) integrates to A ln(x+1), and B/(x+2) to B ln(x+2)."],
     [n(p.a)*Math.log(2)+n(p.b)*Math.log(3), "used-upper-log-only", "A definite logarithmic integral requires evaluating the antiderivative at both 1 and 0."],

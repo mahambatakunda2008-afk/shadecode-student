@@ -226,6 +226,22 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
 
 
 
+
+  "maths.integration-substitution-power": (p, exact) => {
+    const power=n(p.power);
+    const antiderivative=(u:number)=>u**(power+1)/(power+1);
+    const evaluated=antiderivative(2)-antiderivative(1);
+    near(evaluated,exact);
+    expect(exact).toBe((2**(power+1)-1)/(power+1));
+  },
+  "maths.complex-locus-circle-maximum-modulus": (p, exact) => {
+    const a=n(p.a), b=n(p.b), radius=n(p.radius);
+    const distance=Math.hypot(a,b);
+    near(exact,distance+radius);
+    const farthest=(distance===0)?radius:distance+radius;
+    near(exact,farthest);
+    expect(radius).toBeGreaterThan(0);
+  },
   "maths.partial-fractions-log-integral": (p, exact) => {
     const a=n(p.a), b=n(p.b), xCoefficient=n(p.xCoefficient), constant=n(p.constant);
     expect(a+b).toBe(xCoefficient);
@@ -986,6 +1002,7 @@ describe("Cambridge AS Mathematics Pure 1 practice coverage", () => {
     expect(integration).toContain("maths.trapezium-rule-estimate");
     expect(integration).toContain("maths.integration-by-parts-x-cos");
     expect(integration).toContain("maths.partial-fractions-log-integral");
+    expect(integration).toContain("maths.integration-substitution-power");
     const differentiation = matchGenerators("Mathematics", "Differentiation").map((item) => item.id);
     expect(differentiation).toContain("maths.differentiate-at-point");
     expect(differentiation).toContain("maths.chain-rule-power");
@@ -994,6 +1011,11 @@ describe("Cambridge AS Mathematics Pure 1 practice coverage", () => {
   });
 });
 
+
+  it("matches complex locus geometry under complex numbers", () => {
+    const complex = matchGenerators("Mathematics", "Complex numbers").map((item) => item.id);
+    expect(complex).toContain("maths.complex-locus-circle-maximum-modulus");
+  });
   it("matches vector resolution under the AS scalars-and-vectors topic", () => {
     const vectors = matchGenerators("Physics", "Scalars and vectors").map((item) => item.id);
     expect(vectors).toContain("physics.vector-resolution-horizontal");

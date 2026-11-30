@@ -1040,4 +1040,56 @@ export const mathsGenerators: QuestionGenerator[] = [
     },
   },
 
+
+  {
+    id: "maths.integration-substitution-power",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "Integration",
+    keywords: ["integration", "substitution", "change of variable", "pure 3"],
+    build(rng) {
+      const power = rng.int(1, 5);
+      const exact = (2 ** (power + 1) - 1) / (power + 1);
+      return {
+        question: `Evaluate \\(\\int_0^1 2x(1+x^2)^${power}\\,dx\\), using the substitution \\(u=1+x^2\\).`,
+        numeric: exactInteger(exact),
+        working: [
+          `Let \\(u=1+x^2\\). Then \\(du=2x\\,dx\\).`,
+          `When x=0, u=1; when x=1, u=2. Change both the integrand and the limits:`,
+          `\\(\\int_1^2 u^${power}\\,du=\\left[\\frac{u^${power+1}}{${power+1}}\\right]_1^2\\).`,
+          `\\(=\\frac{2^${power+1}-1}{${power+1}}=${exact}\\).`,
+        ],
+        marks: 4,
+        params: { power, exact },
+      };
+    },
+  },
+  {
+    id: "maths.complex-locus-circle-maximum-modulus",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "Complex numbers",
+    keywords: ["complex numbers", "locus", "Argand diagram", "circle", "modulus", "pure 3"],
+    build(rng) {
+      const a = rng.int(-4, 4);
+      const b = rng.int(-4, 4);
+      const radius = rng.int(1, 5);
+      const centreDistance = Math.sqrt(a*a+b*b);
+      const exact = Math.round((centreDistance+radius)*1000)/1000;
+      const rounded = roundSF(centreDistance+radius, 3);
+      return {
+        question: `On an Argand diagram, the locus of z is given by \\(|z-(${a} ${signed(b)}i)|=${radius}\\). Find the greatest possible value of \\(|z|\\), giving your answer to 3 significant figures.`,
+        numeric: { exact: centreDistance+radius, tolerance: rounded.tolerance },
+        working: [
+          `The locus is a circle with centre \\((${a},${b})\\) and radius ${radius}.`,
+          `The distance of the centre from the origin is \\(\\sqrt{${a*a}+${b*b}}=\\sqrt{${a*a+b*b}}\\).`,
+          `The greatest distance from the origin occurs at the point on the circle furthest from the origin.`,
+          `Hence \\(|z|_{\\max}=\\sqrt{${a*a+b*b}}+${radius}\\approx ${rounded.value}\\).`,
+        ],
+        marks: 3,
+        params: { a, b, radius, centreDistance, exact: centreDistance+radius },
+      };
+    },
+  },
+
 ];
