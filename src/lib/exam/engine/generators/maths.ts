@@ -1273,4 +1273,40 @@ export const mathsGenerators: QuestionGenerator[] = [
     },
   },
 
+
+  {
+    id: "maths.normal-between-thresholds",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "The normal distribution",
+    keywords: ["normal distribution", "standardisation", "normal tables", "probability between values", "statistics 1"],
+    build(rng) {
+      const mean = rng.int(40, 80);
+      const standardDeviation = rng.int(3, 8);
+      const pairs = [
+        { lowerZ: -1, upperZ: 1, lowerArea: 0.1587, upperArea: 0.8413 },
+        { lowerZ: -0.5, upperZ: 1, lowerArea: 0.3085, upperArea: 0.8413 },
+        { lowerZ: 0, upperZ: 1.5, lowerArea: 0.5, upperArea: 0.9332 },
+        { lowerZ: 0.5, upperZ: 2, lowerArea: 0.6915, upperArea: 0.9772 },
+        { lowerZ: -1, upperZ: 0.5, lowerArea: 0.1587, upperArea: 0.6915 },
+      ];
+      const selected = pairs[rng.int(0, pairs.length - 1)];
+      const lower = mean + selected.lowerZ * standardDeviation;
+      const upper = mean + selected.upperZ * standardDeviation;
+      const exact = selected.upperArea - selected.lowerArea;
+      return {
+        question: `A random variable \\(X\\) is normally distributed with mean \\(\\mu=${mean}\\) and standard deviation \\(\\sigma=${standardDeviation}\\). Find \\(P(${lower}<X<${upper})\\), using the standard normal tables. Give your answer to 4 decimal places.`,
+        numeric: { exact, tolerance: 0.00005 },
+        working: [
+          `Standardise the lower boundary: \\(z_1=\\frac{${lower}-${mean}}{${standardDeviation}}=${selected.lowerZ}\\).`,
+          `Standardise the upper boundary: \\(z_2=\\frac{${upper}-${mean}}{${standardDeviation}}=${selected.upperZ}\\).`,
+          `From the standard normal table, \\(P(Z<${selected.upperZ})=${selected.upperArea}\\) and \\(P(Z<${selected.lowerZ})=${selected.lowerArea}\\).`,
+          `Subtract the lower cumulative area: \\(P(${lower}<X<${upper})=${selected.upperArea}-${selected.lowerArea}=${exact.toFixed(4)}\\).`,
+        ],
+        marks: 4,
+        params: { mean, standardDeviation, lower, upper, lowerZ: selected.lowerZ, upperZ: selected.upperZ, lowerArea: selected.lowerArea, upperArea: selected.upperArea, exact },
+      };
+    },
+  },
+
 ];

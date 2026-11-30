@@ -233,6 +233,20 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
 
 
 
+
+  "maths.normal-between-thresholds": (p, exact) => {
+    const mean=n(p.mean), sd=n(p.standardDeviation);
+    const lowerZ=n(p.lowerZ), upperZ=n(p.upperZ);
+    const lowerArea=n(p.lowerArea), upperArea=n(p.upperArea);
+    const cdf: Record<number,number> = {-1:0.1587,-0.5:0.3085,0:0.5,0.5:0.6915,1:0.8413,1.5:0.9332,2:0.9772};
+    near((n(p.lower)-mean)/sd,lowerZ);
+    near((n(p.upper)-mean)/sd,upperZ);
+    expect(lowerZ).toBeLessThan(upperZ);
+    expect(cdf[lowerZ]).toBe(lowerArea);
+    expect(cdf[upperZ]).toBe(upperArea);
+    expect(upperArea-lowerArea).toBeCloseTo(exact,10);
+    expect(n(p.exact)).toBeCloseTo(exact,10);
+  },
   "maths.normal-below-threshold": (p, exact) => {
     const mean=n(p.mean), standardDeviation=n(p.standardDeviation), threshold=n(p.threshold), z=n(p.z);
     near((threshold-mean)/standardDeviation,z);

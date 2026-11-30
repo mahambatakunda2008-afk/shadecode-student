@@ -34,6 +34,11 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
 
 
 
+  "maths.normal-between-thresholds": (p) => [
+    [n(p.upperArea), "used-upper-cumulative-area", "That is the area below the upper boundary only. Subtract the cumulative area below the lower boundary as well."],
+    [n(p.lowerArea), "used-lower-cumulative-area", "That is the area below the lower boundary. The required region is between both boundaries."],
+    [1-(n(p.upperArea)-n(p.lowerArea)), "used-complementary-region", "You have found the area outside the interval. Subtract the lower cumulative area from the upper cumulative area."],
+  ],
   "maths.normal-below-threshold": (p) => [
     [1-n(p.probability), "used-upper-tail", "The table value selected is the area to the left of z. You have taken the complementary upper-tail area."],
     [n(p.z), "reported-standard-score", "The z-score is an intermediate value, not the probability. Read the cumulative probability from the standard normal table."],
