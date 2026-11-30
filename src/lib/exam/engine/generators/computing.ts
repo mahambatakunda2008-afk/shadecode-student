@@ -257,6 +257,37 @@ export const computingGenerators: QuestionGenerator[] = [
         params: { values: values.join(","), swaps, comparisons: length - 1, length },
       };
     },
+  },
+  {
+    id: "cs.binary-search-comparisons",
+    subject: "Computer Science",
+    topic: "Searching algorithms",
+    keywords: ["binary", "search", "searching", "algorithm", "array", "comparison", "comparisons", "trace", "sorted"],
+    build(rng) {
+      const length = rng.int(7, 11);
+      const values = Array.from({ length }, (_, index) => (index + 1) * 5);
+      const targetIndex = rng.int(0, length - 1);
+      const target = values[targetIndex];
+      let low = 0;
+      let high = values.length - 1;
+      let comparisons = 0;
+      const trace: string[] = [];
+      while (low <= high) {
+        const middle = Math.floor((low + high) / 2);
+        comparisons++;
+        trace.push(`Compare target ${target} with middle value ${values[middle]} at index ${middle}.`);
+        if (values[middle] === target) break;
+        if (values[middle] < target) low = middle + 1;
+        else high = middle - 1;
+      }
+      return {
+        question: `A binary search is used on this ascending array: [${values.join(", ")}]. The target is ${target}. How many comparisons are made before the target is found?`,
+        numeric: exactInteger(comparisons),
+        working: [...trace, `The target is found after ${comparisons} comparison(s).`],
+        marks: 2,
+        params: { values: values.join(","), target, targetIndex, comparisons, length },
+      };
+    },
   }
 
 ];
