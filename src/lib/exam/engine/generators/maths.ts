@@ -111,10 +111,10 @@ export const mathsGenerators: QuestionGenerator[] = [
     keywords: ["chain rule", "differentiation", "differentiate", "composite", "function", "power", "derivative"],
     build(rng) {
       const a = rng.int(2, 5);
-      const b = rng.int(-4, 4);
       const k = rng.int(-2, 2);
       const power = rng.int(2, 4);
-      const inside = a * k + b;
+      const inside = rng.int(2, 4) * (rng.int(0, 1) === 0 ? -1 : 1);
+      const b = inside - a * k;
       const derivative = power * a * inside ** (power - 1);
       return {
         question: "Given f(x) = (" + a + "x " + (b < 0 ? "− " + Math.abs(b) : "+ " + b) + ")^" + power + ", find f′(" + k + ").",
