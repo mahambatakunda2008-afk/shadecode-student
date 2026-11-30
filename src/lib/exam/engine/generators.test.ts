@@ -193,6 +193,18 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(exact).toBe(realPart);
     expect(exact).toBe(n(p.real));
   },
+
+  "maths.complex-division-real-part": (p, exact) => {
+    const a=n(p.a), b=n(p.b), c=n(p.c), d=n(p.d);
+    const denominator=c*c+d*d;
+    const realNumerator=a*c+b*d;
+    const imaginaryNumerator=b*c-a*d;
+    near(realNumerator/denominator, exact);
+    near(imaginaryNumerator/denominator, n(p.imaginary));
+    near(exact, n(p.real));
+    expect(denominator).toBeGreaterThan(0);
+    expect(denominator).toBe(n(p.denominator));
+  },
   "maths.discrete-frequency-mean": (p, exact) => {
       const values = String(p.values).split(",").map(Number);
       const frequencies = String(p.frequencies).split(",").map(Number);
@@ -865,6 +877,7 @@ describe("Cambridge AS Mathematics Pure 1 practice coverage", () => {
   it("matches complex-number multiplication through the A-Level topic", () => {
     const complex = matchGenerators("Mathematics", "Complex numbers").map((item) => item.id);
     expect(complex).toContain("maths.complex-multiplication-real-part");
+    expect(complex).toContain("maths.complex-division-real-part");
   });
 
   it("matches circular measure by learner-facing topic", () => {

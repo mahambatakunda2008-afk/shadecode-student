@@ -767,4 +767,37 @@ export const mathsGenerators: QuestionGenerator[] = [
     },
   },
 
+
+  {
+    id: "maths.complex-division-real-part",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "Complex numbers",
+    keywords: ["complex numbers", "complex", "division", "conjugate", "real part", "cartesian", "pure 3"],
+    build(rng) {
+      const a = rng.int(-7, 7) || 2;
+      const b = rng.int(-7, 7) || -3;
+      const c = rng.pick([-5, -4, -3, -2, 2, 3, 4, 5] as const);
+      const d = rng.pick([-5, -4, -3, -2, 2, 3, 4, 5] as const);
+      const denominator = c * c + d * d;
+      const numeratorReal = a * c + b * d;
+      const numeratorImaginary = b * c - a * d;
+      const real = numeratorReal / denominator;
+      const imaginary = numeratorImaginary / denominator;
+      const rounded = roundSF(real, 3);
+      return {
+        question: `Given \\(z_1 = ${a} ${signed(b)}i\\) and \\(z_2 = ${c} ${signed(d)}i\\), calculate the real part of \\(z_1/z_2\\), giving your answer to 3 significant figures.`,
+        numeric: { exact: real, tolerance: rounded.tolerance },
+        working: [
+          `Multiply top and bottom by the conjugate \\(${c} ${signed(-d)}i\\).`,
+          `The denominator is \\(${c}^2+${d}^2=${denominator}\\).`,
+          `The real numerator is \\(${a}(${c})+${b}(${d})=${numeratorReal}\\).`,
+          `Therefore the real part is \\(${numeratorReal}/${denominator}=${real}\\), which is ${rounded.value} to 3 significant figures.`,
+        ],
+        marks: 4,
+        params: { a, b, c, d, denominator, numeratorReal, numeratorImaginary, real, imaginary },
+      };
+    },
+  },
+
 ];

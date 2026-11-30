@@ -20,6 +20,11 @@ const n = (value: number | string) => Number(value);
 const factorial = (value: number): number => (value <= 1 ? 1 : value * factorial(value - 1));
 
 const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
+  "maths.complex-division-real-part": (p) => [
+    [(n(p.a)*n(p.c)-n(p.b)*n(p.d))/n(p.denominator), "used-wrong-conjugate-sign", "When multiplying by the conjugate, the real numerator is ac + bd. Check the sign created by i² = −1."],
+    [n(p.numeratorReal), "forgot-to-divide-by-modulus-squared", "After multiplying by the conjugate, divide the real numerator by c² + d²."],
+    [(n(p.a)*n(p.c)+n(p.b)*n(p.d))/(n(p.c)*n(p.c)), "used-only-real-part-of-denominator", "The denominator is the modulus squared: c² + d², not c² alone."],
+  ],
   "maths.complex-multiplication-real-part": (p) => [
     [n(p.a) * n(p.c) + n(p.b) * n(p.d), "forgot-i-squared-negative", "When multiplying the imaginary terms, use i² = −1. Their product subtracts from the real part."],
     [n(p.a) * n(p.c), "ignored-imaginary-product", "The product of the two imaginary terms also contributes to the real part because i² = −1."],
