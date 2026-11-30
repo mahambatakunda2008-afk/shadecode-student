@@ -363,6 +363,18 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(n(p.result)).toBe(expected);
   },
 
+  "cs.combined-array-stack-queue-trace": (p,e) => {
+    const array=String(p.array).split(",").map(Number);
+    const total=array.reduce((sum,value)=>sum+value,0);
+    const stack=[n(p.stackStart)]; stack.push(n(p.pushed));
+    const popped=stack.pop()!;
+    const queue=[n(p.queueStart)]; queue.push(n(p.enqueued));
+    const dequeued=queue.shift()!;
+    expect(popped).toBe(n(p.popped)); expect(dequeued).toBe(n(p.dequeued));
+    expect(total).toBe(n(p.arrayTotal));
+    expect(total+popped+dequeued).toBe(e);
+    expect(e).toBe(n(p.expected));
+  },
   "cs.linked-list-insert-node": (p,e) => {
     const values=String(p.values).split(",").map(Number);
     const inserted=n(p.inserted);

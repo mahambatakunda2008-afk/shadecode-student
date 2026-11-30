@@ -332,6 +332,10 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.mass) * Math.abs(n(p.finalSpeed) - n(p.initialSpeed)), "subtracted-rebound-speeds", "The ball reverses direction. Use signed velocities: Δp = m(−v − u), so the magnitudes add."],
     [n(p.mass) * (n(p.initialSpeed) + n(p.finalSpeed)) + n(p.mass), "added-mass-to-impulse", "Impulse is change in momentum, mass multiplied by the change in velocity. Do not add the mass."],
   ],
+  "cs.combined-array-stack-queue-trace": (p) => [
+    [n(p.arrayTotal)+n(p.pushed)+n(p.dequeued), "used-pushed-stack-value", "A POP returns the most recently pushed item, so use the value removed from the stack."],
+    [n(p.arrayTotal)+n(p.popped)+n(p.enqueued), "used-enqueued-queue-value", "A DEQUEUE returns the item at the front, not the newly enqueued item at the rear."],
+  ],
   "cs.linked-list-insert-node": (p) => [
     [n(p.successor), "left-successor-in-place", "That is the node that used to follow the insertion point. The new node must appear before it in traversal."],
     [Number(String(p.values).split(",")[1]), "returned-previous-node", "The new node is inserted after this node, so it becomes the third node visited."],

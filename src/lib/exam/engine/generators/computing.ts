@@ -599,4 +599,38 @@ export const computingGenerators: QuestionGenerator[] = [
   },
 
 
+  {
+    id: "cs.combined-array-stack-queue-trace",
+    subject: "Computer Science",
+    topic: "Arrays and data structures",
+    keywords: ["array", "stack", "queue", "pseudocode", "trace table", "LIFO", "FIFO", "data structures"],
+    build(rng) {
+      const data = [rng.int(2, 8), rng.int(3, 9), rng.int(4, 10)];
+      const stackStart = rng.int(1, 5);
+      const queueStart = rng.int(2, 7);
+      const pushed = rng.int(3, 9);
+      const enqueued = rng.int(4, 10);
+      const arrayTotal = data[0] + data[1] + data[2];
+      const stack = [stackStart, pushed];
+      const popped = stack.pop()!;
+      const queue = [queueStart, enqueued];
+      const dequeued = queue.shift()!;
+      const result = arrayTotal + popped + dequeued;
+      const trace = [
+        `Array A = [${data.join(", ")}]. Total is initialised to 0.`,
+        `FOR Index = 1 TO 3: Total ← Total + A[Index]. Total becomes ${arrayTotal}.`,
+        `Stack initially contains [${stackStart}]. PUSH ${pushed}, then POP. The popped value is ${popped}.`,
+        `Queue initially contains [${queueStart}]. ENQUEUE ${enqueued}, then DEQUEUE. The dequeued value is ${dequeued}.`,
+        `Result ← Total + popped value + dequeued value = ${arrayTotal} + ${popped} + ${dequeued} = ${result}.`,
+      ];
+      return {
+        question: `A program uses a 1-based array, a stack (LIFO) and a queue (FIFO).\n\nArray A contains [${data.join(", ")}]. Total is set to 0, then a loop adds A[1], A[2] and A[3] to Total.\n\nThe stack initially contains [${stackStart}]. The program performs PUSH(${pushed}) followed by POP, storing the popped value in S.\n\nThe queue initially contains [${queueStart}]. The program performs ENQUEUE(${enqueued}) followed by DEQUEUE, storing the dequeued value in Q.\n\nFinally, Result ← Total + S + Q. Determine Result.`,
+        numeric: exactInteger(result),
+        working: trace,
+        marks: 5,
+        params: { array: data.join(","), stackStart, pushed, popped, queueStart, enqueued, dequeued, arrayTotal, expected: result },
+      };
+    },
+  },
+
 ];
