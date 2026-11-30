@@ -244,7 +244,7 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.result) - 1, "off-by-one-comparisons", "Count the comparison that finds the target. If it is absent, every array element is compared."],
     [n(p.found) === 1 ? n(p.length) : n(p.length) - 1, "assumed-full-scan", "A linear search stops as soon as it finds the target. It scans the whole array only when the target is absent."],
   ],
-  "physics.hookes-law-spring-constant": (p) => [
+  "physics.acceleration-from-velocity-time": (p) => [\n    [n(p.final) - n(p.initial), "forgot-to-divide-by-time", "Acceleration is change in velocity divided by the time interval, not just the change in velocity."],\n    [(n(p.initial) - n(p.final)) / n(p.time), "reversed-velocity-change", "Use final velocity minus initial velocity, then divide by the time interval."],\n  ],\n  "physics.hookes-law-spring-constant": (p) => [
     [n(p.force) * n(p.extension), "multiplied-force-by-extension", "Rearrange F = kx to make k the subject. Divide force by extension."],
     [n(p.force), "reported-force", "The spring constant is force per unit extension, not the applied force."],
   ],
