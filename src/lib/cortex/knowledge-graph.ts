@@ -90,7 +90,14 @@ const INTENT_RELATIONS: Record<CortexKnowledgeIntent, readonly CortexKnowledgeRe
   all: ["prerequisite_of", "part_of", "instance_of", "related_to", "contrasts_with", "represented_by", "common_misconception_of", "applied_in"],
 };
 
-function nodeIsEligible(node: CortexKnowledgeNode, query: CortexKnowledgeQuery): boolean {\n  if (node.status === "deprecated") return false;\n  if (node.status === "draft" && !query.includeDraft) return false;\n  if (node.status === "proposed" && !query.includeProposed) return false;\n  return true;\n}\n\nfunction edgeIsEligible(edge: CortexKnowledgeEdge, query: CortexKnowledgeQuery): boolean {
+function nodeIsEligible(node: CortexKnowledgeNode, query: CortexKnowledgeQuery): boolean {
+  if (node.status === "deprecated") return false;
+  if (node.status === "draft" && !query.includeDraft) return false;
+  if (node.status === "proposed" && !query.includeProposed) return false;
+  return true;
+}
+
+function edgeIsEligible(edge: CortexKnowledgeEdge, query: CortexKnowledgeQuery): boolean {
   if (edge.status === "deprecated") return false;
   if (edge.status === "draft" && !query.includeDraft) return false;
   if (edge.status === "proposed" && !query.includeProposed) return false;
@@ -136,7 +143,10 @@ export function retrieveCortexKnowledge(
   const maxEdges = Math.max(0, Math.floor(query.maxEdges ?? 80));
   const nodeById = new Map(graph.nodes.map(node => [node.conceptId, node]));
   const excludedSeedIds = query.seedConceptIds.filter(id => !nodeById.has(id)).sort();
-  const seeds = [...new Set(query.seedConceptIds)].filter(id => {\n    const node = nodeById.get(id);\n    return node !== undefined && nodeIsEligible(node, query);\n  }).sort();
+  const seeds = [...new Set(query.seedConceptIds)].filter(id => {
+    const node = nodeById.get(id);
+    return node !== undefined && nodeIsEligible(node, query);
+  }).sort();
   const eligibleEdges = graph.edges
     .filter(edge => edgeIsEligible(edge, query) && nodeIsEligible(nodeById.get(edge.fromConceptId)!, query) && nodeIsEligible(nodeById.get(edge.toConceptId)!, query))
     .sort((a, b) => a.edgeId.localeCompare(b.edgeId));

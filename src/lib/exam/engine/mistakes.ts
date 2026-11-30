@@ -29,6 +29,14 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [Math.atan2(n(p.b), n(p.a)) * 180 / Math.PI + (n(p.a) < 0 ? (n(p.b) > 0 ? -180 : 180) : 0), "used-reference-angle-only", "Use the signs of both coordinates to select the correct quadrant for the principal argument."],
     [Math.atan2(n(p.a), n(p.b)) * 180 / Math.PI, "swapped-real-and-imaginary-parts", "On an Argand diagram, the real part is the horizontal coordinate and the imaginary part is the vertical coordinate. Use tan θ = Im(z)/Re(z)."],
   ],
+  "maths.complex-polar-product-modulus": (p) => [
+    [n(p.r1) + n(p.r2), "added-moduli", "For multiplication in polar form, multiply the moduli. Do not add them."],
+    [n(p.r1) * n(p.r2) * 2, "doubled-product-modulus", "Use |z₁z₂| = |z₁||z₂| once. There is no extra factor of 2."],
+  ],
+  "maths.complex-polar-quotient-argument": (p) => [
+    [n(p.theta1) + n(p.theta2), "added-arguments-for-division", "For division in polar form, subtract the denominator's argument from the numerator's argument."],
+    [n(p.theta2) - n(p.theta1), "reversed-argument-subtraction", "Keep the order: arg(z₁/z₂) = arg(z₁) − arg(z₂)."],
+  ],
   "maths.differential-equation-power": (p) => [
     [n(p.integratedCoefficient)*n(p.x)**n(p.power)+n(p.constant), "did-not-increase-power", "Increase the power by one when integrating xⁿ, then divide the coefficient by n + 1."],
     [n(p.integratedCoefficient)*n(p.x)**(n(p.power)+1), "forgot-integration-constant", "Use the given initial condition to determine the integration constant C before substituting x."],

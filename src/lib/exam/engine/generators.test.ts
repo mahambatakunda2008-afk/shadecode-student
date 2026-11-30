@@ -223,6 +223,23 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(exact).toBeGreaterThan(-180);
     expect(exact).toBeLessThanOrEqual(180);
   },
+  "maths.complex-polar-product-modulus": (p, exact) => {
+    const r1=n(p.r1), r2=n(p.r2);
+    expect(r1).toBeGreaterThan(0);
+    expect(r2).toBeGreaterThan(0);
+    expect(exact).toBe(r1*r2);
+    expect(exact).toBe(n(p.exact));
+  },
+  "maths.complex-polar-quotient-argument": (p, exact) => {
+    const raw=n(p.theta1)-n(p.theta2);
+    const principal=((raw+180)%360+360)%360-180;
+    const expected=principal===-180?180:principal;
+    expect(raw).toBe(n(p.raw));
+    expect(exact).toBe(expected);
+    expect(exact).toBe(n(p.exact));
+    expect(exact).toBeGreaterThan(-180);
+    expect(exact).toBeLessThanOrEqual(180);
+  },
   "maths.differential-equation-power": (p, exact) => {
     const power=n(p.power), coefficient=n(p.coefficient), constant=n(p.constant), x=n(p.x);
     const integratedCoefficient=n(p.integratedCoefficient);
@@ -905,6 +922,8 @@ describe("Cambridge AS Mathematics Pure 1 practice coverage", () => {
     expect(complex).toContain("maths.complex-division-real-part");
     expect(complex).toContain("maths.complex-modulus");
     expect(complex).toContain("maths.complex-argument");
+    expect(complex).toContain("maths.complex-polar-product-modulus");
+    expect(complex).toContain("maths.complex-polar-quotient-argument");
   });
 
   it("matches differential equations through the A-Level topic", () => {

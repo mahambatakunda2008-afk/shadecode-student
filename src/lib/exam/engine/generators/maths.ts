@@ -851,6 +851,59 @@ export const mathsGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "maths.complex-polar-product-modulus",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "Complex numbers",
+    keywords: ["complex numbers", "polar form", "modulus", "product", "pure 3"],
+    build(rng) {
+      const r1 = rng.int(2, 6);
+      const r2 = rng.int(2, 6);
+      const theta1 = rng.pick([-150, -120, -90, -60, -30, 30, 60, 90, 120, 150] as const);
+      const theta2 = rng.pick([-150, -120, -90, -60, -30, 30, 60, 90, 120, 150] as const);
+      const exact = r1 * r2;
+      return {
+        question: `Two complex numbers are given in polar form: \\(z_1=${r1}(\\cos ${theta1}^\\circ+i\\sin ${theta1}^\\circ)\\) and \\(z_2=${r2}(\\cos ${theta2}^\\circ+i\\sin ${theta2}^\\circ)\\). Find the modulus of \\(z_1z_2\\).`,
+        numeric: exactInteger(exact),
+        working: [
+          `For a product in polar form, \\(|z_1z_2|=|z_1||z_2|\\).`,
+          `Therefore \\(|z_1z_2|=${r1}\\times${r2}=${exact}\\).`,
+          `The arguments add to ${theta1 + theta2}°, but the question asks for the modulus.`,
+        ],
+        marks: 2,
+        params: { r1, r2, theta1, theta2, exact },
+      };
+    },
+  },
+  {
+    id: "maths.complex-polar-quotient-argument",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "Complex numbers",
+    keywords: ["complex numbers", "polar form", "argument", "division", "quotient", "pure 3"],
+    build(rng) {
+      const r1 = rng.int(2, 6);
+      const r2 = rng.int(2, 6);
+      const theta1 = rng.pick([-150, -120, -90, -60, -30, 30, 60, 90, 120, 150] as const);
+      const theta2 = rng.pick([-150, -120, -90, -60, -30, 30, 60, 90, 120, 150] as const);
+      const raw = theta1 - theta2;
+      const exact = ((raw + 180) % 360 + 360) % 360 - 180;
+      const principal = exact === -180 ? 180 : exact;
+      const rounded = roundSF(principal, 3);
+      return {
+        question: `Two complex numbers are given in polar form: \\(z_1=${r1}(\\cos ${theta1}^\\circ+i\\sin ${theta1}^\\circ)\\) and \\(z_2=${r2}(\\cos ${theta2}^\\circ+i\\sin ${theta2}^\\circ)\\). Find the principal argument of \\(z_1/z_2\\) in degrees, in the interval \\(-180^\\circ < \\arg z \\leq 180^\\circ\\).`,
+        numeric: { exact: principal, tolerance: rounded.tolerance, unit: "°" },
+        working: [
+          `For division in polar form, subtract the arguments: \\(\\arg(z_1/z_2)=${theta1}^\\circ-(${theta2}^\\circ)=${raw}^\\circ\\).`,
+          `Reduce to the principal interval \\(-180^\\circ < \\arg z \\leq 180^\\circ\\): ${principal}°.`,
+          `The modulus of the quotient is ${r1}/${r2}=${r1/r2}.`,
+        ],
+        marks: 3,
+        params: { r1, r2, theta1, theta2, raw, exact: principal },
+      };
+    },
+  },
+  {
     id: "maths.differential-equation-power",
     subject: "Mathematics",
     level: "alevel",
