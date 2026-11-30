@@ -1,6 +1,7 @@
 import {
   validateCuratedMarkingRubric,
   type CuratedMarkingRubric,
+  type CuratedNumericAnswerCheck,
   type MarkingResourceEvidence,
 } from "@/lib/cortex/verify/marking-resource";
 
@@ -24,6 +25,32 @@ export interface CuratedAnswerMark {
 
 function normalizePhrase(value: string): string {
   return value.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
+}
+
+function normalizeUnit(value: string): string {
+  return value.toLocaleLowerCase().replace(/[·⋅]/g, "*").replace(/\\s+/g, "");
+}
+
+function significantFigureCount(token: string): number {
+  const mantissa = token.toLowerCase().split("e")[0].replace(/^[+-]/, "");
+  const hasDecimal = mantissa.includes(".");
+  const digits = mantissa.replace(".", "");
+  const withoutLeadingZeros = digits.replace(/^0+/, "");
+  if (!withoutLeadingZeros) return 1;
+  return hasDecimal ? withoutLeadingZeros.length : withoutLeadingZeros.replace(/0+$/, "").length;
+}
+
+function matchesNumericCheck(answer: string, check: CuratedNumericAnswerCheck): boolean {
+  const match = answer.trim().match(/([-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[-+]?\\d+)?)/i);
+  if (!match) return false;
+  const value = Number(match[1]);
+  if (!Number.isFinite(value) || !check.acceptedValues.some(target => Math.abs(value - target) <= check.tolerance)) return false;
+  const unit = answer.slice((match.index ?? 0) + match[0].length).trim();
+  const acceptedUnits = (check.acceptedUnits ?? []).map(normalizeUnit);
+  if (check.requireUnit && !unit) return false;
+  if (acceptedUnits.length && !acceptedUnits.includes(normalizeUnit(unit))) return false;
+  if (check.significantFigures !== undefined && significantFigureCount(match[1]) !== check.significantFigures) return false;
+  return true;
 }
 
 function containsAcceptedPhrase(answer: string, phrase: string): boolean {
@@ -107,7 +134,9 @@ export function markWithCuratedRubric(
 
   const normalizedAnswer = normalizePhrase(answer);
   const awardedCriteria = rubric.criteria.filter((criterion) => {
-    return criterion.acceptedAnswers.some((phrase) => containsAcceptedPhrase(normalizedAnswer, phrase));
+    const phraseMatch = criterion.acceptedAnswers.some((phrase) => containsAcceptedPhrase(normalizedAnswer, phrase));
+    const numericMatch = criterion.check?.kind === "numeric" && matchesNumericCheck(answer, criterion.check);
+    return phraseMatch || numericMatch;
   });
   const score = Math.min(maxScore, awardedCriteria.reduce((sum, criterion) => sum + criterion.marks, 0));
   const missed = rubric.criteria.filter((criterion) => !awardedCriteria.includes(criterion));
