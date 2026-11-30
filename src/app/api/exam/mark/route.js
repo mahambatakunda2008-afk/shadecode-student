@@ -64,7 +64,8 @@ function markDeterministic(questions, answers) {
       const selectedLabel = answer.match(/^(?:option\s*)?([A-D])(?:[).:\s-]|$)/i)?.[1]?.toUpperCase();
       const exactSelectionMatches = options.map((option, index) => normalizeOption(option) === normalizeOption(answer) ? index : -1).filter((index) => index >= 0);
       const selectedIndex = selectedLabel ? selectedLabel.charCodeAt(0) - 65 : exactSelectionMatches.length === 1 ? exactSelectionMatches[0] : -1;
-      const validKey = options.length >= 2 && new Set(options.map(normalizeOption)).size === options.length && Number.isInteger(answerIndex) && answerIndex >= 0 && answerIndex < options.length;
+      const normalizedOptions = options.map(normalizeOption);
+      const validKey = options.length >= 2 && normalizedOptions.every(Boolean) && new Set(normalizedOptions).size === options.length && Number.isInteger(answerIndex) && answerIndex >= 0 && answerIndex < options.length;
       const correct = Boolean(answer && validKey && selectedIndex === answerIndex);
       const expected = validKey ? `${String.fromCharCode(65 + answerIndex)}. ${options[answerIndex]}` : model;
       return { questionId: q.id, score: correct ? q.marks : 0, maxScore: q.marks, correct, feedback: correct ? "Correct." : `Incorrect. The expected answer is ${expected}.`, modelAnswer: expected, topic: q.topic };
