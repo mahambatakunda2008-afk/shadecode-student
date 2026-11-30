@@ -185,6 +185,31 @@ export const computingGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "cs.procedure-parameter-return",
+    subject: "Computer Science",
+    topic: "Algorithms and pseudocode",
+    keywords: ["procedure", "function", "parameter", "argument", "return", "subroutine", "pseudocode"],
+    build(rng) {
+      const input = rng.int(3, 12);
+      const multiplier = rng.int(2, 5);
+      const offset = rng.int(1, 9);
+      const local = input * multiplier;
+      const result = local + offset;
+      return {
+        question: `A program contains this function:\nFUNCTION Transform(Value : INTEGER) RETURNS INTEGER\n    LocalValue ← Value * ${multiplier}\n    RETURN LocalValue + ${offset}\nENDFUNCTION\n\nThe main program executes:\nAnswer ← Transform(${input})\nOUTPUT Answer\n\nWhat value is output?`,
+        numeric: exactInteger(result),
+        working: [
+          `The argument ${input} is passed to the parameter Value.`,
+          `LocalValue = ${input} × ${multiplier} = ${local}.`,
+          `The function returns LocalValue + ${offset} = ${result}.`,
+          `Answer receives the returned value, so OUTPUT displays ${result}.`,
+        ],
+        marks: 3,
+        params: { input, multiplier, offset, local, result },
+      };
+    },
+  },
+  {
     id: "cs.array-element-update",
     subject: "Computer Science",
     topic: "Arrays and data structures",

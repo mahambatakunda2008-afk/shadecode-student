@@ -231,6 +231,10 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.result) - n(p.multiplier) * n(p.outerLimit) * n(p.outerLimit), "skipped-final-inner-iteration", "The inner loop runs from 1 through Outer, including the final value. Trace every inner iteration."],
     [n(p.result) + n(p.multiplier) * n(p.outerLimit) * (n(p.outerLimit) + 1), "ran-inner-loop-one-extra-time", "The inner loop ends when Inner equals Outer. Do not include Outer + 1."],
   ],
+  "cs.procedure-parameter-return": (p) => [
+    [n(p.local), "ignored-return-offset", "The function returns LocalValue plus the offset. Include the final addition."],
+    [n(p.input) + n(p.offset), "ignored-multiplication", "The argument is multiplied inside the function before the offset is added."],
+  ],
   "cs.array-element-update": (p) => [
     [n(p.third), "kept-old-element", "The assignment changes Values[3]. Do not report the value that was there before the statement."],
     [n(p.first), "used-first-element-only", "Evaluate the complete expression on the right-hand side of the assignment."],
