@@ -986,3 +986,5 @@ export const computingGenerators: QuestionGenerator[] = [
       };
     },
   },
+
+];
