@@ -104,6 +104,12 @@ export function assessMarkingResourceUse(
     : { allowed: false, mode: "blocked", reason: "Public redistribution requires an open licence or explicit permission." };
 }
 
+export interface CuratedFollowThroughRule {
+  fromCriterionId: string;
+  operation: "add" | "subtract" | "multiply" | "divide" | "operand_divided_by_carried" | "carried_divided_by_operand";
+  operand: number;
+}
+
 export interface CuratedNumericAnswerCheck {
   kind: "numeric";
   acceptedValues: number[];
@@ -111,6 +117,7 @@ export interface CuratedNumericAnswerCheck {
   acceptedUnits?: string[];
   requireUnit?: boolean;
   significantFigures?: number;
+  followThrough?: CuratedFollowThroughRule;
 }
 
 export interface CuratedMarkingCriterion {
@@ -154,6 +161,17 @@ export function validateCuratedMarkingRubric(
       (item.check.significantFigures !== undefined &&
         (!Number.isInteger(item.check.significantFigures) || item.check.significantFigures < 1))
     )))) reasons.push("Every criterion needs a description, positive marks and approved phrase or numeric checks.");
+  const criterionPositions = new Map(rubric.criteria.map((item, index) => [item.id, index]));
+  if (criterionPositions.size !== rubric.criteria.length) reasons.push("Criterion IDs must be unique.");
+  rubric.criteria.forEach((item, index) => {
+    const rule = item.check?.followThrough;
+    if (!rule) return;
+    const sourcePosition = criterionPositions.get(rule.fromCriterionId);
+    if (sourcePosition === undefined || sourcePosition >= index) {
+      reasons.push("Follow-through must reference an earlier criterion in the same question.");
+    }
+    if (!Number.isFinite(rule.operand)) reasons.push("Follow-through operands must be finite numbers.");
+  });
   const sum = rubric.criteria.reduce((total, item) => total + item.marks, 0);
   if (Math.abs(sum - rubric.totalMarks) > 1e-8) reasons.push("Criterion marks must sum exactly to total marks.");
   if (rubric.sourceEvidenceId !== resource.id) reasons.push("Rubric source evidence ID does not match the supplied resource.");
