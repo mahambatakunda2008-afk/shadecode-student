@@ -533,7 +533,8 @@ describe("Computer Science syllabus practice coverage", () => {
     expect(pseudocode).toContain("cs.pseudocode-assignment-trace");
     expect(pseudocode).toContain("cs.pseudocode-loop-accumulator");
     const arrays = matchGenerators("Computer Science", "Arrays and data structures").map((item) => item.id);
-    expect(arrays).toContain("cs.array-element-update");\n    expect(arrays).toContain("cs.array-traversal-accumulator");
+    expect(arrays).toContain("cs.array-element-update");
+    expect(arrays).toContain("cs.array-traversal-accumulator");
     const logic = matchGenerators("Computer Science", "Boolean logic").map((item) => item.id);
     expect(logic).toContain("cs.boolean-expression-evaluation");
     const sorting = matchGenerators("Computer Science", "Sorting algorithms").map((item) => item.id);
@@ -543,7 +544,8 @@ describe("Computer Science syllabus practice coverage", () => {
     expect(sorting).toContain("cs.merge-sort-comparisons");
     const searching = matchGenerators("Computer Science", "Searching algorithms").map((item) => item.id);
     expect(searching).toContain("cs.linear-search-comparisons");
-    expect(searching).toContain("cs.binary-search-comparisons");\n    expect(searching).toContain("cs.recursive-factorial-trace");
+    expect(searching).toContain("cs.binary-search-comparisons");
+    expect(searching).toContain("cs.recursive-factorial-trace");
   });
 
   it("builds a reproducible pseudocode practice set without an AI provider", () => {
