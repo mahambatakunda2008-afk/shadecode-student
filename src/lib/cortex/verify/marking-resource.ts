@@ -112,7 +112,7 @@ export interface CuratedFollowThroughRule {
 
 export interface CuratedNumericAnswerCheck {
   kind: "numeric";
-  acceptedValues: number[];
+  acceptedValues?: number[];
   tolerance: number;
   acceptedUnits?: string[];
   requireUnit?: boolean;
@@ -156,8 +156,8 @@ export function validateCuratedMarkingRubric(
     item.acceptedAnswers.some(answer => !answer.trim()) ||
     (item.check && (
       item.check.kind !== "numeric" ||
-      !item.check.acceptedValues.length ||
-      item.check.acceptedValues.some(value => !Number.isFinite(value)) ||
+      (!item.check.followThrough && !item.check.acceptedValues?.length) ||
+      (item.check.acceptedValues ?? []).some(value => !Number.isFinite(value)) ||
       !Number.isFinite(item.check.tolerance) || item.check.tolerance < 0 ||
       (item.check.requireUnit && !item.check.acceptedUnits?.length) ||
       (item.check.significantFigures !== undefined &&
