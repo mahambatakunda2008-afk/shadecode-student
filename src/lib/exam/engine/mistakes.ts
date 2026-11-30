@@ -70,6 +70,11 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.coefficientX)**2*n(p.varianceX)-n(p.coefficientY)**2*n(p.varianceY), "subtracted-independent-variances", "For independent variables, the variances add even when the expression contains a subtraction."],
     [n(p.coefficientX)*n(p.coefficientX)*n(p.varianceX)+n(p.coefficientY)*n(p.varianceY), "squared-only-one-coefficient", "Both coefficients must be squared before multiplying by their respective variances."],
   ],
+  "maths.sample-proportion-confidence-margin": (p) => [
+    [n(p.standardError), "omitted-critical-value", "The standard error is only the half-width before applying the 95% critical value. Multiply it by 1.96."],
+    [Math.sqrt(n(p.sampleProportion)*(1-n(p.sampleProportion))/n(p.sampleSize)), "used-standard-error-as-margin", "For a 95% confidence interval, multiply the standard error by 1.96 to obtain the margin of error."],
+    [1.96*n(p.sampleProportion)*(1-n(p.sampleProportion))/n(p.sampleSize), "forgot-square-root", "The standard error contains the square root of p̂(1 − p̂)/n. Take the square root before multiplying by 1.96."],
+  ],
   "maths.sample-mean-standard-error": (p) => [
     [n(p.populationStandardDeviation)/n(p.sampleSize), "divided-by-n", "The standard deviation of the sample mean is σ divided by √n, not by n."],
     [n(p.populationStandardDeviation)**2/n(p.sampleSize), "gave-variance-not-standard-deviation", "That is the variance of the sample mean. Take its square root to obtain the standard deviation."],

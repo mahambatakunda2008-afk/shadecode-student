@@ -1388,6 +1388,32 @@ export const mathsGenerators: QuestionGenerator[] = [
   },
 
   {
+    id: "maths.sample-proportion-confidence-margin",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "Sampling and estimation",
+    keywords: ["confidence interval", "sample proportion", "population proportion", "large sample", "statistics 2"],
+    build(rng) {
+      const sampleSize = rng.pick([400, 625, 900, 1600]);
+      const sampleProportion = rng.pick([0.2, 0.3, 0.4, 0.6, 0.7, 0.8]);
+      const successes = sampleSize * sampleProportion;
+      const standardError = Math.sqrt(sampleProportion * (1 - sampleProportion) / sampleSize);
+      const criticalValue = 1.96;
+      const margin = criticalValue * standardError;
+      return {
+        question: "In a random sample of " + sampleSize + " people, the sample proportion with a particular characteristic is " + sampleProportion + ". Using the 95% normal critical value 1.96, calculate the margin of error for an approximate confidence interval for the population proportion. Give your answer as a proportion to 3 significant figures.",
+        numeric: { exact: margin, tolerance: 0.0005 },
+        working: [
+          "The estimated standard error is √[p̂(1 − p̂)/n] = √[" + sampleProportion + " × " + (1 - sampleProportion) + " ÷ " + sampleSize + "] = " + standardError.toFixed(6) + ".",
+          "The margin of error is 1.96 × standard error = " + margin.toFixed(6) + ".",
+          "To 3 significant figures, the margin of error is " + Number(margin.toPrecision(3)) + ".",
+        ],
+        marks: 3,
+        params: { sampleSize, sampleProportion, successes, standardError, criticalValue, margin, exact: margin },
+      };
+    },
+  },
+  {
     id: "maths.continuous-pdf-linear-probability",
     subject: "Mathematics",
     level: "alevel",

@@ -353,6 +353,18 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(sampleSize).toBeGreaterThan(1);
     expect(sigma).toBeGreaterThan(0);
   },
+  "maths.sample-proportion-confidence-margin": (p, exact) => {
+    const sampleSize=n(p.sampleSize), proportion=n(p.sampleProportion);
+    const independentlyCalculated=1.96*Math.sqrt(proportion*(1-proportion)/sampleSize);
+    expect(n(p.successes)).toBe(sampleSize*proportion);
+    near(n(p.standardError),Math.sqrt(proportion*(1-proportion)/sampleSize));
+    near(exact,independentlyCalculated);
+    near(exact,n(p.margin));
+    near(exact,n(p.exact));
+    expect(proportion).toBeGreaterThan(0);
+    expect(proportion).toBeLessThan(1);
+    expect(sampleSize).toBeGreaterThanOrEqual(400);
+  },
   "maths.normal-mean-hypothesis-test-statistic": (p, exact) => {
     const mu=n(p.hypothesisedMean), sigma=n(p.populationStandardDeviation);
     const sampleSize=n(p.sampleSize), sampleMean=n(p.sampleMean);
