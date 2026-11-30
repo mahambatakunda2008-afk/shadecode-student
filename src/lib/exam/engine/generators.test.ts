@@ -134,6 +134,13 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
   "maths.binomial-coefficient": (p, exact) => expect(exact).toBe(factorial(n(p.n)) / (factorial(n(p.r)) * factorial(n(p.n) - n(p.r)))),
   "maths.gradient": (p, exact) => expect((n(p.y1) + n(p.m) * n(p.dx) - n(p.y1)) / ((n(p.x1) + n(p.dx)) - n(p.x1))).toBe(exact),
   "physics.density": (p, exact) => near(n(p.mass) / n(p.volume), exact),
+  "physics.practical-repeat-readings": (p, exact) => {
+    const readings = p.readings as number[];
+    expect(readings.length).toBe(4);
+    const range = Math.max(...readings) - Math.min(...readings);
+    expect(range).toBe(n(p.spread));
+    expect(exact).toBe(range / 2);
+  },
   "physics.practical-percentage-uncertainty": (p, exact) => {
     expect(n(p.measured)).toBeGreaterThan(0);
     expect(n(p.absoluteUncertainty)).toBeGreaterThan(0);
