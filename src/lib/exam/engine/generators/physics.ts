@@ -534,7 +534,7 @@ export const physicsGenerators: QuestionGenerator[] = [
       const initial = rng.int(2, 12);
       const impulse = rng.int(1, 8) * 10;
       const exact = initial + impulse / mass;
-      const numeric = { ...roundSF(exact, 3), unit: "m s^-1" };
+      const numeric = { exact, tolerance: roundSF(exact, 3).tolerance, unit: "m s^-1" };
       return {
         question: `A ${mass} kg object initially moves to the right at ${initial} m s⁻¹. A resultant impulse of ${impulse} N s acts to the right. Calculate its final velocity, to 3 significant figures (m s⁻¹).`,
         numeric,
