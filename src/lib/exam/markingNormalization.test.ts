@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { normalizeExamMarkingResults } from "./markingNormalization";
+import { calculateExamScore } from "./scoring";
 
 describe("normalizeExamMarkingResults", () => {
   const questions = [
@@ -43,5 +44,19 @@ describe("normalizeExamMarkingResults", () => {
       { questionId: 1, score: 2 },
     ]);
     expect(results.map((result) => result.questionId)).toEqual([1, 2]);
+  });
+
+  it("prevents duplicate or invented rows from inflating the final percentage", () => {
+    const results = normalizeExamMarkingResults(questions, [
+      { questionId: 1, score: 2 },
+      { questionId: 1, score: 2 },
+      { questionId: 999, score: 1000 },
+    ]);
+    expect(calculateExamScore(questions, results)).toMatchObject({
+      totalScore: 2,
+      maxScore: 5,
+      percentage: 40,
+      grade: "E",
+    });
   });
 });
