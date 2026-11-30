@@ -247,6 +247,18 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
   "physics.gravitational-pe": (p, exact) => near(n(p.m) * n(p.h) * 9.81, exact),
   "physics.power": (p, exact) => near(exact * n(p.t), n(p.work)),
   "physics.momentum-collision": (p, exact) => near((n(p.m1) + n(p.m2)) * exact, n(p.m1) * n(p.u1)),
+  "physics.momentum-two-stage-collisions": (p, exact) => {
+    const m1=n(p.m1), m2=n(p.m2), m3=n(p.m3), u=n(p.initialSpeed);
+    const firstCombinedMass=m1+m2, totalMass=firstCombinedMass+m3;
+    const firstVelocity=(m1*u)/firstCombinedMass;
+    const secondVelocity=(firstCombinedMass*firstVelocity)/totalMass;
+    expect(firstCombinedMass).toBe(n(p.combinedMass));
+    expect(totalMass).toBe(n(p.totalMass));
+    near(firstVelocity,n(p.firstSpeed));
+    near(secondVelocity,exact);
+    // Total momentum before and after both perfectly inelastic collisions.
+    near(totalMass*exact,m1*u);
+  },
   "physics.momentum-opposite-directions": (p, exact) => {
     const m1 = n(p.m1), m2 = n(p.m2), u1 = n(p.u1), u2 = n(p.u2);
     expect(m1).toBeGreaterThan(0);
@@ -638,6 +650,7 @@ describe("Cambridge AS Physics practice coverage", () => {
     expect(momentum).toContain("physics.impulse-from-force-time");
     expect(momentum).toContain("physics.impulse-change-in-momentum");
     expect(momentum).toContain("physics.impulse-triangular-force-time-graph");
+    expect(momentum).toContain("physics.momentum-two-stage-collisions");
   });
 
   it("matches work and energy questions through the learner-facing topic", () => {

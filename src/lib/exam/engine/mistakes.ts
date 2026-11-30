@@ -150,6 +150,10 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.u1), "ignored-masses", "Use conservation of momentum: m₁u₁ = (m₁ + m₂)v."],
     [(n(p.m1) * n(p.u1)) / n(p.m2), "used-one-mass", "After they stick together both masses move: divide by m₁ + m₂."],
   ],
+  "physics.momentum-two-stage-collisions": (p) => [
+    [(n(p.m1) * n(p.initialSpeed)) / (n(p.m1) + n(p.m2)), "stopped-after-first-collision", "That is the speed after the first collision only. Apply conservation of momentum again when the joined pair hits the third trolley."],
+    [(n(p.m1) * n(p.initialSpeed)) / (n(p.m1) + n(p.m2) + n(p.m3) - 1), "incorrect-final-mass", "After the second collision, all three trolleys move together. Use the sum of all three masses."],
+  ],
   "physics.momentum-opposite-directions": (p) => [
     [(n(p.m1) * n(p.u1) + n(p.m2) * n(p.u2)) / (n(p.m1) + n(p.m2)), "treated-directions-as-same", "Opposite directions have opposite signs. Choose a positive direction before adding momentum."],
     [(n(p.m1) * n(p.u1)) / (n(p.m1) + n(p.m2)), "ignored-second-trolley", "Include the momentum of both trolleys, using a negative sign for the trolley moving left."],

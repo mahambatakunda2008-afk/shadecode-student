@@ -271,6 +271,34 @@ export const physicsGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "physics.momentum-two-stage-collisions",
+    subject: "Physics",
+    topic: "Momentum",
+    keywords: ["momentum", "two-stage collision", "successive collisions", "conservation", "inelastic", "mechanics"],
+    build(rng) {
+      const m1 = rng.int(2, 8), m2 = rng.int(2, 8), m3 = rng.int(2, 8);
+      const initialSpeed = rng.int(4, 18);
+      const combinedMass = m1 + m2;
+      const firstSpeed = (m1 * initialSpeed) / combinedMass;
+      const totalMass = combinedMass + m3;
+      const exact = (combinedMass * firstSpeed) / totalMass;
+      const { rounded, numeric } = sf3(exact, "m s^-1");
+      const firstRounded = roundSF(firstSpeed, 3).value;
+      return {
+        question: `A trolley of mass ${m1} kg moves to the right at ${initialSpeed} m s⁻¹ and collides with a stationary trolley of mass ${m2} kg. They stick together. The combined trolleys then collide with a stationary trolley of mass ${m3} kg and again stick together. Calculate the final speed of all three trolleys, to 3 significant figures (m s⁻¹).`,
+        numeric,
+        working: [
+          "First collision: conserve momentum for the first two trolleys.",
+          `v₁ = (${m1} × ${initialSpeed}) ÷ (${m1} + ${m2}) = ${firstRounded} m s⁻¹.`,
+          "Second collision: the joined pair collides with the third stationary trolley.",
+          `v₂ = [(${m1 + m2}) × v₁] ÷ (${m1 + m2 + m3}) = ${rounded} m s⁻¹.`,
+        ],
+        marks: 4,
+        params: { m1, m2, m3, initialSpeed, combinedMass, firstSpeed, totalMass },
+      };
+    },
+  },
+  {
     id: "physics.parallel-resistors",
     subject: "Physics",
     topic: "Electric circuits",
