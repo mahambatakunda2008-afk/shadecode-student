@@ -227,6 +227,10 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.absoluteUncertainty) * 100, "forgot-to-divide-by-measured-value", "Divide the absolute uncertainty by the measured value before multiplying by 100."],
     [(n(p.measured) / n(p.absoluteUncertainty)) * 100, "inverted-uncertainty-ratio", "Use absolute uncertainty ÷ measured value, not measured value ÷ uncertainty."],
   ],
+  "physics.practical-graph-intercept": (p) => [
+    [n(p.y1), "used-point-y-value", "That is the y-coordinate of one measured point, not the y-intercept. Substitute into y = mx + c."],
+    [n(p.y1) + n(p.gradient) * n(p.x1), "added-gradient-term", "Rearrange y = mx + c to c = y − mx. Subtract the gradient term."],
+  ],
   "physics.practical-graph-gradient": (p) => [
     [n(p.y2) - n(p.y1), "used-rise-only", "Gradient is rise divided by run. Divide the change in voltage by the change in time."],
     [n(p.dx) / n(p.gradient), "inverted-gradient", "Gradient is Δy ÷ Δx, not Δx ÷ Δy."],
