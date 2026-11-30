@@ -359,7 +359,7 @@ export const physicsGenerators: QuestionGenerator[] = [
   {
     id: "physics.impulse-from-force-time",
     subject: "Physics",
-    topic: "Momentum and impulse",
+    topic: "Momentum",
     keywords: ["impulse", "momentum", "force", "time", "change", "mechanics"],
     build(rng) {
       const force = rng.int(20, 180);
