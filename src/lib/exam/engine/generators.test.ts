@@ -54,7 +54,7 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(x2).toBeGreaterThan(x1);
     expect(y2).toBeGreaterThan(y1);
     expect((x1 + x2) / 2).toBe(exact);
-    expect((y1 + y2) / 2).toBe((y1 + y2) / 2);
+    expect((y1 + y2) / 2).toBe(n(p.midpointY));
   },
   "maths.coordinate-line-intercept": (p, exact) => {
     const m = n(p.m), x = n(p.x), y = n(p.y), c = n(p.c);
@@ -138,6 +138,14 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(n(p.measured)).toBeGreaterThan(0);
     expect(n(p.absoluteUncertainty)).toBeGreaterThan(0);
     near((n(p.absoluteUncertainty) / n(p.measured)) * 100, exact);
+  },
+  "physics.practical-graph-intercept": (p, exact) => {
+    const x1 = n(p.x1), x2 = n(p.x2), y1 = n(p.y1), y2 = n(p.y2);
+    const gradient = (y2 - y1) / (x2 - x1);
+    expect(gradient).toBe(n(p.gradient));
+    expect(y1 - gradient * x1).toBe(exact);
+    expect(y2 - gradient * x2).toBe(exact);
+    expect(exact).toBe(n(p.intercept));
   },
   "physics.practical-graph-gradient": (p, exact) => {
     expect(n(p.x2) - n(p.x1)).toBe(n(p.dx));
