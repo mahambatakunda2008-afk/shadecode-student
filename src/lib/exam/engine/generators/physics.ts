@@ -401,7 +401,7 @@ export const physicsGenerators: QuestionGenerator[] = [
   {
     id: "physics.acceleration-from-velocity-time",
     subject: "Physics",
-    topic: "Motion",
+    topic: "Kinematics",
     keywords: ["acceleration", "velocity", "speed", "motion", "kinematics", "change", "time"],
     build(rng) {
       const initial = rng.int(2, 12);
