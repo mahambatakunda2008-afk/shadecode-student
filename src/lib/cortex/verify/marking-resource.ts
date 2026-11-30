@@ -104,11 +104,21 @@ export function assessMarkingResourceUse(
     : { allowed: false, mode: "blocked", reason: "Public redistribution requires an open licence or explicit permission." };
 }
 
+export interface CuratedNumericAnswerCheck {
+  kind: "numeric";
+  acceptedValues: number[];
+  tolerance: number;
+  acceptedUnits?: string[];
+  requireUnit?: boolean;
+  significantFigures?: number;
+}
+
 export interface CuratedMarkingCriterion {
   id: string;
   description: string;
   marks: number;
   acceptedAnswers: string[];
+  check?: CuratedNumericAnswerCheck;
 }
 
 export interface CuratedMarkingRubric {
@@ -132,8 +142,18 @@ export function validateCuratedMarkingRubric(
   if (!rubric.criteria.length) reasons.push("At least one marking criterion is required.");
   if (!Number.isFinite(rubric.totalMarks) || rubric.totalMarks <= 0) reasons.push("Total marks must be positive.");
   if (rubric.criteria.some(item => !item.id.trim() || !item.description.trim() ||
-    !Number.isFinite(item.marks) || item.marks <= 0 || !item.acceptedAnswers.length ||
-    item.acceptedAnswers.some(answer => !answer.trim()))) reasons.push("Every criterion needs a description, positive marks and approved answer phrases.");
+    !Number.isFinite(item.marks) || item.marks <= 0 ||
+    (!item.acceptedAnswers.length && !item.check) ||
+    item.acceptedAnswers.some(answer => !answer.trim()) ||
+    (item.check && (
+      item.check.kind !== "numeric" ||
+      !item.check.acceptedValues.length ||
+      item.check.acceptedValues.some(value => !Number.isFinite(value)) ||
+      !Number.isFinite(item.check.tolerance) || item.check.tolerance < 0 ||
+      (item.check.requireUnit && !item.check.acceptedUnits?.length) ||
+      (item.check.significantFigures !== undefined &&
+        (!Number.isInteger(item.check.significantFigures) || item.check.significantFigures < 1))
+    )))) reasons.push("Every criterion needs a description, positive marks and approved phrase or numeric checks.");
   const sum = rubric.criteria.reduce((total, item) => total + item.marks, 0);
   if (Math.abs(sum - rubric.totalMarks) > 1e-8) reasons.push("Criterion marks must sum exactly to total marks.");
   if (rubric.sourceEvidenceId !== resource.id) reasons.push("Rubric source evidence ID does not match the supplied resource.");
