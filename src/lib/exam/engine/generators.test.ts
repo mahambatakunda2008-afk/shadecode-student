@@ -236,7 +236,8 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
   "maths.complex-conjugate-root-factor": (p, exact) => {
     const real=n(p.real), imaginary=n(p.imaginary);
     const conjugateProduct=(real+imaginary*1)*(real-imaginary*1);
-    expect(conjugateProduct).toBe(real*real+imaginary*imaginary);
+    const realPolynomialProduct=real*real-(imaginary*imaginary)*(-1);
+    expect(conjugateProduct).toBe(realPolynomialProduct);
     expect(exact).toBe(n(p.constant));
     expect(exact).toBeGreaterThan(0);
     expect(n(p.linear)).toBe(-2*real);
