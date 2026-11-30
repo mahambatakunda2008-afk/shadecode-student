@@ -1152,4 +1152,37 @@ export const mathsGenerators: QuestionGenerator[] = [
     },
   },
 
+
+  {
+    id: "maths.normal-upper-tail-quantile",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "The normal distribution",
+    keywords: ["normal distribution", "standardisation", "normal tables", "upper tail", "statistics 1"],
+    build(rng) {
+      const mean = rng.int(40, 80);
+      const standardDeviation = rng.int(3, 8);
+      const options = [
+        { tail: "10%", z: 1.282 },
+        { tail: "5%", z: 1.645 },
+        { tail: "1%", z: 2.326 },
+      ];
+      const selected = options[rng.int(0, options.length - 1)];
+      const exact = mean + selected.z * standardDeviation;
+      const rounded = roundSF(exact, 3);
+      return {
+        question: `A random variable \\(X\\) is normally distributed with mean \\(\\mu=${mean}\\) and standard deviation \\(\\sigma=${standardDeviation}\\). Find the value of x such that \\(P(X>x)=${selected.tail}\\). Use the standard normal tables and give your answer to 3 significant figures.`,
+        numeric: { exact, tolerance: rounded.tolerance },
+        working: [
+          `Let \\(Z=\\frac{X-\\mu}{\\sigma}\\). The upper-tail probability ${selected.tail} corresponds to \\(z=${selected.z}\\) from the standard normal tables.`,
+          `Standardise: \\(\\frac{x-${mean}}{${standardDeviation}}=${selected.z}\\).`,
+          `Rearrange: \\(x=${mean}+${selected.z}\\times${standardDeviation}\\).`,
+          `Therefore \\(x\\approx ${rounded.value}\\) to 3 significant figures.`,
+        ],
+        marks: 3,
+        params: { mean, standardDeviation, tail: selected.tail, z: selected.z, exact },
+      };
+    },
+  },
+
 ];

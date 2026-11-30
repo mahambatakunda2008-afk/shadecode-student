@@ -31,6 +31,12 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
 
 
 
+
+  "maths.normal-upper-tail-quantile": (p) => [
+    [n(p.mean)-n(p.z)*n(p.standardDeviation), "used-lower-tail", "The question gives an upper-tail probability, so x is above the mean. Add zσ to the mean."],
+    [n(p.mean)+n(p.z)/n(p.standardDeviation), "divided-by-standard-deviation", "Rearranging z = (x − μ)/σ gives x = μ + zσ. Multiply by the standard deviation."],
+    [n(p.mean)+n(p.standardDeviation), "ignored-standard-score", "The z-value from the normal table is not necessarily 1. Use the stated upper-tail probability to select the correct z-value."],
+  ],
   "maths.geometric-first-success": (p) => [
     [n(p.probability)**n(p.trial), "used-success-every-trial", "Only the final trial is a success. The preceding trials are failures, each with probability 1 − p."],
     [(1-n(p.probability))**n(p.trial)*n(p.probability), "one-extra-failure", "There are r − 1 failures before the first success on trial r, not r failures."],

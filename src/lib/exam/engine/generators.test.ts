@@ -229,6 +229,14 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
 
 
 
+
+  "maths.normal-upper-tail-quantile": (p, exact) => {
+    const mean=n(p.mean), standardDeviation=n(p.standardDeviation), z=n(p.z);
+    near(exact,mean+z*standardDeviation);
+    expect(standardDeviation).toBeGreaterThan(0);
+    expect([1.282,1.645,2.326]).toContain(z);
+    expect(["10%","5%","1%"]).toContain(String(p.tail));
+  },
   "maths.geometric-first-success": (p, exact) => {
     const probability=n(p.probability), trial=n(p.trial);
     const independentlyCalculated=(1-probability)**(trial-1)*probability;
@@ -1060,7 +1068,12 @@ describe("Cambridge AS Mathematics Pure 1 practice coverage", () => {
     expect(moments).toContain("physics.equilibrium-moments-beam");
   });
 
-describe("Computer Science syllabus practice coverage", () => {
+
+  it("matches standardisation questions under the normal distribution syllabus topic", () => {
+    const normal = matchGenerators("Mathematics", "The normal distribution").map((item) => item.id);
+    expect(normal).toContain("maths.normal-upper-tail-quantile");
+  });
+\ndescribe("Computer Science syllabus practice coverage", () => {
   it("matches pseudocode tracing and array questions by learner-facing topic", () => {
     const pseudocode = matchGenerators("Computer Science", "Algorithms and pseudocode").map((item) => item.id);
     expect(pseudocode).toContain("cs.pseudocode-assignment-trace");
