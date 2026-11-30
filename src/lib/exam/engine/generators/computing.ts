@@ -290,4 +290,40 @@ export const computingGenerators: QuestionGenerator[] = [
     },
   }
 
+
+  {
+    id: "cs.insertion-sort-shifts",
+    subject: "Computer Science",
+    topic: "Sorting algorithms",
+    keywords: ["insertion", "sort", "sorting", "algorithm", "pass", "shift", "shifts", "comparison", "comparisons", "trace"],
+    build(rng) {
+      const length = rng.int(5, 8);
+      const values = rng.shuffle(Array.from({ length: 10 }, (_, index) => (index + 1) * 3)).slice(0, length);
+      const working = [...values];
+      const trace: string[] = [];
+      let shifts = 0;
+      let comparisons = 0;
+      for (let index = 1; index < working.length; index++) {
+        const key = working[index];
+        let position = index - 1;
+        while (position >= 0) {
+          comparisons++;
+          if (working[position] <= key) break;
+          working[position + 1] = working[position];
+          position--;
+          shifts++;
+        }
+        working[position + 1] = key;
+        trace.push(`Insert ${key}: [${working.join(", ")}]`);
+      }
+      return {
+        question: `An insertion sort arranges values into ascending order. Starting array: [${values.join(", ")}]. The algorithm inserts each next value into the correct position in the sorted left-hand section, shifting larger values one place to the right. How many shifts are made during the complete sort?`,
+        numeric: exactInteger(shifts),
+        working: [...trace, `Total shifts = ${shifts}.`],
+        marks: 2,
+        params: { values: values.join(","), shifts, comparisons, length },
+      };
+    },
+  },
+
 ];
