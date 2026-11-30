@@ -132,6 +132,28 @@ export const physicsGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "physics.useful-power-efficiency",
+    subject: "Physics",
+    topic: "Work, energy and power",
+    keywords: ["efficiency", "useful power", "input power", "output power", "energy transfer"],
+    build(rng) {
+      const inputPower = rng.int(2, 20) * 200;
+      const efficiency = rng.int(4, 18) * 5;
+      const usefulPower = inputPower * efficiency / 100;
+      return {
+        question: `A motor has an input power of ${inputPower} W and an efficiency of ${efficiency}%. Calculate its useful output power in W.`,
+        numeric: exactInteger(usefulPower),
+        working: [
+          "Efficiency = (useful output power ÷ input power) × 100%.",
+          "Rearrange: useful output power = (efficiency ÷ 100) × input power.",
+          `= (${efficiency} ÷ 100) × ${inputPower} = ${usefulPower} W.`,
+        ],
+        marks: 3,
+        params: { inputPower, efficiency, usefulPower },
+      };
+    },
+  },
+  {
     id: "physics.efficiency-energy",
     subject: "Physics",
     topic: "Work, energy and power",
