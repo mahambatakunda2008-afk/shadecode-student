@@ -150,6 +150,10 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.u1), "ignored-masses", "Use conservation of momentum: m₁u₁ = (m₁ + m₂)v."],
     [(n(p.m1) * n(p.u1)) / n(p.m2), "used-one-mass", "After they stick together both masses move: divide by m₁ + m₂."],
   ],
+  "physics.momentum-opposite-directions": (p, exact) => [
+    [(n(p.m1) * n(p.u1) + n(p.m2) * n(p.u2)) / (n(p.m1) + n(p.m2)), "treated-directions-as-same", "Opposite directions have opposite signs. Choose a positive direction before adding momentum."],
+    [Math.abs(exact), "reported-speed-only", "Velocity includes direction. Keep the sign to show whether the combined trolley moves left or right."],
+  ],
   "physics.parallel-resistors": (p) => [
     [n(p.r1) + n(p.r2), "added-as-series", "That is the series total. For parallel, add the reciprocals."],
     [1 / n(p.r1) + 1 / n(p.r2), "forgot-to-invert", "That is 1/R. Invert it to get R."],

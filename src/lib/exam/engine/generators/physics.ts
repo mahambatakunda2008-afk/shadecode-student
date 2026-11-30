@@ -247,6 +247,30 @@ export const physicsGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "physics.momentum-opposite-directions",
+    subject: "Physics",
+    topic: "Momentum",
+    keywords: ["momentum", "collision", "opposite directions", "signed velocity", "conservation", "mechanics"],
+    build(rng) {
+      const m1 = rng.int(2, 8), m2 = rng.int(2, 8);
+      const u1 = rng.int(4, 18), u2 = rng.int(2, 12);
+      const exact = (m1 * u1 - m2 * u2) / (m1 + m2);
+      const { rounded, numeric } = sf3(exact, "m s^-1");
+      const direction = exact > 0 ? "to the right" : exact < 0 ? "to the left" : "at rest";
+      return {
+        question: `Two trolleys move towards each other on a straight track. Trolley A has mass ${m1} kg and velocity +${u1} m s⁻¹ (right is positive). Trolley B has mass ${m2} kg and velocity −${u2} m s⁻¹. They collide and stick together. Calculate their final velocity, including its direction, to 3 significant figures (m s⁻¹). A positive answer means right; a negative answer means left.`,
+        numeric,
+        working: [
+          "Take right as positive and apply conservation of momentum.",
+          `m₁u₁ + m₂u₂ = (m₁ + m₂)v.`,
+          `v = [(${m1} × ${u1}) + (${m2} × −${u2})] ÷ (${m1} + ${m2}) = ${rounded} m s⁻¹ (${direction}).`,
+        ],
+        marks: 4,
+        params: { m1, m2, u1, u2, direction },
+      };
+    },
+  },
+  {
     id: "physics.parallel-resistors",
     subject: "Physics",
     topic: "Electric circuits",

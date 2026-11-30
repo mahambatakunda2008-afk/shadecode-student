@@ -228,6 +228,15 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
   "physics.gravitational-pe": (p, exact) => near(n(p.m) * n(p.h) * 9.81, exact),
   "physics.power": (p, exact) => near(exact * n(p.t), n(p.work)),
   "physics.momentum-collision": (p, exact) => near((n(p.m1) + n(p.m2)) * exact, n(p.m1) * n(p.u1)),
+  "physics.momentum-opposite-directions": (p, exact) => {
+    const m1 = n(p.m1), m2 = n(p.m2), u1 = n(p.u1), u2 = n(p.u2);
+    expect(m1).toBeGreaterThan(0);
+    expect(m2).toBeGreaterThan(0);
+    expect(u1).toBeGreaterThan(0);
+    expect(u2).toBeGreaterThan(0);
+    near((m1 + m2) * exact, m1 * u1 - m2 * u2);
+    expect(p.direction).toBe(exact > 0 ? "to the right" : exact < 0 ? "to the left" : "at rest");
+  },
   "physics.parallel-resistors": (p, exact) => near(1 / exact, 1 / n(p.r1) + 1 / n(p.r2)),
   "physics.ohms-law": (p, exact) => near(exact * n(p.r), n(p.v)),
   "physics.wave-speed": (p, exact) => near(exact / n(p.f), n(p.lambda), 1e-9),
@@ -603,6 +612,13 @@ describe("Computer Science syllabus practice coverage", () => {
 });
 
 describe("Cambridge AS Physics practice coverage", () => {
+  it("matches momentum and impulse questions through the learner-facing topic", () => {
+    const momentum = matchGenerators("Physics", "Momentum").map((item) => item.id);
+    expect(momentum).toContain("physics.momentum-collision");
+    expect(momentum).toContain("physics.momentum-opposite-directions");
+    expect(momentum).toContain("physics.impulse-from-force-time");
+  });
+
   it("matches work and energy questions through the learner-facing topic", () => {
     const workEnergy = matchGenerators("Physics", "Work, energy and power").map((item) => item.id);
     expect(workEnergy).toContain("physics.work-done");
