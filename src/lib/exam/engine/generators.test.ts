@@ -228,6 +228,16 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
 
 
 
+
+  "maths.geometric-first-success": (p, exact) => {
+    const probability=n(p.probability), trial=n(p.trial);
+    const independentlyCalculated=(1-probability)**(trial-1)*probability;
+    near(exact,independentlyCalculated);
+    expect(n(p.numerator)/5).toBe(probability);
+    expect(trial).toBeGreaterThan(1);
+    expect(probability).toBeGreaterThan(0);
+    expect(probability).toBeLessThan(1);
+  },
   "maths.binomial-exact-probability": (p, exact) => {
     const trials=n(p.trials), successes=n(p.successes), probability=n(p.probability);
     let choose=1;
@@ -1020,6 +1030,7 @@ describe("Cambridge AS Mathematics Pure 1 practice coverage", () => {
     expect(integration).toContain("maths.integration-substitution-power");
     const discrete = matchGenerators("Mathematics", "Discrete random variables").map((item) => item.id);
     expect(discrete).toContain("maths.binomial-exact-probability");
+    expect(discrete).toContain("maths.geometric-first-success");
     const differentiation = matchGenerators("Mathematics", "Differentiation").map((item) => item.id);
     expect(differentiation).toContain("maths.differentiate-at-point");
     expect(differentiation).toContain("maths.chain-rule-power");

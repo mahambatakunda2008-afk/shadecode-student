@@ -1124,4 +1124,32 @@ export const mathsGenerators: QuestionGenerator[] = [
     },
   },
 
+
+  {
+    id: "maths.geometric-first-success",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "Discrete random variables",
+    keywords: ["probability", "geometric distribution", "Geo(p)", "first success", "discrete random variables", "statistics 1"],
+    build(rng) {
+      const numerator = rng.int(1, 4);
+      const probability = numerator / 5;
+      const trial = rng.int(2, 6);
+      const exact = (1-probability)**(trial-1)*probability;
+      const rounded = roundSF(exact, 3);
+      return {
+        question: `Independent trials each have probability \\(\\frac{${numerator}}{5}\\) of success. Let \\(X\\) be the trial on which the first success occurs. Find \\(P(X=${trial})\\), giving your answer to 3 significant figures.`,
+        numeric: { exact, tolerance: rounded.tolerance },
+        working: [
+          `A geometric distribution models the trial number of the first success. Here \\(p=\\frac{${numerator}}{5}\\).`,
+          `For the first success on trial ${trial}, the first ${trial-1} trials must be failures, followed by one success.`,
+          `\\(P(X=${trial})=(1-p)^{${trial-1}}p=\\left(\\frac{${5-numerator}}{5}\\right)^{${trial-1}}\\frac{${numerator}}{5}\\).`,
+          `\\(P(X=${trial})\\approx ${rounded.value}\\) to 3 significant figures.`,
+        ],
+        marks: 3,
+        params: { numerator, probability, trial, exact },
+      };
+    },
+  },
+
 ];

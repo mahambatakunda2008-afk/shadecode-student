@@ -30,6 +30,12 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
 
 
 
+
+  "maths.geometric-first-success": (p) => [
+    [n(p.probability)**n(p.trial), "used-success-every-trial", "Only the final trial is a success. The preceding trials are failures, each with probability 1 − p."],
+    [(1-n(p.probability))**n(p.trial)*n(p.probability), "one-extra-failure", "There are r − 1 failures before the first success on trial r, not r failures."],
+    [(1-n(p.probability))**(n(p.trial)-1), "stopped-before-success", "Include the probability p of success on the final trial after the r − 1 failures."],
+  ],
   "maths.binomial-exact-probability": (p) => [
     [n(p.combinations)*n(p.probability)**n(p.successes)*(1-n(p.probability))**(n(p.trials)-n(p.successes)-1), "one-fewer-failure-factor", "The exponent of (1 − p) is n − r. Count every trial that is not a success."],
     [n(p.combinations)*n(p.probability)**(n(p.trials)-n(p.successes))*(1-n(p.probability))**n(p.successes), "swapped-success-and-failure-powers", "The power of p is the number of successes r. The power of (1 − p) is n − r."],
