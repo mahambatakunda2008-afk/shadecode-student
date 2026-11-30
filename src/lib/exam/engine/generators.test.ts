@@ -363,6 +363,15 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(n(p.result)).toBe(expected);
   },
 
+  "cs.stack-operation-trace": (p,e) => {
+    const initial=String(p.initial).split(",").filter(Boolean).map(Number);
+    const stack=[...initial];
+    for (const operation of String(p.operations).split(",")) {
+      if (operation.startsWith("PUSH:")) stack.push(Number(operation.slice(5)));
+      else if (operation==="POP") { expect(stack.length).toBeGreaterThan(0); stack.pop(); }
+    }
+    expect(stack.length).toBe(e); expect(stack.length).toBe(n(p.finalSize));
+  },
   "cs.bubble-sort-comparisons": (p,e) => { const length=String(p.values).split(",").length; expect(length).toBe(n(p.length)); expect(e).toBe(length*(length-1)/2); const values=String(p.values).split(",").map(Number); const inversions=values.reduce((count,value,index)=>count+values.slice(index+1).filter(next=>value>next).length,0); expect(n(p.swaps)).toBe(inversions); expect(e).toBe(length*(length-1)/2); },
   "cs.bubble-sort-first-pass": (p, exact) => {
     const values = String(p.values).split(",").map(Number);
@@ -651,7 +660,7 @@ describe("Computer Science syllabus practice coverage", () => {
     expect(pseudocode).toContain("cs.pseudocode-loop-accumulator");
     const arrays = matchGenerators("Computer Science", "Arrays and data structures").map((item) => item.id);
     expect(arrays).toContain("cs.array-element-update");
-    expect(arrays).toContain("cs.array-traversal-accumulator");
+    expect(arrays).toContain("cs.array-traversal-accumulator");\n    expect(arrays).toContain("cs.stack-operation-trace");
     const logic = matchGenerators("Computer Science", "Boolean logic").map((item) => item.id);
     expect(logic).toContain("cs.boolean-expression-evaluation");
     const sorting = matchGenerators("Computer Science", "Sorting algorithms").map((item) => item.id);

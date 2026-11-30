@@ -237,6 +237,11 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.a) === 1 && n(p.b) === 0 ? 1 : 0, "stopped-before-or", "You evaluated A AND NOT B but omitted the final OR C operation."],
   ],
 
+  "cs.stack-operation-trace": (p) => {
+    const initial=String(p.initial).split(",").filter(Boolean).map(Number); const operations=String(p.operations).split(",");
+    const pushes=operations.filter(x=>x.startsWith("PUSH:")).length; const pops=operations.filter(x=>x==="POP").length;
+    return [[initial.length+pushes,"ignored-pop-operations","Each POP removes the item currently at the top of the stack."],[initial.length-pops,"ignored-push-operations","Each PUSH adds one item to the top of the stack."],[initial.length+pushes-pops+1,"off-by-one-stack-size","Count the initial items, add every PUSH, and subtract every POP."]];
+  },
   "cs.bubble-sort-comparisons": (p) => [[n(p.length)-1,"counted-one-pass","This question asks for every comparison in the full implementation, not just one pass. Sum comparisons across all passes."],[n(p.length)*(n(p.length)-1),"used-constant-full-length","Each pass has fewer comparisons as the sorted section grows. Sum n−1, n−2, ..., 1."]],
   "cs.bubble-sort-first-pass": (p) => [
     [n(p.comparisons), "counted-comparisons-as-swaps", "A comparison does not always cause a swap. Count only the adjacent pairs that are out of ascending order."],

@@ -425,4 +425,37 @@ export const computingGenerators: QuestionGenerator[] = [
     },
   },
 
+  {
+    id: "cs.stack-operation-trace",
+    subject: "Computer Science",
+    topic: "Arrays and data structures",
+    keywords: ["stack", "push", "pop", "lifo", "data structure", "trace", "top", "overflow", "underflow"],
+    build(rng) {
+      const stack = [rng.int(10, 19), rng.int(20, 29)];
+      const operations: Array<{ type: "PUSH" | "POP"; value?: number }> = [];
+      const trace: string[] = [`Initial stack (bottom → top): [${stack.join(", ")}]`];
+      for (let i = 0; i < 8; i++) {
+        const push = stack.length === 0 || (stack.length < 6 && rng.int(0, 1) === 1);
+        if (push) {
+          const value = rng.int(30, 99);
+          stack.push(value); operations.push({ type: "PUSH", value });
+          trace.push(`PUSH ${value}: [${stack.join(", ")}]`);
+        } else {
+          const removed = stack.pop()!;
+          operations.push({ type: "POP" });
+          trace.push(`POP removes ${removed}: [${stack.join(", ")}]`);
+        }
+      }
+      const expected = stack.length;
+      const operationText = operations.map((op, i) => `${i + 1}. ${op.type}${op.value === undefined ? "" : ` ${op.value}`}`).join("\\n");
+      return {
+        question: `A stack initially contains [${trace[0].match(/\[(.*)\]/)?.[1] ?? ""}] with the rightmost item at the top. Trace these operations in order:\\n${operationText}\\n\\nHow many items remain in the stack?`,
+        numeric: exactInteger(expected),
+        working: [...trace, `The stack uses LIFO: the last item pushed is the first item popped.`, `There are ${expected} item(s) remaining.`],
+        marks: 3,
+        params: { initial: trace[0].match(/\[(.*)\]/)?.[1] ?? "", operations: operations.map(op => op.type + (op.value === undefined ? "" : `:${op.value}`)).join(","), finalSize: expected },
+      };
+    },
+  },
+
 ];
