@@ -71,8 +71,8 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.coefficientX)*n(p.coefficientX)*n(p.varianceX)+n(p.coefficientY)*n(p.varianceY), "squared-only-one-coefficient", "Both coefficients must be squared before multiplying by their respective variances."],
   ],
   "maths.sample-proportion-confidence-margin": (p) => [
+    [1.645*n(p.standardError), "used-90-percent-critical-value", "You used the 90% critical value 1.645. A 95% confidence interval requires 1.96."],
     [n(p.standardError), "omitted-critical-value", "The standard error is only the half-width before applying the 95% critical value. Multiply it by 1.96."],
-    [Math.sqrt(n(p.sampleProportion)*(1-n(p.sampleProportion))/n(p.sampleSize)), "used-standard-error-as-margin", "For a 95% confidence interval, multiply the standard error by 1.96 to obtain the margin of error."],
     [1.96*n(p.sampleProportion)*(1-n(p.sampleProportion))/n(p.sampleSize), "forgot-square-root", "The standard error contains the square root of p̂(1 − p̂)/n. Take the square root before multiplying by 1.96."],
   ],
   "maths.sample-mean-standard-error": (p) => [
