@@ -177,6 +177,13 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     near((n(p.v2) - n(p.v1)) / elapsed, exact);
     expect(exact).toBe(n(p.a));
   },
+  "physics.work-done": (p, exact) => {
+    const force = n(p.force), displacement = n(p.distance);
+    expect(force).toBeGreaterThan(0);
+    expect(displacement).toBeGreaterThan(0);
+    expect(force * displacement).toBe(exact);
+    expect(exact).toBe(n(p.force) * n(p.distance));
+  },
   "physics.suvat-v": (p, exact) => expect(exact).toBe(n(p.u) + n(p.a) * n(p.t)),
   "physics.suvat-s": (p, exact) => near(((n(p.u) + (n(p.u) + n(p.a) * n(p.t))) / 2) * n(p.t), exact),
   "physics.newton-second": (p, exact) => near(exact * n(p.m) + n(p.f), n(p.applied)),
@@ -555,5 +562,15 @@ describe("Computer Science syllabus practice coverage", () => {
     expect(first?.questions).toHaveLength(6);
     expect(first?.questions).toEqual(second?.questions);
     expect(first?.questions.every((question) => question.modelAnswer && question.markingCriteria)).toBe(true);
+  });
+});
+
+describe("Cambridge AS Physics practice coverage", () => {
+  it("matches work and energy questions through the learner-facing topic", () => {
+    const workEnergy = matchGenerators("Physics", "Work, energy and power").map((item) => item.id);
+    expect(workEnergy).toContain("physics.work-done");
+    expect(workEnergy).toContain("physics.kinetic-energy");
+    expect(workEnergy).toContain("physics.gravitational-pe");
+    expect(workEnergy).toContain("physics.power");
   });
 });
