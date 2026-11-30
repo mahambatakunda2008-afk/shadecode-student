@@ -116,6 +116,11 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
       [Math.sqrt(sumSquares/data.length), "calculated-standard-deviation", "You calculated standard deviation. Variance is the squared quantity, so do not take the square root."],
     ];
   },
+  "maths.discrete-frequency-mean": (p) => {
+    const values=String(p.values).split(",").map(Number); const frequencies=String(p.frequencies).split(",").map(Number);
+    const total=frequencies.reduce((a,b)=>a+b,0); const weighted=values.reduce((sum,value,i)=>sum+value*frequencies[i],0);
+    return [[values.reduce((a,b)=>a+b,0)/values.length,"ignored-frequency","A frequency tells you how many times each value occurs. Use Σfx ÷ Σf."],[weighted/values.length,"divided-by-number-of-distinct-values","Divide the weighted total by the total frequency, not by the number of different x-values."]];
+  },
   "maths.mean": (p) => [[String(p.data).split(",").map(Number).reduce((s, v) => s + v, 0), "forgot-to-divide", "Divide the total by how many values there are."]],
   "maths.median": (p) => [[Math.max(...String(p.data).split(",").map(Number)), "used-largest-value", "The median is the middle value after sorting, not the largest value." ]],
   "maths.independent-probability": (p) => [

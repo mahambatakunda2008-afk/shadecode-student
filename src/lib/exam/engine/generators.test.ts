@@ -126,6 +126,14 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(values[3]).toBe(exact);
   },
   "maths.independent-probability": (p, exact) => near(1 / (n(p.a) * n(p.b)), exact),
+    "maths.discrete-frequency-mean": (p, exact) => {
+      const values = String(p.values).split(",").map(Number);
+      const frequencies = String(p.frequencies).split(",").map(Number);
+      expect(values).toHaveLength(4); expect(frequencies).toHaveLength(4);
+      const total = frequencies.reduce((a,b)=>a+b,0);
+      const weighted = values.reduce((sum,value,i)=>sum+value*frequencies[i],0);
+      near(n(p.totalFrequency),total); near(n(p.weightedTotal),weighted); near(exact,weighted/total);
+    },
     "maths.sample-standard-deviation": (p, exact) => { const data=String(p.data).split(",").map(Number); const mean=data.reduce((s,v)=>s+v,0)/data.length; const sum=data.reduce((s,v)=>s+(v-mean)**2,0); near(Math.sqrt(sum/(data.length-1)),exact); near(n(p.mean),mean); near(n(p.sumSquares),sum); expect(data.length).toBe(5); },
     "maths.variance": (p, exact) => {
     const data=String(p.data).split(",").map(Number);

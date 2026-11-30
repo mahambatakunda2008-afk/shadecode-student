@@ -553,4 +553,27 @@ export const mathsGenerators: QuestionGenerator[] = [
     },
   },
 
+  {
+    id: "maths.discrete-frequency-mean",
+    subject: "Mathematics",
+    topic: "Statistics",
+    keywords: ["statistics", "frequency", "discrete", "mean", "average", "table"],
+    build(rng) {
+      const values = Array.from({ length: 4 }, (_, i) => (i + 1) * rng.int(2, 5));
+      const frequencies = Array.from({ length: 4 }, () => rng.int(1, 6));
+      const totalFrequency = frequencies.reduce((sum, value) => sum + value, 0);
+      const weightedTotal = values.reduce((sum, value, i) => sum + value * frequencies[i], 0);
+      const exact = weightedTotal / totalFrequency;
+      const { value, tolerance } = roundSF(exact, 3);
+      const rows = values.map((x, i) => `| ${x} | ${frequencies[i]} | ${x * frequencies[i]} |`);
+      return {
+        question: `The table shows a discrete frequency distribution. Calculate the mean, giving your answer to 3 significant figures.\\n\\n| x | Frequency (f) | fx |\\n|---:|---:|---:|\\n${rows.join("\\n")}\\n| Total | ${totalFrequency} | ${weightedTotal} |`,
+        numeric: { exact, tolerance },
+        working: [`Calculate each product fx and add them: ${weightedTotal}.`, `Add the frequencies: ${totalFrequency}.`, `Mean = Σfx / Σf = ${weightedTotal} / ${totalFrequency} = ${value}.`],
+        marks: 3,
+        params: { values: values.join(","), frequencies: frequencies.join(","), totalFrequency, weightedTotal, answer: exact },
+      };
+    },
+  },
+
 ];
