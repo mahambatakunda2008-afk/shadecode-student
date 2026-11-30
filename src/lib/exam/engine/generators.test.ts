@@ -156,6 +156,18 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     near(exact, x2);
     expect(exact).not.toBeCloseTo(x1, 3);
   },
+  "maths.fixed-point-iteration-root-three-steps": (p, exact) => {
+    const target = n(p.target);
+    let x = n(p.x0);
+    const iterate = (value: number) => (value + target / value) / 2;
+    for (let step = 1; step <= 3; step++) {
+      x = iterate(x);
+      near(x, n(p["x" + step]));
+    }
+    near(exact, x);
+    near(exact * exact, target, 1e-9);
+    expect(exact).toBeGreaterThan(0);
+  },
   "maths.arithmetic-sum": (p, exact) => {
     let sum = 0;
     for (let i = 0; i < n(p.n); i++) sum += n(p.a) + i * n(p.d);

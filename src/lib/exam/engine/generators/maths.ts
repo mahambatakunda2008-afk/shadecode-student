@@ -257,6 +257,34 @@ export const mathsGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "maths.fixed-point-iteration-root-three-steps",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "Numerical solution of equations",
+    keywords: ["iteration", "iterative formula", "fixed point", "numerical solution", "root", "sequence of approximations"],
+    build(rng) {
+      const target = rng.pick([2, 3, 5, 6, 7, 10]);
+      const x0 = target;
+      const iterate = (x: number) => (x + target / x) / 2;
+      const x1 = iterate(x0);
+      const x2 = iterate(x1);
+      const x3 = iterate(x2);
+      const formula = "x_{n+1}=\\frac12\\left(x_n+\\frac{" + target + "}{x_n}\\right)";
+      return {
+        question: "The equation \\(x^2=" + target + "\\) is solved using the iterative formula \\(" + formula + "\\), starting with \\(x_0=" + x0 + "\\). Calculate \\(x_3\\), using unrounded values in your working. Give your answer to 3 decimal places.",
+        numeric: { exact: x3, tolerance: 0.0005 },
+        working: [
+          "Substitute x₀ = " + x0 + ": x₁ = " + x1.toFixed(6) + ".",
+          "Use the unrounded value: x₂ = " + x2.toFixed(6) + ".",
+          "Repeat once more: x₃ = " + x3.toFixed(6) + ".",
+          "Therefore, x₃ = " + x3.toFixed(3) + " to 3 decimal places.",
+        ],
+        marks: 4,
+        params: { target, x0, x1, x2, x3 },
+      };
+    },
+  },
+  {
     id: "maths.vector-angle-dot-product",
     subject: "Mathematics",
     level: "alevel",

@@ -263,6 +263,11 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
       [dot / denominator, "stopped-at-cosine", "This is cos θ. Apply the inverse cosine to obtain the angle in degrees."],
     ];
   },
+  "maths.fixed-point-iteration-root-three-steps": (p) => [
+    [n(p.x2), "stopped-after-second-iteration", "The question asks for x₃. Apply the iterative formula once more using x₂."],
+    [n(p.x1), "stopped-after-first-iteration", "Continue the sequence from x₁ to x₂ and then x₃. Do not stop after the first substitution."],
+    [Math.sqrt(n(p.target)), "used-exact-root-instead-of-iteration", "The question asks for the third approximation x₃, not the exact limiting root."],
+  ],
   "maths.fixed-point-iteration-two-steps": (p) => [
     [n(p.x1), "stopped-after-first-iteration", "The question asks for x₂. Substitute the calculated x₁ into the formula one more time."],
     [Math.sqrt(5 + n(p.x0)), "reused-initial-value", "For the second iteration, use x₁, not the original starting value x₀."],
