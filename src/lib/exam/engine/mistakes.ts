@@ -220,6 +220,10 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.length), "counted-array-elements", "A pass compares adjacent pairs. Trace each pair and count only actual exchanges."],
   ],
 
+  "cs.recursive-factorial-trace": (p) => [
+    [factorial(n(p.value) - 1), "stopped-one-call-early", "The recursive calls continue until N = 1. Multiply every returned value on the way back up."],
+    [n(p.value) * n(p.value), "multiplied-input-by-itself", "Factorial is N × Factorial(N − 1), not N × N."],
+  ],
   "cs.merge-sort-comparisons": (p) => [
     [n(p.comparisons) + 1, "counted-copying-as-comparison", "Copying the remaining values after one list empties does not involve further comparisons."],
     [n(p.comparisons) - 1, "missed-comparison", "Count each comparison between the first remaining values of both lists, until one list empties."],
