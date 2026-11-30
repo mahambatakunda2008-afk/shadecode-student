@@ -139,6 +139,16 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(exact).toBe(n(p.springConstant));
     near(force / extension, exact);
   },
+  "physics.impulse-triangular-force-time-graph": (p, exact) => {
+    const peak = n(p.peakForce), duration = n(p.duration);
+    expect(peak).toBeGreaterThan(0);
+    expect(duration).toBeGreaterThan(0);
+    // Integrate the linear rise and fall: each half is a triangle.
+    const risingArea = 0.5 * (duration / 2) * peak;
+    const fallingArea = 0.5 * (duration / 2) * peak;
+    near(risingArea + fallingArea, exact);
+    near(0.5 * peak * duration, exact);
+  },
   "physics.impulse-change-in-momentum": (p, exact) => {
     const mass = n(p.mass), initial = n(p.initialSpeed), final = n(p.finalSpeed);
     expect(mass).toBeGreaterThan(0);
@@ -627,6 +637,7 @@ describe("Cambridge AS Physics practice coverage", () => {
     expect(momentum).toContain("physics.momentum-opposite-directions");
     expect(momentum).toContain("physics.impulse-from-force-time");
     expect(momentum).toContain("physics.impulse-change-in-momentum");
+    expect(momentum).toContain("physics.impulse-triangular-force-time-graph");
   });
 
   it("matches work and energy questions through the learner-facing topic", () => {

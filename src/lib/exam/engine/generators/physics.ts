@@ -516,6 +516,29 @@ export const physicsGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "physics.impulse-triangular-force-time-graph",
+    subject: "Physics",
+    topic: "Momentum",
+    keywords: ["impulse", "force-time graph", "area", "triangle", "momentum", "graph"],
+    build(rng) {
+      const peakForce = rng.int(4, 24) * 10;
+      const duration = rng.int(2, 20) / 10;
+      const exact = 0.5 * peakForce * duration;
+      const { rounded, numeric } = sf3(exact, "N s");
+      return {
+        question: `A resultant force-time graph is a straight-line triangle: the force rises uniformly from 0 N to ${peakForce} N over ${duration} s, then returns uniformly to 0 N at the end of the interval. Calculate the impulse from the graph (N s), to 3 significant figures.`,
+        numeric,
+        working: [
+          "Impulse is the area under a force-time graph.",
+          "The graph is triangular, so use area = ½ × base × perpendicular height.",
+          `Impulse = ½ × ${duration} × ${peakForce} = ${rounded} N s.`,
+        ],
+        marks: 3,
+        params: { peakForce, duration },
+      };
+    },
+  },
+  {
     id: "physics.impulse-change-in-momentum",
     subject: "Physics",
     topic: "Momentum",

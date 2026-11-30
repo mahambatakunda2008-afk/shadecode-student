@@ -281,6 +281,10 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.force) + n(p.distance), "added-force-and-distance", "Work done is force multiplied by displacement in the force direction, not their sum."],
     [n(p.force) / n(p.distance), "divided-by-displacement", "Use W = F × s for a constant force parallel to the displacement."],
   ],
+  "physics.impulse-triangular-force-time-graph": (p) => [
+    [n(p.peakForce) * n(p.duration), "used-rectangle-area", "The graph is a triangle, not a rectangle. Use half × base × height for the area under the graph."],
+    [0.25 * n(p.peakForce) * n(p.duration), "used-quarter-triangle-area", "Use the full base and perpendicular height of the triangle, then multiply by one half."],
+  ],
   "physics.impulse-change-in-momentum": (p) => [
     [n(p.mass) * Math.abs(n(p.finalSpeed) - n(p.initialSpeed)), "subtracted-rebound-speeds", "The ball reverses direction. Use signed velocities: Δp = m(−v − u), so the magnitudes add."],
     [n(p.mass) * (n(p.initialSpeed) + n(p.finalSpeed)) + n(p.mass), "added-mass-to-impulse", "Impulse is change in momentum, mass multiplied by the change in velocity. Do not add the mass."],
