@@ -920,4 +920,30 @@ export const computingGenerators: QuestionGenerator[] = [
     },
   },
 
+  {
+    id: "cs.ipv4-subnet-usable-hosts",
+    subject: "Computer Science",
+    topic: "Networks and communication",
+    keywords: ["network", "networks", "IPv4", "IP address", "subnet", "subnetting", "CIDR", "host", "hosts"],
+    level: "alevel",
+    build(rng) {
+      const prefix = rng.int(25, 29);
+      const hostBits = 32 - prefix;
+      const totalAddresses = 2 ** hostBits;
+      const usableHosts = totalAddresses - 2;
+      return {
+        question: `An IPv4 subnet uses the prefix length /${prefix}. Assume the subnet follows the conventional IPv4 rule that the network and broadcast addresses cannot be assigned to hosts. Calculate the maximum number of usable host addresses.`,
+        numeric: exactInteger(usableHosts),
+        working: [
+          `Host bits = 32 − ${prefix} = ${hostBits}.`,
+          `Total addresses = 2^${hostBits} = ${totalAddresses}.`,
+          "Reserve one address for the network identifier and one for the broadcast address.",
+          `Usable host addresses = ${totalAddresses} − 2 = ${usableHosts}.`,
+        ],
+        marks: 3,
+        params: { prefix, hostBits, totalAddresses, usableHosts },
+      };
+    },
+  },
+
 ];

@@ -1193,6 +1193,20 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     if (n(p.askMedian) === 1) expect(data[Math.floor(data.length / 2)]).toBe(exact);
     else expect(data[data.length - 1] - data[0]).toBe(exact);
   },
+
+  "cs.ipv4-subnet-usable-hosts": (p, exact) => {
+    const prefix = n(p.prefix);
+    const hostBits = 32 - prefix;
+    const totalAddresses = 2 ** hostBits;
+    const independentlyCalculated = totalAddresses - 2;
+    expect(prefix).toBeGreaterThanOrEqual(25);
+    expect(prefix).toBeLessThanOrEqual(29);
+    expect(hostBits).toBe(n(p.hostBits));
+    expect(totalAddresses).toBe(n(p.totalAddresses));
+    expect(independentlyCalculated).toBe(n(p.usableHosts));
+    expect(exact).toBe(independentlyCalculated);
+  },
+
 };
 
 describe("generator catalogue", () => {

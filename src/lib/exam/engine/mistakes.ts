@@ -651,6 +651,12 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.y2) - n(p.y1), "used-rise-only", "Gradient is rise divided by run. Divide the change in voltage by the change in time."],
     [n(p.dx) / n(p.gradient), "inverted-gradient", "Gradient is Δy ÷ Δx, not Δx ÷ Δy."],
   ],
+
+  "cs.ipv4-subnet-usable-hosts": (p) => [
+    [2 ** n(p.hostBits), "counted-network-and-broadcast", "The total address count includes two reserved addresses. Subtract the network and broadcast addresses to find usable hosts."],
+    [2 ** (n(p.hostBits) - 1) - 2, "used-one-fewer-host-bit", "The prefix length determines the number of host bits: 32 minus the prefix. Do not remove an extra bit."],
+  ],
+
 };
 
 export const MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = { ...CORE_MISTAKES, ...JUNIOR_MISTAKES };
