@@ -577,6 +577,35 @@ export const mathsGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "maths.bayes-theorem",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "A-Level Probability",
+    keywords: ["Bayes theorem", "conditional probability", "tree diagrams", "total probability", "events"],
+    build(rng) {
+      const prior = rng.int(2, 5);
+      const likelihoodA = rng.int(3, 8);
+      let likelihoodNotA = rng.int(1, 6);
+      while (likelihoodNotA === likelihoodA) likelihoodNotA = rng.int(1, 6);
+      const numerator = prior * likelihoodA;
+      const denominator = numerator + (10 - prior) * likelihoodNotA;
+      const exact = numerator / denominator;
+      const { tolerance } = roundSF(exact, 3);
+      return {
+        question: `A population has two groups, A and not A. P(A) = ${prior}/10. The probability of a positive result is ${likelihoodA}/10 for group A and ${likelihoodNotA}/10 for group not A. A person is selected at random and has a positive result. Find the probability that this person belongs to group A, giving your answer to 3 significant figures.`,
+        numeric: { exact, tolerance },
+        working: [
+          `P(A and positive) = (${prior}/10) × (${likelihoodA}/10) = ${numerator}/100.`,
+          `P(positive) = (${numerator}/100) + ((10 − ${prior})/10) × (${likelihoodNotA}/10) = ${denominator}/100.`,
+          `By Bayes' theorem, P(A | positive) = P(A and positive) / P(positive).`,
+          `= ${numerator}/${denominator} = ${exact.toPrecision(3)}.`,
+        ],
+        marks: 4,
+        params: { prior, likelihoodA, likelihoodNotA, numerator, denominator },
+      };
+    },
+  },
+  {
     id: "maths.coordinate-distance",
     subject: "Mathematics",
     topic: "Coordinate geometry",

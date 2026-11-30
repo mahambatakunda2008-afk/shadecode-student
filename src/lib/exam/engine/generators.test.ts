@@ -202,6 +202,18 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     near((intersection / 10) / (denominator / 10), exact);
     near(exact, intersection / denominator);
   },
+  "maths.bayes-theorem": (p, exact) => {
+    const prior = n(p.prior);
+    const likelihoodA = n(p.likelihoodA);
+    const likelihoodNotA = n(p.likelihoodNotA);
+    const numerator = prior * likelihoodA;
+    const denominator = numerator + (10 - prior) * likelihoodNotA;
+    expect(likelihoodA).not.toBe(likelihoodNotA);
+    expect(n(p.numerator)).toBe(numerator);
+    expect(n(p.denominator)).toBe(denominator);
+    near(exact, numerator / denominator);
+    near(exact * denominator, numerator);
+  },
   
   "maths.complex-multiplication-real-part": (p, exact) => {
     const a=n(p.a), b=n(p.b), c=n(p.c), d=n(p.d);

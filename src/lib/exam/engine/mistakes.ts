@@ -315,6 +315,11 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
   },
   "maths.mean": (p) => [[String(p.data).split(",").map(Number).reduce((s, v) => s + v, 0), "forgot-to-divide", "Divide the total by how many values there are."]],
   "maths.median": (p) => [[Math.max(...String(p.data).split(",").map(Number)), "used-largest-value", "The median is the middle value after sorting, not the largest value." ]],
+  "maths.bayes-theorem": (p) => [
+    [n(p.prior) / 10, "used-prior-only", "The positive result changes the probability. Use Bayes' theorem and divide the joint probability by the total probability of a positive result."],
+    [n(p.likelihoodA) / 10, "used-forward-conditional", "P(positive | A) is not P(A | positive). Reverse the conditional using Bayes' theorem."],
+    [n(p.numerator) / (n(p.likelihoodA) * 10 + (10 - n(p.prior)) * n(p.likelihoodNotA)), "omitted-prior-weighting", "Weight each likelihood by the prior probability of its group before finding the total probability."],
+  ],
   "maths.conditional-probability": (p) => [
     [n(p.intersection) / 10, "used-joint-probability", "Divide the joint probability by P(B); the question asks for the probability within B."],
     [n(p.denominator) / 10, "used-conditioning-event", "P(B) is the denominator, not the conditional probability itself."],
