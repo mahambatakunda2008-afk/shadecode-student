@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { submitExamOffline } from "@/lib/local-first/exam-submission";
+import { submitExamLocally } from "@/lib/local-first/exam-result";
 import type { LocalExamAttempt } from "@/lib/local-first/exam-attempt";
 
 vi.mock("@/lib/local-first/exam-attempt", () => ({ saveExamAttempt: vi.fn() }));
@@ -66,7 +67,9 @@ describe("submitExamOffline", () => {
     expect(result.maxScore).toBe(3);
     expect(result.source).toBe("local-deterministic");
     expect(result.results).toHaveLength(2);
-    expect(result.questions[0].correctOptionIndex).toBe(1);
+    expect(vi.mocked(submitExamLocally)).toHaveBeenCalledWith(expect.objectContaining({
+      questions: expect.arrayContaining([expect.objectContaining({ id: 1, correctOptionIndex: 1 })]),
+    }));
   });
 
   it("rejects a second submission", async () => {
