@@ -194,6 +194,14 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(values[3]).toBe(exact);
   },
   "maths.independent-probability": (p, exact) => near(1 / (n(p.a) * n(p.b)), exact),
+  "maths.conditional-probability": (p, exact) => {
+    const denominator = n(p.denominator);
+    const intersection = n(p.intersection);
+    expect(denominator).toBeGreaterThan(intersection);
+    expect(intersection).toBeGreaterThan(0);
+    near((intersection / 10) / (denominator / 10), exact);
+    near(exact, intersection / denominator);
+  },
   
   "maths.complex-multiplication-real-part": (p, exact) => {
     const a=n(p.a), b=n(p.b), c=n(p.c), d=n(p.d);

@@ -553,6 +553,30 @@ export const mathsGenerators: QuestionGenerator[] = [
   },
 
   {
+    id: "maths.conditional-probability",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "A-Level Probability",
+    keywords: ["conditional probability", "given that", "intersection", "probability", "events"],
+    build(rng) {
+      const denominator = rng.int(4, 9);
+      const intersection = rng.int(1, denominator - 1);
+      const exact = intersection / denominator;
+      const { tolerance } = roundSF(exact, 3);
+      return {
+        question: `Events A and B satisfy P(B) = ${denominator}/10 and P(A ∩ B) = ${intersection}/10. Find P(A | B), giving your answer to 3 significant figures.`,
+        numeric: { exact, tolerance },
+        working: [
+          "Use the conditional probability formula: P(A | B) = P(A ∩ B) / P(B).",
+          `= (${intersection}/10) ÷ (${denominator}/10).`,
+          `= ${intersection}/${denominator} = ${exact.toPrecision(3)}.`,
+        ],
+        marks: 3,
+        params: { denominator, intersection },
+      };
+    },
+  },
+  {
     id: "maths.coordinate-distance",
     subject: "Mathematics",
     topic: "Coordinate geometry",

@@ -315,6 +315,11 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
   },
   "maths.mean": (p) => [[String(p.data).split(",").map(Number).reduce((s, v) => s + v, 0), "forgot-to-divide", "Divide the total by how many values there are."]],
   "maths.median": (p) => [[Math.max(...String(p.data).split(",").map(Number)), "used-largest-value", "The median is the middle value after sorting, not the largest value." ]],
+  "maths.conditional-probability": (p) => [
+    [n(p.intersection) / 10, "used-joint-probability", "Divide the joint probability by P(B); the question asks for the probability within B."],
+    [n(p.denominator) / 10, "used-conditioning-event", "P(B) is the denominator, not the conditional probability itself."],
+    [1 - n(p.intersection) / n(p.denominator), "used-complement", "The complement is not required. Apply P(A | B) = P(A ∩ B) / P(B)."],
+  ],
   "maths.independent-probability": (p) => [
     [1 / n(p.a), "considered-first-event-only", "For both independent events, multiply their probabilities."],
     [1 / n(p.b), "considered-second-event-only", "You must include the probability of both events."],
