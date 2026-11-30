@@ -176,6 +176,12 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     near((n(p.v2) - n(p.v1)) / elapsed, exact);
     expect(exact).toBe(n(p.a));
   },
+  "physics.power-from-force-velocity": (p, exact) => {
+    const force = n(p.force), velocity = n(p.velocity);
+    expect(force).toBeGreaterThan(0);
+    expect(velocity).toBeGreaterThan(0);
+    expect(exact).toBe(force * velocity);
+  },
   "physics.elastic-potential-energy": (p, exact) => {
     const k = n(p.stiffness), extension = n(p.extension);
     expect(k).toBeGreaterThan(0);
@@ -579,5 +585,6 @@ describe("Cambridge AS Physics practice coverage", () => {
     expect(workEnergy).toContain("physics.kinetic-energy");
     expect(workEnergy).toContain("physics.gravitational-pe");
     expect(workEnergy).toContain("physics.power");
+    expect(workEnergy).toContain("physics.power-from-force-velocity");
   });
 });

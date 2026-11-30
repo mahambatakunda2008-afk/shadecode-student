@@ -114,6 +114,24 @@ export const physicsGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "physics.power-from-force-velocity",
+    subject: "Physics",
+    topic: "Work, energy and power",
+    keywords: ["power", "force", "velocity", "work", "energy", "watt", "mechanics"],
+    build(rng) {
+      const force = rng.int(10, 120);
+      const velocity = rng.int(2, 25);
+      const exact = force * velocity;
+      return {
+        question: `A constant force of ${force} N acts in the direction of motion of an object travelling at ${velocity} m s⁻¹. Calculate the power transferred, in W.`,
+        numeric: exactInteger(exact, "W"),
+        working: ["Power = force × velocity when force and velocity are parallel.", `P = ${force} × ${velocity} = ${exact} W.`],
+        marks: 2,
+        params: { force, velocity },
+      };
+    },
+  },
+  {
     id: "physics.elastic-potential-energy",
     subject: "Physics",
     topic: "Work, energy and power",
@@ -128,7 +146,7 @@ export const physicsGenerators: QuestionGenerator[] = [
         numeric,
         working: ["Elastic potential energy = ½ × force constant × extension².", `E = 0.5 × ${stiffness} × ${extension}² = ${rounded} J.`],
         marks: 2,
-        params: { stiffness, extension },
+        params: { stiffness, extension, answer: exact },
       };
     },
   },
