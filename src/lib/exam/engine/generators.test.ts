@@ -288,6 +288,15 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(comparisons).toBe(n(p.comparisons));
     expect(exact).toBe(shifts);
   },
+  "cs.recursive-factorial-trace": (p, exact) => {
+    const value = n(p.value);
+    let result = 1;
+    for (let i = 2; i <= value; i++) result *= i;
+    expect(value).toBeGreaterThanOrEqual(3);
+    expect(value).toBeLessThanOrEqual(7);
+    expect(exact).toBe(result);
+    expect(exact).toBe(n(p.result));
+  },
   "cs.merge-sort-comparisons": (p, exact) => {
     const values = String(p.values).split(",").map(Number);
     let count = 0;
@@ -519,7 +528,7 @@ describe("Computer Science syllabus practice coverage", () => {
     expect(sorting).toContain("cs.merge-sort-comparisons");
     const searching = matchGenerators("Computer Science", "Searching algorithms").map((item) => item.id);
     expect(searching).toContain("cs.linear-search-comparisons");
-    expect(searching).toContain("cs.binary-search-comparisons");
+    expect(searching).toContain("cs.binary-search-comparisons");\n    expect(searching).toContain("cs.recursive-factorial-trace");
   });
 
   it("builds a reproducible pseudocode practice set without an AI provider", () => {
