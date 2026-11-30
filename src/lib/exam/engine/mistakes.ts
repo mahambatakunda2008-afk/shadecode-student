@@ -229,7 +229,7 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
   ],
   "cs.pseudocode-nested-loops": (p) => [
     [n(p.result) - n(p.multiplier) * n(p.outerLimit) * n(p.outerLimit), "skipped-final-inner-iteration", "The inner loop runs from 1 through Outer, including the final value. Trace every inner iteration."],
-    [n(p.result) + n(p.multiplier) * n(p.outerLimit), "ran-inner-loop-one-extra-time", "The inner loop ends when Inner equals Outer. Do not include Outer + 1."],
+    [n(p.result) + n(p.multiplier) * n(p.outerLimit) * (n(p.outerLimit) + 1), "ran-inner-loop-one-extra-time", "The inner loop ends when Inner equals Outer. Do not include Outer + 1."],
   ],
   "cs.array-element-update": (p) => [
     [n(p.third), "kept-old-element", "The assignment changes Values[3]. Do not report the value that was there before the statement."],
