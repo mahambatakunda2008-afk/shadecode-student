@@ -265,6 +265,24 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(exact).toBe(swaps);
     expect(n(p.comparisons)).toBe(values.length - 1);
   },
+  "cs.binary-search-comparisons": (p, exact) => {
+    const values = String(p.values).split(",").map(Number);
+    const target = n(p.target);
+    let low = 0, high = values.length - 1, comparisons = 0, found = false;
+    while (low <= high) {
+      comparisons++;
+      const middle = Math.floor((low + high) / 2);
+      if (values[middle] === target) { found = true; break; }
+      if (values[middle] < target) low = middle + 1;
+      else high = middle - 1;
+    }
+    expect(values.length).toBe(n(p.length));
+    expect(values.every((value, index) => index === 0 || values[index - 1] < value)).toBe(true);
+    expect(found).toBe(true);
+    expect(values[n(p.targetIndex)]).toBe(target);
+    expect(exact).toBe(comparisons);
+    expect(n(p.comparisons)).toBe(comparisons);
+  },
   "cs.linear-search-comparisons": (p, exact) => {
     const values = String(p.values).split(",").map(Number);
     const target = n(p.target);
@@ -432,6 +450,7 @@ describe("Computer Science syllabus practice coverage", () => {
     expect(sorting).toContain("cs.bubble-sort-first-pass");
     const searching = matchGenerators("Computer Science", "Searching algorithms").map((item) => item.id);
     expect(searching).toContain("cs.linear-search-comparisons");
+    expect(searching).toContain("cs.binary-search-comparisons");
   });
 
   it("builds a reproducible pseudocode practice set without an AI provider", () => {

@@ -219,6 +219,10 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.comparisons), "counted-comparisons-as-swaps", "A comparison does not always cause a swap. Count only the adjacent pairs that are out of ascending order."],
     [n(p.length), "counted-array-elements", "A pass compares adjacent pairs. Trace each pair and count only actual exchanges."],
   ],
+  "cs.binary-search-comparisons": (p) => [
+    [n(p.comparisons) - 1, "stopped-one-comparison-early", "A binary search only stops when the middle value equals the target. Count every comparison made."],
+    [n(p.comparisons) + 1, "continued-after-match", "Stop immediately when the middle element equals the target. Do not count another comparison."],
+  ],
   "cs.linear-search-comparisons": (p) => [
     [n(p.result) - 1, "off-by-one-comparisons", "Count the comparison that finds the target. If it is absent, every array element is compared."],
     [n(p.found) === 1 ? n(p.length) : n(p.length) - 1, "assumed-full-scan", "A linear search stops as soon as it finds the target. It scans the whole array only when the target is absent."],
