@@ -239,6 +239,10 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.localResult), "assumed-local-overwrites-global", "The procedure's local Total is separate from the global Total. After the procedure ends, the global value is unchanged."],
     [n(p.globalStart) * 2 + n(p.increment), "used-global-inside-procedure", "The declared local Total shadows the global variable inside the procedure. Calculate using the local scope."],
   ],
+  "cs.procedure-array-mutation-return": (p) => [
+    [n(p.originalTotal), "ignored-array-mutation", "The procedure updates Data[Position]. Because the array parameter is updated, calculate the total using the changed element."],
+    [n(p.originalTotal) + 2 * n(p.amount), "applied-update-twice", "IncreaseElement is called once. Add Amount to the selected element once, then total the updated array."],
+  ],
   "cs.array-parameter-subroutine": (p) => [
     [n(p.first) + n(p.second), "forgot-first-value-doubling", "The function doubles Data[FirstIndex] before adding Data[SecondIndex]."],
     [n(p.first) * 2 + n(p.first), "reused-first-index", "Use the second index supplied to the function for the final array lookup."],

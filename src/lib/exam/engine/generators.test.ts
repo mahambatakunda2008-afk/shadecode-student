@@ -373,6 +373,19 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(exact).toBe(n(p.globalStart));
     expect(exact).toBe(n(p.result));
   },
+  "cs.procedure-array-mutation-return": (p, exact) => {
+    const values = String(p.values).split(",").map(Number);
+    const position = n(p.position), amount = n(p.amount);
+    expect(values).toHaveLength(4);
+    expect(position).toBeGreaterThanOrEqual(1);
+    expect(position).toBeLessThanOrEqual(4);
+    expect(n(p.updatedValue)).toBe(values[position - 1] + amount);
+    values[position - 1] += amount;
+    const returned = values.reduce((sum, value) => sum + value, 0);
+    expect(n(p.originalTotal)).toBe(returned - amount);
+    expect(exact).toBe(returned);
+    expect(exact).toBe(n(p.result));
+  },
   "cs.array-parameter-subroutine": (p, exact) => {
     const values = String(p.values).split(",").map(Number);
     const first = values[n(p.firstIndex) - 1];
@@ -762,6 +775,7 @@ describe("Computer Science syllabus practice coverage", () => {
     expect(arrays).toContain("cs.linked-list-traversal");
     expect(arrays).toContain("cs.linked-list-delete-node");
     expect(arrays).toContain("cs.linked-list-insert-node");
+    expect(arrays).toContain("cs.procedure-array-mutation-return");
     const logic = matchGenerators("Computer Science", "Boolean logic").map((item) => item.id);
     expect(logic).toContain("cs.boolean-expression-evaluation");
     const sorting = matchGenerators("Computer Science", "Sorting algorithms").map((item) => item.id);

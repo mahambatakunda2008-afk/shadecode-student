@@ -235,6 +235,31 @@ export const computingGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "cs.procedure-array-mutation-return",
+    subject: "Computer Science",
+    topic: "Arrays and data structures",
+    keywords: ["procedure", "array", "parameter", "mutation", "return", "function", "subroutine", "pseudocode"],
+    build(rng) {
+      const values = [rng.int(2, 8), rng.int(3, 9), rng.int(4, 10), rng.int(5, 11)];
+      const position = rng.int(1, 4);
+      const amount = rng.int(2, 6);
+      const updated = [...values];
+      updated[position - 1] += amount;
+      const result = updated.reduce((sum, value) => sum + value, 0);
+      return {
+        question: `A procedure receives an array parameter. Changes made to Data are retained by the calling program.\nPROCEDURE IncreaseElement(Data : ARRAY[1:4] OF INTEGER, Position : INTEGER, Amount : INTEGER)\n    Data[Position] ← Data[Position] + Amount\nENDPROCEDURE\n\nFUNCTION ArrayTotal(Data : ARRAY[1:4] OF INTEGER) RETURNS INTEGER\n    Total ← 0\n    FOR Index ← 1 TO 4\n        Total ← Total + Data[Index]\n    NEXT Index\n    RETURN Total\nENDFUNCTION\n\nThe main program executes:\nData ← [${values.join(", ")}]\nCALL IncreaseElement(Data, ${position}, ${amount})\nOUTPUT ArrayTotal(Data)\n\nWhat value is output?`,
+        numeric: exactInteger(result),
+        working: [
+          `The procedure changes Data[${position}] from ${values[position - 1]} to ${updated[position - 1]} by adding ${amount}.`,
+          `The updated array is [${updated.join(", ")}]. The change remains visible to the calling program.`,
+          `ArrayTotal adds all four updated elements: ${updated.join(" + ")} = ${result}.`,
+        ],
+        marks: 3,
+        params: { values: values.join(","), position, amount, originalValue: values[position - 1], updatedValue: updated[position - 1], originalTotal: values.reduce((sum, value) => sum + value, 0), result },
+      };
+    },
+  },
+  {
     id: "cs.array-parameter-subroutine",
     subject: "Computer Science",
     topic: "Arrays and data structures",
@@ -278,7 +303,7 @@ export const computingGenerators: QuestionGenerator[] = [
         trace.push(`Iteration ${iterations}: ${before} + ${increment} = ${value}; condition ${value} < ${limit} is ${value < limit ? "TRUE, repeat" : "FALSE, stop"}.`);
       }
       return {
-        question: `A program executes:\\nValue ← ${start}\\nWHILE Value < ${limit} DO\\n    Value ← Value + ${increment}\\nENDWHILE\\nOUTPUT Value\\n\\nHow many times does the loop body execute?`,
+        question: `A program executes:\nValue ← ${start}\nWHILE Value < ${limit} DO\n    Value ← Value + ${increment}\nENDWHILE\nOUTPUT Value\n\nHow many times does the loop body execute?`,
         numeric: exactInteger(iterations),
         working: [...trace, `The condition is tested before each iteration. The body executes ${iterations} time(s).`],
         marks: 2,
@@ -560,7 +585,7 @@ export const computingGenerators: QuestionGenerator[] = [
       const total = values.reduce((sum, value) => sum + value, 0);
       const trace = values.map((value, index) => `Iteration ${index + 1}: Total ← ${index === 0 ? 0 : values.slice(0, index).reduce((s, v) => s + v, 0)} + ${value} = ${values.slice(0, index + 1).reduce((s, v) => s + v, 0)}.`);
       return {
-        question: `An array Values contains [${values.join(", ")}]. Trace this pseudocode:\\nTotal ← 0\\nFOR Index ← 1 TO 6\\n  Total ← Total + Values[Index]\\nENDFOR\\n\\nState the final value of Total.`,
+        question: `An array Values contains [${values.join(", ")}]. Trace this pseudocode:\nTotal ← 0\nFOR Index ← 1 TO 6\n  Total ← Total + Values[Index]\nENDFOR\n\nState the final value of Total.`,
         numeric: exactInteger(total),
         working: [...trace, `Final Total = ${total}.`],
         marks: 2,
@@ -605,9 +630,9 @@ export const computingGenerators: QuestionGenerator[] = [
         }
       }
       const expected = stack.length;
-      const operationText = operations.map((op, i) => `${i + 1}. ${op.type}${op.value === undefined ? "" : ` ${op.value}`}`).join("\\n");
+      const operationText = operations.map((op, i) => `${i + 1}. ${op.type}${op.value === undefined ? "" : ` ${op.value}`}`).join("\n");
       return {
-        question: `A stack initially contains [${trace[0].match(/\[(.*)\]/)?.[1] ?? ""}] with the rightmost item at the top. Trace these operations in order:\\n${operationText}\\n\\nHow many items remain in the stack?`,
+        question: `A stack initially contains [${trace[0].match(/\[(.*)\]/)?.[1] ?? ""}] with the rightmost item at the top. Trace these operations in order:\n${operationText}\n\nHow many items remain in the stack?`,
         numeric: exactInteger(expected),
         working: [...trace, `The stack uses LIFO: the last item pushed is the first item popped.`, `There are ${expected} item(s) remaining.`],
         marks: 3,
@@ -641,7 +666,7 @@ export const computingGenerators: QuestionGenerator[] = [
       const expected = queue.length;
       const operationText = operations.map((op, i) => `${i + 1}. ${op.replace(":", " ")}`).join("\n");
       return {
-        question: `A queue initially contains [${initial.join(", ")}], with the leftmost item at the front. Trace these operations in order:\\n${operationText}\\n\\nHow many items remain in the queue?`,
+        question: `A queue initially contains [${initial.join(", ")}], with the leftmost item at the front. Trace these operations in order:\n${operationText}\n\nHow many items remain in the queue?`,
         numeric: exactInteger(expected),
         working: [...trace, "A queue uses FIFO: the first item added is the first item removed.", `There are ${expected} item(s) remaining.`],
         marks: 3,
@@ -698,7 +723,7 @@ export const computingGenerators: QuestionGenerator[] = [
       const nodes = values.map((value, index) => `Node${index + 1}(${value})`);
       const trace = nodes.map((node, index) => `Visit ${node}; follow NEXT to ${index === nodes.length - 1 ? "NULL" : nodes[index + 1]}.`);
       return {
-        question: `A singly linked list is:${values.map((value, index) => `\\nNode${index + 1}: DATA = ${value}, NEXT = ${index === values.length - 1 ? "NULL" : `Node${index + 2}`}`).join("")}\\n\\nTraversal starts at Node1 and follows NEXT until NULL. What is the DATA value in the second node visited?`,
+        question: `A singly linked list is:${values.map((value, index) => `\nNode${index + 1}: DATA = ${value}, NEXT = ${index === values.length - 1 ? "NULL" : `Node${index + 2}`}`).join("")}\n\nTraversal starts at Node1 and follows NEXT until NULL. What is the DATA value in the second node visited?`,
         numeric: exactInteger(target),
         working: ["Start at the head, Node1.", ...trace, `The second node visited is Node2, whose DATA value is ${target}.`],
         marks: 2,
