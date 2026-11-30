@@ -56,15 +56,15 @@ export function markExamOffline(questions: MarkableQuestion[], answers: ExamAnsw
     if (question.type === "multiple_choice") {
       const options = Array.isArray(question.options) ? question.options : [];
       const modelAnswer = question.modelAnswer?.trim() ?? "";
-      const labelledKey = modelAnswer.match(/^(?:option\\s*)?([A-D])(?:[).:\\s-]|$)/i)?.[1]?.toUpperCase();
+      const labelledKey = modelAnswer.match(/^(?:option\s*)?([A-D])(?:[).:\s-]|$)/i)?.[1]?.toUpperCase();
       const textMatches = options.map((option, index) => normalize(option) === normalize(modelAnswer) ? index : -1).filter(index => index >= 0);
       const answerIndex = Number.isInteger(question.correctOptionIndex)
         ? question.correctOptionIndex!
         : labelledKey ? labelledKey.charCodeAt(0) - 65 : textMatches.length === 1 ? textMatches[0] : -1;
-      const selectedLabel = answer.trim().match(/^(?:option\\s*)?([A-D])(?:[).:\\s-]|$)/i)?.[1]?.toUpperCase();
+      const selectedLabel = answer.trim().match(/^(?:option\s*)?([A-D])(?:[).:\s-]|$)/i)?.[1]?.toUpperCase();
       const selectedMatches = options.map((option, index) => normalize(option) === normalize(answer) ? index : -1).filter(index => index >= 0);
       const selectedIndex = selectedLabel ? selectedLabel.charCodeAt(0) - 65 : selectedMatches.length === 1 ? selectedMatches[0] : -1;
-      const keyIsValid = options.length === 4 && new Set(options.map(normalize)).size === 4 && Number.isInteger(answerIndex) && answerIndex >= 0 && answerIndex < 4;
+      const keyIsValid = options.length >= 2 && new Set(options.map(normalize)).size === options.length && Number.isInteger(answerIndex) && answerIndex >= 0 && answerIndex < options.length;
       if (keyIsValid) {
         const correct = selectedIndex === answerIndex;
         const score = correct ? maxScoreForQuestion : 0;
