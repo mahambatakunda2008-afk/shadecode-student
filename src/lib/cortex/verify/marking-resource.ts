@@ -178,6 +178,12 @@ export function validateCuratedMarkingRubric(
     const sourcePosition = criterionPositions.get(rule.fromCriterionId);
     if (sourcePosition === undefined || sourcePosition >= index) {
       reasons.push("Follow-through must reference an earlier criterion in the same question.");
+    } else {
+      const sourceCriterion = rubric.criteria[sourcePosition];
+      if (sourceCriterion.check?.kind !== "numeric" ||
+          (sourceCriterion.check.assessment ?? "value") !== "value") {
+        reasons.push("Follow-through must reference an earlier numeric-value criterion.");
+      }
     }
     if (!["add", "subtract", "multiply", "divide", "operand_divided_by_carried", "carried_divided_by_operand"].includes(rule.operation)) {
       reasons.push("Follow-through operation is unsupported.");
