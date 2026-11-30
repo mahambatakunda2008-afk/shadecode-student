@@ -278,7 +278,7 @@ export const physicsGenerators: QuestionGenerator[] = [
           `Absolute uncertainty = half the range = ${spread} ÷ 2 = ${rounded} units.`,
         ],
         marks: 2,
-        params: { readings, spread },
+        params: { readings: readings.join(","), spread },
       };
     },
   },
