@@ -657,6 +657,12 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [2 ** (n(p.hostBits) - 1) - 2, "used-one-fewer-host-bit", "The prefix length determines the number of host bits: 32 minus the prefix. Do not remove an extra bit."],
   ],
 
+
+  "cs.network-transmission-time": (p) => [
+    [n(p.sizeMB)/n(p.rateMbps), "forgot-bits-to-bytes-conversion", "Convert megabytes to megabits first. Each MB contains 8 Mbit under the stated decimal convention."],
+    [n(p.sizeMB)*8*n(p.rateMbps), "multiplied-instead-of-divided", "Transmission time is data divided by data rate, not multiplied by it."],
+  ],
+
 };
 
 export const MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = { ...CORE_MISTAKES, ...JUNIOR_MISTAKES };

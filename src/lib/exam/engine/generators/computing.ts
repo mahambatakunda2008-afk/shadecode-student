@@ -946,4 +946,24 @@ export const computingGenerators: QuestionGenerator[] = [
     },
   },
 
+  {
+    id: "cs.network-transmission-time",
+    subject: "Computer Science",
+    topic: "Networks and communication",
+    keywords: ["network", "networks", "transmission", "transmission time", "bandwidth", "data rate", "bit rate", "internet"],
+    level: "alevel",
+    build(rng) {
+      const sizeMB = rng.int(2, 12);
+      const rateMbps = rng.pick([4, 8, 12, 16, 24, 32]);
+      const time = sizeMB * 8 / rateMbps;
+      return {
+        question: `A file of size ${sizeMB} MB is transmitted over a connection with a data rate of ${rateMbps} Mbit/s. Assuming decimal megabytes (1 MB = 8 Mbit) and ignoring overhead, calculate the transmission time in seconds.`,
+        numeric: { ...exactInteger(time), unit: "s" },
+        working: [`Convert file size: ${sizeMB} MB × 8 = ${sizeMB*8} Mbit.`, `Time = data ÷ data rate = ${sizeMB*8} ÷ ${rateMbps} = ${time} s.`],
+        marks: 2,
+        params: { sizeMB, rateMbps, time },
+      };
+    },
+  },
+
 ];

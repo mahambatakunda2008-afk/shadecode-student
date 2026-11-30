@@ -1207,6 +1207,16 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(exact).toBe(independentlyCalculated);
   },
 
+
+  "cs.network-transmission-time": (p,e) => {
+    const sizeMB=n(p.sizeMB), rate=n(p.rateMbps);
+    const independent=sizeMB*8/rate;
+    expect(sizeMB).toBeGreaterThan(0);
+    expect(rate).toBeGreaterThan(0);
+    expect(independent).toBe(n(p.time));
+    expect(e).toBe(independent);
+  },
+
 };
 
 describe("generator catalogue", () => {
