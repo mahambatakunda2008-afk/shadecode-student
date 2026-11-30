@@ -95,6 +95,47 @@ describe("markWithCuratedRubric", () => {
     expect(markWithCuratedRubric("13.0 m/s", numericRubric, 3).score).toBe(0);
   });
 
+  it("awards follow-through marks for correct work using an earlier carried value", () => {
+    const followThroughRubric: CuratedOfflineRubric = {
+      ...rubric,
+      criteria: [
+        {
+          id: "mass",
+          description: "Identifies mass",
+          marks: 1,
+          acceptedAnswers: [],
+          check: { kind: "numeric", acceptedValues: [5], tolerance: 0.01 },
+        },
+        {
+          id: "acceleration",
+          description: "Calculates acceleration using the stated mass",
+          marks: 2,
+          acceptedAnswers: [],
+          check: {
+            kind: "numeric",
+            acceptedValues: [2],
+            tolerance: 0.01,
+            followThrough: { fromCriterionId: "mass", operation: "operand_divided_by_carried", operand: 12 },
+          },
+        },
+      ],
+    };
+    const result = markWithCuratedRubric("4 kg; 3 m/s^2", followThroughRubric, 3);
+    expect(result.score).toBe(2);
+    expect(result.awardedCriteria).toEqual(["acceleration"]);
+  });
+
+  it("rejects follow-through rules that refer forward or to missing criteria", () => {
+    const invalid = {
+      ...rubric,
+      criteria: [
+        { id: "result", description: "Result", marks: 1, acceptedAnswers: [], check: { kind: "numeric" as const, acceptedValues: [2], tolerance: 0.01, followThrough: { fromCriterionId: "missing", operation: "multiply" as const, operand: 2 } } },
+        { id: "method", description: "Method", marks: 2, acceptedAnswers: ["method"] },
+      ],
+    };
+    expect(markWithCuratedRubric("4", invalid, 3).valid).toBe(false);
+  });
+
   it("fails closed on malformed persisted rubric data", () => {
     const malformed = { ...rubric, criteria: [null] } as unknown as CuratedOfflineRubric;
     const result = markWithCuratedRubric("potential difference", malformed, 3);
