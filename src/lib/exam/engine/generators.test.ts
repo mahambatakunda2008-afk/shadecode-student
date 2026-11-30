@@ -126,6 +126,7 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(values[3]).toBe(exact);
   },
   "maths.independent-probability": (p, exact) => near(1 / (n(p.a) * n(p.b)), exact),
+    "maths.sample-standard-deviation": (p, exact) => { const data=String(p.data).split(",").map(Number); const mean=data.reduce((s,v)=>s+v,0)/data.length; const sum=data.reduce((s,v)=>s+(v-mean)**2,0); near(Math.sqrt(sum/(data.length-1)),exact); near(n(p.mean),mean); near(n(p.sumSquares),sum); expect(data.length).toBe(5); },
     "maths.variance": (p, exact) => {
     const data=String(p.data).split(",").map(Number);
     const mean=data.reduce((s,v)=>s+v,0)/data.length;
@@ -624,6 +625,8 @@ describe("Cambridge AS Mathematics Pure 1 practice coverage", () => {
     expect(trigonometry).toContain("maths.trig-equation-tangent");
     expect(coordinate).toContain("maths.coordinate-line-intercept");
   });
+
+  it("matches statistics practice by learner-facing topic", () => { const stats=matchGenerators("Mathematics", "Statistics").map(item=>item.id); expect(stats).toContain("maths.variance"); expect(stats).toContain("maths.sample-standard-deviation"); });
 
   it("matches circular measure by learner-facing topic", () => {
     const circular = matchGenerators("Mathematics", "Circular measure").map((item) => item.id);

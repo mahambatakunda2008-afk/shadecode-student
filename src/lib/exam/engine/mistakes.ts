@@ -20,6 +20,7 @@ const n = (value: number | string) => Number(value);
 const factorial = (value: number): number => (value <= 1 ? 1 : value * factorial(value - 1));
 
 const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
+  "maths.sample-standard-deviation": (p) => [ [n(p.sumSquares) / (String(p.data).split(",").length - 1), "reported-variance", "That is the sample variance. Take the square root to obtain standard deviation."], [Math.sqrt(n(p.sumSquares) / String(p.data).split(",").length), "used-population-denominator", "This is a sample. Divide the squared deviations by n − 1, not n."], ],
   "maths.linear-equation-brackets": (p) => [[n(p.c),"forgot-divide","Divide both sides by the coefficient outside the brackets first."],[n(p.c)/n(p.a)+n(p.b),"sign-slip","Check the sign when moving the constant term." ]],
   "maths.indices-negative-power": (p) => [[n(p.base)**n(p.power),"forgot-reciprocal","A negative index means take the reciprocal of the positive power."],[1/(n(p.base)**(n(p.power)-1)),"power-off-by-one","The exponent's magnitude stays the same. Only take the reciprocal." ]],
 

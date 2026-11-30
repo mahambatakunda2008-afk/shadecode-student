@@ -533,4 +533,24 @@ export const mathsGenerators: QuestionGenerator[] = [
     },
   },
 
+  {
+    id: "maths.sample-standard-deviation",
+    subject: "Mathematics", topic: "Statistics",
+    keywords: ["statistics", "standard deviation", "sample", "variance", "dispersion"],
+    build(rng) {
+      const data = Array.from({ length: 5 }, () => rng.int(2, 18));
+      const mean = data.reduce((s, v) => s + v, 0) / data.length;
+      const sumSquares = data.reduce((s, v) => s + (v - mean) ** 2, 0);
+      const exact = Math.sqrt(sumSquares / (data.length - 1));
+      const { value, tolerance } = roundSF(exact, 3);
+      return {
+        question: `The five values ${data.join(", ")} form a sample. Calculate the sample standard deviation, giving your answer to 3 significant figures.`,
+        numeric: { exact, tolerance },
+        working: [`Find the mean: \\(\\bar{x} = ${mean}\\).`, `Calculate the sum of squared deviations: ${sumSquares}.`, `For a sample, divide by \\(n-1\\): \\sqrt{${sumSquares}/${data.length - 1}} = ${value}.`],
+        marks: 3,
+        params: { data: data.join(","), mean, sumSquares, answer: exact },
+      };
+    },
+  },
+
 ];
