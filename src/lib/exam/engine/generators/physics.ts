@@ -114,6 +114,25 @@ export const physicsGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "physics.elastic-potential-energy",
+    subject: "Physics",
+    topic: "Work, energy and power",
+    keywords: ["elastic", "potential", "energy", "spring", "extension", "stiffness", "mechanics"],
+    build(rng) {
+      const stiffness = rng.int(80, 600);
+      const extension = rng.int(2, 20) / 100;
+      const exact = 0.5 * stiffness * extension * extension;
+      const { rounded, numeric } = sf3(exact, "J");
+      return {
+        question: `A spring with force constant ${stiffness} N m⁻¹ is extended by ${extension} m. Calculate the elastic potential energy stored, to 3 significant figures (J).`,
+        numeric,
+        working: ["Elastic potential energy = ½ × force constant × extension².", `E = 0.5 × ${stiffness} × ${extension}² = ${rounded} J.`],
+        marks: 2,
+        params: { stiffness, extension },
+      };
+    },
+  },
+  {
     id: "physics.work-done",
     subject: "Physics",
     topic: "Work, energy and power",
