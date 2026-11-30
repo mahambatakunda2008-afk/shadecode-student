@@ -1432,6 +1432,29 @@ export const mathsGenerators: QuestionGenerator[] = [
   },
 
   {
+    id: "maths.sample-mean-standard-error",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "Sampling and estimation",
+    keywords: ["sample mean", "sampling distribution", "standard error", "variance", "statistics 2"],
+    build(rng) {
+      const populationStandardDeviation = rng.pick([6, 8, 10, 12, 15]);
+      const sampleSize = rng.pick([16, 25, 36, 49, 64, 100]);
+      const exact = populationStandardDeviation / Math.sqrt(sampleSize);
+      return {
+        question: `A population has standard deviation \\(\\sigma=${populationStandardDeviation}\\). A random sample of \\(n=${sampleSize}\\) observations is taken. Find the standard deviation of the sampling distribution of the sample mean, \\(\\bar X\\).`,
+        numeric: { exact, tolerance: 0.000001 },
+        working: [
+          `The variance of the sample mean is \\(\\operatorname{Var}(\\bar X)=\\frac{\\sigma^2}{n}\\).`,
+          `Therefore its standard deviation is \\(\\frac{\\sigma}{\\sqrt n}=\\frac{${populationStandardDeviation}}{\\sqrt{${sampleSize}}}=${exact}\\).`,
+        ],
+        marks: 2,
+        params: { populationStandardDeviation, sampleSize, varianceOfMean: populationStandardDeviation ** 2 / sampleSize, exact },
+      };
+    },
+  },
+
+  {
     id: "maths.binomial-normal-continuity-z",
     subject: "Mathematics",
     level: "alevel",

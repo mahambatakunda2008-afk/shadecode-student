@@ -331,6 +331,16 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(varianceX).toBeGreaterThan(0);
     expect(varianceY).toBeGreaterThan(0);
   },
+  "maths.sample-mean-standard-error": (p, exact) => {
+    const sigma=n(p.populationStandardDeviation), sampleSize=n(p.sampleSize);
+    const variance=sigma*sigma/sampleSize;
+    near(n(p.varianceOfMean),variance);
+    near(exact,Math.sqrt(variance));
+    near(exact,sigma/Math.sqrt(sampleSize));
+    near(exact,n(p.exact));
+    expect(sampleSize).toBeGreaterThan(1);
+    expect(sigma).toBeGreaterThan(0);
+  },
   "maths.binomial-normal-continuity-z": (p, exact) => {
     const trials=n(p.trials), probability=n(p.probability), boundary=n(p.boundary);
     const mean=trials*probability;

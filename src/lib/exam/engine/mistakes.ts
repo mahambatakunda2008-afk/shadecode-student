@@ -70,6 +70,11 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.coefficientX)**2*n(p.varianceX)-n(p.coefficientY)**2*n(p.varianceY), "subtracted-independent-variances", "For independent variables, the variances add even when the expression contains a subtraction."],
     [n(p.coefficientX)*n(p.coefficientX)*n(p.varianceX)+n(p.coefficientY)*n(p.varianceY), "squared-only-one-coefficient", "Both coefficients must be squared before multiplying by their respective variances."],
   ],
+  "maths.sample-mean-standard-error": (p) => [
+    [n(p.populationStandardDeviation)/n(p.sampleSize), "divided-by-n", "The standard deviation of the sample mean is σ divided by √n, not by n."],
+    [n(p.populationStandardDeviation)**2/n(p.sampleSize), "gave-variance-not-standard-deviation", "That is the variance of the sample mean. Take its square root to obtain the standard deviation."],
+    [n(p.populationStandardDeviation), "used-population-standard-deviation", "Averaging n independent observations reduces the spread of the sample mean by a factor of √n."],
+  ],
   "maths.binomial-normal-continuity-z": (p) => [
     [(n(p.boundary)-n(p.mean))/n(p.standardDeviation), "omitted-continuity-correction", "For X ≤ k, the continuous normal boundary is k + 0.5. Add the half-unit before standardising."],
     [(n(p.boundary)-0.5-n(p.mean))/n(p.standardDeviation), "corrected-in-wrong-direction", "For P(X ≤ k), extend the boundary upwards to k + 0.5, not downwards."],
