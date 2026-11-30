@@ -71,6 +71,10 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.b) ** 2 - n(p.a) * n(p.c), "forgot-4", "The discriminant is b² − 4ac. Don't forget the 4."],
     [n(p.b) ** 2 + 4 * n(p.a) * n(p.c), "sign-of-4ac", "The 4ac term is subtracted, so mind its sign."],
   ],
+  "maths.chain-rule-power": (p) => [
+    [n(p.power) * n(p.inside) ** (n(p.power) - 1), "forgot-inner-derivative", "Differentiate the inside as well. The derivative of ax + b is a, so multiply by a."],
+    [n(p.a) * n(p.inside) ** n(p.power), "used-original-power", "The power rule reduces the exponent by one and brings the original power to the front."],
+  ],
   "maths.differentiate-at-point": (p) => {
     const [a, b, c, d, k] = [n(p.a), n(p.b), n(p.c), n(p.d), n(p.k)];
     return [

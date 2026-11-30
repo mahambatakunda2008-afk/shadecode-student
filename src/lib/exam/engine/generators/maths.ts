@@ -104,6 +104,33 @@ export const mathsGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "maths.chain-rule-power",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "Differentiation",
+    keywords: ["chain rule", "differentiation", "differentiate", "composite", "function", "power", "derivative"],
+    build(rng) {
+      const a = rng.int(2, 5);
+      const b = rng.int(-4, 4);
+      const k = rng.int(-2, 2);
+      const power = rng.int(2, 4);
+      const inside = a * k + b;
+      const derivative = power * a * inside ** (power - 1);
+      return {
+        question: "Given f(x) = (" + a + "x " + (b < 0 ? "− " + Math.abs(b) : "+ " + b) + ")^" + power + ", find f′(" + k + ").",
+        numeric: exactInteger(derivative),
+        working: [
+          "Let u = " + a + "x " + (b < 0 ? "− " + Math.abs(b) : "+ " + b) + ". Then f(x) = u^" + power + ".",
+          "By the chain rule, f′(x) = " + power + "u^" + (power - 1) + " × " + a + ".",
+          "At x = " + k + ", u = " + a + "(" + k + ") " + (b < 0 ? "− " + Math.abs(b) : "+ " + b) + " = " + inside + ".",
+          "f′(" + k + ") = " + power + " × " + a + " × " + inside + "^" + (power - 1) + " = " + derivative + ".",
+        ],
+        marks: 3,
+        params: { a, b, k, power, inside, derivative },
+      };
+    },
+  },
+  {
     id: "maths.definite-integral",
     subject: "Mathematics",
     level: "alevel",

@@ -87,6 +87,13 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(n(p.high)).toBeGreaterThan(n(p.low));
   },
   "maths.discriminant": (p, exact) => expect(exact).toBe(n(p.b) ** 2 - 4 * n(p.a) * n(p.c)),
+  "maths.chain-rule-power": (p, exact) => {
+    const inside = n(p.a) * n(p.k) + n(p.b);
+    const independentlyDifferentiated = n(p.power) * n(p.a) * inside ** (n(p.power) - 1);
+    expect(inside).toBe(n(p.inside));
+    expect(independentlyDifferentiated).toBe(n(p.derivative));
+    expect(exact).toBe(independentlyDifferentiated);
+  },
   "maths.differentiate-at-point": (p, exact) => {
     const f = (x: number) => n(p.a) * x ** 3 + n(p.b) * x ** 2 + n(p.c) * x + n(p.d);
     const h = 1e-4;
