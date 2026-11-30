@@ -117,9 +117,11 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number, fallback: T): Pr
 export function markMultipleChoiceAnswer(question: ExamQuestion, studentAnswer: string): MarkingResult | null {
   if (question.type !== "multiple_choice" || !Array.isArray(question.options) || question.options.length < 2) return null;
   const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
+  const normalizedOptions = question.options.map(normalize);
+  if (normalizedOptions.some(option => !option) || new Set(normalizedOptions).size !== normalizedOptions.length) return null;
   const modelAnswer = question.modelAnswer?.trim() ?? "";
   const label = modelAnswer.match(/^(?:option\s*)?([A-D])(?:[).:\s-]|$)/i)?.[1]?.toUpperCase();
-  const matches = question.options.map((option, index) => normalize(option) === normalize(modelAnswer) ? index : -1).filter(index => index >= 0);
+  const matches = normalizedOptions.map((option, index) => option === normalize(modelAnswer) ? index : -1).filter(index => index >= 0);
   const answerIndex = typeof question.correctOptionIndex === "number"
     ? question.correctOptionIndex
     : label ? label.charCodeAt(0) - 65 : matches.length === 1 ? matches[0] : -1;
