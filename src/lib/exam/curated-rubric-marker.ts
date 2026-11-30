@@ -99,9 +99,10 @@ function containsAcceptedPhrase(answer: string, phrase: string): boolean {
     const index = answer.indexOf(normalizedPhrase, offset);
     if (index < 0) return false;
     const before = answer.slice(0, index).trim();
-    const previousWord = before.split(" ").pop() ?? "";
+    const precedingWords = before.split(" ").slice(-3);
+    const isNegated = precedingWords.some((word) => negations.has(word));
     const after = answer[index + normalizedPhrase.length] ?? "";
-    if (!negations.has(previousWord) && (!after || after === " ")) return true;
+    if (!isNegated && (!after || after === " ")) return true;
     offset = index + 1;
   }
   return false;
