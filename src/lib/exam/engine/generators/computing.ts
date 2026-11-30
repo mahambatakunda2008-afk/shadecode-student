@@ -219,15 +219,15 @@ export const computingGenerators: QuestionGenerator[] = [
       const argument = rng.int(3, 9);
       const increment = rng.int(2, 6);
       const localResult = argument * 2 + increment;
-      const result = globalStart + localResult;
+      const result = globalStart;
       return {
-        question: `A program uses a global variable and a local variable:\nGLOBAL Total ← ${globalStart}\n\nPROCEDURE Update(Value)\n    DECLARE Total : INTEGER\n    Total ← Value * 2 + ${increment}\n    OUTPUT Total\nENDPROCEDURE\n\nCALL Update(${argument})\nOUTPUT Total\n\nWhat two values are output, in order?`,
+        question: `A program uses a global variable and a local variable:\nGLOBAL Total ← ${globalStart}\n\nPROCEDURE Update(Value)\n    DECLARE Total : INTEGER\n    Total ← Value * 2 + ${increment}\n    OUTPUT Total\nENDPROCEDURE\n\nCALL Update(${argument})\nOUTPUT Total\n\nWhat value is output by the main program after the procedure finishes?`,
         numeric: exactInteger(result),
         working: [
           `Inside Update, the local Total is calculated as ${argument} × 2 + ${increment} = ${localResult}.`,
           "The local Total exists only inside the procedure and does not overwrite the global Total.",
           `The procedure outputs ${localResult}; after it finishes, the global Total is still ${globalStart}.`,
-          `The final output is ${globalStart}. The sum of the two displayed values is ${localResult} + ${globalStart} = ${result}.`,
+          `The main program outputs the unchanged global value ${globalStart}.`,
         ],
         marks: 4,
         params: { globalStart, argument, increment, localResult, result },

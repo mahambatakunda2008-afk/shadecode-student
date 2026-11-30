@@ -370,7 +370,7 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
   "cs.local-global-variable-trace": (p, exact) => {
     const local = n(p.argument) * 2 + n(p.increment);
     expect(local).toBe(n(p.localResult));
-    expect(local + n(p.globalStart)).toBe(exact);
+    expect(exact).toBe(n(p.globalStart));
     expect(exact).toBe(n(p.result));
   },
   "cs.array-parameter-subroutine": (p, exact) => {
