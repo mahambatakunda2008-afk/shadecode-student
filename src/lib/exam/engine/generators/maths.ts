@@ -1050,14 +1050,15 @@ export const mathsGenerators: QuestionGenerator[] = [
     build(rng) {
       const power = rng.int(1, 5);
       const exact = (2 ** (power + 1) - 1) / (power + 1);
+      const rounded = roundSF(exact, 3);
       return {
         question: `Evaluate \\(\\int_0^1 2x(1+x^2)^${power}\\,dx\\), using the substitution \\(u=1+x^2\\).`,
-        numeric: exactInteger(exact),
+        numeric: { exact, tolerance: rounded.tolerance },
         working: [
           `Let \\(u=1+x^2\\). Then \\(du=2x\\,dx\\).`,
           `When x=0, u=1; when x=1, u=2. Change both the integrand and the limits:`,
           `\\(\\int_1^2 u^${power}\\,du=\\left[\\frac{u^${power+1}}{${power+1}}\\right]_1^2\\).`,
-          `\\(=\\frac{2^${power+1}-1}{${power+1}}=${exact}\\).`,
+          `\\(=\\frac{2^${power+1}-1}{${power+1}}\\approx ${rounded.value}\\).`,
         ],
         marks: 4,
         params: { power, exact },
