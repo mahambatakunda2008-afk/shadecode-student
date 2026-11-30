@@ -253,6 +253,10 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.force) * n(p.extension), "multiplied-force-by-extension", "Rearrange F = kx to make k the subject. Divide force by extension."],
     [n(p.force), "reported-force", "The spring constant is force per unit extension, not the applied force."],
   ],
+  "physics.elastic-potential-energy": (p) => [
+    [n(p.stiffness) * n(p.extension) ** 2, "forgot-half-factor", "Elastic potential energy is ½kx². Include the factor of one half."],
+    [0.5 * n(p.stiffness) * n(p.extension), "forgot-to-square-extension", "The extension is squared: E = ½kx², not ½kx."],
+  ],
   "physics.work-done": (p) => [
     [n(p.force) + n(p.distance), "added-force-and-distance", "Work done is force multiplied by displacement in the force direction, not their sum."],
     [n(p.force) / n(p.distance), "divided-by-displacement", "Use W = F × s for a constant force parallel to the displacement."],
