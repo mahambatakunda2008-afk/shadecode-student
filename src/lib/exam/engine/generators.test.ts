@@ -612,6 +612,13 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(total).toBe(n(p.total));
     expect(exact).toBe(total);
   },
+    "physics.moment-of-force": (p, exact) => {
+      const distance = n(p.distanceCm) / 100;
+      const independentlyCalculatedMoment = n(p.force) * distance;
+      expect(distance).toBe(n(p.distance));
+      expect(independentlyCalculatedMoment).toBe(n(p.moment));
+      expect(exact).toBe(independentlyCalculatedMoment);
+    },
     "physics.acceleration-from-velocity-time": (p, exact) => {
     const calculated = (n(p.final) - n(p.initial)) / n(p.time);
     expect(n(p.final)).toBeGreaterThan(n(p.initial));

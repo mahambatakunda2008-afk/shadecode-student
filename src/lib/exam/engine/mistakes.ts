@@ -134,6 +134,10 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [-n(p.m), "sign-slip", "Check the signs when you subtract the coordinates."],
   ],
 
+  "physics.moment-of-force": (p) => [
+    [n(p.force), "ignored-perpendicular-distance", "Moment depends on both force and perpendicular distance from the pivot. Use M = Fd."],
+    [n(p.force) * n(p.distanceCm), "forgot-centimetre-conversion", "Convert the distance from centimetres to metres before calculating the moment in N m."],
+  ],
   "physics.density": (p) => [
     [n(p.mass) * n(p.volume), "multiplied-instead-of-divided", "Density is mass divided by volume, not mass multiplied by volume."],
     [n(p.volume) / n(p.mass), "inverted-density", "Density is mass per unit volume. Check the order of the division."],

@@ -658,6 +658,29 @@ export const physicsGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "physics.moment-of-force",
+    subject: "Physics",
+    topic: "Moments",
+    keywords: ["moment", "turning effect", "pivot", "perpendicular distance", "force", "torque"],
+    build(rng) {
+      const force = rng.int(2, 10) * 5;
+      const distanceCm = rng.int(2, 8) * 10;
+      const distance = distanceCm / 100;
+      const moment = force * distance;
+      return {
+        question: "A force of " + force + " N acts perpendicular to a spanner at a point " + distanceCm + " cm from the pivot. Calculate the moment of the force about the pivot in N m.",
+        numeric: exactInteger(moment),
+        working: [
+          "Moment = force × perpendicular distance from the pivot.",
+          "Convert the distance: " + distanceCm + " cm ÷ 100 = " + distance + " m.",
+          "Moment = " + force + " × " + distance + " = " + moment + " N m.",
+        ],
+        marks: 2,
+        params: { force, distanceCm, distance, moment },
+      };
+    },
+  },
+  {
     id: "physics.acceleration-from-velocity-time",
     subject: "Physics",
     topic: "Kinematics",
