@@ -1185,4 +1185,33 @@ export const mathsGenerators: QuestionGenerator[] = [
     },
   },
 
+
+  {
+    id: "maths.poisson-exact-probability",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "The Poisson distribution",
+    keywords: ["poisson distribution", "Po(lambda)", "probability", "statistics 2", "random events"],
+    build(rng) {
+      const lambda = rng.int(2, 7);
+      const events = rng.int(0, 5);
+      let factorial = 1;
+      for (let i = 2; i <= events; i += 1) factorial *= i;
+      const exact = Math.exp(-lambda) * lambda ** events / factorial;
+      const rounded = roundSF(exact, 3);
+      return {
+        question: `The number of events in a fixed interval is modelled by \\(X\\sim Po(${lambda})\\). Find \\(P(X=${events})\\), giving your answer to 3 significant figures.`,
+        numeric: { exact, tolerance: rounded.tolerance },
+        working: [
+          `For a Poisson distribution, \\(P(X=r)=\\frac{e^{-\\lambda}\\lambda^r}{r!}\\).`,
+          `Here \\(\\lambda=${lambda}\\) and \\(r=${events}\\). Substitute into the formula:`,
+          `\\(P(X=${events})=\\frac{e^{-${lambda}}\\times ${lambda}^{${events}}}{${events}!}\\).`,
+          `\\(P(X=${events})\\approx ${rounded.value}\\) to 3 significant figures.`,
+        ],
+        marks: 3,
+        params: { lambda, events, factorial, exact },
+      };
+    },
+  },
+
 ];

@@ -32,6 +32,12 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
 
 
 
+
+  "maths.poisson-exact-probability": (p) => [
+    [Math.exp(-n(p.lambda))*n(p.lambda)**n(p.events), "omitted-factorial", "Divide by r factorial. It accounts for the different orderings of the r events."],
+    [Math.exp(-n(p.lambda))*n(p.lambda)**(n(p.events)+1)/n(p.factorial), "power-one-too-large", "The power of λ is exactly the number of events r, not r + 1."],
+    [Math.exp(n(p.lambda))*n(p.lambda)**n(p.events)/n(p.factorial), "positive-exponential", "The Poisson formula contains e to the power −λ, not e to the power λ."],
+  ],
   "maths.normal-upper-tail-quantile": (p) => [
     [n(p.mean)-n(p.z)*n(p.standardDeviation), "used-lower-tail", "The question gives an upper-tail probability, so x is above the mean. Add zσ to the mean."],
     [n(p.mean)+n(p.z)/n(p.standardDeviation), "divided-by-standard-deviation", "Rearranging z = (x − μ)/σ gives x = μ + zσ. Multiply by the standard deviation."],

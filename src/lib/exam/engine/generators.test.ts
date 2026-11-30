@@ -230,6 +230,17 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
 
 
 
+
+  "maths.poisson-exact-probability": (p, exact) => {
+    const lambda=n(p.lambda), events=n(p.events);
+    let factorial=1;
+    for(let i=2;i<=events;i+=1) factorial*=i;
+    const independentlyCalculated=Math.exp(-lambda)*lambda**events/factorial;
+    near(exact,independentlyCalculated);
+    expect(n(p.factorial)).toBe(factorial);
+    expect(lambda).toBeGreaterThan(0);
+    expect(events).toBeGreaterThanOrEqual(0);
+  },
   "maths.normal-upper-tail-quantile": (p, exact) => {
     const mean=n(p.mean), standardDeviation=n(p.standardDeviation), z=n(p.z);
     near(exact,mean+z*standardDeviation);
@@ -1072,6 +1083,12 @@ describe("Cambridge AS Mathematics Pure 1 practice coverage", () => {
   it("matches standardisation questions under the normal distribution syllabus topic", () => {
     const normal = matchGenerators("Mathematics", "The normal distribution").map((item) => item.id);
     expect(normal).toContain("maths.normal-upper-tail-quantile");
+  });
+
+
+  it("matches Poisson probability questions under the Poisson distribution syllabus topic", () => {
+    const poisson = matchGenerators("Mathematics", "The Poisson distribution").map((item) => item.id);
+    expect(poisson).toContain("maths.poisson-exact-probability");
   });
 
 describe("Computer Science syllabus practice coverage", () => {
