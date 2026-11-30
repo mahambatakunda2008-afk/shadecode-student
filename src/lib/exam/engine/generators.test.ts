@@ -247,7 +247,21 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(upperArea-lowerArea).toBeCloseTo(exact,10);
     expect(n(p.exact)).toBeCloseTo(exact,10);
   },
-  "maths.normal-below-threshold": (p, exact) => {
+  
+  "maths.binomial-normal-continuity-z": (p, exact) => {
+    const trials=n(p.trials), probability=n(p.probability), boundary=n(p.boundary);
+    const mean=trials*probability;
+    const variance=trials*probability*(1-probability);
+    const sd=Math.sqrt(variance);
+    const corrected=boundary+0.5;
+    near(n(p.mean),mean);
+    near(n(p.variance),variance);
+    near(n(p.standardDeviation),sd);
+    near(n(p.correctedBoundary),corrected);
+    near(exact,(corrected-mean)/sd);
+    expect(exact).not.toBeCloseTo((boundary-mean)/sd,8);
+  },
+"maths.normal-below-threshold": (p, exact) => {
     const mean=n(p.mean), standardDeviation=n(p.standardDeviation), threshold=n(p.threshold), z=n(p.z);
     near((threshold-mean)/standardDeviation,z);
     const table: Record<number,number> = {0.5:0.6915,1:0.8413,1.5:0.9332,2:0.9772};

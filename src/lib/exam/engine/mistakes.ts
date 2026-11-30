@@ -39,7 +39,13 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.lowerArea), "used-lower-cumulative-area", "That is the area below the lower boundary. The required region is between both boundaries."],
     [1-(n(p.upperArea)-n(p.lowerArea)), "used-complementary-region", "You have found the area outside the interval. Subtract the lower cumulative area from the upper cumulative area."],
   ],
-  "maths.normal-below-threshold": (p) => [
+  
+  "maths.binomial-normal-continuity-z": (p) => [
+    [(n(p.boundary)-n(p.mean))/n(p.standardDeviation), "omitted-continuity-correction", "For X ≤ k, the continuous normal boundary is k + 0.5. Add the half-unit before standardising."],
+    [(n(p.boundary)-0.5-n(p.mean))/n(p.standardDeviation), "corrected-in-wrong-direction", "For P(X ≤ k), extend the boundary upwards to k + 0.5, not downwards."],
+    [n(p.boundary), "reported-binomial-boundary", "Standardise the boundary by subtracting the normal mean and dividing by its standard deviation."],
+  ],
+"maths.normal-below-threshold": (p) => [
     [1-n(p.probability), "used-upper-tail", "The table value selected is the area to the left of z. You have taken the complementary upper-tail area."],
     [n(p.z), "reported-standard-score", "The z-score is an intermediate value, not the probability. Read the cumulative probability from the standard normal table."],
     [0.5, "assumed-symmetry-at-mean", "The threshold is above the mean, so the cumulative probability must be greater than 0.5."],

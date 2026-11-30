@@ -1242,6 +1242,39 @@ export const mathsGenerators: QuestionGenerator[] = [
   },
 
 
+
+  {
+    id: "maths.binomial-normal-continuity-z",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "The normal distribution",
+    keywords: ["binomial distribution", "normal approximation", "continuity correction", "standardisation", "statistics 2"],
+    build(rng) {
+      const trials = 100;
+      const probability = 0.5;
+      const mean = trials * probability;
+      const variance = trials * probability * (1 - probability);
+      const standardDeviation = Math.sqrt(variance);
+      const boundaryOptions = [42, 45, 50, 55, 58];
+      const boundary = boundaryOptions[rng.int(0, boundaryOptions.length - 1)];
+      const correctedBoundary = boundary + 0.5;
+      const exact = (correctedBoundary - mean) / standardDeviation;
+      const uncorrectedZ = (boundary - mean) / standardDeviation;
+      return {
+        question: `A random variable \\(X\\) has distribution \\(X\\sim B(${trials},${probability})\\). It is approximated by a normal distribution. For estimating \\(P(X\\leq ${boundary})\\), apply the continuity correction and calculate the corresponding standardised boundary (z-score). Give your answer to 2 decimal places.`,
+        numeric: { exact, tolerance: 0.000001 },
+        working: [
+          `The normal approximation has mean \\(\\mu=np=${mean}\\) and variance \\(np(1-p)=${variance}\\), so \\(\\sigma=\\sqrt{${variance}}=${standardDeviation}\\).`,
+          `For \\(P(X\\leq ${boundary})\\), the continuity-corrected boundary is \\( ${boundary}+0.5=${correctedBoundary}\\).`,
+          `Standardise: \\(z=\\frac{${correctedBoundary}-${mean}}{${standardDeviation}}=${exact.toFixed(2)}\\).`,
+        ],
+        marks: 3,
+        params: { trials, probability, mean, variance, standardDeviation, boundary, correctedBoundary, uncorrectedZ, exact },
+      };
+    },
+  },
+
+
   {
     id: "maths.normal-below-threshold",
     subject: "Mathematics",
