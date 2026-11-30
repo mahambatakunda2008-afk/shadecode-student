@@ -62,7 +62,7 @@ describe("markWithCuratedRubric", () => {
   it("rejects unverified, restricted or mismatched rubrics", () => {
     const unverified = { ...rubric, source: { ...source, review: "reviewed" as const } };
     expect(markWithCuratedRubric("potential difference", unverified, 3).valid).toBe(false);
-    const wrongTotal = { ...rubric, criteria: [{ ...rubric.criteria[0], marks: 3 }] };
+    const wrongTotal = { ...rubric, criteria: [{ ...rubric.criteria[0], marks: 2 }] };
     expect(markWithCuratedRubric("directly proportional", wrongTotal, 3).valid).toBe(false);
   });
 
