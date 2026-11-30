@@ -165,6 +165,10 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.mass) * n(p.speed) / n(p.radius), "forgot-square-on-speed", "The centripetal force equation contains speed squared: F = mv²/r."],
     [n(p.mass) * n(p.speed) ** 2 * n(p.radius), "multiplied-by-radius", "Radius is in the denominator: F = mv²/r."],
   ],
+  "physics.equilibrium-moments-beam": (p) => [
+    [n(p.knownForce), "ignored-distance-from-pivot", "A force's moment depends on its perpendicular distance from the pivot. Equate the two moments, not the forces."],
+    [n(p.knownForce) * n(p.unknownDistanceCm) / n(p.knownDistanceCm), "reversed-distance-ratio", "Set clockwise moment equal to anticlockwise moment, then divide by the distance belonging to the unknown force."],
+  ],
   "physics.moment-of-force": (p) => [
     [n(p.force), "ignored-perpendicular-distance", "Moment depends on both force and perpendicular distance from the pivot. Use M = Fd."],
     [n(p.force) * n(p.distanceCm), "forgot-centimetre-conversion", "Convert the distance from centimetres to metres before calculating the moment in N m."],

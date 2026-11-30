@@ -665,6 +665,14 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
       expect(independentlyCalculated).toBe(n(p.force));
       expect(exact).toBe(independentlyCalculated);
     },
+    "physics.equilibrium-moments-beam": (p, exact) => {
+      const clockwiseMoment = n(p.knownForce) * n(p.knownDistanceCm);
+      const independentlyBalancedForce = clockwiseMoment / n(p.unknownDistanceCm);
+      expect(n(p.knownDistanceCm)).not.toBe(n(p.unknownDistanceCm));
+      expect(clockwiseMoment).toBeGreaterThan(0);
+      expect(exact).toBe(independentlyBalancedForce);
+      expect(exact).toBe(n(p.unknownForce));
+    },
     "physics.moment-of-force": (p, exact) => {
       const distance = n(p.distanceCm) / 100;
       const independentlyCalculatedMoment = n(p.force) * distance;
@@ -837,6 +845,12 @@ describe("Cambridge AS Mathematics Pure 1 practice coverage", () => {
     expect(differentiation).toContain("maths.quotient-rule-linear-functions");
   });
 });
+
+  it("matches equilibrium and turning-effect practice under moments", () => {
+    const moments = matchGenerators("Physics", "Moments").map((item) => item.id);
+    expect(moments).toContain("physics.moment-of-force");
+    expect(moments).toContain("physics.equilibrium-moments-beam");
+  });
 
 describe("Computer Science syllabus practice coverage", () => {
   it("matches pseudocode tracing and array questions by learner-facing topic", () => {

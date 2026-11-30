@@ -678,6 +678,32 @@ export const physicsGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "physics.equilibrium-moments-beam",
+    subject: "Physics",
+    level: "aslevel",
+    topic: "Moments",
+    keywords: ["moments", "equilibrium", "balanced beam", "pivot", "clockwise", "anticlockwise", "turning effect"],
+    build(rng) {
+      const knownForce = rng.int(2, 6) * 20;
+      const distanceRatio = rng.pick([0.5, 1.5, 2] as const);
+      const unknownDistanceCm = rng.int(2, 6) * 10;
+      const knownDistanceCm = unknownDistanceCm * distanceRatio;
+      const unknownForce = knownForce * knownDistanceCm / unknownDistanceCm;
+      return {
+        question: "A horizontal beam is in equilibrium about a pivot. A downward force of " + knownForce + " N acts " + knownDistanceCm + " cm to the left of the pivot. An unknown downward force acts " + unknownDistanceCm + " cm to the right. Calculate the unknown force.",
+        numeric: exactInteger(unknownForce),
+        working: [
+          "For rotational equilibrium, the sum of clockwise moments equals the sum of anticlockwise moments.",
+          "Known moment = " + knownForce + " × " + knownDistanceCm + " = " + (knownForce * knownDistanceCm) + " N cm.",
+          "Let the unknown force be F. Then F × " + unknownDistanceCm + " = " + (knownForce * knownDistanceCm) + ".",
+          "F = (" + knownForce + " × " + knownDistanceCm + ") ÷ " + unknownDistanceCm + " = " + unknownForce + " N.",
+        ],
+        marks: 3,
+        params: { knownForce, knownDistanceCm, unknownDistanceCm, unknownForce },
+      };
+    },
+  },
+  {
     id: "physics.moment-of-force",
     subject: "Physics",
     topic: "Moments",
