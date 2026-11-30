@@ -332,6 +332,10 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.mass) * Math.abs(n(p.finalSpeed) - n(p.initialSpeed)), "subtracted-rebound-speeds", "The ball reverses direction. Use signed velocities: Δp = m(−v − u), so the magnitudes add."],
     [n(p.mass) * (n(p.initialSpeed) + n(p.finalSpeed)) + n(p.mass), "added-mass-to-impulse", "Impulse is change in momentum, mass multiplied by the change in velocity. Do not add the mass."],
   ],
+  "cs.linked-list-insert-node": (p) => [
+    [n(p.successor), "left-successor-in-place", "That is the node that used to follow the insertion point. The new node must appear before it in traversal."],
+    [Number(String(p.values).split(",")[1]), "returned-previous-node", "The new node is inserted after this node, so it becomes the third node visited."],
+  ],
   "physics.final-velocity-from-impulse": (p) => [
     [n(p.initial) + n(p.impulse), "added-impulse-directly", "Impulse changes momentum, not velocity directly. Divide impulse by mass before adding to initial velocity."],
     [n(p.initial) - n(p.impulse)/n(p.mass), "wrong-impulse-sign", "The impulse acts rightward. Add the change in velocity, J/m, to the initial velocity."],

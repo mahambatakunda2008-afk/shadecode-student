@@ -573,4 +573,30 @@ export const computingGenerators: QuestionGenerator[] = [
     },
   },
 
+  {
+    id: "cs.linked-list-insert-node",
+    subject: "Computer Science",
+    topic: "Arrays and data structures",
+    keywords: ["linked list", "insert node", "pointer update", "next pointer", "traversal", "data structure"],
+    build(rng) {
+      const values = [rng.int(2, 9), rng.int(10, 19), rng.int(20, 29), rng.int(30, 39)];
+      const inserted = rng.int(50, 89);
+      const updated = [values[0], values[1], inserted, values[2], values[3]];
+      return {
+        question: `A singly linked list contains nodes with DATA values ${values.join(", ")} in that order. A new node with DATA = ${inserted} is inserted immediately after the node containing ${values[1]}. The NEXT pointer of the new node is set to the former successor, and the preceding node's NEXT pointer is updated to the new node. What DATA value is stored in the third node visited from the head after insertion?`,
+        numeric: exactInteger(inserted),
+        working: [
+          `Find the node containing ${values[1]}.`,
+          `Set the new node's NEXT pointer to the node that previously followed ${values[1]} (DATA = ${values[2]}).`,
+          `Update the node containing ${values[1]} so its NEXT pointer refers to the new node.`,
+          `The updated traversal is ${updated.join(" → ")} → NULL.`,
+          `The third node visited contains DATA = ${inserted}.`,
+        ],
+        marks: 3,
+        params: { values: values.join(","), inserted, expected: inserted, successor: values[2] },
+      };
+    },
+  },
+
+
 ];

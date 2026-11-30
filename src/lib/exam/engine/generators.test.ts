@@ -363,6 +363,13 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(n(p.result)).toBe(expected);
   },
 
+  "cs.linked-list-insert-node": (p,e) => {
+    const values=String(p.values).split(",").map(Number);
+    const inserted=n(p.inserted);
+    const updated=[values[0],values[1],inserted,...values.slice(2)];
+    expect(updated[2]).toBe(e); expect(e).toBe(inserted);
+    expect(n(p.successor)).toBe(values[2]); expect(e).toBe(n(p.expected));
+  },
   "cs.linked-list-delete-node": (p,e) => {
     const values=String(p.values).split(",").map(Number); const updated=[values[0],...values.slice(2)];
     expect(updated[1]).toBe(e); expect(e).toBe(n(p.expected)); expect(n(p.deleted)).toBe(values[1]);
@@ -687,6 +694,7 @@ describe("Computer Science syllabus practice coverage", () => {
     expect(arrays).toContain("cs.circular-queue-wraparound");
     expect(arrays).toContain("cs.linked-list-traversal");
     expect(arrays).toContain("cs.linked-list-delete-node");
+    expect(arrays).toContain("cs.linked-list-insert-node");
     const logic = matchGenerators("Computer Science", "Boolean logic").map((item) => item.id);
     expect(logic).toContain("cs.boolean-expression-evaluation");
     const sorting = matchGenerators("Computer Science", "Sorting algorithms").map((item) => item.id);
