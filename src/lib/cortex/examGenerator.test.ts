@@ -82,6 +82,12 @@ describe("deterministic multiple-choice marking", () => {
     expect(markMultipleChoiceAnswer({ ...question, correctOptionIndex: 4 }, "A")).toBe(null);
   });
 
+  it("uses an explicit answer index when the prose model answer is not parseable", () => {
+    const keyed = { ...question, modelAnswer: "UDP provides connectionless delivery.", correctOptionIndex: 1 };
+    expect(markMultipleChoiceAnswer(keyed, "B")?.score).toBe(2);
+    expect(markMultipleChoiceAnswer(keyed, "TCP")?.score).toBe(0);
+  });
+
   it("does not invent a mark when the answer key cannot be resolved", () => {
     expect(markMultipleChoiceAnswer({ ...question, modelAnswer: "Depends on context" }, "B")).toBe(null);
   });
