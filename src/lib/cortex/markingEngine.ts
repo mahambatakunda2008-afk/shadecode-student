@@ -115,7 +115,7 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number, fallback: T): Pr
 }
 
 export function markMultipleChoiceAnswer(question: ExamQuestion, studentAnswer: string): MarkingResult | null {
-  if (question.type !== "multiple_choice" || !Array.isArray(question.options) || question.options.length !== 4) return null;
+  if (question.type !== "multiple_choice" || !Array.isArray(question.options) || question.options.length < 2) return null;
   const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
   const modelAnswer = question.modelAnswer?.trim() ?? "";
   const label = modelAnswer.match(/^(?:option\s*)?([A-D])(?:[).:\s-]|$)/i)?.[1]?.toUpperCase();
@@ -123,7 +123,7 @@ export function markMultipleChoiceAnswer(question: ExamQuestion, studentAnswer: 
   const answerIndex = typeof question.correctOptionIndex === "number"
     ? question.correctOptionIndex
     : label ? label.charCodeAt(0) - 65 : matches.length === 1 ? matches[0] : -1;
-  if (!Number.isInteger(answerIndex) || answerIndex < 0 || answerIndex > 3) return null;
+  if (!Number.isInteger(answerIndex) || answerIndex < 0 || answerIndex >= question.options.length) return null;
 
   const submitted = studentAnswer.trim();
   const selectedLabel = submitted.match(/^(?:option\s*)?([A-D])(?:[).:\s-]|$)/i)?.[1]?.toUpperCase();
