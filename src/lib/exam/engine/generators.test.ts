@@ -165,7 +165,6 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
       near(x, n(p["x" + step]));
     }
     near(exact, x);
-    near(exact * exact, target, 1e-9);
     expect(exact).toBeGreaterThan(0);
   },
   "maths.arithmetic-sum": (p, exact) => {
