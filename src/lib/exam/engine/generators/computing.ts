@@ -260,6 +260,33 @@ export const computingGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "cs.repeat-until-trace",
+    subject: "Computer Science",
+    topic: "Algorithms and pseudocode",
+    keywords: ["repeat", "until", "loop", "iteration", "trace", "pseudocode", "condition"],
+    build(rng) {
+      const start = rng.int(1, 4);
+      const increment = rng.int(2, 5);
+      const limit = start + increment * rng.int(2, 5) - rng.int(0, 1);
+      let value = start;
+      let iterations = 0;
+      const trace: string[] = [];
+      do {
+        iterations++;
+        trace.push(`Iteration ${iterations}: Value starts at ${value}.`);
+        value += increment;
+        trace.push(`Value ← Value + ${increment} gives ${value}. Test Value >= ${limit}: ${value >= limit ? "TRUE, stop" : "FALSE, repeat"}.`);
+      } while (value < limit);
+      return {
+        question: `A program executes:\nValue ← ${start}\nREPEAT\n    Value ← Value + ${increment}\nUNTIL Value >= ${limit}\nOUTPUT Value\n\nHow many times does the loop body execute?`,
+        numeric: exactInteger(iterations),
+        working: [...trace, `The condition is tested after the body. The loop executes ${iterations} time(s).`],
+        marks: 2,
+        params: { start, increment, limit, finalValue: value, iterations },
+      };
+    },
+  },
+  {
     id: "cs.array-element-update",
     subject: "Computer Science",
     topic: "Arrays and data structures",

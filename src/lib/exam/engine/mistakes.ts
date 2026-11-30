@@ -243,6 +243,10 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.first) + n(p.second), "forgot-first-value-doubling", "The function doubles Data[FirstIndex] before adding Data[SecondIndex]."],
     [n(p.first) * 2 + n(p.first), "reused-first-index", "Use the second index supplied to the function for the final array lookup."],
   ],
+  "cs.repeat-until-trace": (p) => [
+    [n(p.iterations) - 1, "tested-condition-before-body", "REPEAT executes the body before testing UNTIL. It must run at least once."],
+    [n(p.iterations) + 1, "stopped-one-iteration-late", "Test the UNTIL condition immediately after each execution. Stop as soon as it becomes TRUE."],
+  ],
   "cs.array-element-update": (p) => [
     [n(p.third), "kept-old-element", "The assignment changes Values[3]. Do not report the value that was there before the statement."],
     [n(p.first), "used-first-element-only", "Evaluate the complete expression on the right-hand side of the assignment."],
