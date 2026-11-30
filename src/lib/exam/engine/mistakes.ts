@@ -243,6 +243,10 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.first) + n(p.second), "forgot-first-value-doubling", "The function doubles Data[FirstIndex] before adding Data[SecondIndex]."],
     [n(p.first) * 2 + n(p.first), "reused-first-index", "Use the second index supplied to the function for the final array lookup."],
   ],
+  "cs.while-loop-trace": (p) => [
+    [n(p.iterations) - 1, "counted-final-failed-test-as-body", "WHILE checks its condition before entering the body. Count only executions where Value is still below the limit."],
+    [n(p.iterations) + 1, "ran-after-condition-false", "Stop as soon as the condition becomes FALSE. The body does not execute again after the limit is reached or passed."],
+  ],
   "cs.repeat-until-trace": (p) => [
     [n(p.iterations) - 1, "tested-condition-before-body", "REPEAT executes the body before testing UNTIL. It must run at least once."],
     [n(p.iterations) + 1, "stopped-one-iteration-late", "Test the UNTIL condition immediately after each execution. Stop as soon as it becomes TRUE."],

@@ -260,6 +260,33 @@ export const computingGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "cs.while-loop-trace",
+    subject: "Computer Science",
+    topic: "Algorithms and pseudocode",
+    keywords: ["while", "loop", "iteration", "trace", "pseudocode", "condition", "counter"],
+    build(rng) {
+      const start = rng.int(1, 4);
+      const increment = rng.int(2, 5);
+      const limit = start + increment * rng.int(2, 5);
+      let value = start;
+      let iterations = 0;
+      const trace: string[] = [`Initial Value = ${start}; loop condition is Value < ${limit}.`];
+      while (value < limit) {
+        iterations++;
+        const before = value;
+        value += increment;
+        trace.push(`Iteration ${iterations}: ${before} + ${increment} = ${value}; condition ${value} < ${limit} is ${value < limit ? "TRUE, repeat" : "FALSE, stop"}.`);
+      }
+      return {
+        question: `A program executes:\\nValue ← ${start}\\nWHILE Value < ${limit} DO\\n    Value ← Value + ${increment}\\nENDWHILE\\nOUTPUT Value\\n\\nHow many times does the loop body execute?`,
+        numeric: exactInteger(iterations),
+        working: [...trace, `The condition is tested before each iteration. The body executes ${iterations} time(s).`],
+        marks: 2,
+        params: { start, increment, limit, finalValue: value, iterations },
+      };
+    },
+  },
+  {
     id: "cs.repeat-until-trace",
     subject: "Computer Science",
     topic: "Algorithms and pseudocode",

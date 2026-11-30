@@ -382,6 +382,18 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(first * 2 + second).toBe(exact);
     expect(exact).toBe(n(p.result));
   },
+  "cs.while-loop-trace": (p, exact) => {
+    const start = n(p.start), increment = n(p.increment), limit = n(p.limit);
+    let value = start, iterations = 0;
+    while (value < limit) { value += increment; iterations++; }
+    expect(start).toBeLessThan(limit);
+    expect(increment).toBeGreaterThan(0);
+    expect(value).toBeGreaterThanOrEqual(limit);
+    expect(value - increment).toBeLessThan(limit);
+    expect(n(p.finalValue)).toBe(value);
+    expect(n(p.iterations)).toBe(iterations);
+    expect(exact).toBe(iterations);
+  },
   "cs.repeat-until-trace": (p, exact) => {
     let value = n(p.start);
     let iterations = 0;
@@ -739,6 +751,7 @@ describe("Computer Science syllabus practice coverage", () => {
     expect(pseudocode).toContain("cs.procedure-parameter-return");
     expect(pseudocode).toContain("cs.local-global-variable-trace");
     expect(pseudocode).toContain("cs.repeat-until-trace");
+    expect(pseudocode).toContain("cs.while-loop-trace");
     expect(pseudocode).toContain("cs.array-parameter-subroutine");
     const arrays = matchGenerators("Computer Science", "Arrays and data structures").map((item) => item.id);
     expect(arrays).toContain("cs.array-element-update");
