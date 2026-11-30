@@ -288,6 +288,25 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(comparisons).toBe(n(p.comparisons));
     expect(exact).toBe(shifts);
   },
+  "cs.merge-sort-comparisons": (p, exact) => {
+    const values = String(p.values).split(",").map(Number);
+    let count = 0;
+    const sort = (a: number[]): number[] => {
+      if (a.length < 2) return a;
+      const mid = Math.floor(a.length / 2);
+      const left = sort(a.slice(0, mid)), right = sort(a.slice(mid));
+      const out: number[] = [];
+      let i = 0, j = 0;
+      while (i < left.length && j < right.length) {
+        count++;
+        if (left[i] < right[j]) out.push(left[i++]); else out.push(right[j++]);
+      }
+      return out.concat(left.slice(i), right.slice(j));
+    };
+    expect(sort(values)).toEqual([...values].sort((a, b) => a - b));
+    expect(count).toBe(n(p.comparisons));
+    expect(exact).toBe(count);
+  },
   "cs.selection-sort-comparisons": (p, exact) => {
     const values = String(p.values).split(",").map(Number);
     const working = [...values];
@@ -497,6 +516,7 @@ describe("Computer Science syllabus practice coverage", () => {
     expect(sorting).toContain("cs.bubble-sort-first-pass");
     expect(sorting).toContain("cs.insertion-sort-shifts");
     expect(sorting).toContain("cs.selection-sort-comparisons");
+    expect(sorting).toContain("cs.merge-sort-comparisons");
     const searching = matchGenerators("Computer Science", "Searching algorithms").map((item) => item.id);
     expect(searching).toContain("cs.linear-search-comparisons");
     expect(searching).toContain("cs.binary-search-comparisons");

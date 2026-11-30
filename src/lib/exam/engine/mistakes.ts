@@ -220,6 +220,10 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.length), "counted-array-elements", "A pass compares adjacent pairs. Trace each pair and count only actual exchanges."],
   ],
 
+  "cs.merge-sort-comparisons": (p) => [
+    [n(p.comparisons) + 1, "counted-copying-as-comparison", "Copying the remaining values after one list empties does not involve further comparisons."],
+    [n(p.comparisons) - 1, "missed-comparison", "Count each comparison between the first remaining values of both lists, until one list empties."],
+  ],
   "cs.selection-sort-comparisons": (p) => [
     [n(p.comparisons) - 1, "missed-one-comparison", "Each pass compares the selected minimum with every remaining value. Include the final comparison on each pass."],
     [n(p.length) - 1, "counted-passes-as-comparisons", "A pass makes several comparisons. Add (n − 1) + (n − 2) + ... + 1, not just the number of passes."],

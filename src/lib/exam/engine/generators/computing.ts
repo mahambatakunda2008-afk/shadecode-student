@@ -290,6 +290,41 @@ export const computingGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "cs.merge-sort-comparisons",
+    subject: "Computer Science",
+    topic: "Sorting algorithms",
+    keywords: ["merge", "sort", "sorting", "algorithm", "comparison", "comparisons", "trace"],
+    build(rng) {
+      const values = rng.shuffle(Array.from({ length: 8 }, (_, index) => (index + 2) * 4)).slice(0, 6);
+      let comparisons = 0;
+      const trace: string[] = [];
+      const mergeSort = (items: number[]): number[] => {
+        if (items.length <= 1) return items;
+        const middle = Math.floor(items.length / 2);
+        const left = mergeSort(items.slice(0, middle));
+        const right = mergeSort(items.slice(middle));
+        const merged: number[] = [];
+        let i = 0, j = 0;
+        while (i < left.length && j < right.length) {
+          comparisons++;
+          if (left[i] <= right[j]) merged.push(left[i++]);
+          else merged.push(right[j++]);
+        }
+        merged.push(...left.slice(i), ...right.slice(j));
+        trace.push(`Merge [${left.join(", ")}] and [${right.join(", ")}] -> [${merged.join(", ")}]`);
+        return merged;
+      };
+      const sorted = mergeSort(values);
+      return {
+        question: `Merge sort recursively divides an array, then merges the sorted sub-arrays. Starting values: [${values.join(", ")}]. During merging, compare the first remaining values of the two lists and copy the smaller one; when one list is empty, copy the remainder without further comparisons. How many value comparisons are made?`,
+        numeric: exactInteger(comparisons),
+        working: [...trace, `Sorted array: [${sorted.join(", ")}]. Total merge comparisons: ${comparisons}.`],
+        marks: 2,
+        params: { values: values.join(","), comparisons, sorted: sorted.join(",") },
+      };
+    },
+  },
+  {
     id: "cs.selection-sort-comparisons",
     subject: "Computer Science",
     topic: "Sorting algorithms",
