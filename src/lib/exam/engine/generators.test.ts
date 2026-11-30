@@ -864,6 +864,22 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(n(p.result)).toBe(expected);
   },
 
+  "cs.cpu-fetch-decode-execute-trace": (p,e) => {
+    const first=n(p.first), second=n(p.second);
+    const firstAddress=n(p.firstAddress), secondAddress=n(p.secondAddress);
+    const initialPC=n(p.initialPC);
+    const pcAfterFirstFetch=initialPC+1;
+    const pcAfterSecondFetch=pcAfterFirstFetch+1;
+    const accumulatorAfterLoad=first;
+    const accumulatorAfterAdd=accumulatorAfterLoad+second;
+    expect(firstAddress).toBe(300);
+    expect(secondAddress).toBe(301);
+    expect(pcAfterFirstFetch).toBe(101);
+    expect(pcAfterSecondFetch).toBe(n(p.finalPC));
+    expect(accumulatorAfterLoad).toBe(n(p.accumulatorAfterLoad));
+    expect(accumulatorAfterAdd).toBe(e);
+    expect(e).toBe(n(p.expected));
+  },
   "cs.memory-addressable-capacity": (p,e) => {
     const addressBits=n(p.addressBits), wordBits=n(p.wordBits);
     const locations=2 ** addressBits;

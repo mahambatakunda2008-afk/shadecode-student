@@ -604,6 +604,11 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.mass) * Math.abs(n(p.finalSpeed) - n(p.initialSpeed)), "subtracted-rebound-speeds", "The ball reverses direction. Use signed velocities: Δp = m(−v − u), so the magnitudes add."],
     [n(p.mass) * (n(p.initialSpeed) + n(p.finalSpeed)) + n(p.mass), "added-mass-to-impulse", "Impulse is change in momentum, mass multiplied by the change in velocity. Do not add the mass."],
   ],
+  "cs.cpu-fetch-decode-execute-trace": (p) => [
+    [n(p.second), "reported-final-operand", "LDA first loads the first value into ACC. ADD then adds the second value to the existing accumulator contents."],
+    [n(p.first) - n(p.second), "subtracted-add-operand", "The second instruction is ADD, so add the value fetched from the second data address."],
+    [n(p.first), "stopped-after-load", "That is the accumulator immediately after LDA. Continue through the second fetch-decode-execute cycle and execute ADD."],
+  ],
   "cs.memory-addressable-capacity": (p) => [
     [2 ** n(p.addressBits) / 1024, "ignored-word-size", "First calculate the number of addressable locations, then multiply by the bytes stored at each location."],
     [2 ** n(p.addressBits) * n(p.wordBits) / 1024, "did-not-convert-bits-to-bytes", "The word size is given in bits. Divide by 8 to obtain bytes per location before converting to KiB."],

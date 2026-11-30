@@ -806,6 +806,33 @@ export const computingGenerators: QuestionGenerator[] = [
 
 
   {
+    id: "cs.cpu-fetch-decode-execute-trace",
+    subject: "Computer Science",
+    topic: "Processor fundamentals",
+    keywords: ["CPU", "fetch decode execute", "program counter", "PC", "MAR", "MDR", "CIR", "accumulator", "registers", "processor"],
+    build(rng) {
+      const first = rng.int(12, 48);
+      const second = rng.int(5, 24);
+      const result = first + second;
+      const firstAddress = 300;
+      const secondAddress = 301;
+      return {
+        question: `A simple accumulator-based CPU uses the fetch-decode-execute cycle. Each instruction occupies one memory address. The PC initially contains 100.\n\nMemory contains these instructions:\nAddress 100: LDA ${firstAddress}\nAddress 101: ADD ${secondAddress}\n\nData memory contains:\nAddress ${firstAddress}: ${first}\nAddress ${secondAddress}: ${second}\n\nLDA loads the value at its operand address into the accumulator. ADD adds the value at its operand address to the accumulator. The PC increases by 1 after each instruction is fetched. What is the final value in the accumulator after both instructions have executed?`,
+        numeric: exactInteger(result),
+        working: [
+          "First fetch: MAR ← PC = 100; the instruction is transferred through MDR to CIR; PC becomes 101.",
+          `Decode and execute LDA ${firstAddress}: MAR ← ${firstAddress}; MDR ← memory[${firstAddress}] = ${first}; ACC ← MDR = ${first}.`,
+          "Second fetch: MAR ← PC = 101; the instruction is transferred through MDR to CIR; PC becomes 102.",
+          `Decode and execute ADD ${secondAddress}: MAR ← ${secondAddress}; MDR ← memory[${secondAddress}] = ${second}; ACC ← ACC + MDR = ${first} + ${second} = ${result}.`,
+          `Final accumulator value = ${result}.`,
+        ],
+        marks: 5,
+        params: { first, second, firstAddress, secondAddress, initialPC: 100, finalPC: 102, accumulatorAfterLoad: first, expected: result },
+      };
+    },
+  },
+
+  {
     id: "cs.memory-addressable-capacity",
     subject: "Computer Science",
     topic: "Memory and storage",
