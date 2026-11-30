@@ -44,3 +44,20 @@ it("supports legacy answer keys that label the correct option", () => {
   const legacy: ExamQuestion = { id: 4, type: "multiple_choice", question: "Which protocol is connectionless?", options: ["TCP", "UDP", "HTTP", "FTP"], marks: 1, topic: "Networks", modelAnswer: "B. UDP" };
   expect(markExamOffline([legacy], [{ questionId: 4, answer: "UDP", timeSpent: 2 }], 2).totalScore).toBe(1);
 });
+
+
+it("rejects blank or duplicate options during offline deterministic marking", () => {
+  const duplicate: ExamQuestion = { id: 5, type: "multiple_choice", question: "Choose the protocol.", options: ["UDP", " udp ", "TCP", "HTTP"], correctOptionIndex: 0, marks: 1, topic: "Networks" };
+  const blank: ExamQuestion = { ...duplicate, id: 6, options: ["UDP", " ", "TCP", "HTTP"] };
+  const duplicateResult = markExamOffline([duplicate], [{ questionId: 5, answer: "UDP", timeSpent: 1 }], 1);
+  const blankResult = markExamOffline([blank], [{ questionId: 6, answer: "UDP", timeSpent: 1 }], 1);
+  expect(duplicateResult.totalScore).toBe(0);
+  expect(duplicateResult.results[0].feedback).toContain("Saved for marking");
+  expect(blankResult.totalScore).toBe(0);
+  expect(blankResult.results[0].feedback).toContain("Saved for marking");
+});
+
+it("uses an explicit offline answer key when the model answer is explanatory prose", () => {
+  const keyed: ExamQuestion = { id: 7, type: "multiple_choice", question: "Choose the protocol.", options: ["TCP", "UDP", "HTTP", "FTP"], correctOptionIndex: 1, marks: 1, topic: "Networks", modelAnswer: "UDP provides connectionless packet delivery." };
+  expect(markExamOffline([keyed], [{ questionId: 7, answer: "B", timeSpent: 1 }], 1).totalScore).toBe(1);
+});
