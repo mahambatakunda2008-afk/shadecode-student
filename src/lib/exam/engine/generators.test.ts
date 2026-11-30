@@ -376,6 +376,13 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(total).toBe(n(p.total));
     expect(exact).toBe(total);
   },
+    "physics.acceleration-from-velocity-time": (p, exact) => {
+    const calculated = (n(p.final) - n(p.initial)) / n(p.time);
+    expect(n(p.final)).toBeGreaterThan(n(p.initial));
+    expect(n(p.time)).toBeGreaterThan(0);
+    expect(calculated).toBe(n(p.acceleration));
+    expect(exact).toBe(calculated);
+  },
   // Form 1-4 Mathematics
   "maths.jr.percentage-of": (p, exact) => near((n(p.amount) / 100) * n(p.pct), exact),
   "maths.jr.percentage-change": (p, exact) => near((Math.abs(n(p.newValue) - n(p.oldValue)) / n(p.oldValue)) * 100, exact, 1e-9),
