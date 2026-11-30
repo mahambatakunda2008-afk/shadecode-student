@@ -35,7 +35,7 @@ function containsAcceptedPhrase(answer: string, phrase: string): boolean {
     const index = answer.indexOf(normalizedPhrase, offset);
     if (index < 0) return false;
     const before = answer.slice(0, index).trim();
-    const previousWord = before.split(" ").at(-1) ?? "";
+    const previousWord = before.split(" ").pop() ?? "";
     const after = answer[index + normalizedPhrase.length] ?? "";
     if (!negations.has(previousWord) && (!after || after === " ")) return true;
     offset = index + 1;
