@@ -1392,6 +1392,23 @@ describe("Computer Science syllabus practice coverage", () => {
   });
 });
 
+describe("Cambridge Computer Science practice coverage", () => {
+  it("matches processor register-trace practice through the learner-facing topic", () => {
+    const processor = matchGenerators("Computer Science", "Processor").map((item) => item.id);
+    expect(processor).toContain("cs.cpu-fetch-decode-execute-trace");
+  });
+
+  it("matches memory capacity practice through the learner-facing topic", () => {
+    const memory = matchGenerators("Computer Science", "Memory").map((item) => item.id);
+    expect(memory).toContain("cs.memory-addressable-capacity");
+  });
+
+  it("matches Boolean circuit practice through the learner-facing topic", () => {
+    const logic = matchGenerators("Computer Science", "Logic gates").map((item) => item.id);
+    expect(logic).toContain("cs.logic-gates-combined-output");
+  });
+});
+
 describe("Cambridge AS Physics practice coverage", () => {
   it("matches momentum and impulse questions through the learner-facing topic", () => {
     const momentum = matchGenerators("Physics", "Momentum").map((item) => item.id);
