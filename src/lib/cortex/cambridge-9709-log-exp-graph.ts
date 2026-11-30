@@ -142,8 +142,8 @@ export const CAMBRIDGE_9709_LOG_EXP_GRAPH: CortexKnowledgeGraph = {
       version: 1,
     },
     {
-      edgeId: "9709-logarithms-related-to-log-laws",
-      fromConceptId: "cambridge.9709.2026-2027.logarithms",
+      edgeId: "9709-log-laws-part-of-logarithms",
+      fromConceptId: "cambridge.9709.2026-2027.log-laws",
       relation: "part_of",
       toConceptId: "cambridge.9709.2026-2027.log-laws",
       sourceType: "official_curriculum",
