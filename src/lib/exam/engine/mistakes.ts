@@ -223,6 +223,10 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.result) - 1, "off-by-one-comparisons", "Count the comparison that finds the target. If it is absent, every array element is compared."],
     [n(p.found) === 1 ? n(p.length) : n(p.length) - 1, "assumed-full-scan", "A linear search stops as soon as it finds the target. It scans the whole array only when the target is absent."],
   ],
+  "physics.practical-repeat-readings": (p) => [
+    [n(p.spread), "used-full-range", "The estimated absolute uncertainty from repeated readings is half the range, not the full range."],
+    [n(p.spread) / 4, "used-quarter-range", "Find the difference between the highest and lowest readings, then divide by two."],
+  ],
   "physics.practical-percentage-uncertainty": (p) => [
     [n(p.absoluteUncertainty) * 100, "forgot-to-divide-by-measured-value", "Divide the absolute uncertainty by the measured value before multiplying by 100."],
     [(n(p.measured) / n(p.absoluteUncertainty)) * 100, "inverted-uncertainty-ratio", "Use absolute uncertainty ÷ measured value, not measured value ÷ uncertainty."],
