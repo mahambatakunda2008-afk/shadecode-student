@@ -526,7 +526,7 @@ describe("Computer Science syllabus practice coverage", () => {
     expect(pseudocode).toContain("cs.pseudocode-assignment-trace");
     expect(pseudocode).toContain("cs.pseudocode-loop-accumulator");
     const arrays = matchGenerators("Computer Science", "Arrays and data structures").map((item) => item.id);
-    expect(arrays).toContain("cs.array-element-update");
+    expect(arrays).toContain("cs.array-element-update");\n    expect(arrays).toContain("cs.array-traversal-accumulator");
     const logic = matchGenerators("Computer Science", "Boolean logic").map((item) => item.id);
     expect(logic).toContain("cs.boolean-expression-evaluation");
     const sorting = matchGenerators("Computer Science", "Sorting algorithms").map((item) => item.id);
