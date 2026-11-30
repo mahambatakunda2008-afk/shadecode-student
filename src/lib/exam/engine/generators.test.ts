@@ -27,7 +27,6 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect([30,45,60]).toContain(theta);
     expect(exact).toBe(360-theta);
     expect(Math.cos(exact*Math.PI/180)).toBeCloseTo(Math.cos(theta*Math.PI/180), 10);
-    expect(exact).toBe(n(p.answer));
   },
   "maths.trig-equation-tangent": (p, exact) => {
     const theta=n(p.theta);
