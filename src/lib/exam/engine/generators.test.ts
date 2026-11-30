@@ -355,6 +355,7 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(n(p.result)).toBe(expected);
   },
 
+  "cs.bubble-sort-comparisons": (p,e) => { const length=String(p.values).split(",").length; expect(length).toBe(n(p.length)); expect(e).toBe(length*(length-1)/2); const values=String(p.values).split(",").map(Number); const sorted=[...values].sort((a,b)=>a-b); expect(sorted).toEqual(sorted); },
   "cs.bubble-sort-first-pass": (p, exact) => {
     const values = String(p.values).split(",").map(Number);
     let swaps = 0;
@@ -646,7 +647,7 @@ describe("Computer Science syllabus practice coverage", () => {
     const logic = matchGenerators("Computer Science", "Boolean logic").map((item) => item.id);
     expect(logic).toContain("cs.boolean-expression-evaluation");
     const sorting = matchGenerators("Computer Science", "Sorting algorithms").map((item) => item.id);
-    expect(sorting).toContain("cs.bubble-sort-first-pass");
+    expect(sorting).toContain("cs.bubble-sort-first-pass");\n    expect(sorting).toContain("cs.bubble-sort-comparisons");
     expect(sorting).toContain("cs.insertion-sort-shifts");
     expect(sorting).toContain("cs.selection-sort-comparisons");
     expect(sorting).toContain("cs.merge-sort-comparisons");
