@@ -241,7 +241,7 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     const values=String(p.values).split(",").map(Number);
     return [[values[1],"forgot-to-bypass-deleted-node","After deletion, update the first node's NEXT pointer to the third node."],[values[3],"skipped-two-nodes","The new second node is the original third node."],[values[0],"returned-head-data","The question asks for the second node after deletion, not the head node."]];
   },
-  "cs.linked-list-traversal": (p) => [[n(p.values.split(",")[0]), "returned-head-value", "The head is the first node. Follow NEXT once to reach the second node."],[n(p.values.split(",")[2]), "skipped-a-node", "Move through exactly one NEXT pointer from Node1."],[n(p.values.split(",")[3]), "returned-tail-value", "The final node is reached only after following the second node’s NEXT pointer twice."]],
+  "cs.linked-list-traversal": (p) => [[n(String(p.values).split(",")[0]), "returned-head-value", "The head is the first node. Follow NEXT once to reach the second node."],[n(String(p.values).split(",")[2]), "skipped-a-node", "Move through exactly one NEXT pointer from Node1."],[n(String(p.values).split(",")[3]), "returned-tail-value", "The final node is reached only after following the second node’s NEXT pointer twice."]],
   "cs.circular-queue-wraparound": () => [
     [3, "forgot-wraparound", "When an index reaches the capacity, MOD capacity wraps it back to zero."],
     [4, "advanced-head-on-enqueue", "ENQUEUE advances tail. DEQUEUE advances head."],
