@@ -139,6 +139,15 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(exact).toBe(n(p.springConstant));
     near(force / extension, exact);
   },
+  "physics.impulse-trapezoidal-force-time-graph": (p, exact) => {
+    const f1=n(p.initialForce), f2=n(p.finalForce), t=n(p.duration);
+    expect(f1).toBeGreaterThan(0);
+    expect(f2).toBeGreaterThan(0);
+    expect(t).toBeGreaterThan(0);
+    // Trapezoid decomposed into a rectangle and triangle.
+    near(f1*t + 0.5*(f2-f1)*t, exact);
+    near((f1+f2)*t/2, exact);
+  },
   "physics.impulse-triangular-force-time-graph": (p, exact) => {
     const peak = n(p.peakForce), duration = n(p.duration);
     expect(peak).toBeGreaterThan(0);
@@ -650,6 +659,7 @@ describe("Cambridge AS Physics practice coverage", () => {
     expect(momentum).toContain("physics.impulse-from-force-time");
     expect(momentum).toContain("physics.impulse-change-in-momentum");
     expect(momentum).toContain("physics.impulse-triangular-force-time-graph");
+    expect(momentum).toContain("physics.impulse-trapezoidal-force-time-graph");
     expect(momentum).toContain("physics.momentum-two-stage-collisions");
   });
 

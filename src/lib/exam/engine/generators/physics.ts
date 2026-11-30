@@ -544,6 +544,30 @@ export const physicsGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "physics.impulse-trapezoidal-force-time-graph",
+    subject: "Physics",
+    topic: "Momentum",
+    keywords: ["impulse", "force-time graph", "area", "trapezium", "momentum"],
+    build(rng) {
+      const initialForce = rng.int(2, 12) * 10;
+      const finalForce = rng.int(2, 24) * 10;
+      const duration = rng.int(2, 15) / 10;
+      const exact = ((initialForce + finalForce) / 2) * duration;
+      const { rounded, numeric } = sf3(exact, "N s");
+      return {
+        question: `A resultant force increases uniformly from ${initialForce} N to ${finalForce} N over ${duration} s. The force-time graph is a straight line. Calculate the impulse from the graph, to 3 significant figures (N s).`,
+        numeric,
+        working: [
+          "Impulse is the area under the force-time graph.",
+          "For a straight-line change in force, the area is a trapezium: ½(F₁ + F₂)t.",
+          `Impulse = ½ × (${initialForce} + ${finalForce}) × ${duration} = ${rounded} N s.`,
+        ],
+        marks: 3,
+        params: { initialForce, finalForce, duration },
+      };
+    },
+  },
+  {
     id: "physics.impulse-triangular-force-time-graph",
     subject: "Physics",
     topic: "Momentum",
