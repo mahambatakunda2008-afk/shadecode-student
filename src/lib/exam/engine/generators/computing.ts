@@ -819,7 +819,7 @@ export const computingGenerators: QuestionGenerator[] = [
       const xorTerm = b ^ c;
       const result = andTerm | xorTerm;
       return {
-        question: `A logic circuit has three inputs A, B and C. Its output is defined by the Boolean expression \\(Q=(A \\ AND \\ NOT \\ B) \\ OR \\ (B \\ XOR \\ C)\\).\n\nThe input values are A = ${a}, B = ${b} and C = ${c}. Determine the output Q.`,
+        question: `A logic circuit has three inputs A, B and C. Its output is defined by the Boolean expression \\(Q=(A \\land \\neg B) \\lor (B \\oplus C)\\).\n\nThe input values are A = ${a}, B = ${b} and C = ${c}. Determine the output Q.`,
         numeric: exactInteger(result),
         working: [
           `NOT B = 1 − ${b} = ${notB}.`,
