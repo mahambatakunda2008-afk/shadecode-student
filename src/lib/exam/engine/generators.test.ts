@@ -363,6 +363,11 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(n(p.result)).toBe(expected);
   },
 
+  "cs.circular-queue-wraparound": (p,e) => {
+    const capacity=n(p.capacity); const buffer=String(p.initial).split(","); let head=3; let tail=1; let count=3;
+    for(const op of String(p.operations).split(",")){ if(op.startsWith("ENQUEUE:")){ expect(count).toBeLessThan(capacity); buffer[tail]=op.slice(8); tail=(tail+1)%capacity; count++; } else { expect(count).toBeGreaterThan(0); buffer[head]=""; head=(head+1)%capacity; count--; } }
+    expect(head).toBe(e); expect(head).toBe(n(p.finalHead));
+  },
   "cs.queue-operation-trace": (p,e) => {
     const queue=String(p.initial).split(",").map(Number);
     for (const operation of String(p.operations).split(",")) {
@@ -670,7 +675,7 @@ describe("Computer Science syllabus practice coverage", () => {
     expect(arrays).toContain("cs.array-element-update");
     expect(arrays).toContain("cs.array-traversal-accumulator");
     expect(arrays).toContain("cs.stack-operation-trace");
-    expect(arrays).toContain("cs.queue-operation-trace");
+    expect(arrays).toContain("cs.queue-operation-trace");\n    expect(arrays).toContain("cs.circular-queue-wraparound");
     const logic = matchGenerators("Computer Science", "Boolean logic").map((item) => item.id);
     expect(logic).toContain("cs.boolean-expression-evaluation");
     const sorting = matchGenerators("Computer Science", "Sorting algorithms").map((item) => item.id);

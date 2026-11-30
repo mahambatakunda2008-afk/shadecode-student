@@ -237,6 +237,11 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.a) === 1 && n(p.b) === 0 ? 1 : 0, "stopped-before-or", "You evaluated A AND NOT B but omitted the final OR C operation."],
   ],
 
+  "cs.circular-queue-wraparound": () => [
+    [3, "forgot-wraparound", "When an index reaches the capacity, MOD capacity wraps it back to zero."],
+    [4, "advanced-head-on-enqueue", "ENQUEUE advances tail. DEQUEUE advances head."],
+    [2, "used-array-position-as-pointer", "The pointer is advanced after the operation, not left at the slot just used."],
+  ],
   "cs.queue-operation-trace": (p) => {
     const initial=String(p.initial).split(",").filter(Boolean).map(Number); const operations=String(p.operations).split(",");
     const enqueues=operations.filter(x=>x.startsWith("ENQUEUE:")).length; const dequeues=operations.filter(x=>x==="DEQUEUE").length;

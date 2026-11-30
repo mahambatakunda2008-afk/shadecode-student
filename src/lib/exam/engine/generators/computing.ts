@@ -481,13 +481,50 @@ export const computingGenerators: QuestionGenerator[] = [
         }
       }
       const expected = queue.length;
-      const operationText = operations.map((op, i) => `${i + 1}. ${op.replace(":", " ")}`).join("\\n");
+      const operationText = operations.map((op, i) => `${i + 1}. ${op.replace(":", " ")}`).join("\n");
       return {
         question: `A queue initially contains [${initial.join(", ")}], with the leftmost item at the front. Trace these operations in order:\\n${operationText}\\n\\nHow many items remain in the queue?`,
         numeric: exactInteger(expected),
         working: [...trace, "A queue uses FIFO: the first item added is the first item removed.", `There are ${expected} item(s) remaining.`],
         marks: 3,
         params: { initial: initial.join(","), operations: operations.join(","), finalSize: expected },
+      };
+    },
+  },
+
+  {
+    id: "cs.circular-queue-wraparound",
+    subject: "Computer Science",
+    topic: "Arrays and data structures",
+    keywords: ["circular queue", "queue", "wraparound", "head", "tail", "pointer", "array"],
+    build() {
+      const capacity = 5;
+      const buffer = ["C", "", "", "A", "B"];
+      let head = 3; let tail = 1; let count = 3;
+      const trace = [`Capacity = 5. Initial array: [${buffer.map(v => v || "_").join(", ")}]`, `Initial head = ${head}, tail = ${tail}, count = ${count}`];
+      const operations = [
+        { type: "ENQUEUE", value: "X" }, { type: "DEQUEUE" },
+        { type: "ENQUEUE", value: "Y" }, { type: "DEQUEUE" },
+        { type: "ENQUEUE", value: "Z" },
+      ];
+      for (const [index, op] of operations.entries()) {
+        if (op.type === "ENQUEUE") {
+          buffer[tail] = op.value;
+          trace.push(`ENQUEUE ${op.value} at index ${tail}`);
+          tail = (tail + 1) % capacity; count++;
+        } else {
+          const removed = buffer[head]; buffer[head] = "";
+          trace.push(`DEQUEUE ${removed} from index ${head}`);
+          head = (head + 1) % capacity; count--;
+        }
+        trace.push(`Array: [${buffer.map(v => v || "_").join(", ")}], head = ${head}, tail = ${tail}, count = ${count}`);
+      }
+      return {
+        question: `A circular queue has capacity 5. The array is indexed 0 to 4. Initially its array is [C, _, _, A, B], head = 3, tail = 1 and count = 3. The head points to the next item to remove; the tail points to the next free position. After each ENQUEUE, advance tail using (tail + 1) MOD 5. After each DEQUEUE, advance head in the same way. Trace: ENQUEUE X, DEQUEUE, ENQUEUE Y, DEQUEUE, ENQUEUE Z. What is the final value of head?`,
+        numeric: exactInteger(head),
+        working: [...trace, "Circular queues wrap an index to 0 after index 4. Both pointers advance modulo the capacity."],
+        marks: 4,
+        params: { capacity, initial: "C,,,A,B", operations: "ENQUEUE:X,DEQUEUE,ENQUEUE:Y,DEQUEUE,ENQUEUE:Z", finalHead: head },
       };
     },
   },
