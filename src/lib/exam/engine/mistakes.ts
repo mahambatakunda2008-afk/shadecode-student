@@ -178,6 +178,13 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.mass) * n(p.specificHeatCapacity), "forgot-temperature-change", "Thermal energy depends on the temperature change as well: E = mcΔT."],
     [n(p.specificHeatCapacity) * n(p.temperatureChange), "forgot-mass", "Include the mass of the object in E = mcΔT."],
   ],
+  "physics.vector-resolution-horizontal": (p) => {
+    const force = n(p.force), angle = n(p.angle) * Math.PI / 180;
+    return [
+      [force * Math.sin(angle), "used-sine-for-horizontal", "The horizontal component is adjacent to the angle, so use F cos θ. Sine gives the vertical component."],
+      [force / Math.cos(angle), "divided-by-cosine", "Resolve the force by multiplying its magnitude by cos θ, not dividing."],
+    ];
+  },
   "physics.equilibrium-moments-beam": (p) => [
     [n(p.knownForce), "ignored-distance-from-pivot", "A force's moment depends on its perpendicular distance from the pivot. Equate the two moments, not the forces."],
     [n(p.knownForce) * n(p.unknownDistanceCm) / n(p.knownDistanceCm), "reversed-distance-ratio", "Set clockwise moment equal to anticlockwise moment, then divide by the distance belonging to the unknown force."],

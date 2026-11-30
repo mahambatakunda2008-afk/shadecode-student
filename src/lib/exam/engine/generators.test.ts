@@ -685,6 +685,12 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
       expect(exact).toBe(independentlyCalculated);
       expect(exact).toBe(n(p.energy));
     },
+    "physics.vector-resolution-horizontal": (p, exact) => {
+      const independentlyCalculated = n(p.force) * Math.cos(n(p.angle) * Math.PI / 180);
+      expect([30, 45, 60]).toContain(n(p.angle));
+      near(exact, independentlyCalculated, 0.000001);
+      near(exact, n(p.horizontal), 0.000001);
+    },
     "physics.equilibrium-moments-beam": (p, exact) => {
       const clockwiseMoment = n(p.knownForce) * n(p.knownDistanceCm);
       const independentlyBalancedForce = clockwiseMoment / n(p.unknownDistanceCm);
@@ -867,6 +873,11 @@ describe("Cambridge AS Mathematics Pure 1 practice coverage", () => {
     expect(differentiation).toContain("maths.quotient-rule-linear-functions");
   });
 });
+
+  it("matches vector resolution under the AS scalars-and-vectors topic", () => {
+    const vectors = matchGenerators("Physics", "Scalars and vectors").map((item) => item.id);
+    expect(vectors).toContain("physics.vector-resolution-horizontal");
+  });
 
   it("matches A-Level thermal energy practice under temperature", () => {
     const temperature = matchGenerators("Physics", "Temperature").map((item) => item.id);

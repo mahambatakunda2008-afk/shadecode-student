@@ -728,6 +728,29 @@ export const physicsGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "physics.vector-resolution-horizontal",
+    subject: "Physics",
+    level: "alevel",
+    topic: "Scalars and vectors",
+    keywords: ["vectors", "resolve", "horizontal component", "components", "force", "cosine"],
+    build(rng) {
+      const force = rng.int(2, 10) * 5;
+      const angle = rng.pick([30, 45, 60] as const);
+      const horizontal = force * Math.cos(angle * Math.PI / 180);
+      return {
+        question: "A force of " + force + " N acts at " + angle + "° above the horizontal. Calculate its horizontal component, giving your answer to 3 significant figures.",
+        numeric: { exact: horizontal, tolerance: 0.005, unit: "N" },
+        working: [
+          "The horizontal component is adjacent to the given angle.",
+          "Use Fₓ = F cos θ.",
+          "Fₓ = " + force + " × cos " + angle + "° = " + horizontal.toFixed(3) + " N.",
+        ],
+        marks: 2,
+        params: { force, angle, horizontal },
+      };
+    },
+  },
+  {
     id: "physics.moment-of-force",
     subject: "Physics",
     topic: "Moments",
