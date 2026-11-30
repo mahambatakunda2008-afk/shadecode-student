@@ -1458,3 +1458,21 @@ describe("Cambridge AS Physics practice coverage", () => {
     expect(workEnergy).toContain("physics.useful-power-efficiency");
   });
 });
+
+describe("Cambridge networking practice coverage", () => {
+  it("matches network arithmetic through networking syllabus topics", () => {
+    const networks = matchGenerators("Computer Science", "Networks and communication").map((item) => item.id);
+    expect(networks).toContain("cs.ipv4-subnet-usable-hosts");
+    expect(networks).toContain("cs.network-transmission-time");
+  });
+
+  it("builds reproducible network practice without an AI provider", () => {
+    const options = { subject: "Computer Science", topic: "Networks and communication", difficulty: "medium", count: 4, seed: 9618 };
+    const first = buildEngineExam(options);
+    const second = buildEngineExam(options);
+    expect(first).not.toBeNull();
+    expect(first?.questions).toHaveLength(4);
+    expect(first?.questions).toEqual(second?.questions);
+    expect(first?.questions.every((question) => question.numeric && question.modelAnswer)).toBe(true);
+  });
+});
