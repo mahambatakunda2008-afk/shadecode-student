@@ -221,8 +221,8 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
   ],
 
   "cs.array-traversal-accumulator": (p) => [
-    [n(p.total) - n(p.values.split(",").map(Number)[0]), "skipped-first-element", "The loop starts at index 1, but array index 1 is the first element in this pseudocode. Include every value exactly once."],
-    [n(p.total) + n(p.values.split(",").map(Number)[0]), "added-first-element-twice", "Initialize Total to zero, then add each array element once during the traversal."],
+    [n(p.total) - n(String(p.values).split(",").map(Number)[0]), "skipped-first-element", "The loop starts at index 1, but array index 1 is the first element in this pseudocode. Include every value exactly once."],
+    [n(p.total) + n(String(p.values).split(",").map(Number)[0]), "added-first-element-twice", "Initialize Total to zero, then add each array element once during the traversal."],
   ],
   "cs.recursive-factorial-trace": (p) => [
     [factorial(n(p.value) - 1), "stopped-one-call-early", "The recursive calls continue until N = 1. Multiply every returned value on the way back up."],
