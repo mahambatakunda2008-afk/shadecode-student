@@ -113,7 +113,6 @@ describe("markWithCuratedRubric", () => {
           acceptedAnswers: [],
           check: {
             kind: "numeric",
-            acceptedValues: [2],
             tolerance: 0.01,
             followThrough: { fromCriterionId: "mass", operation: "operand_divided_by_carried", operand: 12 },
           },
@@ -123,6 +122,8 @@ describe("markWithCuratedRubric", () => {
     const result = markWithCuratedRubric("4 kg; 3 m/s^2", followThroughRubric, 3);
     expect(result.score).toBe(2);
     expect(result.awardedCriteria).toEqual(["acceleration"]);
+    const incorrectCarry = markWithCuratedRubric("4 kg; 2 m/s^2", followThroughRubric, 3);
+    expect(incorrectCarry.score).toBe(0);
   });
 
   it("rejects follow-through rules that refer forward or to missing criteria", () => {
