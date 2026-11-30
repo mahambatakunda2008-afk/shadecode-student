@@ -223,6 +223,24 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(exact).toBeGreaterThan(-180);
     expect(exact).toBeLessThanOrEqual(180);
   },
+
+  "maths.complex-square-root-cartesian": (p, exact) => {
+    const a=n(p.u), b=n(p.v), real=n(p.real), imaginary=n(p.imaginary);
+    expect(a*a-b*b).toBe(real);
+    expect(2*a*b).toBe(imaginary);
+    near(Math.hypot(real,imaginary), n(p.modulus));
+    expect(exact).toBe(a);
+    expect(a).toBeGreaterThan(0);
+    expect(b).toBeGreaterThan(0);
+  },
+  "maths.complex-conjugate-root-factor": (p, exact) => {
+    const real=n(p.real), imaginary=n(p.imaginary);
+    const conjugateProduct=(real+imaginary*1)*(real-imaginary*1);
+    expect(conjugateProduct).toBe(real*real+imaginary*imaginary);
+    expect(exact).toBe(n(p.constant));
+    expect(exact).toBeGreaterThan(0);
+    expect(n(p.linear)).toBe(-2*real);
+  },
   "maths.complex-polar-product-modulus": (p, exact) => {
     const r1=n(p.r1), r2=n(p.r2);
     expect(r1).toBeGreaterThan(0);
@@ -924,6 +942,8 @@ describe("Cambridge AS Mathematics Pure 1 practice coverage", () => {
     expect(complex).toContain("maths.complex-argument");
     expect(complex).toContain("maths.complex-polar-product-modulus");
     expect(complex).toContain("maths.complex-polar-quotient-argument");
+    expect(complex).toContain("maths.complex-square-root-cartesian");
+    expect(complex).toContain("maths.complex-conjugate-root-factor");
   });
 
   it("matches differential equations through the A-Level topic", () => {

@@ -25,6 +25,15 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.a) + n(p.b), "added-components", "The modulus is not the sum of the real and imaginary parts. Use Pythagoras: square both components, add, then take the square root."],
     [n(p.squaredModulus), "stopped-at-squared-modulus", "You have found |z|². Take the square root to obtain the modulus |z|."],
   ],
+
+  "maths.complex-square-root-cartesian": (p) => [
+    [n(p.v), "used-imaginary-part-as-real", "Use a² = (|z| + Re(z)) ÷ 2 for the positive real part of the square root."],
+    [Math.sqrt(n(p.modulus)), "used-modulus-as-root-part", "The modulus of z is a² + b², not the real part a. Use the half-sum formula."],
+  ],
+  "maths.complex-conjugate-root-factor": (p) => [
+    [n(p.real) * n(p.real) - n(p.imaginary) * n(p.imaginary), "subtracted-conjugate-product", "Multiplying conjugates gives a² + b² because i² = −1 and the imaginary cross-terms cancel."],
+    [2 * n(p.real), "used-wrong-linear-sign", "Expand (x − z)(x − z̄). The coefficient of x is minus the sum of the roots."],
+  ],
   "maths.complex-argument": (p) => [
     [Math.atan2(n(p.b), n(p.a)) * 180 / Math.PI + (n(p.a) < 0 ? (n(p.b) > 0 ? -180 : 180) : 0), "used-reference-angle-only", "Use the signs of both coordinates to select the correct quadrant for the principal argument."],
     [Math.atan2(n(p.a), n(p.b)) * 180 / Math.PI, "swapped-real-and-imaginary-parts", "On an Argand diagram, the real part is the horizontal coordinate and the imaginary part is the vertical coordinate. Use tan θ = Im(z)/Re(z)."],

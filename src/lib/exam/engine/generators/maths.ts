@@ -930,4 +930,58 @@ export const mathsGenerators: QuestionGenerator[] = [
     },
   },
 
+
+  {
+    id: "maths.complex-square-root-cartesian",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "Complex numbers",
+    keywords: ["complex numbers", "square root", "cartesian form", "Argand diagram", "pure 3"],
+    build(rng) {
+      const u = rng.int(2, 7);
+      let v = rng.int(1, 6);
+      if (u === v) v = v === 6 ? 5 : v + 1;
+      const real = u * u - v * v;
+      const imaginary = 2 * u * v;
+      const modulus = u * u + v * v;
+      return {
+        question: `A complex number is \\(z = ${real} ${signed(imaginary)}i\\). Find the real part of the square root of z that has a positive real part and a positive imaginary part.`,
+        numeric: exactInteger(u),
+        working: [
+          `Write \\(\\sqrt{z}=a+bi\\), where \\(a>0\\) and \\(b>0\\). Then \\(a^2-b^2=${real}\\) and \\(2ab=${imaginary}\\).`,
+          `Also \\(a^2+b^2=|z|=\\sqrt{${real}^2+${imaginary}^2}=${modulus}\\).`,
+          `Adding the two equations gives \\(2a^2=${real}+${modulus}=${2*u*u}\\), so \\(a^2=${u*u}\\) and \\(a=${u}\\).`,
+          `The required real part is ${u}.`,
+        ],
+        marks: 4,
+        params: { u, v, real, imaginary, modulus },
+      };
+    },
+  },
+  {
+    id: "maths.complex-conjugate-root-factor",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "Complex numbers",
+    keywords: ["complex numbers", "conjugate roots", "polynomial", "quadratic factor", "pure 3"],
+    build(rng) {
+      const real = rng.int(-5, 5);
+      const imaginary = rng.int(1, 6);
+      const constant = real * real + imaginary * imaginary;
+      const linear = -2 * real;
+      return {
+        question: `A polynomial with real coefficients has a root \\( ${real} ${signed(imaginary)}i\\). The conjugate root is also a root. Find the constant term of the monic quadratic factor formed by these two roots.`,
+        numeric: exactInteger(constant),
+        working: [
+          `The conjugate root is \\( ${real} ${signed(-imaginary)}i\\).`,
+          `The monic quadratic factor is \\((x-(${real}+${imaginary}i))(x-(${real}-${imaginary}i))\\).`,
+          `Using difference of two squares: \\(x^2-${2*real}x+(${real}^2+${imaginary}^2)\\).`,
+          `The constant term is ${constant}.`,
+        ],
+        marks: 3,
+        params: { real, imaginary, linear, constant },
+      };
+    },
+  },
+
 ];
