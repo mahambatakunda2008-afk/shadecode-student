@@ -54,8 +54,20 @@ function markDeterministic(questions, answers) {
       return { questionId: q.id, score: correct ? q.marks : 0, maxScore: q.marks, correct, feedback: !answer ? "No answer submitted." : correct ? "Correct." : marked.mistake ? `Not quite. ${marked.mistake.hint}` : "Not quite. Check your working against the model answer.", modelAnswer: model, topic: q.topic, ...(marked.mistake ? { mistakeId: marked.mistake.id } : {}) };
     }
     if (q.type === "multiple_choice") {
-      const correct = Boolean(answer && model && answer.toLowerCase() === model.toLowerCase());
-      return { questionId: q.id, score: correct ? q.marks : 0, maxScore: q.marks, correct, feedback: correct ? "Correct." : `Incorrect. The expected answer is ${model}.`, modelAnswer: model, topic: q.topic };
+      const normalizeOption = (value) => String(value || "").trim().toLocaleLowerCase().replace(/\\s+/g, " ");
+      const options = Array.isArray(q.options) ? q.options : [];
+      const labelledKey = model.match(/^(?:option\\s*)?([A-D])(?:[).:\\s-]|$)/i)?.[1]?.toUpperCase();
+      const exactKeyMatches = options.map((option, index) => normalizeOption(option) === normalizeOption(model) ? index : -1).filter((index) => index >= 0);
+      const answerIndex = Number.isInteger(q.correctOptionIndex)
+        ? q.correctOptionIndex
+        : labelledKey ? labelledKey.charCodeAt(0) - 65 : exactKeyMatches.length === 1 ? exactKeyMatches[0] : -1;
+      const selectedLabel = answer.match(/^(?:option\\s*)?([A-D])(?:[).:\\s-]|$)/i)?.[1]?.toUpperCase();
+      const exactSelectionMatches = options.map((option, index) => normalizeOption(option) === normalizeOption(answer) ? index : -1).filter((index) => index >= 0);
+      const selectedIndex = selectedLabel ? selectedLabel.charCodeAt(0) - 65 : exactSelectionMatches.length === 1 ? exactSelectionMatches[0] : -1;
+      const validKey = options.length >= 2 && new Set(options.map(normalizeOption)).size === options.length && Number.isInteger(answerIndex) && answerIndex >= 0 && answerIndex < options.length;
+      const correct = Boolean(answer && validKey && selectedIndex === answerIndex);
+      const expected = validKey ? `${String.fromCharCode(65 + answerIndex)}. ${options[answerIndex]}` : model;
+      return { questionId: q.id, score: correct ? q.marks : 0, maxScore: q.marks, correct, feedback: correct ? "Correct." : `Incorrect. The expected answer is ${expected}.`, modelAnswer: expected, topic: q.topic };
     }
     const expected = new Set(normalizeWords(model));
     const given = new Set(normalizeWords(answer));
