@@ -117,6 +117,8 @@ export interface CuratedNumericAnswerCheck {
   acceptedUnits?: string[];
   requireUnit?: boolean;
   significantFigures?: number;
+  /** Zero-based numeric token in the student's response, among numeric criteria. */
+  valueIndex?: number;
   followThrough?: CuratedFollowThroughRule;
 }
 
@@ -159,7 +161,9 @@ export function validateCuratedMarkingRubric(
       !Number.isFinite(item.check.tolerance) || item.check.tolerance < 0 ||
       (item.check.requireUnit && !item.check.acceptedUnits?.length) ||
       (item.check.significantFigures !== undefined &&
-        (!Number.isInteger(item.check.significantFigures) || item.check.significantFigures < 1))
+        (!Number.isInteger(item.check.significantFigures) || item.check.significantFigures < 1)) ||
+      (item.check.valueIndex !== undefined &&
+        (!Number.isInteger(item.check.valueIndex) || item.check.valueIndex < 0))
     )))) reasons.push("Every criterion needs a description, positive marks and approved phrase or numeric checks.");
   const criterionPositions = new Map(rubric.criteria.map((item, index) => [item.id, index]));
   if (criterionPositions.size !== rubric.criteria.length) reasons.push("Criterion IDs must be unique.");
