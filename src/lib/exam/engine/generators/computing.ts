@@ -806,6 +806,32 @@ export const computingGenerators: QuestionGenerator[] = [
 
 
   {
+    id: "cs.memory-addressable-capacity",
+    subject: "Computer Science",
+    topic: "Memory and storage",
+    keywords: ["memory", "address bus", "data bus", "word size", "memory capacity", "addressable locations", "primary memory"],
+    build(rng) {
+      const addressBits = rng.pick([10, 12, 14, 16]);
+      const wordBits = rng.pick([8, 16, 32]);
+      const locations = 2 ** addressBits;
+      const bytesPerLocation = wordBits / 8;
+      const capacityKiB = locations * bytesPerLocation / 1024;
+      return {
+        question: `A computer has an ${addressBits}-bit address bus. Each address identifies one memory location, and each location stores ${wordBits} bits. Calculate the maximum memory capacity in kibibytes (KiB). Use 1 KiB = 1024 bytes.`,
+        numeric: exactInteger(capacityKiB),
+        working: [
+          `The address bus can identify 2^${addressBits} = ${locations} different locations.`,
+          `Each location stores ${wordBits} bits = ${bytesPerLocation} bytes.`,
+          `Capacity = ${locations} × ${bytesPerLocation} = ${locations * bytesPerLocation} bytes.`,
+          `Convert to KiB: ${locations * bytesPerLocation} ÷ 1024 = ${capacityKiB} KiB.`,
+        ],
+        marks: 4,
+        params: { addressBits, wordBits, locations, bytesPerLocation, capacityKiB },
+      };
+    },
+  },
+
+  {
     id: "cs.logic-gates-combined-output",
     subject: "Computer Science",
     topic: "Logic gates",

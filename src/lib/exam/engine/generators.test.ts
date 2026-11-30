@@ -864,6 +864,17 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(n(p.result)).toBe(expected);
   },
 
+  "cs.memory-addressable-capacity": (p,e) => {
+    const addressBits=n(p.addressBits), wordBits=n(p.wordBits);
+    const locations=2 ** addressBits;
+    const bytesPerLocation=wordBits/8;
+    const capacityKiB=locations*bytesPerLocation/1024;
+    expect(locations).toBe(n(p.locations));
+    expect(bytesPerLocation).toBe(n(p.bytesPerLocation));
+    expect(capacityKiB).toBe(n(p.capacityKiB));
+    expect(e).toBe(capacityKiB);
+    expect(Number.isInteger(e)).toBe(true);
+  },
   "cs.logic-gates-combined-output": (p,e) => {
     const a=n(p.a), b=n(p.b), c=n(p.c);
     const independentlyCalculated=(a & (1-b)) | (b ^ c);
