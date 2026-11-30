@@ -549,4 +549,28 @@ export const computingGenerators: QuestionGenerator[] = [
     },
   },
 
+  {
+    id: "cs.linked-list-delete-node",
+    subject: "Computer Science",
+    topic: "Arrays and data structures",
+    keywords: ["linked list", "delete node", "pointer update", "next pointer", "null", "data structure"],
+    build(rng) {
+      const values = [rng.int(2, 9), rng.int(10, 19), rng.int(20, 29), rng.int(30, 39)];
+      const target = values[2];
+      const trace = [
+        `Initial list: ${values.join(" → ")} → NULL`,
+        `To delete the second node (DATA = ${values[1]}), update the first node's NEXT pointer to the third node.`,
+        `The first node now points directly to DATA = ${values[2]}.`,
+        `Updated list: ${values[0]} → ${values[2]} → ${values[3]} → NULL`,
+      ];
+      return {
+        question: `A singly linked list contains four nodes in this order: ${values.join(", ")}. Each node stores DATA and a NEXT pointer. The head points to the first node. The second node is deleted by setting the first node's NEXT pointer to the third node. What DATA value is now stored in the second node visited during traversal?`,
+        numeric: exactInteger(target),
+        working: trace,
+        marks: 3,
+        params: { values: values.join(","), deleted: values[1], expected: target, visitedIndex: 2 },
+      };
+    },
+  },
+
 ];
