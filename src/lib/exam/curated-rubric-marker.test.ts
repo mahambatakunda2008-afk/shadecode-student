@@ -126,6 +126,30 @@ describe("markWithCuratedRubric", () => {
     expect(incorrectCarry.score).toBe(0);
   });
 
+  it.each([
+    ["add", 4, 2, 6],
+    ["subtract", 4, 2, 2],
+    ["multiply", 4, 2, 8],
+    ["divide", 8, 2, 4],
+    ["operand_divided_by_carried", 4, 12, 3],
+    ["carried_divided_by_operand", 8, 2, 4],
+  ] as const)("applies the %s follow-through operation", (operation, carried, operand, expected) => {
+    const operationRubric: CuratedOfflineRubric = {
+      ...rubric,
+      criteria: [
+        { id: "carried", description: "Carried value", marks: 1, acceptedAnswers: [], check: { kind: "numeric", acceptedValues: [99], tolerance: 0.001 } },
+        { id: "result", description: "Follow-through result", marks: 2, acceptedAnswers: [], check: {
+          kind: "numeric",
+          tolerance: 0.001,
+          followThrough: { fromCriterionId: "carried", operation, operand },
+        } },
+      ],
+    };
+    const result = markWithCuratedRubric(`${carried}; ${expected}`, operationRubric, 3);
+    expect(result.score).toBe(2);
+    expect(result.awardedCriteria).toEqual(["result"]);
+  });
+
   it("rejects follow-through rules that refer forward or to missing criteria", () => {
     const invalid = {
       ...rubric,
