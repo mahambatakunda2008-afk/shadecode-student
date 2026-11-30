@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { correctMultipleChoiceOption, topicMatchesAny } from "./examGenerator";
+import { markMultipleChoiceAnswer } from "./markingEngine";
 
 describe("topicMatchesAny", () => {
   it("accepts a question assigned to any one of the selected topics", () => {
@@ -40,5 +41,35 @@ describe("multiple-choice answer integrity", () => {
   it("rejects unresolvable and malformed answer keys", () => {
     expect(correctMultipleChoiceOption(["TCP", "UDP", "IP", "HTTP"], "It depends on the situation.")).toBe(null);
     expect(correctMultipleChoiceOption(["TCP", "UDP", "IP"], "A")).toBe(null);
+  });
+});
+
+
+describe("deterministic multiple-choice marking", () => {
+  const question = {
+    id: "q1",
+    type: "multiple_choice" as const,
+    question: "Which protocol is connectionless and provides best-effort packet delivery?",
+    options: ["TCP", "UDP", "HTTP", "FTP"],
+    marks: 2,
+    topic: "Networks",
+    difficulty: "medium" as const,
+    modelAnswer: "B. UDP",
+  };
+
+  it("awards full marks for the correct option letter without calling an AI marker", () => {
+    const result = markMultipleChoiceAnswer(question, "B");
+    expect(result?.score).toBe(2);
+    expect(result?.maxMarks).toBe(2);
+    expect(result?.confidence).toBe(1);
+  });
+
+  it("accepts the exact option text and rejects a wrong option", () => {
+    expect(markMultipleChoiceAnswer(question, "UDP")?.score).toBe(2);
+    expect(markMultipleChoiceAnswer(question, "A")?.score).toBe(0);
+  });
+
+  it("does not invent a mark when the answer key cannot be resolved", () => {
+    expect(markMultipleChoiceAnswer({ ...question, modelAnswer: "Depends on context" }, "B")).toBe(null);
   });
 });
