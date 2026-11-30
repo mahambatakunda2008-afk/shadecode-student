@@ -260,6 +260,29 @@ export const physicsGenerators: QuestionGenerator[] = [
   },
 
   {
+    id: "physics.practical-repeat-readings",
+    subject: "Physics",
+    topic: "Practical skills: uncertainty and measurements",
+    keywords: ["practical", "experiment", "repeat", "readings", "range", "uncertainty", "measurement", "precision", "reliability"],
+    build(rng) {
+      const centre = rng.int(30, 90);
+      const spread = rng.int(2, 12) * 2;
+      const readings = [centre - spread / 2, centre - 1, centre + 1, centre + spread / 2];
+      const exact = (Math.max(...readings) - Math.min(...readings)) / 2;
+      const { rounded, numeric } = sf3(exact, "units");
+      return {
+        question: `A student repeats a measurement four times and obtains ${readings.join(", ")} units. Estimate the absolute uncertainty in the measurement using half the range. Give your answer in units.`,
+        numeric,
+        working: [
+          `Range = highest reading − lowest reading = ${Math.max(...readings)} − ${Math.min(...readings)} = ${spread} units.`,
+          `Absolute uncertainty = half the range = ${spread} ÷ 2 = ${rounded} units.`,
+        ],
+        marks: 2,
+        params: { readings, spread },
+      };
+    },
+  },
+  {
     id: "physics.practical-percentage-uncertainty",
     subject: "Physics",
     topic: "Practical skills: uncertainty and measurements",
