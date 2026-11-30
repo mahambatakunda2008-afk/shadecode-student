@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { retrieveCortexKnowledge, type CortexKnowledgeGraph } from "./knowledge-graph";
 import { CAMBRIDGE_9709_LOG_EXP_GRAPH } from "./cambridge-9709-log-exp-graph";
+import { CAMBRIDGE_COMP_FOUNDATIONS_GRAPH } from "./cambridge-comp-foundations-graph";
 import { runCortexRetrievalBenchmark, summarizeCortexRetrievalBenchmark } from "./knowledge-graph.benchmark";
 
 const graph: CortexKnowledgeGraph = {
@@ -84,7 +85,7 @@ describe("Cortex knowledge graph", () => {
 
   it("runs a labelled retrieval benchmark with bounded metrics", () => {
     const scores = runCortexRetrievalBenchmark();
-    expect(scores).toHaveLength(8);
+    expect(scores).toHaveLength(20);
     for (const score of scores) {
       expect(score.precision).toBeGreaterThanOrEqual(0);
       expect(score.precision).toBeLessThanOrEqual(1);
@@ -94,6 +95,23 @@ describe("Cortex knowledge graph", () => {
       expect(score.f1).toBeLessThanOrEqual(1);
     }
     expect(summarizeCortexRetrievalBenchmark(scores)).toHaveLength(4);
+  });
+
+
+  it("keeps the expanded Cambridge graph grounded in verified syllabus membership", () => {
+    const nodes = CAMBRIDGE_COMP_FOUNDATIONS_GRAPH.nodes;
+    const edges = CAMBRIDGE_COMP_FOUNDATIONS_GRAPH.edges;
+    expect(nodes.every(node => node.status === "verified")).toBe(true);
+    expect(edges.every(edge => edge.status === "verified" && edge.sourceType === "official_curriculum")).toBe(true);
+    expect(edges.every(edge => nodes.some(node => node.conceptId === edge.fromConceptId) && nodes.some(node => node.conceptId === edge.toConceptId))).toBe(true);
+  });
+
+  it("does not merge similarly named concepts across Cambridge subjects", () => {
+    const ids = [
+      ...CAMBRIDGE_9709_LOG_EXP_GRAPH.nodes,
+      ...CAMBRIDGE_COMP_FOUNDATIONS_GRAPH.nodes,
+    ].map(node => node.conceptId);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
 });
