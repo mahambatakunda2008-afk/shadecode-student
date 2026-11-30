@@ -206,6 +206,23 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(denominator).toBe(n(p.denominator));
   },
 
+  "maths.complex-modulus": (p, exact) => {
+    const a = n(p.a), b = n(p.b);
+    const squared = a * a + b * b;
+    expect(squared).toBe(n(p.squaredModulus));
+    near(Math.sqrt(squared), exact);
+    near(exact, Math.hypot(a, b));
+    expect(exact).toBe(n(p.exact));
+  },
+  "maths.complex-argument": (p, exact) => {
+    const a = n(p.a), b = n(p.b);
+    const independentlyCalculated = Math.atan2(b, a) * 180 / Math.PI;
+    near(exact, independentlyCalculated);
+    near(exact, n(p.exact));
+    expect(n(p.a) * n(p.b)).not.toBe(0);
+    expect(exact).toBeGreaterThan(-180);
+    expect(exact).toBeLessThanOrEqual(180);
+  },
   "maths.differential-equation-power": (p, exact) => {
     const power=n(p.power), coefficient=n(p.coefficient), constant=n(p.constant), x=n(p.x);
     const integratedCoefficient=n(p.integratedCoefficient);
@@ -886,6 +903,8 @@ describe("Cambridge AS Mathematics Pure 1 practice coverage", () => {
     const complex = matchGenerators("Mathematics", "Complex numbers").map((item) => item.id);
     expect(complex).toContain("maths.complex-multiplication-real-part");
     expect(complex).toContain("maths.complex-division-real-part");
+    expect(complex).toContain("maths.complex-modulus");
+    expect(complex).toContain("maths.complex-argument");
   });
 
   it("matches differential equations through the A-Level topic", () => {

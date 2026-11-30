@@ -802,6 +802,55 @@ export const mathsGenerators: QuestionGenerator[] = [
 
 
   {
+    id: "maths.complex-modulus",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "Complex numbers",
+    keywords: ["complex numbers", "modulus", "absolute value", "cartesian", "pure 3"],
+    build(rng) {
+      const a = rng.pick([-6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6] as const);
+      const b = rng.pick([-6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6] as const);
+      const exact = Math.hypot(a, b);
+      const rounded = roundSF(exact, 3);
+      return {
+        question: `Given \\(z = ${a} ${signed(b)}i\\), calculate the modulus \\(|z|\\), giving your answer to 3 significant figures.`,
+        numeric: { exact, tolerance: rounded.tolerance },
+        working: [
+          `For \\(z=a+bi\\), the modulus is \\(|z|=\\sqrt{a^2+b^2}\\).`,
+          `Therefore \\(|z|=\\sqrt{${a}^2+(${b})^2}=\\sqrt{${a*a+b*b}}=${exact}\\).`,
+          `To 3 significant figures, \\(|z|=${rounded.value}\\).`,
+        ],
+        marks: 3,
+        params: { a, b, squaredModulus: a * a + b * b, exact },
+      };
+    },
+  },
+  {
+    id: "maths.complex-argument",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "Complex numbers",
+    keywords: ["complex numbers", "argument", "argand diagram", "principal argument", "cartesian", "pure 3"],
+    build(rng) {
+      const a = rng.pick([-6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6] as const);
+      const b = rng.pick([-6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6] as const);
+      const exact = Math.atan2(b, a) * 180 / Math.PI;
+      const rounded = roundSF(exact, 3);
+      const quadrant = a > 0 ? (b > 0 ? "first" : "fourth") : (b > 0 ? "second" : "third");
+      return {
+        question: `Given \\(z = ${a} ${signed(b)}i\\), find the principal argument \\(\\arg z\\) in degrees, giving your answer to 3 significant figures. Use the interval \\(-180^\\circ < \\arg z \\leq 180^\\circ\\).`,
+        numeric: { exact, tolerance: rounded.tolerance, unit: "°" },
+        working: [
+          `The point representing z is (${a}, ${b}) on the Argand diagram, in the ${quadrant} quadrant.`,
+          `The reference angle is \\(\\tan^{-1}(|${b}/${a}|)=${Math.atan(Math.abs(b/a))*180/Math.PI}^\\circ\\).`,
+          `Applying the quadrant gives the principal argument \\(\\arg z=${exact}^\\circ\\), or ${rounded.value}° to 3 significant figures.`,
+        ],
+        marks: 3,
+        params: { a, b, quadrant, exact },
+      };
+    },
+  },
+  {
     id: "maths.differential-equation-power",
     subject: "Mathematics",
     level: "alevel",

@@ -21,6 +21,14 @@ const factorial = (value: number): number => (value <= 1 ? 1 : value * factorial
 
 const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
 
+  "maths.complex-modulus": (p) => [
+    [n(p.a) + n(p.b), "added-components", "The modulus is not the sum of the real and imaginary parts. Use Pythagoras: square both components, add, then take the square root."],
+    [n(p.squaredModulus), "stopped-at-squared-modulus", "You have found |z|². Take the square root to obtain the modulus |z|."],
+  ],
+  "maths.complex-argument": (p) => [
+    [Math.atan2(n(p.b), n(p.a)) * 180 / Math.PI + (n(p.a) < 0 ? (n(p.b) > 0 ? -180 : 180) : 0), "used-reference-angle-only", "Use the signs of both coordinates to select the correct quadrant for the principal argument."],
+    [Math.atan2(n(p.a), n(p.b)) * 180 / Math.PI, "swapped-real-and-imaginary-parts", "On an Argand diagram, the real part is the horizontal coordinate and the imaginary part is the vertical coordinate. Use tan θ = Im(z)/Re(z)."],
+  ],
   "maths.differential-equation-power": (p) => [
     [n(p.integratedCoefficient)*n(p.x)**n(p.power)+n(p.constant), "did-not-increase-power", "Increase the power by one when integrating xⁿ, then divide the coefficient by n + 1."],
     [n(p.integratedCoefficient)*n(p.x)**(n(p.power)+1), "forgot-integration-constant", "Use the given initial condition to determine the integration constant C before substituting x."],
