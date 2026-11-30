@@ -679,7 +679,8 @@ describe("Computer Science syllabus practice coverage", () => {
     expect(arrays).toContain("cs.array-element-update");
     expect(arrays).toContain("cs.array-traversal-accumulator");
     expect(arrays).toContain("cs.stack-operation-trace");
-    expect(arrays).toContain("cs.queue-operation-trace");\n    expect(arrays).toContain("cs.circular-queue-wraparound");
+    expect(arrays).toContain("cs.queue-operation-trace");
+    expect(arrays).toContain("cs.circular-queue-wraparound");
     expect(arrays).toContain("cs.linked-list-traversal");
     const logic = matchGenerators("Computer Science", "Boolean logic").map((item) => item.id);
     expect(logic).toContain("cs.boolean-expression-evaluation");
