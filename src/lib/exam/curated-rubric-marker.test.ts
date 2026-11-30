@@ -101,6 +101,24 @@ describe("markWithCuratedRubric", () => {
     expect(markWithCuratedRubric("13.0 m/s", numericRubric, 3).score).toBe(0);
   });
 
+  it("awards method, unit and precision criteria independently", () => {
+    const independentChecks: CuratedOfflineRubric = {
+      ...rubric,
+      criteria: [
+        { id: "method", description: "Uses the correct equation", marks: 1, acceptedAnswers: ["distance divided by time"] },
+        { id: "unit", description: "Uses the correct unit", marks: 1, acceptedAnswers: [], check: {
+          kind: "numeric", assessment: "unit", tolerance: 0, acceptedUnits: ["m/s"], valueIndex: 0,
+        } },
+        { id: "precision", description: "Gives the answer to three significant figures", marks: 1, acceptedAnswers: [], check: {
+          kind: "numeric", assessment: "significant_figures", tolerance: 0, significantFigures: 3, valueIndex: 0,
+        } },
+      ],
+    };
+    const result = markWithCuratedRubric("Distance divided by time gives 12.5 m/s", independentChecks, 3);
+    expect(result.score).toBe(3);
+    expect(result.awardedCriteria).toEqual(["method", "unit", "precision"]);
+  });
+
   it("awards follow-through marks for correct work using an earlier carried value", () => {
     const followThroughRubric: CuratedOfflineRubric = {
       ...rubric,
