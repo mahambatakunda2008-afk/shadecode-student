@@ -225,6 +225,16 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
   },
 
 
+
+  "maths.partial-fractions-log-integral": (p, exact) => {
+    const a=n(p.a), b=n(p.b), xCoefficient=n(p.xCoefficient), constant=n(p.constant);
+    expect(a+b).toBe(xCoefficient);
+    expect(2*a+b).toBe(constant);
+    const decomposed=(x:number)=>a/(x+1)+b/(x+2);
+    const original=(x:number)=>(xCoefficient*x+constant)/((x+1)*(x+2));
+    for (const x of [0,0.25,0.5,0.75,1]) near(decomposed(x),original(x));
+    near(exact,a*Math.log(2)+b*Math.log(1.5));
+  },
   "maths.integration-by-parts-x-cos": (p, exact) => {
     const k=n(p.k), upper=n(p.upper);
     const antiderivative=(x:number)=>x*Math.sin(k*x)/k+Math.cos(k*x)/(k*k);
@@ -975,6 +985,7 @@ describe("Cambridge AS Mathematics Pure 1 practice coverage", () => {
     expect(integration).toContain("maths.definite-integral");
     expect(integration).toContain("maths.trapezium-rule-estimate");
     expect(integration).toContain("maths.integration-by-parts-x-cos");
+    expect(integration).toContain("maths.partial-fractions-log-integral");
     const differentiation = matchGenerators("Mathematics", "Differentiation").map((item) => item.id);
     expect(differentiation).toContain("maths.differentiate-at-point");
     expect(differentiation).toContain("maths.chain-rule-power");

@@ -27,6 +27,11 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
   ],
 
 
+
+  "maths.partial-fractions-log-integral": (p) => [
+    [n(p.a)*Math.log(1.5)+n(p.b)*Math.log(2), "swapped-partial-fractions", "Keep each coefficient with its own denominator: A/(x+1) integrates to A ln(x+1), and B/(x+2) to B ln(x+2)."],
+    [n(p.a)*Math.log(2)+n(p.b)*Math.log(3), "used-upper-log-only", "A definite logarithmic integral requires evaluating the antiderivative at both 1 and 0."],
+  ],
   "maths.integration-by-parts-x-cos": (p) => [
     [Math.PI / (2 * n(p.k)) + 1 / (n(p.k) ** 2), "wrong-boundary-sign", "Evaluate the antiderivative at the upper limit minus the lower limit. The cosine boundary contribution at zero is subtracted."],
     [Math.PI / (2 * n(p.k)), "omitted-cosine-boundary-term", "The antiderivative contains both x sin(kx)/k and cos(kx)/k². Evaluate both at both limits."],

@@ -1011,4 +1011,33 @@ export const mathsGenerators: QuestionGenerator[] = [
     },
   },
 
+
+  {
+    id: "maths.partial-fractions-log-integral",
+    subject: "Mathematics",
+    level: "alevel",
+    topic: "Integration",
+    keywords: ["integration", "partial fractions", "logarithms", "pure 3"],
+    build(rng) {
+      const a = rng.int(1, 4);
+      const b = rng.int(1, 4);
+      const xCoefficient = a + b;
+      const constant = 2 * a + b;
+      const exact = a * Math.log(2) + b * Math.log(1.5);
+      const rounded = roundSF(exact, 3);
+      return {
+        question: `Evaluate \\(\\int_0^1 \\frac{${xCoefficient}x+${constant}}{(x+1)(x+2)}\\,dx\\), giving your answer to 3 significant figures.`,
+        numeric: { exact, tolerance: rounded.tolerance },
+        working: [
+          `Resolve into partial fractions: \\(\\frac{${xCoefficient}x+${constant}}{(x+1)(x+2)}=\\frac{A}{x+1}+\\frac{B}{x+2}\\).`,
+          `Equating coefficients gives \\(A+B=${xCoefficient}\\) and \\(2A+B=${constant}\\), so \\(A=${a}\\) and \\(B=${b}\\).`,
+          `Integrate: \\(\\left[ ${a}\\ln(x+1)+${b}\\ln(x+2)\\right]_0^1\\).`,
+          `This is \\( ${a}\\ln 2+${b}\\ln(3/2)\\approx ${rounded.value}\\).`,
+        ],
+        marks: 5,
+        params: { a, b, xCoefficient, constant, exact },
+      };
+    },
+  },
+
 ];
