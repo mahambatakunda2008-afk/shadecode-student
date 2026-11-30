@@ -23,7 +23,24 @@ export interface CuratedAnswerMark {
 }
 
 function normalizePhrase(value: string): string {
-  return value.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
+  return value.toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, " ").trim().replace(/\\s+/g, " ");
+}
+
+function containsAcceptedPhrase(answer: string, phrase: string): boolean {
+  const normalizedPhrase = normalizePhrase(phrase);
+  if (!normalizedPhrase) return false;
+  const negations = new Set(["not", "no", "never", "without", "isnt", "cannot", "cant"]);
+  let offset = 0;
+  while (offset <= answer.length - normalizedPhrase.length) {
+    const index = answer.indexOf(normalizedPhrase, offset);
+    if (index < 0) return false;
+    const before = answer.slice(0, index).trim();
+    const previousWord = before.split(" ").at(-1) ?? "";
+    const after = answer[index + normalizedPhrase.length] ?? "";
+    if (!negations.has(previousWord) && (!after || after === " ")) return true;
+    offset = index + 1;
+  }
+  return false;
 }
 
 /**
@@ -90,15 +107,7 @@ export function markWithCuratedRubric(
 
   const normalizedAnswer = normalizePhrase(answer);
   const awardedCriteria = rubric.criteria.filter((criterion) => {
-    return criterion.acceptedAnswers.some((phrase) => {
-      const normalizedPhrase = normalizePhrase(phrase);
-      return Boolean(normalizedPhrase) && (
-        normalizedAnswer === normalizedPhrase ||
-        normalizedAnswer.startsWith(normalizedPhrase + " ") ||
-        normalizedAnswer.endsWith(" " + normalizedPhrase) ||
-        normalizedAnswer.includes(" " + normalizedPhrase + " ")
-      );
-    });
+    return criterion.acceptedAnswers.some((phrase) => containsAcceptedPhrase(normalizedAnswer, phrase));
   });
   const score = Math.min(maxScore, awardedCriteria.reduce((sum, criterion) => sum + criterion.marks, 0));
   const missed = rubric.criteria.filter((criterion) => !awardedCriteria.includes(criterion));
