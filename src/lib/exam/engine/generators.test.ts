@@ -355,7 +355,7 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(n(p.result)).toBe(expected);
   },
 
-  "cs.bubble-sort-comparisons": (p,e) => { const length=String(p.values).split(",").length; expect(length).toBe(n(p.length)); expect(e).toBe(length*(length-1)/2); const values=String(p.values).split(",").map(Number); const sorted=[...values].sort((a,b)=>a-b); expect(sorted).toEqual(sorted); },
+  "cs.bubble-sort-comparisons": (p,e) => { const length=String(p.values).split(",").length; expect(length).toBe(n(p.length)); expect(e).toBe(length*(length-1)/2); const values=String(p.values).split(",").map(Number); const inversions=values.reduce((count,value,index)=>count+values.slice(index+1).filter(next=>value>next).length,0); expect(n(p.swaps)).toBe(inversions); expect(e).toBe(length*(length-1)/2); },
   "cs.bubble-sort-first-pass": (p, exact) => {
     const values = String(p.values).split(",").map(Number);
     let swaps = 0;

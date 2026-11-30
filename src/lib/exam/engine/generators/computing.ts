@@ -419,7 +419,7 @@ export const computingGenerators: QuestionGenerator[] = [
       const length = rng.int(5, 8);
       const values = rng.shuffle(Array.from({ length: 12 }, (_, i) => (i + 1) * 2)).slice(0, length);
       const working = [...values]; let comparisons = 0; let swaps = 0; const trace: string[] = [];
-      for (let pass = 0; pass < length - 1; pass++) { let changed = false; for (let i = 0; i < length - pass - 1; i++) { comparisons++; if (working[i] > working[i + 1]) { [working[i], working[i + 1]] = [working[i + 1], working[i]]; swaps++; changed = true; } } trace.push(`Pass ${pass + 1}: [${working.join(", ")}]`); if (!changed) break; }
+      for (let pass = 0; pass < length - 1; pass++) { for (let i = 0; i < length - pass - 1; i++) { comparisons++; if (working[i] > working[i + 1]) { [working[i], working[i + 1]] = [working[i + 1], working[i]]; swaps++; } } trace.push(`Pass ${pass + 1}: [${working.join(", ")}]`); }
       const expectedComparisons = length * (length - 1) / 2;
       return { question: `Bubble sort arranges values in ascending order by comparing adjacent pairs and swapping when necessary. Starting array: [${values.join(", ")}]. How many comparisons are made by a complete bubble-sort implementation that always performs all passes, even if the array becomes sorted early?`, numeric: exactInteger(expectedComparisons), working: [...trace, `For a full-pass implementation, comparisons = ${length - 1} + ${length - 2} + ... + 1 = ${expectedComparisons}. The trace shows the array after each pass.`], marks: 2, params: { values: values.join(","), length, comparisons: expectedComparisons, swaps } };
     },
