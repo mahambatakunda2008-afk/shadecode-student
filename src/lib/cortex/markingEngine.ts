@@ -114,10 +114,41 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number, fallback: T): Pr
   });
 }
 
+export function markMultipleChoiceAnswer(question: ExamQuestion, studentAnswer: string): MarkingResult | null {
+  if (question.type !== "multiple_choice" || !Array.isArray(question.options) || question.options.length !== 4) return null;
+  const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
+  const modelAnswer = question.modelAnswer?.trim() ?? "";
+  const label = modelAnswer.match(/^(?:option\s*)?([A-D])(?:[).:\s-]|$)/i)?.[1]?.toUpperCase();
+  const matches = question.options.map((option, index) => normalize(option) === normalize(modelAnswer) ? index : -1).filter(index => index >= 0);
+  const answerIndex = typeof question.correctOptionIndex === "number"
+    ? question.correctOptionIndex
+    : label ? label.charCodeAt(0) - 65 : matches.length === 1 ? matches[0] : -1;
+  if (!Number.isInteger(answerIndex) || answerIndex < 0 || answerIndex > 3) return null;
+
+  const submitted = studentAnswer.trim();
+  const selectedLabel = submitted.match(/^(?:option\s*)?([A-D])(?:[).:\s-]|$)/i)?.[1]?.toUpperCase();
+  const selectedMatches = question.options.map((option, index) => normalize(option) === normalize(submitted) ? index : -1).filter(index => index >= 0);
+  const selectedIndex = selectedLabel ? selectedLabel.charCodeAt(0) - 65 : selectedMatches.length === 1 ? selectedMatches[0] : -1;
+  const correct = selectedIndex === answerIndex;
+  return {
+    questionId: question.id,
+    score: correct ? question.marks : 0,
+    maxMarks: question.marks,
+    feedback: correct ? "Correct. You selected the keyed answer." : `Incorrect. The correct option is ${String.fromCharCode(65 + answerIndex)}: ${question.options[answerIndex]}.`,
+    strengths: correct ? ["Selected the correct option"] : [],
+    improvements: correct ? [] : ["Review the concept tested and compare the distractors."],
+    confidence: 1,
+  };
+}
+
 export async function markAnswer(
   question: ExamQuestion,
   studentAnswer: string
 ): Promise<MarkingResult | null> {
+  if (question.type === "multiple_choice") {
+    const deterministic = markMultipleChoiceAnswer(question, studentAnswer);
+    if (deterministic) return deterministic;
+  }
   try {
     const prompt = `${MARKING_SYSTEM_PROMPT}
 
