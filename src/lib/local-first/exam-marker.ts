@@ -1,5 +1,6 @@
 import type { ExamQuestion, ExamAnswer, ExamResult } from "@/lib/exam/types";
 import { markNumeric } from "@/lib/exam/engine/numeric";
+import { markWithCuratedRubric } from "@/lib/exam/curated-rubric-marker";
 
 type MarkableQuestion = ExamQuestion;
 
@@ -43,6 +44,24 @@ export function markExamOffline(questions: MarkableQuestion[], answers: ExamAnsw
     if (!answer.trim()) {
       results.push({ questionId: question.id, score: 0, maxScore: maxScoreForQuestion, correct: false, feedback: "No answer submitted.", modelAnswer: question.modelAnswer ?? "", topic: question.topic });
       continue;
+    }
+
+    if (question.offlineMarking) {
+      const marked = markWithCuratedRubric(answer, question.offlineMarking, maxScoreForQuestion);
+      if (marked.valid) {
+        totalScore += marked.score;
+        results.push({
+          questionId: question.id,
+          score: marked.score,
+          maxScore: maxScoreForQuestion,
+          correct: marked.score >= maxScoreForQuestion,
+          feedback: marked.feedback,
+          modelAnswer: question.modelAnswer ?? "",
+          topic: question.topic || "General",
+        });
+        if (marked.score < maxScoreForQuestion) pendingTopics.add(question.topic || "General");
+        continue;
+      }
     }
 
     if (question.numeric) {
