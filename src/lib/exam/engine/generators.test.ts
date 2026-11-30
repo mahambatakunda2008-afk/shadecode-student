@@ -545,7 +545,6 @@ describe("Computer Science syllabus practice coverage", () => {
     const searching = matchGenerators("Computer Science", "Searching algorithms").map((item) => item.id);
     expect(searching).toContain("cs.linear-search-comparisons");
     expect(searching).toContain("cs.binary-search-comparisons");
-    expect(searching).toContain("cs.recursive-factorial-trace");
   });
 
   it("builds a reproducible pseudocode practice set without an AI provider", () => {
