@@ -257,6 +257,10 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.force) / n(p.velocity), "divided-force-by-velocity", "When force and velocity are parallel, power is Fv. Do not divide force by velocity."],
     [n(p.force) + n(p.velocity), "added-force-and-velocity", "Power is force multiplied by velocity, not their sum."],
   ],
+  "physics.efficiency-energy": (p) => [
+    [n(p.input) / n(p.useful) * 100, "inverted-energy-ratio", "Efficiency uses useful output divided by total input, then multiplied by 100."],
+    [n(p.useful) / n(p.input), "forgot-times-100", "Multiply the output-to-input ratio by 100 to express efficiency as a percentage."],
+  ],
   "physics.elastic-potential-energy": (p) => [
     [n(p.stiffness) * n(p.extension) ** 2, "forgot-half-factor", "Elastic potential energy is ½kx². Include the factor of one half."],
     [0.5 * n(p.stiffness) * n(p.extension), "forgot-to-square-extension", "The extension is squared: E = ½kx², not ½kx."],

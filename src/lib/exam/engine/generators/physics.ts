@@ -132,6 +132,24 @@ export const physicsGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "physics.efficiency-energy",
+    subject: "Physics",
+    topic: "Work, energy and power",
+    keywords: ["efficiency", "useful energy", "input energy", "output energy", "energy transfer", "power"],
+    build(rng) {
+      const input = rng.int(2, 20) * 100;
+      const efficiency = rng.int(5, 18) * 5;
+      const useful = input * efficiency / 100;
+      return {
+        question: `A device receives ${input} J of energy and transfers ${useful} J usefully. Calculate its efficiency as a percentage.`,
+        numeric: exactInteger(efficiency),
+        working: ["Efficiency = (useful energy output ÷ total energy input) × 100%.", `Efficiency = (${useful} ÷ ${input}) × 100% = ${efficiency}%.`],
+        marks: 2,
+        params: { input, useful, efficiency },
+      };
+    },
+  },
+  {
     id: "physics.elastic-potential-energy",
     subject: "Physics",
     topic: "Work, energy and power",
