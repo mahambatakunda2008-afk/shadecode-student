@@ -658,7 +658,8 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
   ],
 
 
-  "cs.packet-header-overhead": (p) => [ [n(p.packetCount)*n(p.payloadBytes), "ignored-packet-headers", "Include the header bytes for every packet, not only the payload."], [n(p.packetCount)*(n(p.payloadBytes)+2*n(p.headerBytes)), "counted-header-twice", "Add the header once per packet, then multiply by the packet count." ] ],\n  "cs.parity-bit-calculation": (p) => [
+  "cs.packet-header-overhead": (p) => [ [n(p.packetCount)*n(p.payloadBytes), "ignored-packet-headers", "Include the header bytes for every packet, not only the payload."], [n(p.packetCount)*(n(p.payloadBytes)+2*n(p.headerBytes)), "counted-header-twice", "Add the header once per packet, then multiply by the packet count." ] ],
+  "cs.parity-bit-calculation": (p) => [
     [1-n(p.parityBit), "wrong-parity-bit", "Check the parity target. Even parity requires an even number of 1-bits, while odd parity requires an odd number."],
     [n(p.ones)%2, "counted-data-parity-only", "The parity bit is added to the original data. Count the existing 1-bits and choose the bit that makes the total parity correct."],
   ],
