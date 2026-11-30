@@ -1185,6 +1185,11 @@ describe("Cambridge AS Mathematics Pure 1 practice coverage", () => {
   });
 
   it("matches statistics practice by learner-facing topic", () => { const stats=matchGenerators("Mathematics", "Statistics").map(item=>item.id); expect(stats).toContain("maths.variance"); expect(stats).toContain("maths.sample-standard-deviation"); });
+  it("matches A-Level sampling and estimation practice by syllabus topic", () => {
+    const sampling = matchGenerators("Mathematics", "Sampling and estimation").map(item => item.id);
+    expect(sampling).toContain("maths.sample-mean-standard-error");
+    expect(sampling).toContain("maths.sample-proportion-confidence-margin");
+  });
 
   it("matches complex-number multiplication through the A-Level topic", () => {
     const complex = matchGenerators("Mathematics", "Complex numbers").map((item) => item.id);
@@ -1214,6 +1219,7 @@ describe("Cambridge AS Mathematics Pure 1 practice coverage", () => {
     expect(vectors).toContain("maths.vector-angle-dot-product");
     const numerical = matchGenerators("Mathematics", "Numerical solution of equations").map((item) => item.id);
     expect(numerical).toContain("maths.fixed-point-iteration-two-steps");
+    expect(numerical).toContain("maths.fixed-point-iteration-root-three-steps");
     const integration = matchGenerators("Mathematics", "Integration").map((item) => item.id);
     expect(integration).toContain("maths.definite-integral");
     expect(integration).toContain("maths.trapezium-rule-estimate");
