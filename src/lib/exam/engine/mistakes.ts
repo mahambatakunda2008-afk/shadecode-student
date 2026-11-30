@@ -107,6 +107,14 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.h) * Math.sin(n(p.theta)), "radians-mode", "Your calculator is in radians. Switch it to degrees."],
     [n(p.h) * Math.cos((n(p.theta) * Math.PI) / 180), "used-cosine", "The side opposite the angle uses sine (SOH), not cosine."],
   ],
+  "maths.variance": (p) => {
+    const data=String(p.data).split(",").map(Number), mean=data.reduce((s,v)=>s+v,0)/data.length;
+    const sumSquares=data.reduce((s,v)=>s+(v-mean)**2,0);
+    return [
+      [sumSquares, "forgot-to-divide", "The sum of squared deviations is not yet the variance. Divide by the number of data values for population variance."],
+      [Math.sqrt(sumSquares/data.length), "calculated-standard-deviation", "You calculated standard deviation. Variance is the squared quantity, so do not take the square root."],
+    ];
+  },
   "maths.mean": (p) => [[String(p.data).split(",").map(Number).reduce((s, v) => s + v, 0), "forgot-to-divide", "Divide the total by how many values there are."]],
   "maths.median": (p) => [[Math.max(...String(p.data).split(",").map(Number)), "used-largest-value", "The median is the middle value after sorting, not the largest value." ]],
   "maths.independent-probability": (p) => [

@@ -126,7 +126,13 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(values[3]).toBe(exact);
   },
   "maths.independent-probability": (p, exact) => near(1 / (n(p.a) * n(p.b)), exact),
-  "maths.mean": (p, exact) => {
+    "maths.variance": (p, exact) => {
+    const data=String(p.data).split(",").map(Number);
+    const mean=data.reduce((s,v)=>s+v,0)/data.length;
+    near(data.reduce((s,v)=>s+(v-mean)**2,0)/data.length,exact);
+    near(n(p.mean),mean);
+  },
+"maths.mean": (p, exact) => {
     const data = String(p.data).split(",").map(Number);
     near(data.reduce((s, v) => s + v, 0) / data.length, exact);
   },

@@ -247,6 +247,25 @@ export const mathsGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "maths.variance",
+    subject: "Mathematics",
+    topic: "Statistics",
+    keywords: ["statistics", "variance", "mean", "data", "pure 3"],
+    build(rng) {
+      const data = Array.from({ length: 5 }, () => rng.int(2, 12));
+      const mean = data.reduce((s, v) => s + v, 0) / data.length;
+      const exact = data.reduce((s, v) => s + (v - mean) ** 2, 0) / data.length;
+      const { value, tolerance } = roundSF(exact, 3);
+      return {
+        question: `The data values are ${data.join(", ")}. Calculate the population variance, giving your answer to 3 significant figures.`,
+        numeric: { exact, tolerance },
+        working: [`Find the mean: ${data.reduce((s,v)=>s+v,0)} ÷ 5 = ${mean}.`, "Variance is the mean of the squared deviations from the mean.", `Variance = Σ(x − mean)² ÷ 5 = ${value}.`],
+        marks: 3,
+        params: { data: data.join(","), mean },
+      };
+    },
+  },
+  {
     id: "maths.mean",
     subject: "Mathematics",
     topic: "Statistics",
