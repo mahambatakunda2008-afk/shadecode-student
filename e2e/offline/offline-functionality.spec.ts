@@ -150,6 +150,42 @@ test("lesson: open a saved lesson offline and interact with it", async ({ page, 
   }
 });
 
+test("lesson quiz: selected answers recover from the device without the network", async ({ page, context }) => {
+  test.setTimeout(180_000);
+  await signIn(page);
+  const row: Record<string, unknown> = { page: "lesson quiz answer recovery offline" };
+  try {
+    await page.goto("/learn/history", { waitUntil: "domcontentloaded" });
+    await page.locator('a[href^="/learn/"]:not([href^="/learn/history"]):not([href^="/learn/paper"]):not([href^="/learn/subjects"]):not([href^="/learn/tutorials"])').first().waitFor({ timeout: 12_000 }).catch(() => undefined);
+    const href = await page.evaluate(() => {
+      const skip = /^\/learn\/(history|paper|subjects|tutorials|components)(\/|$)/;
+      return Array.from(document.querySelectorAll<HTMLAnchorElement>('a[href^="/learn/"]'))
+        .map((a) => a.getAttribute("href") ?? "").find((h) => !skip.test(h)) ?? null;
+    });
+    if (!href) throw new Error("No saved lesson is available for the quiz recovery test");
+
+    await page.goto(`${href}/quiz`, { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("radiogroup", { name: "Answer options" })).toBeVisible({ timeout: 30_000 });
+    row.quizLoadedOnline = "ok";
+
+    await context.setOffline(true);
+    const options = page.getByRole("radio");
+    await options.first().click();
+    await page.getByRole("button", { name: "Confirm Answer" }).click();
+    await expect(page.getByText("Answer saved")).toBeVisible({ timeout: 10_000 });
+    row.answerSavedOffline = "ok";
+
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("radiogroup", { name: "Answer options" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("radio").first()).toHaveAttribute("aria-checked", "true", { timeout: 10_000 });
+    await expect(page.getByText("Answer saved")).toBeVisible({ timeout: 10_000 });
+    row.answerRecoveredAfterOfflineReload = "ok";
+  } finally {
+    results.push(row);
+    await context.setOffline(false).catch(() => undefined);
+  }
+});
+
 test("exam simulation: can an exam be started offline", async ({ page, context }) => {
   test.setTimeout(180_000);
   await signIn(page);
