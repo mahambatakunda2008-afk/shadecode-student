@@ -47,6 +47,7 @@ describe("quiz attempt checkpoints", () => {
       selected: 1,
       confirmed: true,
       offlinePractice: true,
+      completedOffline: true,
       updatedAt: new Date(0).toISOString(),
     });
 
@@ -58,6 +59,7 @@ describe("quiz attempt checkpoints", () => {
         attemptId: "attempt-a",
         questions,
         offlinePractice: true,
+        completedOffline: true,
       }),
     }));
   });
