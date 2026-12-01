@@ -5,6 +5,7 @@ export interface SafeQuizQuestion {
   question: string;
   options: string[];
   explanation: string;
+  correctIndex?: number;
 }
 
 export interface QuizAttemptCheckpoint {
@@ -39,6 +40,9 @@ export function sanitizeQuizQuestions(value: unknown): SafeQuizQuestion[] {
       question: question.question,
       options: question.options as string[],
       explanation: typeof question.explanation === "string" ? question.explanation : "",
+      ...(Number.isInteger(question.correctIndex) && Number(question.correctIndex) >= 0 && Number(question.correctIndex) <= 3
+        ? { correctIndex: Number(question.correctIndex) }
+        : {}),
     }];
   });
 }
