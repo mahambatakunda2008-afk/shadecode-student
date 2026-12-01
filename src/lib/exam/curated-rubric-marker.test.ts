@@ -99,6 +99,12 @@ describe("markWithCuratedRubric", () => {
     expect(markWithCuratedRubric("12.5 km/h", numericRubric, 3).score).toBe(0);
     expect(markWithCuratedRubric("12.50 m/s", numericRubric, 3).score).toBe(0);
     expect(markWithCuratedRubric("13.0 m/s", numericRubric, 3).score).toBe(0);
+    expect(markWithCuratedRubric("12.5 12.5 m/s", {
+      ...numericRubric,
+      criteria: [{ ...numericRubric.criteria[0], check: {
+        ...numericRubric.criteria[0].check!, valueIndex: 1,
+      } }],
+    }, 3).score).toBe(3);
   });
 
   it("awards method, unit and precision criteria independently", () => {
