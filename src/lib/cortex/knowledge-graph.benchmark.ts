@@ -62,6 +62,12 @@ export const CORTEX_RETRIEVAL_BENCHMARK: readonly CortexRetrievalBenchmarkCase[]
     ],
   },
   {
+    id: "unrelated-negative-query",
+    query: "volcano tectonic plates magma eruption",
+    seedConceptId: "cambridge.9618.2027-2029.data-representation",
+    expectedConceptIds: [],
+  },
+  {
     id: "physics-electricity",
     query: "electricity current resistance resistivity",
     seedConceptId: "cambridge.9702.2025-2027.electricity",
@@ -73,7 +79,7 @@ export const CORTEX_RETRIEVAL_BENCHMARK: readonly CortexRetrievalBenchmarkCase[]
 ];
 
 export interface CortexRetrievalBenchmarkScore {
-  method: "keyword" | "hierarchy" | "association" | "combined";
+  method: "bm25_lite" | "hierarchy" | "association" | "combined";
   caseId: string;
   precision: number;
   recall: number;
@@ -93,76 +99,40 @@ function metrics(retrieved: readonly string[], expected: readonly string[]) {
   return { precision, recall, f1 };
 }
 
-function keywordRetrieve(graph: CortexKnowledgeGraph, query: string, seedId: string): string[] {
-  const terms = new Set(query.toLowerCase().split(/[^a-z0-9]+/).filter(term => term.length > 2));
-  return graph.nodes
-    .map(node => {
-      const text = `${node.label} ${node.description ?? ""}`.toLowerCase();
-      const nodeTerms = new Set(text.split(/[^a-z0-9]+/).filter(term => term.length > 2));
-      return { id: node.conceptId, score: [...terms].filter(term => nodeTerms.has(term)).length };
-    })
-    .filter(item => item.score > 0 || item.id === seedId)
+const TOKEN_STOPWORDS = new Set(["the", "and", "for", "with", "from", "into", "that", "this", "are", "was", "what", "how"]);
+
+function tokenize(text: string): string[] {
+  return text.toLowerCase().normalize("NFKD")
+    .replace(/[\\u0300-\\u036f]/g, "")
+    .split(/[^a-z0-9]+/)
+    .filter(token => token.length > 2 && !TOKEN_STOPWORDS.has(token));
+}
+
+/**
+ * Small BM25-style lexical baseline. It is deliberately dependency-free and
+ * deterministic, not a claim to implement a fully tuned search engine.
+ */
+export function bm25LiteRetrieve(graph: CortexKnowledgeGraph, query: string, seedId: string): string[] {
+  const queryTerms = [...new Set(tokenize(query))];
+  const documents = graph.nodes.map(node => ({
+    id: node.conceptId,
+    terms: tokenize(`${node.label} ${node.description ?? ""}`),
+  }));
+  const averageLength = documents.reduce((sum, doc) => sum + doc.terms.length, 0) / Math.max(1, documents.length);
+  const scores = documents.map(doc => {
+    let score = 0;
+    for (const term of queryTerms) {
+      const df = documents.filter(candidate => candidate.terms.includes(term)).length;
+      if (!df) continue;
+      const idf = Math.log(1 + (documents.length - df + 0.5) / (df + 0.5));
+      const tf = doc.terms.filter(value => value === term).length;
+      const k1 = 1.2, b = 0.75;
+      const denominator = tf + k1 * (1 - b + b * doc.terms.length / Math.max(1, averageLength));
+      score += idf * (tf * (k1 + 1)) / Math.max(0.0001, denominator);
+    }
+    return { id: doc.id, score };
+  });
+  return scores.filter(item => item.score > 0 || item.id === seedId)
     .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
     .map(item => item.id);
-}
-
-/** Run locally/offline. Timings are machine-dependent and should not be compared across unlike devices. */
-export function runCortexRetrievalBenchmark(
-  graph: CortexKnowledgeGraph = {
-    graphId: "cambridge-cortex-retrieval-benchmark",
-    version: 1,
-    nodes: [...CAMBRIDGE_9709_LOG_EXP_GRAPH.nodes, ...CAMBRIDGE_COMP_FOUNDATIONS_GRAPH.nodes, ...CAMBRIDGE_9618_FOUNDATIONS_GRAPH.nodes],
-    edges: [...CAMBRIDGE_9709_LOG_EXP_GRAPH.edges, ...CAMBRIDGE_COMP_FOUNDATIONS_GRAPH.edges, ...CAMBRIDGE_9618_FOUNDATIONS_GRAPH.edges],
-  },
-): CortexRetrievalBenchmarkScore[] {
-  const scores: CortexRetrievalBenchmarkScore[] = [];
-  const methods = [
-    { method: "keyword" as const, intent: null },
-    { method: "hierarchy" as const, intent: "hierarchy" as const },
-    { method: "association" as const, intent: "association" as const },
-    { method: "combined" as const, intent: "all" as const },
-  ];
-
-  for (const testCase of CORTEX_RETRIEVAL_BENCHMARK) {
-    for (const method of methods) {
-      const start = performance.now();
-      const retrieved = method.intent === null
-        ? keywordRetrieve(graph, testCase.query, testCase.seedConceptId)
-        : retrieveCortexKnowledge(graph, {
-            seedConceptIds: [testCase.seedConceptId],
-            intent: method.intent,
-            maxDepth: 3,
-            maxNodes: 40,
-            maxEdges: 80,
-          }).nodes.map(node => node.conceptId);
-      const elapsedMs = performance.now() - start;
-      // The seed is the query anchor, not a retrieved recommendation.
-      const candidates = retrieved.filter(id => id !== testCase.seedConceptId);
-      scores.push({
-        method: method.method,
-        caseId: testCase.id,
-        ...metrics(candidates, testCase.expectedConceptIds),
-        retrievedCount: candidates.length,
-        expectedCount: testCase.expectedConceptIds.length,
-        elapsedMs: Number(elapsedMs.toFixed(4)),
-      });
-    }
-  }
-  return scores;
-}
-
-export function summarizeCortexRetrievalBenchmark(scores: readonly CortexRetrievalBenchmarkScore[]) {
-  const methods = ["keyword", "hierarchy", "association", "combined"] as const;
-  return methods.map(method => {
-    const rows = scores.filter(score => score.method === method);
-    const count = rows.length || 1;
-    return {
-      method,
-      cases: rows.length,
-      macroPrecision: rows.reduce((sum, row) => sum + row.precision, 0) / count,
-      macroRecall: rows.reduce((sum, row) => sum + row.recall, 0) / count,
-      macroF1: rows.reduce((sum, row) => sum + row.f1, 0) / count,
-      meanElapsedMs: rows.reduce((sum, row) => sum + row.elapsedMs, 0) / count,
-    };
-  });
 }
