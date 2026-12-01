@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { applyRateLimit, aiEndpointLimiter } from "@/lib/rate-limit/limiter";
 import { resolveLearnerSubject } from "@/lib/academic/subjectAccess";
+import { inferLearningOutcome, normalizeLearnerTopic, rememberLearnerSignal } from "@/lib/learn/learnerBrain";
 
 export const dynamic = "force-dynamic";
 
@@ -90,6 +91,28 @@ export async function POST(req: Request) {
         error: "Quiz completion could not be finalized. Your answer set is locked and safe; retry submission.",
         retryable: true,
       }, { status: 503 });
+    }
+
+    // The transactional completion RPC is the source of truth. Mirror its
+    // verified aggregate score into private Learn memory as a best-effort
+    // personalization signal; never let memory availability affect grading.
+    const score = Number(result.score);
+    if (Number.isFinite(score) && score >= 0 && score <= 100 && subject.name) {
+      await rememberLearnerSignal(admin, user.id, {
+        subject: subjectAccess.subject,
+        topic: String(lesson.topic ?? lesson.id),
+        topic_key: normalizeLearnerTopic(subjectAccess.subject, String(lesson.topic ?? lesson.id)),
+        event_type: "checkpoint_answered",
+        outcome: inferLearningOutcome(score / 100),
+        metadata: {
+          source: "server_verified_lesson_quiz",
+          score,
+          correctCount: Number(result.correctCount),
+          questionCount: Number(result.questionCount),
+          attemptId,
+          evidenceScope: "single_quiz",
+        },
+      });
     }
 
     return NextResponse.json(result);
