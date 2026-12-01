@@ -102,7 +102,13 @@ export function UserProvider({ children }: { children: ReactNode }) {
       }
     };
 
-    restoreDeviceIdentity();
+    if (navigator.onLine) {
+      const remembered = getRememberedUserId();
+      const cached = remembered ? readCachedProfile(remembered) : null;
+      if (cached) setProfile(prioritizeComputerScience(cached));
+    } else {
+      restoreDeviceIdentity();
+    }
     setLoading(false);
     void initAuth();
 
