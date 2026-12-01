@@ -159,15 +159,15 @@ test("lesson: open a saved lesson offline and interact with it", async ({ page, 
   }
 });
 
-test("lesson quiz: selected answers recover from the device without the network", async ({ page, context }) => {
-  test.setTimeout(180_000);
+test("lesson quiz: answers survive offline reload and verify after reconnect", async ({ page, context }) => {
+  test.setTimeout(240_000);
   await signIn(page);
-  const row: Record<string, unknown> = { page: "lesson quiz answer recovery offline" };
+  const row: Record<string, unknown> = { page: "lesson quiz offline recovery and reconnect" };
   try {
     await page.goto("/learn/history", { waitUntil: "domcontentloaded" });
     await page.locator('a[href^="/learn/"]:not([href^="/learn/history"]):not([href^="/learn/paper"]):not([href^="/learn/subjects"]):not([href^="/learn/tutorials"])').first().waitFor({ timeout: 12_000 }).catch(() => undefined);
     const href = await page.evaluate(() => {
-      const skip = /^\/learn\/(history|paper|subjects|tutorials|components)(\/|$)/;
+      const skip = /^\\/learn\\/(history|paper|subjects|tutorials|components)(\\/|$)/;
       return Array.from(document.querySelectorAll<HTMLAnchorElement>('a[href^="/learn/"]'))
         .map((a) => a.getAttribute("href") ?? "").find((h) => !skip.test(h)) ?? null;
     });
@@ -175,20 +175,41 @@ test("lesson quiz: selected answers recover from the device without the network"
 
     await page.goto(`${href}/quiz`, { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("radiogroup", { name: "Answer options" })).toBeVisible({ timeout: 30_000 });
+    const questionCount = await page.getByRole("radio").count();
+    if (questionCount !== 4) throw new Error(`Expected four answer options, found ${questionCount}`);
     row.quizLoadedOnline = "ok";
 
     await context.setOffline(true);
-    const options = page.getByRole("radio");
-    await options.first().click();
+    await page.getByRole("radio").first().click();
     await page.getByRole("button", { name: "Confirm Answer" }).click();
     await expect(page.getByText("Answer saved")).toBeVisible({ timeout: 10_000 });
-    row.answerSavedOffline = "ok";
-
     await page.reload({ waitUntil: "domcontentloaded" });
     await expect(page.getByRole("radiogroup", { name: "Answer options" })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("radio").first()).toHaveAttribute("aria-checked", "true", { timeout: 10_000 });
     await expect(page.getByText("Answer saved")).toBeVisible({ timeout: 10_000 });
-    row.answerRecoveredAfterOfflineReload = "ok";
+    row.firstAnswerRecoveredAfterOfflineReload = "ok";
+
+    let advanced = 0;
+    while (await page.getByRole("button", { name: "Next Question" }).count()) {
+      await page.getByRole("button", { name: "Next Question" }).click();
+      await page.getByRole("radiogroup", { name: "Answer options" }).waitFor();
+      await page.getByRole("radio").first().click();
+      await page.getByRole("button", { name: "Confirm Answer" }).click();
+      await expect(page.getByText("Answer saved")).toBeVisible({ timeout: 10_000 });
+      advanced += 1;
+    }
+    row.additionalOfflineAnswers = advanced;
+    await expect(page.getByRole("button", { name: "Verify & See Results" })).toBeVisible();
+    await page.getByRole("button", { name: "Verify & See Results" }).click();
+    await expect(page.getByRole("alert")).toBeVisible({ timeout: 15_000 });
+    row.submissionRetainedOffline = "ok";
+
+    await context.setOffline(false);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("button", { name: "Verify & See Results" })).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("button", { name: "Verify & See Results" }).click();
+    await expect(page.getByText("Quiz Complete")).toBeVisible({ timeout: 30_000 });
+    row.serverVerificationAfterReconnect = "ok";
   } finally {
     results.push(row);
     await context.setOffline(false).catch(() => undefined);
