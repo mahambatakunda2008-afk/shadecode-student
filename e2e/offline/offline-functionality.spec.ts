@@ -167,7 +167,7 @@ test("lesson quiz: answers survive offline reload and verify after reconnect", a
     await page.goto("/learn/history", { waitUntil: "domcontentloaded" });
     await page.locator('a[href^="/learn/"]:not([href^="/learn/history"]):not([href^="/learn/paper"]):not([href^="/learn/subjects"]):not([href^="/learn/tutorials"])').first().waitFor({ timeout: 12_000 }).catch(() => undefined);
     const href = await page.evaluate(() => {
-      const skip = /^\\/learn\\/(history|paper|subjects|tutorials|components)(\\/|$)/;
+      const skip = /^\/learn\/(history|paper|subjects|tutorials|components)(\/|$)/;
       return Array.from(document.querySelectorAll<HTMLAnchorElement>('a[href^="/learn/"]'))
         .map((a) => a.getAttribute("href") ?? "").find((h) => !skip.test(h)) ?? null;
     });
