@@ -1,13 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { createClient, getLocalCortexMemory, saveLocalCortexMemory } = vi.hoisted(() => ({
+const { createClient, getLocalCortexMemory, hydrateLocalCortexMemory, saveLocalCortexMemory } = vi.hoisted(() => ({
   createClient: vi.fn(),
   getLocalCortexMemory: vi.fn(),
+  hydrateLocalCortexMemory: vi.fn(),
   saveLocalCortexMemory: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/client", () => ({ createClient }));
-vi.mock("@/lib/local-first/cortex-memory", () => ({ getLocalCortexMemory, saveLocalCortexMemory }));
+vi.mock("@/lib/local-first/cortex-memory", () => ({ getLocalCortexMemory, hydrateLocalCortexMemory, saveLocalCortexMemory }));
 
 import { getMemory, updateMemory } from "./memory";
 
@@ -52,6 +53,7 @@ describe("persistent Cortex memory mapping", () => {
     vi.clearAllMocks();
     vi.unstubAllGlobals();
     saveLocalCortexMemory.mockResolvedValue(undefined);
+    hydrateLocalCortexMemory.mockResolvedValue(undefined);
   });
 
   it("keeps subject weaknesses, topic weaknesses and practice scores distinct", async () => {
@@ -68,6 +70,7 @@ describe("persistent Cortex memory mapping", () => {
     expect(memory.averageExamScore).toBe(82);
     expect(memory.lastTopic).toBe("Cell structure");
     expect(memory.feedback).toBe("More worked examples, please.");
+    expect(hydrateLocalCortexMemory).toHaveBeenCalledWith("learner-1", expect.objectContaining({ weakTopics: ["Photosynthesis"] }), expect.any(Number));
   });
 
   it("writes practice fields without overwriting formal exam averages", async () => {
