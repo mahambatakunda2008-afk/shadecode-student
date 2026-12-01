@@ -32,5 +32,5 @@ export function adaptiveTeachingGuidance(directive: LearningDirective): string {
     `Retrieval and checks: ${plan.retrieval}`,
     `Pacing: ${plan.pacing}`,
     "These are generation-shape constraints, not a diagnosis. Preserve syllabus accuracy, required lesson structure and all quality gates.",
-  ].join("\\n");
+  ].join("\n");
 }
