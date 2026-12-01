@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildLearnerBrainContext, inferLearningOutcome, normalizeLearnerTopic, summarizeCheckpointTrend, summarizeRepeatedWrongChoices } from "./learnerBrain";
+import { buildLearnerBrainContext, chooseLearningDirective, inferLearningOutcome, normalizeLearnerTopic, summarizeCheckpointTrend, summarizeRepeatedWrongChoices } from "./learnerBrain";
 
 describe("learner brain memory", () => {
   it("normalizes topic keys across case and punctuation", () => {
