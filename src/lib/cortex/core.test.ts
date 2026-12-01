@@ -78,6 +78,65 @@ describe("CortexCore learning requests", () => {
     vi.mocked(retrieveCortexKnowledge).mockResolvedValue({ status: "not_configured", sources: [] });
   });
 
+  it("reports insufficient evidence separately from an unavailable learner-context read", async () => {
+    vi.mocked(resolveAuthenticatedCortexStudentContext).mockResolvedValue({
+      profile: { state: "insufficient_evidence" },
+      topics: { state: "insufficient_evidence" },
+      curriculumObjectives: { state: "insufficient_evidence" },
+      mistakes: { state: "insufficient_evidence" },
+      spacedRetrieval: { state: "insufficient_evidence" },
+      reviewActivity: { state: "insufficient_evidence" },
+      reviewSuggestions: { state: "insufficient_evidence" },
+      interventionOutcomes: { state: "insufficient_evidence" },
+    } as any);
+
+    const result = await CortexCore({
+      userId: "learner-1",
+      type: "learn",
+      payload: { topic: "Differentiation" },
+    });
+
+    expect(result.learnerContextStatus).toBe("insufficient_evidence");
+    expect(generateTutoringResponse).toHaveBeenCalledWith(
+      "Differentiation",
+      expect.objectContaining({ studentContext: expect.objectContaining({ topics: expect.any(Object) }) }),
+    );
+  });
+
+  it("reports available learner evidence when at least one evidence lane has observations", async () => {
+    vi.mocked(resolveAuthenticatedCortexStudentContext).mockResolvedValue({
+      profile: { state: "insufficient_evidence" },
+      topics: { state: "available" },
+      curriculumObjectives: { state: "insufficient_evidence" },
+      mistakes: { state: "insufficient_evidence" },
+      spacedRetrieval: { state: "insufficient_evidence" },
+      reviewActivity: { state: "insufficient_evidence" },
+      reviewSuggestions: { state: "insufficient_evidence" },
+      interventionOutcomes: { state: "insufficient_evidence" },
+    } as any);
+
+    const result = await CortexCore({
+      userId: "learner-1",
+      type: "learn",
+      payload: { topic: "Differentiation" },
+    });
+
+    expect(result.learnerContextStatus).toBe("available");
+  });
+
+  it("reports unavailable when authenticated learner-context resolution fails", async () => {
+    vi.mocked(resolveAuthenticatedCortexStudentContext).mockRejectedValueOnce(new Error("database unavailable"));
+
+    const result = await CortexCore({
+      userId: "learner-1",
+      type: "learn",
+      payload: { topic: "Differentiation" },
+    });
+
+    expect(result.learnerContextStatus).toBe("unavailable");
+    expect(result.response).toBe("A tutoring response.");
+  });
+
   it("returns the tutoring answer when optional memory persistence fails", async () => {
     vi.mocked(updateMemory).mockRejectedValueOnce(new Error("temporary storage failure"));
 
