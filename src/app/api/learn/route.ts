@@ -20,6 +20,7 @@ import { buildLearnerBrainContext, normalizeLearnerTopic, rememberLearnerSignal 
 import { buildPresentationGuidance } from "@/lib/learn/presentationGuidance";
 import { buildLocalSectionRequirements } from "@/lib/cortex/localLessonPlan";
 import { buildCortexKnowledgeContext } from "@/lib/learn/cortexKnowledgeContext";
+import { adaptiveTeachingGuidance } from "@/lib/learn/adaptiveTeachingPlan";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 90;
@@ -276,6 +277,9 @@ export async function POST(req: Request) {
     } catch {
       learnerMemoryContext = "";
     }
+
+    const directiveMatch = learnerMemoryContext.match(/Deterministic next teaching action: (collect_evidence|reteach_and_scaffold|targeted_practice|spaced_recheck)\\./);
+    const adaptiveGuidance = adaptiveTeachingGuidance(directiveMatch?.[1] ?? "collect_evidence");
 
     const suppliedResearchContext = typeof body.researchMemoryContext === "string"
       ? sanitizeLessonText(body.researchMemoryContext).slice(0, 6000)
@@ -586,6 +590,7 @@ export async function POST(req: Request) {
         buildDeepSectionGuidance(effectiveSubject, request.topic, validDifficulty, curriculumContext, request.broadTopic),
         curriculumContext,
         learnerMemoryContext,
+        adaptiveGuidance,
         learnerResearchContext,
         `SECTION JOB: ${sectionJob}`,
         buildPresentationGuidance(effectiveSubject, request.topic),
@@ -769,6 +774,7 @@ Repair only the defective section. Preserve correct material where possible. Do 
       curriculumContext,
       buildPresentationGuidance(effectiveSubject, request.topic),
       learnerMemoryContext,
+      adaptiveGuidance,
       buildCortexKnowledgeContext(effectiveSubject, request.topic),
       learnerResearchContext,
       "\nRESUMABLE GENERATION CONTRACT",
