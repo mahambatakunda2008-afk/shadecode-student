@@ -57,6 +57,7 @@ describe("persistent Cortex memory mapping", () => {
   });
 
   it("keeps subject weaknesses, topic weaknesses and practice scores distinct", async () => {
+    vi.stubGlobal("window", {});
     configureSupabase();
 
     const memory = await getMemory("learner-1");
