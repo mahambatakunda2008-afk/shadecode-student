@@ -139,6 +139,15 @@ test("lesson: open a saved lesson offline and interact with it", async ({ page, 
       await page.reload({ waitUntil: "domcontentloaded" });
       await expect(page.getByLabel("Personal notes for this lesson")).toHaveValue(note, { timeout: 12_000 });
       row.notesRecoveredAfterOfflineReload = "ok";
+
+      // Completion is student work too: save it locally, reload without a
+      // network, and make sure the cached lesson reflects the pending progress.
+      await page.getByRole("button", { name: "Mark Complete" }).click();
+      await expect(page.getByText(/Completed · \+\d+ XP/)).toBeVisible({ timeout: 10_000 });
+      row.completionSavedOffline = "ok";
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await expect(page.getByText(/Completed · \+\d+ XP/)).toBeVisible({ timeout: 15_000 });
+      row.completionRecoveredAfterOfflineReload = "ok";
     } else {
       row.notesSavedOffline = "NOT AVAILABLE";
       row.notesRecoveredAfterOfflineReload = "NOT RUN";
