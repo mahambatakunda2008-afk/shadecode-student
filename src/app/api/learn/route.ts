@@ -19,6 +19,7 @@ import { sanitizeLessonText } from "@/lib/cortex/sanitizeLessonText";
 import { buildLearnerBrainContext, normalizeLearnerTopic, rememberLearnerSignal } from "@/lib/learn/learnerBrain";
 import { buildPresentationGuidance } from "@/lib/learn/presentationGuidance";
 import { buildLocalSectionRequirements } from "@/lib/cortex/localLessonPlan";
+import { buildCortexKnowledgeContext } from "@/lib/learn/cortexKnowledgeContext";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 90;
@@ -768,6 +769,7 @@ Repair only the defective section. Preserve correct material where possible. Do 
       curriculumContext,
       buildPresentationGuidance(effectiveSubject, request.topic),
       learnerMemoryContext,
+      buildCortexKnowledgeContext(effectiveSubject, request.topic),
       learnerResearchContext,
       "\nRESUMABLE GENERATION CONTRACT",
       "This request may be resumed after an interrupted generation run. Return a complete lesson for the exact request. Do not rely on hidden prior output.",
