@@ -242,6 +242,19 @@ export default function QuizPage() {
           }
           await clearQuizAttemptCheckpoint(session.user.id, lessonId);
         } catch (recoveryError) {
+          // The checkpoint is the device-local source of truth while offline.
+          // Do not make recovery depend on the server attempt endpoint: it is
+          // unavailable in airplane mode, but the saved questions and answers
+          // are already sufficient to continue studying locally.
+          if (!navigator.onLine) {
+            setQuestions(checkpoint.questions);
+            setAnswers(checkpoint.answers);
+            setCurrent(checkpoint.current);
+            setSelected(checkpoint.selected);
+            setConfirmed(checkpoint.confirmed);
+            setPhase("quiz");
+            return;
+          }
           setErrMsg(recoveryError instanceof Error ? recoveryError.message : "Could not recover your saved quiz.");
           setPhase("error");
           return;
