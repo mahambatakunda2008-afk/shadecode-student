@@ -1,9 +1,19 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { isServerRelayStore } from "./sync";
+import { isServerRelayEntity, isServerRelayStore } from "./sync";
 
 describe("offline sync adapter routing", () => {
+  it("bridges only local entities with an authenticated server relay", () => {
+    expect(isServerRelayEntity("task")).toBe(true);
+    expect(isServerRelayEntity("subject")).toBe(true);
+    expect(isServerRelayEntity("progress")).toBe(true);
+    expect(isServerRelayEntity("study_state")).toBe(false);
+    expect(isServerRelayEntity("study_session")).toBe(false);
+    expect(isServerRelayEntity("education_profile")).toBe(false);
+    expect(isServerRelayEntity("exam_attempt")).toBe(false);
+  });
+
   it("sends only revision-relay stores through /api/sync", () => {
     expect(isServerRelayStore("tasks")).toBe(true);
     expect(isServerRelayStore("subjects")).toBe(true);
