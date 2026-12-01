@@ -5,7 +5,7 @@
 import { localFirstStore } from "@/lib/local-first/store";
 
 const DB_NAME = "shadecode-offline";
-const DB_VERSION = 8;
+const DB_VERSION = 9;
 
 export interface OfflineLesson {
   id: string; ownerUserId?: string; title: string; subject: string; subjectId?: string; topic?: string; description?: string;
@@ -90,6 +90,36 @@ class OfflineStorage {
         if (!db.objectStoreNames.contains(PROGRESS_STORE)) { const store = db.createObjectStore(PROGRESS_STORE, { keyPath: "key" }); store.createIndex("userId", "userId", { unique: false }); store.createIndex("lessonId", "lessonId", { unique: false }); store.createIndex("synced", "synced", { unique: false }); if (db.objectStoreNames.contains("progress") && transaction) { const legacy = transaction.objectStore("progress"); legacy.openCursor().onsuccess = (cursorEvent) => { const cursor = (cursorEvent.target as IDBRequest<IDBCursorWithValue | null>).result; if (!cursor) return; const value = cursor.value as OfflineProgress; if (value?.userId && value?.lessonId) store.put({ ...value, key: progressKey(value.userId, value.lessonId) }); cursor.continue(); }; } }
         if (!db.objectStoreNames.contains("tasks")) { const store = db.createObjectStore("tasks", { keyPath: "id" }); store.createIndex("userId", "userId", { unique: false }); store.createIndex("synced", "synced", { unique: false }); } else if (transaction) { const store = transaction.objectStore("tasks"); if (!store.indexNames.contains("userId")) store.createIndex("userId", "userId", { unique: false }); }
         if (!db.objectStoreNames.contains("subjects")) { const store = db.createObjectStore("subjects", { keyPath: "id" }); store.createIndex("userId", "userId", { unique: false }); store.createIndex("synced", "synced", { unique: false }); }
+        if (!db.objectStoreNames.contains("tasksByUser")) {
+          const store = db.createObjectStore("tasksByUser", { keyPath: "key" });
+          store.createIndex("userId", "userId", { unique: false });
+          store.createIndex("taskId", "id", { unique: false });
+          if (db.objectStoreNames.contains("tasks") && transaction) {
+            const legacy = transaction.objectStore("tasks");
+            legacy.openCursor().onsuccess = (cursorEvent) => {
+              const cursor = (cursorEvent.target as IDBRequest<IDBCursorWithValue | null>).result;
+              if (!cursor) return;
+              const value = cursor.value as OfflineTask;
+              if (value?.userId && value?.id) store.put({ ...value, key: offlineContentKey(value.userId, value.id) });
+              cursor.continue();
+            };
+          }
+        }
+        if (!db.objectStoreNames.contains("subjectsByUser")) {
+          const store = db.createObjectStore("subjectsByUser", { keyPath: "key" });
+          store.createIndex("userId", "userId", { unique: false });
+          store.createIndex("subjectId", "id", { unique: false });
+          if (db.objectStoreNames.contains("subjects") && transaction) {
+            const legacy = transaction.objectStore("subjects");
+            legacy.openCursor().onsuccess = (cursorEvent) => {
+              const cursor = (cursorEvent.target as IDBRequest<IDBCursorWithValue | null>).result;
+              if (!cursor) return;
+              const value = cursor.value as OfflineSubject;
+              if (value?.userId && value?.id) store.put({ ...value, key: offlineContentKey(value.userId, value.id) });
+              cursor.continue();
+            };
+          }
+        }
       };
     });
     return this.initPromise;
@@ -172,21 +202,21 @@ class OfflineStorage {
     await localFirstStore.acknowledgeProgress(userId, lessonId);
   }
 
-  async saveTask(task: OfflineTask): Promise<void> { await this.init(); return this.put("tasks", task); }
-  async getTask(id: string): Promise<OfflineTask | null> { await this.init(); return this.get("tasks", id); }
-  async getTaskForUser(id: string, userId: string): Promise<OfflineTask | null> { const task = await this.getTask(id); return task?.userId === userId ? task : null; }
-  async getAllTasks(): Promise<OfflineTask[]> { await this.init(); return this.getAll("tasks"); }
-  async getTasksForUser(userId: string): Promise<OfflineTask[]> { await this.init(); return new Promise((resolve, reject) => { const request = this.db!.transaction(["tasks"], "readonly").objectStore("tasks").index("userId").getAll(userId); request.onerror = () => reject(request.error); request.onsuccess = () => resolve(request.result || []); }); }
-  async getUnsyncedTasks(): Promise<OfflineTask[]> { await this.init(); return this.unsynced("tasks"); }
+  async saveTask(task: OfflineTask): Promise<void> { if (!task.userId) throw new Error("Offline tasks require an authenticated owner"); await this.init(); return this.put("tasksByUser", { ...task, key: offlineContentKey(task.userId, task.id) }); }
+  async getTask(id: string): Promise<OfflineTask | null> { return null; }
+  async getTaskForUser(id: string, userId: string): Promise<OfflineTask | null> { if (!id || !userId) return null; await this.init(); const task = await this.get<OfflineTask & { key: string }>("tasksByUser", offlineContentKey(userId, id)); return task?.userId === userId ? task : null; }
+  async getAllTasks(): Promise<OfflineTask[]> { return []; }
+  async getTasksForUser(userId: string): Promise<OfflineTask[]> { if (!userId) return []; await this.init(); return new Promise((resolve, reject) => { const request = this.db!.transaction(["tasksByUser"], "readonly").objectStore("tasksByUser").index("userId").getAll(userId); request.onerror = () => reject(request.error); request.onsuccess = () => resolve(request.result || []); }); }
+  async getUnsyncedTasks(): Promise<OfflineTask[]> { return []; }
   async markTaskSynced(taskId: string, userId: string): Promise<void> { const task = await this.getTaskForUser(taskId, userId); if (task) { task.synced = true; task.lastSyncedAt = new Date().toISOString(); await this.saveTask(task); } }
-  async deleteTask(taskId: string, userId: string): Promise<void> { const task = await this.getTaskForUser(taskId, userId); if (!task) return; await this.init(); return this.delete("tasks", taskId); }
-  async saveSubject(subject: OfflineSubject): Promise<void> { await this.init(); return this.put("subjects", subject); }
-  async getSubject(id: string): Promise<OfflineSubject | null> { await this.init(); return this.get("subjects", id); }
-  async getSubjectForUser(id: string, userId: string): Promise<OfflineSubject | null> { const subject = await this.getSubject(id); return subject?.userId === userId ? subject : null; }
-  async getSubjectsForUser(userId: string): Promise<OfflineSubject[]> { await this.init(); return new Promise((resolve, reject) => { const request = this.db!.transaction(["subjects"], "readonly").objectStore("subjects").index("userId").getAll(userId); request.onerror = () => reject(request.error); request.onsuccess = () => resolve(request.result || []); }); }
-  async getUnsyncedSubjects(): Promise<OfflineSubject[]> { await this.init(); return this.unsynced("subjects"); }
+  async deleteTask(taskId: string, userId: string): Promise<void> { if (!userId) return; await this.init(); return this.delete("tasksByUser", offlineContentKey(userId, taskId)); }
+  async saveSubject(subject: OfflineSubject): Promise<void> { if (!subject.userId) throw new Error("Offline subjects require an authenticated owner"); await this.init(); return this.put("subjectsByUser", { ...subject, key: offlineContentKey(subject.userId, subject.id) }); }
+  async getSubject(id: string): Promise<OfflineSubject | null> { return null; }
+  async getSubjectForUser(id: string, userId: string): Promise<OfflineSubject | null> { if (!id || !userId) return null; await this.init(); const subject = await this.get<OfflineSubject & { key: string }>("subjectsByUser", offlineContentKey(userId, id)); return subject?.userId === userId ? subject : null; }
+  async getSubjectsForUser(userId: string): Promise<OfflineSubject[]> { if (!userId) return []; await this.init(); return new Promise((resolve, reject) => { const request = this.db!.transaction(["subjectsByUser"], "readonly").objectStore("subjectsByUser").index("userId").getAll(userId); request.onerror = () => reject(request.error); request.onsuccess = () => resolve(request.result || []); }); }
+  async getUnsyncedSubjects(): Promise<OfflineSubject[]> { return []; }
   async markSubjectSynced(subjectId: string, userId: string): Promise<void> { const subject = await this.getSubjectForUser(subjectId, userId); if (subject) { subject.synced = true; subject.lastSyncedAt = new Date().toISOString(); await this.saveSubject(subject); } }
-  async deleteSubject(subjectId: string, userId: string): Promise<void> { const subject = await this.getSubjectForUser(subjectId, userId); if (!subject) return; await this.init(); return this.delete("subjects", subjectId); }
+  async deleteSubject(subjectId: string, userId: string): Promise<void> { if (!userId) return; await this.init(); return this.delete("subjectsByUser", offlineContentKey(userId, subjectId)); }
   async getStorageSize(userId: string): Promise<number> { const lessons = await this.getAllLessons(userId); return lessons.reduce((sum, lesson) => sum + lesson.size, 0); }
   private async unsynced(store: string): Promise<any[]> { return new Promise((resolve, reject) => { const request = this.db!.transaction([store], "readonly").objectStore(store).getAll(); request.onerror = () => reject(request.error); request.onsuccess = () => resolve((request.result || []).filter((row: { synced?: boolean }) => row.synced === false)); }); }
   private async put(storeName: string, value: unknown): Promise<void> {
