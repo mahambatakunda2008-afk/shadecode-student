@@ -38,7 +38,13 @@ export class OfflineSync {
     this.syncInProgress = true;
     try {
       await this.bridgeLocalOperations();
-      await syncProjectMutations();
+      try {
+        await syncProjectMutations();
+      } catch (error) {
+        // A project transport failure must not starve core learning progress,
+        // lesson recovery, or queued exam submissions.
+        console.error("[OfflineSync] Project sync failed:", error);
+      }
       await this.syncPendingGeneratedLessons(options);
       await this.syncMutations();
       await this.syncExamSubmissions();
