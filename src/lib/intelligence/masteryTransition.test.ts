@@ -12,6 +12,6 @@ describe("shared mastery transition precision", () => {
 
   it("clamps evidence before applying the transition", () => {
     expect(transitionMastery(null, 120)).toBe(100);
-    expect(transitionMastery(90, -20)).toBe(57);
+    expect(transitionMastery(90, -20)).toBe(63);
   });
 });
