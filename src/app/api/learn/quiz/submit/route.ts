@@ -69,7 +69,7 @@ export async function POST(req: Request) {
     }
 
     const { data: lesson, error: lessonError } = await admin.from("learn_lessons")
-      .select("id,user_id,subject_id")
+      .select("id,user_id,subject_id,topic")
       .eq("id", attempt.lesson_id).eq("user_id", user.id).maybeSingle();
     if (lessonError || !lesson) return NextResponse.json({ error: "Lesson not found." }, { status: 404 });
     const { data: subject, error: subjectError } = await admin.from("subjects").select("id,name")
