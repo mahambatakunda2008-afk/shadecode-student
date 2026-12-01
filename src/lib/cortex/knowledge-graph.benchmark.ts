@@ -136,3 +136,82 @@ export function bm25LiteRetrieve(graph: CortexKnowledgeGraph, query: string, see
     .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
     .map(item => item.id);
 }
+
+
+const BENCHMARK_GRAPHS: readonly CortexKnowledgeGraph[] = [
+  CAMBRIDGE_9709_LOG_EXP_GRAPH,
+  CAMBRIDGE_COMP_FOUNDATIONS_GRAPH,
+  CAMBRIDGE_9618_FOUNDATIONS_GRAPH,
+];
+
+function graphForSeed(seedConceptId: string): CortexKnowledgeGraph {
+  const graph = BENCHMARK_GRAPHS.find(candidate =>
+    candidate.nodes.some(node => node.conceptId === seedConceptId),
+  );
+  if (!graph) throw new Error(`No Cortex benchmark graph contains seed: ${seedConceptId}`);
+  return graph;
+}
+
+/** Runs four deterministic retrieval strategies against every labelled case. */
+export function runCortexRetrievalBenchmark(): CortexRetrievalBenchmarkScore[] {
+  const scores: CortexRetrievalBenchmarkScore[] = [];
+  for (const testCase of CORTEX_RETRIEVAL_BENCHMARK) {
+    const graph = graphForSeed(testCase.seedConceptId);
+    const started = performance.now();
+    const lexical = bm25LiteRetrieve(graph, testCase.query, testCase.seedConceptId);
+    const hierarchy = retrieveCortexKnowledge(graph, {
+      seedConceptIds: [testCase.seedConceptId], intent: "hierarchy", maxDepth: 3, maxNodes: 40,
+    }).nodes.map(node => node.conceptId);
+    const association = retrieveCortexKnowledge(graph, {
+      seedConceptIds: [testCase.seedConceptId], intent: "association", maxDepth: 2, maxNodes: 40,
+    }).nodes.map(node => node.conceptId);
+    const combined = [...new Set([...lexical, ...hierarchy, ...association])];
+    const methods = [
+      ["bm25_lite", lexical],
+      ["hierarchy", hierarchy],
+      ["association", association],
+      ["combined", combined],
+    ] as const;
+    for (const [method, retrieved] of methods) {
+      const measured = metrics(retrieved, testCase.expectedConceptIds);
+      scores.push({
+        method,
+        caseId: testCase.id,
+        ...measured,
+        retrievedCount: new Set(retrieved).size,
+        expectedCount: new Set(testCase.expectedConceptIds).size,
+        elapsedMs: Math.max(0, performance.now() - started),
+      });
+    }
+  }
+  return scores;
+}
+
+export interface CortexRetrievalBenchmarkSummary {
+  method: CortexRetrievalBenchmarkScore["method"];
+  cases: number;
+  meanPrecision: number;
+  meanRecall: number;
+  meanF1: number;
+}
+
+/** Macro-averages labelled cases equally; not weighted by result count. */
+export function summarizeCortexRetrievalBenchmark(
+  scores: readonly CortexRetrievalBenchmarkScore[],
+): CortexRetrievalBenchmarkSummary[] {
+  const methods: CortexRetrievalBenchmarkScore["method"][] = [
+    "bm25_lite", "hierarchy", "association", "combined",
+  ];
+  return methods.map(method => {
+    const rows = scores.filter(score => score.method === method);
+    const mean = (select: (score: CortexRetrievalBenchmarkScore) => number) =>
+      rows.length ? rows.reduce((sum, row) => sum + select(row), 0) / rows.length : 0;
+    return {
+      method,
+      cases: rows.length,
+      meanPrecision: mean(row => row.precision),
+      meanRecall: mean(row => row.recall),
+      meanF1: mean(row => row.f1),
+    };
+  });
+}
