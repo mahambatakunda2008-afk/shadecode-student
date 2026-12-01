@@ -112,7 +112,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
     window.addEventListener("online", handleOnline);
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (!mounted) return;
-      if (event === "SIGNED_OUT" || !session) {
+      if (event === "SIGNED_OUT") {
         clearPrivateRouteCaches();
         clearRememberedUser();
         offlineSync.stopAutoSync();
