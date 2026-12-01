@@ -18,6 +18,12 @@ export function isServerRelayStore(store: string): boolean {
   return store === "tasks" || store === "subjects" || store === "learn_lessons";
 }
 
+/** Local study state, notes and quiz checkpoints stay device-local; only these
+ * operation-log entities have a matching authenticated server relay contract. */
+export function isServerRelayEntity(entity: LocalEntity): boolean {
+  return entity === "task" || entity === "subject" || entity === "progress";
+}
+
 function progressRecordId(userId: string, lessonId: string): string { return `progress:${userId}:${lessonId}`; }
 
 
@@ -62,7 +68,7 @@ export class OfflineSync {
       console.error("[OfflineSync] Generated lesson sync failed:", error);
     }
   }
-  private async bridgeLocalOperations(): Promise<void> { const auth = await this.getCurrentUser(); if (!auth) return; const operations = await localFirstStore.listPendingOperations(auth.user.id), deviceId = await localFirstStore.deviceId(); for (const operation of operations) { if (operation.entity === "education_profile" || operation.entity === "exam_attempt") continue; try { await mutationQueue.enqueue({ ...this.operationToMutation(operation, deviceId), ownerId: auth.user.id }); } catch (error) { console.error("[OfflineSync] Failed to bridge local operation:", operation.id, error); } } }
+  private async bridgeLocalOperations(): Promise<void> { const auth = await this.getCurrentUser(); if (!auth) return; const operations = await localFirstStore.listPendingOperations(auth.user.id), deviceId = await localFirstStore.deviceId(); for (const operation of operations) { if (!isServerRelayEntity(operation.entity)) continue; try { await mutationQueue.enqueue({ ...this.operationToMutation(operation, deviceId), ownerId: auth.user.id }); } catch (error) { console.error("[OfflineSync] Failed to bridge local operation:", operation.id, error); } } }
   private operationToMutation(operation: LocalOperation, deviceId: string): Omit<OfflineMutation, "id" | "createdAt" | "attempts" | "ownerId"> { const store = operation.entity === "task" ? "tasks" : operation.entity === "subject" ? "subjects" : operation.entity === "progress" ? "learn_lessons" : null; if (!store) throw new Error(`Unsupported local sync entity: ${operation.entity}`); if (operation.entity === "progress") {
       if (operation.kind === "delete") throw new Error("Lesson progress cannot delete its parent lesson");
       return { operation: operation.kind, store, payload: buildProgressSyncPayload(operation.payload, operation.entityId, operation.userId), clientVersion: operation.lamport, baseVersion: operation.baseVersion ?? 0, deviceId };
