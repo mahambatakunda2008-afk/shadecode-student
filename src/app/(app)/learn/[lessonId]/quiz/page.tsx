@@ -237,26 +237,34 @@ export default function QuizPage() {
               setPhase("quiz");
               return;
             }
-          } else if (recoveryResponse.status >= 500) {
-            throw new Error(recovery?.error || "Could not recover your saved quiz. Please reconnect and retry.");
-          }
-          await clearQuizAttemptCheckpoint(session.user.id, lessonId);
-        } catch (recoveryError) {
-          // The checkpoint is the device-local source of truth while offline.
-          // Do not make recovery depend on the server attempt endpoint: it is
-          // unavailable in airplane mode, but the saved questions and answers
-          // are already sufficient to continue studying locally.
-          if (!navigator.onLine) {
+          } else if (recoveryResponse.status === 404) {
+            // A missing server attempt must never erase the learner's local work.
+            // Keep the checkpoint usable, while making clear that server grading
+            // may not be possible for this particular attempt.
             setQuestions(checkpoint.questions);
             setAnswers(checkpoint.answers);
             setCurrent(checkpoint.current);
             setSelected(checkpoint.selected);
             setConfirmed(checkpoint.confirmed);
+            setSubmissionError("The server no longer has this quiz attempt. Your saved answers remain on this device; verified grading may require a new attempt.");
             setPhase("quiz");
             return;
+          } else if (!recoveryResponse.ok) {
+            throw new Error(recovery?.error || "Could not recover your saved quiz. Your local answers remain safe.");
+          } else {
+            throw new Error("The recovered quiz belongs to a different lesson. Your local answers remain safe.");
           }
-          setErrMsg(recoveryError instanceof Error ? recoveryError.message : "Could not recover your saved quiz.");
-          setPhase("error");
+        } catch (recoveryError) {
+          // A local checkpoint remains the source of truth whenever the server
+          // cannot be reached or recovered. Transient online failures must not
+          // turn a recoverable attempt into an error screen or delete its work.
+          setQuestions(checkpoint.questions);
+          setAnswers(checkpoint.answers);
+          setCurrent(checkpoint.current);
+          setSelected(checkpoint.selected);
+          setConfirmed(checkpoint.confirmed);
+          setSubmissionError(recoveryError instanceof Error ? recoveryError.message : "Could not recover your saved quiz. Your local answers remain safe.");
+          setPhase("quiz");
           return;
         }
       }
