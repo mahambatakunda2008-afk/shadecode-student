@@ -51,6 +51,21 @@ describe("offline sync adapter routing", () => {
     expect(source).toContain('[OfflineSync] Project sync failed:');
   });
 
+  it("isolates each synchronization lane so one failure cannot starve later lanes", () => {
+    const source = readFileSync(path.join(process.cwd(), "src/lib/offline/sync.ts"), "utf8");
+    for (const [call, log] of [
+      ["await this.bridgeLocalOperations();", "[OfflineSync] Local operation bridge failed:"],
+      ["await syncProjectMutations();", "[OfflineSync] Project sync failed:"],
+      ["await this.syncMutations();", "[OfflineSync] Mutation relay failed:"],
+      ["await this.syncExamSubmissions();", "[OfflineSync] Exam submission sync failed:"],
+    ]) {
+      const callIndex = source.indexOf(call);
+      expect(callIndex).toBeGreaterThanOrEqual(0);
+      expect(source.indexOf(log)).toBeGreaterThan(callIndex);
+    }
+    expect(source.indexOf("await this.syncExamSubmissions();")).toBeGreaterThan(source.indexOf("await this.syncMutations();"));
+  });
+
   it("starts automatic reconnect sync and exposes generated lesson sync state globally", () => {
     const source = readFileSync(path.join(process.cwd(), "src/components/OfflineShell.tsx"), "utf8");
     expect(source).toContain("offlineSync.startAutoSync()");
