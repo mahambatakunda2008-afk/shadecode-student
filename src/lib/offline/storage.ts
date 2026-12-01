@@ -189,9 +189,25 @@ class OfflineStorage {
   async deleteSubject(subjectId: string, userId: string): Promise<void> { const subject = await this.getSubjectForUser(subjectId, userId); if (!subject) return; await this.init(); return this.delete("subjects", subjectId); }
   async getStorageSize(userId: string): Promise<number> { const lessons = await this.getAllLessons(userId); return lessons.reduce((sum, lesson) => sum + lesson.size, 0); }
   private async unsynced(store: string): Promise<any[]> { return new Promise((resolve, reject) => { const request = this.db!.transaction([store], "readonly").objectStore(store).getAll(); request.onerror = () => reject(request.error); request.onsuccess = () => resolve((request.result || []).filter((row: { synced?: boolean }) => row.synced === false)); }); }
-  private async put(storeName: string, value: unknown): Promise<void> { return new Promise((resolve, reject) => { const request = this.db!.transaction([storeName], "readwrite").objectStore(storeName).put(value); request.onerror = () => reject(request.error); request.onsuccess = () => resolve(); }); }
+  private async put(storeName: string, value: unknown): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const transaction = this.db!.transaction([storeName], "readwrite");
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () => reject(transaction.error ?? new Error("Offline write transaction aborted"));
+      transaction.onerror = () => reject(transaction.error ?? new Error("Offline write transaction failed"));
+      transaction.objectStore(storeName).put(value);
+    });
+  }
   private async get<T>(storeName: string, key: IDBValidKey): Promise<T | null> { return new Promise((resolve, reject) => { const request = this.db!.transaction([storeName], "readonly").objectStore(storeName).get(key); request.onerror = () => reject(request.error); request.onsuccess = () => resolve(request.result || null); }); }
   private async getAll<T>(storeName: string): Promise<T[]> { return new Promise((resolve, reject) => { const request = this.db!.transaction([storeName], "readonly").objectStore(storeName).getAll(); request.onerror = () => reject(request.error); request.onsuccess = () => resolve(request.result || []); }); }
-  private async delete(storeName: string, key: IDBValidKey): Promise<void> { return new Promise((resolve, reject) => { const request = this.db!.transaction([storeName], "readwrite").objectStore(storeName).delete(key); request.onerror = () => reject(request.error); request.onsuccess = () => resolve(); }); }
+  private async delete(storeName: string, key: IDBValidKey): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const transaction = this.db!.transaction([storeName], "readwrite");
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () => reject(transaction.error ?? new Error("Offline delete transaction aborted"));
+      transaction.onerror = () => reject(transaction.error ?? new Error("Offline delete transaction failed"));
+      transaction.objectStore(storeName).delete(key);
+    });
+  }
 }
 export const offlineStorage = new OfflineStorage();
