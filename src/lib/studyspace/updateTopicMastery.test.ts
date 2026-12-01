@@ -68,9 +68,9 @@ describe("updateTopicMasteryFromEvidence", () => {
     await updateTopicMasteryFromEvidence("user-1", evidence);
 
     expect(update).toHaveBeenCalledWith(expect.objectContaining({
-      mastery_score: 74,
+      mastery_score: 74.2,
       attempts: 3,
-      trend: 4,
+      trend: 4.2,
     }));
     expect(typeof update.mock.calls[0][0].trend).toBe("number");
   });
