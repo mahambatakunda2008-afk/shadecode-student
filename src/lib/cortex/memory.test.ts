@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { createClient } = vi.hoisted(() => ({
+const { createClient, getLocalCortexMemory, saveLocalCortexMemory } = vi.hoisted(() => ({
   createClient: vi.fn(),
+  getLocalCortexMemory: vi.fn(),
+  saveLocalCortexMemory: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/client", () => ({ createClient }));
+vi.mock("@/lib/local-first/cortex-memory", () => ({ getLocalCortexMemory, saveLocalCortexMemory }));
 
 import { getMemory, updateMemory } from "./memory";
 
@@ -47,6 +50,8 @@ function configureSupabase() {
 describe("persistent Cortex memory mapping", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.unstubAllGlobals();
+    saveLocalCortexMemory.mockResolvedValue(undefined);
   });
 
   it("keeps subject weaknesses, topic weaknesses and practice scores distinct", async () => {
@@ -90,4 +95,29 @@ describe("persistent Cortex memory mapping", () => {
       { onConflict: "user_id" },
     );
   });
+  it("restores the cached learner profile when the network is unavailable", async () => {
+    const cached = { level: 4, streak: 6, xp: 120, totalTasks: 0, completedTasks: 8, subjects: ["Physics"], weakTopics: ["Waves"], weakSubjects: ["Physics"] };
+    vi.stubGlobal("window", {});
+    getLocalCortexMemory.mockResolvedValue(cached);
+    createClient.mockImplementation(() => { throw new Error("offline"); });
+
+    await expect(getMemory("learner-1")).resolves.toMatchObject({
+      level: 4, streak: 6, weakTopics: ["Waves"], weakSubjects: ["Physics"],
+    });
+  });
+
+  it("persists an offline memory update locally before a failed remote write", async () => {
+    const cached = { level: 2, streak: 1, xp: 20, totalTasks: 0, completedTasks: 2, subjects: [], weakTopics: [], weakSubjects: [] };
+    vi.stubGlobal("window", {});
+    getLocalCortexMemory.mockResolvedValue(cached);
+    createClient.mockImplementation(() => { throw new Error("offline"); });
+
+    await expect(updateMemory("learner-1", { lastTopic: "Circular measure" })).resolves.toMatchObject({
+      level: 2, streak: 1, lastTopic: "Circular measure",
+    });
+    expect(saveLocalCortexMemory).toHaveBeenCalledWith("learner-1", expect.objectContaining({
+      lastTopic: "Circular measure",
+    }));
+  });
+
 });
