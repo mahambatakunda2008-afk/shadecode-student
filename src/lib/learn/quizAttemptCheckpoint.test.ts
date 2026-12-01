@@ -64,6 +64,28 @@ describe("quiz attempt checkpoints", () => {
     }));
   });
 
+  it("restores a completed offline attempt without losing its final selection", async () => {
+    const checkpoint = {
+      attemptId: "offline-attempt",
+      lessonId: "lesson-a",
+      questions: sanitizeQuizQuestions(questions),
+      answers: [],
+      current: 0,
+      selected: 2,
+      confirmed: true,
+      offlinePractice: true,
+      completedOffline: true,
+      updatedAt: new Date(0).toISOString(),
+    };
+    store.get.mockResolvedValue({
+      userId: "learner-a",
+      payload: checkpoint,
+      deletedAt: undefined,
+    });
+
+    await expect(getQuizAttemptCheckpoint("learner-a", "lesson-a")).resolves.toEqual(checkpoint);
+  });
+
   it("rejects invalid answer selections before writing", async () => {
     await expect(saveQuizAttemptCheckpoint("learner-a", {
       attemptId: "attempt-a",
