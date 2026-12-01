@@ -1,6 +1,7 @@
 import { performance } from "node:perf_hooks";
 import { CAMBRIDGE_9709_LOG_EXP_GRAPH } from "./cambridge-9709-log-exp-graph";
 import { CAMBRIDGE_COMP_FOUNDATIONS_GRAPH } from "./cambridge-comp-foundations-graph";
+import { CAMBRIDGE_9618_FOUNDATIONS_GRAPH } from "./cambridge-9618-foundations-graph";
 import { retrieveCortexKnowledge, type CortexKnowledgeGraph } from "./knowledge-graph";
 
 export interface CortexRetrievalBenchmarkCase {
@@ -52,6 +53,15 @@ export const CORTEX_RETRIEVAL_BENCHMARK: readonly CortexRetrievalBenchmarkCase[]
     expectedConceptIds: ["cambridge.9702.2025-2027.equations-of-motion"],
   },
   {
+    id: "computer-science-data-representation",
+    query: "binary denary hexadecimal character representation ASCII Unicode",
+    seedConceptId: "cambridge.9618.2027-2029.data-representation",
+    expectedConceptIds: [
+      "cambridge.9618.2027-2029.binary-number-systems",
+      "cambridge.9618.2027-2029.character-representation",
+    ],
+  },
+  {
     id: "physics-electricity",
     query: "electricity current resistance resistivity",
     seedConceptId: "cambridge.9702.2025-2027.electricity",
@@ -101,8 +111,8 @@ export function runCortexRetrievalBenchmark(
   graph: CortexKnowledgeGraph = {
     graphId: "cambridge-cortex-retrieval-benchmark",
     version: 1,
-    nodes: [...CAMBRIDGE_9709_LOG_EXP_GRAPH.nodes, ...CAMBRIDGE_COMP_FOUNDATIONS_GRAPH.nodes],
-    edges: [...CAMBRIDGE_9709_LOG_EXP_GRAPH.edges, ...CAMBRIDGE_COMP_FOUNDATIONS_GRAPH.edges],
+    nodes: [...CAMBRIDGE_9709_LOG_EXP_GRAPH.nodes, ...CAMBRIDGE_COMP_FOUNDATIONS_GRAPH.nodes, ...CAMBRIDGE_9618_FOUNDATIONS_GRAPH.nodes],
+    edges: [...CAMBRIDGE_9709_LOG_EXP_GRAPH.edges, ...CAMBRIDGE_COMP_FOUNDATIONS_GRAPH.edges, ...CAMBRIDGE_9618_FOUNDATIONS_GRAPH.edges],
   },
 ): CortexRetrievalBenchmarkScore[] {
   const scores: CortexRetrievalBenchmarkScore[] = [];
