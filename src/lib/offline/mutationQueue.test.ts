@@ -12,6 +12,20 @@ const mutation = (overrides: Partial<OfflineMutation> = {}): OfflineMutation => 
   ...overrides,
 });
 
+describe("offline mutation retry preservation", () => {
+  it("preserves retry backoff when the same local operation is bridged again", () => {
+    const existing = mutation({ attempts: 4, lastAttemptAt: new Date(100_000).toISOString(), lastError: "temporary network failure", clientVersion: 12, baseVersion: 8, deviceId: "device-1" });
+    const incoming = { ownerId: "u1", operation: "update" as const, store: "tasks", payload: { id: "t1", user_id: "u1", completed: true }, clientVersion: 12, baseVersion: 8, deviceId: "device-1" };
+    expect(isSameMutationIntent(existing, incoming)).toBe(true);
+  });
+
+  it("resets retry state when a newer local version supersedes the queued operation", () => {
+    const existing = mutation({ attempts: 4, clientVersion: 12, baseVersion: 8, deviceId: "device-1" });
+    const incoming = { ownerId: "u1", operation: "update" as const, store: "tasks", payload: { id: "t1", user_id: "u1", completed: false }, clientVersion: 13, baseVersion: 8, deviceId: "device-1" };
+    expect(isSameMutationIntent(existing, incoming)).toBe(false);
+  });
+});
+
 describe("offline mutation retry policy", () => {
   it("starts immediately and then backs off exponentially", () => {
     expect(retryDelayMs(0)).toBe(0);
