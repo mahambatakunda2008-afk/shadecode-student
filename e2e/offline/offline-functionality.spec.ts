@@ -128,6 +128,22 @@ test("lesson: open a saved lesson offline and interact with it", async ({ page, 
       await page.waitForTimeout(1500);
       row.reactedToTap = (await page.locator("body").innerText()) !== before ? "yes" : "no change";
     }
+
+    // Personal notes must be durable local-first data, not merely a rendered textarea.
+    const note = `Offline recovery note ${Date.now()}: explain this topic in my own words.`;
+    const notes = page.getByLabel("Personal notes for this lesson");
+    if (await notes.count()) {
+      await notes.fill(note);
+      await expect(page.getByText("Saved on device")).toBeVisible({ timeout: 10_000 });
+      row.notesSavedOffline = "ok";
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await expect(page.getByLabel("Personal notes for this lesson")).toHaveValue(note, { timeout: 12_000 });
+      row.notesRecoveredAfterOfflineReload = "ok";
+    } else {
+      row.notesSavedOffline = "NOT AVAILABLE";
+      row.notesRecoveredAfterOfflineReload = "NOT RUN";
+      throw new Error("Lesson page did not expose its personal-notes editor");
+    }
   } finally {
     results.push(row);
     await context.setOffline(false).catch(() => undefined);
