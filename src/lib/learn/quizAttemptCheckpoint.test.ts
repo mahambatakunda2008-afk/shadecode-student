@@ -33,13 +33,8 @@ describe("quiz attempt checkpoints", () => {
     store.remove.mockResolvedValue(undefined);
   });
 
-  it("strips server answer keys before questions are stored locally", () => {
-    expect(sanitizeQuizQuestions(questions)).toEqual([{
-      id: 1,
-      question: "What is acceleration?",
-      options: ["A", "B", "C", "D"],
-      explanation: "Change in velocity per unit time.",
-    }]);
+  it("preserves a downloaded answer key for local self-marked practice", () => {
+    expect(sanitizeQuizQuestions(questions)).toEqual(questions);
   });
 
   it("stores a checkpoint under a learner- and lesson-scoped identity", async () => {
@@ -51,6 +46,7 @@ describe("quiz attempt checkpoints", () => {
       current: 0,
       selected: 1,
       confirmed: true,
+      offlinePractice: true,
       updatedAt: new Date(0).toISOString(),
     });
 
@@ -60,7 +56,8 @@ describe("quiz attempt checkpoints", () => {
       userId: "learner-a",
       payload: expect.objectContaining({
         attemptId: "attempt-a",
-        questions: [expect.not.objectContaining({ correctIndex: expect.anything() })],
+        questions,
+        offlinePractice: true,
       }),
     }));
   });
