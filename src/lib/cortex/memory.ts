@@ -417,6 +417,7 @@ export class CortexMemory {
 ─────────────────────────────────────────────────────────────────────────── */
 
 import { createClient } from "@/lib/supabase/client";
+import { getLocalCortexMemory, saveLocalCortexMemory } from "@/lib/local-first/cortex-memory";
 
 export interface CortexUserMemory {
   level: number;
@@ -433,8 +434,6 @@ export interface CortexUserMemory {
   lastPracticeSubject?: string | null;
   lastPracticeSyllabusId?: string | null;
   feedback?: string;
-  
-  // Extended persistent memory fields
   frequentlyStudiedSubjects?: string[];
   strongSubjects?: string[];
   preferredStudyHours?: number[];
@@ -448,139 +447,135 @@ export interface CortexUserMemory {
   lastStudyDate?: string;
   learningInsight?: string;
   recommendationInsight?: string;
-  /** ISO week key ("2026-W33") of the last streak-freeze use, if any. */
   streakFreezeWeek?: string;
 }
 
 const DEFAULT_USER_MEMORY: CortexUserMemory = {
-  level: 1,
-  streak: 0,
-  xp: 0,
-  totalTasks: 0,
-  completedTasks: 0,
-  subjects: [],
-  weakTopics: [],
-  weakSubjects: [],
-  frequentlyStudiedSubjects: [],
-  strongSubjects: [],
-  preferredStudyHours: [],
-  averageSessionDuration: 0,
-  totalStudySessions: 0,
-  examScores: [],
-  averageExamScore: 0,
-  longestStreak: 0,
-  totalLessonsCompleted: 0,
-  totalStudyTimeMinutes: 0,
+  level: 1, streak: 0, xp: 0, totalTasks: 0, completedTasks: 0,
+  subjects: [], weakTopics: [], weakSubjects: [], frequentlyStudiedSubjects: [],
+  strongSubjects: [], preferredStudyHours: [], averageSessionDuration: 0,
+  totalStudySessions: 0, examScores: [], averageExamScore: 0, longestStreak: 0,
+  totalLessonsCompleted: 0, totalStudyTimeMinutes: 0,
 };
 
+function mapDatabaseMemory(data: Record<string, any>): CortexUserMemory {
+  return {
+    level: data.level ?? DEFAULT_USER_MEMORY.level,
+    streak: data.current_streak ?? DEFAULT_USER_MEMORY.streak,
+    xp: 0,
+    totalTasks: 0,
+    completedTasks: data.total_lessons_completed ?? 0,
+    subjects: data.frequently_studied_subjects ?? [],
+    weakTopics: data.weak_topics ?? [],
+    weakSubjects: data.weak_subjects ?? [],
+    lastTopic: data.last_topic ?? undefined,
+    lastPracticeScore: data.last_practice_score ?? undefined,
+    lastPracticeTopic: data.last_practice_topic ?? undefined,
+    lastPracticeSubject: data.last_practice_subject ?? undefined,
+    lastPracticeSyllabusId: data.last_practice_syllabus_id ?? undefined,
+    feedback: data.last_feedback ?? undefined,
+    frequentlyStudiedSubjects: data.frequently_studied_subjects ?? [],
+    strongSubjects: data.strong_subjects ?? [],
+    preferredStudyHours: data.preferred_study_hours ?? [],
+    averageSessionDuration: data.average_session_duration_minutes ?? 0,
+    totalStudySessions: data.total_study_sessions ?? 0,
+    examScores: data.exam_scores ?? [],
+    averageExamScore: data.average_exam_score ?? 0,
+    longestStreak: data.longest_streak ?? 0,
+    totalLessonsCompleted: data.total_lessons_completed ?? 0,
+    totalStudyTimeMinutes: data.total_study_time_minutes ?? 0,
+    lastStudyDate: data.last_study_date ?? undefined,
+    learningInsight: data.learning_insight ?? undefined,
+    recommendationInsight: data.recommendation_insight ?? undefined,
+    streakFreezeWeek: data.streak_freeze_week ?? undefined,
+  };
+}
+
+function canUseDeviceMemory(): boolean {
+  return typeof window !== "undefined";
+}
+
+async function readDeviceMemory(userId: string): Promise<CortexUserMemory | null> {
+  if (!canUseDeviceMemory()) return null;
+  try { return await getLocalCortexMemory(userId); }
+  catch (error) {
+    console.error("[cortex memory] local learner memory unavailable:", error);
+    return null;
+  }
+}
+
+async function persistDeviceMemory(userId: string, memory: CortexUserMemory): Promise<void> {
+  if (!canUseDeviceMemory()) return;
+  try { await saveLocalCortexMemory(userId, memory); }
+  catch (error) { console.error("[cortex memory] failed to persist local learner memory:", error); }
+}
+
 export async function getMemory(userId: string): Promise<CortexUserMemory> {
+  if (!userId?.trim()) return { ...DEFAULT_USER_MEMORY };
   try {
     const supabase = createClient();
-    const { data, error } = await supabase
-      .from("cortex_memory")
-      .select("*")
-      .eq("user_id", userId)
-      .single();
-
-    if (error || !data) {
-      // Return default if no record exists
-      return { ...DEFAULT_USER_MEMORY };
+    const { data, error } = await supabase.from("cortex_memory").select("*").eq("user_id", userId).single();
+    if (!error && data) {
+      const memory = mapDatabaseMemory(data as Record<string, any>);
+      await persistDeviceMemory(userId, memory);
+      return memory;
     }
-
-    // Map database fields to memory interface
-    return {
-      level: (data as any).level ?? DEFAULT_USER_MEMORY.level,
-      streak: (data as any).current_streak ?? DEFAULT_USER_MEMORY.streak,
-      xp: 0, // XP is stored in user_profiles, not cortex_memory
-      totalTasks: 0, // Tasks are stored elsewhere
-      completedTasks: (data as any).total_lessons_completed ?? 0,
-      subjects: (data as any).frequently_studied_subjects ?? [],
-      weakTopics: (data as any).weak_topics ?? [],
-      weakSubjects: (data as any).weak_subjects ?? [],
-      lastTopic: (data as any).last_topic ?? undefined,
-      lastPracticeScore: (data as any).last_practice_score ?? undefined,
-      lastPracticeTopic: (data as any).last_practice_topic ?? undefined,
-      lastPracticeSubject: (data as any).last_practice_subject ?? undefined,
-      lastPracticeSyllabusId: (data as any).last_practice_syllabus_id ?? undefined,
-      feedback: (data as any).last_feedback ?? undefined,
-      frequentlyStudiedSubjects: (data as any).frequently_studied_subjects ?? [],
-      strongSubjects: (data as any).strong_subjects ?? [],
-      preferredStudyHours: (data as any).preferred_study_hours ?? [],
-      averageSessionDuration: (data as any).average_session_duration_minutes ?? 0,
-      totalStudySessions: (data as any).total_study_sessions ?? 0,
-      examScores: (data as any).exam_scores ?? [],
-      averageExamScore: (data as any).average_exam_score ?? 0,
-      longestStreak: (data as any).longest_streak ?? 0,
-      totalLessonsCompleted: (data as any).total_lessons_completed ?? 0,
-      totalStudyTimeMinutes: (data as any).total_study_time_minutes ?? 0,
-      lastStudyDate: (data as any).last_study_date ?? undefined,
-      learningInsight: (data as any).learning_insight ?? undefined,
-      recommendationInsight: (data as any).recommendation_insight ?? undefined,
-      streakFreezeWeek: (data as any).streak_freeze_week ?? undefined,
-    };
-  } catch (err) {
-    console.error("[cortex memory] failed to get memory:", err);
-    return { ...DEFAULT_USER_MEMORY };
+  } catch (error) {
+    console.error("[cortex memory] remote read unavailable; checking device memory:", error);
   }
+  return (await readDeviceMemory(userId)) ?? { ...DEFAULT_USER_MEMORY };
 }
 
 export async function updateMemory(
   userId: string,
-  patch: Partial<CortexUserMemory>
+  patch: Partial<CortexUserMemory>,
 ): Promise<CortexUserMemory> {
+  if (!userId?.trim()) return { ...DEFAULT_USER_MEMORY };
+  const localCurrent = await readDeviceMemory(userId);
+  const optimisticMemory: CortexUserMemory = { ...(localCurrent ?? DEFAULT_USER_MEMORY), ...patch };
+  // Commit the learner's updated state to the device before attempting network I/O.
+  await persistDeviceMemory(userId, optimisticMemory);
+
+  const updateData: Record<string, unknown> = {};
+  if (patch.level !== undefined) updateData.level = patch.level;
+  if (patch.streak !== undefined) updateData.current_streak = patch.streak;
+  if (patch.subjects !== undefined) updateData.frequently_studied_subjects = patch.subjects;
+  if (patch.weakTopics !== undefined) updateData.weak_topics = patch.weakTopics;
+  if (patch.weakSubjects !== undefined) updateData.weak_subjects = patch.weakSubjects;
+  if (patch.lastTopic !== undefined) updateData.last_topic = patch.lastTopic;
+  if (patch.lastPracticeScore !== undefined) updateData.last_practice_score = patch.lastPracticeScore;
+  if (patch.lastPracticeTopic !== undefined) updateData.last_practice_topic = patch.lastPracticeTopic;
+  if (patch.lastPracticeSubject !== undefined) updateData.last_practice_subject = patch.lastPracticeSubject;
+  if (patch.lastPracticeSyllabusId !== undefined) updateData.last_practice_syllabus_id = patch.lastPracticeSyllabusId;
+  if (patch.feedback !== undefined) updateData.last_feedback = patch.feedback;
+  if (patch.frequentlyStudiedSubjects !== undefined) updateData.frequently_studied_subjects = patch.frequentlyStudiedSubjects;
+  if (patch.strongSubjects !== undefined) updateData.strong_subjects = patch.strongSubjects;
+  if (patch.preferredStudyHours !== undefined) updateData.preferred_study_hours = patch.preferredStudyHours;
+  if (patch.averageSessionDuration !== undefined) updateData.average_session_duration_minutes = patch.averageSessionDuration;
+  if (patch.totalStudySessions !== undefined) updateData.total_study_sessions = patch.totalStudySessions;
+  if (patch.examScores !== undefined) updateData.exam_scores = patch.examScores;
+  if (patch.averageExamScore !== undefined) updateData.average_exam_score = patch.averageExamScore;
+  if (patch.longestStreak !== undefined) updateData.longest_streak = patch.longestStreak;
+  if (patch.totalLessonsCompleted !== undefined) updateData.total_lessons_completed = patch.totalLessonsCompleted;
+  if (patch.totalStudyTimeMinutes !== undefined) updateData.total_study_time_minutes = patch.totalStudyTimeMinutes;
+  if (patch.lastStudyDate !== undefined) updateData.last_study_date = patch.lastStudyDate;
+  if (patch.learningInsight !== undefined) updateData.learning_insight = patch.learningInsight;
+  if (patch.recommendationInsight !== undefined) updateData.recommendation_insight = patch.recommendationInsight;
+  if (patch.streakFreezeWeek !== undefined) updateData.streak_freeze_week = patch.streakFreezeWeek;
+
   try {
     const supabase = createClient();
-    
-    // Build update object mapping interface to database columns
-    const updateData: any = {};
-    
-    if (patch.level !== undefined) updateData.level = patch.level;
-    if (patch.streak !== undefined) updateData.current_streak = patch.streak;
-    if (patch.subjects !== undefined) updateData.frequently_studied_subjects = patch.subjects;
-    if (patch.weakTopics !== undefined) updateData.weak_topics = patch.weakTopics;
-    if (patch.weakSubjects !== undefined) updateData.weak_subjects = patch.weakSubjects;
-    if (patch.lastTopic !== undefined) updateData.last_topic = patch.lastTopic;
-    if (patch.lastPracticeScore !== undefined) updateData.last_practice_score = patch.lastPracticeScore;
-    if (patch.lastPracticeTopic !== undefined) updateData.last_practice_topic = patch.lastPracticeTopic;
-    if (patch.lastPracticeSubject !== undefined) updateData.last_practice_subject = patch.lastPracticeSubject;
-    if (patch.lastPracticeSyllabusId !== undefined) updateData.last_practice_syllabus_id = patch.lastPracticeSyllabusId;
-    if (patch.feedback !== undefined) updateData.last_feedback = patch.feedback;
-    if (patch.frequentlyStudiedSubjects !== undefined) updateData.frequently_studied_subjects = patch.frequentlyStudiedSubjects;
-    if (patch.strongSubjects !== undefined) updateData.strong_subjects = patch.strongSubjects;
-    if (patch.preferredStudyHours !== undefined) updateData.preferred_study_hours = patch.preferredStudyHours;
-    if (patch.averageSessionDuration !== undefined) updateData.average_session_duration_minutes = patch.averageSessionDuration;
-    if (patch.totalStudySessions !== undefined) updateData.total_study_sessions = patch.totalStudySessions;
-    if (patch.examScores !== undefined) updateData.exam_scores = patch.examScores;
-    if (patch.averageExamScore !== undefined) updateData.average_exam_score = patch.averageExamScore;
-    if (patch.longestStreak !== undefined) updateData.longest_streak = patch.longestStreak;
-    if (patch.totalLessonsCompleted !== undefined) updateData.total_lessons_completed = patch.totalLessonsCompleted;
-    if (patch.totalStudyTimeMinutes !== undefined) updateData.total_study_time_minutes = patch.totalStudyTimeMinutes;
-    if (patch.lastStudyDate !== undefined) updateData.last_study_date = patch.lastStudyDate;
-    if (patch.learningInsight !== undefined) updateData.learning_insight = patch.learningInsight;
-    if (patch.recommendationInsight !== undefined) updateData.recommendation_insight = patch.recommendationInsight;
-    if (patch.streakFreezeWeek !== undefined) updateData.streak_freeze_week = patch.streakFreezeWeek;
-
-    // Try upsert (update if exists, insert if not)
-    const { data, error } = await supabase
-      .from("cortex_memory")
-      .upsert({
-        user_id: userId,
-        ...updateData,
-      }, {
-        onConflict: "user_id",
-      })
-      .select()
-      .single();
-
+    const { error } = await supabase.from("cortex_memory").upsert(
+      { user_id: userId, ...updateData },
+      { onConflict: "user_id" },
+    );
     if (error) {
-      console.error("[cortex memory] failed to update memory:", error);
-      // Return current memory even if update fails
-      return await getMemory(userId);
+      console.error("[cortex memory] remote update unavailable; keeping device state:", error);
+      return optimisticMemory;
     }
-
     return await getMemory(userId);
-  } catch (err) {
-    console.error("[cortex memory] failed to update memory:", err);
-    return await getMemory(userId);
+  } catch (error) {
+    console.error("[cortex memory] remote update unavailable; keeping device state:", error);
+    return optimisticMemory;
   }
 }
