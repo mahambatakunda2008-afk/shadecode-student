@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildLearnerBrainContext, inferLearningOutcome, normalizeLearnerTopic, summarizeCheckpointTrend } from "./learnerBrain";
+import { buildLearnerBrainContext, inferLearningOutcome, normalizeLearnerTopic, summarizeCheckpointTrend, summarizeRepeatedWrongChoices } from "./learnerBrain";
 
 describe("learner brain memory", () => {
   it("normalizes topic keys across case and punctuation", () => {
@@ -105,6 +105,24 @@ describe("learner brain memory", () => {
       created_at: `2026-11-${10 + index}T10:00:00Z`,
     }));
     expect(summarizeCheckpointTrend(rows).trend).toBe("consistently_strong");
+  });
+
+  it("flags repeated distractor selections without naming a misconception", () => {
+    const rows = [
+      { metadata: { attemptId: "a1", wrongChoices: [{ question: "Which operation shifts the binary value?", selectedOption: "Multiply by two" }] } },
+      { metadata: { attemptId: "a2", wrongChoices: [{ question: "What happens when a binary number shifts left?", selectedOption: "Multiply by two" }] } },
+    ];
+    expect(summarizeRepeatedWrongChoices(rows)).toEqual([
+      { option: "Multiply by two", attempts: 2, examples: ["Which operation shifts the binary value?", "What happens when a binary number shifts left?"] },
+    ]);
+  });
+
+  it("does not flag a distractor repeated within one attempt or on one question", () => {
+    const rows = [
+      { metadata: { attemptId: "a1", wrongChoices: [{ question: "Which operation shifts the binary value?", selectedOption: "Multiply by two" }] } },
+      { metadata: { attemptId: "a1", wrongChoices: [{ question: "What happens when a binary number shifts left?", selectedOption: "Multiply by two" }] } },
+    ];
+    expect(summarizeRepeatedWrongChoices(rows)).toEqual([]);
   });
 
 });
