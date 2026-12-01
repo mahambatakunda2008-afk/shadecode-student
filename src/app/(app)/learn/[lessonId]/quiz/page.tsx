@@ -10,6 +10,7 @@ import { gradeForPercentage } from "@/lib/challenge/fromResult";
 import { trackEvent } from "@/lib/traction/client";
 import { recordVerifyLearningSignal } from "@/lib/cortex/verify/learner-model-store";
 import { clearQuizAttemptCheckpoint, getQuizAttemptCheckpoint, saveQuizAttemptCheckpoint } from "@/lib/learn/quizAttemptCheckpoint";
+import { offlineStorage } from "@/lib/offline/storage";
 import {
   ArrowLeft, CheckCircle2, XCircle, Sparkles,
   ArrowRight, RotateCcw, Trophy, Brain,
@@ -70,6 +71,7 @@ export default function QuizPage() {
   const [errMsg,      setErrMsg]      = useState("");
   const [submissionError, setSubmissionError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [offlinePractice, setOfflinePractice] = useState(false);
 
   function applyVerifiedResult(
     result: Record<string, unknown>,
@@ -141,6 +143,7 @@ export default function QuizPage() {
         current: nextCurrent,
         selected: nextSelected,
         confirmed: nextConfirmed,
+        offlinePractice,
         updatedAt: new Date().toISOString(),
       });
       return true;
@@ -234,6 +237,7 @@ export default function QuizPage() {
               setCurrent(checkpoint.current);
               setSelected(checkpoint.selected);
               setConfirmed(checkpoint.confirmed);
+              setOfflinePractice(checkpoint.offlinePractice === true);
               setPhase("quiz");
               return;
             }
@@ -246,6 +250,7 @@ export default function QuizPage() {
             setCurrent(checkpoint.current);
             setSelected(checkpoint.selected);
             setConfirmed(checkpoint.confirmed);
+            setOfflinePractice(checkpoint.offlinePractice === true);
             setSubmissionError("The server no longer has this quiz attempt. Your saved answers remain on this device; verified grading may require a new attempt.");
             setPhase("quiz");
             return;
@@ -263,7 +268,43 @@ export default function QuizPage() {
           setCurrent(checkpoint.current);
           setSelected(checkpoint.selected);
           setConfirmed(checkpoint.confirmed);
+          setOfflinePractice(checkpoint.offlinePractice === true);
           setSubmissionError(recoveryError instanceof Error ? recoveryError.message : "Could not recover your saved quiz. Your local answers remain safe.");
+          setPhase("quiz");
+          return;
+        }
+      }
+
+      // A previously downloaded quiz is a complete local practice resource.
+      // It is deliberately labelled as device-graded, not server-verified.
+      if (!navigator.onLine) {
+        const cachedQuiz = await offlineStorage.getQuiz(lessonId, session.user.id).catch(() => null);
+        if (cachedQuiz?.questions?.length) {
+          quizAttemptIdRef.current = createQuizAttemptId();
+          const localQuestions = cachedQuiz.questions.map(question => ({
+            id: question.id,
+            question: question.question,
+            options: question.options,
+            correctIndex: question.correctIndex,
+            explanation: question.explanation,
+          }));
+          setQuestions(localQuestions);
+          setAnswers([]);
+          setCurrent(0);
+          setSelected(null);
+          setConfirmed(false);
+          setOfflinePractice(true);
+          await saveQuizAttemptCheckpoint(session.user.id, {
+            attemptId: quizAttemptIdRef.current,
+            lessonId,
+            questions: localQuestions,
+            answers: [],
+            current: 0,
+            selected: null,
+            confirmed: false,
+            offlinePractice: true,
+            updatedAt: new Date().toISOString(),
+          }).catch(() => {});
           setPhase("quiz");
           return;
         }
@@ -308,6 +349,14 @@ export default function QuizPage() {
       setCurrent(c => c + 1);
       setSelected(null);
       setConfirmed(false);
+      return;
+    }
+
+    if (offlinePractice) {
+      // The final selection was checkpointed by confirm(). Never send a
+      // device-graded result as if it had been server-verified.
+      setAnswers(newAnswers);
+      setPhase("results");
       return;
     }
 
@@ -438,14 +487,19 @@ export default function QuizPage() {
           </div>
         </div>
 
-        <ShareQuizResult
+        {offlinePractice && (
+          <p className="mb-5 rounded-xl border border-[var(--card-border)] bg-[var(--card)] px-4 py-3 text-sm text-[var(--muted-foreground)]">
+            Offline practice result. Marked on this device and not submitted for server verification.
+          </p>
+        )}
+        {!offlinePractice && <ShareQuizResult
           attemptId={quizAttemptIdRef.current}
           subject={lessonSubject}
           correct={correctCount}
           total={questions.length}
           percentage={pct}
           grade={gradeForPercentage(pct)}
-        />
+        />}
 
         {/* Per-question breakdown */}
         <h2 className={`${eyebrow} mb-3`}>Question Breakdown</h2>
