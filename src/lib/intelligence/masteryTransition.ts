@@ -22,12 +22,13 @@ export function transitionMastery(
   evidenceScore: number,
 ): number {
   const evidence = clampMastery(evidenceScore);
-  if (previousMastery == null) return evidence;
+  // Match the database projection's numeric round(..., 2) exactly so local
+  // replay, server projection, and exam compatibility writes converge.
+  if (previousMastery == null) return Math.round(evidence * 100) / 100;
 
   const previous = clampMastery(previousMastery);
-  return Math.round(
-    previous * MASTERY_HISTORY_WEIGHT + evidence * MASTERY_EVIDENCE_WEIGHT,
-  );
+  const blended = previous * MASTERY_HISTORY_WEIGHT + evidence * MASTERY_EVIDENCE_WEIGHT;
+  return Math.round((blended + Number.EPSILON) * 100) / 100;
 }
 
 export function observationScore(correct: boolean): number {
