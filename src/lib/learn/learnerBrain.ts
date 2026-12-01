@@ -135,18 +135,23 @@ export async function buildLearnerBrainContext(
   topic: string,
 ): Promise<string> {
   const topicKey = normalizeLearnerTopic(subject, topic);
-  const { data, error } = await supabase
-    .from("learner_brain_events")
-    .select("subject,topic,event_type,outcome,difficulty,metadata,created_at")
-    .eq("user_id", userId)
-    .order("created_at", { ascending: false })
-    .limit(40);
-
-  if (error || !Array.isArray(data) || data.length === 0) return "";
-
-  const current = data.filter((row) =>
+  const [recentResult, topicResult] = await Promise.all([
+    supabase.from("learner_brain_events")
+      .select("subject,topic,event_type,outcome,difficulty,metadata,created_at")
+      .eq("user_id", userId).order("created_at", { ascending: false }).limit(40),
+    supabase.from("learner_brain_events")
+      .select("subject,topic,event_type,outcome,difficulty,metadata,created_at")
+      .eq("user_id", userId).eq("topic_key", topicKey)
+      .order("created_at", { ascending: false }).limit(30),
+  ]);
+  const { data: recentData, error: recentError } = recentResult;
+  const { data: topicData, error: topicError } = topicResult;
+  if (recentError || !Array.isArray(recentData) || recentData.length === 0) return "";
+  const data = recentData;
+  const current = (Array.isArray(topicData) && !topicError ? topicData : data.filter((row) =>
     normalizeLearnerTopic(String(row.subject ?? ""), String(row.topic ?? "")) === topicKey,
-  ).slice(0, 8);
+  )).slice(0, 30);
+
   const recentTopics = [...new Map(
     data.filter((row) => row.event_type === "request")
       .map((row) => [normalizeLearnerTopic(String(row.subject ?? ""), String(row.topic ?? "")), row]),
