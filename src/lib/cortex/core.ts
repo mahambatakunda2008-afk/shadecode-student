@@ -26,6 +26,8 @@ export type CortexOutput = {
     snapshot: CortexSnapshot;
   };
   researchStatus?: "not_requested" | "not_configured" | "unavailable" | "available" | "ai_unavailable";
+  /** Distinguishes an empty learner history from a failed durable-context read. */
+  learnerContextStatus?: "available" | "insufficient_evidence" | "unavailable";
   sources?: CortexKnowledgeCitation[];
 };
 
@@ -134,7 +136,8 @@ export async function CortexCore(input: CortexInput): Promise<CortexOutput> {
       const topic = (asString(payload.topic) ?? "your current topic").slice(0, 500);
       const subjectId = asString(payload.subjectId);
       const subjectName = asString(payload.subjectName);
-      let studentContext = null;
+      let studentContext: Awaited<ReturnType<typeof resolveAuthenticatedCortexStudentContext>> | null = null;
+      let learnerContextStatus: NonNullable<CortexOutput["learnerContextStatus"]> = "unavailable";
       try {
         const curriculumIdentity = input.curriculum?.identity;
         studentContext = await resolveAuthenticatedCortexStudentContext(
@@ -149,6 +152,16 @@ export async function CortexCore(input: CortexInput): Promise<CortexOutput> {
               }
             : undefined,
         );
+        const evidenceSections = [
+          studentContext.topics.state,
+          studentContext.curriculumObjectives.state,
+          studentContext.mistakes.state,
+          studentContext.spacedRetrieval.state,
+          studentContext.reviewActivity.state,
+          studentContext.reviewSuggestions.state,
+          studentContext.interventionOutcomes.state,
+        ];
+        learnerContextStatus = evidenceSections.includes("available") ? "available" : "insufficient_evidence";
       } catch (error) {
         // Saved progress remains usable even if the learner-context read is temporarily unavailable.
         console.error("[cortex] learner context unavailable; continuing without cross-session topic evidence:", error);
@@ -242,6 +255,7 @@ export async function CortexCore(input: CortexInput): Promise<CortexOutput> {
         nextAction: "continue_learning",
         ...(recommendation ? { recommendation } : {}),
         ...(wantsResearch ? { researchStatus, sources } : {}),
+        learnerContextStatus,
         updatedState: { snapshot },
       };
     }
