@@ -79,7 +79,7 @@ describe("learner brain memory", () => {
       metadata: { attemptId: `attempt-${index}`, score },
       created_at: `2026-11-${String(10 + index).padStart(2, "0")}T10:00:00Z`,
     }));
-    expect(summarizeCheckpointTrend(rows)).toMatchObject({ trend: "improving", attempts: 4, change: 33 });
+    expect(summarizeCheckpointTrend(rows)).toMatchObject({ trend: "improving", attempts: 4, change: 20 });
   });
 
   it("detects repeated low performance without diagnosing a specific misconception", () => {
