@@ -22,7 +22,7 @@ This is a limited syllabus-structure slice, not a full 9618 ontology or a promot
 
 ## Methods compared
 
-1. Keyword: token overlap against concept labels and descriptions.
+1. BM25-lite: deterministic term-frequency/inverse-document-frequency lexical ranking with document-length normalization; a lightweight baseline, not a tuned search engine.
 2. Hierarchy: bounded traversal over prerequisite/hierarchy relation types.
 3. Association: bounded traversal over associative relation types.
 4. Combined: bounded traversal across all supported relation types.
@@ -36,14 +36,14 @@ The seed node is the query anchor and is excluded from scoring. Precision, recal
 - Pure Mathematics 1 calculus membership.
 - Physics kinematics.
 - Physics electricity.
-- Computer Science data representation (binary and character representation).
+- Computer Science data representation (binary and character representation).\n- Negative control: unrelated geology vocabulary against a Computer Science seed.
 
 Six cases are a smoke-test set, not a representative sample. Labels are authored research annotations and should be independently reviewed before performance claims.
 
 ## Limits
 
 - Small corpus and small label set.
-- The keyword baseline is intentionally simple and is not a tuned information-retrieval system.
+- BM25-lite is a lightweight lexical baseline, not a tuned information-retrieval system; tokenization and stopwords remain intentionally simple.\n- Graph methods are seed-conditioned traversal, not query-to-seed semantic matching. An unrelated query paired with a valid seed can therefore retrieve graph neighbours; this is an intentional negative-control signal, not evidence that graph retrieval understands the query.
 - The benchmark does not evaluate learner benefit, conceptual understanding, mastery accuracy, or exam performance.
 - A graph may retrieve correct curriculum neighbours without proving they are pedagogically useful.
 - Timing results must not be compared across unlike devices.
@@ -53,7 +53,7 @@ Six cases are a smoke-test set, not a representative sample. Labels are authored
 
 1. Run the targeted Vitest suite and the repository's full `npm run verify` in a working environment.
 2. Export per-case predictions and have a second reviewer inspect the relevance labels.
-3. Add negative and adversarial queries, including ambiguous terms and near-duplicate concepts.
+3. Add more negative and adversarial queries, including ambiguous terms and near-duplicate concepts; distinguish query-to-seed resolution from graph traversal.
 4. Expand Computer Science only after additional sections and assessment mappings are reconciled.
 5. Expand the labelled set before comparing methods or setting acceptance thresholds.
 6. Test offline retrieval on a low-resource device and record memory, latency, and package-size impact.
