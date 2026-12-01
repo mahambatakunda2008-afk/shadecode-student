@@ -114,7 +114,8 @@ function containsAcceptedPhrase(answer: string, phrase: string): boolean {
     const precedingWords = before.split(" ").slice(-3);
     const isNegated = precedingWords.some((word) => negations.has(word));
     const after = answer[index + normalizedPhrase.length] ?? "";
-    const beforeBoundary = answer[index - 1] ?? " ";\n    if (!isNegated && (index === 0 || beforeBoundary === " ") && (!after || after === " ")) return true;
+    const beforeBoundary = answer[index - 1] ?? " ";
+    if (!isNegated && (index === 0 || beforeBoundary === " ") && (!after || after === " ")) return true;
     offset = index + 1;
   }
   return false;
