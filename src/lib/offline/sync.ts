@@ -37,17 +37,28 @@ export class OfflineSync {
     if (this.syncInProgress || (typeof navigator !== "undefined" && !navigator.onLine)) return;
     this.syncInProgress = true;
     try {
-      await this.bridgeLocalOperations();
+      try {
+        await this.bridgeLocalOperations();
+      } catch (error) {
+        console.error("[OfflineSync] Local operation bridge failed:", error);
+      }
       try {
         await syncProjectMutations();
       } catch (error) {
-        // A project transport failure must not starve core learning progress,
-        // lesson recovery, or queued exam submissions.
         console.error("[OfflineSync] Project sync failed:", error);
       }
       await this.syncPendingGeneratedLessons(options);
-      await this.syncMutations();
-      await this.syncExamSubmissions();
+      try {
+        await this.syncMutations();
+      } catch (error) {
+        // A stalled general mutation relay must not starve exam submissions.
+        console.error("[OfflineSync] Mutation relay failed:", error);
+      }
+      try {
+        await this.syncExamSubmissions();
+      } catch (error) {
+        console.error("[OfflineSync] Exam submission sync failed:", error);
+      }
     } catch (error) {
       console.error("[OfflineSync] Sync failed:", error);
     } finally {
