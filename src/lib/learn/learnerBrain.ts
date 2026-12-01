@@ -60,7 +60,7 @@ export async function buildLearnerBrainContext(
   const topicKey = normalizeLearnerTopic(subject, topic);
   const { data, error } = await supabase
     .from("learner_brain_events")
-    .select("subject,topic,event_type,outcome,difficulty,created_at")
+    .select("subject,topic,event_type,outcome,difficulty,metadata,created_at")
     .eq("user_id", userId)
     .order("created_at", { ascending: false })
     .limit(40);
