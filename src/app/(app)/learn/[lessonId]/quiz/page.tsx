@@ -132,6 +132,7 @@ export default function QuizPage() {
     nextSelected: number | null,
     nextConfirmed: boolean,
     nextQuestions = questions,
+    completedOffline = false,
   ): Promise<boolean> {
     if (!quizUserId || !lessonId || !quizAttemptIdRef.current || !nextQuestions.length) return false;
     try {
@@ -144,6 +145,7 @@ export default function QuizPage() {
         selected: nextSelected,
         confirmed: nextConfirmed,
         offlinePractice,
+        completedOffline,
         updatedAt: new Date().toISOString(),
       });
       return true;
@@ -201,6 +203,16 @@ export default function QuizPage() {
       const checkpoint = await getQuizAttemptCheckpoint(session.user.id, lessonId).catch(() => null);
       if (checkpoint) {
         quizAttemptIdRef.current = checkpoint.attemptId;
+        if (checkpoint.offlinePractice && checkpoint.completedOffline && checkpoint.selected !== null) {
+          setQuestions(checkpoint.questions);
+          setAnswers([...checkpoint.answers, checkpoint.selected]);
+          setCurrent(checkpoint.current);
+          setSelected(checkpoint.selected);
+          setConfirmed(true);
+          setOfflinePractice(true);
+          setPhase("results");
+          return;
+        }
         try {
           const recoveryResponse = await fetch(`/api/learn/quiz/attempt/${encodeURIComponent(checkpoint.attemptId)}`, {
             headers: { Authorization: `Bearer ${session.access_token}` },
@@ -353,9 +365,28 @@ export default function QuizPage() {
     }
 
     if (offlinePractice) {
-      // The final selection was checkpointed by confirm(). Never send a
-      // device-graded result as if it had been server-verified.
-      setAnswers(newAnswers);
+      // Persist the completed answer set before showing results. A force-close
+      // after this point must reopen the same results, not restart the quiz.
+      const completedSaved = await saveCheckpoint(
+        answers,
+        current,
+        selected,
+        true,
+        questions,
+        true,
+      );
+      if (!completedSaved) {
+        setSubmissionError("Your final answer could not be saved. Keep this screen open and try again.");
+        return;
+      }
+      // The checkpoint stores prior answers plus the final selection separately
+      // so its cursor remains valid and can be restored after a restart.
+      const currentCheckpoint = await getQuizAttemptCheckpoint(quizUserId, lessonId).catch(() => null);
+      if (!currentCheckpoint) {
+        setSubmissionError("Your completed quiz could not be confirmed on this device. Please keep this screen open.");
+        return;
+      }
+      setAnswers([...currentCheckpoint.answers, selected]);
       setPhase("results");
       return;
     }
