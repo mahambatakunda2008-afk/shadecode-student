@@ -22,6 +22,7 @@ import ExperienceContextBanner from "@/components/academic/ExperienceContextBann
 import OfflineStatus from "@/components/OfflineStatus";
 import OfflineWarmup from "@/components/offline/OfflineWarmup";
 import { installLearningEventSync } from "@/lib/intelligence/emitLearningEvent";
+import { resolveUser } from "@/lib/offline/resolveUser";
 import { ShadecodeIconDefs } from "@/components/brand/ShadecodeFeatureIcon";
 import { installTractionSync, trackEvent, trackPageView } from "@/lib/traction/client";
 
@@ -64,10 +65,17 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     const bootstrap = async () => {
       try {
-        const { data: { session } } = await withTimeout(supabase.auth.getSession(), BOOT_AUTH_TIMEOUT_MS);
+        const resolved = await resolveUser(supabase, { online: navigator.onLine });
         if (cancelled) return;
-        const user = session?.user;
-        if (!user) { router.replace("/auth/login"); return; }
+        if (!resolved) { router.replace("/auth/login"); return; }
+        // A remembered identity permits access to device-local learning data only.
+        // It is never sufficient for privileged routes or authenticated server requests.
+        if (resolved.source === "remembered") {
+          setIsAdmin(false);
+          void trackPageView();
+          return;
+        }
+        const user = { id: resolved.id };
         void trackPageView();
         const cachedAdmin = readBooleanCache(ADMIN_CACHE_PREFIX, user.id);
         if (cachedAdmin !== null) setIsAdmin(cachedAdmin);
