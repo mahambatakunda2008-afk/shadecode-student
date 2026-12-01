@@ -84,7 +84,13 @@ describe("Cortex knowledge graph", () => {
     }));
   });
 
-  it("rejects unrelated vocabulary in the BM25-lite lexical baseline", () => {\n    const graphPack: CortexKnowledgeGraph = { graphId: "negative", version: 1, nodes: [...CAMBRIDGE_9709_LOG_EXP_GRAPH.nodes, ...CAMBRIDGE_COMP_FOUNDATIONS_GRAPH.nodes, ...CAMBRIDGE_9618_FOUNDATIONS_GRAPH.nodes], edges: [] };\n    const results = bm25LiteRetrieve(graphPack, "volcano tectonic plates magma eruption", "cambridge.9618.2027-2029.data-representation");\n    expect(results.filter(id => id !== "cambridge.9618.2027-2029.data-representation")).toEqual([]);\n  });\n\n  it("runs a labelled retrieval benchmark with bounded metrics", () => {
+  it("rejects unrelated vocabulary in the BM25-lite lexical baseline", () => {
+    const graphPack: CortexKnowledgeGraph = { graphId: "negative", version: 1, nodes: [...CAMBRIDGE_9709_LOG_EXP_GRAPH.nodes, ...CAMBRIDGE_COMP_FOUNDATIONS_GRAPH.nodes, ...CAMBRIDGE_9618_FOUNDATIONS_GRAPH.nodes], edges: [] };
+    const results = bm25LiteRetrieve(graphPack, "volcano tectonic plates magma eruption", "cambridge.9618.2027-2029.data-representation");
+    expect(results.filter(id => id !== "cambridge.9618.2027-2029.data-representation")).toEqual([]);
+  });
+
+  it("runs a labelled retrieval benchmark with bounded metrics", () => {
     const scores = runCortexRetrievalBenchmark();
     expect(scores).toHaveLength(28);
     for (const score of scores) {
