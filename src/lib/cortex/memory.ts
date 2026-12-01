@@ -417,7 +417,7 @@ export class CortexMemory {
 ─────────────────────────────────────────────────────────────────────────── */
 
 import { createClient } from "@/lib/supabase/client";
-import { getLocalCortexMemory, saveLocalCortexMemory } from "@/lib/local-first/cortex-memory";
+import { getLocalCortexMemory, hydrateLocalCortexMemory, saveLocalCortexMemory } from "@/lib/local-first/cortex-memory";
 
 export interface CortexUserMemory {
   level: number;
@@ -517,7 +517,10 @@ export async function getMemory(userId: string): Promise<CortexUserMemory> {
     const { data, error } = await supabase.from("cortex_memory").select("*").eq("user_id", userId).single();
     if (!error && data) {
       const memory = mapDatabaseMemory(data as Record<string, any>);
-      await persistDeviceMemory(userId, memory);
+      if (canUseDeviceMemory()) {
+        try { await hydrateLocalCortexMemory(userId, memory, Date.parse(data.updated_at ?? "") || Date.now()); }
+        catch (error) { console.error("[cortex memory] failed to hydrate local learner memory:", error); }
+      }
       return memory;
     }
   } catch (error) {
