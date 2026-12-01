@@ -19,6 +19,26 @@ test.beforeAll(() => fs.mkdirSync(OUT, { recursive: true }));
 test.afterAll(() => fs.writeFileSync(`${OUT}/functionality.json`, JSON.stringify(results, null, 2)));
 test.beforeEach(async ({ page }) => { page.on("dialog", (d) => void d.accept()); });
 
+test("cold restart: remembered learner can reopen the app with the network disabled", async ({ page, context }) => {
+  test.setTimeout(180_000);
+  await signIn(page);
+  await visitThenGoOffline(page, context, "/dashboard");
+  const rememberedUserId = await page.evaluate(() => localStorage.getItem("shadecode:active-user-id"));
+  expect(rememberedUserId, "a successful sign-in should persist the local learner identity").toBeTruthy();
+
+  // Closing the page and opening a fresh one in the same browser context models a cold
+  // app restart while retaining the installed service worker and device-local storage.
+  await page.close();
+  const restarted = await context.newPage();
+  restarted.on("dialog", (dialog) => void dialog.accept());
+  await restarted.goto("/dashboard", { waitUntil: "domcontentloaded", timeout: 20_000 });
+  await expect(restarted).not.toHaveURL(/\\/auth\\/login/);
+  await expect(restarted.locator("body")).not.toContainText("You're offline", { timeout: 8_000 });
+  await expect.poll(() => restarted.evaluate(() => localStorage.getItem("shadecode:active-user-id"))).toBe(rememberedUserId);
+  const body = await restarted.locator("body").innerText();
+  expect(body.trim().length, "the app shell must render after an offline cold restart").toBeGreaterThan(80);
+});
+
 test("tasks: add subject, add task and complete it offline; survives reload; syncs on reconnect", async ({ page, context }) => {
   test.setTimeout(240_000);
   await signIn(page);
