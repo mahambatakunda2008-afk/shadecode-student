@@ -24,7 +24,7 @@ export interface OfflineLesson {
   syncError?: string;
 }
 export interface OfflineNotes { lessonId: string; userId: string; content: string; downloadedAt: string; lastSyncedAt?: string; }
-export interface OfflineQuiz { lessonId: string; userId: string; questions: Array<{ id: string; question: string; options: string[]; correctAnswer: string }>; downloadedAt: string; lastSyncedAt?: string; }
+export interface OfflineQuiz { lessonId: string; userId: string; questions: Array<{ id: number | string; question: string; options: string[]; correctIndex: number; explanation: string }>; downloadedAt: string; lastSyncedAt?: string; }
 export interface OfflineProgress { lessonId: string; userId: string; completed: boolean; progress: number; quizScore?: number; lastUpdated: string; lastSyncedAt?: string; synced: boolean; }
 export interface OfflineTask { id: string; userId: string; subject_id: string; title: string; completed: boolean; lastUpdated: string; lastSyncedAt?: string; synced: boolean; }
 export interface OfflineSubject { id: string; userId: string; name: string; lastUpdated: string; lastSyncedAt?: string; synced: boolean; }
