@@ -288,26 +288,22 @@ export default function QuizPage() {
       }
 
       // A previously downloaded quiz is a complete local practice resource.
-      // It is deliberately labelled as device-graded, not server-verified.
-      if (!navigator.onLine) {
+      // Try it both when the browser reports offline and when a request fails:
+      // navigator.onLine can remain true on captive or broken connections.
+      const startCachedOfflineQuiz = async (): Promise<boolean> => {
         const cachedQuiz = await offlineStorage.getQuiz(lessonId, session.user.id).catch(() => null);
-        if (cachedQuiz?.questions?.length) {
-          quizAttemptIdRef.current = createQuizAttemptId();
-          const localQuestions = cachedQuiz.questions.map(question => ({
-            id: question.id,
-            question: question.question,
-            options: question.options,
-            correctIndex: question.correctIndex,
-            explanation: question.explanation,
-          }));
-          setQuestions(localQuestions);
-          setAnswers([]);
-          setCurrent(0);
-          setSelected(null);
-          setConfirmed(false);
-          setOfflinePractice(true);
+        if (!cachedQuiz?.questions?.length) return false;
+        const localQuestions = cachedQuiz.questions.map(question => ({
+          id: question.id,
+          question: question.question,
+          options: question.options,
+          correctIndex: question.correctIndex,
+          explanation: question.explanation,
+        }));
+        const attemptId = createQuizAttemptId();
+        try {
           await saveQuizAttemptCheckpoint(session.user.id, {
-            attemptId: quizAttemptIdRef.current,
+            attemptId,
             lessonId,
             questions: localQuestions,
             answers: [],
@@ -316,11 +312,22 @@ export default function QuizPage() {
             confirmed: false,
             offlinePractice: true,
             updatedAt: new Date().toISOString(),
-          }).catch(() => {});
-          setPhase("quiz");
-          return;
+          });
+        } catch {
+          setSubmissionError("This downloaded quiz could not be saved for recovery on this device.");
+          return false;
         }
-      }
+        quizAttemptIdRef.current = attemptId;
+        setQuestions(localQuestions);
+        setAnswers([]);
+        setCurrent(0);
+        setSelected(null);
+        setConfirmed(false);
+        setOfflinePractice(true);
+        setPhase("quiz");
+        return true;
+      };
+      if (!navigator.onLine && await startCachedOfflineQuiz()) return;
 
       // generate quiz
       setPhase("generating");
@@ -342,7 +349,11 @@ export default function QuizPage() {
           void trackEvent("quiz_started", { source: "lesson_quiz", question_count: qd.questions.length });
         }
         else { setErrMsg("Couldn't generate quiz questions. Please try again."); setPhase("error"); }
-      } catch { setErrMsg("Something went wrong. Please try again."); setPhase("error"); }
+      } catch {
+        if (await startCachedOfflineQuiz()) return;
+        setErrMsg("Something went wrong. No downloaded quiz is available on this device.");
+        setPhase("error");
+      }
     })();
   }, [lessonId]);
 
