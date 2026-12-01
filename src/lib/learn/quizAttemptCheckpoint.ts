@@ -17,6 +17,7 @@ export interface QuizAttemptCheckpoint {
   selected: number | null;
   confirmed: boolean;
   offlinePractice?: boolean;
+  completedOffline?: boolean;
   updatedAt: string;
 }
 
