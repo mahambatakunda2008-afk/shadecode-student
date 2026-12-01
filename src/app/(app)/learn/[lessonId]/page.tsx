@@ -430,7 +430,24 @@ export default function LessonDetailPage() {
       // are already restored from IndexedDB and must belong to this signed-in
       // owner before they are copied into the dedicated offline-content store.
       const notesForDownload = notesReady && notesOwner === currentUser ? personalNotes : undefined;
-      await downloadManager.downloadAll(lesson.id, lesson, currentUser, notesForDownload, undefined, p => setDownloadProgress(p));
+      // Generate a quiz while online and store its answer key locally for
+      // self-marked practice when the learner has no connection.
+      let quizPackage: unknown;
+      const existingQuiz = await offlineStorage.getQuiz(lesson.id, currentUser).catch(() => null);
+      if (!existingQuiz && accessToken && navigator.onLine) {
+        try {
+          const response = await fetch("/api/learn/quiz", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+            body: JSON.stringify({ lessonId: lesson.id, offlinePackage: true }),
+          });
+          if (response.ok) quizPackage = await response.json();
+          else console.warn("[OfflineDownload] Quiz package was not generated:", response.status);
+        } catch (quizError) {
+          console.warn("[OfflineDownload] Quiz package could not be generated:", quizError);
+        }
+      }
+      await downloadManager.downloadAll(lesson.id, lesson, currentUser, notesForDownload, quizPackage, p => setDownloadProgress(p));
       setShowToast(true);
       setTimeout(() => setShowToast(false), 2500);
     }
