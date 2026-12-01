@@ -16,7 +16,7 @@ import { resolveLessonRequest, buildResolvedLessonPrompt } from "@/lib/cortex/le
 import { resolveVerifiedCurriculumPromptContext } from "@/lib/curriculum/ai-grounding";
 import { breakUpLongParagraphs, isSectionTooThin, missingSectionTypes, needsFormulaBlock, requiredSectionTypes, lessonQualityFailures, normalizeLessonBlockType, hasRequiredLessonStructure, normalizeGeneratedLessonTitle } from "@/lib/cortex/lessonQuality";
 import { sanitizeLessonText } from "@/lib/cortex/sanitizeLessonText";
-import { buildLearnerBrainContext, normalizeLearnerTopic, rememberLearnerSignal } from "@/lib/learn/learnerBrain";
+import { buildLearnerBrainContext, normalizeLearnerTopic, rememberLearnerSignal, type LearningDirective } from "@/lib/learn/learnerBrain";
 import { buildPresentationGuidance } from "@/lib/learn/presentationGuidance";
 import { buildLocalSectionRequirements } from "@/lib/cortex/localLessonPlan";
 import { buildCortexKnowledgeContext } from "@/lib/learn/cortexKnowledgeContext";
@@ -279,7 +279,7 @@ export async function POST(req: Request) {
     }
 
     const directiveMatch = learnerMemoryContext.match(/Deterministic next teaching action: (collect_evidence|reteach_and_scaffold|targeted_practice|spaced_recheck)\./);
-    const adaptiveGuidance = adaptiveTeachingGuidance(directiveMatch?.[1] ?? "collect_evidence");
+    const adaptiveGuidance = adaptiveTeachingGuidance((directiveMatch?.[1] as LearningDirective | undefined) ?? "collect_evidence");
 
     const suppliedResearchContext = typeof body.researchMemoryContext === "string"
       ? sanitizeLessonText(body.researchMemoryContext).slice(0, 6000)
