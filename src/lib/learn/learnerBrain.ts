@@ -104,7 +104,8 @@ export function chooseLearningDirective(rows: Array<{ metadata?: unknown; create
   if (trend.recentAverage < 80 || trend.trend === "mixed") return "targeted_practice";
   return "spaced_recheck";
 }
-\nexport type RepeatedWrongChoice = { option: string; attempts: number; examples: string[] };
+
+export type RepeatedWrongChoice = { option: string; attempts: number; examples: string[] };
 
 /** Detect repeated distractor selections, not the learner's underlying misconception.
  * Requires the same normalized wrong option across distinct attempts and stems. */
@@ -170,7 +171,8 @@ export async function buildLearnerBrainContext(
   const checkpointRows = current.filter((row) => row.event_type === "checkpoint_answered");
   const demonstratedOutcomes = checkpointRows.slice(0, 3);
   const checkpointTrend = summarizeCheckpointTrend(checkpointRows);
-  const repeatedWrongChoices = summarizeRepeatedWrongChoices(checkpointRows);\n  const directive = chooseLearningDirective(checkpointRows);
+  const repeatedWrongChoices = summarizeRepeatedWrongChoices(checkpointRows);
+  const directive = chooseLearningDirective(checkpointRows);
 
   const lines = [
     "LEARNER MEMORY (private to this signed-in learner; signals from their other devices):",
