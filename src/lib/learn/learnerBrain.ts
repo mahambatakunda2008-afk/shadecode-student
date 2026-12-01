@@ -146,9 +146,10 @@ export async function buildLearnerBrainContext(
   ]);
   const { data: recentData, error: recentError } = recentResult;
   const { data: topicData, error: topicError } = topicResult;
-  if (recentError || !Array.isArray(recentData) || recentData.length === 0) return "";
-  const data = recentData;
-  const current = (Array.isArray(topicData) && !topicError ? topicData : data.filter((row) =>
+  const data = !recentError && Array.isArray(recentData) ? recentData : [];
+  const targeted = !topicError && Array.isArray(topicData) ? topicData : [];
+  if (data.length === 0 && targeted.length === 0) return "";
+  const current = (targeted.length > 0 ? targeted : data.filter((row) =>
     normalizeLearnerTopic(String(row.subject ?? ""), String(row.topic ?? "")) === topicKey,
   )).slice(0, 30);
 
