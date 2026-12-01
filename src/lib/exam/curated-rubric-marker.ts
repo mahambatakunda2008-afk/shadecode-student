@@ -41,8 +41,12 @@ function significantFigureCount(token: string): number {
   return hasDecimal ? withoutLeadingZeros.length : withoutLeadingZeros.replace(/0+$/, "").length;
 }
 
+function extractNumericMatches(answer: string): RegExpMatchArray[] {
+  return [...answer.matchAll(/[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?/gi)];
+}
+
 function extractNumericValues(answer: string): string[] {
-  return [...answer.matchAll(/[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?/gi)].map(match => match[0]);
+  return extractNumericMatches(answer).map(match => match[0]);
 }
 
 function extractNumericValue(answer: string, valueIndex = 0): number | null {
@@ -70,10 +74,11 @@ function matchesNumericCheck(
   value: number | null,
   check: CuratedNumericAnswerCheck,
   carriedValues: Map<string, number>,
+  valueIndex = 0,
 ): boolean {
   if (value === null || !token) return false;
   const assessment = check.assessment ?? "value";
-  const tokenIndex = answer.indexOf(token);
+  const tokenIndex = extractNumericMatches(answer)[valueIndex]?.index ?? answer.indexOf(token);
   const unit = answer.slice(tokenIndex + token.length).split(/[;,\n]/, 1)[0].trim();
   const acceptedUnits = (check.acceptedUnits ?? []).map(normalizeUnit);
   if (assessment === "unit") {
@@ -191,7 +196,7 @@ export function markWithCuratedRubric(
       if ((criterion.check.assessment ?? "value") === "value" && numericValue !== null) {
         carriedValues.set(criterion.id, numericValue);
       }
-      numericMatch = matchesNumericCheck(answer, token, numericValue, criterion.check, carriedValues);
+      numericMatch = matchesNumericCheck(answer, token, numericValue, criterion.check, carriedValues, valueIndex);
     }
     const phraseMatch = criterion.acceptedAnswers.some((phrase) => containsAcceptedPhrase(normalizedAnswer, phrase));
     return phraseMatch || numericMatch;
