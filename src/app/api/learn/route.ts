@@ -278,7 +278,7 @@ export async function POST(req: Request) {
       learnerMemoryContext = "";
     }
 
-    const directiveMatch = learnerMemoryContext.match(/Deterministic next teaching action: (collect_evidence|reteach_and_scaffold|targeted_practice|spaced_recheck)\\./);
+    const directiveMatch = learnerMemoryContext.match(/Deterministic next teaching action: (collect_evidence|reteach_and_scaffold|targeted_practice|spaced_recheck)\./);
     const adaptiveGuidance = adaptiveTeachingGuidance(directiveMatch?.[1] ?? "collect_evidence");
 
     const suppliedResearchContext = typeof body.researchMemoryContext === "string"
