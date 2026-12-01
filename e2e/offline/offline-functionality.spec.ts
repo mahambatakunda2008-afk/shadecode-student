@@ -32,7 +32,7 @@ test("cold restart: remembered learner can reopen the app with the network disab
   const restarted = await context.newPage();
   restarted.on("dialog", (dialog) => void dialog.accept());
   await restarted.goto("/dashboard", { waitUntil: "domcontentloaded", timeout: 20_000 });
-  await expect(restarted).not.toHaveURL(/\\/auth\\/login/);
+  await expect(restarted).not.toHaveURL(/\/auth\/login/);
   await expect(restarted.locator("body")).not.toContainText("You're offline", { timeout: 8_000 });
   await expect.poll(() => restarted.evaluate(() => localStorage.getItem("shadecode:active-user-id"))).toBe(rememberedUserId);
   const body = await restarted.locator("body").innerText();
