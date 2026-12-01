@@ -348,7 +348,11 @@ export default function QuizPage() {
           setPhase("quiz");
           void trackEvent("quiz_started", { source: "lesson_quiz", question_count: qd.questions.length });
         }
-        else { setErrMsg("Couldn't generate quiz questions. Please try again."); setPhase("error"); }
+        else {
+          if (await startCachedOfflineQuiz()) return;
+          setErrMsg(qd?.error || "Couldn't generate quiz questions. Please try again.");
+          setPhase("error");
+        }
       } catch {
         if (await startCachedOfflineQuiz()) return;
         setErrMsg("Something went wrong. No downloaded quiz is available on this device.");
