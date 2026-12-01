@@ -425,7 +425,15 @@ export default function LessonDetailPage() {
   async function handleDownload() {
     if (!lesson || !currentUser || downloading) return;
     setDownloading(true); setDownloadProgress(0);
-    try { await downloadManager.downloadAll(lesson.id, lesson, currentUser, undefined, undefined, p => setDownloadProgress(p)); setShowToast(true); setTimeout(() => setShowToast(false), 2500); }
+    try {
+      // Include the learner\u2019s device-local notes in the offline package. The notes
+      // are already restored from IndexedDB and must belong to this signed-in
+      // owner before they are copied into the dedicated offline-content store.
+      const notesForDownload = notesReady && notesOwner === currentUser ? personalNotes : undefined;
+      await downloadManager.downloadAll(lesson.id, lesson, currentUser, notesForDownload, undefined, p => setDownloadProgress(p));
+      setShowToast(true);
+      setTimeout(() => setShowToast(false), 2500);
+    }
     catch (e) { console.error("Download failed:", e); }
     finally { setDownloading(false); setDownloadProgress(0); }
   }
