@@ -29,7 +29,6 @@ import { installTractionSync, trackEvent, trackPageView } from "@/lib/traction/c
 const ADMIN_CACHE_PREFIX = "shadecode:admin:";
 /** Which user last proved to be an admin on this device; lets the admin shell paint first instead of flashing the student one. */
 const LAST_ADMIN_KEY = "shadecode:admin:last";
-const BOOT_AUTH_TIMEOUT_MS = 1_500;
 const ROLE_REFRESH_TIMEOUT_MS = 4_000;
 
 function readBooleanCache(prefix: string, userId: string): boolean | null {
