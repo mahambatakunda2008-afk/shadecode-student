@@ -59,7 +59,7 @@ export default function OfflinePage() {
           Cortex is standing by
         </h1>
         <p style={{ color: "var(--muted-foreground)", fontSize: "15px", lineHeight: 1.6, maxWidth: "300px" }}>
-          No internet connection detected. Your cached data is still available.
+          No internet connection detected. Some work saved on this device may still be available.
         </p>
       </div>
 
@@ -73,7 +73,7 @@ export default function OfflinePage() {
         lineHeight: 1.6,
         maxWidth: "320px",
       }}>
-        ⚡ Load shedding? No problem — Shadecode Student works offline. Your tasks, timetable, and exams are cached locally.
+        ⚡ You can continue with content and work already saved on this device. Availability varies by feature; cloud content, account changes and online verification may need a connection.
       </div>
 
       <div style={{ display: "flex", flexDirection: "column", gap: "10px", width: "100%", maxWidth: "320px" }}>
