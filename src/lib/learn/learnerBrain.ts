@@ -74,16 +74,28 @@ export async function buildLearnerBrainContext(
     data.filter((row) => row.event_type === "request")
       .map((row) => [normalizeLearnerTopic(String(row.subject ?? ""), String(row.topic ?? "")), row]),
   ).values()].slice(0, 8);
+  const demonstratedOutcomes = current
+    .filter((row) => row.event_type === "checkpoint_answered")
+    .slice(0, 3);
 
   const lines = [
     "LEARNER MEMORY (private to this signed-in learner; signals from their other devices):",
     current.length
       ? `History for this topic: ${current.map((row) => `${row.event_type}${row.outcome ? ` (${row.outcome})` : ""}, difficulty ${row.difficulty}`).join("; ")}.`
       : "This is the first recorded session for this exact topic.",
+    demonstratedOutcomes.length
+      ? `Recent demonstrated quiz evidence: ${demonstratedOutcomes.map((row) => {
+          const metadata = row.metadata && typeof row.metadata === "object" ? row.metadata as Record<string, unknown> : {};
+          const score = typeof metadata.score === "number" && Number.isFinite(metadata.score)
+            ? `, score ${Math.round(metadata.score)}%`
+            : "";
+          return `${row.outcome || "recorded"}${score}`;
+        }).join("; ")}. Treat each as evidence from one quiz, not proof of lasting mastery.`
+      : "",
     recentTopics.length
       ? `Recently requested topics: ${recentTopics.map((row) => `${String(row.subject)}: ${String(row.topic)}`).join(" | ")}.`
       : "",
-    "Personalization rules: connect to relevant prior topics where helpful; adapt explanation depth to observed difficulty and outcomes; do not assume mastery from a request alone; do not reveal or invent personal details; never let memory override factual accuracy or the requested syllabus.",
+    "Personalization rules: use verified checkpoint outcomes to choose explanation depth and practice; revisit weak evidence with a fresh question; treat strong results as provisional until reinforced across sessions; never infer mastery from requests or lesson opens; do not reveal or invent personal details; never let memory override factual accuracy or the requested syllabus.",
   ].filter(Boolean);
 
   return lines.join("\n").slice(0, 1800);
