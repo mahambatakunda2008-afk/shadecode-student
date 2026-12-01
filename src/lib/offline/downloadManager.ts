@@ -145,11 +145,28 @@ class DownloadManager {
 
     try {
       if (!userId) throw new Error("An authenticated owner is required to download a quiz");
-      const data = quizData as any; // eslint-disable-line @typescript-eslint/no-explicit-any
+      const data = quizData as { questions?: unknown } | null;
+      if (!data || !Array.isArray(data.questions) || data.questions.length === 0) {
+        throw new Error("The quiz package contains no questions.");
+      }
+      const questions = data.questions.filter((value): value is OfflineQuiz["questions"][number] => {
+        if (!value || typeof value !== "object") return false;
+        const question = value as Record<string, unknown>;
+        return (typeof question.id === "string" || typeof question.id === "number") &&
+          typeof question.question === "string" &&
+          Array.isArray(question.options) && question.options.length === 4 &&
+          question.options.every(option => typeof option === "string") &&
+          Number.isInteger(question.correctIndex) &&
+          Number(question.correctIndex) >= 0 && Number(question.correctIndex) <= 3 &&
+          typeof question.explanation === "string";
+      });
+      if (questions.length !== data.questions.length) {
+        throw new Error("The quiz package contains invalid questions and was not saved.");
+      }
       const offlineQuiz: OfflineQuiz = {
         lessonId,
         userId,
-        questions: data.questions || [],
+        questions,
         downloadedAt: new Date().toISOString(),
       };
 
