@@ -1,7 +1,7 @@
 // src/app/(app)/layout.tsx
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { createBrowserClient } from "@supabase/ssr";
 
@@ -52,10 +52,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [isAdmin, setIsAdmin] = useState(false);
   const supabase = useMemo(() => createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!), []);
   const isCompLab = pathname === "/comp-lab" || pathname.startsWith("/comp-lab/");
-
-  useLayoutEffect(() => {
-    try { if (window.localStorage.getItem(LAST_ADMIN_KEY)) setIsAdmin(true); } catch {}
-  }, []);
 
   useEffect(() => installLearningEventSync(), []);
   useEffect(() => installTractionSync(), []);
