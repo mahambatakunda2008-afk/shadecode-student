@@ -40,7 +40,7 @@ describe("offline sync adapter routing", () => {
 
   it("isolates project sync failures so core learning and exam sync still run", () => {
     const source = readFileSync(path.join(process.cwd(), "src/lib/offline/sync.ts"), "utf8");
-    const projectStart = source.indexOf("try {\\n        await syncProjectMutations();");
+    const projectStart = source.indexOf("await syncProjectMutations();");
     const projectEnd = source.indexOf("await this.syncPendingGeneratedLessons(options);", projectStart);
     const genericRelay = source.indexOf("await this.syncMutations();", projectEnd);
     const examRelay = source.indexOf("await this.syncExamSubmissions();", genericRelay);
