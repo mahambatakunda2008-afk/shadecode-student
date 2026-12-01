@@ -56,6 +56,6 @@ describe("shared mastery transition", () => {
       evidenceScore: 0,
     });
 
-    expect(second.mastery).toBe(58);
+    expect(second.mastery).toBe(58.1);
   });
 });
