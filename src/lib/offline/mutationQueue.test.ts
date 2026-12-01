@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assertMutationOwner, isMutationReady, retryDelayMs, waitForMutationTransaction, type OfflineMutation } from "./mutationQueue";
+import { assertMutationOwner, isMutationReady, isSameMutationIntent, retryDelayMs, waitForMutationTransaction, type OfflineMutation } from "./mutationQueue";
 
 const mutation = (overrides: Partial<OfflineMutation> = {}): OfflineMutation => ({
   id: "m1",
