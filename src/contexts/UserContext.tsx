@@ -126,6 +126,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
         setProfile(null);
         return;
       }
+      if (!session) return;
       if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
         const previousUserId = getRememberedUserId();
         if (previousUserId && previousUserId !== session.user.id) {
