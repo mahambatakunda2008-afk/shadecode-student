@@ -55,38 +55,89 @@ export function UserProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let mounted = true;
-    const remembered = getRememberedUserId();
-    if (remembered) { const cached = readCachedProfile(remembered); if (cached) setProfile(prioritizeComputerScience(cached)); }
-    setLoading(false);
 
-    if (!navigator.onLine) return () => { mounted = false; };
+    const restoreDeviceIdentity = () => {
+      const remembered = getRememberedUserId();
+      if (!remembered) return;
+      const cached = readCachedProfile(remembered);
+      if (cached) setProfile(prioritizeComputerScience(cached));
+      // This is a local identity for opening this learner's device data only.
+      // It is not an authenticated Supabase session and must never authorize server requests.
+      setUser({
+        id: remembered,
+        email: cached?.email ?? undefined,
+        app_metadata: {},
+        user_metadata: {},
+        aud: "authenticated",
+        created_at: cached?.created_at ?? new Date(0).toISOString(),
+      } as User);
+    };
+
     const initAuth = async () => {
+      if (!navigator.onLine) {
+        restoreDeviceIdentity();
+        return;
+      }
       try {
         const { data: { session } } = await withTimeout(supabase.auth.getSession(), AUTH_BOOT_TIMEOUT_MS);
         if (!mounted) return;
         const currentUser = session?.user ?? null;
         const previousUserId = getRememberedUserId();
-        if (!currentUser) { clearPrivateRouteCaches(); clearRememberedUser(); }
-        else if (previousUserId && previousUserId !== currentUser.id) clearPrivateRouteCaches();
+        if (!currentUser) {
+          clearPrivateRouteCaches();
+          clearRememberedUser();
+          setUser(null);
+          setProfile(null);
+          return;
+        }
+        if (previousUserId && previousUserId !== currentUser.id) clearPrivateRouteCaches();
         setUser(currentUser);
-        const cached = currentUser ? readCachedProfile(currentUser.id) : null;
+        const cached = readCachedProfile(currentUser.id);
         setProfile(cached ? prioritizeComputerScience(cached) : null);
-        if (currentUser) { rememberActiveUser(currentUser.id); void fetchProfile(currentUser.id); }
-      } catch { /* local session/profile stays usable */ }
+        rememberActiveUser(currentUser.id);
+        void fetchProfile(currentUser.id);
+      } catch {
+        // A failed refresh or weak connection must not discard the device identity.
+        if (mounted) restoreDeviceIdentity();
+      }
     };
+
+    restoreDeviceIdentity();
+    setLoading(false);
     void initAuth();
+
+    // Keep the app able to promote its local identity back to a verified session
+    // when connectivity returns, even if it was launched in airplane mode.
+    const handleOnline = () => { void initAuth(); };
+    window.addEventListener("online", handleOnline);
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (!mounted) return;
-      if (event === "SIGNED_OUT" || !session) { clearPrivateRouteCaches(); clearRememberedUser(); offlineSync.stopAutoSync(); setUser(null); setProfile(null); return; }
+      if (event === "SIGNED_OUT" || !session) {
+        clearPrivateRouteCaches();
+        clearRememberedUser();
+        offlineSync.stopAutoSync();
+        setUser(null);
+        setProfile(null);
+        return;
+      }
       if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
         const previousUserId = getRememberedUserId();
-        if (previousUserId && previousUserId !== session.user.id) { clearPrivateRouteCaches(); setProfile(null); }
+        if (previousUserId && previousUserId !== session.user.id) {
+          clearPrivateRouteCaches();
+          setProfile(null);
+        }
         rememberActiveUser(session.user.id);
         setUser(session.user);
         void fetchProfile(session.user.id);
       }
     });
-    return () => { mounted = false; offlineSync.stopAutoSync(); subscription.unsubscribe(); };
+
+    return () => {
+      mounted = false;
+      window.removeEventListener("online", handleOnline);
+      offlineSync.stopAutoSync();
+      subscription.unsubscribe();
+    };
   }, [supabase, fetchProfile]);
 
   useEffect(() => { if (!user) return; const timer = window.setTimeout(() => { void offlineSync.startAutoSync(); void offlineSync.syncAll(); }, 1500); return () => { window.clearTimeout(timer); offlineSync.stopAutoSync(); }; }, [user]);
