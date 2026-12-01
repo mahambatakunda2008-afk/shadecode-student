@@ -195,6 +195,7 @@ export async function buildLearnerBrainContext(
     recentTopics.length
       ? `Recently requested topics: ${recentTopics.map((row) => `${String(row.subject)}: ${String(row.topic)}`).join(" | ")}.`
       : "",
+    `Deterministic next teaching action: ${directive}. Apply the corresponding structure below, not just tone.`,
     "Personalization rules: use verified checkpoint outcomes to choose explanation depth and practice; revisit weak evidence with a fresh question; treat strong results as provisional until reinforced across sessions; never infer mastery from requests or lesson opens; do not reveal or invent personal details; never let memory override factual accuracy or the requested syllabus.",
   ].filter(Boolean);
 
