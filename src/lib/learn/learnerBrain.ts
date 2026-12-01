@@ -51,6 +51,48 @@ export async function rememberLearnerSignal(
   }
 }
 
+
+export type CheckpointTrend = {
+  trend: "insufficient" | "improving" | "persistent_support_needed" | "consistently_strong" | "mixed";
+  attempts: number;
+  recentAverage: number;
+  change: number | null;
+};
+
+/** Summarize independent, server-verified quiz attempts. This is a learning signal,
+ * not a mastery judgement. Duplicate attempt IDs are ignored. */
+export function summarizeCheckpointTrend(rows: Array<{
+  metadata?: unknown;
+  created_at?: string;
+}>): CheckpointTrend {
+  const seen = new Set<string>();
+  const attempts = rows.flatMap((row) => {
+    const metadata = row.metadata && typeof row.metadata === "object"
+      ? row.metadata as Record<string, unknown> : {};
+    const id = typeof metadata.attemptId === "string" ? metadata.attemptId : "";
+    const score = metadata.score;
+    if (!id || seen.has(id) || typeof score !== "number" || !Number.isFinite(score) || score < 0 || score > 100) return [];
+    seen.add(id);
+    return [{ id, score, createdAt: typeof row.created_at === "string" ? row.created_at : "" }];
+  }).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+
+  if (attempts.length < 3) return { trend: "insufficient", attempts: attempts.length, recentAverage: 0, change: null };
+  const first = attempts.slice(0, 2);
+  const recent = attempts.slice(-3);
+  const average = (values: typeof attempts) => values.reduce((sum, item) => sum + item.score, 0) / values.length;
+  const earlyAverage = average(first);
+  const recentAverage = average(recent);
+  const change = Math.round(recentAverage - earlyAverage);
+  const trend = change >= 12
+    ? "improving"
+    : recentAverage < 60
+      ? "persistent_support_needed"
+      : recentAverage >= 80
+        ? "consistently_strong"
+        : "mixed";
+  return { trend, attempts: attempts.length, recentAverage: Math.round(recentAverage), change };
+}
+
 export async function buildLearnerBrainContext(
   supabase: SupabaseClient,
   userId: string,
@@ -74,9 +116,9 @@ export async function buildLearnerBrainContext(
     data.filter((row) => row.event_type === "request")
       .map((row) => [normalizeLearnerTopic(String(row.subject ?? ""), String(row.topic ?? "")), row]),
   ).values()].slice(0, 8);
-  const demonstratedOutcomes = current
-    .filter((row) => row.event_type === "checkpoint_answered")
-    .slice(0, 3);
+  const checkpointRows = current.filter((row) => row.event_type === "checkpoint_answered");
+  const demonstratedOutcomes = checkpointRows.slice(0, 3);
+  const checkpointTrend = summarizeCheckpointTrend(checkpointRows);
 
   const lines = [
     "LEARNER MEMORY (private to this signed-in learner; signals from their other devices):",
@@ -91,6 +133,9 @@ export async function buildLearnerBrainContext(
             : "";
           return `${row.outcome || "recorded"}${score}`;
         }).join("; ")}. Treat each as evidence from one quiz, not proof of lasting mastery.`
+      : "",
+    checkpointTrend.trend !== "insufficient"
+      ? `Longitudinal quiz signal across ${checkpointTrend.attempts} distinct attempts: ${checkpointTrend.trend.replaceAll("_", " ")}; recent average ${checkpointTrend.recentAverage}%${checkpointTrend.change === null ? "" : `, change ${checkpointTrend.change >= 0 ? "+" : ""}${checkpointTrend.change} percentage points versus the first two attempts`}. This is a provisional performance trend, not proof of retention or mastery.`
       : "",
     recentTopics.length
       ? `Recently requested topics: ${recentTopics.map((row) => `${String(row.subject)}: ${String(row.topic)}`).join(" | ")}.`
