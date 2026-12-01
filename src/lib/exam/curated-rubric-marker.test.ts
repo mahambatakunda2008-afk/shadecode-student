@@ -53,6 +53,15 @@ describe("markWithCuratedRubric", () => {
     expect(result.score).toBe(0);
   });
 
+  it("does not match an accepted phrase at the end of a longer word", () => {
+    const suffixRubric: CuratedOfflineRubric = {
+      ...rubric,
+      criteria: [{ id: "mass", description: "Identifies mass", marks: 3, acceptedAnswers: ["mass"] }],
+    };
+    expect(markWithCuratedRubric("The sample is biomass.", suffixRubric, 3).score).toBe(0);
+    expect(markWithCuratedRubric("The sample has mass.", suffixRubric, 3).score).toBe(3);
+  });
+
   it("does not award a shorter accepted phrase nested inside a negated longer phrase", () => {
     const result = markWithCuratedRubric("The current is not directly proportional to potential difference.", rubric, 3);
     expect(result.score).toBe(2);
