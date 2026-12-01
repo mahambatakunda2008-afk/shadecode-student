@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { retrieveCortexKnowledge, type CortexKnowledgeGraph } from "./knowledge-graph";
 import { CAMBRIDGE_9709_LOG_EXP_GRAPH } from "./cambridge-9709-log-exp-graph";
 import { CAMBRIDGE_COMP_FOUNDATIONS_GRAPH } from "./cambridge-comp-foundations-graph";
+import { CAMBRIDGE_9618_FOUNDATIONS_GRAPH } from "./cambridge-9618-foundations-graph";
 import { runCortexRetrievalBenchmark, summarizeCortexRetrievalBenchmark } from "./knowledge-graph.benchmark";
 
 const graph: CortexKnowledgeGraph = {
@@ -85,7 +86,7 @@ describe("Cortex knowledge graph", () => {
 
   it("runs a labelled retrieval benchmark with bounded metrics", () => {
     const scores = runCortexRetrievalBenchmark();
-    expect(scores).toHaveLength(20);
+    expect(scores).toHaveLength(24);
     for (const score of scores) {
       expect(score.precision).toBeGreaterThanOrEqual(0);
       expect(score.precision).toBeLessThanOrEqual(1);
@@ -110,6 +111,7 @@ describe("Cortex knowledge graph", () => {
     const ids = [
       ...CAMBRIDGE_9709_LOG_EXP_GRAPH.nodes,
       ...CAMBRIDGE_COMP_FOUNDATIONS_GRAPH.nodes,
+      ...CAMBRIDGE_9618_FOUNDATIONS_GRAPH.nodes,
     ].map(node => node.conceptId);
     expect(new Set(ids).size).toBe(ids.length);
   });
