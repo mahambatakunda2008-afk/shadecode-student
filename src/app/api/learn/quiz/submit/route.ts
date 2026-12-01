@@ -111,6 +111,18 @@ export async function POST(req: Request) {
           questionCount: Number(result.questionCount),
           attemptId,
           evidenceScope: "single_quiz",
+          wrongChoices: Array.isArray(result.questions) ? result.questions.flatMap((review: unknown, index: number) => {
+            if (!review || typeof review !== "object") return [];
+            const item = review as Record<string, unknown>;
+            const selectedIndex = Number(item.selectedIndex);
+            const correctIndex = Number(item.correctIndex);
+            const question = questions[index];
+            const options = Array.isArray(question?.options) ? question.options : [];
+            if (!Number.isInteger(selectedIndex) || !Number.isInteger(correctIndex) || selectedIndex === correctIndex ||
+                typeof options[selectedIndex] !== "string" || typeof options[correctIndex] !== "string" ||
+                typeof question?.question !== "string") return [];
+            return [{ question: question.question.slice(0, 240), selectedOption: String(options[selectedIndex]).slice(0, 120) }];
+          }) : [],
         },
       });
     }
