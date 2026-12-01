@@ -79,8 +79,9 @@ export function UserProvider({ children }: { children: ReactNode }) {
         return;
       }
       try {
-        const { data: { session } } = await withTimeout(supabase.auth.getSession(), AUTH_BOOT_TIMEOUT_MS);
+        const { data: { session }, error } = await withTimeout(supabase.auth.getSession(), AUTH_BOOT_TIMEOUT_MS);
         if (!mounted) return;
+        if (!session && error) { restoreDeviceIdentity(); return; }
         const currentUser = session?.user ?? null;
         const previousUserId = getRememberedUserId();
         if (!currentUser) {
