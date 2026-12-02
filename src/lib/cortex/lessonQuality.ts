@@ -106,13 +106,13 @@ export const needsFormulaBlock = (subject: string, topic: string, prompt: string
 export function requiredSectionTypes(index: number, count: number, opts: { formula?: boolean } = {}): string[] {
   if (count < 2) return [];
   const required: string[] = [];
-  if (index === 0) required.push("objective", "map");
-  // Core sections each carry a worked example and a check, so the whole lesson reaches the deep-lesson
-  // minimums (3 examples/applications, 3 checkpoints) however many sections the plan has.
+  // The opening section contributes one worked example and checkpoint too. This keeps
+  // the deep-lesson minimums achievable even for the smallest four-section plan.
+  if (index === 0) required.push("objective", "map", "concept", "example", "checkpoint");
   if (index >= 1 && index <= count - 2) required.push("example", "checkpoint");
   if (index === 1) required.push("structure");
   if (count > 2 && index === Math.min(2, count - 2)) required.push("mechanism", ...(opts.formula ? ["formula"] : []));
-  if (count > 2 && index === count - 2) required.push("synthesis");
+  if (count > 2 && index === count - 2) required.push("synthesis", "mistake");
   if (index === count - 1) required.push("curiosity", "practice", "summary");
   return required;
 }
