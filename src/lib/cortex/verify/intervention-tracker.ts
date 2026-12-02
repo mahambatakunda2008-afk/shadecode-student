@@ -1,5 +1,6 @@
 type PendingIntervention = {
   id: string;
+  receiptId?: string;
   subject: string;
   topic: string;
   level: "hint" | "method" | "solution";
@@ -28,7 +29,7 @@ function read(userId: string): PendingIntervention[] {
   try {
     const parsed = JSON.parse(localStorage.getItem(keyFor(userId)) || "[]");
     return Array.isArray(parsed) ? parsed.filter(item =>
-      item && typeof item.id === "string" && typeof item.subject === "string" &&
+      item && typeof item.id === "string" && (item.receiptId === undefined || (typeof item.receiptId === "string" && /^[0-9a-f-]{36}$/i.test(item.receiptId))) && typeof item.subject === "string" &&
       typeof item.topic === "string" && ["hint", "method", "solution"].includes(item.level) &&
       typeof item.questionFingerprint === "string" && typeof item.createdAt === "string" &&
       (item.linkedTransferFingerprints === undefined || (Array.isArray(item.linkedTransferFingerprints) && item.linkedTransferFingerprints.every((value: unknown) => typeof value === "string"))),
@@ -46,13 +47,14 @@ function write(userId: string, items: PendingIntervention[]) {
 /** Record that help was delivered. Stores no question, answer, image or explanation text. */
 export function recordVerifyIntervention(input: {
   userId: string; subject?: string; topic?: string; level: "hint" | "method" | "solution"; question?: string;
-  id?: string; occurredAt?: string;
+  id?: string; receiptId?: string; occurredAt?: string;
   teachingStrategy?: "guided-reconstruction" | "worked-example" | "retrieval-and-transfer" | "diagnostic-first";
 }) {
   if (typeof window === "undefined" || !input.userId || !input.subject?.trim() || !input.topic?.trim() || !input.question?.trim()) return;
   const now = input.occurredAt || new Date().toISOString();
   const next: PendingIntervention = {
     id: input.id || `vi_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`,
+    ...(input.receiptId && /^[0-9a-f-]{36}$/i.test(input.receiptId) ? { receiptId: input.receiptId } : {}),
     subject: input.subject.trim().slice(0, 100),
     topic: input.topic.trim().slice(0, 100),
     level: input.level,
@@ -94,6 +96,7 @@ export function consumeVerifyIntervention(input: {
   write(input.userId, remaining);
   return {
     interventionId: index.item.id,
+    ...(index.item.receiptId ? { receiptId: index.item.receiptId } : {}),
     interventionLevel: index.item.level,
     interventionToAttemptHours: Math.round(((attemptTime - interventionTime) / 3_600_000) * 10) / 10,
     freshTransfer,
