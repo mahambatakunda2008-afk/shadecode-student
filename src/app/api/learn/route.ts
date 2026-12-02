@@ -959,6 +959,11 @@ export async function PATCH(req: Request) {
     if (typeof lessonId !== "string" || !lessonId.trim() || typeof progress !== "number" || !Number.isFinite(progress)) {
       return NextResponse.json({ error: "Missing or invalid lessonId or progress" }, { status: 400 });
     }
+    // Keep the progress write path consistent with GET: learn_lessons.id is a UUID.
+    // Reject route slugs and malformed values before PostgREST/Postgres can cast them.
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(lessonId)) {
+      return NextResponse.json({ error: "Lesson not found" }, { status: 404 });
+    }
 
     const clamped = Math.min(100, Math.max(0, Math.round(progress)));
     const { data: updated, error } = await supabase
