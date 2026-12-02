@@ -9,6 +9,7 @@ import { mutationQueue } from "@/lib/offline/mutationQueue";
 import { offlineStorage } from "@/lib/offline/storage";
 import { offlineSync } from "@/lib/offline/sync";
 import { getRememberedUserId } from "@/lib/local-first/identity";
+import { resolveOfflineQueueOwner } from "@/lib/offline/queueOwner";
 import { combineOfflineSyncStatus, summarizePendingLessonFailures } from "@/lib/offline/syncStatus";
 import { summarizeFailedMutations, type FailedChangeSummary } from "@/lib/offline/failureSummary";
 
@@ -41,7 +42,7 @@ export default function OfflineShell() {
         // When launched offline, Supabase may have no readable session even though
         // this device has a remembered learner and locally queued work. The remembered
         // identity is only used to inspect that learner's IndexedDB queues.
-        const userId = session?.user?.id ?? (!isOnline ? getRememberedUserId() : null);
+        const userId = resolveOfflineQueueOwner(session?.user?.id ?? null, isOnline, getRememberedUserId());
         if (!userId) {
           if (!cancelled) {
             setStatus({ pending: 0, failed: 0 });
