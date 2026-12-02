@@ -31,6 +31,10 @@ export async function POST(req: Request) {
     const body = await req.json();
     const attemptId = typeof body.attemptId === "string" ? body.attemptId : "";
     const answers = Array.isArray(body.answers) ? body.answers : null;
+    const verifyReceiptId = body.verifyInterventionReceiptId == null ? null : body.verifyInterventionReceiptId;
+    if (verifyReceiptId !== null && (typeof verifyReceiptId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(verifyReceiptId))) {
+      return NextResponse.json({ error: "Invalid Verify intervention receipt." }, { status: 400 });
+    }
     if (!attemptId || !/^[0-9a-f-]{36}$/i.test(attemptId) || !answers || answers.length < 1 || answers.length > 50 ||
         !answers.every((value: unknown) => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 3)) {
       return NextResponse.json({ error: "A valid attemptId and answer selections are required." }, { status: 400 });
@@ -54,7 +58,7 @@ export async function POST(req: Request) {
         retryable: !conflict,
       }, { status: conflict ? 409 : 503 });
     }
-    if (claim?.status === "completed") return NextResponse.json(claim.result);
+    if (claim?.status === "completed" && !verifyReceiptId) return NextResponse.json(claim.result);
 
     const { data: attempt, error: attemptError } = await admin.from("lesson_quiz_attempts")
       .select("id,lesson_id,questions,status,answers")
@@ -82,8 +86,9 @@ export async function POST(req: Request) {
     // One database transaction grades the server-owned answer key, records
     // curriculum mastery, persists the Cortex event, invalidates recommendations,
     // and finalizes the attempt. Replaying this RPC returns the saved result.
-    const { data: result, error: completionError } = await learnerClient.rpc("complete_lesson_quiz_attempt", {
+    const { data: result, error: completionError } = await learnerClient.rpc("complete_lesson_quiz_attempt_with_verify_receipt", {
       p_attempt_id: attemptId,
+      p_receipt_id: verifyReceiptId,
     });
     if (completionError || !result) {
       console.error("Atomic quiz completion error:", completionError);
