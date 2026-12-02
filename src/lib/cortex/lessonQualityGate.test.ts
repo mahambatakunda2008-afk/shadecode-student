@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkCompleteness, validateLessonStructure } from "./validators";
 import type { StructuredLesson } from "./templates";
-import { lessonQualityFailures, requiredSectionTypes } from "./lessonQuality";
+import { lessonQualityFailures, requiredSectionTypes, removeInvalidOptionalExamBlocks } from "./lessonQuality";
 
 function lesson(overrides: Record<string, unknown> = {}) {
   return {
@@ -24,6 +24,20 @@ function lesson(overrides: Record<string, unknown> = {}) {
 }
 
 describe("Learn quality gate", () => {
+  it("drops optional exam advice when it is not an actual question or task", () => {
+    const blocks = [
+      { type: "concept", content: "Thermodynamics explains energy transfer." },
+      { type: "exam", content: "Exam tip: Always state the system boundary and sign convention." },
+      { type: "practice", content: "Calculate the change in internal energy." },
+    ];
+    expect(removeInvalidOptionalExamBlocks(blocks).map((block) => block.type)).toEqual(["concept", "practice"]);
+  });
+
+  it("preserves exam blocks that contain a concrete question", () => {
+    const blocks = [{ type: "exam", content: "Question: Explain why heat flows from hot to cold." }];
+    expect(removeInvalidOptionalExamBlocks(blocks)).toEqual(blocks);
+  });
+
   it("accepts a complete structured lesson", () => {
     const value = lesson();
     expect(validateLessonStructure(value).isValid).toBe(true);
