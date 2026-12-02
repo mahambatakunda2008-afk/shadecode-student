@@ -12,6 +12,7 @@ import { awardXp, getXp, recordStudyDay } from "@/lib/local-first/gamification";
 import { offlineSync } from "@/lib/offline/sync";
 import { taskCompletedEvent } from "@/lib/intelligence/emitLearningEvent";
 import { trackEvent } from "@/lib/traction/client";
+import { useUser } from "@/contexts/UserContext";
 
 type Subject = { id: string; name: string };
 type Task = { id: string; subject_id: string; title: string; completed: boolean };
@@ -21,6 +22,7 @@ const toTasks = (items: Awaited<ReturnType<typeof localTasks.list>>): Task[] => 
 
 export default function TasksLocalFirstV2() {
   const router = useRouter();
+  const { user: activeUser, loading: userLoading } = useUser();
   const supabase = useMemo(() => createClient(), []);
   const [userId, setUserId] = useState<string | null>(null);
   const [subjects, setSubjects] = useState<Subject[]>([]);
@@ -87,38 +89,39 @@ export default function TasksLocalFirstV2() {
 
   useEffect(() => {
     let active = true;
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      const nextUserId = session?.user.id ?? null;
-      if (activeUserRef.current === nextUserId) return;
-      activeUserRef.current = nextUserId;
-      setUserId(nextUserId);
-      setSubjects([]);
-      setTasks([]);
-      setXp(0);
-      setLevel(1);
-      setNewSubject("");
-      setNewTasks({});
-      setRefreshing(false);
-      setLoading(Boolean(nextUserId));
-      if (!nextUserId) {
+    if (userLoading) return () => { active = false; };
+    const nextUserId = activeUser?.id ?? null;
+    if (activeUserRef.current === nextUserId) return () => { active = false; };
+    activeUserRef.current = nextUserId;
+    setUserId(nextUserId);
+    setSubjects([]);
+    setTasks([]);
+    setXp(0);
+    setLevel(1);
+    setNewSubject("");
+    setNewTasks({});
+    setRefreshing(false);
+    setLoading(Boolean(nextUserId));
+    if (!nextUserId) {
+      setLoading(false);
+      router.push("/auth/login");
+      return () => { active = false; };
+    }
+    // UserContext restores a remembered device identity while offline. It is
+    // sufficient for opening this account's local records, never for server writes.
+    void loadLocal(nextUserId).then(() => {
+      if (!active || activeUserRef.current !== nextUserId) return;
+      setLoading(false);
+      void Promise.resolve().then(() => refreshFromServer(nextUserId));
+    }).catch(error => {
+      console.error("[TasksLocalFirst] load failed", error);
+      if (active && activeUserRef.current === nextUserId) {
         setLoading(false);
-        router.push("/auth/login");
-        return;
+        notify("Your local workspace could not be opened.");
       }
-      void loadLocal(nextUserId).then(() => {
-        if (!active || activeUserRef.current !== nextUserId) return;
-        setLoading(false);
-        void Promise.resolve().then(() => refreshFromServer(nextUserId));
-      }).catch(error => {
-        console.error("[TasksLocalFirst] load failed", error);
-        if (active && activeUserRef.current === nextUserId) {
-          setLoading(false);
-          notify("Your local workspace could not be opened.");
-        }
-      });
     });
-    return () => { active = false; subscription.unsubscribe(); };
-  }, [loadLocal, notify, refreshFromServer, router, supabase]);
+    return () => { active = false; };
+  }, [activeUser?.id, loadLocal, notify, refreshFromServer, router, userLoading]);
 
   useEffect(() => {
     if (!userId) return;
