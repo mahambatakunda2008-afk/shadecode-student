@@ -8,6 +8,7 @@ import { BandwidthProvider } from "@/contexts/BandwidthContext";
 import { ThemeContextProvider } from "@/contexts/ThemeContext";
 import { RouteNavigationGuard } from "@/components/layout/RouteNavigationGuard";
 import ServiceWorkerRegistration from "@/components/ServiceWorkerRegistration";
+import OfflineNavigationFallback from "@/components/OfflineNavigationFallback";
 import OfflineShell from "@/components/OfflineShell";
 import PWAInstallPrompt from "@/components/PWAInstallPrompt";
 import InAppSurvey from "@/components/traction/InAppSurvey";
@@ -77,6 +78,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             {children}
             <StudentWebMCP />
             <ServiceWorkerRegistration />
+            <OfflineNavigationFallback />
             <OfflineShell />
             <PWAInstallPrompt />
             <InAppSurvey />
