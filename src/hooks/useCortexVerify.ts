@@ -219,6 +219,7 @@ ${buildVerifyLearnerContext(localModel, { subject: attempt.subject })}\n\n${loca
       data = {
         ...selectHelpResult(data, (adaptiveLevel || attempt.level || "hint") as VerifyHelpLevel),
         ...(wasAdaptivelySelected ? { adaptiveSelection: true } : {}),
+        ...(data.interventionReceiptId ? { interventionReceiptId: data.interventionReceiptId } : {}),
         ...(data.teachingStrategy ? { teachingStrategy: data.teachingStrategy, teachingStrategyConfidence: data.teachingStrategyConfidence } : {}),
       } as VerifyResult;
       recordVerifyIntervention({
