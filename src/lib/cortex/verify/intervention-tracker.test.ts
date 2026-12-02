@@ -18,16 +18,29 @@ describe("Cortex Verify intervention tracking", () => {
     const base = Date.now() - 2 * 60 * 60 * 1000;
     recordVerifyIntervention({
       userId: "learner-1", subject: "Mathematics", topic: "Algebra", level: "method",
-      question: "Solve 2x + 3 = 9", id: "vi_intervention1_1234567", occurredAt: new Date(base).toISOString(),
+      question: "Solve 2x + 3 = 9", id: "vi_intervention1_1234567", receiptId: "7a4d91d2-1f1a-4d18-8b9e-1d3d0f6a2b44", occurredAt: new Date(base).toISOString(),
     });
     const linked = consumeVerifyIntervention({
       userId: "learner-1", subject: "Mathematics", topic: "Algebra",
       question: "Solve 3x - 4 = 11", occurredAt: new Date(base + 90 * 60 * 1000).toISOString(),
     });
     expect(linked).toEqual({
-      interventionId: "vi_intervention1_1234567", interventionLevel: "method",
+      interventionId: "vi_intervention1_1234567", receiptId: "7a4d91d2-1f1a-4d18-8b9e-1d3d0f6a2b44", interventionLevel: "method",
       interventionToAttemptHours: 1.5, freshTransfer: true,
     });
+  });
+
+  it("ignores malformed server receipt identifiers", () => {
+    installStorage();
+    recordVerifyIntervention({
+      userId: "learner-1", subject: "Physics", topic: "Waves", level: "hint",
+      question: "Define wavelength", receiptId: "not-a-uuid",
+    });
+    const linked = consumeVerifyIntervention({
+      userId: "learner-1", subject: "Physics", topic: "Waves", question: "Explain wave speed",
+    });
+    expect(linked).not.toBeNull();
+    expect(linked).not.toHaveProperty("receiptId");
   });
 
   it("keeps an intervention open for two distinct fresh-transfer attempts", () => {
