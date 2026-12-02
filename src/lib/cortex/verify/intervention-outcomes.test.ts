@@ -7,6 +7,7 @@ const event = (input: {
   teachingStrategy?: "guided-reconstruction" | "worked-example" | "retrieval-and-transfer" | "diagnostic-first";
 }) => ({
   type: "question_attempted",
+  source: "lesson_quiz",
   created_at: input.at,
   data: {
     attemptId: input.attemptId,
