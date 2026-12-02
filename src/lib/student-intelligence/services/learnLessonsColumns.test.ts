@@ -34,8 +34,12 @@ describe("learn_lessons column contract", () => {
 
   it("/api/learn answers 404 for a non-UUID lessonId before querying", () => {
     const source = readFileSync("src/app/api/learn/route.ts", "utf8");
-    expect(source.indexOf("Lesson not found.")).toBeLessThan(source.indexOf('.eq("id", lessonId).maybeSingle()'));
-    expect(source).toContain("[0-9a-f]{8}-[0-9a-f]{4}");
+    const getHandler = source.slice(source.indexOf("export async function GET"), source.indexOf("export async function POST"));
+    const guard = getHandler.indexOf('if (!/^[0-9a-f]{8}-[0-9a-f]{4}');
+    const query = getHandler.indexOf('.eq("id", lessonId).maybeSingle()');
+    expect(guard).toBeGreaterThanOrEqual(0);
+    expect(query).toBeGreaterThan(guard);
+    expect(getHandler).toContain('error: "Lesson not found."');
   });
 
   it("PATCH rejects non-UUID lesson IDs before the progress update query", () => {
