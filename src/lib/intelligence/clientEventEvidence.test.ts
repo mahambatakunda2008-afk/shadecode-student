@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sanitizeClientLearningEvidenceMetadata } from "./clientEventEvidence";
+import { isServerOwnedLearningEventSource, sanitizeClientLearningEvidenceMetadata } from "./clientEventEvidence";
 
 describe("client learning event evidence boundary", () => {
   it("removes browser-supplied correctness, scores and trust claims", () => {
@@ -45,5 +45,19 @@ describe("client learning event evidence boundary", () => {
       offline: false,
     });
     expect(sanitizeClientLearningEvidenceMetadata(undefined)).toBeUndefined();
+  });
+});
+
+
+describe("server-owned learning event source boundary", () => {
+  it("reserves lesson quiz provenance for the database grading transaction", () => {
+    expect(isServerOwnedLearningEventSource("lesson_quiz")).toBe(true);
+    expect(isServerOwnedLearningEventSource("LESSON_QUIZ")).toBe(true);
+  });
+
+  it("does not reserve ordinary client telemetry sources", () => {
+    expect(isServerOwnedLearningEventSource("cortex-verify")).toBe(false);
+    expect(isServerOwnedLearningEventSource("exam-sim")).toBe(false);
+    expect(isServerOwnedLearningEventSource("unknown")).toBe(false);
   });
 });
