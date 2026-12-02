@@ -198,7 +198,7 @@ describe("required block types per section", () => {
   it("places the deep-lesson stages across a seven-section lesson", () => {
     const all = Array.from({ length: 7 }, (_, i) => requiredSectionTypes(i, 7)).flat();
     for (const type of ["objective", "map", "concept", "example", "checkpoint", "structure", "mechanism", "synthesis", "curiosity", "practice", "mistake", "summary"]) expect(all).toContain(type);
-    expect(requiredSectionTypes(0, 7)).toEqual(["objective", "map"]);
+    expect(requiredSectionTypes(0, 7)).toEqual(["objective", "map", "concept", "example", "checkpoint"]);
     expect(requiredSectionTypes(6, 7)).toEqual(["curiosity", "practice", "summary"]);
     expect(requiredSectionTypes(1, 7)).toEqual(["example", "checkpoint", "structure"]);
   });
@@ -210,7 +210,7 @@ describe("required block types per section", () => {
     expect(four.filter((t) => t === "example" || t === "application").length).toBeGreaterThanOrEqual(3);
   });
   it("reports only the missing types, honouring aliases", () => {
-    expect(missingSectionTypes(["concept", "objective"], 0, 7)).toEqual(["map"]);
+    expect(missingSectionTypes(["concept", "objective"], 0, 7)).toEqual(["map", "example", "checkpoint"]);
     expect(missingSectionTypes(["recap", "curiosity", "practice", "mistake", "application", "checkpoint"], 6, 7)).toEqual([]);
   });
 });
