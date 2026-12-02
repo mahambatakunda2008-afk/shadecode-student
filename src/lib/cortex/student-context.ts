@@ -181,7 +181,7 @@ export async function resolveAuthenticatedCortexStudentContext(
     : Promise.resolve({ data: [], error: null });
   const mistakeEventsQuery = supabase
     .from("cortex_events")
-    .select("type, data, created_at")
+    .select("type, source, data, created_at")
     .eq("user_id", userId)
     .in("type", ["question_attempted", "quiz_completed", "exam_completed", "activity_completed"])
     .order("created_at", { ascending: false });
