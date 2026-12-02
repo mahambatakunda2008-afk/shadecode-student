@@ -101,6 +101,9 @@ async function handleRsc(event, request) {
 }
 
 async function handleAsset(event, request, url) {
+  const lessonAssets = await caches.open(LESSON_ASSET_CACHE);
+  const lessonAsset = await lessonAssets.match(request);
+  if (lessonAsset) return lessonAsset;
   const cache = await caches.open(STATIC_CACHE);
   const immutable = isImmutableAsset(url.pathname);
   const cached = await cache.match(request, immutable ? { ignoreSearch: true } : undefined);
@@ -214,11 +217,6 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname === "/sw.js" || url.pathname.startsWith("/api/") || request.headers.has("authorization")) return;
 
   const isRsc = url.searchParams.has("_rsc") || request.headers.get("RSC") === "1";
-  if (!url.pathname.startsWith("/api/") && !request.headers.has("authorization")) {
-    const assetCache = caches.open(LESSON_ASSET_CACHE);
-    event.respondWith(safely(assetCache.then((cache) => cache.match(request)).then((cached) => cached || fetch(request))));
-    return;
-  }
   const safely = (handler) => handler.catch(() => fetch(request));
 
   if (request.mode === "navigate") {
