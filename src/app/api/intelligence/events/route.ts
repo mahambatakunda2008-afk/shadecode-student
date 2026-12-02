@@ -6,7 +6,7 @@ import { projectLearningEvent } from "@/lib/intelligence/projectLearningEvent";
 import { resolveUserSystemCurriculum } from "@/lib/curriculum/user-resolution";
 import { resolveVerifiedCurriculumTopic } from "@/lib/curriculum/topic-mapping";
 import { sanitizeVerifyInterventionMetadata } from "@/lib/intelligence/verifyInterventionMetadata";
-import { sanitizeClientLearningEvidenceMetadata } from "@/lib/intelligence/clientEventEvidence";
+import { isServerOwnedLearningEventSource, sanitizeClientLearningEvidenceMetadata } from "@/lib/intelligence/clientEventEvidence";
 
 export const dynamic = "force-dynamic";
 
@@ -37,9 +37,14 @@ export async function POST(request: NextRequest) {
     const body: unknown = await request.json();
     if (!isRecord(body)) return NextResponse.json({ error: "Invalid event payload" }, { status: 400 });
 
+    const requestedSource = asString(body.source) ?? "unknown";
+    if (isServerOwnedLearningEventSource(requestedSource)) {
+      return NextResponse.json({ error: "This learning-event source is reserved for trusted server transactions." }, { status: 403 });
+    }
+
     const input: SupportedSourceEvent = {
       userId: user.id,
-      source: asString(body.source) ?? "unknown",
+      source: requestedSource,
       sourceEventId: asString(body.sourceEventId) ?? "",
       type: asString(body.type) ?? "",
       occurredAt: asString(body.occurredAt),
