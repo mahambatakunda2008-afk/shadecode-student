@@ -32,10 +32,17 @@ export function blendMastery(
   const mastery = transitionMastery(existing?.mastery_score ?? null, newAttemptPercentage);
   const lastScore = Math.max(0, Math.min(100, Number.isFinite(newAttemptPercentage) ? newAttemptPercentage : 0));
 
+  // Keep the projected delta at the same two-decimal precision as the
+  // persisted mastery score. Binary floating-point subtraction can otherwise
+  // produce values such as 4.200000000000003 for an exact 4.20-point change.
+  const trend = existing
+    ? Math.round((mastery - existing.mastery_score + Number.EPSILON) * 100) / 100
+    : 0;
+
   return {
     mastery_score: mastery,
     last_score: lastScore,
     attempts: (existing?.attempts ?? 0) + 1,
-    trend: existing ? mastery - existing.mastery_score : 0,
+    trend,
   };
 }
