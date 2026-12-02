@@ -9,7 +9,7 @@ const DB_VERSION = 9;
 
 export interface OfflineLesson {
   id: string; ownerUserId?: string; title: string; subject: string; subjectId?: string; topic?: string; description?: string;
-  blocks?: Array<Record<string, unknown>>; difficulty?: string;
+  blocks?: Array<Record<string, unknown>>; difficulty?: string; assetUrls?: string[]; missingAssetUrls?: string[];
   downloadedAt: string; lastSyncedAt?: string; size: number;
   progress?: number; completed?: boolean;
   generationJobId?: string;
