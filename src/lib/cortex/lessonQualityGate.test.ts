@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkCompleteness, validateLessonStructure } from "./validators";
 import type { StructuredLesson } from "./templates";
-import { lessonQualityFailures } from "./lessonQuality";
+import { lessonQualityFailures, requiredSectionTypes } from "./lessonQuality";
 
 function lesson(overrides: Record<string, unknown> = {}) {
   return {
@@ -61,6 +61,16 @@ describe("generated lesson title normalization", () => {
     const { normalizeGeneratedLessonTitle } = await import("./lessonQuality");
     expect(normalizeGeneratedLessonTitle("Kinematics: Motion and acceleration", "Physics")).toBe("Kinematics: Motion and acceleration");
     expect(normalizeGeneratedLessonTitle("x".repeat(300), "Physics")).toHaveLength(255);
+  });
+});
+
+describe("sectioned lesson generation contract", () => {
+  it("keeps the final section requirements achievable so lessons can finish", () => {
+    expect(requiredSectionTypes(5, 6)).toEqual(["curiosity", "practice", "summary"]);
+  });
+
+  it("still requires a synthesis section immediately before the final section", () => {
+    expect(requiredSectionTypes(4, 6)).toContain("synthesis");
   });
 });
 
