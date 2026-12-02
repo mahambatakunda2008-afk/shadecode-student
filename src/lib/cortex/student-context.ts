@@ -52,6 +52,7 @@ export interface StudentTopicEvidence {
   stability: number | null;
   errorRate: number | null;
   uncertainty: number | null;
+  recentImprovement: number | null;
   lastObservedAt: string | null;
   evidenceState: EvidenceState;
   learnerState: LearnerTopicState;
@@ -266,6 +267,7 @@ export async function resolveAuthenticatedCortexStudentContext(
       stability: hasEvidence && typeof row.stability === "number" ? row.stability : null,
       errorRate,
       uncertainty: hasEvidence && typeof row.uncertainty === "number" ? row.uncertainty : null,
+      recentImprovement: hasEvidence && typeof row.recent_improvement === "number" ? row.recent_improvement : null,
       lastObservedAt: hasEvidence ? row.last_attempted : null,
       evidenceState: hasEvidence ? "available" : "insufficient_evidence",
       learnerState: deriveLearnerTopicState({
