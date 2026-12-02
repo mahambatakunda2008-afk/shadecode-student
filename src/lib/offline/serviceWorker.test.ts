@@ -378,7 +378,7 @@ describe("sign-out", () => {
     network.set("/learn", () => new Response("flight"));
     await get("/learn?_rsc=1", "cors", { RSC: "1" });
     await fire("message", { data: { type: "CLEAR_APP_CACHE" } });
-    expect([...cachesMock.stores.keys()]).toEqual(["shadecode-static-v9"]);
+    expect([...cachesMock.stores.keys()]).toEqual(["shadecode-lesson-assets-v1", "shadecode-static-v9"]);
     offline = true;
     expect((await get("/_next/static/chunks/a-1.js", "cors")).response?.type).not.toBe("error");
   });
