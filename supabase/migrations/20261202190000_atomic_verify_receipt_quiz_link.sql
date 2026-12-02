@@ -10,6 +10,13 @@ alter table public.cortex_verify_intervention_assessment_links enable row level 
 revoke all on public.cortex_verify_intervention_assessment_links from public, anon, authenticated;
 grant select, insert, update, delete on public.cortex_verify_intervention_assessment_links to service_role;
 
+-- Keep the receipt's consumed pair valid if an attempt is ever deleted.
+alter table public.cortex_verify_intervention_receipts
+  drop constraint if exists cortex_verify_intervention_receipts_consumed_attempt_id_fkey;
+alter table public.cortex_verify_intervention_receipts
+  add constraint cortex_verify_receipts_consumed_attempt_fk
+  foreign key (consumed_attempt_id) references public.lesson_quiz_attempts(id) on delete restrict;
+
 create or replace function public.complete_lesson_quiz_attempt_with_verify_receipt(
   p_attempt_id uuid,
   p_receipt_id uuid default null
