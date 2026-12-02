@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { useUser } from "@/contexts/UserContext";
 import { useRouter } from "next/navigation";
 import { emitCortexEvent } from "@/lib/cortex/events/emit";
 import { ShadecodeFeatureIcon } from "@/components/brand/ShadecodeFeatureIcon";
@@ -67,6 +68,7 @@ export default function Timetable() {
   const activeUserRef = useRef<string | null | undefined>(undefined);
   const [subjectColorMap, setSubjectColorMap] = useState<Record<string, string>>({});
   const router = useRouter();
+  const { user: activeUser, loading: userLoading } = useUser();
   const [supabase] = useState(() => createClient());
 
   useEffect(() => {
@@ -84,6 +86,8 @@ export default function Timetable() {
         setSaved(true);
       }
 
+      // A remembered device identity is only for local data access. Never use
+      // it to authorize Supabase reads or writes while offline.
       if (typeof navigator !== "undefined" && navigator.onLine) {
         const [{ data: subjectsData }, { data: timetableData }] = await Promise.all([
           supabase.from("subjects").select("*").eq("user_id", id),
@@ -106,30 +110,30 @@ export default function Timetable() {
         }
       }
     };
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      const nextUserId = session?.user.id ?? null;
-      if (activeUserRef.current === nextUserId) return;
-      activeUserRef.current = nextUserId;
-      setUserId(nextUserId);
-      setUserSubjects([]);
-      setSelectedSubjects([]);
-      setCustomSubject("");
-      setSchedule([]);
-      setSaved(false);
-      setLoading(false);
-      setSaveError(null);
-      setScheduleError(null);
-      setSubjectColorMap({});
-      if (!nextUserId) {
-        router.push("/auth/login");
-        return;
-      }
-      void Promise.resolve().then(() => initializeUser(nextUserId)).catch(error => {
-        if (activeUserRef.current === nextUserId) console.error("[Timetable] local-first initialization failed:", error);
-      });
+
+    if (userLoading) return () => { active = false; };
+    const nextUserId = activeUser?.id ?? null;
+    if (activeUserRef.current === nextUserId) return () => { active = false; };
+    activeUserRef.current = nextUserId;
+    setUserId(nextUserId);
+    setUserSubjects([]);
+    setSelectedSubjects([]);
+    setCustomSubject("");
+    setSchedule([]);
+    setSaved(false);
+    setLoading(false);
+    setSaveError(null);
+    setScheduleError(null);
+    setSubjectColorMap({});
+    if (!nextUserId) {
+      router.push("/auth/login");
+      return () => { active = false; };
+    }
+    void initializeUser(nextUserId).catch(error => {
+      if (activeUserRef.current === nextUserId) console.error("[Timetable] local-first initialization failed:", error);
     });
-    return () => { active = false; subscription.unsubscribe(); };
-  }, [router, supabase]);
+    return () => { active = false; };
+  }, [activeUser?.id, router, supabase, userLoading]);
 
   useEffect(() => {
     if (!userId) return;
