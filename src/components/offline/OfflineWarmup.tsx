@@ -4,7 +4,7 @@ import { useEffect, useMemo } from "react";
 import { useUser } from "@/contexts/UserContext";
 import { getAcademicExperience, normalizeStudyLevel } from "@/lib/academic/experience";
 import { getExperienceNavGroups } from "@/lib/navigation";
-import { OFFLINE_WARM_VERSION, WARM_START_DELAY_MS, getOfflineWarmRoutes, shouldWarmRoutes, warmSucceeded, warmStorageKey } from "@/lib/offline/warmPolicy";
+import { OFFLINE_WARM_VERSION, WARM_START_DELAY_MS, coreRouteHrefs, getOfflineWarmRoutes, shouldWarmRoutes, warmSucceeded, warmStorageKey } from "@/lib/offline/warmPolicy";
 
 type Connection = { saveData?: boolean; effectiveType?: string };
 type WarmDone = { type?: string; version?: string; pages?: number; skipped?: number; assets?: number; failed?: number };
@@ -20,7 +20,8 @@ export default function OfflineWarmup() {
   const routes = useMemo(() => {
     const experience = getAcademicExperience(normalizeStudyLevel(profile?.study_level));
     const navGroups = getExperienceNavGroups(experience, profile?.curriculum_subjects, profile?.subjects);
-    return getOfflineWarmRoutes(navGroups);
+    // Put core destinations first because the worker has a strict route cap.
+    return [...new Set([...coreRouteHrefs(), ...getOfflineWarmRoutes(navGroups)])];
   }, [profile?.study_level, profile?.curriculum_subjects, profile?.subjects]);
 
   useEffect(() => {
