@@ -20,6 +20,7 @@ import { localFirstStore } from "@/lib/local-first/store";
 import { useAchievementsContext } from "@/contexts/AchievementsContext";
 import { useLessonNarration } from "@/hooks/useLessonNarration";
 import { trackEvent } from "@/lib/traction/client";
+import { getRememberedUserId } from "@/lib/local-first/identity";
 
 type LessonBlock = { type: string; title?: string; content: string };
 function isLessonBlock(value: unknown): value is LessonBlock {
@@ -291,8 +292,38 @@ export default function LessonDetailPage() {
         const { data } = await sb.auth.getSession();
         if (data?.session) { setCurrentUser(data.session.user.id); await loadLesson(data.session.access_token, data.session.user.id); return; }
       } catch {}
-      if (navigator.onLine) router.push("/login");
-      else { setError("Sign in to access saved lessons. This device has no verified offline session for this account."); setLoading(false); }
+      if (navigator.onLine) {
+        router.push("/login");
+        return;
+      }
+
+      // A remembered identity is not an authenticated session. It may only open
+      // this learner's already-downloaded local lesson while the device is offline.
+      const rememberedUserId = getRememberedUserId();
+      if (rememberedUserId) {
+        setCurrentUser(rememberedUserId);
+        try {
+          const cached = await offlineStorage.getLesson(lessonId, rememberedUserId);
+          if (cached) {
+            const cachedLesson: Lesson = {
+              ...cached,
+              description: cached.description ?? "",
+              difficulty: cached.difficulty ?? "medium",
+              progress: cached.progress ?? 0,
+              completed: cached.completed ?? false,
+              blocks: (cached.blocks as unknown as LessonBlock[]) ?? [],
+              updated_at: cached.lastSyncedAt,
+            };
+            setLesson(await applyPendingLocalProgress(cachedLesson, rememberedUserId));
+            setLoading(false);
+            return;
+          }
+        } catch {
+          // The local cache may be unavailable or not yet initialized.
+        }
+      }
+      setError("This lesson has not been saved on this device yet. Open it while online to make it available offline.");
+      setLoading(false);
     })();
   }, [lessonId]);
 
