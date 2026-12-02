@@ -197,7 +197,7 @@ import { missingSectionTypes, requiredSectionTypes } from "./lessonQuality";
 describe("required block types per section", () => {
   it("places the deep-lesson stages across a seven-section lesson", () => {
     const all = Array.from({ length: 7 }, (_, i) => requiredSectionTypes(i, 7)).flat();
-    for (const type of ["objective", "map", "structure", "mechanism", "synthesis", "curiosity", "practice", "mistake", "summary"]) expect(all).toContain(type);
+    for (const type of ["objective", "map", "concept", "example", "checkpoint", "structure", "mechanism", "synthesis", "curiosity", "practice", "mistake", "summary"]) expect(all).toContain(type);
     expect(requiredSectionTypes(0, 7)).toEqual(["objective", "map"]);
     expect(requiredSectionTypes(6, 7)).toEqual(["curiosity", "practice", "mistake", "summary", "application", "checkpoint"]);
     expect(requiredSectionTypes(1, 7)).toEqual(["example", "checkpoint", "structure"]);
