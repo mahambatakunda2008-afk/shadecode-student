@@ -172,6 +172,12 @@ export async function POST(req: Request) {
     const levelWasExplicitlyChosen = formData.get("levelExplicit") === "true";
     let adaptiveHelpLevel: "hint" | "method" | "solution" | null = null;
     let teachingStrategy: VerifyTeachingStrategyResult | null = null;
+    let verifiedReceiptContext: {
+      subjectKey: string;
+      syllabusId: string;
+      topicId: string;
+      curriculumTopicKey: string;
+    } | null = null;
     const subjectAccess = await resolveLearnerSubject(supabase, user.id, requestedSubject, requestedSubjectId || undefined);
     if (!subjectAccess.ok) return NextResponse.json({ error: subjectAccess.error }, { status: subjectAccess.status });
     const subject = subjectAccess.subject;
@@ -213,6 +219,14 @@ export async function POST(req: Request) {
           typeof item.curriculumTopicKey === "string" && item.curriculumTopicKey.length > 0
         );
         if (topicEvidence) {
+          if (verifiedSyllabusId && curriculumIdentity?.subjectId && topicEvidence.curriculumTopicKey) {
+            verifiedReceiptContext = {
+              subjectKey: curriculumIdentity.subjectId,
+              syllabusId: verifiedSyllabusId,
+              topicId: topicEvidence.topicId,
+              curriculumTopicKey: topicEvidence.curriculumTopicKey,
+            };
+          }
           const repeated = sharedContext.mistakes.repeatedTopicErrors.find(item =>
             item.topicId === requestedTopicId && item.subjectKey.trim().toLocaleLowerCase("en") === subject.trim().toLocaleLowerCase("en")
           );
@@ -327,8 +341,39 @@ Set consistent=false if any substitution, arithmetic, sign, coordinate, exponent
           return NextResponse.json({ error: "Cortex detected a possible mathematical inconsistency and withheld this solution. Please try again." }, { status: 502 });
         }
       }
+      let interventionReceiptId: string | null = null;
+      if (verifiedReceiptContext) {
+        try {
+          const serviceUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+          const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+          if (serviceUrl && serviceKey) {
+            const admin = createClient(serviceUrl, serviceKey, {
+              auth: { autoRefreshToken: false, persistSession: false },
+            });
+            const { data: receipt, error: receiptError } = await admin
+              .from("cortex_verify_intervention_receipts")
+              .insert({
+                user_id: user.id,
+                subject_key: verifiedReceiptContext.subjectKey,
+                syllabus_id: verifiedReceiptContext.syllabusId,
+                topic_id: verifiedReceiptContext.topicId,
+                curriculum_topic_key: verifiedReceiptContext.curriculumTopicKey,
+                intervention_level: helpLevel,
+                teaching_strategy: teachingStrategy?.strategy ?? "diagnostic-first",
+              })
+              .select("id")
+              .single();
+            if (receiptError) throw receiptError;
+            interventionReceiptId = receipt.id;
+          }
+        } catch (receiptError) {
+          // Help remains available if durable receipt storage is temporarily down.
+          console.warn("[cortex verify] intervention receipt unavailable:", receiptError);
+        }
+      }
       return NextResponse.json({
         ...selectHelpResult(result, helpLevel),
+        ...(interventionReceiptId ? { interventionReceiptId } : {}),
         ...(adaptiveHelpLevel ? { adaptiveSelection: true } : {}),
         ...(teachingStrategy ? { teachingStrategy: teachingStrategy.strategy, teachingStrategyConfidence: teachingStrategy.confidence, ...(teachingStrategy.evidence === "verified-topic-history" ? { teachingStrategyEvidence: "verified-topic-history" } : {}) } : { teachingStrategy: "diagnostic-first", teachingStrategyConfidence: "low", teachingStrategyEvidence: "insufficient-history" }),
       });
