@@ -32,3 +32,15 @@ export function sanitizeClientLearningEvidenceMetadata(
   for (const field of UNTRUSTED_EVIDENCE_FIELDS) delete safe[field];
   return safe;
 }
+
+
+/**
+ * These event sources are emitted only by trusted database transactions.
+ * Browser-authenticated ingress must never be allowed to label telemetry
+ * with one of these sources, even when the payload contains no score.
+ */
+const SERVER_OWNED_LEARNING_EVENT_SOURCES = new Set(["lesson_quiz"]);
+
+export function isServerOwnedLearningEventSource(source: string): boolean {
+  return SERVER_OWNED_LEARNING_EVENT_SOURCES.has(source.trim().toLowerCase());
+}
