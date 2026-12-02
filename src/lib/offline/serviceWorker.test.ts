@@ -211,6 +211,15 @@ describe("page navigation", () => {
 });
 
 describe("a broken worker must never break the site", () => {
+  it("serves downloaded lesson media from its dedicated cache while offline", async () => {
+    const media = await cachesMock.api.open("shadecode-lesson-assets-v1");
+    await media.put("/images/waves.png", new Response("cached wave diagram", { headers: { "content-type": "image/png" } }));
+    offline = true;
+    const response = await get("/images/waves.png", "no-cors");
+    expect(await text(response.response)).toBe("cached wave diagram");
+    expect(fetchCalls).toEqual([]);
+  });
+
   it("falls through to the network when its own storage throws", async () => {
     network.set("/dashboard", () => html("<h1>Live dashboard</h1>"));
     network.set("/_next/static/chunks/a-1.js", () => new Response("a", { headers: { "content-type": "text/javascript" } }));
