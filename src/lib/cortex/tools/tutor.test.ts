@@ -57,6 +57,7 @@ const context: CortexStudentContext = {
       stability: 48,
       errorRate: 50,
       uncertainty: 35,
+      recentImprovement: 5,
       lastObservedAt: "2026-11-11T15:00:00.000Z",
       evidenceState: "available",
       learnerState: deriveLearnerTopicState({ attempts: 4, masteryScore: 61, errorRate: 50, recentImprovement: 5, uncertainty: 35 }),
