@@ -11,6 +11,7 @@ import { trackEvent } from "@/lib/traction/client";
 import { recordVerifyLearningSignal } from "@/lib/cortex/verify/learner-model-store";
 import { clearQuizAttemptCheckpoint, getQuizAttemptCheckpoint, saveQuizAttemptCheckpoint } from "@/lib/learn/quizAttemptCheckpoint";
 import { offlineStorage } from "@/lib/offline/storage";
+import { getRememberedUserId } from "@/lib/local-first/identity";
 import {
   ArrowLeft, CheckCircle2, XCircle, Sparkles,
   ArrowRight, RotateCcw, Trophy, Brain,
@@ -160,7 +161,81 @@ export default function QuizPage() {
     (async () => {
       const sb = createClient();
       const { data: { session } } = await sb.auth.getSession();
-      if (!session) { router.push("/login"); return; }
+      if (!session) {
+        if (navigator.onLine) {
+          router.push("/login");
+          return;
+        }
+
+        // A remembered identity can reopen this learner's own device-local
+        // quiz checkpoint, but it never authorizes server grading or API calls.
+        const rememberedUserId = getRememberedUserId();
+        if (!rememberedUserId) {
+          setErrMsg("Sign in while online, then download this quiz for offline practice.");
+          setPhase("error");
+          return;
+        }
+
+        setQuizUserId(rememberedUserId);
+        const checkpoint = await getQuizAttemptCheckpoint(rememberedUserId, lessonId).catch(() => null);
+        if (checkpoint) {
+          quizAttemptIdRef.current = checkpoint.attemptId;
+          setQuestions(checkpoint.questions);
+          setAnswers(checkpoint.answers);
+          setCurrent(checkpoint.current);
+          setSelected(checkpoint.selected);
+          setConfirmed(checkpoint.confirmed);
+          setOfflinePractice(checkpoint.offlinePractice === true);
+          if (checkpoint.offlinePractice && checkpoint.completedOffline && checkpoint.selected !== null) {
+            setAnswers([...checkpoint.answers, checkpoint.selected]);
+            setPhase("results");
+          } else {
+            setPhase("quiz");
+          }
+          return;
+        }
+
+        const cachedQuiz = await offlineStorage.getQuiz(lessonId, rememberedUserId).catch(() => null);
+        if (!cachedQuiz?.questions?.length) {
+          setErrMsg("This quiz has not been downloaded to this device yet. Open it while online to prepare offline practice.");
+          setPhase("error");
+          return;
+        }
+        const localQuestions = cachedQuiz.questions.map((question) => ({
+          id: question.id,
+          question: question.question,
+          options: question.options,
+          correctIndex: question.correctIndex,
+          explanation: question.explanation,
+        }));
+        const attemptId = createQuizAttemptId();
+        try {
+          await saveQuizAttemptCheckpoint(rememberedUserId, {
+            attemptId,
+            lessonId,
+            questions: localQuestions,
+            answers: [],
+            current: 0,
+            selected: null,
+            confirmed: false,
+            offlinePractice: true,
+            updatedAt: new Date().toISOString(),
+          });
+        } catch {
+          setErrMsg("The downloaded quiz could not be saved for recovery on this device.");
+          setPhase("error");
+          return;
+        }
+        quizAttemptIdRef.current = attemptId;
+        setQuestions(localQuestions);
+        setAnswers([]);
+        setCurrent(0);
+        setSelected(null);
+        setConfirmed(false);
+        setOfflinePractice(true);
+        setPhase("quiz");
+        return;
+      }
       setToken(session.access_token);
       setQuizUserId(session.user.id);
       let resolvedSubject = "";
