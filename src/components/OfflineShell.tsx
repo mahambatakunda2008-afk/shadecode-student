@@ -88,12 +88,12 @@ export default function OfflineShell() {
       if (status.failed > 0) await mutationQueue.resetFailed(user.id);
       await offlineSync.syncAll({ manual: true });
       const [queueStatus, pendingLessons] = await Promise.all([
-        mutationQueue.getStatus(userId),
-        offlineStorage.getPendingLessonSync(userId).catch(() => []),
+        mutationQueue.getStatus(user.id),
+        offlineStorage.getPendingLessonSync(user.id).catch(() => []),
       ]);
       const next = combineOfflineSyncStatus(queueStatus, pendingLessons);
       const mutationFailures = queueStatus.failed > 0
-        ? summarizeFailedMutations(await mutationQueue.listFailed(userId))
+        ? summarizeFailedMutations(await mutationQueue.listFailed(user.id))
         : [];
       setStatus(next);
       setFailedItems([...mutationFailures, ...summarizePendingLessonFailures(pendingLessons)]);
