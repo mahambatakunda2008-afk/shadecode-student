@@ -10,6 +10,7 @@ const VERSION = "v8";
 const STATIC_CACHE = `shadecode-static-${VERSION}`;
 const PAGE_CACHE = `shadecode-pages-${VERSION}`;
 const RSC_CACHE = `shadecode-rsc-${VERSION}`;
+const LESSON_ASSET_CACHE = "shadecode-lesson-assets-v1";
 const OFFLINE_URL = "/offline.html";
 const STATIC_RE = /\.(?:js|css|svg|png|jpg|jpeg|gif|webp|avif|ico|woff2?)$/i;
 const NETWORK_TIMEOUT_MS = 6_000;
@@ -196,7 +197,7 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-  const keep = new Set([STATIC_CACHE, PAGE_CACHE, RSC_CACHE]);
+  const keep = new Set([STATIC_CACHE, PAGE_CACHE, RSC_CACHE, LESSON_ASSET_CACHE]);
   event.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(keys.filter((key) => key.startsWith("shadecode-") && !keep.has(key)).map((key) => caches.delete(key))))
@@ -213,6 +214,11 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname === "/sw.js" || url.pathname.startsWith("/api/") || request.headers.has("authorization")) return;
 
   const isRsc = url.searchParams.has("_rsc") || request.headers.get("RSC") === "1";
+  if (!url.pathname.startsWith("/api/") && !request.headers.has("authorization")) {
+    const assetCache = caches.open(LESSON_ASSET_CACHE);
+    event.respondWith(safely(assetCache.then((cache) => cache.match(request)).then((cached) => cached || fetch(request))));
+    return;
+  }
   const safely = (handler) => handler.catch(() => fetch(request));
 
   if (request.mode === "navigate") {
