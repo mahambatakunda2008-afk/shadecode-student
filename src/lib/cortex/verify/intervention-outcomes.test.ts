@@ -154,7 +154,7 @@ describe("server assessment provenance", () => {
       event({ attemptId: "baseline-2", score: 30, at: "2026-11-14T09:00:00.000Z" }),
       event({ attemptId: "follow-1", score: 90, at: "2026-11-14T11:00:00.000Z", interventionId: "vi_abc123_1234567" }),
       event({ attemptId: "follow-2", score: 90, at: "2026-11-14T12:00:00.000Z", interventionId: "vi_abc123_1234567" }),
-    ].map(({ source, ...row }) => row);
+    ].map(row => ({ ...row, source: undefined }));
     expect(deriveVerifyInterventionOutcomes(rows)).toEqual([]);
   });
 });
