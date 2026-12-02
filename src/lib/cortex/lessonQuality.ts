@@ -161,6 +161,19 @@ export function normalizeLessonBlockType(value: string) {
   return aliases[key] ?? key;
 }
 
+/**
+ * Exam blocks are optional enrichment in generated sections. If the model emits
+ * exam advice rather than an actual question/task, omit that optional block instead
+ * of rejecting an otherwise useful lesson section.
+ */
+export function removeInvalidOptionalExamBlocks<T extends { type: string; content: string }>(blocks: T[]): T[] {
+  const examBlocks = blocks.filter((block) => normalizeLessonBlockType(block.type) === "exam");
+  if (examBlocks.length === 0 || examBlocks.some((block) => /(?:^|\\n)\\s*(?:question|task)\\s*[:.)-]|\\?/i.test(block.content))) {
+    return blocks;
+  }
+  return blocks.filter((block) => normalizeLessonBlockType(block.type) !== "exam");
+}
+
 function topicTokens(request: LessonQualityRequest) {
   // Only the resolved topic belongs in the topic-drift signal. Including the full
   // learner command made words such as "teach", "me" and "please" falsely count
