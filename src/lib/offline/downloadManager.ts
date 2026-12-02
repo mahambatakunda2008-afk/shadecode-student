@@ -7,6 +7,7 @@
 import { offlineStorage, OfflineLesson, OfflineNotes, OfflineQuiz, OfflineProgress } from "./storage";
 import { offlineSync } from "./sync";
 import { log } from "@/lib/observability";
+import { cacheLessonAssets } from "./lessonAssets";
 
 export interface DownloadProgress {
   lessonId: string;
@@ -39,6 +40,7 @@ class DownloadManager {
       if (!userId) throw new Error('An authenticated owner is required to download a lesson');
       const size = JSON.stringify(lessonData).length;
       const data = lessonData as any; // eslint-disable-line @typescript-eslint/no-explicit-any
+      const media = await cacheLessonAssets(lessonData);
       const offlineLesson: OfflineLesson = {
         id: lessonId,
         ownerUserId: userId,
@@ -47,6 +49,8 @@ class DownloadManager {
         description: data.description,
         blocks: data.blocks,
         difficulty: data.difficulty,
+        assetUrls: media.cached,
+        missingAssetUrls: media.missing,
         downloadedAt: new Date().toISOString(),
         size,
       };
