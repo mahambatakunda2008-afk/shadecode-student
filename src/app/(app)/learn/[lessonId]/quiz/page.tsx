@@ -9,6 +9,7 @@ import { ShareQuizResult } from "@/components/share/ShareQuizResult";
 import { gradeForPercentage } from "@/lib/challenge/fromResult";
 import { trackEvent } from "@/lib/traction/client";
 import { recordVerifyLearningSignal } from "@/lib/cortex/verify/learner-model-store";
+import { clearVerifyInterventionReceipt, getVerifyInterventionReceipt } from "@/lib/cortex/verify/intervention-tracker";
 import { clearQuizAttemptCheckpoint, getQuizAttemptCheckpoint, saveQuizAttemptCheckpoint } from "@/lib/learn/quizAttemptCheckpoint";
 import { offlineStorage } from "@/lib/offline/storage";
 import { getRememberedUserId } from "@/lib/local-first/identity";
@@ -300,13 +301,15 @@ export default function QuizPage() {
               return;
             }
             if (recovery.status === "processing" && Array.isArray(recovery.answers)) {
+              const retryReceiptId = getVerifyInterventionReceipt({ userId: session.user.id, subject: resolvedSubject, topic: resolvedTopic });
               const retryResponse = await fetch("/api/learn/quiz/submit", {
                 method: "POST",
                 headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
-                body: JSON.stringify({ attemptId: checkpoint.attemptId, answers: recovery.answers }),
+                body: JSON.stringify({ attemptId: checkpoint.attemptId, answers: recovery.answers, ...(retryReceiptId ? { verifyInterventionReceiptId: retryReceiptId } : {}) }),
               });
               const retryResult = await retryResponse.json();
               if (retryResponse.ok) {
+                if (retryReceiptId && retryResult.verifyInterventionLinked === true) clearVerifyInterventionReceipt(session.user.id, retryReceiptId);
                 applyVerifiedResult(retryResult, checkpoint.questions, recovery.answers, session.user.id, resolvedSubject, resolvedTopic);
                 return;
               }
@@ -493,13 +496,15 @@ export default function QuizPage() {
     setSubmissionError(checkpointSaved ? "" : "Local recovery could not be saved. The server will still verify your answers if the connection is available.");
     setSubmitting(true);
     try {
+      const verifyReceiptId = getVerifyInterventionReceipt({ userId: quizUserId, subject: lessonSubject, topic: lessonTopic });
       const response = await fetch("/api/learn/quiz/submit", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ attemptId: quizAttemptIdRef.current, answers: newAnswers }),
+        body: JSON.stringify({ attemptId: quizAttemptIdRef.current, answers: newAnswers, ...(verifyReceiptId ? { verifyInterventionReceiptId: verifyReceiptId } : {}) }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result?.error || "Could not verify this quiz. Please retry.");
+      if (verifyReceiptId && result.verifyInterventionLinked === true) clearVerifyInterventionReceipt(quizUserId, verifyReceiptId);
       applyVerifiedResult(result, questions, newAnswers, quizUserId, lessonSubject, lessonTopic);
       if (reviewSessionIdRef.current) {
         try { sessionStorage.removeItem("shadecode:cortex:active-review:v1"); } catch {}
