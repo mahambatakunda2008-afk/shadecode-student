@@ -49,6 +49,8 @@ export interface VerifyResult {
   execution?: "browser-local" | "browser-local-deterministic" | "cloud" | "cached";
   cachedFromExecution?: "browser-local" | "browser-local-deterministic" | "cloud";
   adaptiveSelection?: boolean;
+  /** Opaque server-issued receipt; never accepted as evidence without DB validation. */
+  interventionReceiptId?: string;
   teachingStrategy?: "guided-reconstruction" | "worked-example" | "retrieval-and-transfer" | "diagnostic-first";
   teachingStrategyConfidence?: "low" | "moderate";
 }
@@ -223,6 +225,7 @@ ${buildVerifyLearnerContext(localModel, { subject: attempt.subject })}\n\n${loca
         userId: attempt.userId, subject: attempt.subject, topic: attempt.topicId,
         level: (adaptiveLevel || attempt.level || "hint") as HelpLevel, question: attempt.question,
         teachingStrategy: data.teachingStrategy,
+        receiptId: data.interventionReceiptId,
       });
     }
     if (!navigator.onLine) data.execution = "browser-local";
