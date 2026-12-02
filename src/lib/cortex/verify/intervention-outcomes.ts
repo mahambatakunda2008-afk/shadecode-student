@@ -75,7 +75,9 @@ function attemptScores(events: Array<{ data: Record<string, unknown>; row: Event
 export function deriveVerifyInterventionOutcomes(rows: EventRow[]): VerifyInterventionOutcome[] {
   const validEvents: Array<{ data: Record<string, unknown>; row: EventRow; metadata: Record<string, unknown> }> = [];
   for (const row of rows) {
-    // Scores are eligible only when the canonical event was emitted by the\n    // server-owned lesson quiz transaction. Browser Verify marks are telemetry\n    // until a server-owned intervention receipt and assessment path exist.\n    if (row.type !== "question_attempted" || row.source !== "lesson_quiz" || !record(row.data)) continue;
+    // Scores are eligible only when the canonical event was emitted by the
+    // server-owned lesson quiz transaction. Browser Verify marks are telemetry
+    // until a server-owned intervention receipt and assessment path exist.\n    if (row.type !== "question_attempted" || row.source !== "lesson_quiz" || !record(row.data)) continue;
     const data = row.data;
     const metadata = record(data.metadata) ? data.metadata : {};
     if (metadata.selfAssessment === true) continue;
