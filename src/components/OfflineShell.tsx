@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { mutationQueue } from "@/lib/offline/mutationQueue";
 import { offlineStorage } from "@/lib/offline/storage";
 import { offlineSync } from "@/lib/offline/sync";
+import { getRememberedUserId } from "@/lib/local-first/identity";
 import { combineOfflineSyncStatus, summarizePendingLessonFailures } from "@/lib/offline/syncStatus";
 import { summarizeFailedMutations, type FailedChangeSummary } from "@/lib/offline/failureSummary";
 
@@ -37,8 +38,11 @@ export default function OfflineShell() {
         // Read the locally persisted identity for the device queue. getUser() verifies
         // against Supabase and can fail precisely when this status must work offline.
         const { data: { session } } = await supabase.auth.getSession();
-        const user = session?.user;
-        if (!user) {
+        // When launched offline, Supabase may have no readable session even though
+        // this device has a remembered learner and locally queued work. The remembered
+        // identity is only used to inspect that learner's IndexedDB queues.
+        const userId = session?.user?.id ?? (!isOnline ? getRememberedUserId() : null);
+        if (!userId) {
           if (!cancelled) {
             setStatus({ pending: 0, failed: 0 });
             setFailedItems([]);
@@ -48,12 +52,12 @@ export default function OfflineShell() {
         }
         if (cancelled) return;
         const [queueStatus, pendingLessons] = await Promise.all([
-          mutationQueue.getStatus(user.id),
-          offlineStorage.getPendingLessonSync(user.id).catch(() => []),
+          mutationQueue.getStatus(userId),
+          offlineStorage.getPendingLessonSync(userId).catch(() => []),
         ]);
         const next = combineOfflineSyncStatus(queueStatus, pendingLessons);
         const mutationFailures = queueStatus.failed > 0
-          ? summarizeFailedMutations(await mutationQueue.listFailed(user.id))
+          ? summarizeFailedMutations(await mutationQueue.listFailed(userId))
           : [];
         const items = [...mutationFailures, ...summarizePendingLessonFailures(pendingLessons)];
         if (cancelled) return;
@@ -84,12 +88,12 @@ export default function OfflineShell() {
       if (status.failed > 0) await mutationQueue.resetFailed(user.id);
       await offlineSync.syncAll({ manual: true });
       const [queueStatus, pendingLessons] = await Promise.all([
-        mutationQueue.getStatus(user.id),
-        offlineStorage.getPendingLessonSync(user.id).catch(() => []),
+        mutationQueue.getStatus(userId),
+        offlineStorage.getPendingLessonSync(userId).catch(() => []),
       ]);
       const next = combineOfflineSyncStatus(queueStatus, pendingLessons);
       const mutationFailures = queueStatus.failed > 0
-        ? summarizeFailedMutations(await mutationQueue.listFailed(user.id))
+        ? summarizeFailedMutations(await mutationQueue.listFailed(userId))
         : [];
       setStatus(next);
       setFailedItems([...mutationFailures, ...summarizePendingLessonFailures(pendingLessons)]);
