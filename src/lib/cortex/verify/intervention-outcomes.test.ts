@@ -134,3 +134,26 @@ describe("teaching strategy outcome attribution", () => {
     });
   });
 });
+
+
+describe("server assessment provenance", () => {
+  it("rejects scored browser Verify events even when they claim intervention linkage", () => {
+    const rows = [
+      event({ attemptId: "baseline-1", score: 20, at: "2026-11-14T08:00:00.000Z" }),
+      event({ attemptId: "baseline-2", score: 30, at: "2026-11-14T09:00:00.000Z" }),
+      event({ attemptId: "follow-1", score: 90, at: "2026-11-14T11:00:00.000Z", interventionId: "vi_abc123_1234567" }),
+      event({ attemptId: "follow-2", score: 90, at: "2026-11-14T12:00:00.000Z", interventionId: "vi_abc123_1234567" }),
+    ].map(row => ({ ...row, source: "cortex-verify" }));
+    expect(deriveVerifyInterventionOutcomes(rows)).toEqual([]);
+  });
+
+  it("does not infer outcomes from events with missing provenance", () => {
+    const rows = [
+      event({ attemptId: "baseline-1", score: 20, at: "2026-11-14T08:00:00.000Z" }),
+      event({ attemptId: "baseline-2", score: 30, at: "2026-11-14T09:00:00.000Z" }),
+      event({ attemptId: "follow-1", score: 90, at: "2026-11-14T11:00:00.000Z", interventionId: "vi_abc123_1234567" }),
+      event({ attemptId: "follow-2", score: 90, at: "2026-11-14T12:00:00.000Z", interventionId: "vi_abc123_1234567" }),
+    ].map(({ source, ...row }) => row);
+    expect(deriveVerifyInterventionOutcomes(rows)).toEqual([]);
+  });
+});
