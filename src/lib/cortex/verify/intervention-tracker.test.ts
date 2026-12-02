@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { consumeVerifyIntervention, recordVerifyIntervention } from "./intervention-tracker";
+import { clearVerifyInterventionReceipt, consumeVerifyIntervention, getVerifyInterventionReceipt, recordVerifyIntervention } from "./intervention-tracker";
 
 function installStorage() {
   const values = new Map<string, string>();
@@ -86,6 +86,20 @@ describe("Cortex Verify intervention tracking", () => {
     expect(consumeVerifyIntervention({
       userId: "learner-b", subject: "Physics", topic: "Waves", question: "Explain wave speed",
     })).toBeNull();
+  });
+
+  it("returns and clears only the receipt for the exact learner, subject and topic", () => {
+    installStorage();
+    const receiptId = "7a4d91d2-1f1a-4d18-8b9e-1d3d0f6a2b44";
+    recordVerifyIntervention({
+      userId: "learner-1", subject: "Mathematics", topic: "Algebra", level: "method",
+      question: "Solve an equation", receiptId,
+    });
+    expect(getVerifyInterventionReceipt({ userId: "learner-1", subject: "Mathematics", topic: "Algebra" })).toBe(receiptId);
+    expect(getVerifyInterventionReceipt({ userId: "learner-2", subject: "Mathematics", topic: "Algebra" })).toBeNull();
+    expect(getVerifyInterventionReceipt({ userId: "learner-1", subject: "Mathematics", topic: "Geometry" })).toBeNull();
+    clearVerifyInterventionReceipt("learner-1", receiptId);
+    expect(getVerifyInterventionReceipt({ userId: "learner-1", subject: "Mathematics", topic: "Algebra" })).toBeNull();
   });
 
   it("does not retain raw question text", () => {
