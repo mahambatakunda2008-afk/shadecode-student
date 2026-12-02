@@ -5,6 +5,7 @@ import { generateTutoringResponse } from "./tools/tutor";
 import { getCurriculumState } from "@/lib/curriculum";
 import { curriculumSystemPromptContext, type SystemCurriculumContext } from "@/lib/curriculum/system-curriculum-context";
 import { generateRecommendation } from "./memoryTracker";
+import { buildEvidenceBasedNextMove } from "./learnerDecision";
 import { executeCortexText } from "./runtime/execution";
 import { retrieveCortexKnowledge, type CortexKnowledgeSource, type CortexKnowledgeCitation } from "./runtime/knowledge-sources";
 
@@ -245,7 +246,10 @@ export async function CortexCore(input: CortexInput): Promise<CortexOutput> {
 
       let recommendation: string | undefined;
       try {
-        recommendation = await generateRecommendation(input.userId);
+        // Prefer a deterministic decision from syllabus-scoped scored evidence.
+        // Legacy memory recommendations remain a fallback when no such evidence exists.
+        recommendation = buildEvidenceBasedNextMove(studentContext?.topics.items ?? [])
+          ?? await generateRecommendation(input.userId);
       } catch (error) {
         console.error("[cortex] recommendation unavailable; preserving tutoring response:", error);
       }
