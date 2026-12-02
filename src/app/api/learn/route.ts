@@ -14,7 +14,7 @@ import { log } from "@/lib/observability";
 import { buildDeepLessonPrompt, buildDeepSectionGuidance, buildLessonRepairPrompt, lessonQualityScore } from "@/lib/learn/contentQuality";
 import { resolveLessonRequest, buildResolvedLessonPrompt } from "@/lib/cortex/lessonRequest";
 import { resolveVerifiedCurriculumPromptContext } from "@/lib/curriculum/ai-grounding";
-import { breakUpLongParagraphs, isSectionTooThin, missingSectionTypes, needsFormulaBlock, requiredSectionTypes, lessonQualityFailures, normalizeLessonBlockType, hasRequiredLessonStructure, normalizeGeneratedLessonTitle } from "@/lib/cortex/lessonQuality";
+import { breakUpLongParagraphs, isSectionTooThin, missingSectionTypes, needsFormulaBlock, requiredSectionTypes, lessonQualityFailures, normalizeLessonBlockType, removeInvalidOptionalExamBlocks, hasRequiredLessonStructure, normalizeGeneratedLessonTitle } from "@/lib/cortex/lessonQuality";
 import { sanitizeLessonText } from "@/lib/cortex/sanitizeLessonText";
 import { buildLearnerBrainContext, normalizeLearnerTopic, rememberLearnerSignal, type LearningDirective } from "@/lib/learn/learnerBrain";
 import { buildPresentationGuidance } from "@/lib/learn/presentationGuidance";
@@ -606,7 +606,7 @@ export async function POST(req: Request) {
           ? "This is the FINAL section: use 5-8 substantive blocks and END with a summary block (type \"summary\"). Content must be at least 40 characters per block."
           : "Use 3-5 substantive blocks. Content must be at least 40 characters per block.",
         `SECTION-SPECIFIC REQUIREMENTS: ${buildLocalSectionRequirements(generationSectionIndex, generationSectionCount)}`,
-        "BLOCK TYPES: set each block's type to exactly one of: objective, map, prior, concept, definition, structure, mechanism, formula, example, comparison, checkpoint, misconception, application, exam, mistake, synthesis, curiosity, summary, practice, next. Use the exact words. Section placement: the first section opens with objective and map (the big picture); core sections use concept, structure, mechanism, formula, example and checkpoint; the second-to-last section includes a synthesis block; the final section must include curiosity, practice and summary. Add exam or mistake blocks when they genuinely improve this topic, but do not sacrifice the final summary or practice to satisfy a rigid checklist.",
+        "BLOCK TYPES: set each block's type to exactly one of: objective, map, prior, concept, definition, structure, mechanism, formula, example, comparison, checkpoint, misconception, application, exam, mistake, synthesis, curiosity, summary, practice, next. Use the exact words. Section placement: the first section opens with objective and map (the big picture); core sections use concept, structure, mechanism, formula, example and checkpoint; the second-to-last section includes a synthesis block; the final section must include curiosity, practice and summary. Only add an exam block when it contains a concrete exam-style question or task; put exam advice in an application or concept block instead. Add mistake blocks when they genuinely improve this topic, but do not sacrifice the final summary or practice to satisfy a rigid checklist.",
         requiredSectionTypes(generationSectionIndex, generationSectionCount, sectionTypeOptions).length > 0
           ? `REQUIRED BLOCK TYPES FOR THIS SECTION (each must appear as a block with exactly this type): ${requiredSectionTypes(generationSectionIndex, generationSectionCount, sectionTypeOptions).join(", ")}.`
           : "",
@@ -679,6 +679,7 @@ Repair only the defective section. Preserve correct material where possible. Do 
 
         section = { ...section, blocks: breakUpLongParagraphs(section.blocks) };
 
+        section = { ...section, blocks: removeInvalidOptionalExamBlocks(section.blocks) };
         const sectionQuality = lessonQualityFailures({
           title: section.title,
           blocks: section.blocks.map((block) => ({
