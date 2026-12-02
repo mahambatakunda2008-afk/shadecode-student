@@ -103,3 +103,23 @@ export function consumeVerifyIntervention(input: {
     ...(index.item.teachingStrategy ? { teachingStrategy: index.item.teachingStrategy } : {}),
   };
 }
+
+
+/** Return the newest server-issued receipt for this learner and exact lesson context. */
+export function getVerifyInterventionReceipt(input: { userId: string; subject?: string; topic?: string }): string | null {
+  if (typeof window === "undefined" || !input.userId || !input.subject?.trim() || !input.topic?.trim()) return null;
+  const subject = input.subject.trim().toLocaleLowerCase("en");
+  const topic = input.topic.trim().toLocaleLowerCase("en");
+  const match = [...read(input.userId)].reverse().find(item =>
+    !!item.receiptId &&
+    item.subject.toLocaleLowerCase("en") === subject &&
+    item.topic.toLocaleLowerCase("en") === topic,
+  );
+  return match?.receiptId ?? null;
+}
+
+/** Remove only the local pointer after the server confirms transactional consumption. */
+export function clearVerifyInterventionReceipt(userId: string, receiptId: string): void {
+  if (typeof window === "undefined" || !userId || !receiptId) return;
+  write(userId, read(userId).filter(item => item.receiptId !== receiptId));
+}
