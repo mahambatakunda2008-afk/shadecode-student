@@ -77,8 +77,9 @@ export function deriveVerifyInterventionOutcomes(rows: EventRow[]): VerifyInterv
   for (const row of rows) {
     // Scores are eligible only when the canonical event was emitted by the
     // server-owned lesson quiz transaction. Browser Verify marks are telemetry
-    // until a server-owned intervention receipt and assessment path exist.\n    if (row.type !== "question_attempted" || row.source !== "lesson_quiz" || !record(row.data)) continue;
+    // until a server-owned intervention receipt and assessment path exist.
     const data = row.data;
+    if (row.type !== "question_attempted" || row.source !== "lesson_quiz" || !record(data)) continue;
     const metadata = record(data.metadata) ? data.metadata : {};
     if (metadata.selfAssessment === true) continue;
     const subject = typeof data.subjectId === "string" ? data.subjectId.trim() : "";
