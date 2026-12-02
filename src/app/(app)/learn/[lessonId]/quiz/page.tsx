@@ -71,6 +71,7 @@ export default function QuizPage() {
   const [errMsg,      setErrMsg]      = useState("");
   const [submissionError, setSubmissionError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [checkpointSaving, setCheckpointSaving] = useState(false);
   const [offlinePractice, setOfflinePractice] = useState(false);
 
   function applyVerifiedResult(
@@ -361,10 +362,17 @@ export default function QuizPage() {
     })();
   }, [lessonId]);
 
-  function confirm() {
-    if (selected === null) return;
-    setConfirmed(true);
-    void saveCheckpoint(answers, current, selected, true);
+  async function confirm() {
+    if (selected === null || checkpointSaving || confirmed) return;
+    setCheckpointSaving(true);
+    try {
+      // Only confirm after IndexedDB has committed the checkpoint. This avoids
+      // a force-close racing the write while the UI claims the answer is saved.
+      const saved = await saveCheckpoint(answers, current, selected, true);
+      if (saved) setConfirmed(true);
+    } finally {
+      setCheckpointSaving(false);
+    }
   }
 
   async function next() {
@@ -678,8 +686,8 @@ export default function QuizPage() {
           {/* Action button */}
           {submissionError && <p role="alert" className="mb-3 text-sm text-[var(--danger)]">{submissionError}</p>}
           {!confirmed ? (
-            <button type="button" onClick={confirm} disabled={selected === null} className="ssc-button min-h-12 w-full font-bold">
-              Confirm Answer
+            <button type="button" onClick={() => void confirm()} disabled={selected === null || checkpointSaving} className="ssc-button min-h-12 w-full font-bold">
+              {checkpointSaving ? "Saving locally…" : "Confirm Answer"}
             </button>
           ) : (
             <button type="button" onClick={next} disabled={submitting} aria-busy={submitting} className="ssc-button min-h-12 w-full font-bold disabled:opacity-70">
