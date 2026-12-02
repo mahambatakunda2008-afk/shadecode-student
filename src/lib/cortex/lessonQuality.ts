@@ -113,7 +113,7 @@ export function requiredSectionTypes(index: number, count: number, opts: { formu
   if (index === 1) required.push("structure");
   if (count > 2 && index === Math.min(2, count - 2)) required.push("mechanism", ...(opts.formula ? ["formula"] : []));
   if (count > 2 && index === count - 2) required.push("synthesis");
-  if (index === count - 1) required.push("curiosity", "practice", "mistake", "summary", "application", "checkpoint");
+  if (index === count - 1) required.push("curiosity", "practice", "summary");
   return required;
 }
 
