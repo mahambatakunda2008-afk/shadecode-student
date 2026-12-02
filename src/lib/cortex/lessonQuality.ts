@@ -168,7 +168,7 @@ export function normalizeLessonBlockType(value: string) {
  */
 export function removeInvalidOptionalExamBlocks<T extends { type: string; content: string }>(blocks: T[]): T[] {
   const examBlocks = blocks.filter((block) => normalizeLessonBlockType(block.type) === "exam");
-  if (examBlocks.length === 0 || examBlocks.some((block) => /(?:^|\\n)\\s*(?:question|task)\\s*[:.)-]|\\?/i.test(block.content))) {
+  if (examBlocks.length === 0 || examBlocks.some((block) => /(?:^|\n)\s*(?:question|task)\s*[:.)-]|\?/i.test(block.content))) {
     return blocks;
   }
   return blocks.filter((block) => normalizeLessonBlockType(block.type) !== "exam");
