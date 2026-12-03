@@ -42,7 +42,8 @@ create unique index if not exists curriculum_knowledge_source_fingerprint_uidx
     curriculum_version_id,
     source_document_id,
     knowledge_key,
-    content_fingerprint
+    content_fingerprint,
+    status
   );
 
 comment on column public.curriculum_knowledge.content_fingerprint is
