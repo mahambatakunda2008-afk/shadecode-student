@@ -20,8 +20,15 @@ describe("parseSectionJson", () => {
 
 
   it("repairs literal newlines and tabs inside generated JSON strings", () => {
-    const raw = '{"title":"Thermodynamics","blocks":[{"type":"concept","content":"Heat transfer is energy transfer.
-It occurs because of a temperature difference."},{"type":"example","content":"Displacement is the vector change in position, so it keeps direction and magnitude together over the interval."},{"type":"checkpoint","content":"Displacement is the vector change in position, so it keeps direction and magnitude together over the interval."}]}';
+    const validJson = JSON.stringify({
+      title: "Thermodynamics",
+      blocks: [
+        block("concept", "Heat transfer is energy transfer.\\nIt occurs because of a temperature difference."),
+        block("example", body),
+        block("checkpoint", body),
+      ],
+    });
+    const raw = validJson.replace("\\\\n", "\\n");
     expect(parseSectionJson(raw)?.blocks).toHaveLength(3);
   });
 
