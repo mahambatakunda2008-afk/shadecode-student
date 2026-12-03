@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { normalizeStoredCurriculumIdentities } from "./user-profile";
+import { matchCurriculumSubject } from "./subject-match";
 import { resolveSystemCurriculum } from "./system-resolver";
 import { objectiveVisibleAtLevel } from "./level-scope";
 import type { CurriculumKnowledgeItem } from "./knowledge";
@@ -39,7 +40,7 @@ export type VerifiedCurriculumPromptResult =
   | { status: "blocked"; promptContext: ""; reason: string; pack?: never; resolvedTopic?: string };
 
 /** Resolve curriculum from learner board, qualification, level and subject. Syllabus identifiers are catalog outputs, not learner input. */
-export async function resolveVerifiedCurriculumPromptContext(userId: string, prompt: string): Promise<VerifiedCurriculumPromptResult> {
+export async function resolveVerifiedCurriculumPromptContext(userId: string, prompt: string, requestedSubject = ""): Promise<VerifiedCurriculumPromptResult> {
   const supabase = adminClient();
   if (!supabase || !userId) return { status: "none", promptContext: "", reason: "No curriculum service is configured." };
 
@@ -49,11 +50,7 @@ export async function resolveVerifiedCurriculumPromptContext(userId: string, pro
   const identities = normalizeStoredCurriculumIdentities(profile?.curriculum_subjects);
   if (!identities.length) return { status: "none", promptContext: "", reason: "No learner board, level and subject curriculum selection is configured." };
 
-  const normalizedPrompt = prompt.toLowerCase();
-  const identity = identities.find((item) => {
-    const subject = (item.subjectName ?? item.subjectId).toLowerCase();
-    return subject.length >= 4 && normalizedPrompt.includes(subject);
-  }) ?? (identities.length === 1 ? identities[0] : null);
+  const identity = matchCurriculumSubject(identities, requestedSubject, prompt);
   if (!identity) return { status: "blocked", promptContext: "", reason: "Select one of your configured subjects before Cortex applies syllabus-specific teaching." };
 
   // Discover the current verified syllabus automatically. Older stored syllabus fields are only compatibility hints.
