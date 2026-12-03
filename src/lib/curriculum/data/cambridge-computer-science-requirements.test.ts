@@ -161,6 +161,16 @@ describe("Cambridge Computer Science requirements", () => {
     ]);
   });
 
+  it("preserves precise 9618 data-representation and hardware requirements", () => {
+    const requirement = (id: string) => CAMBRIDGE_9618_CS_REQUIREMENTS.find((item) => item.id === id)?.requirement ?? "";
+    expect(requirement("9618-1.1-r1")).toContain("kibi, mebi, gibi and tebi");
+    expect(requirement("9618-1.1-r3")).toContain("not expected to memorise particular character codes");
+    expect(requirement("9618-1.2-r1")).toContain("screen resolution");
+    expect(requirement("9618-1.2-r3")).toContain("analogue sound");
+    expect(requirement("9618-3.1-r1")).toContain("removable");
+    expect(requirement("9618-3.1-r3")).toContain("justify their use in different devices");
+  });
+
   it("keeps every requirement fail-closed until reconciliation", () => {
     const requirements = [
       ...CAMBRIDGE_IGCSE_CS_REQUIREMENTS,
