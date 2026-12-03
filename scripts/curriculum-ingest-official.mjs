@@ -27,16 +27,18 @@ const { error: sourceUpdateError } = await db.from("curriculum_sources").update(
 if (sourceUpdateError) throw new Error(`Curriculum source update failed: ${sourceUpdateError.message}`);
 const knowledge = result.knowledge.map((item) => ({ curriculum_version_id: version.id, source_document_id: document.id, board_id: version.board_id, qualification_id: version.qualification_id, level: source.level ?? "unknown", syllabus_id: version.syllabus_id, syllabus_version: version.syllabus_version, subject_id: version.subject_id, kind: item.kind, knowledge_key: item.knowledgeKey, title: item.title, content: item.content, objective_keys: item.objectiveKeys, status: "draft", provenance: { ...item.provenance, documentHash: result.extraction.documentHash }, metadata: item.metadata }));
 if (knowledge.length) {
-  const { count: existingKnowledge, error: existingKnowledgeError } = await db
+  // Rebuild this document's generated knowledge on every ingestion. The
+  // extractor is deterministic and the records remain drafts; retaining stale
+  // page fragments after a parser improvement would silently poison retrieval.
+  const { error: deleteKnowledgeError } = await db
     .from("curriculum_knowledge")
-    .select("id", { count: "exact", head: true })
+    .delete()
     .eq("curriculum_version_id", version.id)
     .eq("source_document_id", document.id);
-  if (existingKnowledgeError) throw new Error(`Existing knowledge lookup failed: ${existingKnowledgeError.message}`);
-  if (!existingKnowledge) {
-    const { error } = await db.from("curriculum_knowledge").insert(knowledge);
-    if (error) throw new Error(`Knowledge persistence failed: ${error.message}`);
-  }
+  if (deleteKnowledgeError) throw new Error(`Existing knowledge cleanup failed: ${deleteKnowledgeError.message}`);
+
+  const { error } = await db.from("curriculum_knowledge").insert(knowledge);
+  if (error) throw new Error(`Knowledge persistence failed: ${error.message}`);
 }
 const coverage = result.coverage.map((check) => ({ curriculum_version_id: version.id, dimension: check.dimension, status: check.status === "partial" ? "draft" : check.status, evidence: check.evidence ?? {}, notes: check.notes ?? null, checked_at: now }));
 const { error: coverageError } = await db.from("curriculum_coverage_checks").upsert(coverage, { onConflict: "curriculum_version_id,dimension" });
