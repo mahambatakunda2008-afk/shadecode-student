@@ -102,7 +102,10 @@ export const CAMBRIDGE_2210_CS_REQUIREMENTS = CAMBRIDGE_IGCSE_CS_REQUIREMENTS.ma
 }));
 
 /** Detailed 9618 candidate requirements, paraphrased from the official 2027-2029 syllabus.
- * They deliberately remain draft until reviewed against the complete syllabus and assessment guidance.
+ * sourcePage values are Cambridge's printed page numbers (not zero-based PDF pages).
+ * They deliberately remain draft until each requirement is reconciled against its exact
+ * official syllabus wording and assessment guidance. The page-level extraction record
+ * is indexed by physical PDF page, so printed page N is stored in extraction record N-1.
  */
 const CAMBRIDGE_9618_SOURCE_PAGE_BY_SECTION: Record<string, number> = {
   "1.1": 14, "1.2": 15, "1.3": 15, "2.1": 16, "3.1": 17, "3.2": 18,
