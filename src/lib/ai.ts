@@ -355,7 +355,7 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
   // A 503 is a model-capacity signal, not usually an API-key-specific failure.
   // Do not spend the remaining lesson budget retrying the same overloaded model with every key.
   const unavailableGeminiModels = new Set<string>();
-  async function callGemini(key: string, model: string, keyIndex: number): Promise<string | null> {
+  async function callGemini(key: string, model: string): Promise<string | null> {
     if (unavailableGeminiModels.has(model)) return null;
     return tryProvider("gemini", model, async timeout => {
       let res: Response;
@@ -432,7 +432,7 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
     for (const model of geminiModels) {
       for (const key of geminiKeys) {
         if (!canTryGemini()) return null;
-        const text = await callGemini(key, model, geminiKeys.indexOf(key));
+        const text = await callGemini(key, model);
         if (text) return text;
       }
     }
