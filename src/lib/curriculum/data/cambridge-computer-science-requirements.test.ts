@@ -149,6 +149,18 @@ describe("Cambridge Computer Science requirements", () => {
     expect(CAMBRIDGE_9618_COMPONENTS.every((component) => component.calculatorAllowed === false)).toBe(true);
   });
 
+  it("matches official 9618 assessment objective wording and weightings", () => {
+    const objectives = CAMBRIDGE_9618_ASSESSMENT_OBJECTIVES;
+    expect(objectives.map((item) => item.asLevelWeightingPercent)).toEqual([30, 40, 30]);
+    expect(objectives.map((item) => item.aLevelWeightingPercent)).toEqual([30, 30, 40]);
+    expect(objectives[0].statement).toContain("abstraction, logic, algorithms and data representation");
+    expect(objectives[1].statement).toContain("analyse problems in computational terms");
+    expect(objectives[2].statement).toContain("Design, program and evaluate computer systems");
+    expect(CAMBRIDGE_9618_COMPONENTS.map((component) => [component.ao1, component.ao2, component.ao3])).toEqual([
+      [60, 40, 0], [0, 40, 60], [60, 40, 0], [0, 0, 100],
+    ]);
+  });
+
   it("keeps every requirement fail-closed until reconciliation", () => {
     const requirements = [
       ...CAMBRIDGE_IGCSE_CS_REQUIREMENTS,
