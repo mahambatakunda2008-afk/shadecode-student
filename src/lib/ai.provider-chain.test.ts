@@ -17,7 +17,7 @@ vi.mock("@/lib/curriculum/ai-grounding", () => ({ getVerifiedCurriculumPromptCon
 const fetchMock = vi.fn();
 
 function jsonResponse(body: unknown, ok = true, status = 200) {
-  return { ok, status, json: async () => body, text: async () => JSON.stringify(body) } as Response;
+  return { ok, status, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body) } as unknown as Response;
 }
 
 describe("callAI provider fallback chain", () => {
