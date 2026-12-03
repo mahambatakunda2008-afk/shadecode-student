@@ -6,7 +6,7 @@ import { ingestExtractedCurriculum } from "../src/lib/curriculum/ingestion.ts";
 const sourceId = process.argv[2];
 if (!sourceId) throw new Error("Usage: npm run ingest:official -- <curriculum-source-id>");
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const key = process.env.CURRICULUM_INGESTION_KEY;
+const key = process.env.CURRICULUM_INGESTION_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!url || !key) throw new Error("NEXT_PUBLIC_SUPABASE_URL and CURRICULUM_INGESTION_KEY are required.");
 const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 const { data: source, error: sourceError } = await db.from("curriculum_sources").select("*").eq("id", sourceId).single();
@@ -26,7 +26,18 @@ if (versionUpdateError) throw new Error(`Curriculum version update failed: ${ver
 const { error: sourceUpdateError } = await db.from("curriculum_sources").update({ last_checked_at: now, last_status: "ok", updated_at: now }).eq("id", source.id);
 if (sourceUpdateError) throw new Error(`Curriculum source update failed: ${sourceUpdateError.message}`);
 const knowledge = result.knowledge.map((item) => ({ curriculum_version_id: version.id, source_document_id: document.id, board_id: version.board_id, qualification_id: version.qualification_id, level: source.level ?? "unknown", syllabus_id: version.syllabus_id, syllabus_version: version.syllabus_version, subject_id: version.subject_id, kind: item.kind, knowledge_key: item.knowledgeKey, title: item.title, content: item.content, objective_keys: item.objectiveKeys, status: "draft", provenance: { ...item.provenance, documentHash: result.extraction.documentHash }, metadata: item.metadata }));
-if (knowledge.length) { const { error } = await db.from("curriculum_knowledge").insert(knowledge); if (error) throw new Error(`Knowledge persistence failed: ${error.message}`); }
+if (knowledge.length) {
+  const { count: existingKnowledge, error: existingKnowledgeError } = await db
+    .from("curriculum_knowledge")
+    .select("id", { count: "exact", head: true })
+    .eq("curriculum_version_id", version.id)
+    .eq("source_document_id", document.id);
+  if (existingKnowledgeError) throw new Error(`Existing knowledge lookup failed: ${existingKnowledgeError.message}`);
+  if (!existingKnowledge) {
+    const { error } = await db.from("curriculum_knowledge").insert(knowledge);
+    if (error) throw new Error(`Knowledge persistence failed: ${error.message}`);
+  }
+}
 const coverage = result.coverage.map((check) => ({ curriculum_version_id: version.id, dimension: check.dimension, status: check.status, evidence: check.evidence ?? {}, notes: check.notes ?? null, checked_at: now }));
 const { error: coverageError } = await db.from("curriculum_coverage_checks").upsert(coverage, { onConflict: "curriculum_version_id,dimension" });
 if (coverageError) throw new Error(`Coverage persistence failed: ${coverageError.message}`);
