@@ -81,7 +81,90 @@ function autoWrapMathTokens(text: string): string {
   const protectedMath = /(\$\$[\s\S]*?\$\$|\$(?!\$)[^\n$]+?\$|\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\])/g;
   return text.split(protectedMath).map((part) => {
     if (!part || /^(?:\$\$?|\s*\\\(|\s*\\\[)/.test(part)) return part;
-    return part.replace(MATH_TOKEN, (token) => \`$\${token}$\`);
+    return part.replace(MATH_TOKEN, (token) => `${token}"use client";
+
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRouter, useParams } from "next/navigation";
+import Link from "next/link";
+import CortexResponse from "@/components/cortex/CortexResponse";
+import { createClient } from "@/lib/supabase/client";
+import {
+  ArrowLeft, ArrowRight, BookOpen, Calculator, CheckCircle2, Clock,
+  Code2, Download, FlaskConical, Globe, Headphones, HelpCircle,
+  MessageSquare, Mic, Pause, Zap, Dna, Brain, TrendingUp, Languages,
+  Music, Palette,
+} from "lucide-react";
+import SocraticTutor from "@/components/SocraticTutor";
+import LessonDiagram from "@/components/learn/LessonDiagram";
+import TeacherTutorials from "@/components/learn/TeacherTutorials";
+import { downloadManager } from "@/lib/offline/downloadManager";
+import { offlineStorage } from "@/lib/offline/storage";
+import { localFirstStore } from "@/lib/local-first/store";
+import { useAchievementsContext } from "@/contexts/AchievementsContext";
+import { useLessonNarration } from "@/hooks/useLessonNarration";
+import { trackEvent } from "@/lib/traction/client";
+import { getRememberedUserId } from "@/lib/local-first/identity";
+
+type LessonBlock = { type: string; title?: string; content: string };
+function isLessonBlock(value: unknown): value is LessonBlock {
+  if (!value || typeof value !== "object") return false;
+  const block = value as Record<string, unknown>;
+  return typeof block.type === "string" && typeof block.content === "string";
+}
+type Lesson = {
+  id: string; title: string; subject: string; description: string;
+  difficulty: string; progress: number; completed: boolean;
+  blocks?: LessonBlock[]; updated_at?: string;
+  syncStatus?: "pending" | "retry-needed" | "synced" | "local-only";
+  syncError?: string;
+};
+type Theme = { hex: string; bg: string; border: string; text: string; icon: React.ComponentType<{ size?: number; color?: string }> };
+
+const THEMES: Record<string, Theme> = {
+  Mathematics: { hex: "var(--primary)", bg: "var(--primary-glow)", border: "color-mix(in srgb, var(--primary) 28%, transparent)", text: "var(--primary)", icon: Calculator },
+  Physics: { hex: "var(--primary)", bg: "var(--primary-glow)", border: "color-mix(in srgb, var(--primary) 28%, transparent)", text: "var(--primary)", icon: Zap },
+  Biology: { hex: "var(--primary)", bg: "var(--primary-glow)", border: "color-mix(in srgb, var(--primary) 28%, transparent)", text: "var(--primary)", icon: Dna },
+  History: { hex: "var(--primary)", bg: "var(--primary-glow)", border: "color-mix(in srgb, var(--primary) 28%, transparent)", text: "var(--primary)", icon: Globe },
+  Chemistry: { hex: "var(--primary)", bg: "var(--primary-glow)", border: "color-mix(in srgb, var(--primary) 28%, transparent)", text: "var(--primary)", icon: FlaskConical },
+  Geography: { hex: "var(--primary)", bg: "var(--primary-glow)", border: "color-mix(in srgb, var(--primary) 28%, transparent)", text: "var(--primary)", icon: Globe },
+  "Computer Science": { hex: "var(--primary)", bg: "var(--primary-glow)", border: "color-mix(in srgb, var(--primary) 28%, transparent)", text: "var(--primary)", icon: Code2 },
+  Psychology: { hex: "var(--primary)", bg: "var(--primary-glow)", border: "color-mix(in srgb, var(--primary) 28%, transparent)", text: "var(--primary)", icon: Brain },
+  Economics: { hex: "var(--primary)", bg: "var(--primary-glow)", border: "color-mix(in srgb, var(--primary) 28%, transparent)", text: "var(--primary)", icon: TrendingUp },
+  Languages: { hex: "var(--primary)", bg: "var(--primary-glow)", border: "color-mix(in srgb, var(--primary) 28%, transparent)", text: "var(--primary)", icon: Languages },
+  Music: { hex: "var(--primary)", bg: "var(--primary-glow)", border: "color-mix(in srgb, var(--primary) 28%, transparent)", text: "var(--primary)", icon: Music },
+  Art: { hex: "var(--primary)", bg: "var(--primary-glow)", border: "color-mix(in srgb, var(--primary) 28%, transparent)", text: "var(--primary)", icon: Palette },
+  default: { hex: "var(--primary)", bg: "var(--primary-glow)", border: "color-mix(in srgb, var(--primary) 28%, transparent)", text: "var(--primary)", icon: BookOpen },
+};
+const DIFF: Record<string, { label: string; text: string }> = {
+  easy: { label: "Guided", text: "var(--primary)" }, medium: { label: "Standard", text: "var(--text-secondary)" }, hard: { label: "Challenge", text: "var(--accent)" },
+};
+const FLOW = new Set(["diagram", "objective", "map", "prior", "concept", "definition", "structure", "mechanism", "formula", "math", "example", "exam", "summary", "application", "comparison", "synthesis", "curiosity", "practice", "next"]);
+const LABELS: Record<string, string> = {
+  diagram: "Visual explanation", objective: "Learning objectives", map: "The big picture", prior: "Before you begin", concept: "Core idea", definition: "Key definitions",
+  structure: "Structure and patterns", mechanism: "How it works",
+  synthesis: "Put it together", curiosity: "Go deeper", next: "Where to go next",
+  formula: "Formula / method", math: "Formula / method", example: "Worked example", application: "Apply it",
+  comparison: "Compare", exam: "Exam transfer", practice: "Practice", summary: "Key takeaways",
+};
+const ASIDES: Record<string, { label: string; icon: string; accent: string }> = {
+  checkpoint: { label: "Quick check", icon: "✓", accent: "#14b8a6" },
+  misconception: { label: "Easy to get wrong", icon: "!", accent: "#f43f5e" },
+  mistake: { label: "Watch out", icon: "!", accent: "#f97316" },
+  tip: { label: "Study tip", icon: "i", accent: "#f59e0b" },
+};
+
+function theme(subject: string) { return THEMES[subject] ?? THEMES.default; }
+function xpForDiff(d: string) { return d === "hard" ? 50 : d === "medium" ? 35 : 20; }
+
+// Keep the model's paragraph and equation boundaries intact. Splitting at every
+// sentence-ending period breaks decimals (2.0), abbreviations and equations.
+const MATH_TOKEN = /(\\[a-zA-Z]+(?:\{[^{}]*\}){0,2}|[A-Za-z0-9)\]][\^_](?:\{[^{}]*\}|[A-Za-z0-9+\-]+)|[A-Za-z0-9]*[∫∑√±×÷≠≤≥→∞θπΔ][A-Za-z0-9+\-=./]*)/g;
+
+function autoWrapMathTokens(text: string): string {
+  const protectedMath = /(\$\$[\s\S]*?\$\$|\$(?!\$)[^\n$]+?\$|\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\])/g;
+  return text.split(protectedMath).map((part) => {
+    if (!part || /^(?:\$\$?|\s*\\\(|\s*\\\[)/.test(part)) return part;
+    );
   }).join("");
 }
 
