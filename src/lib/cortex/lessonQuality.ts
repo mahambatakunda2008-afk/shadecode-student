@@ -59,8 +59,10 @@ const aliases: Record<string, string> = {
  */
 export function hasRequiredLessonStructure(types: ReadonlySet<string>): boolean {
   const need = (...accepted: string[]) => accepted.some(type => types.has(type));
+  // Misconceptions remain part of teaching quality, but they do not need a dedicated
+  // block: they may be integrated into concepts, examples or applications.
   return need("objective") && need("concept") && need("example") && need("checkpoint")
-    && need("exam", "practice") && need("mistake", "misconception") && need("summary");
+    && need("exam", "practice") && need("summary");
 }
 
 /** The lesson diagram a topic must include (the id is a render key for a built-in diagram), or null. */
