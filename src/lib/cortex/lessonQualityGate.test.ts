@@ -172,6 +172,38 @@ describe("generated lesson completeness checks", () => {
     expect(failures.failures).not.toContain("duplicate-lesson-content");
   });
 
+  it("rejects unbalanced inline and display mathematics delimiters", () => {
+    const failures = lessonQualityFailures({
+      title: "Integration",
+      blocks: [{ type: "concept", content: "The integral is written as \\(\\int x^2 dx and represents accumulated area." }],
+    }, request);
+    expect(failures.failures).toContain("malformed-mathematics-delimiters");
+  });
+
+  it("accepts correctly paired inline and display mathematics delimiters", () => {
+    const failures = lessonQualityFailures({
+      title: "Integration",
+      blocks: [{ type: "concept", content: "Use \\(\\int x^2 dx = \\frac{x^3}{3}+C\\) and verify by differentiation." }],
+    }, request);
+    expect(failures.failures).not.toContain("malformed-mathematics-delimiters");
+  });
+
+  it("rejects a teaching block that visibly ends mid-sentence", () => {
+    const failures = lessonQualityFailures({
+      title: "Integration",
+      blocks: [{ type: "concept", content: "Integration reverses differentiation and allows us to determine a family of functions because" }],
+    }, request);
+    expect(failures.failures).toContain("unfinished-block");
+  });
+
+  it("rejects empty or fragmented prose blocks", () => {
+    const failures = lessonQualityFailures({
+      title: "Integration",
+      blocks: [{ type: "concept", content: "x" }],
+    }, request);
+    expect(failures.failures).toContain("empty-or-fragmented-block");
+  });
+
   it("rejects an exam block that contains no actual question or task", () => {
     const failures = lessonQualityFailures({
       title: "Integration",
