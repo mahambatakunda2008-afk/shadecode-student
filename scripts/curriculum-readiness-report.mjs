@@ -56,6 +56,7 @@ for (const row of objectives) {
 
 const knowledgeByVersion = new Map();
 for (const row of knowledge) {
+  if (row.status === "archived") continue;
   const summary = knowledgeByVersion.get(row.curriculum_version_id) ?? { total: 0, verified: 0, kinds: new Set() };
   summary.total += 1;
   if (row.status === "verified" && row.provenance?.mappingStatus === "verified") {
@@ -123,7 +124,8 @@ const report = {
     ready: results.filter((row) => row.ready).length,
     blocked: results.filter((row) => !row.ready).length,
     documentsWithoutText: documents.filter((row) => !row.extracted_text?.trim()).length,
-    knowledgeRecords: knowledge.length,
+    knowledgeRecords: knowledge.filter((row) => row.status !== "archived").length,
+    archivedKnowledgeRecords: knowledge.filter((row) => row.status === "archived").length,
     verifiedKnowledgeRecords: knowledge.filter((row) => row.status === "verified" && row.provenance?.mappingStatus === "verified").length,
     sourcesWithAutoPromote: sources.filter((row) => row.auto_promote === true).length,
   },
