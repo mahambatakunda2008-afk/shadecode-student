@@ -256,7 +256,8 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
       breaker.recordFailure();
       logResult({ provider, model, startTime, success: false, err: "Empty or unusable AI response" });
     } catch (err) {
-      breaker.recordFailure();
+      const cooldownMs = err instanceof ProviderRequestError ? err.retryAfterMs : undefined;
+      breaker.recordFailure(cooldownMs);
       logResult({ provider, model, startTime, success: false, err });
       console.error(`[AI] ${provider} failed:`, err);
     } finally {
@@ -383,6 +384,15 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
       if (!res.ok) {
         const detail = (await res.text().catch(() => "")).slice(0, 300);
         if (res.status === 503) unavailableGeminiModels.add(model);
+        if (res.status === 503) {
+          // Capacity failures affect the model, not an individual API key. Share the
+          // breaker across keys and pause this model so every lesson section does not
+          // spend several seconds rediscovering the same outage.
+          throw new ProviderRequestError(
+            `Gemini HTTP 503: ${detail}`,
+            parseRetryAfterMs(res.headers.get("retry-after")) ?? 90_000,
+          );
+        }
         throw new Error(`Gemini HTTP ${res.status}: ${detail}`);
       }
       const data = await res.json() as any;
@@ -402,7 +412,7 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
         .map((part: { text?: unknown }) => typeof part?.text === "string" ? part.text : "")
         .filter(Boolean);
       return textParts.length ? textParts.join("\n") : null;
-    }, `gemini:${model}:key-${keyIndex + 1}`);
+    }, `gemini:${model}`);
   }
 
   // Gemini is the only provider with consistent production successes (2-3.5s per call in the
