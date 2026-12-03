@@ -134,6 +134,21 @@ describe("Cambridge Computer Science requirements", () => {
     expect(requirement("9618-3.1-r4")).toContain("feedback");
   });
 
+  it("preserves advanced programming detail and practical examination constraints", () => {
+    const requirement = (id: string) => CAMBRIDGE_9618_CS_REQUIREMENTS.find((item) => item.id === id)?.requirement ?? "";
+    expect(requirement("9618-17.1-r1")).toContain("message that can be verified by the public");
+    expect(requirement("9618-19.1-r1")).toContain("number of data items");
+    expect(requirement("9618-19.2-r3")).toContain("unwinding of recursive calls");
+    expect(requirement("9618-20.1-r3")).toContain("containment (aggregation)");
+    expect(requirement("9618-20.1-r4")).toContain("satisfies a goal");
+    expect(requirement("9618-20.2-r1")).toContain("serial, sequential and random files");
+    const paper2 = CAMBRIDGE_9618_EXAM_REQUIREMENTS.find((item) => item.id === "9618-as-paper-2")?.requirement ?? "";
+    const paper4 = CAMBRIDGE_9618_EXAM_REQUIREMENTS.find((item) => item.id === "9618-a-paper-4")?.requirement ?? "";
+    expect(paper2).toContain("pseudocode built-in functions and operators");
+    expect(paper4).toContain("centre-owned computer without internet or email");
+    expect(CAMBRIDGE_9618_COMPONENTS.every((component) => component.calculatorAllowed === false)).toBe(true);
+  });
+
   it("keeps every requirement fail-closed until reconciliation", () => {
     const requirements = [
       ...CAMBRIDGE_IGCSE_CS_REQUIREMENTS,
