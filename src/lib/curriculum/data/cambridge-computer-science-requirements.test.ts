@@ -73,7 +73,8 @@ describe("Cambridge Computer Science requirements", () => {
       "13.1", "13.2", "13.3", "14.1", "14.2", "15.1", "15.2", "16.1", "16.2",
       "17.1", "18.1", "19.1", "19.2", "20.1", "20.2",
     ];
-    expect(CAMBRIDGE_9618_CS_REQUIREMENTS.length).toBeGreaterThanOrEqual(100);
+    expect(CAMBRIDGE_9618_CS_REQUIREMENTS).toHaveLength(111);
+    expect(new Set(CAMBRIDGE_9618_CS_REQUIREMENTS.map((item) => item.id)).size).toBe(111);
     expect([...new Set(CAMBRIDGE_9618_CS_REQUIREMENTS.map((item) => item.section))].sort()).toEqual(expectedSections.sort());
     expect(CAMBRIDGE_9618_CS_REQUIREMENTS.every((item) =>
       item.syllabusId === "cambridge-9618" && item.version === "2027-2029" && item.status === "draft" &&
