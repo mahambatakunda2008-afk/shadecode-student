@@ -269,9 +269,9 @@ export const CAMBRIDGE_0478_COMMAND_WORDS = [
 ] as const;
 
 export const CAMBRIDGE_9618_ASSESSMENT_OBJECTIVES: CambridgeAssessmentObjective[] = [
-  { id: "9618-AO1", syllabusId: "cambridge-9618", statement: "Demonstrate knowledge and understanding of computer-science principles and concepts.", asLevelWeightingPercent: 30, aLevelWeightingPercent: 30, status: "draft" },
-  { id: "9618-AO2", syllabusId: "cambridge-9618", statement: "Apply knowledge and understanding to analyse and solve computer-science problems.", asLevelWeightingPercent: 40, aLevelWeightingPercent: 30, status: "draft" },
-  { id: "9618-AO3", syllabusId: "cambridge-9618", statement: "Design, program and evaluate computer-based solutions and make reasoned judgements.", asLevelWeightingPercent: 30, aLevelWeightingPercent: 40, status: "draft" },
+  { id: "9618-AO1", syllabusId: "cambridge-9618", statement: "Demonstrate knowledge and understanding of the principles and concepts of computer science, including abstraction, logic, algorithms and data representation.", asLevelWeightingPercent: 30, aLevelWeightingPercent: 30, status: "draft" },
+  { id: "9618-AO2", syllabusId: "cambridge-9618", statement: "Apply knowledge and understanding of the principles and concepts of computer science, including to analyse problems in computational terms.", asLevelWeightingPercent: 40, aLevelWeightingPercent: 30, status: "draft" },
+  { id: "9618-AO3", syllabusId: "cambridge-9618", statement: "Design, program and evaluate computer systems to solve problems, making reasoned judgements about these.", asLevelWeightingPercent: 30, aLevelWeightingPercent: 40, status: "draft" },
 ];
 
 export const CAMBRIDGE_9618_EXAM_REQUIREMENTS: CambridgeExamRequirement[] = [
