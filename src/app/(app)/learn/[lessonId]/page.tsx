@@ -73,20 +73,6 @@ const ASIDES: Record<string, { label: string; icon: string; accent: string }> = 
 function theme(subject: string) { return THEMES[subject] ?? THEMES.default; }
 function xpForDiff(d: string) { return d === "hard" ? 50 : d === "medium" ? 35 : 20; }
 
-// Renders a LaTeX expression natively (proper fraction bars, exponents,
-// integral signs) instead of leaving raw notation like "x^{n+1}/(n+1)" as
-// literal text. Falls back to plain text if KaTeX can't parse it -- a
-// slightly-off expression should never take down the whole lesson.
-function inline(text: string, key: string): ReactNode[] {
-  return [
-    <CortexResponse
-      key={key}
-      text={text}
-      className="!space-y-1 !text-sm !leading-7"
-    />,
-  ];
-}
-
 // Keep the model's paragraph and equation boundaries intact. Splitting at every
 // sentence-ending period breaks decimals (2.0), abbreviations and equations.
 const MATH_TOKEN = /(\\[a-zA-Z]+(?:\{[^{}]*\}){0,2}|[A-Za-z0-9)\]][\^_](?:\{[^{}]*\}|[A-Za-z0-9+\-]+)|[A-Za-z0-9]*[∫∑√±×÷≠≤≥→∞θπΔ][A-Za-z0-9+\-=./]*)/g;
