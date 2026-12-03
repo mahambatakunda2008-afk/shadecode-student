@@ -922,6 +922,7 @@ Return only valid JSON.`;
     }
     if (!subjectId) return NextResponse.json({ error: "Unable to resolve the lesson subject." }, { status: 500 });
 
+    const persistedTitle = normalizeGeneratedLessonTitle(parsed.title, request.topic);
     const curriculumResolved = verifiedCurriculum.status === "resolved" ? verifiedCurriculum.pack : null;
     const curriculumObjectiveKeys = curriculumResolved
       ? [...new Set(curriculumResolved.objectives.map((objective) => objective.code || objective.id || "").filter(Boolean))]
@@ -944,7 +945,7 @@ Return only valid JSON.`;
     };
     const lessonRow = {
       user_id: user.id, subject_id: subjectId, topic: sanitizeLessonText(request.topic.slice(0, 500)),
-      title: sanitizeLessonText(normalizeGeneratedLessonTitle(parsed.title, request.topic)), description: sanitizeLessonText(`A deep ${validDifficulty} lesson on ${request.topic}`),
+      title: sanitizeLessonText(persistedTitle), description: sanitizeLessonText(`A deep ${validDifficulty} lesson on ${request.topic}`),
       difficulty: validDifficulty, progress: 0, blocks: sanitizeLessonText(parsed.blocks),
       curriculum_version_id: curriculumResolved?.curriculumId ?? null,
       curriculum_objective_keys: curriculumObjectiveKeys,
@@ -972,7 +973,7 @@ Return only valid JSON.`;
     }
     return NextResponse.json({
       id: savedId,
-      title: sanitizeLessonText(parsed.title),
+      title: sanitizeLessonText(persistedTitle),
       blocks: sanitizeLessonText(parsed.blocks),
       qualityScore: finalScore,
       subject: effectiveSubject,
