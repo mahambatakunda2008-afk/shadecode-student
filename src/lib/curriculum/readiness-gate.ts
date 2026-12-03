@@ -1,3 +1,4 @@
+// Keep release readiness aligned with the exact core knowledge layers required by live lesson grounding.
 import { REQUIRED_KNOWLEDGE_KINDS } from "./resolver";
 
 export type CoverageStatus = "verified" | "not_applicable" | "missing" | "partial" | string;
