@@ -243,6 +243,27 @@ function isMostlyGenericFiller(content: string) {
   return normalized.length < 180 && hits >= Math.max(35, normalized.length * 0.35);
 }
 
+function hasMalformedMathDelimiters(content: string): boolean {
+  const countUnescaped = (value: string, token: string) => {
+    const matches = value.match(new RegExp(token, "g"));
+    return matches?.length ?? 0;
+  };
+  const dollars = [...content.matchAll(/(?<!\\\\)\\$/g)].length;
+  if (dollars % 2 !== 0) return true;
+  const inlineOpen = countUnescaped(content, "\\\\\\\\(");
+  const inlineClose = countUnescaped(content, "\\\\\\\\)");
+  const displayOpen = countUnescaped(content, "\\\\\\\\[");
+  const displayClose = countUnescaped(content, "\\\\\\\\]");
+  return inlineOpen !== inlineClose || displayOpen !== displayClose;
+}
+
+function hasObviousTruncation(content: string): boolean {
+  const value = content.trim();
+  if (value.length < 80) return false;
+  if (/[,:;]$/.test(value)) return true;
+  return /\\b(?:and|or|because|therefore|such as|including|to|with|by|of|the|a|an|is|are|was|were|which|that|when|if|for|from|as|but|although|while|then|so)\\s*$/i.test(value);
+}
+
 function hasWorkedReasoning(content: string, quantitative: boolean) {
   const text = content.toLowerCase();
   const reasoningMarkers = /\b(?:because|therefore|hence|so that|this means|which shows|demonstrates|indicates|we can see|the reason|step\s*\d+|first|next|substitut|rearrang|calculat(?:ion|e|ing)|using|method|given|since|thus|consequently|evidence)\b/;
@@ -260,6 +281,12 @@ export function lessonQualityFailures(lesson: { blocks: LessonQualityBlock[]; ti
   const text = contents.join(" ");
   const searchableText = normalized.map(block => block.searchable).join(" ");
   const failures: string[] = [];
+  // Catch structural corruption before a lesson is persisted. These checks are
+  // deliberately conservative: ordinary prose and short diagram/formula tokens remain valid.
+  const renderableBlocks = normalized.filter(block => !new Set(["diagram", "formula", "math", "code"]).has(block.normalizedType));
+  if (renderableBlocks.some(block => block.content.trim().length < 12)) failures.push("empty-or-fragmented-block");
+  if (normalized.some(block => hasMalformedMathDelimiters(block.content))) failures.push("malformed-mathematics-delimiters");
+  if (renderableBlocks.some(block => hasObviousTruncation(block.content))) failures.push("unfinished-block");
   if (hasNearDuplicateTeachingBlocks(normalized)) failures.push("duplicate-lesson-content");
   const has = (...names: string[]) => names.some(name => types.has(name));
   const tokens = topicTokens(request);
