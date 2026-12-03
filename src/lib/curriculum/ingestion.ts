@@ -87,29 +87,50 @@ function normaliseText(text: string): string {
  */
 export function extractCurriculumText(source: CurriculumSourceInput, rawText: string, pageCount?: number): CurriculumExtraction {
   const normalised = normaliseText(rawText);
-  const lines = normalised.split("\n");
   const sections: CurriculumSection[] = [];
-  let current: CurriculumSection | undefined;
-  let index = 0;
+  const pageMarkers = [...normalised.matchAll(/^-- (\\d+) of (\\d+) --$/gm)];
 
-  for (const line of lines) {
-    const trimmed = line.trim();
-    if (!trimmed) continue;
-
-    const looksLikeHeading = /^(?:\d+(?:\.\d+)*|[A-Z][A-Z\s/&-]{4,})[.)\s-]/.test(trimmed) || /^\d+(?:\.\d+)*\s+/.test(trimmed);
-    if (looksLikeHeading) {
-      if (current) sections.push(current);
-      current = {
-        id: `section-${++index}`,
-        title: trimmed,
-        level: (trimmed.match(/^(\d+(?:\.\d+)*)/)?.[1].split(".").length ?? 1),
-        text: "",
-      };
-    } else if (current) {
-      current.text = `${current.text}${current.text ? "\n" : ""}${trimmed}`;
+  // PDF extraction preserves explicit page boundaries. Prefer those boundaries
+  // over heading heuristics: numbered syllabus lines and page headers otherwise
+  // get mistaken for headings, producing empty or fragmented knowledge records.
+  if (pageMarkers.length > 0) {
+    for (let i = 0; i < pageMarkers.length; i += 1) {
+      const marker = pageMarkers[i];
+      const page = Number(marker[1]);
+      const bodyStart = (marker.index ?? 0) + marker[0].length;
+      const bodyEnd = pageMarkers[i + 1]?.index ?? normalised.length;
+      const text = normalised.slice(bodyStart, bodyEnd).trim();
+      if (!text) continue;
+      sections.push({
+        id: `page-${page}`,
+        title: `Page ${page}`,
+        level: 1,
+        page,
+        text,
+      });
     }
+  } else {
+    const lines = normalised.split("\\n");
+    let current: CurriculumSection | undefined;
+    let index = 0;
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      const looksLikeHeading = /^(?:\\d+(?:\\.\\d+)*|[A-Z][A-Z\\s/&-]{4,})[.)\\s-]/.test(trimmed) || /^\\d+(?:\\.\\d+)*\\s+/.test(trimmed);
+      if (looksLikeHeading) {
+        if (current) sections.push(current);
+        current = {
+          id: `section-${++index}`,
+          title: trimmed,
+          level: (trimmed.match(/^(\\d+(?:\\.\\d+)*)/)?.[1].split(".").length ?? 1),
+          text: "",
+        };
+      } else if (current) {
+        current.text = `${current.text}${current.text ? "\\n" : ""}${trimmed}`;
+      }
+    }
+    if (current) sections.push(current);
   }
-  if (current) sections.push(current);
 
   return {
     source: { ...source, retrievedAt: source.retrievedAt ?? new Date().toISOString() },
