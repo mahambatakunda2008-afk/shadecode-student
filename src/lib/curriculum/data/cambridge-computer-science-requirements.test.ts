@@ -103,6 +103,16 @@ describe("Cambridge Computer Science requirements", () => {
     expect(requirement("9618-18.1-r2")).toContain("reasons for using deep learning, machine learning and reinforcement learning");
   });
 
+  it("preserves 9618 security, licensing, algorithm-documentation and ADT boundaries", () => {
+    const requirement = (id: string) => CAMBRIDGE_9618_CS_REQUIREMENTS.find((item) => item.id === id)?.requirement ?? "";
+    expect(requirement("9618-6.1-r2")).toContain("anti-spyware software");
+    expect(requirement("9618-6.1-r2")).toContain("access rights");
+    expect(requirement("9618-7.1-r2")).toContain("Free Software Foundation and Open Source Initiative");
+    expect(requirement("9618-9.2-r3")).toContain("from flowcharts to pseudocode");
+    expect(requirement("9618-10.4-r2")).toContain("pseudocode for these structures is not required");
+    expect(requirement("9618-12.3-r2")).toContain("extreme/boundary test data");
+  });
+
   it("keeps every requirement fail-closed until reconciliation", () => {
     const requirements = [
       ...CAMBRIDGE_IGCSE_CS_REQUIREMENTS,
