@@ -480,4 +480,22 @@ describe("callAI shareChainBudget and Cloudflare diagnostics", () => {
       expect(fetchMock.mock.calls.some(([url]) => String(url).includes("generativelanguage"))).toBe(false);
     });
   });
+  it("pauses a Gemini model after HTTP 503 across lesson-section requests", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "gemini-key");
+    vi.stubEnv("GROQ_API_KEY", "groq-key");
+    fetchMock.mockImplementation((url: string) =>
+      String(url).includes("generativelanguage.googleapis.com")
+        ? Promise.resolve(jsonResponse({ error: { message: "model at capacity" } }, false, 503))
+        : Promise.resolve(jsonResponse({ choices: [{ message: { content: "a complete fallback answer from groq" } }] })),
+    );
+    const { callAI } = await import("./ai");
+    const options = { skipCurriculumGrounding: true, curriculumContext: "" };
+    await expect(callAI("teach me thermodynamics", 500, options)).resolves.toBe("a complete fallback answer from groq");
+    const firstCallGeminiAttempts = fetchMock.mock.calls.filter(([url]) => String(url).includes("generativelanguage.googleapis.com")).length;
+    expect(firstCallGeminiAttempts).toBe(3);
+
+    await expect(callAI("continue thermodynamics", 500, options)).resolves.toBe("a complete fallback answer from groq");
+    const totalGeminiAttempts = fetchMock.mock.calls.filter(([url]) => String(url).includes("generativelanguage.googleapis.com")).length;
+    expect(totalGeminiAttempts).toBe(firstCallGeminiAttempts);
+  });
 });
