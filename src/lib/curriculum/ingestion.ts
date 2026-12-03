@@ -88,7 +88,7 @@ function normaliseText(text: string): string {
 export function extractCurriculumText(source: CurriculumSourceInput, rawText: string, pageCount?: number): CurriculumExtraction {
   const normalised = normaliseText(rawText);
   const sections: CurriculumSection[] = [];
-  const pageMarkers = [...normalised.matchAll(/^-- (\\d+) of (\\d+) --$/gm)];
+  const pageMarkers = [...normalised.matchAll(/^-- (\d+) of (\d+) --$/gm)];
 
   // PDF extraction preserves explicit page boundaries. Prefer those boundaries
   // over heading heuristics: numbered syllabus lines and page headers otherwise
@@ -110,23 +110,23 @@ export function extractCurriculumText(source: CurriculumSourceInput, rawText: st
       });
     }
   } else {
-    const lines = normalised.split("\\n");
+    const lines = normalised.split("\n");
     let current: CurriculumSection | undefined;
     let index = 0;
     for (const line of lines) {
       const trimmed = line.trim();
       if (!trimmed) continue;
-      const looksLikeHeading = /^(?:\\d+(?:\\.\\d+)*|[A-Z][A-Z\\s/&-]{4,})[.)\\s-]/.test(trimmed) || /^\\d+(?:\\.\\d+)*\\s+/.test(trimmed);
+      const looksLikeHeading = /^(?:\d+(?:\\.\d+)*|[A-Z][A-Z\\s/&-]{4,})[.)\\s-]/.test(trimmed) || /^\d+(?:\\.\d+)*\\s+/.test(trimmed);
       if (looksLikeHeading) {
         if (current) sections.push(current);
         current = {
           id: `section-${++index}`,
           title: trimmed,
-          level: (trimmed.match(/^(\\d+(?:\\.\\d+)*)/)?.[1].split(".").length ?? 1),
+          level: (trimmed.match(/^(\d+(?:\\.\d+)*)/)?.[1].split(".").length ?? 1),
           text: "",
         };
       } else if (current) {
-        current.text = `${current.text}${current.text ? "\\n" : ""}${trimmed}`;
+        current.text = `${current.text}${current.text ? "\n" : ""}${trimmed}`;
       }
     }
     if (current) sections.push(current);
