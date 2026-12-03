@@ -87,75 +87,38 @@ function inline(text: string, key: string): ReactNode[] {
   ];
 }
 
-function sentenceChunks(text: string): string[] {
-  const normalized = text.replace(/\r/g, "").trim();
-  if (!normalized) return [];
-  const lines = normalized.split(/\n+/).map(s => s.trim()).filter(Boolean);
-  const out: string[] = [];
-  for (const line of lines) {
-    if (/^[-•]\s+/.test(line) || /^\d+[.)]\s+/.test(line)) { out.push(line); continue; }
-    const parts = line.match(/[^.!?]+[.!?]+(?=\s|$)|[^.!?]+$/g) ?? [line];
-    for (const part of parts) if (part.trim()) out.push(part.trim());
-  }
-  return out;
-}
-
-// Detects standalone LaTeX-ish tokens (a command, an exponent/subscript, or a
-// math symbol run) inside otherwise-plain text and wraps just that token in
-// $...$ -- not the whole line, which would risk feeding surrounding English
-// words into KaTeX. This is a safety net for ANY block type, not only
-// "formula" ones: the model is now instructed to wrap all math itself, but
-// this catches whatever it misses (and any already-generated lesson content
-// from before that instruction existed).
-const MATH_TOKEN = /(\\[a-zA-Z]+(?:\{[^{}]*\}){0,2}|[A-Za-z0-9)\]][\^_]\{[^{}]*\}|[A-Za-z0-9)\]][\^_][A-Za-z0-9+\-]+|[A-Za-z0-9]*[∫∑√±×÷≠≤≥→∞θπΔ][A-Za-z0-9+\-=./]*)/g;
+// Keep the model's paragraph and equation boundaries intact. Splitting at every
+// sentence-ending period breaks decimals (2.0), abbreviations and equations.
+const MATH_TOKEN = /(\\\\[a-zA-Z]+(?:\\{[^{}]*\\}){0,2}|[A-Za-z0-9)\\]][\\^_](?:\\{[^{}]*\\}|[A-Za-z0-9+\\-]+)|[A-Za-z0-9]*[∫∑√±×÷≠≤≥→∞θπΔ][A-Za-z0-9+\\-=./]*)/g;
 
 function autoWrapMathTokens(text: string): string {
-  if (!text || text.includes("$")) return text;
-  return text.replace(MATH_TOKEN, (m) => `$${m}$`);
+  const protectedMath = /(\\$\\$[\\s\\S]*?\\$\\$|\\$(?!\\$)[^\\n$]+?\\$|\\\\\\([\\s\\S]*?\\\\\\)|\\\\\\[[\\s\\S]*?\\\\\\])/g;
+  return text.split(protectedMath).map((part) => {
+    if (!part || /^\\$|^\\\\\\[([]/.test(part)) return part;
+    return part.replace(MATH_TOKEN, (token) => `$${token}$`);
+  }).join("");
 }
 
 function renderStructured(content: string, type: string): ReactNode {
-  const lines = sentenceChunks(autoWrapMathTokens(content));
-  if (!lines.length) return null;
-
+  const normalized = autoWrapMathTokens(content.replace(/\\r\\n?/g, "\\n").trim());
+  if (!normalized) return null;
   const isFormula = type === "formula" || type === "math";
   const isExample = type === "example";
   const isPractice = type === "practice";
-  const bullets = lines.filter(l => /^[-•]\s+/.test(l)).map(l => l.replace(/^[-•]\s+/, ""));
-  const numbered = lines.filter(l => /^\d+[.)]\s+/.test(l)).map(l => l.replace(/^\d+[.)]\s+/, ""));
-  const plain = lines.filter(l => !/^[-•]\s+/.test(l) && !/^\d+[.)]\s+/.test(l));
-
-  if (isFormula) return (
-    <div style={{ display: "grid", gap: 9 }}>
-      {lines.map((line, i) => <div key={i} className="lesson-line formula-line">{inline(line.replace(/^[-•]\s+/, ""), `f-${i}`)}</div>)}
+  const wrapperClass = [
+    "lesson-rich-content",
+    isFormula ? "lesson-rich-formula" : "",
+    isExample ? "lesson-rich-example" : "",
+    isPractice ? "lesson-rich-practice" : "",
+  ].filter(Boolean).join(" ");
+  return (
+    <div className={wrapperClass}>
+      <CortexResponse
+        text={normalized}
+        className="!space-y-3 !text-[15px] !leading-7"
+      />
     </div>
   );
-
-  if (isExample) {
-    const labels = ["Given:", "Method:", "Step 1:", "Step 2:", "Step 3:", "Answer:", "Therefore:"];
-    return <div style={{ display: "grid", gap: 9 }}>
-      {lines.map((line, i) => {
-        const label = labels.find(x => line.toLowerCase().startsWith(x.toLowerCase()));
-        const value = label ? line.slice(label.length).trim() : line;
-        return <div key={i} className={label ? "lesson-step" : "lesson-line"}>
-          {label && <span className="lesson-label">{label}</span>} {inline(value, `e-${i}`)}
-        </div>;
-      })}
-    </div>;
-  }
-
-  if (numbered.length >= 2 || isPractice) return (
-    <ol className="lesson-steps">
-      {(numbered.length ? numbered : plain).map((line, i) => <li key={i}>{inline(line, `n-${i}`)}</li>)}
-      {numbered.length === 0 && bullets.map((line, i) => <li key={`b-${i}`}>{inline(line, `b-${i}`)}</li>)}
-    </ol>
-  );
-
-  if (bullets.length >= 1) return (
-    <ul className="lesson-points">{bullets.map((line, i) => <li key={i}>{inline(line, `b-${i}`)}</li>)}</ul>
-  );
-
-  return <div className="lesson-points plain-points">{plain.map((line, i) => <div key={i}>{inline(line, `p-${i}`)}</div>)}</div>;
 }
 
 function LessonUnit({ block, number, id }: { block: LessonBlock; number: number; id: string }) {
@@ -526,7 +489,7 @@ export default function LessonDetailPage() {
         .lesson-reading-dot{width:3px;height:3px;border-radius:50%;background:var(--muted-foreground)}
         .lesson-unit{padding:0 0 30px;margin:0 0 30px;border-bottom:1px solid var(--card-border)}
         .unit-stage{color:var(--primary);opacity:.9}.unit-kicker{display:flex;flex-wrap:wrap;align-items:center;gap:11px;color:var(--muted-foreground);font-size:12px;font-weight:800;letter-spacing:.035em;text-transform:uppercase;margin-bottom:13px}.unit-kicker span:first-child{color:var(--lesson-accent);font-variant-numeric:tabular-nums}.unit-kicker span:last-child{color:var(--foreground)}
-        .unit-body{font-size:15px;line-height:1.65;max-width:740px}
+        .unit-body{font-size:15px;line-height:1.65;max-width:740px}.lesson-rich-content{min-width:0;overflow-wrap:anywhere}.lesson-rich-content .cortex-response>p{margin:0}.lesson-rich-formula{padding:14px 16px;border:1px solid var(--card-border);border-radius:14px;background:var(--surface-2)}.lesson-rich-formula .katex-display{max-width:100%;overflow-x:auto;overflow-y:hidden;padding:5px 0}.lesson-rich-example{padding:15px 17px;border:1px solid var(--card-border);border-left:3px solid var(--lesson-accent);border-radius:13px;background:var(--surface-raised)}.lesson-rich-example .cortex-response{color:var(--foreground)}.lesson-rich-practice{padding:14px 16px;border:1px solid var(--card-border);border-radius:13px;background:var(--surface)}.lesson-rich-content .katex{font-size:1.02em}.lesson-rich-content .katex-display>.katex{white-space:normal}.lesson-rich-content table{font-variant-numeric:tabular-nums}
         .lesson-points{display:flex;flex-direction:column;gap:9px;margin:0;padding-left:20px;color:var(--muted-foreground)}.lesson-points li{padding-left:4px}.plain-points{padding-left:0;gap:11px}.plain-points>div{position:relative;padding-left:16px}.plain-points>div:before{content:"";position:absolute;left:0;top:.68em;width:5px;height:5px;border-radius:50%;background:var(--lesson-accent)}
         .lesson-steps{display:flex;flex-direction:column;gap:10px;margin:0;padding:0;list-style:none;counter-reset:step}.lesson-steps li{counter-increment:step;position:relative;padding:11px 14px 11px 46px;background:var(--surface-2);border:1px solid var(--card-border);border-radius:12px;color:var(--muted-foreground)}.lesson-steps li:before{content:counter(step);position:absolute;left:13px;top:11px;width:23px;height:23px;border-radius:7px;background:var(--lesson-soft);color:var(--lesson-accent);font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center}
         .lesson-line{color:var(--muted-foreground);margin-bottom:7px}.lesson-step{color:var(--muted-foreground);padding:9px 12px;border-left:2px solid var(--lesson-border);margin-bottom:7px}.lesson-label{font-weight:800;color:var(--foreground);margin-right:4px}.formula-line{color:var(--foreground);background:var(--surface-2);border:1px solid var(--card-border);border-radius:10px;padding:12px 14px;font-size:15px;overflow:auto}.formula-line .katex{font-size:1.05em}
