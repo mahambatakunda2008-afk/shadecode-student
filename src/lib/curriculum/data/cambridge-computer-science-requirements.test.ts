@@ -126,6 +126,14 @@ describe("Cambridge Computer Science requirements", () => {
     expect(requirement("9618-8.3-r3")).toContain("SUM, COUNT and AVG");
   });
 
+  it("retains 9618 network-model and monitoring-sensor distinctions", () => {
+    const requirement = (id: string) => CAMBRIDGE_9618_CS_REQUIREMENTS.find((item) => item.id === id)?.requirement ?? "";
+    expect(requirement("9618-2.1-r1")).toContain("roles of computers and subnetworks");
+    expect(requirement("9618-2.1-r1")).toContain("justify a suitable model");
+    expect(requirement("9618-3.1-r4")).toContain("temperature, pressure, infra-red and sound");
+    expect(requirement("9618-3.1-r4")).toContain("feedback");
+  });
+
   it("keeps every requirement fail-closed until reconciliation", () => {
     const requirements = [
       ...CAMBRIDGE_IGCSE_CS_REQUIREMENTS,
