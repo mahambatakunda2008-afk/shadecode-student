@@ -65,7 +65,7 @@ export async function resolveVerifiedCurriculumPromptContext(userId: string, pro
   if (versionsResult.error) return { status: "blocked", promptContext: "", reason: "Verified curriculum data could not be loaded, so syllabus-aligned teaching is temporarily blocked." };
 
   const candidateRows = versionsResult.data ?? [];
-  if (!candidateRows.length) return { status: "blocked", promptContext: "", reason: "No verified curriculum is available for this learner's board, qualification, level and subject." };
+  if (!candidateRows.length) return { status: "none", promptContext: "", reason: "No verified syllabus is available for this selected subject yet. Generate this lesson as clearly labelled general learning, not as Cambridge syllabus-verified content." };
 
   const versions: CurriculumVersionRecord[] = candidateRows.map((version) => ({
     id: version.id,
