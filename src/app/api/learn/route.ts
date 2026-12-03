@@ -922,10 +922,33 @@ Return only valid JSON.`;
     }
     if (!subjectId) return NextResponse.json({ error: "Unable to resolve the lesson subject." }, { status: 500 });
 
+    const curriculumResolved = verifiedCurriculum.status === "resolved" ? verifiedCurriculum.pack : null;
+    const curriculumObjectiveKeys = curriculumResolved
+      ? [...new Set(curriculumResolved.objectives.map((objective) => objective.code || objective.id || "").filter(Boolean))]
+      : [];
+    const curriculumCoverage = {
+      status: verifiedCurriculum.status,
+      reason: verifiedCurriculum.reason,
+      ...(curriculumResolved ? {
+        board: curriculumResolved.board ?? null,
+        qualification: curriculumResolved.qualification ?? null,
+        level: curriculumResolved.level ?? null,
+        subject: curriculumResolved.subject,
+        syllabusId: curriculumResolved.syllabusId ?? null,
+        syllabusVersion: curriculumResolved.syllabusVersion ?? null,
+        resolvedTopic: verifiedCurriculum.resolvedTopic,
+        objectiveCount: curriculumResolved.objectives.length,
+        groundedKnowledgeCount: curriculumResolved.knowledge.length,
+        objectiveKeys: curriculumObjectiveKeys,
+      } : {}),
+    };
     const lessonRow = {
       user_id: user.id, subject_id: subjectId, topic: sanitizeLessonText(request.topic.slice(0, 500)),
-      title: sanitizeLessonText(parsed.title), description: sanitizeLessonText(`A deep ${validDifficulty} lesson on ${request.topic}`),
+      title: sanitizeLessonText(normalizeGeneratedLessonTitle(parsed.title, request.topic)), description: sanitizeLessonText(`A deep ${validDifficulty} lesson on ${request.topic}`),
       difficulty: validDifficulty, progress: 0, blocks: sanitizeLessonText(parsed.blocks),
+      curriculum_version_id: curriculumResolved?.curriculumId ?? null,
+      curriculum_objective_keys: curriculumObjectiveKeys,
+      curriculum_coverage: curriculumCoverage,
       updated_at: new Date().toISOString(),
     };
     let savedId = durableJobId;
