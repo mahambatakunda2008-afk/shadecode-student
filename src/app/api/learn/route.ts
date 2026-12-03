@@ -222,7 +222,7 @@ export async function POST(req: Request) {
       examBoard: typeof body.examBoard === "string" ? body.examBoard : undefined,
     });
     const curriculumLookupPrompt = `${buildResolvedLessonPrompt(request)}\nmaster this request: "${request.topic}"`;
-    const verifiedCurriculum = await resolveVerifiedCurriculumPromptContext(user.id, curriculumLookupPrompt);
+    const verifiedCurriculum = await resolveVerifiedCurriculumPromptContext(user.id, curriculumLookupPrompt, effectiveSubject);
     if (verifiedCurriculum.status === "blocked") {
       return NextResponse.json({
         error: verifiedCurriculum.reason,
