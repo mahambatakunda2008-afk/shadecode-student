@@ -112,7 +112,8 @@ export function requiredSectionTypes(index: number, count: number, opts: { formu
   if (index >= 1 && index <= count - 2) required.push("example", "checkpoint");
   if (index === 1) required.push("structure");
   if (count > 2 && index === Math.min(2, count - 2)) required.push("mechanism", ...(opts.formula ? ["formula"] : []));
-  if (count > 2 && index === count - 2) required.push("synthesis", "mistake");
+  // Synthesis is structurally important; a dedicated mistake block is optional because misconceptions can be taught inside concepts, applications, or comparisons.
+  if (count > 2 && index === count - 2) required.push("synthesis");
   if (index === count - 1) required.push("curiosity", "practice", "summary");
   return required;
 }
