@@ -20,6 +20,14 @@ const completeInput = {
   expectedCoverageDimensions: 29,
   objectiveCount: 10,
   verifiedObjectiveCount: 10,
+  knowledgeCount: 15,
+  verifiedKnowledgeCount: 15,
+  knowledgeKinds: [
+    "topic", "content_scope", "competency", "skill", "progression",
+    "assessment_requirement", "paper_component", "assessment_weighting",
+    "examination_format", "practical_activity", "project_requirement",
+    "terminology", "constraint", "guidance", "resource",
+  ],
   provenance: {
     wholeSyllabusVerified: true,
     wholeSyllabusVerifiedAt: "2026-10-01T00:00:00Z",
@@ -164,6 +172,19 @@ describe("evaluateCurriculumReadiness", () => {
     const result = evaluateCurriculumReadiness(boardSpecificInput);
     expect(result.ready).toBe(false);
     expect(result.blockers.some((reason) => reason.includes("Coverage inventory is incomplete: 24/25"))).toBe(true);
+  });
+
+  it("blocks a curriculum with draft or missing verified knowledge layers", () => {
+    const result = evaluateCurriculumReadiness({
+      ...completeInput,
+      knowledgeCount: 96,
+      verifiedKnowledgeCount: 0,
+      knowledgeKinds: ["topic", "content_scope", "guidance"],
+    });
+    expect(result.ready).toBe(false);
+    expect(result.blockers).toContain("Only 0/96 knowledge records are marked verified.");
+    expect(result.metrics.missingKnowledgeKinds).toContain("assessment_weighting");
+    expect(result.blockers.some((reason) => reason.includes("Verified knowledge inventory is missing required layers"))).toBe(true);
   });
 
   it("does not infer verification from a version status alone", () => {
