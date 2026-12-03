@@ -87,6 +87,15 @@ describe("Cambridge Computer Science requirements", () => {
     expect(CAMBRIDGE_9618_CS_REQUIREMENTS.find((item) => item.id === "9618-19.1-r3")?.requirement).toContain("find items in linked lists and binary trees; insert items into stacks, queues, linked lists and binary trees; and delete items from stacks, queues and linked lists");
   });
 
+  it("retains the official file-access, floating-point, protocol and translation boundaries", () => {
+    const requirement = (id: string) => CAMBRIDGE_9618_CS_REQUIREMENTS.find((item) => item.id === id)?.requirement ?? "";
+    expect(requirement("9618-13.2-r2")).toContain("sequential access for serial and sequential files, direct access for sequential and random files");
+    expect(requirement("9618-13.3-r1")).toContain("changing mantissa/exponent bit allocation");
+    expect(requirement("9618-14.1-r1")).toContain("Application, Transport, Internet and Link");
+    expect(requirement("9618-14.1-r2")).toContain("BitTorrent’s peer-to-peer file-sharing role");
+    expect(requirement("9618-16.2-r1")).toContain("without producing a translated version");
+  });
+
   it("keeps every requirement fail-closed until reconciliation", () => {
     const requirements = [
       ...CAMBRIDGE_IGCSE_CS_REQUIREMENTS,
