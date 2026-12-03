@@ -29,12 +29,13 @@ async function readTable(table, columns = "*") {
   }
 }
 
-const [versions, documents, coverage, objectives, sources] = await Promise.all([
+const [versions, documents, coverage, objectives, sources, knowledge] = await Promise.all([
   readTable("curriculum_versions"),
   readTable("curriculum_documents"),
   readTable("curriculum_coverage_checks"),
   readTable("curriculum_objectives"),
   readTable("curriculum_sources"),
+  readTable("curriculum_knowledge"),
 ]);
 
 const documentsById = new Map(documents.map((row) => [row.id, row]));
@@ -53,11 +54,23 @@ for (const row of objectives) {
   objectivesByVersion.set(row.curriculum_version_id, summary);
 }
 
+const knowledgeByVersion = new Map();
+for (const row of knowledge) {
+  const summary = knowledgeByVersion.get(row.curriculum_version_id) ?? { total: 0, verified: 0, kinds: new Set() };
+  summary.total += 1;
+  if (row.status === "verified" && row.provenance?.mappingStatus === "verified") {
+    summary.verified += 1;
+    summary.kinds.add(row.kind);
+  }
+  knowledgeByVersion.set(row.curriculum_version_id, summary);
+}
+
 const results = versions.map((version) => {
   const document = documentsById.get(version.source_document_id) ?? null;
   const source = document ? sourcesById.get(document.source_id) ?? null : null;
   const coverageChecks = coverageByVersion.get(version.id) ?? [];
   const objectiveSummary = objectivesByVersion.get(version.id) ?? { total: 0, verified: 0 };
+  const knowledgeSummary = knowledgeByVersion.get(version.id) ?? { total: 0, verified: 0, kinds: new Set() };
   const readiness = evaluateCurriculumReadiness({
     versionStatus: version.status,
     sourceDocumentId: version.source_document_id,
@@ -76,6 +89,9 @@ const results = versions.map((version) => {
       : 29,
     objectiveCount: objectiveSummary.total,
     verifiedObjectiveCount: objectiveSummary.verified,
+    knowledgeCount: knowledgeSummary.total,
+    verifiedKnowledgeCount: knowledgeSummary.verified,
+    knowledgeKinds: [...knowledgeSummary.kinds],
     provenance: version.provenance ?? {},
   });
   return {
@@ -107,6 +123,8 @@ const report = {
     ready: results.filter((row) => row.ready).length,
     blocked: results.filter((row) => !row.ready).length,
     documentsWithoutText: documents.filter((row) => !row.extracted_text?.trim()).length,
+    knowledgeRecords: knowledge.length,
+    verifiedKnowledgeRecords: knowledge.filter((row) => row.status === "verified" && row.provenance?.mappingStatus === "verified").length,
     sourcesWithAutoPromote: sources.filter((row) => row.auto_promote === true).length,
   },
   versions: results,
