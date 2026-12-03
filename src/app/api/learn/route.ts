@@ -708,11 +708,22 @@ Repair only the defective section. Preserve correct material where possible. Do 
       }
 
       if (!section) {
+        const diagnostic = sectionFailures.length
+          ? sectionFailures.slice(0, 8).join(", ")
+          : "no valid section returned";
+        const failureMessage = `Cortex could not produce a reliable lesson section after repair (section ${generationSectionIndex + 1}/${generationSectionCount}; checks: ${diagnostic}). Your completed sections and request are preserved for retry.`;
+        console.warn("[LEARN] section generation exhausted repairs", {
+          generationJobId: durableJobId,
+          sectionIndex: generationSectionIndex,
+          sectionCount: generationSectionCount,
+          failures: sectionFailures,
+        });
         return NextResponse.json({
-          error: "Cortex could not produce a reliable lesson section after repair. Your completed sections and request are preserved for retry.",
+          error: failureMessage,
           retryable: true,
           providerUnavailable: false,
           fallbackAvailable: false,
+          details: sectionFailures.slice(0, 8).map((message) => ({ message })),
         }, { status: 503 });
       }
       const currentBlocks = [...priorBlocks, ...section.blocks];
