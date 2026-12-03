@@ -18,6 +18,13 @@ describe("parseSectionJson", () => {
     expect(parsed?.blocks).toHaveLength(3);
   });
 
+
+  it("repairs literal newlines and tabs inside generated JSON strings", () => {
+    const raw = '{"title":"Thermodynamics","blocks":[{"type":"concept","content":"Heat transfer is energy transfer.
+It occurs because of a temperature difference."},{"type":"example","content":"Displacement is the vector change in position, so it keeps direction and magnitude together over the interval."},{"type":"checkpoint","content":"Displacement is the vector change in position, so it keeps direction and magnitude together over the interval."}]}';
+    expect(parseSectionJson(raw)?.blocks).toHaveLength(3);
+  });
+
   it("rejects sections with fewer than three substantive blocks", () => {
     const raw = JSON.stringify({ title: "Thin", blocks: [block("concept", body), block("example", "too short")] });
     expect(parseSectionJson(raw)).toBeNull();
