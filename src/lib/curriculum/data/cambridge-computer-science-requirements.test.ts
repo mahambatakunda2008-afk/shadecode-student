@@ -96,6 +96,13 @@ describe("Cambridge Computer Science requirements", () => {
     expect(requirement("9618-16.2-r1")).toContain("without producing a translated version");
   });
 
+  it("retains the advanced hardware, logic and AI syllabus notes", () => {
+    const requirement = (id: string) => CAMBRIDGE_9618_CS_REQUIREMENTS.find((item) => item.id === id)?.requirement ?? "";
+    expect(requirement("9618-15.1-r2")).toContain("example roles, benefits and limitations of virtual machines");
+    expect(requirement("9618-15.2-r3")).toContain("benefits of Karnaugh maps");
+    expect(requirement("9618-18.1-r2")).toContain("reasons for using deep learning, machine learning and reinforcement learning");
+  });
+
   it("keeps every requirement fail-closed until reconciliation", () => {
     const requirements = [
       ...CAMBRIDGE_IGCSE_CS_REQUIREMENTS,
