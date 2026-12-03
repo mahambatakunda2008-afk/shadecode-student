@@ -113,6 +113,19 @@ describe("Cambridge Computer Science requirements", () => {
     expect(requirement("9618-12.3-r2")).toContain("extreme/boundary test data");
   });
 
+  it("preserves detailed 9618 networking, OS utility, IDE and SQL limits", () => {
+    const requirement = (id: string) => CAMBRIDGE_9618_CS_REQUIREMENTS.find((item) => item.id === id)?.requirement ?? "";
+    expect(requirement("9618-2.1-r3")).toContain("real-time and on-demand bit streaming");
+    expect(requirement("9618-2.1-r3")).toContain("CSMA/CD");
+    expect(requirement("9618-2.1-r4")).toContain("PSTN, dedicated lines and cellular networks");
+    expect(requirement("9618-3.2-r2")).toContain("All gates other than NOT have two inputs");
+    expect(requirement("9618-5.1-r2")).toContain("disk-content analysis and repair");
+    expect(requirement("9618-5.2-r2")).toContain("variable and expression inspection");
+    expect(requirement("9618-8.3-r2")).toContain("CHARACTER, VARCHAR(n), BOOLEAN, INTEGER, REAL, DATE and TIME");
+    expect(requirement("9618-8.3-r3")).toContain("at most two tables");
+    expect(requirement("9618-8.3-r3")).toContain("SUM, COUNT and AVG");
+  });
+
   it("keeps every requirement fail-closed until reconciliation", () => {
     const requirements = [
       ...CAMBRIDGE_IGCSE_CS_REQUIREMENTS,
