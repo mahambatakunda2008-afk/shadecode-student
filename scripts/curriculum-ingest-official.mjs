@@ -53,7 +53,13 @@ const { error: deleteKnowledgeError } = await db
 if (deleteKnowledgeError) throw new Error(`Draft knowledge cleanup failed: ${deleteKnowledgeError.message}`);
 const safeKnowledge = knowledge.filter((item) => !verifiedKnowledgeKeys.has(item.knowledge_key));
 if (safeKnowledge.length) {
-  const { error } = await db.from("curriculum_knowledge").insert(safeKnowledge);
+  // The database fingerprint index makes repeated/concurrent ingestion idempotent
+  // for identical source-derived knowledge while preserving distinct content
+  // that legitimately shares a human-readable knowledge key.
+  const { error } = await db.from("curriculum_knowledge").upsert(safeKnowledge, {
+    onConflict: "curriculum_version_id,source_document_id,knowledge_key,content_fingerprint",
+    ignoreDuplicates: true,
+  });
   if (error) throw new Error(`Knowledge persistence failed: ${error.message}`);
 }
 const coverage = result.coverage.map((check) => ({ curriculum_version_id: version.id, dimension: check.dimension, status: check.status === "partial" ? "draft" : check.status, evidence: check.evidence ?? {}, notes: check.notes ?? null, checked_at: now }));
