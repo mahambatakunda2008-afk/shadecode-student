@@ -23,12 +23,12 @@ describe("parseSectionJson", () => {
     const validJson = JSON.stringify({
       title: "Thermodynamics",
       blocks: [
-        block("concept", "Heat transfer is energy transfer.\\nIt occurs because of a temperature difference."),
+        block("concept", "Heat transfer is energy transfer.\nIt occurs because of a temperature difference."),
         block("example", body),
         block("checkpoint", body),
       ],
     });
-    const raw = validJson.replace("\\\\n", "\\n");
+    const raw = validJson.replace("\\n", "\n");
     expect(parseSectionJson(raw)?.blocks).toHaveLength(3);
   });
 
