@@ -57,7 +57,7 @@ if (safeKnowledge.length) {
   // for identical source-derived knowledge while preserving distinct content
   // that legitimately shares a human-readable knowledge key.
   const { error } = await db.from("curriculum_knowledge").upsert(safeKnowledge, {
-    onConflict: "curriculum_version_id,source_document_id,knowledge_key,content_fingerprint",
+    onConflict: "curriculum_version_id,source_document_id,knowledge_key,content_fingerprint,status",
     ignoreDuplicates: true,
   });
   if (error) throw new Error(`Knowledge persistence failed: ${error.message}`);
