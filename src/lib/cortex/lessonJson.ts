@@ -27,6 +27,35 @@ export function cleanJsonText(text: string): string {
   return text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").replace(/\\(?!["\\/bfnrtu])/g, "\\\\");
 }
 
+
+/** Repairs literal control characters inside model-produced JSON string values. */
+export function escapeJsonStringControls(json: string): string {
+  let output = "";
+  let inString = false;
+  let escaped = false;
+  for (const ch of json) {
+    if (inString) {
+      if (escaped) {
+        output += ch;
+        escaped = false;
+      } else if (ch === "\\") {
+        output += ch;
+        escaped = true;
+      } else if (ch === '"') {
+        output += ch;
+        inString = false;
+      } else if (ch === "\n") output += "\\n";
+      else if (ch === "\r") output += "\\r";
+      else if (ch === "\t") output += "\\t";
+      else output += ch;
+    } else {
+      output += ch;
+      if (ch === '"') inString = true;
+    }
+  }
+  return output;
+}
+
 export interface SectionBlockLike { type: string; content: string }
 
 /** Parses one generated lesson section; tolerates LaTeX backslashes that make the raw text invalid JSON. */
@@ -36,7 +65,8 @@ export const MAX_SECTION_BLOCKS = 10;
 
 export function parseSectionJson<T extends SectionBlockLike>(raw: string): { title: string; blocks: T[] } | null {
   const candidates = [extractJSONObject(raw), extractJSONObject(cleanJsonText(raw))].filter((v): v is string => Boolean(v));
-  for (const json of candidates) {
+  const repairedCandidates = candidates.flatMap((candidate) => [candidate, escapeJsonStringControls(candidate)]);
+  for (const json of repairedCandidates) {
     try {
       const value = JSON.parse(json) as { title?: unknown; blocks?: unknown };
       if (!Array.isArray(value.blocks)) continue;
