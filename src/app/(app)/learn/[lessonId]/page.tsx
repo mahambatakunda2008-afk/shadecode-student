@@ -151,6 +151,7 @@ export default function LessonDetailPage() {
   const [notesOwner, setNotesOwner] = useState("");
   const [notesSavedAt, setNotesSavedAt] = useState<string | null>(null);
   const [activeSection, setActiveSection] = useState(0);
+  const [viewedSections, setViewedSections] = useState<string[]>([]);
   const [syncingGeneratedLesson, setSyncingGeneratedLesson] = useState(false);
   const [generatedLessonSyncMessage, setGeneratedLessonSyncMessage] = useState("");
   const restoredScrollRef = useRef(false);
@@ -310,6 +311,34 @@ export default function LessonDetailPage() {
     return () => window.removeEventListener("scroll", onScroll);
   }, [lesson, lessonId]);
 
+
+  const sectionProgressKey = currentUser && lessonId ? `lesson_sections:${currentUser}:${lessonId}` : "";
+  useEffect(() => {
+    if (!sectionProgressKey) return;
+    try {
+      const stored = JSON.parse(localStorage.getItem(sectionProgressKey) ?? "[]");
+      if (Array.isArray(stored)) setViewedSections(stored.filter((id): id is string => typeof id === "string"));
+    } catch { setViewedSections([]); }
+  }, [sectionProgressKey]);
+
+  useEffect(() => {
+    if (!lesson || !currentUser || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(entries => {
+      const newlyViewed = entries
+        .filter(entry => entry.isIntersecting && entry.intersectionRatio >= 0.2)
+        .map(entry => (entry.target as HTMLElement).id)
+        .filter(Boolean);
+      if (!newlyViewed.length) return;
+      setViewedSections(previous => {
+        const next = Array.from(new Set([...previous, ...newlyViewed]));
+        try { localStorage.setItem(`lesson_sections:${currentUser}:${lessonId}`, JSON.stringify(next)); } catch {}
+        return next;
+      });
+    }, { threshold: [0.2], rootMargin: "0px 0px -12% 0px" });
+    document.querySelectorAll<HTMLElement>(".lesson-unit[id]").forEach(section => observer.observe(section));
+    return () => observer.disconnect();
+  }, [lesson, currentUser, lessonId]);
+
   function setLearningCheck(value: "explain" | "apply" | "review") {
     const changed = understanding !== value;
     setUnderstanding(value);
@@ -442,9 +471,10 @@ export default function LessonDetailPage() {
   const blocks = Array.isArray(lesson.blocks) ? lesson.blocks : [];
   const coreBlocks = blocks.filter(block => FLOW.has(block.type));
   const readingMinutes = Math.max(1, Math.ceil(blocks.reduce((total, block) => total + block.content.split(/\s+/).filter(Boolean).length, 0) / 220));
-  // Completion is a whole-lesson action, not a count of sections read.
-  // Do not derive a fake section count from the whole-lesson completion percentage.
-  const progressLabel = lesson.completed ? "Complete" : "Completion not yet marked";
+  // Reading exposure is tracked separately from the student's explicit completion action.
+  const viewedCount = Math.min(coreBlocks.length, viewedSections.length);
+  const sectionPercent = coreBlocks.length ? Math.round((viewedCount / coreBlocks.length) * 100) : 0;
+  const progressLabel = lesson.completed ? "Lesson complete" : `${viewedCount} of ${coreBlocks.length} sections viewed`;
   let unitNumber = 0;
 
   return (
@@ -502,8 +532,8 @@ export default function LessonDetailPage() {
             </div>
             <h1 className="lesson-title">{lesson.title}</h1>
             {lesson.description && <p className="lesson-desc">{lesson.description}</p>}
-            <div className="progress-label"><span>{progressLabel}</span><strong style={{ color: "var(--lesson-accent)" }}>{lesson.progress}%</strong></div>
-            <div className="progress-track"><div className="progress-fill" style={{ width: `${lesson.progress}%` }} /></div>
+            <div className="progress-label"><span>{progressLabel}</span><strong style={{ color: "var(--lesson-accent)" }}>{lesson.completed ? 100 : sectionPercent}%</strong></div>
+            <div className="progress-track"><div className="progress-fill" style={{ width: `${lesson.completed ? 100 : sectionPercent}%` }} /></div>
           </div>
         </header>
 
@@ -525,13 +555,13 @@ export default function LessonDetailPage() {
               {coreBlocks.map((block, index) => {
                 const title = block.title?.trim() || LABELS[block.type] || "Lesson section";
                 return <button key={index} type="button" className="lesson-toc-item" aria-current={activeSection === index ? "location" : undefined} onClick={() => { setActiveSection(index); document.getElementById(`lesson-section-${blocks.indexOf(block)}`)?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>
-                  <span className="lesson-toc-num">{String(index + 1).padStart(2, "0")}</span><span>{title}</span>
+                  <span className="lesson-toc-num">{viewedSections.includes(`lesson-section-${blocks.indexOf(block)}`) ? "✓" : String(index + 1).padStart(2, "0")}</span><span>{title}</span>
                 </button>;
               })}
             </div>
           </nav>
           <div className="lesson-content">
-            <div className="lesson-reading-meta"><Clock size={12} />{readingMinutes} min read<span className="lesson-reading-dot" />{coreBlocks.length} sections<span className="lesson-reading-dot" />{progressLabel}</div>
+            <div className="lesson-reading-meta"><Clock size={12} />{readingMinutes} min read<span className="lesson-reading-dot" />{viewedCount}/{coreBlocks.length} viewed<span className="lesson-reading-dot" />{progressLabel}</div>
             {blocks.map((block, i) => FLOW.has(block.type) ? <LessonUnit key={i} id={`lesson-section-${i}`} block={block} number={++unitNumber} /> : <AsideUnit key={i} block={block} />)}
 
           <section aria-labelledby="personal-notes-title" style={{ margin: "24px 0", padding: 18, border: "1px solid var(--border-subtle)", borderRadius: 16, background: "var(--surface)" }}>
