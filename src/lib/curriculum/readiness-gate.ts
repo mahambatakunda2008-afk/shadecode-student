@@ -1,3 +1,5 @@
+import { REQUIRED_KNOWLEDGE_KINDS } from "./resolver";
+
 export type CoverageStatus = "verified" | "not_applicable" | "missing" | "partial" | string;
 
 export interface CurriculumReadinessInput {
@@ -20,6 +22,9 @@ export interface CurriculumReadinessInput {
   expectedCoverageDimensions?: number;
   objectiveCount?: number;
   verifiedObjectiveCount?: number;
+  knowledgeCount?: number;
+  verifiedKnowledgeCount?: number;
+  knowledgeKinds?: string[];
   provenance?: Record<string, unknown> | null;
 }
 
@@ -33,6 +38,10 @@ export interface CurriculumReadinessResult {
     coverageDimensionsComplete: number;
     objectiveCount: number;
     verifiedObjectiveCount: number;
+    knowledgeCount: number;
+    verifiedKnowledgeCount: number;
+    verifiedKnowledgeKinds: number;
+    missingKnowledgeKinds: string[];
   };
 }
 
@@ -67,6 +76,10 @@ export function evaluateCurriculumReadiness(input: CurriculumReadinessInput): Cu
   const coverageDimensionsComplete = [...dimensions.values()].filter((status) => status === "verified" || status === "not_applicable").length;
   const objectiveCount = input.objectiveCount ?? 0;
   const verifiedObjectiveCount = input.verifiedObjectiveCount ?? 0;
+  const knowledgeCount = input.knowledgeCount ?? 0;
+  const verifiedKnowledgeCount = input.verifiedKnowledgeCount ?? 0;
+  const knowledgeKinds = new Set(input.knowledgeKinds ?? []);
+  const missingKnowledgeKinds = REQUIRED_KNOWLEDGE_KINDS.filter((kind) => !knowledgeKinds.has(kind));
   const provenance = input.provenance ?? {};
 
   if (!input.sourceDocumentId || !doc) blockers.push("No linked source document record.");
@@ -120,6 +133,11 @@ export function evaluateCurriculumReadiness(input: CurriculumReadinessInput): Cu
   if (objectiveCount > 0 && verifiedObjectiveCount < objectiveCount) {
     blockers.push(`Only ${verifiedObjectiveCount}/${objectiveCount} objectives are marked verified.`);
   }
+  if (!Number.isInteger(knowledgeCount) || knowledgeCount < 0) blockers.push("Knowledge count must be a non-negative integer.");
+  if (!Number.isInteger(verifiedKnowledgeCount) || verifiedKnowledgeCount < 0 || verifiedKnowledgeCount > knowledgeCount) blockers.push("Verified knowledge count is invalid or exceeds the recorded knowledge count.");
+  if (!knowledgeCount) blockers.push("No whole-syllabus curriculum knowledge records are recorded.");
+  if (knowledgeCount > 0 && verifiedKnowledgeCount < knowledgeCount) blockers.push(`Only ${verifiedKnowledgeCount}/${knowledgeCount} knowledge records are marked verified.`);
+  if (missingKnowledgeKinds.length) blockers.push(`Verified knowledge inventory is missing required layers: ${missingKnowledgeKinds.join(", ")}.`);
   const verificationEvidence = typeof provenance.verificationEvidence === "string" && provenance.verificationEvidence.trim();
   const verificationMethod = typeof provenance.verificationMethod === "string" && provenance.verificationMethod.trim();
   const verificationDate = typeof provenance.wholeSyllabusVerifiedAt === "string" && provenance.wholeSyllabusVerifiedAt.trim()
@@ -139,6 +157,10 @@ export function evaluateCurriculumReadiness(input: CurriculumReadinessInput): Cu
       coverageDimensionsComplete,
       objectiveCount,
       verifiedObjectiveCount,
+      knowledgeCount,
+      verifiedKnowledgeCount,
+      verifiedKnowledgeKinds: REQUIRED_KNOWLEDGE_KINDS.length - missingKnowledgeKinds.length,
+      missingKnowledgeKinds,
     },
   };
 }
