@@ -33,7 +33,7 @@ if (versionUpdateError) throw new Error(`Curriculum version update failed: ${ver
 const { error: sourceUpdateError } = await db.from("curriculum_sources").update({ last_checked_at: now, last_status: "ok", updated_at: now }).eq("id", source.id);
 if (sourceUpdateError) throw new Error(`Curriculum source update failed: ${sourceUpdateError.message}`);
 const knowledge = result.knowledge.map((item) => {
-  const pageMatch = item.provenance?.sectionOrPage?.match(/page\\s+(\\d+)/i);
+  const pageMatch = item.provenance?.sectionOrPage?.match(/page\s+(\d+)/i);
   const sourcePage = pageMatch ? Number(pageMatch[1]) : null;
   return {
     curriculum_version_id: version.id,
