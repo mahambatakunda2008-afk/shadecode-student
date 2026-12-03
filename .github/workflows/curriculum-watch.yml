@@ -48,7 +48,7 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ env.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ env.SUPABASE_SERVICE_ROLE_KEY }}
-        run: node scripts/curriculum-ingest-official.mjs cambridge-9618-2027-2029
+        run: npx tsx scripts/curriculum-ingest-official.mjs cambridge-9618-2027-2029
 
       - name: Report blocked database ingestion
         if: ${{ env.SUPABASE_SERVICE_ROLE_KEY == '' || env.SUPABASE_URL == '' }}
