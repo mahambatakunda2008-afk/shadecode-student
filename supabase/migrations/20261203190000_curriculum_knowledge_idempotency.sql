@@ -31,8 +31,7 @@ set
       'canonicalRecordId', ranked.canonical_id,
       'archivedAt', now()
     )
-  ),
-  updated_at = now()
+  )
 from ranked
 where ranked.id = knowledge.id
   and ranked.duplicate_rank > 1
