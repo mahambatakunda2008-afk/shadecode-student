@@ -19,25 +19,41 @@ const fetched = await fetchAndExtractCurriculumDocument(source.url, domains);
 const { count } = await db.from("curriculum_objectives").select("id", { count: "exact", head: true }).eq("curriculum_version_id", version.id).eq("status", "verified");
 const result = ingestExtractedCurriculum({ authority: source.authority, sourceUrl: source.url, sourceDocument: source.id }, fetched.text, { pageCount: fetched.pageCount, verifiedObjectiveCount: count ?? 0 });
 const now = new Date().toISOString();
-const { data: document, error: documentError } = await db.from("curriculum_documents").upsert({ source_id: source.id, url: source.url, title: `${source.authority} ${source.syllabus_id} ${source.syllabus_version}`, content_hash: fetched.contentHash, content_characters: fetched.text.length, extracted_text: fetched.text, status: "draft", first_seen_at: now, last_seen_at: now, updated_at: now, page_count: fetched.pageCount ?? null, structure: { sections: result.extraction.sections }, extraction_engine: fetched.extractionEngine, extraction_version: fetched.extractionVersion, extraction_status: "text_only" }, { onConflict: "url" }).select("id").single();
+const { data: existingDocument, error: existingDocumentError } = await db
+  .from("curriculum_documents")
+  .select("id, status, first_seen_at")
+  .eq("url", source.url)
+  .maybeSingle();
+if (existingDocumentError) throw new Error(`Existing document lookup failed: ${existingDocumentError.message}`);
+const { data: document, error: documentError } = await db.from("curriculum_documents").upsert({ source_id: source.id, url: source.url, title: `${source.authority} ${source.syllabus_id} ${source.syllabus_version}`, content_hash: fetched.contentHash, content_characters: fetched.text.length, extracted_text: fetched.text, status: existingDocument?.status ?? "draft", first_seen_at: existingDocument?.first_seen_at ?? now, last_seen_at: now, updated_at: now, page_count: fetched.pageCount ?? null, structure: { sections: result.extraction.sections }, extraction_engine: fetched.extractionEngine, extraction_version: fetched.extractionVersion, extraction_status: "text_only" }, { onConflict: "url" }).select("id").single();
 if (documentError || !document) throw new Error(`Document persistence failed: ${documentError?.message}`);
-const { error: versionUpdateError } = await db.from("curriculum_versions").update({ source_document_id: document.id, document_hash: fetched.contentHash, status: "draft", updated_at: now }).eq("id", version.id);
+// Refresh source metadata without downgrading an already-approved curriculum version.
+const { error: versionUpdateError } = await db.from("curriculum_versions").update({ source_document_id: document.id, document_hash: fetched.contentHash, updated_at: now }).eq("id", version.id);
 if (versionUpdateError) throw new Error(`Curriculum version update failed: ${versionUpdateError.message}`);
 const { error: sourceUpdateError } = await db.from("curriculum_sources").update({ last_checked_at: now, last_status: "ok", updated_at: now }).eq("id", source.id);
 if (sourceUpdateError) throw new Error(`Curriculum source update failed: ${sourceUpdateError.message}`);
 const knowledge = result.knowledge.map((item) => ({ curriculum_version_id: version.id, source_document_id: document.id, board_id: version.board_id, qualification_id: version.qualification_id, level: source.level ?? "unknown", syllabus_id: version.syllabus_id, syllabus_version: version.syllabus_version, subject_id: version.subject_id, kind: item.kind, knowledge_key: item.knowledgeKey, title: item.title, content: item.content, objective_keys: item.objectiveKeys, status: "draft", provenance: { ...item.provenance, documentHash: result.extraction.documentHash }, metadata: item.metadata }));
-if (knowledge.length) {
-  // Rebuild this document's generated knowledge on every ingestion. The
-  // extractor is deterministic and the records remain drafts; retaining stale
-  // page fragments after a parser improvement would silently poison retrieval.
-  const { error: deleteKnowledgeError } = await db
-    .from("curriculum_knowledge")
-    .delete()
-    .eq("curriculum_version_id", version.id)
-    .eq("source_document_id", document.id);
-  if (deleteKnowledgeError) throw new Error(`Existing knowledge cleanup failed: ${deleteKnowledgeError.message}`);
-
-  const { error } = await db.from("curriculum_knowledge").insert(knowledge);
+// Rebuild only generated draft knowledge. Never delete or overwrite records
+// that have been reviewed and promoted to verified by a curriculum editor.
+const { data: existingKnowledge, error: existingKnowledgeError } = await db
+  .from("curriculum_knowledge")
+  .select("knowledge_key, status")
+  .eq("curriculum_version_id", version.id)
+  .eq("source_document_id", document.id);
+if (existingKnowledgeError) throw new Error(`Existing knowledge lookup failed: ${existingKnowledgeError.message}`);
+const verifiedKnowledgeKeys = new Set(
+  (existingKnowledge ?? []).filter((item) => item.status === "verified").map((item) => item.knowledge_key),
+);
+const { error: deleteKnowledgeError } = await db
+  .from("curriculum_knowledge")
+  .delete()
+  .eq("curriculum_version_id", version.id)
+  .eq("source_document_id", document.id)
+  .eq("status", "draft");
+if (deleteKnowledgeError) throw new Error(`Draft knowledge cleanup failed: ${deleteKnowledgeError.message}`);
+const safeKnowledge = knowledge.filter((item) => !verifiedKnowledgeKeys.has(item.knowledge_key));
+if (safeKnowledge.length) {
+  const { error } = await db.from("curriculum_knowledge").insert(safeKnowledge);
   if (error) throw new Error(`Knowledge persistence failed: ${error.message}`);
 }
 const coverage = result.coverage.map((check) => ({ curriculum_version_id: version.id, dimension: check.dimension, status: check.status === "partial" ? "draft" : check.status, evidence: check.evidence ?? {}, notes: check.notes ?? null, checked_at: now }));
