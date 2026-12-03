@@ -89,18 +89,18 @@ function inline(text: string, key: string): ReactNode[] {
 
 // Keep the model's paragraph and equation boundaries intact. Splitting at every
 // sentence-ending period breaks decimals (2.0), abbreviations and equations.
-const MATH_TOKEN = /(\\\\[a-zA-Z]+(?:\\{[^{}]*\\}){0,2}|[A-Za-z0-9)\\]][\\^_](?:\\{[^{}]*\\}|[A-Za-z0-9+\\-]+)|[A-Za-z0-9]*[∫∑√±×÷≠≤≥→∞θπΔ][A-Za-z0-9+\\-=./]*)/g;
+const MATH_TOKEN = /(\\[a-zA-Z]+(?:\{[^{}]*\}){0,2}|[A-Za-z0-9)\]][\^_](?:\{[^{}]*\}|[A-Za-z0-9+\-]+)|[A-Za-z0-9]*[∫∑√±×÷≠≤≥→∞θπΔ][A-Za-z0-9+\-=./]*)/g;
 
 function autoWrapMathTokens(text: string): string {
-  const protectedMath = /(\\$\\$[\\s\\S]*?\\$\\$|\\$(?!\\$)[^\\n$]+?\\$|\\\\\\([\\s\\S]*?\\\\\\)|\\\\\\[[\\s\\S]*?\\\\\\])/g;
+  const protectedMath = /(\$\$[\s\S]*?\$\$|\$(?!\$)[^\n$]+?\$|\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\])/g;
   return text.split(protectedMath).map((part) => {
-    if (!part || /^\\$|^\\\\\\[([]/.test(part)) return part;
-    return part.replace(MATH_TOKEN, (token) => `$${token}$`);
+    if (!part || /^(?:\$\$?|\s*\\\(|\s*\\\[)/.test(part)) return part;
+    return part.replace(MATH_TOKEN, (token) => \`$\${token}$\`);
   }).join("");
 }
 
 function renderStructured(content: string, type: string): ReactNode {
-  const normalized = autoWrapMathTokens(content.replace(/\\r\\n?/g, "\\n").trim());
+  const normalized = autoWrapMathTokens(content.replace(/\r\n?/g, "\n").trim());
   if (!normalized) return null;
   const isFormula = type === "formula" || type === "math";
   const isExample = type === "example";
