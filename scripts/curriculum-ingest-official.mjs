@@ -32,7 +32,34 @@ const { error: versionUpdateError } = await db.from("curriculum_versions").updat
 if (versionUpdateError) throw new Error(`Curriculum version update failed: ${versionUpdateError.message}`);
 const { error: sourceUpdateError } = await db.from("curriculum_sources").update({ last_checked_at: now, last_status: "ok", updated_at: now }).eq("id", source.id);
 if (sourceUpdateError) throw new Error(`Curriculum source update failed: ${sourceUpdateError.message}`);
-const knowledge = result.knowledge.map((item) => ({ curriculum_version_id: version.id, source_document_id: document.id, board_id: version.board_id, qualification_id: version.qualification_id, level: source.level ?? "unknown", syllabus_id: version.syllabus_id, syllabus_version: version.syllabus_version, subject_id: version.subject_id, kind: item.kind, knowledge_key: item.knowledgeKey, title: item.title, content: item.content, objective_keys: item.objectiveKeys, status: "draft", provenance: { ...item.provenance, documentHash: result.extraction.documentHash }, metadata: item.metadata }));
+const knowledge = result.knowledge.map((item) => {
+  const pageMatch = item.provenance?.sectionOrPage?.match(/page\\s+(\\d+)/i);
+  const sourcePage = pageMatch ? Number(pageMatch[1]) : null;
+  return {
+    curriculum_version_id: version.id,
+    source_document_id: document.id,
+    board_id: version.board_id,
+    qualification_id: version.qualification_id,
+    level: source.level ?? "unknown",
+    syllabus_id: version.syllabus_id,
+    syllabus_version: version.syllabus_version,
+    subject_id: version.subject_id,
+    kind: item.kind,
+    knowledge_key: item.knowledgeKey,
+    title: item.title,
+    content: item.content,
+    objective_keys: item.objectiveKeys,
+    status: "draft",
+    provenance: {
+      ...item.provenance,
+      // The fetcher hash is the canonical hash persisted on the document/version.
+      // The extraction parser's internal hash may use a different serialization.
+      documentHash: fetched.contentHash,
+      ...(sourcePage !== null ? { sourcePage, locatorStatus: "extracted_page_locator" } : {}),
+    },
+    metadata: { ...item.metadata, documentHash: fetched.contentHash },
+  };
+});
 // Rebuild only generated draft knowledge. Never delete or overwrite records
 // that have been reviewed and promoted to verified by a curriculum editor.
 const { data: existingKnowledge, error: existingKnowledgeError } = await db
