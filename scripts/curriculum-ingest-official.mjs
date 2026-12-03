@@ -12,7 +12,7 @@ const db = createClient(url, key, { auth: { persistSession: false, autoRefreshTo
 const { data: source, error: sourceError } = await db.from("curriculum_sources").select("*").eq("id", sourceId).single();
 if (sourceError || !source) throw new Error(`Curriculum source not found: ${sourceError?.message ?? sourceId}`);
 if (!source.active || source.kind !== "pdf" || !source.extract_text) throw new Error("Source is not an active extractable PDF source.");
-const { data: version, error: versionError } = await db.from("curriculum_versions").select("id, board_id, qualification_id, syllabus_id, syllabus_version, subject_id, status").eq("board_id", source.board_id).eq("syllabus_id", source.syllabus_id).eq("syllabus_version", source.syllabus_version).eq("subject_id", source.subject_id).maybeSingle();
+const { data: version, error: versionError } = await db.from("curriculum_versions").select("id, board_id, qualification_id, syllabus_id, syllabus_version, subject_id, status, document_hash").eq("board_id", source.board_id).eq("syllabus_id", source.syllabus_id).eq("syllabus_version", source.syllabus_version).eq("subject_id", source.subject_id).maybeSingle();
 if (versionError || !version) throw new Error(`Curriculum version not found: ${versionError?.message ?? source.syllabus_id}`);
 const domains = Array.isArray(source.allowed_domains) && source.allowed_domains.length ? source.allowed_domains : [new URL(source.url).hostname];
 const fetched = await fetchAndExtractCurriculumDocument(source.url, domains);
@@ -21,14 +21,14 @@ const result = ingestExtractedCurriculum({ authority: source.authority, sourceUr
 const now = new Date().toISOString();
 const { data: existingDocument, error: existingDocumentError } = await db
   .from("curriculum_documents")
-  .select("id, status, first_seen_at")
+  .select("id, status, first_seen_at, content_hash")
   .eq("url", source.url)
   .maybeSingle();
 if (existingDocumentError) throw new Error(`Existing document lookup failed: ${existingDocumentError.message}`);
-const { data: document, error: documentError } = await db.from("curriculum_documents").upsert({ source_id: source.id, url: source.url, title: `${source.authority} ${source.syllabus_id} ${source.syllabus_version}`, content_hash: fetched.contentHash, content_characters: fetched.text.length, extracted_text: fetched.text, status: existingDocument?.status ?? "draft", first_seen_at: existingDocument?.first_seen_at ?? now, last_seen_at: now, updated_at: now, page_count: fetched.pageCount ?? null, structure: { sections: result.extraction.sections }, extraction_engine: fetched.extractionEngine, extraction_version: fetched.extractionVersion, extraction_status: "text_only" }, { onConflict: "url" }).select("id").single();
+const { data: document, error: documentError } = await db.from("curriculum_documents").upsert({ source_id: source.id, url: source.url, title: `${source.authority} ${source.syllabus_id} ${source.syllabus_version}`, content_hash: fetched.contentHash, content_characters: fetched.text.length, extracted_text: fetched.text, status: existingDocument?.content_hash === fetched.contentHash ? (existingDocument.status ?? "draft") : "draft", first_seen_at: existingDocument?.first_seen_at ?? now, last_seen_at: now, updated_at: now, page_count: fetched.pageCount ?? null, structure: { sections: result.extraction.sections }, extraction_engine: fetched.extractionEngine, extraction_version: fetched.extractionVersion, extraction_status: "text_only" }, { onConflict: "url" }).select("id").single();
 if (documentError || !document) throw new Error(`Document persistence failed: ${documentError?.message}`);
 // Refresh source metadata without downgrading an already-approved curriculum version.
-const { error: versionUpdateError } = await db.from("curriculum_versions").update({ source_document_id: document.id, document_hash: fetched.contentHash, updated_at: now }).eq("id", version.id);
+const { error: versionUpdateError } = await db.from("curriculum_versions").update({ source_document_id: document.id, document_hash: fetched.contentHash, status: version.document_hash === fetched.contentHash ? version.status : "draft", updated_at: now }).eq("id", version.id);
 if (versionUpdateError) throw new Error(`Curriculum version update failed: ${versionUpdateError.message}`);
 const { error: sourceUpdateError } = await db.from("curriculum_sources").update({ last_checked_at: now, last_status: "ok", updated_at: now }).eq("id", source.id);
 if (sourceUpdateError) throw new Error(`Curriculum source update failed: ${sourceUpdateError.message}`);
