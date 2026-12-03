@@ -442,8 +442,9 @@ export default function LessonDetailPage() {
   const blocks = Array.isArray(lesson.blocks) ? lesson.blocks : [];
   const coreBlocks = blocks.filter(block => FLOW.has(block.type));
   const readingMinutes = Math.max(1, Math.ceil(blocks.reduce((total, block) => total + block.content.split(/\s+/).filter(Boolean).length, 0) / 220));
-  const completedUnits = Math.min(coreBlocks.length, Math.max(0, Math.round((lesson.progress / 100) * coreBlocks.length)));
-  const progressLabel = lesson.completed ? "Complete" : coreBlocks.length ? `${completedUnits} of ${coreBlocks.length} sections` : "Ready to study";
+  // Completion is a whole-lesson action, not a count of sections read.
+  // Do not derive a fake section count from the whole-lesson completion percentage.
+  const progressLabel = lesson.completed ? "Complete" : "Completion not yet marked";
   let unitNumber = 0;
 
   return (
