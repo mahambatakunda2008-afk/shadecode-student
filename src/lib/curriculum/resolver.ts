@@ -13,7 +13,7 @@ export interface ResolvedCurriculumContext { status: "resolved" | "unverified"; 
   examHistoryVerified?: boolean;
   examHistoryMissing?: CurriculumCompletenessDimension[]; }
 
-const REQUIRED_KNOWLEDGE_KINDS: CurriculumKnowledgeKind[] = [
+export const REQUIRED_KNOWLEDGE_KINDS: CurriculumKnowledgeKind[] = [
   "topic", "content_scope", "competency", "skill", "progression", "assessment_requirement",
   "paper_component", "assessment_weighting", "examination_format", "practical_activity",
   "project_requirement", "terminology", "constraint", "guidance", "resource",
