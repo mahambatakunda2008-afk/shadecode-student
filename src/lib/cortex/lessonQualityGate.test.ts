@@ -86,6 +86,10 @@ describe("sectioned lesson generation contract", () => {
   it("still requires a synthesis section immediately before the final section", () => {
     expect(requiredSectionTypes(4, 6)).toContain("synthesis");
   });
+
+  it("does not force a separate mistake block when misconceptions can be integrated", () => {
+    expect(requiredSectionTypes(4, 6)).not.toContain("mistake");
+  });
 });
 
 describe("generated lesson completeness checks", () => {
