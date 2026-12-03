@@ -31,8 +31,11 @@ describe("server lesson contract structure", () => {
     const types = new Set(full.filter(type => type !== "exam" && type !== "mistake").concat(["practice", "misconception"]));
     expect(hasRequiredLessonStructure(types)).toBe(true);
   });
-  it("still rejects a lesson with no exam practice, no mistake or no summary", () => {
-    for (const missing of ["exam", "mistake", "summary", "objective"]) {
+  it("allows misconceptions to be integrated instead of requiring a dedicated block", () => {
+    expect(hasRequiredLessonStructure(new Set(full.filter(type => type !== "mistake")))).toBe(true);
+  });
+  it("still rejects a lesson with no exam practice, summary or objective", () => {
+    for (const missing of ["exam", "summary", "objective"]) {
       expect(hasRequiredLessonStructure(new Set(full.filter(type => type !== missing)))).toBe(false);
     }
   });
