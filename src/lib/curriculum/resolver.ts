@@ -13,10 +13,12 @@ export interface ResolvedCurriculumContext { status: "resolved" | "unverified"; 
   examHistoryVerified?: boolean;
   examHistoryMissing?: CurriculumCompletenessDimension[]; }
 
+// Minimal syllabus-grounding contract. Optional layers (resources, project work,
+// progression, constraints, etc.) are governed by the curriculum's coverage policy;
+// requiring every possible layer would incorrectly block syllabuses where a layer
+// is not applicable or is represented by another authoritative record.
 export const REQUIRED_KNOWLEDGE_KINDS: CurriculumKnowledgeKind[] = [
-  "topic", "content_scope", "competency", "skill", "progression", "assessment_requirement",
-  "paper_component", "assessment_weighting", "examination_format", "practical_activity",
-  "project_requirement", "terminology", "constraint", "guidance", "resource",
+  "topic", "content_scope", "assessment_requirement", "paper_component", "skill", "terminology",
 ];
 
 function identityMatches(learner: LearnerCurriculumContext, version: CurriculumIdentity): boolean {
