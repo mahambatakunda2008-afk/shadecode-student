@@ -40,15 +40,21 @@ jobs:
       - name: Run curriculum intelligence tests
         run: npx vitest run src/lib/curriculum
 
+      - name: Check official curriculum sources
+        run: npm run watch:curriculum
+
       - name: Ingest Cambridge 9618 official syllabus PDF
-        if: ${{ env.SUPABASE_SERVICE_ROLE_KEY != '' }}
+        if: ${{ env.SUPABASE_SERVICE_ROLE_KEY != '' && env.SUPABASE_URL != '' }}
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ env.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ env.SUPABASE_SERVICE_ROLE_KEY }}
         run: node scripts/curriculum-ingest-official.mjs cambridge-9618-2027-2029
 
-      - name: Check official curriculum sources
-        run: npm run watch:curriculum
+      - name: Report blocked database ingestion
+        if: ${{ env.SUPABASE_SERVICE_ROLE_KEY == '' || env.SUPABASE_URL == '' }}
+        run: |
+          echo "Official PDF extraction completed, but database persistence was skipped because CURRICULUM_SUPABASE_URL and CURRICULUM_SUPABASE_SERVICE_ROLE_KEY GitHub secrets are missing." >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning::9618 PDF was extracted in the watcher artifact, but not persisted to Supabase. Configure the two CURRICULUM_SUPABASE_* GitHub Actions secrets."
 
       - name: Persist detected source/document changes
         if: ${{ env.CURRICULUM_INGEST_ENABLED == 'true' }}
