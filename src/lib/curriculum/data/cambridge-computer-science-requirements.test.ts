@@ -82,6 +82,11 @@ describe("Cambridge Computer Science requirements", () => {
     )).toBe(true);
   });
 
+  it("preserves the exact graph-search and ADT operation boundaries in 9618", () => {
+    expect(CAMBRIDGE_9618_CS_REQUIREMENTS.find((item) => item.id === "9618-18.1-r1")?.requirement).toContain("no algorithms are required for setting up, accessing or searching graph structures");
+    expect(CAMBRIDGE_9618_CS_REQUIREMENTS.find((item) => item.id === "9618-19.1-r3")?.requirement).toContain("find items in linked lists and binary trees; insert items into stacks, queues, linked lists and binary trees; and delete items from stacks, queues and linked lists");
+  });
+
   it("keeps every requirement fail-closed until reconciliation", () => {
     const requirements = [
       ...CAMBRIDGE_IGCSE_CS_REQUIREMENTS,
