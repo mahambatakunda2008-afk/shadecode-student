@@ -34,7 +34,7 @@ const { error: sourceUpdateError } = await db.from("curriculum_sources").update(
 if (sourceUpdateError) throw new Error(`Curriculum source update failed: ${sourceUpdateError.message}`);
 const { data: objectiveRows, error: objectiveRowsError } = await db
   .from("curriculum_objectives")
-  .select("objective_key, provenance")
+  .select("objective_key, title, description, status, provenance")
   .eq("curriculum_version_id", version.id);
 if (objectiveRowsError) throw new Error(`Objective locator lookup failed: ${objectiveRowsError.message}`);
 const objectiveKeysByPage = new Map();
@@ -100,6 +100,58 @@ const knowledge = result.knowledge.map((item) => {
     },
   };
 });
+const objectiveKnowledge = (objectiveRows ?? [])
+  .filter((objective) =>
+    typeof objective.provenance?.sourceSection === "string"
+    && /^\\d{1,2}\\.\\d{1,2}$/.test(objective.provenance.sourceSection)
+    && objective.provenance?.mappingStatus === "section-linked"
+    && typeof objective.description === "string"
+    && objective.description.trim().length > 0
+  )
+  .map((objective) => {
+    const requirementKind = objective.provenance?.requirementKind ?? "understanding";
+    const kind = requirementKind === "skill" || requirementKind === "application"
+      ? "skill"
+      : requirementKind === "assessment_requirement" ? "assessment_requirement" : "topic";
+    return {
+      curriculum_version_id: version.id,
+      source_document_id: document.id,
+      board_id: version.board_id,
+      qualification_id: version.qualification_id,
+      level: source.level ?? "unknown",
+      syllabus_id: version.syllabus_id,
+      syllabus_version: version.syllabus_version,
+      subject_id: version.subject_id,
+      kind,
+      knowledge_key: `objective:${objective.objective_key}`,
+      title: objective.title ?? objective.objective_key,
+      content: objective.description,
+      topic_key: objective.provenance.sourceSection,
+      objective_keys: [objective.objective_key],
+      status: "draft",
+      provenance: {
+        authority: source.authority,
+        sourceDocument: source.id,
+        sourceUrl: source.url,
+        documentHash: fetched.contentHash,
+        sourcePage: Number(objective.provenance.sourcePage),
+        sourceSection: objective.provenance.sourceSection,
+        sourceObjectiveKey: objective.objective_key,
+        requirementKind,
+        mappingStatus: "section-linked",
+        objectiveMapping: {
+          method: "objective requirement promoted into its own knowledge record",
+          reviewStatus: "pending_semantic_review",
+        },
+      },
+      metadata: {
+        documentHash: fetched.contentHash,
+        extractionGranularity: "objective_requirement",
+        requirementKind,
+      },
+    };
+  });
+const completeKnowledge = [...knowledge, ...objectiveKnowledge];
 // Rebuild only generated draft knowledge. Never delete or overwrite records
 // that have been reviewed and promoted to verified by a curriculum editor.
 const { data: existingKnowledge, error: existingKnowledgeError } = await db
@@ -118,7 +170,7 @@ const { error: deleteKnowledgeError } = await db
   .eq("source_document_id", document.id)
   .eq("status", "draft");
 if (deleteKnowledgeError) throw new Error(`Draft knowledge cleanup failed: ${deleteKnowledgeError.message}`);
-const safeKnowledge = knowledge.filter((item) => !verifiedKnowledgeKeys.has(item.knowledge_key));
+const safeKnowledge = completeKnowledge.filter((item) => !verifiedKnowledgeKeys.has(item.knowledge_key));
 if (safeKnowledge.length) {
   // The database fingerprint index makes repeated/concurrent ingestion idempotent
   // for identical source-derived knowledge while preserving distinct content
@@ -132,4 +184,4 @@ if (safeKnowledge.length) {
 const coverage = result.coverage.map((check) => ({ curriculum_version_id: version.id, dimension: check.dimension, status: check.status === "partial" ? "draft" : check.status, evidence: check.evidence ?? {}, notes: check.notes ?? null, checked_at: now }));
 const { error: coverageError } = await db.from("curriculum_coverage_checks").upsert(coverage, { onConflict: "curriculum_version_id,dimension" });
 if (coverageError) throw new Error(`Coverage persistence failed: ${coverageError.message}`);
-console.log(JSON.stringify({ sourceId, versionId: version.id, documentId: document.id, hash: fetched.contentHash, bytes: fetched.bytes, pageCount: fetched.pageCount, characters: fetched.text.length, sections: result.extraction.sections.length, knowledge: knowledge.length, verifiedObjectives: count ?? 0, coverage: result.coverage.reduce((a, x) => ({ ...a, [x.status]: (a[x.status] ?? 0) + 1 }), {}), productionVerified: false }, null, 2));
+console.log(JSON.stringify({ sourceId, versionId: version.id, documentId: document.id, hash: fetched.contentHash, bytes: fetched.bytes, pageCount: fetched.pageCount, characters: fetched.text.length, sections: result.extraction.sections.length, knowledge: completeKnowledge.length, sectionKnowledge: knowledge.length, objectiveKnowledge: objectiveKnowledge.length, verifiedObjectives: count ?? 0, coverage: result.coverage.reduce((a, x) => ({ ...a, [x.status]: (a[x.status] ?? 0) + 1 }), {}), productionVerified: false }, null, 2));
