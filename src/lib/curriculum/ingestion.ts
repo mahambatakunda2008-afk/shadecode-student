@@ -212,9 +212,9 @@ function splitPageIntoSections(page: CurriculumSection): CurriculumSection[] {
     });
   }
 
-  for (let index = 0; index < headings.length; index += 1) {
-    const heading = headings[index];
-    const next = headings[index + 1];
+  for (let index = 0; index < contentHeadings.length; index += 1) {
+    const heading = contentHeadings[index];
+    const next = contentHeadings[index + 1];
     const body = lines.slice(heading.index + 1, next?.index ?? lines.length).join("\n").trim();
     const text = [heading.title, body].filter(Boolean).join("\n");
     if (!text.trim()) continue;
