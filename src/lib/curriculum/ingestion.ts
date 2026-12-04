@@ -161,22 +161,92 @@ function inferKind(section: CurriculumSection): CurriculumKnowledgeKind {
   return "topic";
 }
 
+/**
+ * Split page text into numbered syllabus sections while retaining exact printed
+ * page provenance. Cambridge subject-content headings use forms such as
+ * "1.2 Multimedia" and "13.1 ...". Continuation pages deliberately produce a
+ * separate page-scoped chunk for the same section number.
+ */
+function splitPageIntoSections(page: CurriculumSection): CurriculumSection[] {
+  if (page.page === undefined) return [page];
+  const lines = page.text.split("\n");
+  const headingPattern = /^\s*(\d{1,2}\.\d{1,2})(?:\s+)(.+?)\s*$/;
+  const headings: Array<{ index: number; id: string; title: string }> = [];
+
+  for (let index = 0; index < lines.length; index += 1) {
+    const match = lines[index].match(headingPattern);
+    if (!match) continue;
+    const title = match[2].trim();
+    // Ignore references embedded in prose or table rows; syllabus section
+    // headings are short standalone labels, not full sentences.
+    if (!title || title.length > 110 || /[.!?]$/.test(title)) continue;
+    headings.push({ index, id: match[1], title });
+  }
+
+  if (!headings.length) return [page];
+
+  const output: CurriculumSection[] = [];
+  const preface = lines.slice(0, headings[0].index).join("\n").trim();
+  if (preface && !/^Cambridge International .*syllabus for \d{4}/i.test(preface)) {
+    output.push({
+      id: `page-${page.page}-context`,
+      title: `Page ${page.page} context`,
+      level: 2,
+      page: page.page,
+      text: preface,
+      parentId: page.id,
+    });
+  }
+
+  for (let index = 0; index < headings.length; index += 1) {
+    const heading = headings[index];
+    const next = headings[index + 1];
+    const body = lines.slice(heading.index + 1, next?.index ?? lines.length).join("\n").trim();
+    const text = [heading.title, body].filter(Boolean).join("\n");
+    if (!text.trim()) continue;
+    output.push({
+      id: `section-${heading.id}-page-${page.page}`,
+      title: `${heading.id} ${heading.title}`,
+      level: 2,
+      page: page.page,
+      text,
+      parentId: page.id,
+    });
+  }
+  return output;
+}
+
 export function buildKnowledgeDrafts(extraction: CurriculumExtraction): CurriculumKnowledgeDraft[] {
-  return extraction.sections.map((section) => {
+  const structuredSections = extraction.sections.flatMap(splitPageIntoSections);
+  return structuredSections.map((section) => {
     const kind = inferKind(section);
+    const sectionNumber = section.id.match(/^section-(\d{1,2}\.\d{1,2})-page-/)?.[1];
+    const isSection = Boolean(sectionNumber);
     return {
       kind,
-      knowledgeKey: `${kind}:${section.id}`,
+      knowledgeKey: isSection
+        ? `${kind}:section-${sectionNumber}-page-${section.page}`
+        : `${kind}:${section.id}`,
       title: section.title,
       content: section.text,
+      parentKey: section.parentId,
+      topicKey: sectionNumber ?? section.parentId,
       objectiveKeys: [],
-      metadata: { level: section.level, documentHash: extraction.documentHash },
+      metadata: {
+        level: section.level,
+        documentHash: extraction.documentHash,
+        ...(section.page !== undefined ? { sourcePage: section.page } : {}),
+        ...(sectionNumber ? { syllabusSection: sectionNumber } : {}),
+        extractionGranularity: isSection ? "numbered_syllabus_section" : "page_fallback",
+      },
       provenance: {
         authority: extraction.source.authority,
         sourceDocument: extraction.source.sourceDocument ?? extraction.source.sourceUrl,
         sourceUrl: extraction.source.sourceUrl,
         retrievedAt: extraction.source.retrievedAt,
         sectionOrPage: section.page ? `page ${section.page}` : section.title,
+        ...(section.page !== undefined ? { sourcePage: section.page } : {}),
+        ...(sectionNumber ? { sourceSection: sectionNumber } : {}),
         mappingStatus: "pending",
         versionSource: "document",
       },
