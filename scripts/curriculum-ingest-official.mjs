@@ -169,6 +169,9 @@ const assessmentDefinitions = [
   { key: "assessment:objective-weightings", title: "Assessment objective weightings", printedPages: [13], section: "Assessment objectives", kind: "assessment_requirement" },
   { key: "assessment:details-and-paper-4", title: "Written papers and practical examination requirements", printedPages: [40], section: "Details of the assessment", kind: "assessment_requirement" },
   { key: "assessment:command-words", title: "Assessment command words and meanings", printedPages: [41, 42], section: "Command words", kind: "assessment_requirement" },
+  { key: "competency:key-concepts", title: "Computer Science key concepts and associated competencies", printedPages: [5], section: "Key concepts", kind: "competency" },
+  { key: "competency:course-aims", title: "Course aims and intended learner competencies", printedPages: [8], section: "Aims", kind: "competency" },
+  { key: "resource:teacher-support-materials", title: "Official teaching, specimen assessment and past-paper resources", printedPages: [7], section: "Supporting teachers", kind: "resource" },
   { key: "guidance:equipment-and-facilities", title: "Computer equipment, facilities and language requirements", printedPages: [39], section: "Teacher guidance", kind: "guidance", select: (text) => extractBetween(text, "Equipment and facilities", "Books") },
   { key: "practical:programming-practice", title: "Practical programming skills and problem-solving practice", printedPages: [39], section: "Practical skills", kind: "practical_activity", select: (text) => extractBetween(text, "Practical skills", "Faculty feedback") },
   { key: "constraint:paper-2-no-code", title: "Paper 2 programming assessment does not require candidates to write code", printedPages: [40], section: "Paper 2 Fundamental Problem-solving and Programming Skills", kind: "constraint", select: (text) => extractBetween(text, "Paper 2 Fundamental Problem-solving and Programming Skills", "The A Level will be examined") },
@@ -178,7 +181,7 @@ const assessmentDefinitions = [
   { key: "prerequisite:previous-study-and-guided-hours", title: "Recommended previous study and guided learning hours", printedPages: [43], section: "Before you start", kind: "prerequisite", select: (text) => extractBetween(text, "Before you start", "Availability and timetables") },
   { key: "change-history:2027-2029-version-3", title: "2027–2029 syllabus version history", printedPages: [48], section: "Changes to this syllabus", kind: "note", select: (text) => extractBetween(text, "Changes to this syllabus for 2027, 2028 and 2029", undefined) },
 ];
-const assessmentKnowledge = assessmentDefinitions.flatMap((definition) => {
+const supplementalKnowledge = assessmentDefinitions.flatMap((definition) => {
   const sourceText = pageTextRange(definition.printedPages);
   const content = definition.select ? definition.select(sourceText) : sourceText;
   if (!content?.trim()) return [];
@@ -219,7 +222,7 @@ const assessmentKnowledge = assessmentDefinitions.flatMap((definition) => {
     },
   }];
 });
-const completeKnowledge = [...knowledge, ...objectiveKnowledge, ...assessmentKnowledge];
+const completeKnowledge = [...knowledge, ...objectiveKnowledge, ...supplementalKnowledge];
 // Rebuild only generated draft knowledge. Never delete or overwrite records
 // that have been reviewed and promoted to verified by a curriculum editor.
 const { data: existingKnowledge, error: existingKnowledgeError } = await db
@@ -255,8 +258,9 @@ const coverageEvidence = new Map([
   ["assessment_objectives", { sourcePages: [13], knowledgeKeys: ["assessment:objective-weightings"], reviewStatus: "pending_semantic_review" }],
   ["examination_format", { sourcePages: [40], knowledgeKeys: ["assessment:details-and-paper-4"], reviewStatus: "pending_semantic_review" }],
   ["practical_requirements", { sourcePages: [39, 40], knowledgeKeys: ["practical:programming-practice", "assessment:paper-4-evidence-submission"], reviewStatus: "pending_semantic_review" }],
+  ["competencies", { sourcePages: [5, 8], knowledgeKeys: ["competency:key-concepts", "competency:course-aims"], reviewStatus: "pending_semantic_review" }],
   ["guidance", { sourcePages: [39], knowledgeKeys: ["guidance:equipment-and-facilities"], reviewStatus: "pending_semantic_review" }],
-  ["resources", { sourcePages: [39], knowledgeKeys: ["guidance:equipment-and-facilities"], reviewStatus: "pending_semantic_review" }],
+  ["resources", { sourcePages: [7, 39], knowledgeKeys: ["resource:teacher-support-materials", "guidance:equipment-and-facilities"], reviewStatus: "pending_semantic_review" }],
   ["prerequisites", { sourcePages: [43], knowledgeKeys: ["prerequisite:previous-study-and-guided-hours"], reviewStatus: "pending_semantic_review" }],
   ["constraints", { sourcePages: [40], knowledgeKeys: ["constraint:paper-2-no-code", "constraint:paper-4-scope-exclusions", "constraint:paper-4-secure-environment"], reviewStatus: "pending_semantic_review" }],
   ["change_history", { sourcePages: [48], knowledgeKeys: ["change-history:2027-2029-version-3"], reviewStatus: "pending_semantic_review" }],
@@ -274,4 +278,4 @@ const coverage = result.coverage.map((check) => {
 });
 const { error: coverageError } = await db.from("curriculum_coverage_checks").upsert(coverage, { onConflict: "curriculum_version_id,dimension" });
 if (coverageError) throw new Error(`Coverage persistence failed: ${coverageError.message}`);
-console.log(JSON.stringify({ sourceId, versionId: version.id, documentId: document.id, hash: fetched.contentHash, bytes: fetched.bytes, pageCount: fetched.pageCount, characters: fetched.text.length, sections: result.extraction.sections.length, knowledge: completeKnowledge.length, sectionKnowledge: knowledge.length, objectiveKnowledge: objectiveKnowledge.length, assessmentKnowledge: assessmentKnowledge.length, verifiedObjectives: count ?? 0, coverage: result.coverage.reduce((a, x) => ({ ...a, [x.status]: (a[x.status] ?? 0) + 1 }), {}), productionVerified: false }, null, 2));
+console.log(JSON.stringify({ sourceId, versionId: version.id, documentId: document.id, hash: fetched.contentHash, bytes: fetched.bytes, pageCount: fetched.pageCount, characters: fetched.text.length, sections: result.extraction.sections.length, knowledge: completeKnowledge.length, sectionKnowledge: knowledge.length, objectiveKnowledge: objectiveKnowledge.length, supplementalKnowledge: supplementalKnowledge.length, verifiedObjectives: count ?? 0, coverage: result.coverage.reduce((a, x) => ({ ...a, [x.status]: (a[x.status] ?? 0) + 1 }), {}), productionVerified: false }, null, 2));
