@@ -186,7 +186,17 @@ function splitPageIntoSections(page: CurriculumSection): CurriculumSection[] {
     headings.push({ index, id: match[1], title });
   }
 
-  if (!headings.length) return [page];
+  // The PDF's contents/front-matter pages can repeat a numbered section
+  // title immediately before unrelated editorial text. Do not treat those
+  // references as syllabus content (for example, the 20.2 title on the
+  // introductory page followed by a "School feedback" quotation).
+  const contentHeadings = headings.filter((heading, index) => {
+    const nextHeading = headings[index + 1];
+    const body = lines.slice(heading.index + 1, nextHeading?.index ?? lines.length).join("\n");
+    return !/^\s*School feedback:/im.test(body) && !/^\s*Feedback from:/im.test(body);
+  });
+
+  if (!contentHeadings.length) return [page];
 
   const output: CurriculumSection[] = [];
   const preface = lines.slice(0, headings[0].index).join("\n").trim();
