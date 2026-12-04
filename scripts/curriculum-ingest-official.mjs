@@ -151,7 +151,72 @@ const objectiveKnowledge = (objectiveRows ?? [])
       },
     };
   });
-const completeKnowledge = [...knowledge, ...objectiveKnowledge];
+const assessmentPages = result.extraction.sections.filter((section) => section.printedPage !== undefined);
+const assessmentPage = (printedPage) => assessmentPages.find((section) => section.printedPage === printedPage);
+const assessmentDefinitions = [
+  {
+    key: "assessment:paper-structure",
+    title: "Assessment structure and paper weightings",
+    printedPage: 11,
+    pdfPage: 10,
+    section: "Assessment overview",
+    kind: "assessment_requirement",
+  },
+  {
+    key: "assessment:routes",
+    title: "AS and A Level assessment routes",
+    printedPage: 12,
+    pdfPage: 11,
+    section: "Assessment routes",
+    kind: "assessment_requirement",
+  },
+  {
+    key: "assessment:objective-weightings",
+    title: "Assessment objective weightings",
+    printedPage: 13,
+    pdfPage: 12,
+    section: "Assessment objectives",
+    kind: "assessment_requirement",
+  },
+];
+const assessmentKnowledge = assessmentDefinitions.flatMap((definition) => {
+  const page = assessmentPage(definition.printedPage);
+  if (!page?.text?.trim()) return [];
+  return [{
+    curriculum_version_id: version.id,
+    source_document_id: document.id,
+    board_id: version.board_id,
+    qualification_id: version.qualification_id,
+    level: source.level ?? "unknown",
+    syllabus_id: version.syllabus_id,
+    syllabus_version: version.syllabus_version,
+    subject_id: version.subject_id,
+    kind: definition.kind,
+    knowledge_key: definition.key,
+    title: definition.title,
+    content: page.text,
+    topic_key: "assessment",
+    objective_keys: [],
+    status: "draft",
+    provenance: {
+      authority: source.authority,
+      sourceDocument: source.id,
+      sourceUrl: source.url,
+      documentHash: fetched.contentHash,
+      sourcePage: definition.printedPage,
+      pdfPage: definition.pdfPage,
+      sourceSection: definition.section,
+      mappingStatus: "section-linked",
+      reviewStatus: "pending_semantic_review",
+    },
+    metadata: {
+      documentHash: fetched.contentHash,
+      extractionGranularity: "assessment_evidence",
+      assessmentDimension: definition.section,
+    },
+  }];
+});
+const completeKnowledge = [...knowledge, ...objectiveKnowledge, ...assessmentKnowledge];
 // Rebuild only generated draft knowledge. Never delete or overwrite records
 // that have been reviewed and promoted to verified by a curriculum editor.
 const { data: existingKnowledge, error: existingKnowledgeError } = await db
@@ -181,7 +246,21 @@ if (safeKnowledge.length) {
   });
   if (error) throw new Error(`Knowledge persistence failed: ${error.message}`);
 }
-const coverage = result.coverage.map((check) => ({ curriculum_version_id: version.id, dimension: check.dimension, status: check.status === "partial" ? "draft" : check.status, evidence: check.evidence ?? {}, notes: check.notes ?? null, checked_at: now }));
+const coverageEvidence = new Map([
+  ["assessment_structure", { sourcePages: [11], knowledgeKeys: ["assessment:paper-structure"], reviewStatus: "pending_semantic_review" }],
+  ["assessment_weightings", { sourcePages: [13], knowledgeKeys: ["assessment:objective-weightings"], reviewStatus: "pending_semantic_review" }],
+]);
+const coverage = result.coverage.map((check) => {
+  const additionalEvidence = coverageEvidence.get(check.dimension);
+  return {
+    curriculum_version_id: version.id,
+    dimension: check.dimension,
+    status: check.status === "partial" ? "draft" : check.status,
+    evidence: { ...(check.evidence ?? {}), ...(additionalEvidence ?? {}) },
+    notes: check.notes ?? null,
+    checked_at: now,
+  };
+});
 const { error: coverageError } = await db.from("curriculum_coverage_checks").upsert(coverage, { onConflict: "curriculum_version_id,dimension" });
 if (coverageError) throw new Error(`Coverage persistence failed: ${coverageError.message}`);
-console.log(JSON.stringify({ sourceId, versionId: version.id, documentId: document.id, hash: fetched.contentHash, bytes: fetched.bytes, pageCount: fetched.pageCount, characters: fetched.text.length, sections: result.extraction.sections.length, knowledge: completeKnowledge.length, sectionKnowledge: knowledge.length, objectiveKnowledge: objectiveKnowledge.length, verifiedObjectives: count ?? 0, coverage: result.coverage.reduce((a, x) => ({ ...a, [x.status]: (a[x.status] ?? 0) + 1 }), {}), productionVerified: false }, null, 2));
+console.log(JSON.stringify({ sourceId, versionId: version.id, documentId: document.id, hash: fetched.contentHash, bytes: fetched.bytes, pageCount: fetched.pageCount, characters: fetched.text.length, sections: result.extraction.sections.length, knowledge: completeKnowledge.length, sectionKnowledge: knowledge.length, objectiveKnowledge: objectiveKnowledge.length, assessmentKnowledge: assessmentKnowledge.length, verifiedObjectives: count ?? 0, coverage: result.coverage.reduce((a, x) => ({ ...a, [x.status]: (a[x.status] ?? 0) + 1 }), {}), productionVerified: false }, null, 2));
