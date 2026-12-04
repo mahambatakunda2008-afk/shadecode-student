@@ -117,6 +117,18 @@ export async function POST(request: Request) {
     if (!record) return NextResponse.json({ error: "Knowledge record not found." }, { status: 404 });
     if (record.status !== "draft") return NextResponse.json({ error: "Only draft knowledge records can be reviewed." }, { status: 409 });
 
+    const { data: version, error: versionError } = await db
+      .from("curriculum_versions")
+      .select("id, source_document_id")
+      .eq("id", record.curriculum_version_id)
+      .eq("syllabus_id", VERSION_SYLLABUS_ID)
+      .eq("syllabus_version", VERSION_LABEL)
+      .maybeSingle();
+    if (versionError) throw versionError;
+    if (!version || version.source_document_id !== record.source_document_id) {
+      return NextResponse.json({ error: "This review endpoint only approves evidence belonging to the Cambridge 9618 2027–2029 source document." }, { status: 403 });
+    }
+
     const provenance = record.provenance && typeof record.provenance === "object" ? record.provenance : {};
     const mappingStatus = provenance.mappingStatus;
     const hasSourceLocator = [provenance.sourcePage, provenance.pdfPage].some(
