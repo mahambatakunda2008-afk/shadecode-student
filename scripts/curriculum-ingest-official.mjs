@@ -255,7 +255,7 @@ const coverage = result.coverage.map((check) => {
   return {
     curriculum_version_id: version.id,
     dimension: check.dimension,
-    status: check.status === "partial" ? "draft" : check.status,
+    status: additionalEvidence ? "draft" : check.status === "partial" ? "draft" : check.status,
     evidence: { ...(check.evidence ?? {}), ...(additionalEvidence ?? {}) },
     notes: check.notes ?? null,
     checked_at: now,
