@@ -169,6 +169,8 @@ const assessmentDefinitions = [
   { key: "assessment:objective-weightings", title: "Assessment objective weightings", printedPages: [13], section: "Assessment objectives", kind: "assessment_requirement" },
   { key: "assessment:details-and-paper-4", title: "Written papers and practical examination requirements", printedPages: [40], section: "Details of the assessment", kind: "assessment_requirement" },
   { key: "assessment:command-words", title: "Assessment command words and meanings", printedPages: [41, 42], section: "Command words", kind: "assessment_requirement" },
+  { key: "assessment:grade-reporting", title: "Grade scales, grading and reporting", printedPages: [46], section: "Grading and reporting", kind: "assessment_requirement" },
+  { key: "constraint:no-coursework-project-component", title: "Assessment component structure and absence of a listed coursework project", printedPages: [40], section: "Details of the assessment", kind: "constraint", select: (text) => extractBetween(text, "The AS Level will be assessed through two external written papers.", "Submission of Paper 4 Practical") },
   { key: "competency:key-concepts", title: "Computer Science key concepts and associated competencies", printedPages: [5], section: "Key concepts", kind: "competency" },
   { key: "competency:course-aims", title: "Course aims and intended learner competencies", printedPages: [8], section: "Aims", kind: "competency" },
   { key: "resource:teacher-support-materials", title: "Official teaching, specimen assessment and past-paper resources", printedPages: [7], section: "Supporting teachers", kind: "resource" },
@@ -264,6 +266,8 @@ const coverageEvidence = new Map([
   ["past_paper_coverage", { sourcePages: [7], knowledgeKeys: ["resource:teacher-support-materials"], evidenceScope: "availability_confirmed_content_not_ingested", reviewStatus: "pending_semantic_review" }],
   ["mark_scheme_coverage", { sourcePages: [7], knowledgeKeys: ["resource:teacher-support-materials"], evidenceScope: "availability_confirmed_content_not_ingested", reviewStatus: "pending_semantic_review" }],
   ["examiner_report_coverage", { sourcePages: [7], knowledgeKeys: ["resource:teacher-support-materials"], evidenceScope: "availability_confirmed_content_not_ingested", reviewStatus: "pending_semantic_review" }],
+  ["grade_threshold_coverage", { sourcePages: [46], knowledgeKeys: ["assessment:grade-reporting"], evidenceScope: "grade_scale_present_threshold_values_not_in_syllabus", reviewStatus: "pending_semantic_review" }],
+  ["project_requirements", { sourcePages: [40], knowledgeKeys: ["constraint:no-coursework-project-component"], evidenceScope: "assessment_structure_lists_external_written_and_practical_papers_no_project_component", reviewStatus: "pending_semantic_review" }],
   ["prerequisites", { sourcePages: [43], knowledgeKeys: ["prerequisite:previous-study-and-guided-hours"], reviewStatus: "pending_semantic_review" }],
   ["constraints", { sourcePages: [40], knowledgeKeys: ["constraint:paper-2-no-code", "constraint:paper-4-scope-exclusions", "constraint:paper-4-secure-environment"], reviewStatus: "pending_semantic_review" }],
   ["change_history", { sourcePages: [48], knowledgeKeys: ["change-history:2027-2029-version-3"], reviewStatus: "pending_semantic_review" }],
@@ -277,7 +281,11 @@ const coverage = result.coverage.map((check) => {
     evidence: { ...(check.evidence ?? {}), ...(additionalEvidence ?? {}) },
     notes: additionalEvidence?.evidenceScope === "availability_confirmed_content_not_ingested"
       ? "The official syllabus confirms these materials are available through the School Support Hub; the actual papers, reports and mark schemes still require separate ingestion and content reconciliation."
-      : check.notes ?? null,
+      : additionalEvidence?.evidenceScope === "grade_scale_present_threshold_values_not_in_syllabus"
+        ? "The syllabus defines grade scales and reporting, but does not provide numerical grade thresholds. Threshold values require separate official series-specific evidence."
+        : additionalEvidence?.evidenceScope === "assessment_structure_lists_external_written_and_practical_papers_no_project_component"
+          ? "The assessment structure lists external written papers and a practical paper, with no separate coursework or project component identified. Keep this draft until a reviewer confirms the scope interpretation."
+          : check.notes ?? null,
     checked_at: now,
   };
 });
