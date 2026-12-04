@@ -84,4 +84,31 @@ describe("section-aware curriculum ingestion", () => {
     expect(chunks[1].content).toContain("IP addressing");
     expect(chunks[0].knowledgeKey).not.toBe(chunks[1].knowledgeKey);
   });
+
+  it("does not mistake a contents-page section reference for syllabus content", () => {
+    const result = ingestExtractedCurriculum(
+      { authority: "Cambridge International", sourceUrl: "https://example.org/syllabus.pdf" },
+      [
+        "-- 9 of 49 --",
+        "10 www.cambridgeinternational.org/alevel",
+        "20.2 File Processing and Exception Handling",
+        "School feedback: candidates are well prepared for university.",
+        "Feedback from: US Higher Education Advisory Council",
+        "-- 37 of 49 --",
+        "38 www.cambridgeinternational.org/alevel",
+        "20.2 File Processing and Exception Handling",
+        "Candidates should be able to:",
+        "Write code to perform file-processing operations.",
+        "Open and close files.",
+      ].join("\n"),
+      { pageCount: 49 },
+    );
+
+    const chunks = result.knowledge.filter((item) => item.provenance.sourceSection === "20.2");
+    expect(chunks).toHaveLength(1);
+    expect(chunks[0].provenance.pdfPage).toBe(37);
+    expect(chunks[0].provenance.sourcePage).toBe(38);
+    expect(chunks[0].content).toContain("Write code to perform file-processing operations.");
+    expect(chunks[0].content).not.toContain("School feedback");
+  });
 });
