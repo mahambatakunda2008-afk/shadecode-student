@@ -120,6 +120,35 @@ export default function CurriculumReviewPage() {
     }
   };
 
+  const approveCoverage = async (dimension: string) => {
+    const key = `coverage:${dimension}`;
+    setBusyId(key);
+    setNotice(null);
+    setError(null);
+    try {
+      const response = await fetch("/api/admin/curriculum", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "review_coverage",
+          dimension,
+          sourceReviewed: confirmed[key] === true,
+          reviewNote: notes[key] ?? "",
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result?.error || "Coverage approval failed.");
+      setNotice(`Verified coverage: ${humanize(dimension)}`);
+      setNotes((current) => ({ ...current, [key]: "" }));
+      setConfirmed((current) => ({ ...current, [key]: false }));
+      await load();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Coverage approval failed.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const approveObjective = async (objective: ObjectiveRecord) => {
     setBusyId(objective.id);
     setNotice(null);
@@ -189,17 +218,36 @@ export default function CurriculumReviewPage() {
           </span>
         </div>
         <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {(payload?.coverage ?? []).map((item) => (
-            <div key={item.dimension} className="min-w-0 rounded-xl border border-[var(--card-border)] bg-[var(--surface-2)] px-3 py-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="truncate text-xs font-medium text-[var(--foreground)]">{humanize(item.dimension)}</span>
-                <span className={statusClass(item.status)}>{item.status}</span>
+          {(payload?.coverage ?? []).map((item) => {
+            const key = `coverage:${item.dimension}`;
+            const note = notes[key] ?? "";
+            const sourcePages = Array.isArray(item.evidence?.sourcePages) ? item.evidence.sourcePages : [];
+            const sourceSections = Array.isArray(item.evidence?.sourceSections) ? item.evidence.sourceSections : [];
+            const canReview = (item.status === "draft" || item.status === "partial") && Object.keys(item.evidence ?? {}).length > 0;
+            return (
+              <div key={item.dimension} className="min-w-0 rounded-xl border border-[var(--card-border)] bg-[var(--surface-2)] px-3 py-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-xs font-medium text-[var(--foreground)]">{humanize(item.dimension)}</span>
+                  <span className={statusClass(item.status)}>{item.status}</span>
+                </div>
+                {sourcePages.length > 0 && <p className="mt-1 text-[11px] text-[var(--muted-foreground)]">Printed pages {sourcePages.join(", ")}</p>}
+                {sourceSections.length > 0 && <p className="mt-1 text-[11px] text-[var(--muted-foreground)]">Sections {sourceSections.join(", ")}</p>}
+                {item.notes && <p className="mt-1 line-clamp-3 text-[11px] text-[var(--muted-foreground)]">{item.notes}</p>}
+                {canReview && (
+                  <div className="mt-2 space-y-2 border-t border-[var(--card-border)] pt-2">
+                    <label className="flex items-start gap-1.5 text-[10px] leading-4 text-[var(--foreground)]">
+                      <input type="checkbox" checked={confirmed[key] === true} onChange={(event) => setConfirmed((current) => ({ ...current, [key]: event.target.checked }))} className="mt-0.5 accent-[var(--primary)]" />
+                      I checked this dimension's evidence against the source.
+                    </label>
+                    <textarea value={note} onChange={(event) => setNotes((current) => ({ ...current, [key]: event.target.value }))} rows={2} placeholder="What did you verify?" className="w-full rounded-lg border border-[var(--card-border)] bg-[var(--surface)] px-2 py-1.5 text-[10px] text-[var(--foreground)]" />
+                    <button onClick={() => void approveCoverage(item.dimension)} disabled={busyId === key || !confirmed[key] || note.trim().length < 12} className="w-full rounded-lg bg-[var(--primary)] px-2 py-2 text-[10px] font-bold text-white disabled:opacity-40">
+                      {busyId === key ? "Saving…" : "Verify dimension"}
+                    </button>
+                  </div>
+                )}
               </div>
-              {Array.isArray(item.evidence?.sourcePages) && item.evidence.sourcePages.length > 0 && (
-                <p className="mt-1 text-[11px] text-[var(--muted-foreground)]">Source pages {item.evidence.sourcePages.join(", ")}</p>
-              )}
-            </div>
-          ))}
+            );
+          })}
         </div>
       </section>
 
