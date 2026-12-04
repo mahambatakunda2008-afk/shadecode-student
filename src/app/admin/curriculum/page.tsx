@@ -235,7 +235,11 @@ export default function CurriculumReviewPage() {
                   <span className="truncate text-xs font-medium text-[var(--foreground)]">{humanize(item.dimension)}</span>
                   <span className={statusClass(item.status)}>{item.status}</span>
                 </div>
-                {sourcePages.length > 0 && <p className="mt-1 text-[11px] text-[var(--muted-foreground)]">Printed pages {sourcePages.join(", ")}</p>}
+                {sourcePages.length > 0 && (
+                  <a href={`${SOURCE_URL}#page=${Number(sourcePages[0]) - 1}`} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--primary)]">
+                    Printed pages {sourcePages.join(", ")} · open source <ExternalLink size={11} />
+                  </a>
+                )}
                 {sourceSections.length > 0 && <p className="mt-1 text-[11px] text-[var(--muted-foreground)]">Sections {sourceSections.join(", ")}</p>}
                 {item.notes && <p className="mt-1 line-clamp-3 text-[11px] text-[var(--muted-foreground)]">{item.notes}</p>}
                 {(item.linkedKnowledge ?? []).length > 0 && (
