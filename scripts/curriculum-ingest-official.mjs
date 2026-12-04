@@ -152,36 +152,35 @@ const objectiveKnowledge = (objectiveRows ?? [])
     };
   });
 const assessmentPages = result.extraction.sections.filter((section) => section.printedPage !== undefined);
-const assessmentPage = (printedPage) => assessmentPages.find((section) => section.printedPage === printedPage);
+const pageText = (printedPage) => assessmentPages
+  .filter((section) => section.printedPage === printedPage)
+  .map((section) => section.text)
+  .join("\\n\\n");
+const pageTextRange = (printedPages) => printedPages.map(pageText).filter(Boolean).join("\\n\\n");
+const extractBetween = (text, startMarker, endMarker) => {
+  const startIndex = text.indexOf(startMarker);
+  if (startIndex < 0) return "";
+  const endIndex = endMarker ? text.indexOf(endMarker, startIndex + startMarker.length) : -1;
+  return text.slice(startIndex, endIndex < 0 ? undefined : endIndex).trim();
+};
 const assessmentDefinitions = [
-  {
-    key: "assessment:paper-structure",
-    title: "Assessment structure and paper weightings",
-    printedPage: 11,
-    pdfPage: 10,
-    section: "Assessment overview",
-    kind: "assessment_requirement",
-  },
-  {
-    key: "assessment:routes",
-    title: "AS and A Level assessment routes",
-    printedPage: 12,
-    pdfPage: 11,
-    section: "Assessment routes",
-    kind: "assessment_requirement",
-  },
-  {
-    key: "assessment:objective-weightings",
-    title: "Assessment objective weightings",
-    printedPage: 13,
-    pdfPage: 12,
-    section: "Assessment objectives",
-    kind: "assessment_requirement",
-  },
+  { key: "assessment:paper-structure", title: "Assessment structure and paper weightings", printedPages: [11], section: "Assessment overview", kind: "assessment_requirement" },
+  { key: "assessment:routes", title: "AS and A Level assessment routes", printedPages: [12], section: "Assessment routes", kind: "assessment_requirement" },
+  { key: "assessment:objective-weightings", title: "Assessment objective weightings", printedPages: [13], section: "Assessment objectives", kind: "assessment_requirement" },
+  { key: "assessment:details-and-paper-4", title: "Written papers and practical examination requirements", printedPages: [40], section: "Details of the assessment", kind: "assessment_requirement" },
+  { key: "assessment:command-words", title: "Assessment command words and meanings", printedPages: [41, 42], section: "Command words", kind: "assessment_requirement" },
+  { key: "guidance:equipment-and-facilities", title: "Computer equipment, facilities and language requirements", printedPages: [39], section: "Teacher guidance", kind: "guidance", select: (text) => extractBetween(text, "Equipment and facilities", "Books") },
+  { key: "practical:programming-practice", title: "Practical programming skills and problem-solving practice", printedPages: [39], section: "Practical skills", kind: "practical_activity", select: (text) => extractBetween(text, "Practical skills", "Faculty feedback") },
+  { key: "constraint:paper-4-secure-environment", title: "Paper 4 secure examination environment", printedPages: [40], section: "Paper 4 Practical", kind: "constraint", select: (text) => extractBetween(text, "Centres must ensure", "The source files given") },
+  { key: "assessment:paper-4-evidence-submission", title: "Paper 4 evidence document and submission requirements", printedPages: [40], section: "Submission of Paper 4 Practical", kind: "assessment_requirement", select: (text) => extractBetween(text, "Submission of Paper 4 Practical", undefined) },
+  { key: "prerequisite:previous-study-and-guided-hours", title: "Recommended previous study and guided learning hours", printedPages: [43], section: "Before you start", kind: "prerequisite", select: (text) => extractBetween(text, "Before you start", "Availability and timetables") },
+  { key: "change-history:2027-2029-version-3", title: "2027–2029 syllabus version history", printedPages: [48], section: "Changes to this syllabus", kind: "note", select: (text) => extractBetween(text, "Changes to this syllabus for 2027, 2028 and 2029", undefined) },
 ];
 const assessmentKnowledge = assessmentDefinitions.flatMap((definition) => {
-  const page = assessmentPage(definition.printedPage);
-  if (!page?.text?.trim()) return [];
+  const sourceText = pageTextRange(definition.printedPages);
+  const content = definition.select ? definition.select(sourceText) : sourceText;
+  if (!content?.trim()) return [];
+  const firstPrintedPage = definition.printedPages[0];
   return [{
     curriculum_version_id: version.id,
     source_document_id: document.id,
@@ -194,8 +193,8 @@ const assessmentKnowledge = assessmentDefinitions.flatMap((definition) => {
     kind: definition.kind,
     knowledge_key: definition.key,
     title: definition.title,
-    content: page.text,
-    topic_key: "assessment",
+    content,
+    topic_key: definition.kind === "practical_activity" ? "practical-programming" : definition.kind === "guidance" ? "teacher-guidance" : definition.kind === "prerequisite" ? "course-entry" : definition.kind === "constraint" ? "examination-conditions" : definition.kind === "note" ? "syllabus-version-history" : "assessment",
     objective_keys: [],
     status: "draft",
     provenance: {
@@ -203,8 +202,10 @@ const assessmentKnowledge = assessmentDefinitions.flatMap((definition) => {
       sourceDocument: source.id,
       sourceUrl: source.url,
       documentHash: fetched.contentHash,
-      sourcePage: definition.printedPage,
-      pdfPage: definition.pdfPage,
+      sourcePage: firstPrintedPage,
+      pdfPage: firstPrintedPage - 1,
+      sourcePages: definition.printedPages,
+      pdfPages: definition.printedPages.map((page) => page - 1),
       sourceSection: definition.section,
       mappingStatus: "section-linked",
       reviewStatus: "pending_semantic_review",
@@ -247,8 +248,15 @@ if (safeKnowledge.length) {
   if (error) throw new Error(`Knowledge persistence failed: ${error.message}`);
 }
 const coverageEvidence = new Map([
-  ["assessment_structure", { sourcePages: [11], knowledgeKeys: ["assessment:paper-structure"], reviewStatus: "pending_semantic_review" }],
+  ["assessment_structure", { sourcePages: [11, 40], knowledgeKeys: ["assessment:paper-structure", "assessment:details-and-paper-4"], reviewStatus: "pending_semantic_review" }],
   ["assessment_weightings", { sourcePages: [13], knowledgeKeys: ["assessment:objective-weightings"], reviewStatus: "pending_semantic_review" }],
+  ["examination_format", { sourcePages: [40], knowledgeKeys: ["assessment:details-and-paper-4"], reviewStatus: "pending_semantic_review" }],
+  ["practical_requirements", { sourcePages: [39, 40], knowledgeKeys: ["practical:programming-practice", "assessment:paper-4-evidence-submission"], reviewStatus: "pending_semantic_review" }],
+  ["guidance", { sourcePages: [39], knowledgeKeys: ["guidance:equipment-and-facilities"], reviewStatus: "pending_semantic_review" }],
+  ["resources", { sourcePages: [39], knowledgeKeys: ["guidance:equipment-and-facilities"], reviewStatus: "pending_semantic_review" }],
+  ["prerequisites", { sourcePages: [43], knowledgeKeys: ["prerequisite:previous-study-and-guided-hours"], reviewStatus: "pending_semantic_review" }],
+  ["constraints", { sourcePages: [40], knowledgeKeys: ["constraint:paper-4-secure-environment"], reviewStatus: "pending_semantic_review" }],
+  ["change_history", { sourcePages: [48], knowledgeKeys: ["change-history:2027-2029-version-3"], reviewStatus: "pending_semantic_review" }],
 ]);
 const coverage = result.coverage.map((check) => {
   const additionalEvidence = coverageEvidence.get(check.dimension);
