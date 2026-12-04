@@ -120,8 +120,17 @@ export async function POST(request: Request) {
       if (!row) return NextResponse.json({ error: "Coverage dimension not found." }, { status: 404 });
       if (row.status !== "draft" && row.status !== "partial") return NextResponse.json({ error: "Only draft or partial coverage dimensions can be reviewed." }, { status: 409 });
       const evidence = row.evidence && typeof row.evidence === "object" ? row.evidence : {};
-      const hasEvidence = Object.keys(evidence).length > 0 || Boolean(row.notes?.trim());
-      if (!hasEvidence) return NextResponse.json({ error: "This coverage dimension has no recorded evidence to review." }, { status: 409 });
+      const sourcePages = Array.isArray(evidence.sourcePages) ? evidence.sourcePages.filter((page) => Number.isInteger(page) && page > 0) : [];
+      const sourceSections = Array.isArray(evidence.sourceSections) ? evidence.sourceSections.filter((section) => typeof section === "string" && section.trim()) : [];
+      const knowledgeKeys = Array.isArray(evidence.knowledgeKeys) ? evidence.knowledgeKeys.filter((key) => typeof key === "string" && key.trim()) : [];
+      const blockedScopes = new Set(["availability_confirmed_content_not_ingested", "grade_scale_present_threshold_values_not_in_syllabus"]);
+      if (blockedScopes.has(evidence.evidenceScope)) {
+        return NextResponse.json({ error: "This dimension only records resource availability or an identified evidence gap. Ingest the missing authoritative material before verification." }, { status: 409 });
+      }
+      const hasTraceableEvidence = (sourcePages.length > 0 || sourceSections.length > 0) && knowledgeKeys.length > 0;
+      if (!hasTraceableEvidence) {
+        return NextResponse.json({ error: "This dimension needs traceable source pages or sections linked to specific knowledge evidence before it can be verified." }, { status: 409 });
+      }
       const reviewedAt = new Date().toISOString();
       const nextEvidence = {
         ...evidence,
