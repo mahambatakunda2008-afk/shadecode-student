@@ -275,7 +275,9 @@ const coverage = result.coverage.map((check) => {
     dimension: check.dimension,
     status: additionalEvidence ? "draft" : check.status === "partial" ? "draft" : check.status,
     evidence: { ...(check.evidence ?? {}), ...(additionalEvidence ?? {}) },
-    notes: check.notes ?? null,
+    notes: additionalEvidence?.evidenceScope === "availability_confirmed_content_not_ingested"
+      ? "The official syllabus confirms these materials are available through the School Support Hub; the actual papers, reports and mark schemes still require separate ingestion and content reconciliation."
+      : check.notes ?? null,
     checked_at: now,
   };
 });
