@@ -75,6 +75,24 @@ export async function GET(request: Request) {
     if (coverageError) throw coverageError;
     if (objectivesError) throw objectivesError;
 
+    const coverageKnowledgeKeys = [...new Set((coverage ?? []).flatMap((row) =>
+      Array.isArray(row.evidence?.knowledgeKeys) ? row.evidence.knowledgeKeys.filter((key: unknown) => typeof key === "string") : []
+    ))];
+    const { data: coverageKnowledge, error: coverageKnowledgeError } = coverageKnowledgeKeys.length
+      ? await db.from("curriculum_knowledge")
+          .select("knowledge_key, title, kind, content, provenance")
+          .eq("curriculum_version_id", version.id)
+          .in("knowledge_key", coverageKnowledgeKeys)
+      : { data: [], error: null };
+    if (coverageKnowledgeError) throw coverageKnowledgeError;
+    const coverageKnowledgeByKey = new Map((coverageKnowledge ?? []).map((record) => [record.knowledge_key, record]));
+    const coverageWithEvidence = (coverage ?? []).map((row) => ({
+      ...row,
+      linkedKnowledge: (Array.isArray(row.evidence?.knowledgeKeys) ? row.evidence.knowledgeKeys : [])
+        .map((key: string) => coverageKnowledgeByKey.get(key))
+        .filter(Boolean),
+    }));
+
     return NextResponse.json({
       version,
       knowledge: knowledge ?? [],
@@ -83,7 +101,7 @@ export async function GET(request: Request) {
       pageSize,
       objectives: objectives ?? [],
       objectiveCount: objectiveCount ?? 0,
-      coverage: coverage ?? [],
+      coverage: coverageWithEvidence,
       reviewer: { id: user.id },
     });
   } catch (error) {
