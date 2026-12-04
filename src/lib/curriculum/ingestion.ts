@@ -199,7 +199,7 @@ function splitPageIntoSections(page: CurriculumSection): CurriculumSection[] {
   if (!contentHeadings.length) return [page];
 
   const output: CurriculumSection[] = [];
-  const preface = lines.slice(0, headings[0].index).join("\n").trim();
+  const preface = lines.slice(0, contentHeadings[0].index).join("\n").trim();
   if (preface && !/^Cambridge International .*syllabus for \d{4}/i.test(preface)) {
     output.push({
       id: `page-${page.page}-context`,
