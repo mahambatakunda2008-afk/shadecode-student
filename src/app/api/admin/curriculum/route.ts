@@ -101,6 +101,43 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json();
+    if (body?.action === "review_coverage") {
+      const dimension = typeof body?.dimension === "string" ? body.dimension.trim() : "";
+      const reviewNote = typeof body?.reviewNote === "string" ? body.reviewNote.trim().slice(0, 1000) : "";
+      if (!/^[a-z0-9_:-]{2,100}$/i.test(dimension)) return NextResponse.json({ error: "A valid coverage dimension is required." }, { status: 400 });
+      if (body?.sourceReviewed !== true) return NextResponse.json({ error: "Confirm that you checked the cited source evidence." }, { status: 400 });
+      if (reviewNote.length < 12) return NextResponse.json({ error: "Add a review note of at least 12 characters." }, { status: 400 });
+      const db = getAdminDatabase();
+      const { data: version, error: versionError } = await db.from("curriculum_versions")
+        .select("id, source_document_id, document_hash")
+        .eq("syllabus_id", VERSION_SYLLABUS_ID).eq("syllabus_version", VERSION_LABEL).maybeSingle();
+      if (versionError) throw versionError;
+      if (!version?.source_document_id) return NextResponse.json({ error: "The Cambridge source document is not linked." }, { status: 409 });
+      const { data: row, error: rowError } = await db.from("curriculum_coverage_checks")
+        .select("dimension, status, evidence, notes")
+        .eq("curriculum_version_id", version.id).eq("dimension", dimension).maybeSingle();
+      if (rowError) throw rowError;
+      if (!row) return NextResponse.json({ error: "Coverage dimension not found." }, { status: 404 });
+      if (row.status !== "draft" && row.status !== "partial") return NextResponse.json({ error: "Only draft or partial coverage dimensions can be reviewed." }, { status: 409 });
+      const evidence = row.evidence && typeof row.evidence === "object" ? row.evidence : {};
+      const hasEvidence = Object.keys(evidence).length > 0 || Boolean(row.notes?.trim());
+      if (!hasEvidence) return NextResponse.json({ error: "This coverage dimension has no recorded evidence to review." }, { status: 409 });
+      const reviewedAt = new Date().toISOString();
+      const nextEvidence = {
+        ...evidence,
+        review: {
+          status: "verified", reviewedAt, reviewedBy: user.id, reviewNote,
+          sourceDocumentId: version.source_document_id, documentHash: version.document_hash ?? null,
+        },
+      };
+      const { data: updated, error: updateError } = await db.from("curriculum_coverage_checks")
+        .update({ status: "verified", evidence: nextEvidence, notes: reviewNote })
+        .eq("curriculum_version_id", version.id).eq("dimension", dimension).in("status", ["draft", "partial"])
+        .select("dimension, status, evidence, notes").maybeSingle();
+      if (updateError) throw updateError;
+      if (!updated) return NextResponse.json({ error: "This coverage dimension changed while you were reviewing it. Reload and try again." }, { status: 409 });
+      return NextResponse.json({ success: true, coverage: updated });
+    }
     if (body?.action === "review_objective") {
       const objectiveId = typeof body?.objectiveId === "string" ? body.objectiveId : "";
       const reviewNote = typeof body?.reviewNote === "string" ? body.reviewNote.trim().slice(0, 1000) : "";
