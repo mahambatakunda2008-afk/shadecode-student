@@ -138,9 +138,9 @@ export async function POST(request: Request) {
       if (!row) return NextResponse.json({ error: "Coverage dimension not found." }, { status: 404 });
       if (row.status !== "draft" && row.status !== "partial") return NextResponse.json({ error: "Only draft or partial coverage dimensions can be reviewed." }, { status: 409 });
       const evidence = row.evidence && typeof row.evidence === "object" ? row.evidence : {};
-      const sourcePages = Array.isArray(evidence.sourcePages) ? evidence.sourcePages.filter((page) => Number.isInteger(page) && page > 0) : [];
-      const sourceSections = Array.isArray(evidence.sourceSections) ? evidence.sourceSections.filter((section) => typeof section === "string" && section.trim()) : [];
-      const knowledgeKeys = Array.isArray(evidence.knowledgeKeys) ? evidence.knowledgeKeys.filter((key) => typeof key === "string" && key.trim()) : [];
+      const sourcePages = Array.isArray(evidence.sourcePages) ? evidence.sourcePages.filter((page: unknown) => Number.isInteger(page) && Number(page) > 0) : [];
+      const sourceSections = Array.isArray(evidence.sourceSections) ? evidence.sourceSections.filter((section: unknown) => typeof section === "string" && section.trim()) : [];
+      const knowledgeKeys = Array.isArray(evidence.knowledgeKeys) ? evidence.knowledgeKeys.filter((key: unknown) => typeof key === "string" && key.trim()) : [];
       const blockedScopes = new Set(["availability_confirmed_content_not_ingested", "grade_scale_present_threshold_values_not_in_syllabus"]);
       if (blockedScopes.has(evidence.evidenceScope)) {
         return NextResponse.json({ error: "This dimension only records resource availability or an identified evidence gap. Ingest the missing authoritative material before verification." }, { status: 409 });
@@ -155,16 +155,16 @@ export async function POST(request: Request) {
         .in("knowledge_key", knowledgeKeys);
       if (linkedKnowledgeError) throw linkedKnowledgeError;
       const linkedByKey = new Map((linkedKnowledge ?? []).map((record) => [record.knowledge_key, record]));
-      const missingKeys = knowledgeKeys.filter((key) => !linkedByKey.has(key));
+      const missingKeys = knowledgeKeys.filter((key: string) => !linkedByKey.has(key));
       if (missingKeys.length) {
         return NextResponse.json({ error: `Evidence references missing knowledge records: ${missingKeys.join(", ")}.` }, { status: 409 });
       }
-      const wrongSource = knowledgeKeys.some((key) => linkedByKey.get(key)?.source_document_id !== version.source_document_id);
+      const wrongSource = knowledgeKeys.some((key: string) => linkedByKey.get(key)?.source_document_id !== version.source_document_id);
       if (wrongSource) return NextResponse.json({ error: "Some linked knowledge records do not belong to the current Cambridge source document." }, { status: 409 });
-      const linkedPages = new Set(knowledgeKeys.flatMap((key) => {
+      const linkedPages = new Set(knowledgeKeys.flatMap((key: string) => {
         const provenance = linkedByKey.get(key)?.provenance ?? {};
         return [provenance.sourcePage, ...(Array.isArray(provenance.sourcePages) ? provenance.sourcePages : [])]
-          .filter((page) => Number.isInteger(Number(page)) && Number(page) > 0)
+          .filter((page: unknown) => Number.isInteger(Number(page)) && Number(page) > 0)
           .map(Number);
       }));
       if (sourcePages.length && sourcePages.some((page) => !linkedPages.has(page))) {
