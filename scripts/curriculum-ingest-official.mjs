@@ -38,17 +38,29 @@ const { data: objectiveRows, error: objectiveRowsError } = await db
   .eq("curriculum_version_id", version.id);
 if (objectiveRowsError) throw new Error(`Objective locator lookup failed: ${objectiveRowsError.message}`);
 const objectiveKeysByPage = new Map();
+const objectiveKeysBySection = new Map();
 for (const objective of objectiveRows ?? []) {
+  if (objective.provenance?.mappingStatus !== "section-linked") continue;
   const page = Number(objective.provenance?.sourcePage);
-  if (!Number.isInteger(page) || objective.provenance?.mappingStatus !== "section-linked") continue;
-  const keys = objectiveKeysByPage.get(page) ?? [];
-  keys.push(objective.objective_key);
-  objectiveKeysByPage.set(page, keys);
+  if (Number.isInteger(page)) {
+    const pageKeys = objectiveKeysByPage.get(page) ?? [];
+    pageKeys.push(objective.objective_key);
+    objectiveKeysByPage.set(page, pageKeys);
+  }
+  const section = objective.provenance?.sourceSection;
+  if (typeof section === "string" && /^\d{1,2}\.\d{1,2}$/.test(section)) {
+    const sectionKeys = objectiveKeysBySection.get(section) ?? [];
+    sectionKeys.push(objective.objective_key);
+    objectiveKeysBySection.set(section, sectionKeys);
+  }
 }
 const knowledge = result.knowledge.map((item) => {
   const pageMatch = item.provenance?.sectionOrPage?.match(/page\s+(\d+)/i);
   const sourcePage = pageMatch ? Number(pageMatch[1]) : null;
-  const mappedObjectiveKeys = sourcePage === null ? [] : (objectiveKeysByPage.get(sourcePage) ?? []).sort();
+  const sourceSection = typeof item.provenance?.sourceSection === "string" ? item.provenance.sourceSection : null;
+  const sectionKeys = sourceSection ? (objectiveKeysBySection.get(sourceSection) ?? []) : [];
+  const mappedObjectiveKeys = (sectionKeys.length ? sectionKeys : sourcePage === null ? [] : (objectiveKeysByPage.get(sourcePage) ?? [])).sort();
+  const mappingMethod = sectionKeys.length ? "exact syllabus-section match to objective source locators" : "printed source-page match to objective source locators";
   return {
     curriculum_version_id: version.id,
     source_document_id: document.id,
@@ -70,9 +82,9 @@ const knowledge = result.knowledge.map((item) => {
       // The extraction parser's internal hash may use a different serialization.
       documentHash: fetched.contentHash,
       ...(sourcePage !== null ? { sourcePage, locatorStatus: "extracted_page_locator" } : {}),
-      mappingStatus: mappedObjectiveKeys.length ? "page-linked" : "pending",
+      mappingStatus: mappedObjectiveKeys.length ? (sectionKeys.length ? "section-linked" : "page-linked") : "pending",
       ...(mappedObjectiveKeys.length ? { objectiveMapping: {
-        method: "exact printed source-page match to curriculum objective evidence locators",
+        method: mappingMethod,
         objectiveCount: mappedObjectiveKeys.length,
         reviewStatus: "pending_semantic_review",
       } } : {}),
