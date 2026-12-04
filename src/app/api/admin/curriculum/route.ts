@@ -59,15 +59,21 @@ export async function GET(request: Request) {
     if (kind) knowledgeQuery = knowledgeQuery.eq("kind", kind);
     if (search) knowledgeQuery = knowledgeQuery.ilike("title", `%${search}%`);
 
-    const [{ data: knowledge, error: knowledgeError, count }, { data: coverage, error: coverageError }] = await Promise.all([
+    const [{ data: knowledge, error: knowledgeError, count }, { data: coverage, error: coverageError }, { data: objectives, error: objectivesError, count: objectiveCount }] = await Promise.all([
       knowledgeQuery,
       db.from("curriculum_coverage_checks")
         .select("dimension, status, evidence, notes")
         .eq("curriculum_version_id", version.id)
         .order("dimension", { ascending: true }),
+      db.from("curriculum_objectives")
+        .select("id, objective_key, title, description, status, provenance", { count: "exact" })
+        .eq("curriculum_version_id", version.id)
+        .eq("status", status)
+        .order("objective_key", { ascending: true }),
     ]);
     if (knowledgeError) throw knowledgeError;
     if (coverageError) throw coverageError;
+    if (objectivesError) throw objectivesError;
 
     return NextResponse.json({
       version,
@@ -75,6 +81,8 @@ export async function GET(request: Request) {
       count: count ?? 0,
       page,
       pageSize,
+      objectives: objectives ?? [],
+      objectiveCount: objectiveCount ?? 0,
       coverage: coverage ?? [],
       reviewer: { id: user.id },
     });
@@ -93,6 +101,53 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json();
+    if (body?.action === "review_objective") {
+      const objectiveId = typeof body?.objectiveId === "string" ? body.objectiveId : "";
+      const reviewNote = typeof body?.reviewNote === "string" ? body.reviewNote.trim().slice(0, 1000) : "";
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(objectiveId)) {
+        return NextResponse.json({ error: "A valid objective ID is required." }, { status: 400 });
+      }
+      if (body?.sourceReviewed !== true) return NextResponse.json({ error: "Confirm that you checked every cited Cambridge source section." }, { status: 400 });
+      if (reviewNote.length < 12) return NextResponse.json({ error: "Add a review note of at least 12 characters." }, { status: 400 });
+      const db = getAdminDatabase();
+      const { data: objective, error: objectiveError } = await db.from("curriculum_objectives")
+        .select("id, curriculum_version_id, objective_key, title, description, status, provenance")
+        .eq("id", objectiveId).maybeSingle();
+      if (objectiveError) throw objectiveError;
+      if (!objective) return NextResponse.json({ error: "Objective not found." }, { status: 404 });
+      if (objective.status !== "draft") return NextResponse.json({ error: "Only draft objectives can be reviewed." }, { status: 409 });
+      const { data: version, error: versionError } = await db.from("curriculum_versions")
+        .select("id, source_document_id, document_hash")
+        .eq("id", objective.curriculum_version_id)
+        .eq("syllabus_id", VERSION_SYLLABUS_ID)
+        .eq("syllabus_version", VERSION_LABEL).maybeSingle();
+      if (versionError) throw versionError;
+      if (!version?.source_document_id) return NextResponse.json({ error: "The objective is not attached to the approved Cambridge source document." }, { status: 403 });
+      const provenance = objective.provenance && typeof objective.provenance === "object" ? objective.provenance : {};
+      const sections = Array.isArray(provenance.sourceSections) ? provenance.sourceSections : [];
+      const pages = Array.isArray(provenance.sourcePages) ? provenance.sourcePages : [];
+      const hasLocator = (typeof provenance.sourceSection === "string" && provenance.sourceSection.length > 0)
+        || (Number.isFinite(Number(provenance.sourcePage)) && provenance.sourcePage !== null)
+        || (sections.length > 0 && pages.length > 0);
+      if (!hasLocator || !objective.description?.trim()) return NextResponse.json({ error: "Objective has no usable source locator or description." }, { status: 409 });
+      const reviewedAt = new Date().toISOString();
+      const nextProvenance = {
+        ...provenance, mappingStatus: "verified", reviewStatus: "verified",
+        reviewedAt, reviewedBy: user.id, reviewNote,
+        reviewEvidence: {
+          sourceDocumentId: version.source_document_id, documentHash: version.document_hash ?? null,
+          sourceSection: provenance.sourceSection ?? null, sourcePage: provenance.sourcePage ?? null,
+          sourceSections: sections, sourcePages: pages,
+        },
+      };
+      const { data: updated, error: updateError } = await db.from("curriculum_objectives")
+        .update({ status: "verified", provenance: nextProvenance })
+        .eq("id", objectiveId).eq("status", "draft")
+        .select("id, objective_key, title, status, provenance").maybeSingle();
+      if (updateError) throw updateError;
+      if (!updated) return NextResponse.json({ error: "This objective changed while you were reviewing it. Reload and try again." }, { status: 409 });
+      return NextResponse.json({ success: true, objective: updated });
+    }
     const knowledgeId = typeof body?.knowledgeId === "string" ? body.knowledgeId : "";
     const reviewNote = typeof body?.reviewNote === "string" ? body.reviewNote.trim().slice(0, 1000) : "";
     const sourceReviewed = body?.sourceReviewed === true;
