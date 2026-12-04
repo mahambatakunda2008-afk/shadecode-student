@@ -171,6 +171,8 @@ const assessmentDefinitions = [
   { key: "assessment:command-words", title: "Assessment command words and meanings", printedPages: [41, 42], section: "Command words", kind: "assessment_requirement" },
   { key: "guidance:equipment-and-facilities", title: "Computer equipment, facilities and language requirements", printedPages: [39], section: "Teacher guidance", kind: "guidance", select: (text) => extractBetween(text, "Equipment and facilities", "Books") },
   { key: "practical:programming-practice", title: "Practical programming skills and problem-solving practice", printedPages: [39], section: "Practical skills", kind: "practical_activity", select: (text) => extractBetween(text, "Practical skills", "Faculty feedback") },
+  { key: "constraint:paper-2-no-code", title: "Paper 2 programming assessment does not require candidates to write code", printedPages: [40], section: "Paper 2 Fundamental Problem-solving and Programming Skills", kind: "constraint", select: (text) => extractBetween(text, "Paper 2 Fundamental Problem-solving and Programming Skills", "The A Level will be examined") },
+  { key: "constraint:paper-4-scope-exclusions", title: "Paper 4 practical programming scope exclusions", printedPages: [40], section: "Paper 4 Practical", kind: "constraint", select: (text) => extractBetween(text, "Paper 4 Practical will assess", "Centres must ensure") },
   { key: "constraint:paper-4-secure-environment", title: "Paper 4 secure examination environment", printedPages: [40], section: "Paper 4 Practical", kind: "constraint", select: (text) => extractBetween(text, "Centres must ensure", "The source files given") },
   { key: "assessment:paper-4-evidence-submission", title: "Paper 4 evidence document and submission requirements", printedPages: [40], section: "Submission of Paper 4 Practical", kind: "assessment_requirement", select: (text) => extractBetween(text, "Submission of Paper 4 Practical", undefined) },
   { key: "prerequisite:previous-study-and-guided-hours", title: "Recommended previous study and guided learning hours", printedPages: [43], section: "Before you start", kind: "prerequisite", select: (text) => extractBetween(text, "Before you start", "Availability and timetables") },
@@ -250,12 +252,13 @@ if (safeKnowledge.length) {
 const coverageEvidence = new Map([
   ["assessment_structure", { sourcePages: [11, 40], knowledgeKeys: ["assessment:paper-structure", "assessment:details-and-paper-4"], reviewStatus: "pending_semantic_review" }],
   ["assessment_weightings", { sourcePages: [13], knowledgeKeys: ["assessment:objective-weightings"], reviewStatus: "pending_semantic_review" }],
+  ["assessment_objectives", { sourcePages: [13], knowledgeKeys: ["assessment:objective-weightings"], reviewStatus: "pending_semantic_review" }],
   ["examination_format", { sourcePages: [40], knowledgeKeys: ["assessment:details-and-paper-4"], reviewStatus: "pending_semantic_review" }],
   ["practical_requirements", { sourcePages: [39, 40], knowledgeKeys: ["practical:programming-practice", "assessment:paper-4-evidence-submission"], reviewStatus: "pending_semantic_review" }],
   ["guidance", { sourcePages: [39], knowledgeKeys: ["guidance:equipment-and-facilities"], reviewStatus: "pending_semantic_review" }],
   ["resources", { sourcePages: [39], knowledgeKeys: ["guidance:equipment-and-facilities"], reviewStatus: "pending_semantic_review" }],
   ["prerequisites", { sourcePages: [43], knowledgeKeys: ["prerequisite:previous-study-and-guided-hours"], reviewStatus: "pending_semantic_review" }],
-  ["constraints", { sourcePages: [40], knowledgeKeys: ["constraint:paper-4-secure-environment"], reviewStatus: "pending_semantic_review" }],
+  ["constraints", { sourcePages: [40], knowledgeKeys: ["constraint:paper-2-no-code", "constraint:paper-4-scope-exclusions", "constraint:paper-4-secure-environment"], reviewStatus: "pending_semantic_review" }],
   ["change_history", { sourcePages: [48], knowledgeKeys: ["change-history:2027-2029-version-3"], reviewStatus: "pending_semantic_review" }],
 ]);
 const coverage = result.coverage.map((check) => {
