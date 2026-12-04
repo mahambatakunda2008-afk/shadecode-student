@@ -223,7 +223,11 @@ export default function CurriculumReviewPage() {
             const note = notes[key] ?? "";
             const sourcePages = Array.isArray(item.evidence?.sourcePages) ? item.evidence.sourcePages : [];
             const sourceSections = Array.isArray(item.evidence?.sourceSections) ? item.evidence.sourceSections : [];
-            const canReview = (item.status === "draft" || item.status === "partial") && Object.keys(item.evidence ?? {}).length > 0;
+            const hasLocator = (Array.isArray(item.evidence?.sourcePages) && item.evidence.sourcePages.some((page: number) => Number.isInteger(page) && page > 0))
+              || (Array.isArray(item.evidence?.sourceSections) && item.evidence.sourceSections.length > 0);
+            const hasKnowledgeLinks = Array.isArray(item.evidence?.knowledgeKeys) && item.evidence.knowledgeKeys.length > 0;
+            const blockedScope = ["availability_confirmed_content_not_ingested", "grade_scale_present_threshold_values_not_in_syllabus"].includes(item.evidence?.evidenceScope);
+            const canReview = (item.status === "draft" || item.status === "partial") && hasLocator && hasKnowledgeLinks && !blockedScope;
             return (
               <div key={item.dimension} className="min-w-0 rounded-xl border border-[var(--card-border)] bg-[var(--surface-2)] px-3 py-2.5">
                 <div className="flex items-center justify-between gap-2">
@@ -233,6 +237,7 @@ export default function CurriculumReviewPage() {
                 {sourcePages.length > 0 && <p className="mt-1 text-[11px] text-[var(--muted-foreground)]">Printed pages {sourcePages.join(", ")}</p>}
                 {sourceSections.length > 0 && <p className="mt-1 text-[11px] text-[var(--muted-foreground)]">Sections {sourceSections.join(", ")}</p>}
                 {item.notes && <p className="mt-1 line-clamp-3 text-[11px] text-[var(--muted-foreground)]">{item.notes}</p>}
+                {!canReview && (item.status === "draft" || item.status === "partial") && <p className="mt-2 text-[10px] text-amber-700 dark:text-amber-300">Awaiting traceable source evidence or missing authoritative material. This dimension cannot yet be approved.</p>}
                 {canReview && (
                   <div className="mt-2 space-y-2 border-t border-[var(--card-border)] pt-2">
                     <label className="flex items-start gap-1.5 text-[10px] leading-4 text-[var(--foreground)]">
@@ -275,7 +280,7 @@ export default function CurriculumReviewPage() {
                 <article key={objective.id} className="rounded-2xl border border-[var(--card-border)] bg-[var(--surface)] p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[11px] font-bold uppercase tracking-wide text-[var(--primary)]">{objective.objective_key}</span>
-                    <a href={`${SOURCE_URL}#page=${provenance.pdfPage ?? (singlePage ? Number(singlePage) - 1 : 1)}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)]">Open Cambridge source <ExternalLink size={12} /></a>
+                    <a href={`${SOURCE_URL}#page=${provenance.pdfPage ?? (singlePage ? Number(singlePage) - 1 : sourcePages[0] ? Number(sourcePages[0]) - 1 : 1)}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)]">Open Cambridge source <ExternalLink size={12} /></a>
                   </div>
                   <h3 className="mt-2 font-semibold text-[var(--foreground)]">{objective.title}</h3>
                   <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[var(--muted-foreground)]">{objective.description}</p>
