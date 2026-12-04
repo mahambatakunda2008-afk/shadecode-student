@@ -131,6 +131,27 @@ export async function POST(request: Request) {
       if (!hasTraceableEvidence) {
         return NextResponse.json({ error: "This dimension needs traceable source pages or sections linked to specific knowledge evidence before it can be verified." }, { status: 409 });
       }
+      const { data: linkedKnowledge, error: linkedKnowledgeError } = await db.from("curriculum_knowledge")
+        .select("knowledge_key, source_document_id, provenance")
+        .eq("curriculum_version_id", version.id)
+        .in("knowledge_key", knowledgeKeys);
+      if (linkedKnowledgeError) throw linkedKnowledgeError;
+      const linkedByKey = new Map((linkedKnowledge ?? []).map((record) => [record.knowledge_key, record]));
+      const missingKeys = knowledgeKeys.filter((key) => !linkedByKey.has(key));
+      if (missingKeys.length) {
+        return NextResponse.json({ error: `Evidence references missing knowledge records: ${missingKeys.join(", ")}.` }, { status: 409 });
+      }
+      const wrongSource = knowledgeKeys.some((key) => linkedByKey.get(key)?.source_document_id !== version.source_document_id);
+      if (wrongSource) return NextResponse.json({ error: "Some linked knowledge records do not belong to the current Cambridge source document." }, { status: 409 });
+      const linkedPages = new Set(knowledgeKeys.flatMap((key) => {
+        const provenance = linkedByKey.get(key)?.provenance ?? {};
+        return [provenance.sourcePage, ...(Array.isArray(provenance.sourcePages) ? provenance.sourcePages : [])]
+          .filter((page) => Number.isInteger(Number(page)) && Number(page) > 0)
+          .map(Number);
+      }));
+      if (sourcePages.length && sourcePages.some((page) => !linkedPages.has(page))) {
+        return NextResponse.json({ error: "At least one cited printed page is not represented by the linked knowledge records." }, { status: 409 });
+      }
       const reviewedAt = new Date().toISOString();
       const nextEvidence = {
         ...evidence,
