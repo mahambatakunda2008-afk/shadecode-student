@@ -1,0 +1,303 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { CheckCircle2, ChevronLeft, ChevronRight, ExternalLink, FileCheck2, RefreshCw, ShieldCheck } from "lucide-react";
+
+type KnowledgeRecord = {
+  id: string;
+  knowledge_key: string;
+  title: string;
+  kind: string;
+  content: string;
+  topic_key: string | null;
+  objective_keys: string[] | null;
+  status: string;
+  provenance: Record<string, any>;
+  metadata: Record<string, any>;
+};
+
+type CoverageRecord = {
+  dimension: string;
+  status: string;
+  evidence: Record<string, any>;
+  notes: string | null;
+};
+
+type ReviewPayload = {
+  version: { id: string; syllabus_id: string; syllabus_version: string; status: string };
+  knowledge: KnowledgeRecord[];
+  count: number;
+  page: number;
+  pageSize: number;
+  coverage: CoverageRecord[];
+};
+
+const KIND_OPTIONS = [
+  "assessment_requirement", "content_scope", "paper_component", "practical_activity",
+  "skill", "topic", "terminology", "guidance", "constraint", "competency",
+  "resource", "prerequisite", "progression", "note",
+];
+
+const SOURCE_URL = "https://www.cambridgeinternational.org/Images/721397-2027-2029-syllabus.pdf";
+
+export default function CurriculumReviewPage() {
+  const [payload, setPayload] = useState<ReviewPayload | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [kind, setKind] = useState("");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(0);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [confirmed, setConfirmed] = useState<Record<string, boolean>>({});
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const params = new URLSearchParams({ page: String(page), pageSize: "25" });
+      if (kind) params.set("kind", kind);
+      if (search.trim()) params.set("q", search.trim());
+      const response = await fetch(`/api/admin/curriculum?${params.toString()}`, { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result?.error || "Could not load curriculum evidence.");
+      setPayload(result);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not load curriculum evidence.");
+    } finally {
+      setLoading(false);
+    }
+  }, [kind, page, search]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const coverageSummary = useMemo(() => {
+    const coverage = payload?.coverage ?? [];
+    return {
+      total: coverage.length,
+      draft: coverage.filter((item) => item.status === "draft").length,
+      missing: coverage.filter((item) => item.status === "missing").length,
+      verified: coverage.filter((item) => item.status === "verified" || item.status === "not_applicable").length,
+    };
+  }, [payload]);
+
+  const approve = async (record: KnowledgeRecord) => {
+    setBusyId(record.id);
+    setNotice(null);
+    setError(null);
+    try {
+      const response = await fetch("/api/admin/curriculum", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          knowledgeId: record.id,
+          sourceReviewed: confirmed[record.id] === true,
+          reviewNote: notes[record.id] ?? "",
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result?.error || "Approval failed.");
+      setNotice(`Verified: ${record.title}`);
+      setNotes((current) => ({ ...current, [record.id]: "" }));
+      setConfirmed((current) => ({ ...current, [record.id]: false }));
+      await load();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Approval failed.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const totalPages = Math.max(1, Math.ceil((payload?.count ?? 0) / (payload?.pageSize ?? 25)));
+
+  return (
+    <div className="mx-auto w-full max-w-[1500px] space-y-6 p-4 pb-12 md:p-8">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-[var(--primary)]">
+            <ShieldCheck size={15} /> Admin · Evidence governance
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--foreground)] md:text-3xl">Curriculum review</h1>
+          <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--muted-foreground)]">
+            Review extracted requirements against the cited Cambridge source before approving them for grounded lesson generation.
+            Approval records your identity, timestamp, source locator and review note.
+          </p>
+        </div>
+        <button onClick={() => void load()} disabled={loading} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[var(--card-border)] bg-[var(--surface)] px-4 text-sm font-semibold text-[var(--foreground)] hover:bg-[var(--surface-2)] disabled:opacity-50">
+          <RefreshCw size={15} className={loading ? "animate-spin" : ""} /> Refresh
+        </button>
+      </header>
+
+      {error && <div role="alert" className="rounded-xl border border-red-300/50 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">{error}</div>}
+      {notice && <div role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300">{notice}</div>}
+
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Stat label="Draft knowledge" value={payload?.count ?? "—"} detail="Records in this review queue" />
+        <Stat label="Coverage dimensions" value={coverageSummary.total || "—"} detail="Tracked against the syllabus" />
+        <Stat label="Evidence mapped" value={coverageSummary.draft || "—"} detail="Present, but not yet approved" />
+        <Stat label="Still missing" value={coverageSummary.missing || "—"} detail="Requires another authoritative source" />
+      </section>
+
+      <section className="rounded-2xl border border-[var(--card-border)] bg-[var(--surface)] p-4 md:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-semibold text-[var(--foreground)]">Coverage tracker</h2>
+            <p className="mt-1 text-xs text-[var(--muted-foreground)]">Evidence presence is not the same as verified syllabus coverage.</p>
+          </div>
+          <span className="rounded-full border border-[var(--card-border)] px-3 py-1 text-xs text-[var(--muted-foreground)]">
+            Cambridge 9618 · 2027–2029 · {payload?.version?.status ?? "loading"}
+          </span>
+        </div>
+        <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {(payload?.coverage ?? []).map((item) => (
+            <div key={item.dimension} className="min-w-0 rounded-xl border border-[var(--card-border)] bg-[var(--surface-2)] px-3 py-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate text-xs font-medium text-[var(--foreground)]">{humanize(item.dimension)}</span>
+                <span className={statusClass(item.status)}>{item.status}</span>
+              </div>
+              {Array.isArray(item.evidence?.sourcePages) && item.evidence.sourcePages.length > 0 && (
+                <p className="mt-1 text-[11px] text-[var(--muted-foreground)]">Source pages {item.evidence.sourcePages.join(", ")}</p>
+              )}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold text-[var(--foreground)]">Knowledge evidence queue</h2>
+            <p className="mt-1 text-xs text-[var(--muted-foreground)]">{payload?.count ?? 0} draft records · approve individually after checking the cited source.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <input
+              value={search}
+              onChange={(event) => { setSearch(event.target.value); setPage(0); }}
+              placeholder="Search titles…"
+              aria-label="Search curriculum records"
+              className="h-10 w-48 rounded-xl border border-[var(--card-border)] bg-[var(--surface)] px-3 text-sm text-[var(--foreground)] outline-none focus:border-[var(--primary)]"
+            />
+            <select
+              value={kind}
+              onChange={(event) => { setKind(event.target.value); setPage(0); }}
+              aria-label="Filter by knowledge kind"
+              className="h-10 rounded-xl border border-[var(--card-border)] bg-[var(--surface)] px-3 text-sm text-[var(--foreground)] outline-none focus:border-[var(--primary)]"
+            >
+              <option value="">All kinds</option>
+              {KIND_OPTIONS.map((option) => <option key={option} value={option}>{humanize(option)}</option>)}
+            </select>
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="rounded-2xl border border-[var(--card-border)] bg-[var(--surface)] p-8 text-center text-sm text-[var(--muted-foreground)]">Loading source evidence…</div>
+        ) : !payload?.knowledge.length ? (
+          <div className="rounded-2xl border border-[var(--card-border)] bg-[var(--surface)] p-8 text-center">
+            <FileCheck2 className="mx-auto mb-3 text-[var(--primary)]" size={26} />
+            <p className="font-semibold text-[var(--foreground)]">No draft records in this view</p>
+            <p className="mt-1 text-sm text-[var(--muted-foreground)]">Change the filter or move to another page.</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {payload.knowledge.map((record) => {
+              const pageNumber = record.provenance?.sourcePage ?? record.provenance?.pdfPage;
+              const physicalPage = record.provenance?.pdfPage;
+              const note = notes[record.id] ?? "";
+              const isBusy = busyId === record.id;
+              return (
+                <article key={record.id} className="overflow-hidden rounded-2xl border border-[var(--card-border)] bg-[var(--surface)]">
+                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--card-border)] px-4 py-4">
+                    <div className="min-w-0">
+                      <div className="mb-2 flex flex-wrap items-center gap-2">
+                        <span className="rounded-full bg-[var(--primary-glow)] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[var(--primary)]">{humanize(record.kind)}</span>
+                        <span className="text-[11px] text-[var(--muted-foreground)]">{record.knowledge_key}</span>
+                      </div>
+                      <h3 className="text-base font-semibold text-[var(--foreground)]">{record.title}</h3>
+                    </div>
+                    <a href={`${SOURCE_URL}#page=${physicalPage ?? pageNumber ?? 1}`} target="_blank" rel="noreferrer" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--card-border)] px-3 py-2 text-xs font-semibold text-[var(--foreground)] hover:bg-[var(--surface-2)]">
+                      Source p. {pageNumber ?? "—"} <ExternalLink size={13} />
+                    </a>
+                  </div>
+
+                  <details className="group">
+                    <summary className="cursor-pointer list-none px-4 py-3 text-xs font-semibold text-[var(--primary)] hover:bg-[var(--surface-2)]">
+                      Show extracted source text <span className="ml-1 text-[var(--muted-foreground)] group-open:hidden">+</span><span className="ml-1 hidden text-[var(--muted-foreground)] group-open:inline">−</span>
+                    </summary>
+                    <div className="border-t border-[var(--card-border)] bg-[var(--surface-2)] px-4 py-4">
+                      <pre className="whitespace-pre-wrap break-words font-sans text-xs leading-6 text-[var(--foreground)]">{record.content}</pre>
+                    </div>
+                  </details>
+
+                  <div className="space-y-3 border-t border-[var(--card-border)] px-4 py-4">
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[var(--muted-foreground)]">
+                      <span>Mapping: {record.provenance?.mappingStatus ?? "unmapped"}</span>
+                      <span>PDF page: {physicalPage ?? "not recorded"}</span>
+                      <span>Printed page: {record.provenance?.sourcePage ?? "not recorded"}</span>
+                      <span>Section: {record.provenance?.sourceSection ?? "page-level"}</span>
+                    </div>
+                    <label className="flex items-start gap-2 text-xs leading-5 text-[var(--foreground)]">
+                      <input
+                        type="checkbox"
+                        checked={confirmed[record.id] === true}
+                        onChange={(event) => setConfirmed((current) => ({ ...current, [record.id]: event.target.checked }))}
+                        className="mt-1 accent-[var(--primary)]"
+                      />
+                      I checked this record against the cited Cambridge source and confirmed the wording and scope.
+                    </label>
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <textarea
+                        value={note}
+                        onChange={(event) => setNotes((current) => ({ ...current, [record.id]: event.target.value }))}
+                        placeholder="Review note: what did you compare or confirm?"
+                        rows={2}
+                        className="min-h-16 flex-1 resize-y rounded-xl border border-[var(--card-border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--foreground)] outline-none focus:border-[var(--primary)]"
+                      />
+                      <button
+                        onClick={() => void approve(record)}
+                        disabled={isBusy || !confirmed[record.id] || note.trim().length < 12}
+                        className="inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-xl bg-[var(--primary)] px-4 py-2 text-xs font-bold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 sm:self-stretch"
+                      >
+                        <CheckCircle2 size={15} /> {isBusy ? "Saving…" : "Verify evidence"}
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+
+        <div className="flex items-center justify-between rounded-xl border border-[var(--card-border)] bg-[var(--surface)] px-3 py-2">
+          <button onClick={() => setPage((current) => Math.max(0, current - 1))} disabled={page === 0 || loading} className="inline-flex items-center gap-1 rounded-lg px-3 py-2 text-xs font-semibold text-[var(--foreground)] hover:bg-[var(--surface-2)] disabled:opacity-40">
+            <ChevronLeft size={15} /> Previous
+          </button>
+          <span className="text-xs text-[var(--muted-foreground)]">Page {page + 1} of {totalPages}</span>
+          <button onClick={() => setPage((current) => current + 1)} disabled={loading || (page + 1) >= totalPages} className="inline-flex items-center gap-1 rounded-lg px-3 py-2 text-xs font-semibold text-[var(--foreground)] hover:bg-[var(--surface-2)] disabled:opacity-40">
+            Next <ChevronRight size={15} />
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function Stat({ label, value, detail }: { label: string; value: number | string; detail: string }) {
+  return (
+    <div className="rounded-2xl border border-[var(--card-border)] bg-[var(--surface)] p-4">
+      <p className="text-xs text-[var(--muted-foreground)]">{label}</p>
+      <p className="mt-1 text-2xl font-bold tracking-tight text-[var(--foreground)]">{value}</p>
+      <p className="mt-1 text-[11px] text-[var(--muted-foreground)]">{detail}</p>
+    </div>
+  );
+}
+
+function humanize(value: string) {
+  return value.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function statusClass(status: string) {
+  if (status === "verified" || status === "not_applicable") return "rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300";
+  if (status === "missing") return "rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300";
+  return "rounded-full bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold text-sky-700 dark:text-sky-300";
+}
