@@ -16,6 +16,15 @@ type KnowledgeRecord = {
   metadata: Record<string, any>;
 };
 
+type ObjectiveRecord = {
+  id: string;
+  objective_key: string;
+  title: string;
+  description: string;
+  status: string;
+  provenance: Record<string, any>;
+};
+
 type CoverageRecord = {
   dimension: string;
   status: string;
@@ -27,6 +36,8 @@ type ReviewPayload = {
   version: { id: string; syllabus_id: string; syllabus_version: string; status: string };
   knowledge: KnowledgeRecord[];
   count: number;
+  objectives: ObjectiveRecord[];
+  objectiveCount: number;
   page: number;
   pageSize: number;
   coverage: CoverageRecord[];
@@ -109,6 +120,34 @@ export default function CurriculumReviewPage() {
     }
   };
 
+  const approveObjective = async (objective: ObjectiveRecord) => {
+    setBusyId(objective.id);
+    setNotice(null);
+    setError(null);
+    try {
+      const response = await fetch("/api/admin/curriculum", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "review_objective",
+          objectiveId: objective.id,
+          sourceReviewed: confirmed[`objective:${objective.id}`] === true,
+          reviewNote: notes[`objective:${objective.id}`] ?? "",
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result?.error || "Objective approval failed.");
+      setNotice(`Verified objective: ${objective.objective_key}`);
+      setNotes((current) => ({ ...current, [`objective:${objective.id}`]: "" }));
+      setConfirmed((current) => ({ ...current, [`objective:${objective.id}`]: false }));
+      await load();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Objective approval failed.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const totalPages = Math.max(1, Math.ceil((payload?.count ?? 0) / (payload?.pageSize ?? 25)));
 
   return (
@@ -162,6 +201,55 @@ export default function CurriculumReviewPage() {
             </div>
           ))}
         </div>
+      </section>
+
+      <section className="space-y-4">
+        <div>
+          <h2 className="text-lg font-semibold text-[var(--foreground)]">Objective review queue</h2>
+          <p className="mt-1 text-xs text-[var(--muted-foreground)]">{payload?.objectiveCount ?? 0} draft objectives. Parent objectives cite grouped child sections, so review every listed section before approval.</p>
+        </div>
+        {(payload?.objectives ?? []).length === 0 ? (
+          <div className="rounded-2xl border border-[var(--card-border)] bg-[var(--surface)] p-5 text-sm text-[var(--muted-foreground)]">No draft objectives remain in this queue.</div>
+        ) : (
+          <div className="space-y-3">
+            {(payload?.objectives ?? []).map((objective) => {
+              const key = `objective:${objective.id}`;
+              const provenance = objective.provenance ?? {};
+              const sourceSections = Array.isArray(provenance.sourceSections) ? provenance.sourceSections : [];
+              const sourcePages = Array.isArray(provenance.sourcePages) ? provenance.sourcePages : [];
+              const singleSection = provenance.sourceSection;
+              const singlePage = provenance.sourcePage;
+              const locators = sourceSections.length
+                ? sourceSections.map((section: string, index: number) => `${section} (p. ${sourcePages[index] ?? "?"})`).join(", ")
+                : singleSection ? `${singleSection} (p. ${singlePage ?? "?"})` : `PDF page ${provenance.pdfPage ?? "not recorded"}`;
+              const note = notes[key] ?? "";
+              return (
+                <article key={objective.id} className="rounded-2xl border border-[var(--card-border)] bg-[var(--surface)] p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wide text-[var(--primary)]">{objective.objective_key}</span>
+                    <a href={`${SOURCE_URL}#page=${provenance.pdfPage ?? (singlePage ? Number(singlePage) - 1 : 1)}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)]">Open Cambridge source <ExternalLink size={12} /></a>
+                  </div>
+                  <h3 className="mt-2 font-semibold text-[var(--foreground)]">{objective.title}</h3>
+                  <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[var(--muted-foreground)]">{objective.description}</p>
+                  <p className="mt-3 text-xs text-[var(--muted-foreground)]">Mapped source: {locators}</p>
+                  {sourceSections.length > 0 && <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-300">Grouped parent mapping: inspect every cited child section. This is not a direct syllabus quotation.</p>}
+                  <div className="mt-4 space-y-3 border-t border-[var(--card-border)] pt-3">
+                    <label className="flex items-start gap-2 text-xs leading-5 text-[var(--foreground)]">
+                      <input type="checkbox" checked={confirmed[key] === true} onChange={(event) => setConfirmed((current) => ({ ...current, [key]: event.target.checked }))} className="mt-1 accent-[var(--primary)]" />
+                      I checked the objective against every cited Cambridge source section/page and confirmed its meaning and scope.
+                    </label>
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <textarea value={note} onChange={(event) => setNotes((current) => ({ ...current, [key]: event.target.value }))} placeholder="Record exactly what you checked, including each grouped section." rows={2} className="min-h-16 flex-1 resize-y rounded-xl border border-[var(--card-border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--foreground)] outline-none focus:border-[var(--primary)]" />
+                      <button onClick={() => void approveObjective(objective)} disabled={busyId === objective.id || !confirmed[key] || note.trim().length < 12} className="inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-xl bg-[var(--primary)] px-4 py-2 text-xs font-bold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 sm:self-stretch">
+                        <CheckCircle2 size={15} /> {busyId === objective.id ? "Saving…" : "Verify objective"}
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       <section className="space-y-4">
