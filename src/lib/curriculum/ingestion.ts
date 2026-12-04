@@ -102,7 +102,7 @@ export function extractCurriculumText(source: CurriculumSourceInput, rawText: st
       const bodyEnd = pageMarkers[i + 1]?.index ?? normalised.length;
       const text = normalised.slice(bodyStart, bodyEnd).trim();
       if (!text) continue;
-      const printedPageMatch = text.match(/^\\s*(\\d{1,2})\\s+www\\.cambridgeinternational\\.org/m);
+      const printedPageMatch = text.match(/^\s*(\d{1,2})\s+www\.cambridgeinternational\.org/m);
       sections.push({
         id: `page-${page}`,
         title: `Page ${page}`,
