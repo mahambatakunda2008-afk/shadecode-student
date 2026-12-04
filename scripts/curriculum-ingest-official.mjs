@@ -56,7 +56,8 @@ for (const objective of objectiveRows ?? []) {
 }
 const knowledge = result.knowledge.map((item) => {
   const pageMatch = item.provenance?.sectionOrPage?.match(/page\s+(\d+)/i);
-  const sourcePage = pageMatch ? Number(pageMatch[1]) : null;
+  const pdfPage = pageMatch ? Number(pageMatch[1]) : null;
+  const sourcePage = Number.isInteger(item.provenance?.sourcePage) ? item.provenance.sourcePage : null;
   const sourceSection = typeof item.provenance?.sourceSection === "string" ? item.provenance.sourceSection : null;
   const sectionKeys = sourceSection ? (objectiveKeysBySection.get(sourceSection) ?? []) : [];
   const mappedObjectiveKeys = (sectionKeys.length ? sectionKeys : sourcePage === null ? [] : (objectiveKeysByPage.get(sourcePage) ?? [])).sort();
@@ -81,7 +82,8 @@ const knowledge = result.knowledge.map((item) => {
       // The fetcher hash is the canonical hash persisted on the document/version.
       // The extraction parser's internal hash may use a different serialization.
       documentHash: fetched.contentHash,
-      ...(sourcePage !== null ? { sourcePage, locatorStatus: "extracted_page_locator" } : {}),
+      ...(pdfPage !== null ? { pdfPage } : {}),
+      ...(sourcePage !== null ? { sourcePage, locatorStatus: "printed_page_header_locator" } : {}),
       mappingStatus: mappedObjectiveKeys.length ? (sectionKeys.length ? "section-linked" : "page-linked") : "pending",
       ...(mappedObjectiveKeys.length ? { objectiveMapping: {
         method: mappingMethod,
@@ -89,7 +91,12 @@ const knowledge = result.knowledge.map((item) => {
         reviewStatus: "pending_semantic_review",
       } } : {}),
     },
-    metadata: { ...item.metadata, documentHash: fetched.contentHash },
+    metadata: {
+      ...item.metadata,
+      ...(pdfPage !== null ? { pdfPage } : {}),
+      ...(sourcePage !== null ? { sourcePage } : {}),
+      documentHash: fetched.contentHash,
+    },
   };
 });
 // Rebuild only generated draft knowledge. Never delete or overwrite records
