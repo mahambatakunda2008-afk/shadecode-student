@@ -89,7 +89,10 @@ export default function CurriculumReviewPage() {
     return {
       total: coverage.length,
       draft: coverage.filter((item) => item.status === "draft").length,
-      missing: coverage.filter((item) => item.status === "missing").length,
+      mapped: coverage.filter((item) => (Array.isArray(item.evidence?.sourcePages) && item.evidence.sourcePages.length > 0)
+        || (Array.isArray(item.evidence?.sourceSections) && item.evidence.sourceSections.length > 0)
+        || (Array.isArray(item.evidence?.knowledgeKeys) && item.evidence.knowledgeKeys.length > 0)).length,
+      missing: coverage.filter((item) => item.status === "missing" || !item.evidence || Object.keys(item.evidence).length === 0).length,
       verified: coverage.filter((item) => item.status === "verified" || item.status === "not_applicable").length,
     };
   }, [payload]);
@@ -201,11 +204,12 @@ export default function CurriculumReviewPage() {
       {error && <div role="alert" className="rounded-xl border border-red-300/50 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">{error}</div>}
       {notice && <div role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300">{notice}</div>}
 
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <Stat label="Draft knowledge" value={payload?.count ?? "—"} detail="Records in this review queue" />
+        <Stat label="Draft objectives" value={payload?.objectiveCount ?? "—"} detail="Objective-level review queue" />
         <Stat label="Coverage dimensions" value={coverageSummary.total || "—"} detail="Tracked against the syllabus" />
-        <Stat label="Evidence mapped" value={coverageSummary.draft || "—"} detail="Present, but not yet approved" />
-        <Stat label="Still missing" value={coverageSummary.missing || "—"} detail="Requires another authoritative source" />
+        <Stat label="Evidence mapped" value={coverageSummary.mapped || "—"} detail="Has a source locator or linked record" />
+        <Stat label="Still missing" value={coverageSummary.missing || "—"} detail="Needs additional authoritative evidence" />
       </section>
 
       <section className="rounded-2xl border border-[var(--card-border)] bg-[var(--surface)] p-4 md:p-5">
