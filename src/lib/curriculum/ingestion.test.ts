@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest";
+
+import { ingestExtractedCurriculum } from "./ingestion";
+
+describe("section-aware curriculum ingestion", () => {
+  it("splits numbered syllabus sections and retains printed-page provenance", () => {
+    const rawText = [
+      "-- 14 of 49 --",
+      "Cambridge International AS & A Level Computer Science syllabus",
+      "1.2 Multimedia",
+      "Graphics",
+      "Candidates should be able to:",
+      "Explain bitmap image encoding.",
+      "1.3 Compression",
+      "Explain lossy and lossless compression.",
+      "-- 15 of 49 --",
+      "2.1 Networks including the internet",
+      "Explain network topologies.",
+    ].join("\n");
+
+    const result = ingestExtractedCurriculum(
+      {
+        authority: "Cambridge International",
+        sourceUrl: "https://example.org/syllabus.pdf",
+      },
+      rawText,
+      { pageCount: 49 },
+    );
+
+    const multimedia = result.knowledge.find((item) => item.provenance.sourceSection === "1.2");
+    const compression = result.knowledge.find((item) => item.provenance.sourceSection === "1.3");
+    const networks = result.knowledge.find((item) => item.provenance.sourceSection === "2.1");
+
+    expect(multimedia).toBeDefined();
+    expect(multimedia?.provenance.sourcePage).toBe(14);
+    expect(multimedia?.metadata.extractionGranularity).toBe("numbered_syllabus_section");
+    expect(multimedia?.content).toContain("Explain bitmap image encoding.");
+    expect(compression?.provenance.sourcePage).toBe(14);
+    expect(compression?.content).toContain("lossy and lossless");
+    expect(networks?.provenance.sourcePage).toBe(15);
+    expect(networks?.content).toContain("network topologies");
+    expect(result.knowledge.some((item) => item.knowledgeKey === "topic:page-14")).toBe(false);
+  });
+
+  it("keeps page-level fallback chunks when no numbered section heading exists", () => {
+    const result = ingestExtractedCurriculum(
+      { authority: "Cambridge International", sourceUrl: "https://example.org/syllabus.pdf" },
+      ["-- 1 of 1 --", "General information without a numbered section heading."].join("\n"),
+      { pageCount: 1 },
+    );
+
+    expect(result.knowledge).toHaveLength(1);
+    expect(result.knowledge[0].metadata.extractionGranularity).toBe("page_fallback");
+    expect(result.knowledge[0].provenance.sourcePage).toBe(1);
+  });
+
+  it("creates separate chunks for a section continued across pages", () => {
+    const result = ingestExtractedCurriculum(
+      { authority: "Cambridge International", sourceUrl: "https://example.org/syllabus.pdf" },
+      [
+        "-- 15 of 49 --",
+        "2.1 Networks including the internet",
+        "Describe a local area network.",
+        "-- 16 of 49 --",
+        "2.1 Networks including the internet continued",
+        "Explain IP addressing.",
+      ].join("\n"),
+      { pageCount: 49 },
+    );
+
+    const chunks = result.knowledge.filter((item) => item.provenance.sourceSection === "2.1");
+    expect(chunks).toHaveLength(2);
+    expect(chunks.map((item) => item.provenance.sourcePage)).toEqual([15, 16]);
+    expect(chunks[0].content).toContain("local area network");
+    expect(chunks[1].content).toContain("IP addressing");
+    expect(chunks[0].knowledgeKey).not.toBe(chunks[1].knowledgeKey);
+  });
+});
