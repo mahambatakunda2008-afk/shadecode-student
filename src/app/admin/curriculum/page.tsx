@@ -30,6 +30,7 @@ type CoverageRecord = {
   status: string;
   evidence: Record<string, any>;
   notes: string | null;
+  linkedKnowledge?: Array<{ knowledge_key: string; title: string; kind: string; content: string; provenance: Record<string, any> }>;
 };
 
 type ReviewPayload = {
@@ -237,6 +238,16 @@ export default function CurriculumReviewPage() {
                 {sourcePages.length > 0 && <p className="mt-1 text-[11px] text-[var(--muted-foreground)]">Printed pages {sourcePages.join(", ")}</p>}
                 {sourceSections.length > 0 && <p className="mt-1 text-[11px] text-[var(--muted-foreground)]">Sections {sourceSections.join(", ")}</p>}
                 {item.notes && <p className="mt-1 line-clamp-3 text-[11px] text-[var(--muted-foreground)]">{item.notes}</p>}
+                {(item.linkedKnowledge ?? []).length > 0 && (
+                  <div className="mt-2 space-y-2">
+                    {(item.linkedKnowledge ?? []).map((record) => (
+                      <details key={record.knowledge_key} className="rounded-lg border border-[var(--card-border)] bg-[var(--surface)] px-2.5 py-2">
+                        <summary className="cursor-pointer text-[10px] font-semibold text-[var(--primary)]">{record.title} · {record.kind} · p. {record.provenance?.sourcePage ?? "—"}</summary>
+                        <p className="mt-2 whitespace-pre-wrap text-[10px] leading-5 text-[var(--foreground)]">{record.content}</p>
+                      </details>
+                    ))}
+                  </div>
+                )}
                 {!canReview && (item.status === "draft" || item.status === "partial") && <p className="mt-2 text-[10px] text-amber-700 dark:text-amber-300">Awaiting traceable source evidence or missing authoritative material. This dimension cannot yet be approved.</p>}
                 {canReview && (
                   <div className="mt-2 space-y-2 border-t border-[var(--card-border)] pt-2">
