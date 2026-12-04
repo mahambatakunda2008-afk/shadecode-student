@@ -224,9 +224,11 @@ function splitPageIntoSections(page: CurriculumSection): CurriculumSection[] {
 export function buildKnowledgeDrafts(extraction: CurriculumExtraction): CurriculumKnowledgeDraft[] {
   const structuredSections = extraction.sections.flatMap(splitPageIntoSections);
   return structuredSections.map((section) => {
-    const kind = inferKind(section);
     const sectionNumber = section.id.match(/^section-(\d{1,2}\.\d{1,2})-page-/)?.[1];
     const isSection = Boolean(sectionNumber);
+    // A numbered subject-content section is content scope even when its table
+    // contains the repeated column label "Notes and guidance".
+    const kind = isSection ? "content_scope" : inferKind(section);
     return {
       kind,
       knowledgeKey: isSection
@@ -235,7 +237,7 @@ export function buildKnowledgeDrafts(extraction: CurriculumExtraction): Curricul
       title: section.title,
       content: section.text,
       parentKey: section.parentId,
-      topicKey: sectionNumber ?? section.parentId,
+      ...(sectionNumber ? { topicKey: sectionNumber } : {}),
       objectiveKeys: [],
       metadata: {
         level: section.level,
