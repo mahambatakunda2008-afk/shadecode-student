@@ -103,7 +103,7 @@ const knowledge = result.knowledge.map((item) => {
 const objectiveKnowledge = (objectiveRows ?? [])
   .filter((objective) =>
     typeof objective.provenance?.sourceSection === "string"
-    && /^\\d{1,2}\\.\\d{1,2}$/.test(objective.provenance.sourceSection)
+    && /^\d{1,2}\.\d{1,2}$/.test(objective.provenance.sourceSection)
     && objective.provenance?.mappingStatus === "section-linked"
     && typeof objective.description === "string"
     && objective.description.trim().length > 0
