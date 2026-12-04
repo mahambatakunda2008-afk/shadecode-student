@@ -119,7 +119,9 @@ export async function POST(request: Request) {
 
     const provenance = record.provenance && typeof record.provenance === "object" ? record.provenance : {};
     const mappingStatus = provenance.mappingStatus;
-    const hasSourceLocator = Number.isFinite(Number(provenance.sourcePage)) || Number.isFinite(Number(provenance.pdfPage));
+    const hasSourceLocator = [provenance.sourcePage, provenance.pdfPage].some(
+      (value) => value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value)),
+    );
     if (!record.content?.trim() || !hasSourceLocator || !["section-linked", "page-linked"].includes(mappingStatus)) {
       return NextResponse.json({ error: "This record lacks a usable source locator or a supported source mapping. Resolve its provenance before approval." }, { status: 409 });
     }
