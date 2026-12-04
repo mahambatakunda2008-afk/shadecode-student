@@ -9,6 +9,7 @@ describe("section-aware curriculum ingestion", () => {
       "15 www.cambridgeinternational.org/alevel",
       "Cambridge International AS & A Level Computer Science syllabus",
       "1.2 Multimedia",
+      "Notes and guidance",
       "Graphics",
       "Candidates should be able to:",
       "Explain bitmap image encoding.",
@@ -37,6 +38,8 @@ describe("section-aware curriculum ingestion", () => {
     expect(multimedia?.provenance.sourcePage).toBe(15);
     expect(multimedia?.metadata.pdfPage).toBe(14);
     expect(multimedia?.metadata.extractionGranularity).toBe("numbered_syllabus_section");
+    expect(multimedia?.kind).toBe("content_scope");
+    expect(multimedia?.topicKey).toBe("1.2");
     expect(multimedia?.content).toContain("Explain bitmap image encoding.");
     expect(compression?.provenance.sourcePage).toBe(15);
     expect(compression?.content).toContain("lossy and lossless");
