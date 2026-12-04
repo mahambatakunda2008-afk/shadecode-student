@@ -167,7 +167,7 @@ export async function POST(request: Request) {
           .filter((page: unknown) => Number.isInteger(Number(page)) && Number(page) > 0)
           .map(Number);
       }));
-      if (sourcePages.length && sourcePages.some((page) => !linkedPages.has(page))) {
+      if (sourcePages.length && sourcePages.some((page: number) => !linkedPages.has(page))) {
         return NextResponse.json({ error: "At least one cited printed page is not represented by the linked knowledge records." }, { status: 409 });
       }
       const reviewedAt = new Date().toISOString();
