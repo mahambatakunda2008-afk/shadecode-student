@@ -6,6 +6,7 @@ describe("section-aware curriculum ingestion", () => {
   it("splits numbered syllabus sections and retains printed-page provenance", () => {
     const rawText = [
       "-- 14 of 49 --",
+      "15 www.cambridgeinternational.org/alevel",
       "Cambridge International AS & A Level Computer Science syllabus",
       "1.2 Multimedia",
       "Graphics",
@@ -14,6 +15,7 @@ describe("section-aware curriculum ingestion", () => {
       "1.3 Compression",
       "Explain lossy and lossless compression.",
       "-- 15 of 49 --",
+      "16 www.cambridgeinternational.org/alevel",
       "2.1 Networks including the internet",
       "Explain network topologies.",
     ].join("\n");
@@ -32,12 +34,13 @@ describe("section-aware curriculum ingestion", () => {
     const networks = result.knowledge.find((item) => item.provenance.sourceSection === "2.1");
 
     expect(multimedia).toBeDefined();
-    expect(multimedia?.provenance.sourcePage).toBe(14);
+    expect(multimedia?.provenance.sourcePage).toBe(15);
+    expect(multimedia?.metadata.pdfPage).toBe(14);
     expect(multimedia?.metadata.extractionGranularity).toBe("numbered_syllabus_section");
     expect(multimedia?.content).toContain("Explain bitmap image encoding.");
-    expect(compression?.provenance.sourcePage).toBe(14);
+    expect(compression?.provenance.sourcePage).toBe(15);
     expect(compression?.content).toContain("lossy and lossless");
-    expect(networks?.provenance.sourcePage).toBe(15);
+    expect(networks?.provenance.sourcePage).toBe(16);
     expect(networks?.content).toContain("network topologies");
     expect(result.knowledge.some((item) => item.knowledgeKey === "topic:page-14")).toBe(false);
   });
@@ -51,7 +54,8 @@ describe("section-aware curriculum ingestion", () => {
 
     expect(result.knowledge).toHaveLength(1);
     expect(result.knowledge[0].metadata.extractionGranularity).toBe("page_fallback");
-    expect(result.knowledge[0].provenance.sourcePage).toBe(1);
+    expect(result.knowledge[0].provenance.pdfPage).toBe(1);
+    expect(result.knowledge[0].provenance.sourcePage).toBeUndefined();
   });
 
   it("creates separate chunks for a section continued across pages", () => {
@@ -59,9 +63,11 @@ describe("section-aware curriculum ingestion", () => {
       { authority: "Cambridge International", sourceUrl: "https://example.org/syllabus.pdf" },
       [
         "-- 15 of 49 --",
+        "16 www.cambridgeinternational.org/alevel",
         "2.1 Networks including the internet",
         "Describe a local area network.",
         "-- 16 of 49 --",
+        "17 www.cambridgeinternational.org/alevel",
         "2.1 Networks including the internet continued",
         "Explain IP addressing.",
       ].join("\n"),
@@ -70,7 +76,7 @@ describe("section-aware curriculum ingestion", () => {
 
     const chunks = result.knowledge.filter((item) => item.provenance.sourceSection === "2.1");
     expect(chunks).toHaveLength(2);
-    expect(chunks.map((item) => item.provenance.sourcePage)).toEqual([15, 16]);
+    expect(chunks.map((item) => item.provenance.sourcePage)).toEqual([16, 17]);
     expect(chunks[0].content).toContain("local area network");
     expect(chunks[1].content).toContain("IP addressing");
     expect(chunks[0].knowledgeKey).not.toBe(chunks[1].knowledgeKey);
