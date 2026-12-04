@@ -75,6 +75,7 @@ const knowledge = result.knowledge.map((item) => {
     knowledge_key: item.knowledgeKey,
     title: item.title,
     content: item.content,
+    topic_key: item.topicKey ?? null,
     objective_keys: mappedObjectiveKeys,
     status: "draft",
     provenance: {
