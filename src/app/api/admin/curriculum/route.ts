@@ -1,0 +1,161 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { hasUserRole } from "@/lib/auth/rbac";
+
+export const dynamic = "force-dynamic";
+
+const VERSION_SYLLABUS_ID = "cambridge-9618";
+const VERSION_LABEL = "2027-2029";
+
+function getAdminDatabase() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) throw new Error("Curriculum review database credentials are not configured.");
+  return createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
+}
+
+async function getAdminUser() {
+  const auth = await createSupabaseServerClient();
+  const { data: { user }, error } = await auth.auth.getUser();
+  if (error || !user || !(await hasUserRole(user.id, "admin"))) return null;
+  return user;
+}
+
+export async function GET(request: Request) {
+  const user = await getAdminUser();
+  if (!user) return NextResponse.json({ error: "Admin access required" }, { status: 403 });
+
+  try {
+    const db = getAdminDatabase();
+    const { searchParams } = new URL(request.url);
+    const requestedVersionId = searchParams.get("versionId");
+    const status = searchParams.get("status") === "verified" ? "verified" : "draft";
+    const kind = searchParams.get("kind");
+    const search = searchParams.get("q")?.trim().slice(0, 100);
+    const page = Math.max(0, Number.parseInt(searchParams.get("page") ?? "0", 10) || 0);
+    const pageSize = Math.min(50, Math.max(10, Number.parseInt(searchParams.get("pageSize") ?? "25", 10) || 25));
+
+    let versionQuery = db
+      .from("curriculum_versions")
+      .select("id, board_id, syllabus_id, syllabus_version, subject_id, status, provenance")
+      .eq("syllabus_id", VERSION_SYLLABUS_ID)
+      .eq("syllabus_version", VERSION_LABEL);
+    if (requestedVersionId) versionQuery = versionQuery.eq("id", requestedVersionId);
+    const { data: versions, error: versionError } = await versionQuery.limit(1);
+    if (versionError) throw versionError;
+    const version = versions?.[0];
+    if (!version) return NextResponse.json({ error: "The Cambridge 9618 2027–2029 curriculum version was not found." }, { status: 404 });
+
+    let knowledgeQuery = db
+      .from("curriculum_knowledge")
+      .select("id, knowledge_key, title, kind, content, topic_key, objective_keys, status, provenance, metadata", { count: "exact" })
+      .eq("curriculum_version_id", version.id)
+      .eq("status", status)
+      .order("kind", { ascending: true })
+      .order("knowledge_key", { ascending: true })
+      .range(page * pageSize, page * pageSize + pageSize - 1);
+
+    if (kind) knowledgeQuery = knowledgeQuery.eq("kind", kind);
+    if (search) knowledgeQuery = knowledgeQuery.ilike("title", `%${search}%`);
+
+    const [{ data: knowledge, error: knowledgeError, count }, { data: coverage, error: coverageError }] = await Promise.all([
+      knowledgeQuery,
+      db.from("curriculum_coverage_checks")
+        .select("dimension, status, evidence, notes")
+        .eq("curriculum_version_id", version.id)
+        .order("dimension", { ascending: true }),
+    ]);
+    if (knowledgeError) throw knowledgeError;
+    if (coverageError) throw coverageError;
+
+    return NextResponse.json({
+      version,
+      knowledge: knowledge ?? [],
+      count: count ?? 0,
+      page,
+      pageSize,
+      coverage: coverage ?? [],
+      reviewer: { id: user.id },
+    });
+  } catch (error) {
+    console.error("[curriculum-review] GET failed:", error);
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Failed to load curriculum evidence." },
+      { status: 500 },
+    );
+  }
+}
+
+export async function POST(request: Request) {
+  const user = await getAdminUser();
+  if (!user) return NextResponse.json({ error: "Admin access required" }, { status: 403 });
+
+  try {
+    const body = await request.json();
+    const knowledgeId = typeof body?.knowledgeId === "string" ? body.knowledgeId : "";
+    const reviewNote = typeof body?.reviewNote === "string" ? body.reviewNote.trim().slice(0, 1000) : "";
+    const sourceReviewed = body?.sourceReviewed === true;
+
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(knowledgeId)) {
+      return NextResponse.json({ error: "A valid knowledge record ID is required." }, { status: 400 });
+    }
+    if (!sourceReviewed) {
+      return NextResponse.json({ error: "Confirm that you checked the cited Cambridge source before approving." }, { status: 400 });
+    }
+    if (reviewNote.length < 12) {
+      return NextResponse.json({ error: "Add a review note of at least 12 characters describing what you checked." }, { status: 400 });
+    }
+
+    const db = getAdminDatabase();
+    const { data: record, error: recordError } = await db
+      .from("curriculum_knowledge")
+      .select("id, curriculum_version_id, source_document_id, knowledge_key, title, content, status, provenance, metadata")
+      .eq("id", knowledgeId)
+      .maybeSingle();
+    if (recordError) throw recordError;
+    if (!record) return NextResponse.json({ error: "Knowledge record not found." }, { status: 404 });
+    if (record.status !== "draft") return NextResponse.json({ error: "Only draft knowledge records can be reviewed." }, { status: 409 });
+
+    const provenance = record.provenance && typeof record.provenance === "object" ? record.provenance : {};
+    const mappingStatus = provenance.mappingStatus;
+    const hasSourceLocator = Number.isFinite(Number(provenance.sourcePage)) || Number.isFinite(Number(provenance.pdfPage));
+    if (!record.content?.trim() || !hasSourceLocator || !["section-linked", "page-linked"].includes(mappingStatus)) {
+      return NextResponse.json({ error: "This record lacks a usable source locator or a supported source mapping. Resolve its provenance before approval." }, { status: 409 });
+    }
+
+    const reviewedAt = new Date().toISOString();
+    const nextProvenance = {
+      ...provenance,
+      mappingStatus: "verified",
+      reviewStatus: "verified",
+      reviewedAt,
+      reviewedBy: user.id,
+      reviewNote,
+      reviewEvidence: {
+        sourceDocumentId: record.source_document_id,
+        sourcePage: provenance.sourcePage ?? null,
+        pdfPage: provenance.pdfPage ?? null,
+        documentHash: provenance.documentHash ?? null,
+      },
+    };
+
+    const { data: updated, error: updateError } = await db
+      .from("curriculum_knowledge")
+      .update({ status: "verified", provenance: nextProvenance })
+      .eq("id", knowledgeId)
+      .eq("status", "draft")
+      .select("id, knowledge_key, title, kind, status, provenance")
+      .maybeSingle();
+    if (updateError) throw updateError;
+    if (!updated) return NextResponse.json({ error: "This record changed while you were reviewing it. Reload and try again." }, { status: 409 });
+
+    return NextResponse.json({ success: true, record: updated });
+  } catch (error) {
+    console.error("[curriculum-review] POST failed:", error);
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Failed to approve curriculum evidence." },
+      { status: 500 },
+    );
+  }
+}
