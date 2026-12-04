@@ -32,9 +32,23 @@ const { error: versionUpdateError } = await db.from("curriculum_versions").updat
 if (versionUpdateError) throw new Error(`Curriculum version update failed: ${versionUpdateError.message}`);
 const { error: sourceUpdateError } = await db.from("curriculum_sources").update({ last_checked_at: now, last_status: "ok", updated_at: now }).eq("id", source.id);
 if (sourceUpdateError) throw new Error(`Curriculum source update failed: ${sourceUpdateError.message}`);
+const { data: objectiveRows, error: objectiveRowsError } = await db
+  .from("curriculum_objectives")
+  .select("objective_key, provenance")
+  .eq("curriculum_version_id", version.id);
+if (objectiveRowsError) throw new Error(`Objective locator lookup failed: ${objectiveRowsError.message}`);
+const objectiveKeysByPage = new Map();
+for (const objective of objectiveRows ?? []) {
+  const page = Number(objective.provenance?.sourcePage);
+  if (!Number.isInteger(page) || objective.provenance?.mappingStatus !== "section-linked") continue;
+  const keys = objectiveKeysByPage.get(page) ?? [];
+  keys.push(objective.objective_key);
+  objectiveKeysByPage.set(page, keys);
+}
 const knowledge = result.knowledge.map((item) => {
   const pageMatch = item.provenance?.sectionOrPage?.match(/page\s+(\d+)/i);
   const sourcePage = pageMatch ? Number(pageMatch[1]) : null;
+  const mappedObjectiveKeys = sourcePage === null ? [] : (objectiveKeysByPage.get(sourcePage) ?? []).sort();
   return {
     curriculum_version_id: version.id,
     source_document_id: document.id,
@@ -48,7 +62,7 @@ const knowledge = result.knowledge.map((item) => {
     knowledge_key: item.knowledgeKey,
     title: item.title,
     content: item.content,
-    objective_keys: item.objectiveKeys,
+    objective_keys: mappedObjectiveKeys,
     status: "draft",
     provenance: {
       ...item.provenance,
@@ -56,6 +70,12 @@ const knowledge = result.knowledge.map((item) => {
       // The extraction parser's internal hash may use a different serialization.
       documentHash: fetched.contentHash,
       ...(sourcePage !== null ? { sourcePage, locatorStatus: "extracted_page_locator" } : {}),
+      mappingStatus: mappedObjectiveKeys.length ? "page-linked" : "pending",
+      ...(mappedObjectiveKeys.length ? { objectiveMapping: {
+        method: "exact printed source-page match to curriculum objective evidence locators",
+        objectiveCount: mappedObjectiveKeys.length,
+        reviewStatus: "pending_semantic_review",
+      } } : {}),
     },
     metadata: { ...item.metadata, documentHash: fetched.contentHash },
   };
