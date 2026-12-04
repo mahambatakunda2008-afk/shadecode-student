@@ -19,6 +19,7 @@ export type CurriculumSection = {
   title: string;
   level: number;
   page?: number;
+  printedPage?: number;
   text: string;
   parentId?: string;
 };
@@ -101,11 +102,13 @@ export function extractCurriculumText(source: CurriculumSourceInput, rawText: st
       const bodyEnd = pageMarkers[i + 1]?.index ?? normalised.length;
       const text = normalised.slice(bodyStart, bodyEnd).trim();
       if (!text) continue;
+      const printedPageMatch = text.match(/^\\s*(\\d{1,2})\\s+www\\.cambridgeinternational\\.org/m);
       sections.push({
         id: `page-${page}`,
         title: `Page ${page}`,
         level: 1,
         page,
+        ...(printedPageMatch ? { printedPage: Number(printedPageMatch[1]) } : {}),
         text,
       });
     }
@@ -193,6 +196,7 @@ function splitPageIntoSections(page: CurriculumSection): CurriculumSection[] {
       title: `Page ${page.page} context`,
       level: 2,
       page: page.page,
+      ...(page.printedPage !== undefined ? { printedPage: page.printedPage } : {}),
       text: preface,
       parentId: page.id,
     });
@@ -209,6 +213,7 @@ function splitPageIntoSections(page: CurriculumSection): CurriculumSection[] {
       title: `${heading.id} ${heading.title}`,
       level: 2,
       page: page.page,
+      ...(page.printedPage !== undefined ? { printedPage: page.printedPage } : {}),
       text,
       parentId: page.id,
     });
@@ -235,7 +240,8 @@ export function buildKnowledgeDrafts(extraction: CurriculumExtraction): Curricul
       metadata: {
         level: section.level,
         documentHash: extraction.documentHash,
-        ...(section.page !== undefined ? { sourcePage: section.page } : {}),
+        ...(section.page !== undefined ? { pdfPage: section.page } : {}),
+        ...(section.printedPage !== undefined ? { sourcePage: section.printedPage } : {}),
         ...(sectionNumber ? { syllabusSection: sectionNumber } : {}),
         extractionGranularity: isSection ? "numbered_syllabus_section" : "page_fallback",
       },
@@ -245,7 +251,8 @@ export function buildKnowledgeDrafts(extraction: CurriculumExtraction): Curricul
         sourceUrl: extraction.source.sourceUrl,
         retrievedAt: extraction.source.retrievedAt,
         sectionOrPage: section.page ? `page ${section.page}` : section.title,
-        ...(section.page !== undefined ? { sourcePage: section.page } : {}),
+        ...(section.page !== undefined ? { pdfPage: section.page } : {}),
+        ...(section.printedPage !== undefined ? { sourcePage: section.printedPage } : {}),
         ...(sectionNumber ? { sourceSection: sectionNumber } : {}),
         mappingStatus: "pending",
         versionSource: "document",
