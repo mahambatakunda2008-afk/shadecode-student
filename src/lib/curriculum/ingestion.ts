@@ -170,7 +170,7 @@ function inferKind(section: CurriculumSection): CurriculumKnowledgeKind {
  * "1.2 Multimedia" and "13.1 ...". Continuation pages deliberately produce a
  * separate page-scoped chunk for the same section number.
  */
-function splitPageIntoSections(page: CurriculumSection): CurriculumSection[] {
+function splitPageIntoSections(page: CurriculumSection, continuation?: CurriculumSection): CurriculumSection[] {
   if (page.page === undefined) return [page];
   const lines = page.text.split("\n");
   const headingPattern = /^\s*(\d{1,2}\.\d{1,2})(?:\s+)(.+?)\s*$/;
@@ -196,7 +196,31 @@ function splitPageIntoSections(page: CurriculumSection): CurriculumSection[] {
     return !/^\s*School feedback:/im.test(body) && !/^\s*Feedback from:/im.test(body);
   });
 
-  if (!contentHeadings.length) return [page];
+  if (!contentHeadings.length) {
+    // Some Cambridge subject-content tables continue on the next PDF page
+    // without repeating their numbered heading. Preserve that section link,
+    // but never carry it into assessment/guidance pages.
+    if (
+      continuation?.id.match(/^section-\\d{1,2}\\.\\d{1,2}-page-/)
+      && continuation.page !== undefined
+      && page.page === continuation.page + 1
+      && /Subject content/i.test(page.text)
+    ) {
+      const sectionNumber = continuation.id.match(/^section-(\\d{1,2}\\.\\d{1,2})-page-/)?.[1];
+      if (sectionNumber) {
+        return [{
+          id: `section-${sectionNumber}-page-${page.page}`,
+          title: `${continuation.title.replace(/\\s+continued$/i, "")} continued`,
+          level: 2,
+          page: page.page,
+          ...(page.printedPage !== undefined ? { printedPage: page.printedPage } : {}),
+          text: page.text,
+          parentId: page.id,
+        }];
+      }
+    }
+    return [page];
+  }
 
   const output: CurriculumSection[] = [];
   const preface = lines.slice(0, contentHeadings[0].index).join("\n").trim();
@@ -232,7 +256,18 @@ function splitPageIntoSections(page: CurriculumSection): CurriculumSection[] {
 }
 
 export function buildKnowledgeDrafts(extraction: CurriculumExtraction): CurriculumKnowledgeDraft[] {
-  const structuredSections = extraction.sections.flatMap(splitPageIntoSections);
+  const structuredSections: CurriculumSection[] = [];
+  let previousNumberedSection: CurriculumSection | undefined;
+  for (const page of extraction.sections) {
+    const chunks = splitPageIntoSections(page, previousNumberedSection);
+    structuredSections.push(...chunks);
+    const numberedChunks = chunks.filter((chunk) => /^section-\\d{1,2}\\.\\d{1,2}-page-/.test(chunk.id));
+    if (numberedChunks.length) {
+      previousNumberedSection = numberedChunks[numberedChunks.length - 1];
+    } else if (page.page === undefined || !/Subject content/i.test(page.text)) {
+      previousNumberedSection = undefined;
+    }
+  }
   return structuredSections.map((section) => {
     const sectionNumber = section.id.match(/^section-(\d{1,2}\.\d{1,2})-page-/)?.[1];
     const isSection = Boolean(sectionNumber);
