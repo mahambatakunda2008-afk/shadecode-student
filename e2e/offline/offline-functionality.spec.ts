@@ -248,10 +248,15 @@ test("lesson quiz: answers survive offline reload and verify after reconnect", a
 
     await context.setOffline(false);
     await page.reload({ waitUntil: "domcontentloaded" });
-    await expect(page.getByRole("button", { name: "Verify & See Results" })).toBeVisible({ timeout: 30_000 });
-    await page.getByRole("button", { name: "Verify & See Results" }).click();
-    try {
-      await expect(page.getByText("Quiz Complete")).toBeVisible({ timeout: 30_000 });
+    const quizComplete = page.getByText("Quiz Complete");
+    // Recovery may finish server verification during page load. If results are
+    // already visible, there is no submit button left to click.
+    if (!(await quizComplete.isVisible().catch(() => false))) {
+      const verifyButton = page.getByRole("button", { name: "Verify & See Results" });
+      await expect(verifyButton).toBeVisible({ timeout: 30_000 });
+      await verifyButton.click();
+      try {
+        await expect(quizComplete).toBeVisible({ timeout: 30_000 });
     } catch (error) {
       row.verifyAfterReconnectDiagnostics = {
         lesson: href,
@@ -261,6 +266,7 @@ test("lesson quiz: answers survive offline reload and verify after reconnect", a
         bodyStart: ((await page.locator("body").innerText().catch(() => "")) || "").replace(/\s+/g, " ").slice(0, 500),
       };
       throw new Error(`${(error as Error).message}\nDiagnostics: ${JSON.stringify(row.verifyAfterReconnectDiagnostics)}`);
+      }
     }
     row.serverVerificationAfterReconnect = "ok";
   } finally {
