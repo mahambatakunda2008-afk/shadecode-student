@@ -113,7 +113,7 @@ describe("section-aware curriculum ingestion", () => {
     expect(continuation?.knowledgeKey).toBe("content_scope:section-4.2-page-20");
     expect(continuation?.content).toContain("LDM #n");
     expect(result.knowledge.some((item) => item.knowledgeKey === "content_scope:page-20")).toBe(false);
-    expect(result.knowledge.some((item) => item.knowledgeKey === "content_scope:page-21")).toBe(true);
+    expect(result.knowledge.some((item) => item.metadata.pdfPage === 21 && item.metadata.extractionGranularity === "page_fallback" && item.provenance.sourceSection === undefined)).toBe(true);
   });
 
   it("does not mistake a contents-page section reference for syllabus content", () => {
