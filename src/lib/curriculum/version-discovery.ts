@@ -51,7 +51,7 @@ export function discoverSyllabusVersion(text: string, title = ""): CurriculumVer
     evidence.push(haystack.slice(contextStart, contextEnd).replace(/\s+/g, " ").trim());
     return {
       version,
-      confidence: pattern === VERSION_PATTERNS[0] || pattern === VERSION_PATTERNS[1] ? "high" : "medium",
+      confidence: pattern === VERSION_PATTERNS[0] || pattern === VERSION_PATTERNS[1] || pattern === VERSION_PATTERNS[2] ? "high" : "medium",
       evidence,
     };
   }
