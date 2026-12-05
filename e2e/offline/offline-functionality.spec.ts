@@ -90,8 +90,19 @@ test("focus: timer starts and counts down offline", async ({ page, context }) =>
     await page.goto("/focus", { waitUntil: "domcontentloaded" });
     const readTime = async () => ((await page.locator("body").innerText()).match(/\b\d{1,2}:\d{2}\b/) ?? [""])[0];
     await expect.poll(readTime, { timeout: 10_000 }).not.toBe("");
+    // The primary label depends on the learner's study level ("Start focus" / "Start studying" / "Start work"),
+    // and a restored session can show "Pause" or "Start again". Reset to a known idle state, then use the
+    // study-level-agnostic "Start…" button, and record what the page actually offered if it is missing.
+    await page.getByRole("button", { name: /^reset$/i }).click();
+    const startButton = page.getByRole("button", { name: /^start\b/i }).first();
+    try {
+      await startButton.waitFor({ state: "visible", timeout: 15_000 });
+    } catch (error) {
+      row.buttonsSeen = await page.getByRole("button").allInnerTexts();
+      throw error;
+    }
     const before = await readTime();
-    await page.getByRole("button", { name: /start focus/i }).first().click();
+    await startButton.click();
     await page.waitForTimeout(4000);
     const after = await readTime();
     row.before = before; row.after = after;
