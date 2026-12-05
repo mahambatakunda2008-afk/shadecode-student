@@ -234,8 +234,18 @@ const supplementalKnowledge = assessmentDefinitions.flatMap((definition) => {
 // The version-history supplemental record is the canonical, explicitly
 // labelled extraction for printed page 48. Suppress the duplicate whole-page
 // fallback while retaining the complete source text in the document snapshot.
+const duplicatePageFallbackKeys = new Set([
+  "note:page-47",
+  "competency:page-4",
+  "skill:page-7",
+  "assessment_requirement:page-10",
+  "assessment_requirement:page-11",
+  "assessment_requirement:page-12",
+  "assessment_requirement:page-39",
+  "assessment_requirement:page-45",
+]);
 const completeKnowledge = [...knowledge, ...objectiveKnowledge, ...supplementalKnowledge]
-  .filter((item) => item.knowledge_key !== "note:page-47");
+  .filter((item) => !duplicatePageFallbackKeys.has(item.knowledge_key));
 // Rebuild only generated draft knowledge. Never delete or overwrite records
 // that have been reviewed and promoted to verified by a curriculum editor.
 const { data: existingKnowledge, error: existingKnowledgeError } = await db
