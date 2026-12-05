@@ -152,11 +152,12 @@ function inferKind(section: CurriculumSection): CurriculumKnowledgeKind {
   const headingContext = [section.title, ...section.text.split("\n").filter(Boolean).slice(0, 8)]
     .join(" ")
     .toLowerCase();
-  if (/changes to this syllabus|version history|school feedback|digital accessibility|copyright|quality management/.test(headingContext)) return "note";
-  if (/grading and reporting|grade scales/.test(headingContext)) return "assessment_requirement";
+  if (/changes to this syllabus|version history|school feedback|digital accessibility|copyright|quality management|why choose cambridge/.test(headingContext)) return "note";
+  if (/assessment overview|assessment routes|there are three routes|assessment objective|assessment criteria|learning objective|grading and reporting|grade scales|how students, teachers and higher education can use the grades|details of the assessment/.test(headingContext)) return "assessment_requirement";
   if (/access arrangements|modified papers|reasonable adjustments/.test(headingContext)) return "constraint";
-  if (/making entries|exam administration/.test(headingContext)) return "guidance";
-  if (/assessment objective|assessment criteria|learning objective/.test(title)) return "assessment_requirement";
+  if (/making entries|exam administration|supporting teachers/.test(headingContext)) return "guidance";
+  if (/before you start|previous study|guided learning hours/.test(headingContext)) return "prerequisite";
+  if (/key concepts|course aims|^aims\\b/.test(headingContext)) return "competency";
   if (/practical|laboratory|experiment|programming exercise/.test(title)) return "practical_activity";
   if (/project/.test(title)) return "project_requirement";
   if (/\bpaper\s*[1-4]\b|\bassessment components?\b|\bexamination paper\b/.test(headingContext)) return "paper_component";
