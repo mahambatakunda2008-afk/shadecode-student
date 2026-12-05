@@ -150,6 +150,9 @@ export default function LessonDetailPage() {
   const [notesReady, setNotesReady] = useState(false);
   const [notesOwner, setNotesOwner] = useState("");
   const [notesSavedAt, setNotesSavedAt] = useState<string | null>(null);
+  // The note text that is known to be on the device. Autosave and the status label compare against it so the UI
+  // never claims "Saved" for text that has not been written yet, and never writes an unchanged/empty note.
+  const [savedNotes, setSavedNotes] = useState("");
   const [activeSection, setActiveSection] = useState(0);
   const [viewedSections, setViewedSections] = useState<string[]>([]);
   const [syncingGeneratedLesson, setSyncingGeneratedLesson] = useState(false);
@@ -164,12 +167,15 @@ export default function LessonDetailPage() {
     setNotesReady(false);
     setNotesOwner("");
     setPersonalNotes("");
+    setSavedNotes("");
     setNotesSavedAt(null);
     if (!currentUser || !lessonId) return;
     void localFirstStore.get<{ content: string; savedAt: string }>(notesRecordId(currentUser))
       .then(record => {
         if (!cancelled && record?.userId === currentUser && !record.deletedAt) {
-          setPersonalNotes(typeof record.payload?.content === "string" ? record.payload.content : "");
+          const restored = typeof record.payload?.content === "string" ? record.payload.content : "";
+          setPersonalNotes(restored);
+          setSavedNotes(restored);
           setNotesSavedAt(record.payload?.savedAt ?? null);
         }
       })
@@ -180,6 +186,8 @@ export default function LessonDetailPage() {
 
   useEffect(() => {
     if (!currentUser || !lesson || !notesReady || notesOwner !== currentUser) return;
+    if (personalNotes === savedNotes) return;
+    const content = personalNotes;
     const timeout = window.setTimeout(() => {
       const savedAt = new Date().toISOString();
       void localFirstStore.upsert({
@@ -187,12 +195,40 @@ export default function LessonDetailPage() {
         entity: "study_state",
         entityId: lessonId,
         userId: currentUser,
-        payload: { content: personalNotes, savedAt },
-      }).then(() => setNotesSavedAt(savedAt))
+        payload: { content, savedAt },
+      }).then(() => { setSavedNotes(content); setNotesSavedAt(savedAt); })
         .catch(error => console.error("[LessonNotes] Local save failed:", error));
     }, 450);
     return () => window.clearTimeout(timeout);
-  }, [currentUser, lesson, lessonId, notesReady, notesOwner, personalNotes]);
+  }, [currentUser, lesson, lessonId, notesReady, notesOwner, personalNotes, savedNotes]);
+
+  // Flush a pending note immediately when the page is hidden or closed, so typing then leaving within the
+  // debounce window cannot lose the student's text.
+  const pendingNotesRef = useRef<{ userId: string; lessonId: string; content: string; dirty: boolean }>({ userId: "", lessonId: "", content: "", dirty: false });
+  pendingNotesRef.current = {
+    userId: currentUser ?? "",
+    lessonId,
+    content: personalNotes,
+    dirty: Boolean(currentUser && lesson && notesReady && notesOwner === currentUser && personalNotes !== savedNotes),
+  };
+  useEffect(() => {
+    const flush = () => {
+      const pending = pendingNotesRef.current;
+      if (!pending.dirty) return;
+      pending.dirty = false;
+      void localFirstStore.upsert({
+        id: `lesson-notes:${pending.userId}:${pending.lessonId}`,
+        entity: "study_state",
+        entityId: pending.lessonId,
+        userId: pending.userId,
+        payload: { content: pending.content, savedAt: new Date().toISOString() },
+      }).catch(error => console.error("[LessonNotes] Flush on hide failed:", error));
+    };
+    const onVisibility = () => { if (document.visibilityState === "hidden") flush(); };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => { window.removeEventListener("pagehide", flush); document.removeEventListener("visibilitychange", onVisibility); };
+  }, []);
 
   const applyPendingLocalProgress = async (base: Lesson, userId: string): Promise<Lesson> => {
     if (!userId) return base;
@@ -570,7 +606,7 @@ export default function LessonDetailPage() {
                 <h2 id="personal-notes-title" style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>My lesson notes</h2>
                 <p style={{ margin: "4px 0 0", color: "var(--muted-foreground)", fontSize: 12 }}>Private to this account on this device. Notes save automatically, including offline.</p>
               </div>
-              <span role="status" style={{ color: "var(--muted-foreground)", fontSize: 11, whiteSpace: "nowrap" }}>{!notesReady ? "Loading…" : notesSavedAt ? "Saved on device" : "Ready"}</span>
+              <span role="status" style={{ color: "var(--muted-foreground)", fontSize: 11, whiteSpace: "nowrap" }}>{!notesReady ? "Loading…" : personalNotes !== savedNotes ? "Saving…" : notesSavedAt ? "Saved on device" : "Ready"}</span>
             </div>
             <textarea
               aria-label="Personal notes for this lesson"
