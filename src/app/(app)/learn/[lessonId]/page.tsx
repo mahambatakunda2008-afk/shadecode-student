@@ -73,6 +73,32 @@ const ASIDES: Record<string, { label: string; icon: string; accent: string }> = 
 function theme(subject: string) { return THEMES[subject] ?? THEMES.default; }
 function xpForDiff(d: string) { return d === "hard" ? 50 : d === "medium" ? 35 : 20; }
 
+type LessonNotesSnapshot = { userId: string; lessonId: string; content: string; savedAt: string };
+function lessonNotesStorageKey(userId: string, lessonId: string) {
+  return `shadecode:lesson-notes:v1:${encodeURIComponent(userId)}:${encodeURIComponent(lessonId)}`;
+}
+function readLessonNotesSnapshot(userId: string, lessonId: string): LessonNotesSnapshot | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(lessonNotesStorageKey(userId, lessonId));
+    if (!raw) return null;
+    const value = JSON.parse(raw) as Partial<LessonNotesSnapshot>;
+    if (value.userId !== userId || value.lessonId !== lessonId || typeof value.content !== "string" ||
+        typeof value.savedAt !== "string" || !Number.isFinite(Date.parse(value.savedAt))) return null;
+    return { userId, lessonId, content: value.content, savedAt: value.savedAt };
+  } catch {
+    return null;
+  }
+}
+function writeLessonNotesSnapshot(userId: string, lessonId: string, content: string, savedAt: string) {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(lessonNotesStorageKey(userId, lessonId), JSON.stringify({ userId, lessonId, content, savedAt }));
+  } catch (error) {
+    console.error("[LessonNotes] Synchronous device backup failed:", error);
+  }
+}
+
 // Keep model paragraph and equation boundaries intact. Splitting at every
 // sentence-ending period breaks decimals, abbreviations and equations.
 const MATH_TOKEN = /(\\[a-zA-Z]+(?:\{[^{}]*\}){0,2}|[A-Za-z0-9)\]][\^_](?:\{[^{}]*\}|[A-Za-z0-9+\-]+)|[A-Za-z0-9]*[∫∑√±×÷≠≤≥→∞θπΔ][A-Za-z0-9+\-=./]*)/g;
@@ -170,13 +196,26 @@ export default function LessonDetailPage() {
     setSavedNotes("");
     setNotesSavedAt(null);
     if (!currentUser || !lessonId) return;
+    const deviceSnapshot = readLessonNotesSnapshot(currentUser, lessonId);
+    if (deviceSnapshot) {
+      setPersonalNotes(deviceSnapshot.content);
+      setSavedNotes(deviceSnapshot.content);
+      setNotesSavedAt(deviceSnapshot.savedAt);
+    }
     void localFirstStore.get<{ content: string; savedAt: string }>(notesRecordId(currentUser))
       .then(record => {
-        if (!cancelled && record?.userId === currentUser && !record.deletedAt) {
-          const restored = typeof record.payload?.content === "string" ? record.payload.content : "";
-          setPersonalNotes(restored);
-          setSavedNotes(restored);
-          setNotesSavedAt(record.payload?.savedAt ?? null);
+        if (cancelled) return;
+        const indexedDbSnapshot = record?.userId === currentUser && !record.deletedAt &&
+          typeof record.payload?.content === "string" && typeof record.payload?.savedAt === "string"
+          ? { userId: currentUser, lessonId, content: record.payload.content, savedAt: record.payload.savedAt }
+          : null;
+        const candidates = [deviceSnapshot, indexedDbSnapshot].filter((value): value is LessonNotesSnapshot => Boolean(value));
+        const restored = candidates.sort((a, b) => Date.parse(b.savedAt) - Date.parse(a.savedAt))[0];
+        if (restored) {
+          setPersonalNotes(restored.content);
+          setSavedNotes(restored.content);
+          setNotesSavedAt(restored.savedAt);
+          writeLessonNotesSnapshot(currentUser, lessonId, restored.content, restored.savedAt);
         }
       })
       .catch(error => console.error("[LessonNotes] Could not restore local notes:", error))
@@ -611,7 +650,11 @@ export default function LessonDetailPage() {
             <textarea
               aria-label="Personal notes for this lesson"
               value={personalNotes}
-              onChange={event => setPersonalNotes(event.target.value)}
+              onChange={event => {
+                const content = event.target.value;
+                setPersonalNotes(content);
+                if (currentUser && lessonId) writeLessonNotesSnapshot(currentUser, lessonId, content, new Date().toISOString());
+              }}
               disabled={!notesReady}
               placeholder="Write your own explanation, examples, questions, or reminders…"
               rows={5}
