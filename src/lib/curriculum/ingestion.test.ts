@@ -173,6 +173,25 @@ describe("section-aware curriculum ingestion", () => {
     expect(result.knowledge[0].metadata.extractionGranularity).toBe("page_fallback");
   });
 
+  it("classifies Cambridge administrative and version-history pages by their actual purpose", () => {
+    const pages = [
+      ["-- 43 of 49 --", "44 www.cambridgeinternational.org/alevel", "What else you need to know", "Making entries", "Exam administration", "Exams officers submit entries."],
+      ["-- 44 of 49 --", "45 www.cambridgeinternational.org/alevel", "Access arrangements", "Modified papers", "Reasonable adjustments for candidates."],
+      ["-- 45 of 49 --", "46 www.cambridgeinternational.org/alevel", "After the exam", "Grading and reporting", "Grades A*, A, B, C, D or E."],
+      ["-- 47 of 49 --", "48 www.cambridgeinternational.org/alevel", "Changes to this syllabus for 2027, 2028 and 2029", "Changes to version 3", "A weblink on page 43 has been updated."],
+    ];
+    const expected = ["guidance", "constraint", "assessment_requirement", "note"];
+
+    pages.forEach((lines, index) => {
+      const result = ingestExtractedCurriculum(
+        { authority: "Cambridge International", sourceUrl: "https://example.org/syllabus.pdf" },
+        lines.join("\\n"),
+        { pageCount: 49 },
+      );
+      expect(result.knowledge[0]?.kind).toBe(expected[index]);
+    });
+  });
+
   it("does not mistake a contents-page section reference for syllabus content", () => {
     const result = ingestExtractedCurriculum(
       { authority: "Cambridge International", sourceUrl: "https://example.org/syllabus.pdf" },
