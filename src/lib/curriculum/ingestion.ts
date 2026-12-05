@@ -156,7 +156,7 @@ function inferKind(section: CurriculumSection): CurriculumKnowledgeKind {
   if (/progression|sequence|builds on/.test(title)) return "progression";
   if (/competenc/.test(title)) return "competency";
   if (/skill/.test(title)) return "skill";
-  if (/terminology|glossary|command words/.test(title)) return "terminology";
+  if (/terminology|glossary|command words?/.test(title)) return "terminology";
   if (/constraint|restriction|must not|not permitted/.test(title)) return "constraint";
   if (/guidance|teaching|teacher guidance|notes? for/.test(title)) return "guidance";
   if (/resource|recommended|support material/.test(title)) return "resource";
