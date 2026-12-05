@@ -85,6 +85,37 @@ describe("section-aware curriculum ingestion", () => {
     expect(chunks[0].knowledgeKey).not.toBe(chunks[1].knowledgeKey);
   });
 
+  it("keeps an unheaded subject-content continuation attached to the preceding section", () => {
+    const result = ingestExtractedCurriculum(
+      { authority: "Cambridge International", sourceUrl: "https://example.org/syllabus.pdf" },
+      [
+        "-- 19 of 49 --",
+        "20 www.cambridgeinternational.org/alevel",
+        "4.2 Assembly Language",
+        "Explain the relationship between assembly language and machine code.",
+        "-- 20 of 49 --",
+        "21 www.cambridgeinternational.org/alevel",
+        "Cambridge International AS & A Level Computer Science syllabus. Subject content",
+        "The following table is an example of an instruction set:",
+        "LDM #n Immediate addressing.",
+        "-- 21 of 49 --",
+        "22 www.cambridgeinternational.org/alevel",
+        "Details of the assessment",
+        "Candidates answer all questions.",
+      ].join("\\n"),
+      { pageCount: 49 },
+    );
+
+    const continuation = result.knowledge.find((item) =>
+      item.provenance.sourceSection === "4.2" && item.provenance.pdfPage === 20
+    );
+    expect(continuation).toBeDefined();
+    expect(continuation?.knowledgeKey).toBe("content_scope:section-4.2-page-20");
+    expect(continuation?.content).toContain("LDM #n");
+    expect(result.knowledge.some((item) => item.knowledgeKey === "content_scope:page-20")).toBe(false);
+    expect(result.knowledge.some((item) => item.knowledgeKey === "content_scope:page-21")).toBe(true);
+  });
+
   it("does not mistake a contents-page section reference for syllabus content", () => {
     const result = ingestExtractedCurriculum(
       { authority: "Cambridge International", sourceUrl: "https://example.org/syllabus.pdf" },
