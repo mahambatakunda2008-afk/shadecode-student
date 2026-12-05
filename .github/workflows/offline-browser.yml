@@ -10,6 +10,17 @@ on:
         description: "App URL to check"
         required: true
         default: "https://shadecodestudent.vercel.app"
+  push:
+    branches: [main]
+    paths:
+      - "src/app/(app)/learn/**"
+      - "src/app/api/learn/quiz/**"
+      - "src/lib/learn/**"
+      - "src/lib/local-first/**"
+      - "src/lib/offline/**"
+      - "e2e/offline/**"
+      - "supabase/migrations/**"
+      - ".github/workflows/offline-browser.yml"
 
 jobs:
   offline-navigation:
@@ -26,7 +37,7 @@ jobs:
 
       - name: Run offline navigation checks
         env:
-          BASE_URL: ${{ inputs.base_url }}
+          BASE_URL: ${{ inputs.base_url || 'https://shadecodestudent.vercel.app' }}
           E2E_EMAIL: ${{ secrets.E2E_EMAIL }}
           E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
         run: npx playwright test e2e/offline --reporter=github,list --retries=0
