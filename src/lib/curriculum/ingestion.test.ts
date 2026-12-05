@@ -102,7 +102,7 @@ describe("section-aware curriculum ingestion", () => {
         "22 www.cambridgeinternational.org/alevel",
         "Details of the assessment",
         "Candidates answer all questions.",
-      ].join("\\n"),
+      ].join("\n"),
       { pageCount: 49 },
     );
 
