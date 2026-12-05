@@ -135,7 +135,7 @@ describe("section-aware curriculum ingestion", () => {
     expect(result.knowledge[0].knowledgeKey).toBe("guidance:page-5");
   });
 
-  it("recognises assessment route tables as paper components", () => {
+  it("classifies assessment route tables as assessment requirements, not paper components", () => {
     const result = ingestExtractedCurriculum(
       { authority: "Cambridge International", sourceUrl: "https://example.org/syllabus.pdf" },
       [
@@ -150,7 +150,7 @@ describe("section-aware curriculum ingestion", () => {
     );
 
     expect(result.knowledge).toHaveLength(1);
-    expect(result.knowledge[0].kind).toBe("paper_component");
+    expect(result.knowledge[0].kind).toBe("assessment_requirement");
   });
 
   it("classifies command-word reference pages as terminology, not subject content", () => {
