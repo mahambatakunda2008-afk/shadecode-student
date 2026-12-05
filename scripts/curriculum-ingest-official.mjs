@@ -347,6 +347,19 @@ const coverageEvidence = new Map([
   ["examination_format", { sourcePages: [40], knowledgeKeys: ["assessment:details-and-paper-4"], reviewStatus: "pending_semantic_review" }],
   ["practical_requirements", { sourcePages: [39, 40], knowledgeKeys: ["practical:programming-practice", "assessment:paper-4-evidence-submission"], reviewStatus: "pending_semantic_review" }],
   ["competencies", { sourcePages: [5, 8], knowledgeKeys: ["competency:key-concepts", "competency:course-aims"], reviewStatus: "pending_semantic_review" }],
+  ["skills", {
+    sourcePages: [...new Set((objectiveRows ?? [])
+      .filter((objective) => ["skill", "application"].includes(objective.provenance?.requirementKind) && objective.provenance?.mappingStatus === "section-linked")
+      .map((objective) => Number(objective.provenance.sourcePage))
+      .filter((page) => Number.isInteger(page)))].sort((a, b) => a - b),
+    objectiveKeys: (objectiveRows ?? [])
+      .filter((objective) => ["skill", "application"].includes(objective.provenance?.requirementKind) && objective.provenance?.mappingStatus === "section-linked")
+      .map((objective) => objective.objective_key).sort(),
+    objectiveCount: (objectiveRows ?? []).filter((objective) =>
+      ["skill", "application"].includes(objective.provenance?.requirementKind) && objective.provenance?.mappingStatus === "section-linked"
+    ).length,
+    reviewStatus: "pending_semantic_review",
+  }],
   ["guidance", { sourcePages: [39], knowledgeKeys: ["guidance:equipment-and-facilities"], reviewStatus: "pending_semantic_review" }],
   ["resources", { sourcePages: [7, 39], knowledgeKeys: ["resource:teacher-support-materials", "guidance:equipment-and-facilities"], reviewStatus: "pending_semantic_review" }],
   ["past_paper_coverage", { sourcePages: [7], knowledgeKeys: ["resource:teacher-support-materials"], evidenceScope: "availability_confirmed_content_not_ingested", reviewStatus: "pending_semantic_review" }],
