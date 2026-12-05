@@ -155,7 +155,7 @@ function inferKind(section: CurriculumSection): CurriculumKnowledgeKind {
   if (/assessment objective|assessment criteria|learning objective/.test(title)) return "assessment_requirement";
   if (/practical|laboratory|experiment|programming exercise/.test(title)) return "practical_activity";
   if (/project/.test(title)) return "project_requirement";
-  if (/paper|component|examination paper/.test(headingContext)) return "paper_component";
+  if (/\bpaper\s*[1-4]\b|\bassessment components?\b|\bexamination paper\b/.test(headingContext)) return "paper_component";
   if (/weight|percentage|marks allocation/.test(title)) return "assessment_weighting";
   if (/exam(ination)? format|duration|time allowed|calculator/.test(title)) return "examination_format";
   if (/prerequisite|prior knowledge/.test(title)) return "prerequisite";
