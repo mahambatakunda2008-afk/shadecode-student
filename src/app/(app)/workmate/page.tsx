@@ -5,8 +5,8 @@ import { ShadecodeFeatureIcon } from "@/components/brand/ShadecodeFeatureIcon";
 import CortexVerifyPanel from "@/components/cortex/CortexVerifyPanel";
 
 const modes = [
-  { icon: FileCheck2, label: "Mark Mode", description: "Assess your completed work" },
-  { icon: Lightbulb, label: "Help Mode", description: "Get hints, methods and explanations" },
+  { icon: FileCheck2, label: "Mark", description: "Assess your completed work" },
+  { icon: Lightbulb, label: "Learn Mode", description: "Diagnose gaps, rebuild understanding and practise" },
 ];
 
 export default function WorkmatePage() {
@@ -24,9 +24,9 @@ export default function WorkmatePage() {
         </div>
 
         <div className="mt-4">
-          <h1 className="text-3xl font-bold tracking-[-0.04em] sm:text-4xl">Understand the steps, not just the answer.</h1>
+          <h1 className="text-3xl font-bold tracking-[-0.04em] sm:text-4xl">Mark accurately. Learn deeply.</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted-foreground)] sm:text-base">
-            Bring your working to Cortex. Check the reasoning, get unstuck, and see exactly what needs to change.
+            One workspace for marking completed work and repairing gaps in your understanding. Your subject, question, working, photos and saved captures stay together.
           </p>
         </div>
 
