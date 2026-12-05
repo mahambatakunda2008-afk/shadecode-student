@@ -261,7 +261,25 @@ if (safeKnowledge.length) {
   });
   if (error) throw new Error(`Knowledge persistence failed: ${error.message}`);
 }
+const objectiveCoverageEvidence = {
+  sourcePages: [...new Set((objectiveRows ?? [])
+    .filter((objective) => objective.provenance?.mappingStatus === "section-linked")
+    .map((objective) => Number(objective.provenance?.sourcePage))
+    .filter((page) => Number.isInteger(page)))].sort((a, b) => a - b),
+  objectiveCount: (objectiveRows ?? []).filter((objective) =>
+    objective.provenance?.mappingStatus === "section-linked"
+    && typeof objective.description === "string"
+    && objective.description.trim().length > 0
+  ).length,
+  objectiveKeys: (objectiveRows ?? []).filter((objective) =>
+    objective.provenance?.mappingStatus === "section-linked"
+    && typeof objective.description === "string"
+    && objective.description.trim().length > 0
+  ).map((objective) => objective.objective_key).sort(),
+  reviewStatus: "pending_semantic_review",
+};
 const coverageEvidence = new Map([
+  ["objectives", { ...objectiveCoverageEvidence, evidenceScope: "section_linked_objective_inventory_requires_human_semantic_review" }],
   ["assessment_structure", { sourcePages: [11, 40], knowledgeKeys: ["assessment:paper-structure", "assessment:details-and-paper-4"], reviewStatus: "pending_semantic_review" }],
   ["assessment_weightings", { sourcePages: [13], knowledgeKeys: ["assessment:objective-weightings"], reviewStatus: "pending_semantic_review" }],
   ["assessment_objectives", { sourcePages: [13], knowledgeKeys: ["assessment:objective-weightings"], reviewStatus: "pending_semantic_review" }],
