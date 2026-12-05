@@ -152,6 +152,10 @@ function inferKind(section: CurriculumSection): CurriculumKnowledgeKind {
   const headingContext = [section.title, ...section.text.split("\n").filter(Boolean).slice(0, 8)]
     .join(" ")
     .toLowerCase();
+  if (/changes to this syllabus|version history/.test(headingContext)) return "note";
+  if (/grading and reporting|grade scales/.test(headingContext)) return "assessment_requirement";
+  if (/access arrangements|modified papers|reasonable adjustments/.test(headingContext)) return "constraint";
+  if (/making entries|exam administration/.test(headingContext)) return "guidance";
   if (/assessment objective|assessment criteria|learning objective/.test(title)) return "assessment_requirement";
   if (/practical|laboratory|experiment|programming exercise/.test(title)) return "practical_activity";
   if (/project/.test(title)) return "project_requirement";
