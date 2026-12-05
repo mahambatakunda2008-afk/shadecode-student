@@ -126,7 +126,7 @@ describe("section-aware curriculum ingestion", () => {
         "Command Word What it means",
         "State express in clear terms",
         "Suggest apply knowledge and understanding to situations.",
-      ].join("\\n"),
+      ].join("\n"),
       { pageCount: 49 },
     );
 
