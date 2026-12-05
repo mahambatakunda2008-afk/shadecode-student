@@ -1,4 +1,4 @@
-import { test, devices, expect } from "@playwright/test";
+import { test, devices, expect, type Locator, type Page } from "@playwright/test";
 import fs from "node:fs";
 import { signIn } from "../learn/auth";
 import { classify, visitThenGoOffline, clock } from "./helpers";
@@ -9,6 +9,29 @@ import { classify, visitThenGoOffline, clock } from "./helpers";
  * Tasks and Focus assert (the app promises they work without internet). Lessons, exams and the extra screens only
  * record what happened, so the matrix shows where work remains. Output: offline-metrics/functionality.json
  */
+/**
+ * The test account's lesson history is shared with other workflows that generate lessons into it, so the newest
+ * entry can be a degraded or half-generated lesson. Walk the history (newest first) and use the first lesson that
+ * actually renders what the test needs, and report which ones were skipped so a real regression is still visible.
+ */
+async function findUsableLesson(page: Page, suffix: string, probe: (p: Page) => Locator) {
+  await page.goto("/learn/history", { waitUntil: "domcontentloaded" });
+  await page.locator('a[href^="/learn/"]:not([href^="/learn/history"]):not([href^="/learn/paper"]):not([href^="/learn/subjects"]):not([href^="/learn/tutorials"])').first().waitFor({ timeout: 12_000 }).catch(() => undefined);
+  const hrefs = await page.evaluate(() => {
+    const skip = /^\/learn\/(history|paper|subjects|tutorials|components)(\/|$)/;
+    const all = Array.from(document.querySelectorAll<HTMLAnchorElement>('a[href^="/learn/"]')).map((a) => a.getAttribute("href") ?? "");
+    return Array.from(new Set(all.filter((h) => h && !skip.test(h)))).slice(0, 6);
+  });
+  const skipped: string[] = [];
+  for (const href of hrefs) {
+    await page.goto(`${href}${suffix}`, { waitUntil: "domcontentloaded" });
+    const usable = await probe(page).first().waitFor({ state: "visible", timeout: 10_000 }).then(() => true, () => false);
+    if (usable) return { href, skipped, candidates: hrefs.length };
+    skipped.push(href);
+  }
+  return { href: null as string | null, skipped, candidates: hrefs.length };
+}
+
 const { defaultBrowserType: _ignored, ...pixel } = devices["Pixel 7"];
 void _ignored;
 test.use({ ...pixel, viewport: { width: 390, height: 800 }, serviceWorkers: "allow" });
@@ -119,14 +142,12 @@ test("lesson: open a saved lesson offline and interact with it", async ({ page, 
   await signIn(page);
   const row: Record<string, unknown> = { page: "lesson offline interaction" };
   try {
-    await page.goto("/learn/history", { waitUntil: "domcontentloaded" });
-    await page.locator('a[href^="/learn/"]:not([href^="/learn/history"]):not([href^="/learn/paper"]):not([href^="/learn/subjects"]):not([href^="/learn/tutorials"])').first().waitFor({ timeout: 12_000 }).catch(() => undefined);
-    const href = await page.evaluate(() => {
-      const skip = /^\/learn\/(history|paper|subjects|tutorials|components)(\/|$)/;
-      return Array.from(document.querySelectorAll<HTMLAnchorElement>('a[href^="/learn/"]')).map((a) => a.getAttribute("href") ?? "").find((h) => !skip.test(h)) ?? null;
-    });
+    const found = await findUsableLesson(page, "", (p) => p.getByLabel("Personal notes for this lesson"));
+    const href = found.href;
     row.lesson = href ?? "none found";
-    if (!href) return;
+    row.skippedLessons = found.skipped;
+    if (!found.candidates) return;
+    if (!href) throw new Error(`None of ${found.candidates} history lessons rendered the personal-notes editor: ${found.skipped.join(", ")}`);
     await visitThenGoOffline(page, context, href);
     await page.goto(href, { waitUntil: "domcontentloaded" });
     await page.waitForTimeout(3500);
@@ -175,14 +196,11 @@ test("lesson quiz: answers survive offline reload and verify after reconnect", a
   await signIn(page);
   const row: Record<string, unknown> = { page: "lesson quiz offline recovery and reconnect" };
   try {
-    await page.goto("/learn/history", { waitUntil: "domcontentloaded" });
-    await page.locator('a[href^="/learn/"]:not([href^="/learn/history"]):not([href^="/learn/paper"]):not([href^="/learn/subjects"]):not([href^="/learn/tutorials"])').first().waitFor({ timeout: 12_000 }).catch(() => undefined);
-    const href = await page.evaluate(() => {
-      const skip = /^\/learn\/(history|paper|subjects|tutorials|components)(\/|$)/;
-      return Array.from(document.querySelectorAll<HTMLAnchorElement>('a[href^="/learn/"]'))
-        .map((a) => a.getAttribute("href") ?? "").find((h) => !skip.test(h)) ?? null;
-    });
-    if (!href) throw new Error("No saved lesson is available for the quiz recovery test");
+    const found = await findUsableLesson(page, "/quiz", (p) => p.getByRole("radiogroup", { name: "Answer options" }));
+    const href = found.href;
+    row.skippedLessons = found.skipped;
+    if (!found.candidates) throw new Error("No saved lesson is available for the quiz recovery test");
+    if (!href) throw new Error(`None of ${found.candidates} history lessons rendered a quiz: ${found.skipped.join(", ")}`);
 
     await page.goto(`${href}/quiz`, { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("radiogroup", { name: "Answer options" })).toBeVisible({ timeout: 30_000 });
