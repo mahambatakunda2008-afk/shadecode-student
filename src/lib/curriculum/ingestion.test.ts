@@ -116,6 +116,43 @@ describe("section-aware curriculum ingestion", () => {
     expect(result.knowledge.some((item) => item.metadata.pdfPage === 21 && item.metadata.extractionGranularity === "page_fallback" && item.provenance.sourceSection === undefined)).toBe(true);
   });
 
+  it("does not classify teacher-support references to past papers as a paper component", () => {
+    const result = ingestExtractedCurriculum(
+      { authority: "Cambridge International", sourceUrl: "https://example.org/syllabus.pdf" },
+      [
+        "-- 5 of 49 --",
+        "6 www.cambridgeinternational.org/alevel",
+        "Why choose this syllabus?",
+        "Supporting teachers",
+        "We provide specimen question papers and mark schemes.",
+        "Past papers and mark schemes are available to teachers.",
+      ].join("\n"),
+      { pageCount: 49 },
+    );
+
+    expect(result.knowledge).toHaveLength(1);
+    expect(result.knowledge[0].kind).toBe("guidance");
+    expect(result.knowledge[0].knowledgeKey).toBe("guidance:page-5");
+  });
+
+  it("recognises assessment route tables as paper components", () => {
+    const result = ingestExtractedCurriculum(
+      { authority: "Cambridge International", sourceUrl: "https://example.org/syllabus.pdf" },
+      [
+        "-- 10 of 49 --",
+        "11 www.cambridgeinternational.org/alevel",
+        "Syllabus overview",
+        "There are three routes for Cambridge International AS & A Level Computer Science:",
+        "Route Paper 1 Paper 2 Paper 3 Paper 4",
+        "1 AS Level only yes yes no no",
+      ].join("\n"),
+      { pageCount: 49 },
+    );
+
+    expect(result.knowledge).toHaveLength(1);
+    expect(result.knowledge[0].kind).toBe("paper_component");
+  });
+
   it("classifies command-word reference pages as terminology, not subject content", () => {
     const result = ingestExtractedCurriculum(
       { authority: "Cambridge International", sourceUrl: "https://example.org/syllabus.pdf" },
