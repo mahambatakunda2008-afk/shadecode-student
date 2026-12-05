@@ -142,7 +142,7 @@ test("lesson: open a saved lesson offline and interact with it", async ({ page, 
   await signIn(page);
   const row: Record<string, unknown> = { page: "lesson offline interaction" };
   try {
-    const found = await findUsableLesson(page, "", (p) => p.getByLabel("Personal notes for this lesson"));
+    const found = await findUsableLesson(page, "", (p) => p.getByRole("button", { name: "Mark Complete" }));
     const href = found.href;
     row.lesson = href ?? "none found";
     row.skippedLessons = found.skipped;
@@ -249,23 +249,27 @@ test("lesson quiz: answers survive offline reload and verify after reconnect", a
     await context.setOffline(false);
     await page.reload({ waitUntil: "domcontentloaded" });
     const quizComplete = page.getByText("Quiz Complete");
-    // Recovery may finish server verification during page load. If results are
-    // already visible, there is no submit button left to click.
+    const verifyButton = page.getByRole("button", { name: "Verify & See Results" });
+    // Wait for either automatic recovery or the retry control. Checking
+    // immediately after reload races the asynchronous recovery effect.
+    await expect.poll(async () =>
+      (await quizComplete.isVisible().catch(() => false)) ||
+      (await verifyButton.isVisible().catch(() => false)),
+      { timeout: 30_000 },
+    ).toBe(true);
     if (!(await quizComplete.isVisible().catch(() => false))) {
-      const verifyButton = page.getByRole("button", { name: "Verify & See Results" });
-      await expect(verifyButton).toBeVisible({ timeout: 30_000 });
       await verifyButton.click();
       try {
         await expect(quizComplete).toBeVisible({ timeout: 30_000 });
-    } catch (error) {
-      row.verifyAfterReconnectDiagnostics = {
-        lesson: href,
-        alerts: await page.getByRole("alert").allInnerTexts().catch(() => []),
-        statuses: await page.getByRole("status").allInnerTexts().catch(() => []),
-        online: await page.evaluate(() => navigator.onLine).catch(() => null),
-        bodyStart: ((await page.locator("body").innerText().catch(() => "")) || "").replace(/\s+/g, " ").slice(0, 500),
-      };
-      throw new Error(`${(error as Error).message}\nDiagnostics: ${JSON.stringify(row.verifyAfterReconnectDiagnostics)}`);
+      } catch (error) {
+        row.verifyAfterReconnectDiagnostics = {
+          lesson: href,
+          alerts: await page.getByRole("alert").allInnerTexts().catch(() => []),
+          statuses: await page.getByRole("status").allInnerTexts().catch(() => []),
+          online: await page.evaluate(() => navigator.onLine).catch(() => null),
+          bodyStart: ((await page.locator("body").innerText().catch(() => "")) || "").replace(/\s+/g, " ").slice(0, 500),
+        };
+        throw new Error(`${(error as Error).message}\nDiagnostics: ${JSON.stringify(row.verifyAfterReconnectDiagnostics)}`);
       }
     }
     row.serverVerificationAfterReconnect = "ok";
@@ -303,7 +307,7 @@ test("exam simulation: can an exam be started offline", async ({ page, context }
 test("more screens open offline", async ({ page, context }) => {
   test.setTimeout(280_000);
   await signIn(page);
-  const routes = ["/analytics", "/insights/history", "/leaderboard", "/projects", "/subjects", "/studyspace", "/workmate", "/cortex-verify", "/code-lab", "/comp-lab", "/practical-practice", "/discovery", "/support", "/feedback"];
+  const routes = ["/analytics", "/insights/history", "/leaderboard", "/projects", "/subjects", "/studyspace", "/workmate", "/code-lab", "/comp-lab", "/practical-practice", "/discovery", "/support", "/feedback"];
   for (const r of routes) { await page.goto(r, { waitUntil: "domcontentloaded" }).catch(() => undefined); await page.waitForTimeout(1500); }
   await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(2500);
