@@ -169,7 +169,20 @@ test("lesson: open a saved lesson offline and interact with it", async ({ page, 
       await expect(page.getByText("Saved on device")).toBeVisible({ timeout: 10_000 });
       row.notesSavedOffline = "ok";
       await page.reload({ waitUntil: "domcontentloaded" });
-      await expect(page.getByLabel("Personal notes for this lesson")).toHaveValue(note, { timeout: 12_000 });
+      try {
+        await expect(page.getByLabel("Personal notes for this lesson")).toHaveValue(note, { timeout: 12_000 });
+      } catch (error) {
+        const field = page.getByLabel("Personal notes for this lesson");
+        row.notesRecoveryDiagnostics = {
+          lesson: href,
+          fieldDisabled: await field.isDisabled().catch(() => "unknown"),
+          fieldValueLength: (await field.inputValue().catch(() => "")).length,
+          statusTexts: await page.getByRole("status").allInnerTexts().catch(() => []),
+          activeUserId: await page.evaluate(() => localStorage.getItem("shadecode:active-user-id")).catch(() => null),
+          online: await page.evaluate(() => navigator.onLine).catch(() => null),
+        };
+        throw new Error(`${(error as Error).message}\nDiagnostics: ${JSON.stringify(row.notesRecoveryDiagnostics)}`);
+      }
       row.notesRecoveredAfterOfflineReload = "ok";
 
       // Completion is student work too: save it locally, reload without a
@@ -230,7 +243,7 @@ test("lesson quiz: answers survive offline reload and verify after reconnect", a
     row.additionalOfflineAnswers = advanced;
     await expect(page.getByRole("button", { name: "Verify & See Results" })).toBeVisible();
     await page.getByRole("button", { name: "Verify & See Results" }).click();
-    await expect(page.getByRole("alert")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("alert").filter({ hasText: /\S/ })).toBeVisible({ timeout: 15_000 });
     row.submissionRetainedOffline = "ok";
 
     await context.setOffline(false);
