@@ -261,6 +261,16 @@ if (safeKnowledge.length) {
   });
   if (error) throw new Error(`Knowledge persistence failed: ${error.message}`);
 }
+const documentCoverageEvidence = {
+  pageCount: fetched.pageCount,
+  contentCharacters: fetched.text.length,
+  documentHash: fetched.contentHash,
+  sourceUrl: source.url,
+  extractionEngine: fetched.extractionEngine,
+  extractionVersion: fetched.extractionVersion,
+  extractionStatus: "text_only",
+  reviewStatus: "pending_full_document_reconciliation",
+};
 const objectiveCoverageEvidence = {
   sourcePages: [...new Set((objectiveRows ?? [])
     .filter((objective) => objective.provenance?.mappingStatus === "section-linked")
@@ -279,6 +289,7 @@ const objectiveCoverageEvidence = {
   reviewStatus: "pending_semantic_review",
 };
 const coverageEvidence = new Map([
+  ["document", documentCoverageEvidence],
   ["objectives", { ...objectiveCoverageEvidence, evidenceScope: "section_linked_objective_inventory_requires_human_semantic_review" }],
   ["assessment_structure", { sourcePages: [11, 40], knowledgeKeys: ["assessment:paper-structure", "assessment:details-and-paper-4"], reviewStatus: "pending_semantic_review" }],
   ["assessment_weightings", { sourcePages: [13], knowledgeKeys: ["assessment:objective-weightings"], reviewStatus: "pending_semantic_review" }],
