@@ -164,7 +164,7 @@ function inferKind(section: CurriculumSection): CurriculumKnowledgeKind {
   if (/skill/.test(title)) return "skill";
   if (/terminology|glossary|command words?/.test(title)) return "terminology";
   if (/constraint|restriction|must not|not permitted/.test(title)) return "constraint";
-  if (/guidance|teaching|teacher guidance|notes? for/.test(title)) return "guidance";
+  if (/guidance|teaching|teachers?|notes? for/.test(title)) return "guidance";
   if (/resource|recommended|support material/.test(title)) return "resource";
   if (/topic|contents|subject content|syllabus content/.test(title)) return "content_scope";
   return "topic";
