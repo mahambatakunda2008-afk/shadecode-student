@@ -158,7 +158,7 @@ function inferKind(section: CurriculumSection): CurriculumKnowledgeKind {
   if (/access arrangements|modified papers|reasonable adjustments/.test(headingContext)) return "constraint";
   if (/making entries|exam administration|supporting teachers/.test(headingContext)) return "guidance";
   if (/before you start|previous study|guided learning hours/.test(headingContext)) return "prerequisite";
-  if (/key concepts|course aims|^aims\\b/.test(headingContext)) return "competency";
+  if (/key benefits|key concepts|course aims|^aims\\b/.test(headingContext)) return "competency";
   if (/practical|laboratory|experiment|programming exercise/.test(title)) return "practical_activity";
   if (/project/.test(title)) return "project_requirement";
   if (/\bpaper\s*[1-4]\b|\bassessment components?\b|\bexamination paper\b/.test(headingContext)) return "paper_component";
