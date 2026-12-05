@@ -237,7 +237,7 @@ const supplementalKnowledge = assessmentDefinitions.flatMap((definition) => {
 const duplicatePageFallbackKeys = new Set([
   "note:page-47",
   "competency:page-4",
-  "skill:page-7",
+  "competency:page-7",
   "assessment_requirement:page-10",
   "assessment_requirement:page-11",
   "assessment_requirement:page-12",
