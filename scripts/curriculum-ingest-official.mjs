@@ -333,6 +333,7 @@ const coverageEvidence = new Map([
   ["assessment_structure", { sourcePages: [11, 40], knowledgeKeys: ["assessment:paper-structure", "assessment:details-and-paper-4"], reviewStatus: "pending_semantic_review" }],
   ["assessment_weightings", { sourcePages: [13], knowledgeKeys: ["assessment:objective-weightings"], reviewStatus: "pending_semantic_review" }],
   ["assessment_objectives", { sourcePages: [13], knowledgeKeys: ["assessment:objective-weightings"], reviewStatus: "pending_semantic_review" }],
+  ["paper_components", { sourcePages: [11, 40], knowledgeKeys: ["paper_component:paper-1", "paper_component:paper-2", "paper_component:paper-3", "paper_component:paper-4"], reviewStatus: "pending_semantic_review" }],
   ["examination_format", { sourcePages: [40], knowledgeKeys: ["assessment:details-and-paper-4"], reviewStatus: "pending_semantic_review" }],
   ["practical_requirements", { sourcePages: [39, 40], knowledgeKeys: ["practical:programming-practice", "assessment:paper-4-evidence-submission"], reviewStatus: "pending_semantic_review" }],
   ["competencies", { sourcePages: [5, 8], knowledgeKeys: ["competency:key-concepts", "competency:course-aims"], reviewStatus: "pending_semantic_review" }],
