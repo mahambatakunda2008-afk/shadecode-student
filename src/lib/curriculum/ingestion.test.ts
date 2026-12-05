@@ -201,7 +201,7 @@ describe("section-aware curriculum ingestion", () => {
         "Feedback from: Deputy Principal.",
         "We are committed to making our documents accessible in accordance with the WCAG 2.1 Standard.",
         "© Cambridge University Press & Assessment September 2024",
-      ].join("\\n"),
+      ].join("\n"),
       { pageCount: 49 },
     );
 
