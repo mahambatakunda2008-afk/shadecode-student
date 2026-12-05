@@ -31,7 +31,7 @@ export function discoverSyllabusVersion(text: string, title = ""): CurriculumVer
 
   // Cambridge often states the examination cycle as a three-year list rather
   // than a hyphenated range (for example, "for exams in 2028, 2029 and 2030").
-  const examSeries = /\b(?:for\s+exams?\s+in|exams?\s+in)\s+(20\d{2})\s*,\s*(20\d{2})\s+and\s+(20\d{2})\b/i.exec(haystack);
+  const examSeries = /\b(?:for\s+exams?\s+in|exams?\s+in|for\s+examination\s+in)\s+(20\d{2})\s*,\s*(20\d{2})\s+and\s+(20\d{2})\b/i.exec(haystack);
   if (examSeries) {
     const years = examSeries.slice(1, 4).map(Number);
     if (years[1] === years[0] + 1 && years[2] === years[1] + 1) {
