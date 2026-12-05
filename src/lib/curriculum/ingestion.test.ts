@@ -177,10 +177,11 @@ describe("section-aware curriculum ingestion", () => {
     const pages = [
       ["-- 10 of 49 --", "11 www.cambridgeinternational.org/alevel", "Syllabus overview", "Assessment overview", "At AS Level candidates take papers 1 and 2.", "Paper 4 Practical 2 hours 30 minutes."],
       ["-- 3 of 49 --", "4 www.cambridgeinternational.org/alevel", "Why choose this syllabus?", "Key benefits", "Computer Science encourages learners to apply practical programming solutions."],
+      ["-- 7 of 49 --", "8 www.cambridgeinternational.org/alevel", "2 Syllabus overview", "Aims", "The aims describe the purposes of a course based on this syllabus."],
       ["-- 42 of 49 --", "43 www.cambridgeinternational.org/alevel", "What else you need to know", "Before you start", "Previous study", "We recommend prior Computer Science study."],
       ["-- 46 of 49 --", "47 www.cambridgeinternational.org/alevel", "How students, teachers and higher education can use the grades", "Assessment at Cambridge International A Level", "Assessment confirms achievement and performance."],
     ];
-    const expected = ["assessment_requirement", "competency", "prerequisite", "assessment_requirement"];
+    const expected = ["assessment_requirement", "competency", "competency", "prerequisite", "assessment_requirement"];
 
     pages.forEach((lines, index) => {
       const result = ingestExtractedCurriculum(
