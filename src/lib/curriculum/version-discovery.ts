@@ -14,7 +14,7 @@ export interface CurriculumVersionEvidence {
 }
 
 const VERSION_PATTERNS = [
-  /\\bfor\\s+examination\\s+in\\s+(20[0-9]{2})\\b/i,
+  /\bfor\s+examination\s+in\s+(20[0-9]{2})\b/i,
   /\b(?:syllabus|specification|curriculum)\s+(?:version|v(?:ersion)?\.?)[\s:._-]*([0-9]{4}(?:[-/][0-9]{2,4})?|[0-9]+(?:\.[0-9]+)*)\b/i,
   /\b(?:syllabus|specification|curriculum)[\s_-]*(20[0-9]{2}\s*[-/]\s*(?:20)?[0-9]{2})\b/i,
   /\b(20[0-9]{2}\s*[-/]\s*(?:20)?[0-9]{2})\b/i,
