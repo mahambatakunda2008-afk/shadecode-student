@@ -9,7 +9,16 @@ describe("syllabus version discovery", () => {
     expect(result.evidence[0]).toContain("2028, 2029 and 2030");
   });
 
-  it("recognises Cambridge examination update notices listing three years", () => {\n    const result = discoverSyllabusVersion(\n      "Syllabus update: Cambridge International AS & A Level Computer Science (9618) for examination in 2027, 2028 and 2029.",\n    );\n    expect(result.version).toBe("2027-2029");\n    expect(result.confidence).toBe("high");\n    expect(result.evidence[0]).toContain("2027, 2028 and 2029");\n  });\n\n  it("recognises single-year Cambridge examination update notices", () => {
+  it("recognises Cambridge examination update notices listing three years", () => {
+    const result = discoverSyllabusVersion(
+      "Syllabus update: Cambridge International AS & A Level Computer Science (9618) for examination in 2027, 2028 and 2029.",
+    );
+    expect(result.version).toBe("2027-2029");
+    expect(result.confidence).toBe("high");
+    expect(result.evidence[0]).toContain("2027, 2028 and 2029");
+  });
+
+  it("recognises single-year Cambridge examination update notices", () => {
     const result = discoverSyllabusVersion(
       "Syllabus update: Cambridge International AS & A Level Computer Science (9618) for examination in 2026.",
     );
@@ -26,5 +35,6 @@ describe("syllabus version discovery", () => {
   it("continues to recognise explicit hyphenated syllabus cycles", () => {
     const result = discoverSyllabusVersion("Cambridge syllabus 2028-2030");
     expect(result.version).toBe("2028-2030");
+    expect(result.confidence).toBe("high");
   });
 });
