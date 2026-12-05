@@ -9,6 +9,15 @@ describe("syllabus version discovery", () => {
     expect(result.evidence[0]).toContain("2028, 2029 and 2030");
   });
 
+  it("recognises single-year Cambridge examination update notices", () => {
+    const result = discoverSyllabusVersion(
+      "Syllabus update: Cambridge International AS & A Level Computer Science (9618) for examination in 2026.",
+    );
+    expect(result.version).toBe("2026");
+    expect(result.confidence).toBe("high");
+    expect(result.evidence[0]).toContain("examination in 2026");
+  });
+
   it("does not infer a three-year range from non-consecutive years", () => {
     const result = discoverSyllabusVersion("Use this syllabus for exams in 2028, 2030 and 2031.");
     expect(result.version).toBeNull();
