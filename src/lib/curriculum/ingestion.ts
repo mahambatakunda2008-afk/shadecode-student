@@ -119,13 +119,13 @@ export function extractCurriculumText(source: CurriculumSourceInput, rawText: st
     for (const line of lines) {
       const trimmed = line.trim();
       if (!trimmed) continue;
-      const looksLikeHeading = /^(?:\d+(?:\\.\d+)*|[A-Z][A-Z\\s/&-]{4,})[.)\\s-]/.test(trimmed) || /^\d+(?:\\.\d+)*\\s+/.test(trimmed);
+      const looksLikeHeading = /^(?:\d+(?:\.\d+)*|[A-Z][A-Z\s/&-]{4,})[.)\s-]/.test(trimmed) || /^\d+(?:\.\d+)*\s+/.test(trimmed);
       if (looksLikeHeading) {
         if (current) sections.push(current);
         current = {
           id: `section-${++index}`,
           title: trimmed,
-          level: (trimmed.match(/^(\d+(?:\\.\d+)*)/)?.[1].split(".").length ?? 1),
+          level: (trimmed.match(/^(\d+(?:\.\d+)*)/)?.[1].split(".").length ?? 1),
           text: "",
         };
       } else if (current) {
@@ -201,16 +201,16 @@ function splitPageIntoSections(page: CurriculumSection, continuation?: Curriculu
     // without repeating their numbered heading. Preserve that section link,
     // but never carry it into assessment/guidance pages.
     if (
-      continuation?.id.match(/^section-\\d{1,2}\\.\\d{1,2}-page-/)
+      continuation?.id.match(/^section-\d{1,2}\.\d{1,2}-page-/)
       && continuation.page !== undefined
       && page.page === continuation.page + 1
       && /Subject content/i.test(page.text)
     ) {
-      const sectionNumber = continuation.id.match(/^section-(\\d{1,2}\\.\\d{1,2})-page-/)?.[1];
+      const sectionNumber = continuation.id.match(/^section-(\d{1,2}\.\d{1,2})-page-/)?.[1];
       if (sectionNumber) {
         return [{
           id: `section-${sectionNumber}-page-${page.page}`,
-          title: `${continuation.title.replace(/\\s+continued$/i, "")} continued`,
+          title: `${continuation.title.replace(/\s+continued$/i, "")} continued`,
           level: 2,
           page: page.page,
           ...(page.printedPage !== undefined ? { printedPage: page.printedPage } : {}),
@@ -261,7 +261,7 @@ export function buildKnowledgeDrafts(extraction: CurriculumExtraction): Curricul
   for (const page of extraction.sections) {
     const chunks = splitPageIntoSections(page, previousNumberedSection);
     structuredSections.push(...chunks);
-    const numberedChunks = chunks.filter((chunk) => /^section-\\d{1,2}\\.\\d{1,2}-page-/.test(chunk.id));
+    const numberedChunks = chunks.filter((chunk) => /^section-\d{1,2}\.\d{1,2}-page-/.test(chunk.id));
     if (numberedChunks.length) {
       previousNumberedSection = numberedChunks[numberedChunks.length - 1];
     } else if (page.page === undefined || !/Subject content/i.test(page.text)) {
