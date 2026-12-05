@@ -6,8 +6,14 @@ import AnalyticsContent from "@/components/academic/AnalyticsContent";
 import { createClient } from "@/lib/supabase/client";
 import { getAcademicExperience, normalizeStudyLevel, type AcademicExperience } from "@/lib/academic/experience";
 
-function ProgressIntro({ experience }: { experience: AcademicExperience }) {
-  const copy = experience.family === "school"
+function ProgressIntro({ experience }: { experience: AcademicExperience | null }) {
+  const copy = !experience
+    ? {
+        eyebrow: "Your study progress",
+        title: "Your progress, in one place",
+        body: "Your study data is safe. Reconnect when you want to refresh your progress and analytics.",
+      }
+    : experience.family === "school"
     ? {
         eyebrow: "Your study progress",
         title: "Know what to work on next",
@@ -31,39 +37,48 @@ function ProgressIntro({ experience }: { experience: AcademicExperience }) {
 export default function ExperienceProgress() {
   const router = useRouter();
   const [experience, setExperience] = useState<AcademicExperience | null>(null);
+  const [offlineFallback, setOfflineFallback] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
-      const supabase = createClient();
-      const { data } = await supabase.auth.getUser();
-      if (!data.user) {
-        router.replace("/auth/login");
-        return;
+      try {
+        const supabase = createClient();
+        const { data, error: authError } = await supabase.auth.getUser();
+        if (authError) throw authError;
+        if (!data.user) {
+          if (!navigator.onLine) { setOfflineFallback(true); return; }
+          router.replace("/auth/login");
+          return;
+        }
+
+        const { data: profile, error: profileError } = await supabase
+          .from("profiles")
+          .select("study_level, education_stage")
+          .eq("id", data.user.id)
+          .maybeSingle();
+        if (profileError) throw profileError;
+
+        if (cancelled) return;
+        const stage = profile?.study_level || profile?.education_stage;
+        const resolved = getAcademicExperience(normalizeStudyLevel(stage));
+
+        if (resolved.family === "foundation") {
+          router.replace("/dashboard");
+          return;
+        }
+        setExperience(resolved);
+      } catch (error) {
+        console.error("[Analytics] Could not resolve the academic experience:", error);
+        if (!cancelled) setOfflineFallback(true);
       }
-
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("study_level, education_stage")
-        .eq("id", data.user.id)
-        .maybeSingle();
-
-      if (cancelled) return;
-      const stage = profile?.study_level || profile?.education_stage;
-      const resolved = getAcademicExperience(normalizeStudyLevel(stage));
-
-      if (resolved.family === "foundation") {
-        router.replace("/dashboard");
-        return;
-      }
-      setExperience(resolved);
     };
 
     void load();
     return () => { cancelled = true; };
   }, [router]);
 
-  if (!experience) {
+  if (!experience && !offlineFallback) {
     return <div style={{ minHeight: 240, display: "grid", placeItems: "center", color: "var(--muted-foreground)", fontSize: 13 }}>Loading your progress…</div>;
   }
 
