@@ -250,7 +250,18 @@ test("lesson quiz: answers survive offline reload and verify after reconnect", a
     await page.reload({ waitUntil: "domcontentloaded" });
     await expect(page.getByRole("button", { name: "Verify & See Results" })).toBeVisible({ timeout: 30_000 });
     await page.getByRole("button", { name: "Verify & See Results" }).click();
-    await expect(page.getByText("Quiz Complete")).toBeVisible({ timeout: 30_000 });
+    try {
+      await expect(page.getByText("Quiz Complete")).toBeVisible({ timeout: 30_000 });
+    } catch (error) {
+      row.verifyAfterReconnectDiagnostics = {
+        lesson: href,
+        alerts: await page.getByRole("alert").allInnerTexts().catch(() => []),
+        statuses: await page.getByRole("status").allInnerTexts().catch(() => []),
+        online: await page.evaluate(() => navigator.onLine).catch(() => null),
+        bodyStart: ((await page.locator("body").innerText().catch(() => "")) || "").replace(/\s+/g, " ").slice(0, 500),
+      };
+      throw new Error(`${(error as Error).message}\nDiagnostics: ${JSON.stringify(row.verifyAfterReconnectDiagnostics)}`);
+    }
     row.serverVerificationAfterReconnect = "ok";
   } finally {
     results.push(row);
