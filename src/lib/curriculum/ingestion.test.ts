@@ -192,6 +192,24 @@ describe("section-aware curriculum ingestion", () => {
     });
   });
 
+  it("classifies end-matter feedback and accessibility notices as notes, not topics", () => {
+    const result = ingestExtractedCurriculum(
+      { authority: "Cambridge International", sourceUrl: "https://example.org/syllabus.pdf" },
+      [
+        "-- 48 of 49 --",
+        "School feedback: A lasting passion for learning.",
+        "Feedback from: Deputy Principal.",
+        "We are committed to making our documents accessible in accordance with the WCAG 2.1 Standard.",
+        "© Cambridge University Press & Assessment September 2024",
+      ].join("\\n"),
+      { pageCount: 49 },
+    );
+
+    expect(result.knowledge).toHaveLength(1);
+    expect(result.knowledge[0].kind).toBe("note");
+    expect(result.knowledge[0].knowledgeKey).toBe("note:page-48");
+  });
+
   it("does not mistake a contents-page section reference for syllabus content", () => {
     const result = ingestExtractedCurriculum(
       { authority: "Cambridge International", sourceUrl: "https://example.org/syllabus.pdf" },
