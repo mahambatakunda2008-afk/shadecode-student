@@ -153,6 +153,7 @@ function inferKind(section: CurriculumSection): CurriculumKnowledgeKind {
     .join(" ")
     .toLowerCase();
   if (/changes to this syllabus|version history|school feedback|digital accessibility|copyright|quality management|why choose cambridge/.test(headingContext)) return "note";
+  if (/command words?|glossary/.test(headingContext)) return "terminology";
   if (/assessment overview|assessment routes|there are three routes|assessment objective|assessment criteria|learning objective|grading and reporting|grade scales|how students, teachers and higher education can use the grades|details of the assessment/.test(headingContext)) return "assessment_requirement";
   if (/access arrangements|modified papers|reasonable adjustments/.test(headingContext)) return "constraint";
   if (/making entries|exam administration|supporting teachers/.test(headingContext)) return "guidance";
