@@ -116,6 +116,26 @@ describe("section-aware curriculum ingestion", () => {
     expect(result.knowledge.some((item) => item.metadata.pdfPage === 21 && item.metadata.extractionGranularity === "page_fallback" && item.provenance.sourceSection === undefined)).toBe(true);
   });
 
+  it("classifies command-word reference pages as terminology, not subject content", () => {
+    const result = ingestExtractedCurriculum(
+      { authority: "Cambridge International", sourceUrl: "https://example.org/syllabus.pdf" },
+      [
+        "-- 40 of 49 --",
+        "41 www.cambridgeinternational.org/alevel",
+        "Details of the assessment",
+        "Command Word What it means",
+        "State express in clear terms",
+        "Suggest apply knowledge and understanding to situations.",
+      ].join("\\n"),
+      { pageCount: 49 },
+    );
+
+    expect(result.knowledge).toHaveLength(1);
+    expect(result.knowledge[0].kind).toBe("terminology");
+    expect(result.knowledge[0].knowledgeKey).toBe("terminology:page-40");
+    expect(result.knowledge[0].metadata.extractionGranularity).toBe("page_fallback");
+  });
+
   it("does not mistake a contents-page section reference for syllabus content", () => {
     const result = ingestExtractedCurriculum(
       { authority: "Cambridge International", sourceUrl: "https://example.org/syllabus.pdf" },
