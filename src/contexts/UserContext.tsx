@@ -74,32 +74,39 @@ export function UserProvider({ children }: { children: ReactNode }) {
     };
 
     const initAuth = async () => {
-      if (!navigator.onLine) {
-        restoreDeviceIdentity();
-        return;
-      }
       try {
-        const { data: { session }, error } = await withTimeout(supabase.auth.getSession(), AUTH_BOOT_TIMEOUT_MS);
-        if (!mounted) return;
-        if (!session && error) { restoreDeviceIdentity(); return; }
-        const currentUser = session?.user ?? null;
-        const previousUserId = getRememberedUserId();
-        if (!currentUser) {
-          clearPrivateRouteCaches();
-          clearRememberedUser();
-          setUser(null);
-          setProfile(null);
+        if (!navigator.onLine) {
+          restoreDeviceIdentity();
           return;
         }
-        if (previousUserId && previousUserId !== currentUser.id) clearPrivateRouteCaches();
-        setUser(currentUser);
-        const cached = readCachedProfile(currentUser.id);
-        setProfile(cached ? prioritizeComputerScience(cached) : null);
-        rememberActiveUser(currentUser.id);
-        void fetchProfile(currentUser.id);
-      } catch {
-        // A failed refresh or weak connection must not discard the device identity.
-        if (mounted) restoreDeviceIdentity();
+        try {
+          const { data: { session }, error } = await withTimeout(supabase.auth.getSession(), AUTH_BOOT_TIMEOUT_MS);
+          if (!mounted) return;
+          if (!session && error) { restoreDeviceIdentity(); return; }
+          const currentUser = session?.user ?? null;
+          const previousUserId = getRememberedUserId();
+          if (!currentUser) {
+            clearPrivateRouteCaches();
+            clearRememberedUser();
+            setUser(null);
+            setProfile(null);
+            return;
+          }
+          if (previousUserId && previousUserId !== currentUser.id) clearPrivateRouteCaches();
+          setUser(currentUser);
+          const cached = readCachedProfile(currentUser.id);
+          setProfile(cached ? prioritizeComputerScience(cached) : null);
+          rememberActiveUser(currentUser.id);
+          void fetchProfile(currentUser.id);
+        } catch {
+          // A failed refresh or weak connection must not discard the device identity.
+          if (mounted) restoreDeviceIdentity();
+        }
+      } finally {
+        // Protected routes must wait until the first session check settles.
+        // Releasing loading before getSession() resolves can redirect a returning
+        // learner to login and then dashboard during a reconnect/reload.
+        if (mounted) setLoading(false);
       }
     };
 
@@ -110,7 +117,6 @@ export function UserProvider({ children }: { children: ReactNode }) {
     } else {
       restoreDeviceIdentity();
     }
-    setLoading(false);
     void initAuth();
 
     // Keep the app able to promote its local identity back to a verified session
