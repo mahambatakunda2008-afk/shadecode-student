@@ -55,7 +55,13 @@ export default function CortexVerifyPanel() {
   const [artifactSaved, setArtifactSaved] = useState(false);
   const [artifactOwner, setArtifactOwner] = useState<string | null>(null);
   const [savedArtifacts, setSavedArtifacts] = useState<VerifyArtifact[]>([]);
-  const [learnerModel, setLearnerModel] = useState<VerifyLearnerModel | null>(null);\n  const [practiceQuestion, setPracticeQuestion] = useState("");\n  const [practiceSkill, setPracticeSkill] = useState("");\n  const [practiceAnswer, setPracticeAnswer] = useState("");\n  const [practiceLoading, setPracticeLoading] = useState(false);\n  const [practiceError, setPracticeError] = useState<string | null>(null);\n  const [practiceResult, setPracticeResult] = useState<VerifyResult | null>(null);
+  const [learnerModel, setLearnerModel] = useState<VerifyLearnerModel | null>(null);
+  const [practiceQuestion, setPracticeQuestion] = useState("");
+  const [practiceSkill, setPracticeSkill] = useState("");
+  const [practiceAnswer, setPracticeAnswer] = useState("");
+  const [practiceLoading, setPracticeLoading] = useState(false);
+  const [practiceError, setPracticeError] = useState<string | null>(null);
+  const [practiceResult, setPracticeResult] = useState<VerifyResult | null>(null);
   const pendingArtifactId = useRef<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
