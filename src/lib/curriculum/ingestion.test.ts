@@ -185,7 +185,7 @@ describe("section-aware curriculum ingestion", () => {
     pages.forEach((lines, index) => {
       const result = ingestExtractedCurriculum(
         { authority: "Cambridge International", sourceUrl: "https://example.org/syllabus.pdf" },
-        lines.join("\\n"),
+        lines.join("\n"),
         { pageCount: 49 },
       );
       expect(result.knowledge[0]?.kind).toBe(expected[index]);
