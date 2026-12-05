@@ -146,10 +146,16 @@ export function extractCurriculumText(source: CurriculumSourceInput, rawText: st
 
 function inferKind(section: CurriculumSection): CurriculumKnowledgeKind {
   const title = `${section.title} ${section.text}`.toLowerCase();
+  // Page-level fallback chunks often mention question papers in generic
+  // support, grading, or administrative prose. Only treat a page as a paper
+  // component when the component terminology appears near its heading.
+  const headingContext = [section.title, ...section.text.split("\n").filter(Boolean).slice(0, 8)]
+    .join(" ")
+    .toLowerCase();
   if (/assessment objective|assessment criteria|learning objective/.test(title)) return "assessment_requirement";
   if (/practical|laboratory|experiment|programming exercise/.test(title)) return "practical_activity";
   if (/project/.test(title)) return "project_requirement";
-  if (/paper|component|examination paper/.test(title)) return "paper_component";
+  if (/paper|component|examination paper/.test(headingContext)) return "paper_component";
   if (/weight|percentage|marks allocation/.test(title)) return "assessment_weighting";
   if (/exam(ination)? format|duration|time allowed|calculator/.test(title)) return "examination_format";
   if (/prerequisite|prior knowledge/.test(title)) return "prerequisite";
