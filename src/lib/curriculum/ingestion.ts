@@ -153,6 +153,7 @@ function inferKind(section: CurriculumSection): CurriculumKnowledgeKind {
     .join(" ")
     .toLowerCase();
   if (/changes to this syllabus|version history|school feedback|digital accessibility|copyright|quality management|why choose cambridge/.test(headingContext)) return "note";
+  if (/^\\s*content overview\\s*$/im.test(section.text)) return "topic";
   if (/command words?|glossary/.test(headingContext)) return "terminology";
   if (/assessment overview|assessment routes|there are three routes|assessment objective|assessment criteria|learning objective|grading and reporting|grade scales|how students, teachers and higher education can use the grades|details of the assessment/.test(headingContext)) return "assessment_requirement";
   if (/access arrangements|modified papers|reasonable adjustments/.test(headingContext)) return "constraint";
@@ -184,6 +185,10 @@ function inferKind(section: CurriculumSection): CurriculumKnowledgeKind {
  */
 function splitPageIntoSections(page: CurriculumSection, continuation?: CurriculumSection): CurriculumSection[] {
   if (page.page === undefined) return [page];
+  // The content-overview page is an index of section titles, not the
+  // examinable content itself. Keep it as one page-level topic record so
+  // its numbered references cannot masquerade as full syllabus sections.
+  if (/^\\s*Content overview\\s*$/im.test(page.text)) return [page];
   const lines = page.text.split("\n");
   const headingPattern = /^\s*(\d{1,2}\.\d{1,2})(?:\s+)(.+?)\s*$/;
   const headings: Array<{ index: number; id: string; title: string }> = [];
