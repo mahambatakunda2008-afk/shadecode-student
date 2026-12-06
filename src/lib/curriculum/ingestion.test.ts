@@ -273,8 +273,9 @@ describe("section-aware curriculum ingestion", () => {
     ]);
     expect(result.knowledge[0]?.kind).toBe("topic");
     expect(result.knowledge[1]?.kind).toBe("topic");
-    expect(result.knowledge[2]?.content).toContain("Define and use non-composite types");
-    expect(result.knowledge[3]?.content).toContain("methods of file access");
+    expect(result.knowledge[2]?.kind).toBe("topic");
+    expect(result.knowledge[3]?.content).toContain("Define and use non-composite types");
+    expect(result.knowledge[4]?.content).toContain("methods of file access");
   });
 
   it("does not mistake a contents-page section reference for syllabus content", () => {
