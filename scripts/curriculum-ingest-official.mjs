@@ -238,6 +238,7 @@ const duplicatePageFallbackKeys = new Set([
   "note:page-47",
   "competency:page-4",
   "competency:page-7",
+  "prerequisite:page-42",
   "assessment_requirement:page-10",
   "assessment_requirement:page-11",
   "assessment_requirement:page-12",
@@ -346,7 +347,7 @@ const coverageEvidence = new Map([
   ["paper_components", { sourcePages: [11, 40], knowledgeKeys: ["paper_component:paper-1", "paper_component:paper-2", "paper_component:paper-3", "paper_component:paper-4"], reviewStatus: "pending_semantic_review" }],
   ["examination_format", { sourcePages: [40], knowledgeKeys: ["assessment:details-and-paper-4"], reviewStatus: "pending_semantic_review" }],
   ["practical_requirements", { sourcePages: [39, 40], knowledgeKeys: ["practical:programming-practice", "assessment:paper-4-evidence-submission"], reviewStatus: "pending_semantic_review" }],
-  ["competencies", { sourcePages: [5, 8], knowledgeKeys: ["competency:key-concepts", "competency:course-aims"], reviewStatus: "pending_semantic_review" }],
+  ["competencies", { sourcePages: [4, 5, 8], knowledgeKeys: ["competency:page-3", "competency:key-concepts", "competency:course-aims"], reviewStatus: "pending_semantic_review" }],
   ["skills", {
     sourcePages: [...new Set((objectiveRows ?? [])
       .filter((objective) => ["skill", "application"].includes(objective.provenance?.requirementKind) && objective.provenance?.mappingStatus === "section-linked")
@@ -360,7 +361,7 @@ const coverageEvidence = new Map([
     ).length,
     reviewStatus: "pending_semantic_review",
   }],
-  ["guidance", { sourcePages: [39], knowledgeKeys: ["guidance:equipment-and-facilities"], reviewStatus: "pending_semantic_review" }],
+  ["guidance", { sourcePages: [7, 39, 44], knowledgeKeys: ["guidance:page-6", "guidance:equipment-and-facilities", "guidance:page-43"], reviewStatus: "pending_semantic_review" }],
   ["resources", { sourcePages: [7, 39], knowledgeKeys: ["resource:teacher-support-materials", "guidance:equipment-and-facilities"], reviewStatus: "pending_semantic_review" }],
   ["past_paper_coverage", { sourcePages: [7], knowledgeKeys: ["resource:teacher-support-materials"], evidenceScope: "availability_confirmed_content_not_ingested", reviewStatus: "pending_semantic_review" }],
   ["mark_scheme_coverage", { sourcePages: [7], knowledgeKeys: ["resource:teacher-support-materials"], evidenceScope: "availability_confirmed_content_not_ingested", reviewStatus: "pending_semantic_review" }],
@@ -368,7 +369,9 @@ const coverageEvidence = new Map([
   ["grade_threshold_coverage", { sourcePages: [46], knowledgeKeys: ["assessment:grade-reporting"], evidenceScope: "grade_scale_present_threshold_values_not_in_syllabus", reviewStatus: "pending_semantic_review" }],
   ["project_requirements", { sourcePages: [40], knowledgeKeys: ["constraint:no-coursework-project-component"], evidenceScope: "assessment_structure_lists_external_written_and_practical_papers_no_project_component", reviewStatus: "pending_semantic_review" }],
   ["prerequisites", { sourcePages: [43], knowledgeKeys: ["prerequisite:previous-study-and-guided-hours"], reviewStatus: "pending_semantic_review" }],
-  ["constraints", { sourcePages: [40], knowledgeKeys: ["constraint:paper-2-no-code", "constraint:paper-4-scope-exclusions", "constraint:paper-4-secure-environment"], reviewStatus: "pending_semantic_review" }],
+  ["progression", { sourcePages: [6, 47], knowledgeKeys: ["progression:page-5", "assessment_requirement:page-46"], reviewStatus: "pending_semantic_review" }],
+  ["constraints", { sourcePages: [40, 45], knowledgeKeys: ["constraint:paper-2-no-code", "constraint:paper-4-scope-exclusions", "constraint:paper-4-secure-environment", "constraint:page-44"], reviewStatus: "pending_semantic_review" }],
+  ["terminology", { sourcePages: [41, 42], knowledgeKeys: ["terminology:page-40", "terminology:page-41"], reviewStatus: "pending_semantic_review" }],
   ["change_history", { sourcePages: [48], knowledgeKeys: ["change-history:2027-2029-version-3"], reviewStatus: "pending_semantic_review" }],
 ]);
 const coverage = result.coverage.map((check) => {
