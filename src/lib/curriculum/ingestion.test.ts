@@ -230,28 +230,35 @@ describe("section-aware curriculum ingestion", () => {
     expect(result.knowledge[0].knowledgeKey).toBe("note:page-48");
   });
 
-  it("keeps the content-overview index separate from examinable section content", () => {
+  it("keeps both AS and A Level content-overview indexes separate from examinable content", () => {
     const result = ingestExtractedCurriculum(
       { authority: "Cambridge International", sourceUrl: "https://example.org/syllabus.pdf" },
       [
+        "-- 8 of 49 --",
+        "9 www.cambridgeinternational.org/alevel",
+        "Syllabus overview",
+        "Content overview",
+        "AS Level content",
+        "1 Information representation",
+        "1.1 Data Representation",
+        "1.2 Multimedia – Graphics, Sound",
         "-- 9 of 49 --",
         "10 www.cambridgeinternational.org/alevel",
-        "2 Syllabus overview",
-        "Content overview",
-        "1 Information representation",
-        "1.1 Number systems",
-        "1.2 Text, sound and images",
-        "13 Data representation",
+        "Syllabus overview",
+        "A Level content",
+        "13 Data Representation",
+        "13.1 User-defined data types",
         "13.2 File organisation and access",
         "13.3 Floating-point numbers, representation and manipulation",
-        "15.2 Boolean Algebra and Logic Circuits",
+        "14 Communication and internet technologies",
+        "14.1 Protocols",
       ].join("\n"),
       { pageCount: 49 },
     );
 
-    expect(result.knowledge).toHaveLength(1);
-    expect(result.knowledge[0].kind).toBe("topic");
-    expect(result.knowledge[0].knowledgeKey).toBe("topic:page-9");
+    expect(result.knowledge).toHaveLength(2);
+    expect(result.knowledge.map((item) => item.knowledgeKey)).toEqual(["topic:page-8", "topic:page-9"]);
+    expect(result.knowledge.every((item) => item.kind === "topic")).toBe(true);
     expect(result.knowledge.some((item) => item.kind === "content_scope")).toBe(false);
   });
 
