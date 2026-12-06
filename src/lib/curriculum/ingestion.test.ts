@@ -267,6 +267,7 @@ describe("section-aware curriculum ingestion", () => {
     expect(result.knowledge.map((item) => item.knowledgeKey)).toEqual([
       "topic:page-8",
       "topic:page-9",
+      "topic:page-31-context",
       "content_scope:section-13.1-page-31",
       "content_scope:section-13.2-page-31",
     ]);
