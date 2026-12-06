@@ -230,7 +230,7 @@ describe("section-aware curriculum ingestion", () => {
     expect(result.knowledge[0].knowledgeKey).toBe("note:page-48");
   });
 
-  it("keeps both AS and A Level content-overview indexes separate from examinable content", () => {
+  it("keeps syllabus overview indexes separate while retaining real A Level content sections", () => {
     const result = ingestExtractedCurriculum(
       { authority: "Cambridge International", sourceUrl: "https://example.org/syllabus.pdf" },
       [
@@ -249,17 +249,31 @@ describe("section-aware curriculum ingestion", () => {
         "13 Data Representation",
         "13.1 User-defined data types",
         "13.2 File organisation and access",
-        "13.3 Floating-point numbers, representation and manipulation",
-        "14 Communication and internet technologies",
-        "14.1 Protocols",
+        "-- 31 of 49 --",
+        "Cambridge International AS & A Level Computer Science syllabus. Subject content",
+        "32 www.cambridgeinternational.org/alevel",
+        "A Level content",
+        "13 Data Representation",
+        "13.1 User-defined data types",
+        "Candidates should be able to:",
+        "Define and use non-composite types.",
+        "13.2 File organisation and access",
+        "Candidates should be able to:",
+        "Show understanding of methods of file access.",
       ].join("\n"),
       { pageCount: 49 },
     );
 
-    expect(result.knowledge).toHaveLength(2);
-    expect(result.knowledge.map((item) => item.knowledgeKey)).toEqual(["topic:page-8", "topic:page-9"]);
-    expect(result.knowledge.every((item) => item.kind === "topic")).toBe(true);
-    expect(result.knowledge.some((item) => item.kind === "content_scope")).toBe(false);
+    expect(result.knowledge.map((item) => item.knowledgeKey)).toEqual([
+      "topic:page-8",
+      "topic:page-9",
+      "content_scope:section-13.1-page-31",
+      "content_scope:section-13.2-page-31",
+    ]);
+    expect(result.knowledge[0]?.kind).toBe("topic");
+    expect(result.knowledge[1]?.kind).toBe("topic");
+    expect(result.knowledge[2]?.content).toContain("Define and use non-composite types");
+    expect(result.knowledge[3]?.content).toContain("methods of file access");
   });
 
   it("does not mistake a contents-page section reference for syllabus content", () => {
