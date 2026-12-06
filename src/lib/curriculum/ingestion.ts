@@ -188,7 +188,10 @@ function splitPageIntoSections(page: CurriculumSection, continuation?: Curriculu
   // The AS/A Level content overview pages are indexes of section titles,
   // not examinable content. Keep each page intact so numbered references
   // cannot masquerade as full syllabus sections.
-  if (/^\s*(?:AS Level|A Level) content\s*$/im.test(page.text)) return [page];
+  if (
+    /(?:AS Level|A Level) content/i.test(page.text)
+    && /Syllabus overview/i.test(page.text)
+  ) return [page];
   const lines = page.text.split("\n");
   const headingPattern = /^\s*(\d{1,2}\.\d{1,2})(?:\s+)(.+?)\s*$/;
   const headings: Array<{ index: number; id: string; title: string }> = [];
