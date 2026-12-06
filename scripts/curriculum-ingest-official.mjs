@@ -302,6 +302,21 @@ const objectiveCoverageEvidence = {
     && objective.description.trim().length > 0
   ).map((objective) => objective.objective_key).sort(),
   reviewStatus: "pending_semantic_review",
+  totalObjectiveRecords: (objectiveRows ?? []).length,
+  parentSectionGroupCount: (objectiveRows ?? []).filter((objective) =>
+    objective.provenance?.mappingStatus === "parent-section-group-linked"
+  ).length,
+  parentSectionGroupKeys: (objectiveRows ?? [])
+    .filter((objective) => objective.provenance?.mappingStatus === "parent-section-group-linked")
+    .map((objective) => objective.objective_key).sort((a, b) => Number(a) - Number(b)),
+  parentSourceSections: [...new Set((objectiveRows ?? [])
+    .filter((objective) => objective.provenance?.mappingStatus === "parent-section-group-linked")
+    .flatMap((objective) => Array.isArray(objective.provenance?.sourceSections) ? objective.provenance.sourceSections : []))].sort(),
+  parentSourcePages: [...new Set((objectiveRows ?? [])
+    .filter((objective) => objective.provenance?.mappingStatus === "parent-section-group-linked")
+    .flatMap((objective) => Array.isArray(objective.provenance?.sourcePages) ? objective.provenance.sourcePages : [])
+    .map(Number).filter(Number.isInteger))].sort((a, b) => a - b),
+  parentReviewStatus: "pending_revision_reconciliation",
 };
 const coverageEvidence = new Map([
   ["identity", {
