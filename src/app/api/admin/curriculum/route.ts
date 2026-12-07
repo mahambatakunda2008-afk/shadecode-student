@@ -211,10 +211,25 @@ export async function POST(request: Request) {
       const provenance = objective.provenance && typeof objective.provenance === "object" ? objective.provenance : {};
       const sections = Array.isArray(provenance.sourceSections) ? provenance.sourceSections : [];
       const pages = Array.isArray(provenance.sourcePages) ? provenance.sourcePages : [];
-      const hasLocator = (typeof provenance.sourceSection === "string" && provenance.sourceSection.length > 0)
-        || (Number.isFinite(Number(provenance.sourcePage)) && provenance.sourcePage !== null)
-        || (sections.length > 0 && pages.length > 0);
-      if (!hasLocator || !objective.description?.trim()) return NextResponse.json({ error: "Objective has no usable source locator or description." }, { status: 409 });
+      const sourceSection = typeof provenance.sourceSection === "string" ? provenance.sourceSection.trim() : "";
+      const sourcePage = Number(provenance.sourcePage);
+      const mappingStatus = provenance.mappingStatus;
+      if (mappingStatus === "parent-section-group-linked" || provenance.mappingMethod === "grouped from detailed child objectives; not a direct syllabus quotation") {
+        return NextResponse.json({ error: "Grouped parent summaries are navigation aids, not direct syllabus objectives. Review their detailed child objectives instead." }, { status: 409 });
+      }
+      if (provenance.sourceSyllabus !== VERSION_SYLLABUS_ID || provenance.sourceVersion !== VERSION_LABEL) {
+        return NextResponse.json({ error: "Objective provenance does not identify the current Cambridge 9618 2027–2029 source version." }, { status: 409 });
+      }
+      const hasSectionLocator = Boolean(sourceSection) && /^\\d+(?:\\.\\d+)*$/.test(sourceSection);
+      const hasPageLocator = Number.isInteger(sourcePage) && sourcePage > 0 && sourcePage <= 49;
+      const hasGroupedLocators = sections.length > 0 && pages.length > 0
+        && sections.every((section: unknown) => typeof section === "string" && /^\\d+(?:\\.\\d+)*$/.test(section))
+        && pages.every((page: unknown) => Number.isInteger(Number(page)) && Number(page) > 0 && Number(page) <= 49);
+      if (!["section-linked", "page-linked", "page-fallback"].includes(mappingStatus)
+        || (!hasSectionLocator && !hasPageLocator && !hasGroupedLocators)
+        || !objective.description?.trim()) {
+        return NextResponse.json({ error: "Objective has no valid, current-version source locator or description. Resolve its provenance before approval." }, { status: 409 });
+      }
       const reviewedAt = new Date().toISOString();
       const nextProvenance = {
         ...provenance, mappingStatus: "verified", reviewStatus: "verified",
