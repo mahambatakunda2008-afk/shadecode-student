@@ -37,6 +37,22 @@ const { data: objectiveRows, error: objectiveRowsError } = await db
   .select("objective_key, title, description, status, provenance")
   .eq("curriculum_version_id", version.id);
 if (objectiveRowsError) throw new Error(`Objective locator lookup failed: ${objectiveRowsError.message}`);
+// Bind draft objective locators to the exact fetched PDF revision. Do not
+// rewrite verified records: a changed source requires a fresh human review.
+for (const objective of objectiveRows ?? []) {
+  const provenance = objective.provenance && typeof objective.provenance === "object" ? objective.provenance : {};
+  if (objective.status !== "draft"
+    || provenance.sourceSyllabus !== version.syllabus_id
+    || provenance.sourceVersion !== version.syllabus_version
+    || provenance.sourceDocument !== source.id) continue;
+  if (provenance.documentHash === fetched.contentHash) continue;
+  const { error: objectiveHashError } = await db.from("curriculum_objectives")
+    .update({ provenance: { ...provenance, documentHash: fetched.contentHash } })
+    .eq("curriculum_version_id", version.id)
+    .eq("objective_key", objective.objective_key)
+    .eq("status", "draft");
+  if (objectiveHashError) throw new Error(`Objective revision binding failed for ${objective.objective_key}: ${objectiveHashError.message}`);
+}
 const objectiveKeysByPage = new Map();
 const objectiveKeysBySection = new Map();
 for (const objective of objectiveRows ?? []) {
