@@ -293,6 +293,7 @@ export default function CurriculumReviewPage() {
               const sourcePages = Array.isArray(provenance.sourcePages) ? provenance.sourcePages : [];
               const singleSection = provenance.sourceSection;
               const singlePage = provenance.sourcePage;
+              const groupedParent = provenance.mappingStatus === "parent-section-group-linked" || provenance.mappingMethod === "grouped from detailed child objectives; not a direct syllabus quotation";
               // In this Cambridge 2027–2029 PDF, printed page labels are one
               // greater than the physical PDF page index (the PDF has an
               // unnumbered opening page). Prefer explicit physical provenance.
@@ -317,7 +318,7 @@ export default function CurriculumReviewPage() {
                   <h3 className="mt-2 font-semibold text-[var(--foreground)]">{objective.title}</h3>
                   <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[var(--muted-foreground)]">{objective.description}</p>
                   <p className="mt-3 text-xs text-[var(--muted-foreground)]">Mapped source: {locators}</p>
-                  {sourceSections.length > 0 && <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-300">Grouped parent mapping: inspect every cited child section. This is not a direct syllabus quotation.</p>}
+                  {groupedParent ? <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs leading-5 text-amber-800 dark:text-amber-200"><strong>Navigation summary only.</strong> This grouped parent is not a direct syllabus objective and cannot be approved. Review the detailed child objectives instead.</div> : (
                   <div className="mt-4 space-y-3 border-t border-[var(--card-border)] pt-3">
                     <label className="flex items-start gap-2 text-xs leading-5 text-[var(--foreground)]">
                       <input type="checkbox" checked={confirmed[key] === true} onChange={(event) => setConfirmed((current) => ({ ...current, [key]: event.target.checked }))} className="mt-1 accent-[var(--primary)]" />
@@ -330,6 +331,7 @@ export default function CurriculumReviewPage() {
                       </button>
                     </div>
                   </div>
+                  )}
                 </article>
               );
             })}
