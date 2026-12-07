@@ -161,6 +161,13 @@ export async function POST(request: Request) {
       }
       const wrongSource = knowledgeKeys.some((key: string) => linkedByKey.get(key)?.source_document_id !== version.source_document_id);
       if (wrongSource) return NextResponse.json({ error: "Some linked knowledge records do not belong to the current Cambridge source document." }, { status: 409 });
+      const staleSourceEvidence = knowledgeKeys.some((key: string) => {
+        const provenance = linkedByKey.get(key)?.provenance ?? {};
+        return !version.document_hash || provenance.documentHash !== version.document_hash;
+      });
+      if (staleSourceEvidence) {
+        return NextResponse.json({ error: "Some linked knowledge evidence was not extracted from the current source-document revision. Reconcile it before verification." }, { status: 409 });
+      }
       const linkedPages = new Set(knowledgeKeys.flatMap((key: string) => {
         const provenance = linkedByKey.get(key)?.provenance ?? {};
         return [provenance.sourcePage, ...(Array.isArray(provenance.sourcePages) ? provenance.sourcePages : [])]
