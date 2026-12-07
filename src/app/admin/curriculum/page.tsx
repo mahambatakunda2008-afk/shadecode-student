@@ -204,7 +204,12 @@ export default function CurriculumReviewPage() {
       {error && <div role="alert" className="rounded-xl border border-red-300/50 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">{error}</div>}
       {notice && <div role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300">{notice}</div>}
 
-      <section className="rounded-2xl border border-[var(--card-border)] bg-[var(--surface)] px-4 py-3 text-xs text-[var(--muted-foreground)]">\n        <div className="font-semibold text-[var(--foreground)]">Source revision under review</div>\n        <div className="mt-1 break-all">Document ID: {payload?.version?.source_document_id ?? "not linked"}</div>\n        <div className="mt-1 break-all">SHA-256: {payload?.version?.document_hash ?? "not recorded"}</div>\n        <p className="mt-2">A source hash identifies the exact PDF revision. Evidence from another revision must be reconciled before approval.</p>\n      </section>
+      <section className="rounded-2xl border border-[var(--card-border)] bg-[var(--surface)] px-4 py-3 text-xs text-[var(--muted-foreground)]">
+        <div className="font-semibold text-[var(--foreground)]">Source revision under review</div>
+        <div className="mt-1 break-all">Document ID: {payload?.version?.source_document_id ?? "not linked"}</div>
+        <div className="mt-1 break-all">SHA-256: {payload?.version?.document_hash ?? "not recorded"}</div>
+        <p className="mt-2">A source hash identifies the exact PDF revision. Evidence from another revision must be reconciled before approval.</p>
+      </section>
 
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <Stat label="Draft knowledge" value={payload?.count ?? "—"} detail="Records in this review queue" />
