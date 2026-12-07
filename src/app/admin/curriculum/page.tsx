@@ -293,16 +293,25 @@ export default function CurriculumReviewPage() {
               const sourcePages = Array.isArray(provenance.sourcePages) ? provenance.sourcePages : [];
               const singleSection = provenance.sourceSection;
               const singlePage = provenance.sourcePage;
+              // In this Cambridge 2027–2029 PDF, printed page labels are one
+              // greater than the physical PDF page index (the PDF has an
+              // unnumbered opening page). Prefer explicit physical provenance.
+              const printedPageForLink = Number(singlePage ?? sourcePages[0]);
+              const physicalPdfPage = Number.isInteger(Number(provenance.pdfPage)) && Number(provenance.pdfPage) > 0
+                ? Number(provenance.pdfPage)
+                : Number.isInteger(printedPageForLink) && printedPageForLink > 1
+                  ? printedPageForLink - 1
+                  : null;
               const locators = sourceSections.length
-                ? sourceSections.map((section: string, index: number) => `${section} (p. ${sourcePages[index] ?? "?"})`).join(", ")
-                : singleSection ? `${singleSection} (p. ${singlePage ?? "?"})` : `PDF page ${provenance.pdfPage ?? "not recorded"}`;
+                ? sourceSections.map((section: string, index: number) => `${section} (printed p. ${sourcePages[index] ?? "?"})`).join(", ")
+                : singleSection ? `${singleSection} (printed p. ${singlePage ?? "?"})` : `PDF page ${provenance.pdfPage ?? "not recorded"}`;
               const note = notes[key] ?? "";
               return (
                 <article key={objective.id} className="rounded-2xl border border-[var(--card-border)] bg-[var(--surface)] p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[11px] font-bold uppercase tracking-wide text-[var(--primary)]">{objective.objective_key}</span>
-                    {Number.isInteger(Number(provenance.pdfPage)) && Number(provenance.pdfPage) > 0
-                      ? <a href={`${SOURCE_URL}#page=${Number(provenance.pdfPage)}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)]">Open Cambridge PDF page {Number(provenance.pdfPage)} <ExternalLink size={12} /></a>
+                    {physicalPdfPage
+                      ? <a href={`${SOURCE_URL}#page=${physicalPdfPage}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)]">Open PDF page {physicalPdfPage}{printedPageForLink > 0 ? ` · printed p. ${printedPageForLink}` : ""} <ExternalLink size={12} /></a>
                       : <span className="text-xs text-[var(--muted-foreground)]">Physical PDF page not recorded; use the printed-page locator below.</span>}
                   </div>
                   <h3 className="mt-2 font-semibold text-[var(--foreground)]">{objective.title}</h3>
