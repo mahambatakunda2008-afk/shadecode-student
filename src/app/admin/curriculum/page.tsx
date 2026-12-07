@@ -240,7 +240,7 @@ export default function CurriculumReviewPage() {
                   <span className={statusClass(item.status)}>{item.status}</span>
                 </div>
                 {sourcePages.length > 0 && (
-                  <a href={`${SOURCE_URL}#page=${Number(sourcePages[0]) - 1}`} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--primary)]">
+                  <a href={`${SOURCE_URL}#page=${Number(sourcePages[0])}`} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--primary)]">
                     Printed pages {sourcePages.join(", ")} · open source <ExternalLink size={11} />
                   </a>
                 )}
@@ -299,7 +299,7 @@ export default function CurriculumReviewPage() {
                 <article key={objective.id} className="rounded-2xl border border-[var(--card-border)] bg-[var(--surface)] p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[11px] font-bold uppercase tracking-wide text-[var(--primary)]">{objective.objective_key}</span>
-                    <a href={`${SOURCE_URL}#page=${provenance.pdfPage ?? (singlePage ? Number(singlePage) - 1 : sourcePages[0] ? Number(sourcePages[0]) - 1 : 1)}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)]">Open Cambridge source <ExternalLink size={12} /></a>
+                    <a href={`${SOURCE_URL}#page=${provenance.pdfPage ?? (singlePage ? Number(singlePage) : sourcePages[0] ? Number(sourcePages[0]) : 1)}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)]">Open Cambridge source <ExternalLink size={12} /></a>
                   </div>
                   <h3 className="mt-2 font-semibold text-[var(--foreground)]">{objective.title}</h3>
                   <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[var(--muted-foreground)]">{objective.description}</p>
