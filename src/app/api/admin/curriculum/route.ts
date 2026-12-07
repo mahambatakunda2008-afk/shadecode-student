@@ -38,7 +38,7 @@ export async function GET(request: Request) {
 
     let versionQuery = db
       .from("curriculum_versions")
-      .select("id, board_id, syllabus_id, syllabus_version, subject_id, status, provenance")
+      .select("id, board_id, syllabus_id, syllabus_version, subject_id, status, provenance, source_document_id, document_hash")
       .eq("syllabus_id", VERSION_SYLLABUS_ID)
       .eq("syllabus_version", VERSION_LABEL);
     if (requestedVersionId) versionQuery = versionQuery.eq("id", requestedVersionId);
