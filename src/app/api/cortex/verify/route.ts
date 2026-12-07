@@ -289,6 +289,18 @@ export async function POST(req: Request) {
     const visualContext = visualContexts.length ? "\nVisual evidence supplied by the student (labels/notes are student-provided, not verified):\n" + visualContexts.map((item, index) => (index + 1) + ". " + item).join("\n") : "";
     const evidencePrompt = (prompt: string) => prompt + visualContext;
 
+    if (mode === "practice") {
+      if (!question) return NextResponse.json({ error: "A source question is required to create transfer practice." }, { status: 400 });
+      const prompt = `You are Cortex, a careful ${subject} teacher. Create ONE fresh transfer-practice question based on the source question below. Test the same underlying skill and topic, but change the values, context, representation, or reasoning demand so it is not a copy. Keep it appropriate to the student's curriculum and level. Do not include a solution, hints, marking rubric, or answer. The question must be self-contained and answerable without the original question. If the source question is too unclear to identify the skill, return an error object instead.\nSubject: ${subject}\nTopic: ${requestedTopicId || "Use the source question's topic"}\nSource question: ${question}\nStudent's prior attempt: ${studentAnswer || "Not supplied"}\nReturn ONLY JSON: {"practiceQuestion":"...","skill":"short skill label"}`;
+      const generated = await runStructured(prompt);
+      const practiceQuestion = typeof generated.practiceQuestion === "string" ? generated.practiceQuestion.trim() : "";
+      const skill = typeof generated.skill === "string" ? generated.skill.trim().slice(0, 120) : "";
+      if (practiceQuestion.length < 12 || practiceQuestion.length > 4000) {
+        return NextResponse.json({ error: "Cortex could not create a reliable fresh practice question. Try again with a clearer source question." }, { status: 502 });
+      }
+      return NextResponse.json({ practiceQuestion, skill, generated: true });
+    }
+
     if (mode === "check") {
       if (!question && !studentAnswer && images.length === 0) return NextResponse.json({ error: "Add a question, your working, or a photo first." }, { status: 400 });
       const result = await runStructured(evidencePrompt(checkPrompt(subject, question, studentAnswer, learnerContext)), images);
