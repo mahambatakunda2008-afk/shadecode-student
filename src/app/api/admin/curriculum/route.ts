@@ -227,10 +227,10 @@ export async function POST(request: Request) {
       if (provenance.sourceSyllabus !== VERSION_SYLLABUS_ID || provenance.sourceVersion !== VERSION_LABEL) {
         return NextResponse.json({ error: "Objective provenance does not identify the current Cambridge 9618 2027–2029 source version." }, { status: 409 });
       }
-      const hasSectionLocator = Boolean(sourceSection) && /^\\d+(?:\\.\\d+)*$/.test(sourceSection);
+      const hasSectionLocator = Boolean(sourceSection) && /^\d+(?:\.\d+)*$/.test(sourceSection);
       const hasPageLocator = Number.isInteger(sourcePage) && sourcePage > 0 && sourcePage <= 49;
       const hasGroupedLocators = sections.length > 0 && pages.length > 0
-        && sections.every((section: unknown) => typeof section === "string" && /^\\d+(?:\\.\\d+)*$/.test(section))
+        && sections.every((section: unknown) => typeof section === "string" && /^\d+(?:\.\d+)*$/.test(section))
         && pages.every((page: unknown) => Number.isInteger(Number(page)) && Number(page) > 0 && Number(page) <= 49);
       if (!["section-linked", "page-linked", "page-fallback"].includes(mappingStatus)
         || (!hasSectionLocator && !hasPageLocator && !hasGroupedLocators)
