@@ -216,6 +216,9 @@ export async function POST(request: Request) {
       if (versionError) throw versionError;
       if (!version?.source_document_id) return NextResponse.json({ error: "The objective is not attached to the approved Cambridge source document." }, { status: 403 });
       const provenance = objective.provenance && typeof objective.provenance === "object" ? objective.provenance : {};
+      if (!version.document_hash || provenance.documentHash !== version.document_hash) {
+        return NextResponse.json({ error: "Objective evidence does not carry the current Cambridge PDF revision hash. Re-ingest or reconcile its provenance before approval." }, { status: 409 });
+      }
       const sections = Array.isArray(provenance.sourceSections) ? provenance.sourceSections : [];
       const pages = Array.isArray(provenance.sourcePages) ? provenance.sourcePages : [];
       const sourceSection = typeof provenance.sourceSection === "string" ? provenance.sourceSection.trim() : "";
@@ -281,7 +284,7 @@ export async function POST(request: Request) {
 
     const { data: version, error: versionError } = await db
       .from("curriculum_versions")
-      .select("id, source_document_id")
+      .select("id, source_document_id, document_hash")
       .eq("id", record.curriculum_version_id)
       .eq("syllabus_id", VERSION_SYLLABUS_ID)
       .eq("syllabus_version", VERSION_LABEL)
@@ -292,6 +295,9 @@ export async function POST(request: Request) {
     }
 
     const provenance = record.provenance && typeof record.provenance === "object" ? record.provenance : {};
+    if (!version.document_hash || provenance.documentHash !== version.document_hash) {
+      return NextResponse.json({ error: "Knowledge evidence does not carry the current Cambridge PDF revision hash. Re-ingest or reconcile its provenance before approval." }, { status: 409 });
+    }
     const mappingStatus = provenance.mappingStatus;
     const hasSourceLocator = [provenance.sourcePage, provenance.pdfPage].some(
       (value) => value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value)),
