@@ -416,7 +416,8 @@ export default function CurriculumReviewPage() {
                       <span>Mapping: {record.provenance?.mappingStatus ?? "unmapped"}</span>
                       <span>PDF page: {physicalPage ?? "not recorded"}</span>
                       <span>Printed page: {record.provenance?.sourcePage ?? "not recorded"}</span>
-                      <span>Section: {record.provenance?.sourceSection ?? "page-level"}</span>\n                      <span>Source hash: {typeof record.provenance?.documentHash === "string" ? `${record.provenance.documentHash.slice(0, 12)}…` : "not recorded"}</span>
+                      <span>Section: {record.provenance?.sourceSection ?? "page-level"}</span>
+                      <span>Source hash: {typeof record.provenance?.documentHash === "string" ? `${record.provenance.documentHash.slice(0, 12)}…` : "not recorded"}</span>
                     </div>
                     <label className="flex items-start gap-2 text-xs leading-5 text-[var(--foreground)]">
                       <input
