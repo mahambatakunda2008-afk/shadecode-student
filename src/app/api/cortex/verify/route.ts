@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { callAI } from "@/lib/ai";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createClient } from "@supabase/supabase-js";
@@ -123,8 +124,23 @@ type StructuredVerifyResult = Record<string, unknown> & {
   retakeReason?: string;
 };
 
-async function runStructured(prompt: string, images: Array<{ data: string; mimeType: string }> = []): Promise<StructuredVerifyResult> {
-  const providers = [() => gemini(prompt, images), () => openAI(prompt, images)];
+async function runStructured(prompt: string, images: Array<{ data: string; mimeType: string }> = [], userId: string): Promise<StructuredVerifyResult> {
+  const providers = [
+    async () => {
+      const text = await callAI(prompt, 5000, {
+        userId,
+        feature: "cortex",
+        subfeature: "verify",
+        media: images,
+        jsonResponse: true,
+        skipCurriculumGrounding: true,
+      });
+      if (!text) throw new Error("The shared Cortex AI provider chain returned no response.");
+      return { text, provider: "cortex-runtime", model: "shared-provider-chain" };
+    },
+    () => gemini(prompt, images),
+    () => openAI(prompt, images),
+  ];
   let lastError: unknown;
   for (const provider of providers) {
     try {
@@ -292,7 +308,7 @@ export async function POST(req: Request) {
     if (mode === "practice") {
       if (!question) return NextResponse.json({ error: "A source question is required to create transfer practice." }, { status: 400 });
       const prompt = `You are Cortex, a careful ${subject} teacher. Create ONE fresh transfer-practice question based on the source question below. Test the same underlying skill and topic, but change the values, context, representation, or reasoning demand so it is not a copy. Keep it appropriate to the student's curriculum and level. Do not include a solution, hints, marking rubric, or answer. The question must be self-contained and answerable without the original question. If the source question is too unclear to identify the skill, return an error object instead.\nSubject: ${subject}\nTopic: ${requestedTopicId || "Use the source question's topic"}\nSource question: ${question}\nStudent's prior attempt: ${studentAnswer || "Not supplied"}\nReturn ONLY JSON: {"practiceQuestion":"...","skill":"short skill label"}`;
-      const generated = await runStructured(prompt);
+      const generated = await runStructured(prompt, [], user.id);
       const practiceQuestion = typeof generated.practiceQuestion === "string" ? generated.practiceQuestion.trim() : "";
       const skill = typeof generated.skill === "string" ? generated.skill.trim().slice(0, 120) : "";
       if (practiceQuestion.length < 12 || practiceQuestion.length > 4000) {
@@ -303,7 +319,7 @@ export async function POST(req: Request) {
 
     if (mode === "check") {
       if (!question && !studentAnswer && images.length === 0) return NextResponse.json({ error: "Add a question, your working, or a photo first." }, { status: 400 });
-      const result = await runStructured(evidencePrompt(checkPrompt(subject, question, studentAnswer, learnerContext)), images);
+      const result = await runStructured(evidencePrompt(checkPrompt(subject, question, studentAnswer, learnerContext)), images, user.id);
       if (result.needsRetake) return NextResponse.json({ needsRetake: true, retakeReason: result.retakeReason || "I could not read the work clearly enough." }, { status: 422 });
       if (!validCheck(result)) return NextResponse.json({ error: "Cortex returned an unverified assessment. No score was recorded. Please try again." }, { status: 502 });
       return NextResponse.json(result);
@@ -329,7 +345,7 @@ export async function POST(req: Request) {
 FORMATTING RULES (mandatory): Write every mathematical expression using valid LaTeX delimiters: use \\( ... \\) for inline mathematics and \\[ ... \\] for standalone/display mathematics. Never leave equations, variables, subscripts, superscripts, fractions, roots, coordinates or operators as unformatted plain-text fragments. Use valid LaTeX such as \\frac{a}{b}, \\sqrt{10}, x_{B}, r^2, and \\begin{aligned}...\\end{aligned}. Keep each complete expression inside its delimiters. Do not split a mathematical expression across ordinary prose lines. Define every symbol before using it, preserve all signs and brackets, and show substitutions in complete equations. Use numbered steps with one clear operation per step. End with a clearly labelled final answer. Before returning, independently check every substitution, arithmetic operation, sign, coordinate, exponent and final result; the finalAnswer must agree exactly with the worked solution. If the question image is unclear or a symbol cannot be read confidently, state the uncertainty and do not guess. Never omit mathematical symbols to make the prose shorter.
 
 Keep explanations student-friendly and curriculum-aware. Return ONLY valid JSON with the requested help-level field; all math delimiters must be inside the JSON string values.`;
-      const result = await runStructured(evidencePrompt(prompt), images);
+      const result = await runStructured(evidencePrompt(prompt), images, user.id);
       const helpLevel = level as VerifyHelpLevel;
       if (!isValidHelpResult(result, helpLevel)) return NextResponse.json({ error: "Cortex returned incomplete help for the selected level. Please try again." }, { status: 502 });
       if (helpLevel === "solution" && /math/i.test(subject)) {
@@ -348,7 +364,7 @@ Return ONLY JSON: {"consistent":true,"issues":[]}
 Set consistent=false if any substitution, arithmetic, sign, coordinate, exponent, equation, or final answer is wrong, missing, or contradicts another line. Recalculate independently from the original question and any supplied image evidence. Do not accept a final answer merely because it repeats the solution. If the question is ambiguous or cannot be independently checked, set consistent=false and explain why in issues.`;
         // Include the original image evidence as well. Without it, image-only
         // questions cannot be independently audited and must not be guessed.
-        const audit = await runStructured(auditPrompt, images);
+        const audit = await runStructured(auditPrompt, images, user.id);
         if (!isCleanMathematicalAudit(audit)) {
           return NextResponse.json({ error: "Cortex detected a possible mathematical inconsistency and withheld this solution. Please try again." }, { status: 502 });
         }
