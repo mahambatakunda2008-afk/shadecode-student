@@ -236,7 +236,10 @@ export default function LearnPageResilient() {
     // Keep the learner's enrolled subjects beside the local workspace so Learn
     // can validate and prefill topics even when Supabase cannot restore a session.
     try {
-      localStorage.setItem(`shadecode:profile:${ownerUserId}`, JSON.stringify({
+      const profileKey = `shadecode:profile:${ownerUserId}`;
+      const existingProfile = JSON.parse(localStorage.getItem(profileKey) || "{}") as Record<string, unknown>;
+      localStorage.setItem(profileKey, JSON.stringify({
+        ...existingProfile,
         subjects: (data.subjects ?? []).map((item: { name?: unknown }) => item.name).filter((name: unknown): name is string => typeof name === "string" && name.trim().length > 0),
         cachedAt: new Date().toISOString(),
       }));
