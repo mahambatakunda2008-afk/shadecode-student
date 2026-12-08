@@ -797,6 +797,14 @@ export default function QuizPage() {
           <ArrowLeft size={14} aria-hidden="true" /> Back to lesson
         </Link>
 
+        {submissionError && (
+          <div role="alert" className="mb-5 rounded-xl border border-[var(--danger)]/30 bg-[var(--danger-soft)] px-4 py-3">
+            <p className="text-sm font-semibold text-[var(--danger)]">Retake could not start</p>
+            <p className="mt-1 text-sm text-[var(--muted-foreground)]">{submissionError}</p>
+            <p className="mt-2 text-xs text-[var(--muted-foreground)]">Your previous result is still saved. You can retry without losing it.</p>
+          </div>
+        )}
+
         {/* Score hero */}
         <div className="relative mb-6 animate-[ssc-page-in_400ms_ease_both] overflow-hidden rounded-[22px] border border-[var(--card-border)] bg-[var(--card)] px-6 py-9 text-center">
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_60%_0%,var(--primary-glow),transparent_60%)]" />
