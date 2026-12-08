@@ -100,6 +100,19 @@ function writeLessonNotesSnapshot(userId: string, lessonId: string, content: str
   }
 }
 
+async function saveLessonNotesToCloud(accessToken: string, lessonId: string, content: string, savedAt: string): Promise<{ content: string; savedAt: string }> {
+  const response = await fetch("/api/learn/notes", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+    body: JSON.stringify({ lessonId, content, savedAt }),
+  });
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !result?.note || typeof result.note.content !== "string" || typeof result.note.savedAt !== "string") {
+    throw new Error(result?.error || "Lesson notes are saved on this device and will sync when online.");
+  }
+  return result.note;
+}
+
 // Keep model paragraph and equation boundaries intact. Splitting at every
 // sentence-ending period breaks decimals, abbreviations and equations.
 
@@ -168,6 +181,7 @@ export default function LessonDetailPage() {
   const [notesReady, setNotesReady] = useState(false);
   const [notesOwner, setNotesOwner] = useState("");
   const [notesSavedAt, setNotesSavedAt] = useState<string | null>(null);
+  const [notesSyncStatus, setNotesSyncStatus] = useState<"idle" | "syncing" | "synced" | "pending">("idle");
   // The note text that is known to be on the device. Autosave and the status label compare against it so the UI
   // never claims "Saved" for text that has not been written yet, and never writes an unchanged/empty note.
   const [savedNotes, setSavedNotes] = useState("");
@@ -176,9 +190,15 @@ export default function LessonDetailPage() {
   const [syncingGeneratedLesson, setSyncingGeneratedLesson] = useState(false);
   const [generatedLessonSyncMessage, setGeneratedLessonSyncMessage] = useState("");
   const restoredScrollRef = useRef(false);
+  const notesCloudLoadedRef = useRef(false);
   const narration = useLessonNarration(lesson?.blocks ?? []);
 
   const notesRecordId = (userId: string) => `lesson-notes:${userId}:${lessonId}`;
+
+  useEffect(() => {
+    notesCloudLoadedRef.current = false;
+    setNotesSyncStatus("idle");
+  }, [currentUser, lessonId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -215,6 +235,59 @@ export default function LessonDetailPage() {
     return () => { cancelled = true; };
   }, [currentUser, lessonId]);
 
+  // Merge account-backed notes with the newest device snapshot. Local edits are
+  // never discarded: a newer device copy is uploaded; a newer cloud copy is
+  // restored to both local stores.
+  useEffect(() => {
+    if (!currentUser || !lesson || !notesReady || notesOwner !== currentUser || !accessToken || notesCloudLoadedRef.current) return;
+    notesCloudLoadedRef.current = true;
+    let cancelled = false;
+    void (async () => {
+      if (!navigator.onLine) {
+        setNotesSyncStatus("pending");
+        return;
+      }
+      setNotesSyncStatus("syncing");
+      const response = await fetch(`/api/learn/notes?lessonId=${encodeURIComponent(lessonId)}`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(result?.error || "Could not load cloud notes.");
+      const remote = result?.note;
+      if (remote && typeof remote.content === "string" && typeof remote.savedAt === "string") {
+        const localTime = notesSavedAt ? Date.parse(notesSavedAt) : 0;
+        const remoteTime = Date.parse(remote.savedAt);
+        if (!localTime || remoteTime > localTime) {
+          setPersonalNotes(remote.content);
+          setSavedNotes(remote.content);
+          setNotesSavedAt(remote.savedAt);
+          writeLessonNotesSnapshot(currentUser, lessonId, remote.content, remote.savedAt);
+          await localFirstStore.upsert({
+            id: notesRecordId(currentUser), entity: "study_state", entityId: lessonId,
+            userId: currentUser, payload: { content: remote.content, savedAt: remote.savedAt },
+          });
+        } else if (notesSavedAt) {
+          const synced = await saveLessonNotesToCloud(accessToken, lessonId, personalNotes, notesSavedAt);
+          if (synced.content !== personalNotes) setPersonalNotes(synced.content);
+          setSavedNotes(synced.content);
+          setNotesSavedAt(synced.savedAt);
+          writeLessonNotesSnapshot(currentUser, lessonId, synced.content, synced.savedAt);
+        }
+      } else if (notesSavedAt) {
+        const synced = await saveLessonNotesToCloud(accessToken, lessonId, personalNotes, notesSavedAt);
+        if (synced.content !== personalNotes) setPersonalNotes(synced.content);
+        setSavedNotes(synced.content);
+        setNotesSavedAt(synced.savedAt);
+        writeLessonNotesSnapshot(currentUser, lessonId, synced.content, synced.savedAt);
+      }
+      if (!cancelled) setNotesSyncStatus("synced");
+    })().catch(error => {
+      console.error("[LessonNotes] Cloud sync pending:", error);
+      if (!cancelled) setNotesSyncStatus("pending");
+    });
+    return () => { cancelled = true; };
+  }, [currentUser, lesson, lessonId, notesReady, notesOwner, accessToken, notesSavedAt, personalNotes, notesSyncStatus]);
+
   useEffect(() => {
     if (!currentUser || !lesson || !notesReady || notesOwner !== currentUser) return;
     if (personalNotes === savedNotes) return;
@@ -227,11 +300,29 @@ export default function LessonDetailPage() {
         entityId: lessonId,
         userId: currentUser,
         payload: { content, savedAt },
-      }).then(() => { setSavedNotes(content); setNotesSavedAt(savedAt); })
-        .catch(error => console.error("[LessonNotes] Local save failed:", error));
+      }).then(async () => {
+        setSavedNotes(content);
+        setNotesSavedAt(savedAt);
+        if (!accessToken || !navigator.onLine) {
+          setNotesSyncStatus("pending");
+          return;
+        }
+        setNotesSyncStatus("syncing");
+        try {
+          const synced = await saveLessonNotesToCloud(accessToken, lessonId, content, savedAt);
+          if (synced.content !== content) setPersonalNotes(synced.content);
+          setSavedNotes(synced.content);
+          setNotesSavedAt(synced.savedAt);
+          writeLessonNotesSnapshot(currentUser, lessonId, synced.content, synced.savedAt);
+          setNotesSyncStatus("synced");
+        } catch (error) {
+          console.error("[LessonNotes] Cloud save pending:", error);
+          setNotesSyncStatus("pending");
+        }
+      }).catch(error => console.error("[LessonNotes] Local save failed:", error));
     }, 450);
     return () => window.clearTimeout(timeout);
-  }, [currentUser, lesson, lessonId, notesReady, notesOwner, personalNotes, savedNotes]);
+  }, [currentUser, lesson, lessonId, notesReady, notesOwner, personalNotes, savedNotes, accessToken]);
 
   // Flush a pending note immediately when the page is hidden or closed, so typing then leaving within the
   // debounce window cannot lose the student's text.
@@ -242,6 +333,15 @@ export default function LessonDetailPage() {
     content: personalNotes,
     dirty: Boolean(currentUser && lesson && notesReady && notesOwner === currentUser && personalNotes !== savedNotes),
   };
+  useEffect(() => {
+    const retryCloudNotes = () => {
+      notesCloudLoadedRef.current = false;
+      setNotesSyncStatus("idle");
+    };
+    window.addEventListener("online", retryCloudNotes);
+    return () => window.removeEventListener("online", retryCloudNotes);
+  }, []);
+
   useEffect(() => {
     const flush = () => {
       const pending = pendingNotesRef.current;
@@ -635,9 +735,9 @@ export default function LessonDetailPage() {
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 10 }}>
               <div>
                 <h2 id="personal-notes-title" style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>My lesson notes</h2>
-                <p style={{ margin: "4px 0 0", color: "var(--muted-foreground)", fontSize: 12 }}>Private to this account on this device. Notes save automatically, including offline.</p>
+                <p style={{ margin: "4px 0 0", color: "var(--muted-foreground)", fontSize: 12 }}>Private to your account. Saves on this device first, then syncs when online.</p>
               </div>
-              <span role="status" style={{ color: "var(--muted-foreground)", fontSize: 11, whiteSpace: "nowrap" }}>{!notesReady ? "Loading…" : personalNotes !== savedNotes ? "Saving…" : notesSavedAt ? "Saved on device" : "Ready"}</span>
+              <span role="status" style={{ color: "var(--muted-foreground)", fontSize: 11, whiteSpace: "nowrap" }}>{!notesReady ? "Loading…" : personalNotes !== savedNotes ? "Saving…" : notesSyncStatus === "syncing" ? "Syncing…" : notesSyncStatus === "pending" ? "Saved locally · sync pending" : notesSyncStatus === "synced" ? "Synced to account" : notesSavedAt ? "Saved on device" : "Ready"}</span>
             </div>
             <textarea
               aria-label="Personal notes for this lesson"
