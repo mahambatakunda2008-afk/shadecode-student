@@ -22,13 +22,16 @@ function enqueue(key: string, event: ActivityEvent) {
   }
 }
 
-export default function LessonActivityTracker({ lessonId, userId, onViewedSections }: {
+export default function LessonActivityTracker({ lessonId, userId, onViewedSections, onTimeSpentSeconds }: {
   lessonId: string;
   userId: string;
   onViewedSections: (sections: string[]) => void;
+  onTimeSpentSeconds?: (seconds: number) => void;
 }) {
   const callbackRef = useRef(onViewedSections);
+  const timeCallbackRef = useRef(onTimeSpentSeconds);
   callbackRef.current = onViewedSections;
+  timeCallbackRef.current = onTimeSpentSeconds;
 
   useEffect(() => {
     if (!lessonId || !userId) return;
@@ -98,6 +101,13 @@ export default function LessonActivityTracker({ lessonId, userId, onViewedSectio
     }, { threshold: [0.2, 0.5, 0.75], rootMargin: "-12% 0px -35% 0px" });
     document.querySelectorAll<HTMLElement>(".lesson-unit[id]").forEach(section => observer.observe(section));
 
+    const reportLocalTime = () => {
+      const queuedSeconds = readQueue(key).reduce((sum, event) =>
+        sum + (event.type === "reading_time" ? event.durationSeconds : 0), 0);
+      timeCallbackRef.current?.(queuedSeconds);
+    };
+    reportLocalTime();
+
     const loadRemote = async () => {
       if (!navigator.onLine) return;
       const accessToken = await token();
@@ -107,6 +117,12 @@ export default function LessonActivityTracker({ lessonId, userId, onViewedSectio
         if (!response.ok) return;
         const result = await response.json();
         if (!disposed && Array.isArray(result.viewedSections)) callbackRef.current(result.viewedSections.filter((id: unknown): id is string => typeof id === "string"));
+        if (!disposed) {
+          const queuedSeconds = readQueue(key).reduce((sum, event) =>
+            sum + (event.type === "reading_time" ? event.durationSeconds : 0), 0);
+          const remoteSeconds = Number.isFinite(result.timeSpentSeconds) ? Math.max(0, Number(result.timeSpentSeconds)) : 0;
+          timeCallbackRef.current?.(remoteSeconds + queuedSeconds);
+        }
       } catch {}
     };
     const visibility = () => {
