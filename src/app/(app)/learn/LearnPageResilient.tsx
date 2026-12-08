@@ -237,7 +237,7 @@ export default function LearnPageResilient() {
     // can validate and prefill topics even when Supabase cannot restore a session.
     try {
       localStorage.setItem(`shadecode:profile:${ownerUserId}`, JSON.stringify({
-        subjects: (data.subjects ?? []).map((item) => item.name).filter((name): name is string => typeof name === "string" && name.trim().length > 0),
+        subjects: (data.subjects ?? []).map((item: { name?: unknown }) => item.name).filter((name: unknown): name is string => typeof name === "string" && name.trim().length > 0),
         cachedAt: new Date().toISOString(),
       }));
     } catch {
