@@ -43,6 +43,6 @@ describe("parseLesson", () => {
 
   it("rejects payloads outside the supported block-count range", () => {
     expect(parseLesson(payload(validBlocks().slice(0, 7)))).toBeNull();
-    expect(parseLesson(payload([...validBlocks(), ...validBlocks(), ...validBlocks()]))).toBeNull();
+    expect(parseLesson(payload([...validBlocks(), ...validBlocks(), ...validBlocks(), ...validBlocks(), ...validBlocks()]))).toBeNull();
   });
 });
