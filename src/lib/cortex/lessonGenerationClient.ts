@@ -134,10 +134,16 @@ async function findCachedClassicLesson(subject: string, topic: string): Promise<
   if (!isBrowser()) return null;
   try {
     const { createClient } = await import("@/lib/supabase/client");
-    const { data } = await createClient().auth.getSession();
+    let sessionUserId: string | null = null;
+    try {
+      const { data } = await createClient().auth.getSession();
+      sessionUserId = data.session?.user.id ?? null;
+    } catch {
+      // A failed local session read must not hide the device's saved lessons.
+    }
     // A session is useful for cloud identity, but it must not hide lessons
     // already stored under this device's remembered learner.
-    const userId = data.session?.user.id ?? getRememberedUserId();
+    const userId = sessionUserId ?? getRememberedUserId();
     if (!userId) return null;
     const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
     const requestedTopic = normalize(topic);
