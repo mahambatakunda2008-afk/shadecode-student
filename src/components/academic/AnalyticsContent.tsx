@@ -108,6 +108,7 @@ export default function AnalyticsContent() {
   const [supabase] = useState(() => createClient());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [offlineNotice, setOfflineNotice] = useState(false);
   const [retry, setRetry] = useState(0);
   const [exams, setExams] = useState<ExamResult[]>([]);
   const [focusSessions, setFocusSessions] = useState<FocusSession[]>([]);
@@ -169,7 +170,14 @@ export default function AnalyticsContent() {
       setTopicUnits(data.topicUnits);
     } catch (err) {
       console.error("[Analytics] load failed:", err);
-      setError(true);
+      // Analytics is useful, but it must not turn into a blocking error screen offline.
+      // Keep the rest of the study app available and explain that live figures need a connection.
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        setOfflineNotice(true);
+        setError(false);
+      } else {
+        setError(true);
+      }
     } finally {
       if (timeoutId) clearTimeout(timeoutId);
       setLoading(false);
@@ -245,6 +253,12 @@ export default function AnalyticsContent() {
         </div>
         {exams.length > 0 && <ExportMenu filename="shadecode-performance" data={exportData} label="Export" exportType="performance_summary" sourceType="analytics" />}
       </div>
+
+      {offlineNotice && (
+        <div role="status" className={`${CARD} px-4 py-3 text-sm text-[var(--muted-foreground)]`}>
+          Analytics will refresh when you're connected. Your study data remains safe, and you can keep using the rest of SC Student offline.
+        </div>
+      )}
 
       {!hasData ? (
         <div className={`${CARD} px-6 py-11 text-center`}>
