@@ -22,7 +22,7 @@ import { MAX_TOPIC_CHARS, applyTeachingApproach, topicTooLongMessage } from "@/l
 import { normalizeSubjectKey } from "@/lib/academic/subjectContract";
 import { getLearningMode, setLearningMode, type LearningMode } from "@/lib/learningMode";
 import { normalizeGeneratedLessonTitle } from "@/lib/cortex/lessonQuality";
-import { getRememberedUserId } from "@/lib/local-first/identity";
+import { getLocalLearnerId } from "@/lib/local-first/identity";
 
 const AUTH_TIMEOUT = 3_000;
 const LOCAL_TIMEOUT = 2_500;
@@ -153,7 +153,7 @@ export default function LearnPageResilient() {
       } finally {
         if (authTimer) clearTimeout(authTimer);
       }
-      const localUserId = session?.user.id ?? getRememberedUserId();
+      const localUserId = session?.user.id ?? getLocalLearnerId();
       if (!session && localUserId && !cancelled) {
         setUserId(localUserId);
         // Reuse this learner's cached profile subjects while the cloud profile is
