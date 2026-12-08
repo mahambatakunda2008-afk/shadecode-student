@@ -50,7 +50,7 @@ export function sanitizeQuizQuestions(value: unknown): SafeQuizQuestion[] {
   });
 }
 
-function validateCheckpoint(value: unknown, userId: string, lessonId: string): QuizAttemptCheckpoint | null {
+function validateCheckpoint(value: unknown, lessonId: string): QuizAttemptCheckpoint | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const checkpoint = value as QuizAttemptCheckpoint;
   const questions = sanitizeQuizQuestions(checkpoint.questions);
@@ -131,7 +131,7 @@ export async function getQuizAttemptCheckpoint(
   try {
     const record = await localFirstStore.get<QuizAttemptCheckpoint>(checkpointId(userId, lessonId));
     if (record && record.userId === userId && !record.deletedAt && record.payload) {
-      const checkpoint = validateCheckpoint(record.payload, userId, lessonId);
+      const checkpoint = validateCheckpoint(record.payload, lessonId);
       if (checkpoint) return checkpoint;
     }
   } catch {
@@ -141,7 +141,7 @@ export async function getQuizAttemptCheckpoint(
     if (typeof window !== "undefined") {
       const raw = window.localStorage.getItem(browserCheckpointId(userId, lessonId));
       if (!raw) return null;
-      const checkpoint = validateCheckpoint(JSON.parse(raw), userId, lessonId);
+      const checkpoint = validateCheckpoint(JSON.parse(raw), lessonId);
       if (checkpoint) return checkpoint;
       window.localStorage.removeItem(browserCheckpointId(userId, lessonId));
     }
