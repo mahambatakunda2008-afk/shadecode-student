@@ -22,6 +22,7 @@ import { buildPresentationGuidance } from "@/lib/learn/presentationGuidance";
 import { getLearningMode } from "@/lib/learningMode";
 import { buildResearchMemoryContext } from "@/lib/shadenet/research-memory";
 import { matchesCachedClassicLesson } from "@/lib/cortex/classicLessonCache";
+import { getRememberedUserId } from "@/lib/local-first/identity";
 
 export interface LessonGenerationInput { prompt: string; subject: string; difficulty: "easy" | "medium" | "hard"; goal: string; level?: string; examBoard?: string; }
 interface LessonGenerationResult { id: string; title: string; blocks: Array<Record<string, unknown>>; offlineFallback?: boolean; localModel?: boolean; localOnly?: boolean; source?: "public-web-search" | "shared-library" | "verified-syllabus-guide" | "cached-local" | "authored-local"; }
@@ -256,10 +257,19 @@ function validateResult(result: LessonGenerationResult, request: ReturnType<type
   return { ...result, blocks: normalized };
 }
 async function saveLocalResult(job: GenerationJob<LessonGenerationInput>, generated?: LessonGenerationResult) {
-  const { createClient } = await import("@/lib/supabase/client");
-  const { data: sessionData } = await createClient().auth.getSession();
-  const ownerUserId = sessionData.session?.user.id;
-  if (!ownerUserId) throw new Error("Sign in on this device before saving a private offline lesson.");
+  // Local-only writes may use the last learner identity established by a
+  // successful sign-in. This identity scopes IndexedDB records only; it is
+  // never sent to or accepted by a cloud API as authentication.
+  let ownerUserId: string | null = null;
+  try {
+    const { createClient } = await import("@/lib/supabase/client");
+    const { data: sessionData } = await createClient().auth.getSession();
+    ownerUserId = sessionData.session?.user.id ?? null;
+  } catch {
+    ownerUserId = null;
+  }
+  ownerUserId ??= getRememberedUserId();
+  if (!ownerUserId) throw new Error("Sign in once on this device before saving a private offline lesson.");
   const context = await localContext(job);
   const request = resolvedRequest(job);
   const local = generated ?? generateLocalLesson(job.request.subject, job.request.prompt, context, { board: job.request.examBoard, level: job.request.level });
