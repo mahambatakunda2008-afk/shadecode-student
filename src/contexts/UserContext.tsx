@@ -86,8 +86,13 @@ export function UserProvider({ children }: { children: ReactNode }) {
           const currentUser = session?.user ?? null;
           const previousUserId = getRememberedUserId();
           if (!currentUser) {
+            // A missing session is not an instruction to erase this learner's
+            // local workspace. Explicit sign-out is handled by SIGNED_OUT below.
+            if (previousUserId) {
+              restoreDeviceIdentity();
+              return;
+            }
             clearPrivateRouteCaches();
-            clearRememberedUser();
             setUser(null);
             setProfile(null);
             return;
