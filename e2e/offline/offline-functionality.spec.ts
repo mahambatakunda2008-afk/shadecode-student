@@ -194,10 +194,20 @@ test("lesson quiz: answers survive offline reload and verify after reconnect", a
     // Start a fresh server-verified attempt instead of mistaking valid results
     // recovery for a quiz-loading regression.
     const completedAttempt = page.getByText("Quiz Complete");
+    const answerGroup = page.getByRole("radiogroup", { name: "Answer options" });
+    // Quiz recovery is asynchronous after navigation. Do not check for a
+    // completed result before its checkpoint has finished loading, or a
+    // completed attempt can appear just after the branch and look like a
+    // failed retake.
+    await expect.poll(async () =>
+      (await completedAttempt.isVisible().catch(() => false)) ||
+      (await answerGroup.isVisible().catch(() => false)),
+      { timeout: 30_000 },
+    ).toBe(true);
     if (await completedAttempt.isVisible().catch(() => false)) {
       await page.getByRole("button", { name: "Retake" }).click();
     }
-    await expect(page.getByRole("radiogroup", { name: "Answer options" })).toBeVisible({ timeout: 30_000 });
+    await expect(answerGroup).toBeVisible({ timeout: 30_000 });
     const questionCount = await page.getByRole("radio").count();
     if (questionCount !== 4) throw new Error(`Expected four answer options, found ${questionCount}`);
     row.quizLoadedOnline = "ok";
