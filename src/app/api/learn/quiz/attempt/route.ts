@@ -41,14 +41,18 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "A valid lessonId is required." }, { status: 400 });
     }
 
-    const { data: attempt, error } = await admin.from("lesson_quiz_attempts")
+    // A locked processing attempt takes priority over a newer issued attempt:
+    // its answer set is already committed and must be finalized idempotently.
+    const lookup = (status: "processing" | "issued") => admin.from("lesson_quiz_attempts")
       .select("id,lesson_id,questions,status,answers,created_at")
       .eq("lesson_id", lessonId)
       .eq("user_id", user.id)
-      .in("status", ["issued", "processing"])
+      .eq("status", status)
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
+    let { data: attempt, error } = await lookup("processing");
+    if (!error && !attempt) ({ data: attempt, error } = await lookup("issued"));
 
     if (error) {
       console.error("Unfinished quiz lookup failed:", error);
