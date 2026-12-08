@@ -161,7 +161,12 @@ export default function QuizPage() {
   useEffect(() => {
     (async () => {
       const sb = createClient();
-      const { data: { session } } = await sb.auth.getSession();
+      const { data: { session: storedSession } } = await sb.auth.getSession();
+      let session = storedSession;
+      if (session?.expires_at && session.expires_at * 1000 <= Date.now() + 60_000) {
+        const refreshed = await sb.auth.refreshSession();
+        session = refreshed.error ? null : refreshed.data.session;
+      }
       if (!session) {
         if (navigator.onLine) {
           router.push("/login");
