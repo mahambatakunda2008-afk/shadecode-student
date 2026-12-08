@@ -830,7 +830,12 @@ export default function LessonDetailPage() {
           </div>
           {narration.status !== "idle" && narration.voiceCommandsSupported && <p className="lesson-note">Say “next”, “repeat”, or “pause” between sections.</p>}
           </div>
-        </div> : <div style={{ textAlign: "center", padding: 50, color: "var(--muted-foreground)" }}><BookOpen size={28} /><p>No content yet.</p><Link href="/learn" style={{ color: "var(--primary)" }}>Generate a new lesson</Link></div>}
+        </div> : <div style={{ textAlign: "center", padding: 32, color: "var(--muted-foreground)", border: "1px solid var(--lesson-border)", borderRadius: 16, background: "var(--lesson-soft)" }}>
+          <BookOpen size={28} />
+          <h2 style={{ margin: "12px 0 6px", color: "var(--lesson-text)", fontSize: 17, fontWeight: 800 }}>This lesson has no saved sections yet</h2>
+          <p style={{ maxWidth: 440, margin: "0 auto 16px", fontSize: 13, lineHeight: 1.6 }}>Your original topic is still here. Start another generation from that topic. This will create a fresh lesson without deleting this saved draft.</p>
+          <Link href={`/learn?subject=${encodeURIComponent(lesson.subject)}&topic=${encodeURIComponent((lesson.topic || lesson.title).replace(/^Cortex is building\\s+/i, ""))}`} style={{ display: "inline-flex", minHeight: 42, alignItems: "center", justifyContent: "center", padding: "0 16px", borderRadius: 10, background: "var(--lesson-accent)", color: "#08131d", fontWeight: 800, textDecoration: "none" }}>Retry this topic</Link>
+        </div>}
 
         <TeacherTutorials subject={lesson.subject} />
 
