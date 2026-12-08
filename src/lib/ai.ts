@@ -186,7 +186,6 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
   const remaining = () => Math.max(0, maxChainMs - (Date.now() - startedAt));
   const shareable = new Set<string>();
   if (options.shareChainBudget && !media.length) {
-    if (process.env.CAIMEX_API_KEY) shareable.add("caimex");
     if (process.env.AI_GATEWAY_API_KEY) shareable.add("vercel-ai-gateway");
     if (process.env.GROQ_API_KEY) shareable.add("groq");
     if (process.env.OPENROUTER_API_KEY) shareable.add("openrouter");
@@ -204,10 +203,6 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
   const HARD_TIMEOUT_GRACE_MS = 250;
   const providerTimeout = (provider: string) => {
     const fixed = Math.min(perProviderMaxMs, remaining());
-    // Caimex's auto-router can take longer than the generic 6.5s provider cap
-    // before it selects an upstream model. Give this first-choice competition
-    // gateway a bounded 12s window while preserving the rest of the chain budget.
-    if (provider === "caimex") return Math.min(remaining(), Math.max(fixed, 12000));
     if (!shareable.has(provider)) return fixed;
 
     // Divide the *remaining* chain budget across every configured provider that
@@ -285,41 +280,6 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
       if (!res.ok) throw new Error(`Ollama HTTP ${res.status}`);
       const data = await res.json() as any;
       return typeof data?.message?.content === "string" ? data.message.content : null;
-    });
-    if (text) return text;
-  }
-
-  // Caimex is the competition-provided model gateway. It speaks OpenAI Chat Completions
-  // and exposes its own model router, so Cortex can use the competition tool directly
-  // without adding a second client stack or exposing credentials to the browser.
-  if (!media.length && process.env.CAIMEX_API_KEY && canTry()) {
-    const caimexModel = process.env.CAIMEX_MODEL?.trim() || "caimex/auto";
-    const caimexFallbackModels = (process.env.CAIMEX_FALLBACK_MODELS?.trim() || "")
-      .split(",").map(model => model.trim()).filter(Boolean);
-    const text = await tryProvider("caimex", caimexModel, async timeout => {
-      const res = await fetchWithTimeout("https://api.caimex.ai/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${process.env.CAIMEX_API_KEY}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model: caimexModel,
-          messages: [{ role: "user", content: groundedPrompt }],
-          max_tokens: maxTokens,
-          ...(caimexFallbackModels.length ? { fallback_models: caimexFallbackModels } : {}),
-        }),
-      }, timeout);
-      if (!res.ok) {
-        const retryAfterMs = [429, 503].includes(res.status) ? parseRetryAfterMs(res.headers.get("retry-after")) : undefined;
-        const detail = (await res.text().catch(() => "")).slice(0, 240);
-        throw new ProviderRequestError(`Caimex HTTP ${res.status}: ${detail}`, retryAfterMs);
-      }
-      const data = await res.json() as any;
-      const content = data?.choices?.[0]?.message?.content;
-      if (typeof content === "string") return content;
-      if (Array.isArray(content)) return content.map((part: any) => typeof part?.text === "string" ? part.text : "").filter(Boolean).join("\\n");
-      return null;
     });
     if (text) return text;
   }
@@ -602,6 +562,41 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
       if (!res.ok) throw new Error(`OpenAI HTTP ${res.status}`);
       const data = await res.json() as any;
       return typeof data?.choices?.[0]?.message?.content === "string" ? data.choices[0].message.content : null;
+    });
+    if (text) return text;
+  }
+
+// Caimex is the competition-provided model gateway. It speaks OpenAI Chat Completions
+  // and exposes its own model router, so Cortex can use the competition tool directly
+  // without adding a second client stack or exposing credentials to the browser.
+  if (!media.length && process.env.CAIMEX_API_KEY && canTry()) {
+    const caimexModel = process.env.CAIMEX_MODEL?.trim() || "caimex/auto";
+    const caimexFallbackModels = (process.env.CAIMEX_FALLBACK_MODELS?.trim() || "")
+      .split(",").map(model => model.trim()).filter(Boolean);
+    const text = await tryProvider("caimex", caimexModel, async timeout => {
+      const res = await fetchWithTimeout("https://api.caimex.ai/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${process.env.CAIMEX_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: caimexModel,
+          messages: [{ role: "user", content: groundedPrompt }],
+          max_tokens: maxTokens,
+          ...(caimexFallbackModels.length ? { fallback_models: caimexFallbackModels } : {}),
+        }),
+      }, timeout);
+      if (!res.ok) {
+        const retryAfterMs = [429, 503].includes(res.status) ? parseRetryAfterMs(res.headers.get("retry-after")) : undefined;
+        const detail = (await res.text().catch(() => "")).slice(0, 240);
+        throw new ProviderRequestError(`Caimex HTTP ${res.status}: ${detail}`, retryAfterMs);
+      }
+      const data = await res.json() as any;
+      const content = data?.choices?.[0]?.message?.content;
+      if (typeof content === "string") return content;
+      if (Array.isArray(content)) return content.map((part: any) => typeof part?.text === "string" ? part.text : "").filter(Boolean).join("\\n");
+      return null;
     });
     if (text) return text;
   }
