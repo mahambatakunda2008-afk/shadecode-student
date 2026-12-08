@@ -125,7 +125,8 @@ export default function LessonActivityTracker({ lessonId, userId, onViewedSectio
           const queuedSeconds = readQueue(key).reduce((sum, event) =>
             sum + (event.type === "reading_time" ? event.durationSeconds : 0), 0);
           const remoteSeconds = Number.isFinite(result.timeSpentSeconds) ? Math.max(0, Number(result.timeSpentSeconds)) : 0;
-          displayedSeconds = remoteSeconds + queuedSeconds;
+          // Never let a late/stale remote snapshot erase time already counted locally.
+          displayedSeconds = Math.max(displayedSeconds, remoteSeconds + queuedSeconds);
           timeCallbackRef.current?.(displayedSeconds);
         }
       } catch {}
