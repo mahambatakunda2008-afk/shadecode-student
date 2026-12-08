@@ -363,6 +363,31 @@ export function lessonQualityFailures(lesson: { blocks: LessonQualityBlock[]; ti
   const artificialHeadings = ["demanded worked example", "distribution myth", "verification habit", "examiner looks for", "common exam error"];
   if (normalized.some(block => artificialHeadings.some(heading => `${block.title ?? ""} ${block.content}`.toLowerCase().startsWith(heading)))) failures.push("template-heading");
 
+  // Repeatedly prefixing every heading with a one-word topic ("Practical ...",
+  // "Binary ...", etc.) is a visible generation artefact, not useful topic anchoring.
+  const topicLead = request.topic.trim().toLowerCase().split(/[^a-z0-9]+/).find(word => word.length >= 5);
+  const titledBlocks = normalized.filter(block => typeof block.title === "string" && block.title.trim().length > 0);
+  if (topicLead && titledBlocks.length >= 4) {
+    const prefixedHeadings = titledBlocks.filter(block => {
+      const heading = block.title!.trim().toLowerCase();
+      return heading === topicLead || heading.startsWith(`${topicLead} `) || heading.startsWith(`${topicLead}:`);
+    }).length;
+    if (prefixedHeadings >= 3 && prefixedHeadings / titledBlocks.length >= 0.5) {
+      failures.push("repetitive-topic-heading-prefix");
+    }
+  }
+
+  // Array-address arithmetic must preserve the multiplication that converts an
+  // element index into a byte offset. Adjacent numbers are not a valid substitute.
+  if (/computer science|computing/i.test(request.subject) && /array|memory address|byte offset|pointer/i.test(`${request.topic} ${request.prompt}`)) {
+    const addressTeaching = normalized.filter(block => /base address|element size|byte offset|memory address/i.test(block.content));
+    if (addressTeaching.some(block => /index\s*(?:\*|×|\\times|multiplied by)\s*(?:the\s*)?element|index\s*\([^)]*(?:\*|×|\\times)/i.test(block.content)) {
+      // Explicit operators are required in every worked substitution, not just the formula.
+      const worked = normalized.filter(block => block.normalizedType === "example" && /0x|address|index/i.test(block.content));
+      if (worked.some(block => /\(\s*\d+\s+\d+\s*\)/.test(block.content))) failures.push("array-address-multiplication-operator-missing");
+    }
+  }
+
   if (request.intent === "teach") {
     const practiceBlocks = normalized.filter(block => block.normalizedType === "practice");
     for (const block of practiceBlocks) {
