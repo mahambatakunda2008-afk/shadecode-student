@@ -281,7 +281,7 @@ export default function LearnPageResilient() {
       }, token);
       setGenerationJob(job as LessonJob);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Cortex could not start this learning session.");
+      setError(e instanceof Error ? e.message : "Cortex could not start this lesson. Your saved work is unchanged.");
     }
   }
 
