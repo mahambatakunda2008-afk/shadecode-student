@@ -40,13 +40,18 @@ export default function LessonActivityTracker({ lessonId, userId, onViewedSectio
     const supabase = createClient();
 
     const token = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) return null;
-      if (session.expires_at && session.expires_at * 1000 < Date.now() + 60_000) {
-        const refreshed = await supabase.auth.refreshSession();
-        return refreshed.data.session?.access_token ?? null;
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) return null;
+        if (session.expires_at && session.expires_at * 1000 < Date.now() + 60_000) {
+          const refreshed = await supabase.auth.refreshSession();
+          return refreshed.data.session?.access_token ?? null;
+        }
+        return session.access_token;
+      } catch {
+        // Activity remains queued locally until a valid cloud session returns.
+        return null;
       }
-      return session.access_token;
     };
 
     const flush = async () => {
