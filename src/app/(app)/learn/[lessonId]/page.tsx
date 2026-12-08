@@ -32,7 +32,7 @@ function isLessonBlock(value: unknown): value is LessonBlock {
   return typeof block.type === "string" && typeof block.content === "string";
 }
 type Lesson = {
-  id: string; title: string; subject: string; description: string;
+  id: string; title: string; subject: string; topic?: string; description: string;
   difficulty: string; progress: number; completed: boolean;
   blocks?: LessonBlock[]; updated_at?: string;
   syncStatus?: "pending" | "retry-needed" | "synced" | "local-only";
