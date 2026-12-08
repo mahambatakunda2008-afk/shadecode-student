@@ -526,13 +526,13 @@ export default function QuizPage() {
       const sb = createClient();
       const sessionResult = await sb.auth.getSession();
       if (sessionResult.error || !sessionResult.data.session) {
-        throw new Error("Your session has expired. Sign in again, then retry. Your previous result is محفوظ.");
+        throw new Error("Your session has expired. Sign in again, then retry. Your previous result is saved.");
       }
       let freshSession = sessionResult.data.session;
       if (freshSession.expires_at && freshSession.expires_at * 1000 <= Date.now() + 60_000) {
         const refreshed = await sb.auth.refreshSession();
         if (refreshed.error || !refreshed.data.session) {
-          throw new Error("Your session could not be refreshed. Sign in again to retake. Your previous result is محفوظ.");
+          throw new Error("Your session could not be refreshed. Sign in again to retake. Your previous result is saved.");
         }
         freshSession = refreshed.data.session;
       }
