@@ -205,6 +205,7 @@ export default function LessonDetailPage() {
   const [savedNotes, setSavedNotes] = useState("");
   const [activeSection, setActiveSection] = useState(0);
   const [viewedSections, setViewedSections] = useState<string[]>([]);
+  const [timeSpentSeconds, setTimeSpentSeconds] = useState(0);
   const [syncingGeneratedLesson, setSyncingGeneratedLesson] = useState(false);
   const [generatedLessonSyncMessage, setGeneratedLessonSyncMessage] = useState("");
   const restoredScrollRef = useRef(false);
@@ -685,6 +686,7 @@ export default function LessonDetailPage() {
           try { localStorage.setItem(`lesson_sections:${currentUser}:${lessonId}`, JSON.stringify(merged)); } catch {}
           return merged;
         })}
+        onTimeSpentSeconds={setTimeSpentSeconds}
       />}
       <style>{`
         .lesson-page{min-height:100vh;background:var(--background);color:var(--foreground)}
@@ -768,7 +770,7 @@ export default function LessonDetailPage() {
             </div>
           </nav>
           <div className="lesson-content">
-            <div className="lesson-reading-meta"><Clock size={12} />{readingMinutes} min read<span className="lesson-reading-dot" />{viewedCount}/{coreBlocks.length} viewed<span className="lesson-reading-dot" />{progressLabel}</div>
+            <div className="lesson-reading-meta"><Clock size={12} />{readingMinutes} min read<span className="lesson-reading-dot" />{viewedCount}/{coreBlocks.length} viewed{timeSpentSeconds > 0 ? <><span className="lesson-reading-dot" />{Math.floor(timeSpentSeconds / 60)} min active</> : null}<span className="lesson-reading-dot" />{progressLabel}</div>
             {blocks.map((block, i) => FLOW.has(block.type) ? <LessonUnit key={i} id={`lesson-section-${i}`} block={block} number={++unitNumber} /> : <AsideUnit key={i} block={block} />)}
 
           <section aria-labelledby="personal-notes-title" style={{ margin: "24px 0", padding: 18, border: "1px solid var(--border-subtle)", borderRadius: 16, background: "var(--surface)" }}>
