@@ -255,8 +255,18 @@ export default function LessonDetailPage() {
       const result = await response.json().catch(() => null);
       if (!response.ok) throw new Error(result?.error || "Could not load cloud notes.");
       const remote = result?.note;
+      // Typing writes to the synchronous device snapshot before the debounce
+      // completes. Re-read it after the network request so an in-flight cloud
+      // response cannot overwrite a newer edit made during that request.
+      if (pendingNotesRef.current.dirty) {
+        setNotesSyncStatus("pending");
+        return;
+      }
+      const deviceSnapshot = readLessonNotesSnapshot(currentUser, lessonId);
+      const localContent = deviceSnapshot?.content ?? personalNotes;
+      const localSavedAt = deviceSnapshot?.savedAt ?? notesSavedAt;
       if (remote && typeof remote.content === "string" && typeof remote.savedAt === "string") {
-        const localTime = notesSavedAt ? Date.parse(notesSavedAt) : 0;
+        const localTime = localSavedAt ? Date.parse(localSavedAt) : 0;
         const remoteTime = Date.parse(remote.savedAt);
         if (!localTime || remoteTime > localTime) {
           setPersonalNotes(remote.content);
@@ -267,16 +277,16 @@ export default function LessonDetailPage() {
             id: notesRecordId(currentUser), entity: "study_state", entityId: lessonId,
             userId: currentUser, payload: { content: remote.content, savedAt: remote.savedAt },
           });
-        } else if (notesSavedAt) {
-          const synced = await saveLessonNotesToCloud(accessToken, lessonId, personalNotes, notesSavedAt);
-          if (synced.content !== personalNotes) setPersonalNotes(synced.content);
+        } else if (localSavedAt) {
+          const synced = await saveLessonNotesToCloud(accessToken, lessonId, localContent, localSavedAt);
+          if (synced.content !== localContent) setPersonalNotes(synced.content);
           setSavedNotes(synced.content);
           setNotesSavedAt(synced.savedAt);
           writeLessonNotesSnapshot(currentUser, lessonId, synced.content, synced.savedAt);
         }
-      } else if (notesSavedAt) {
-        const synced = await saveLessonNotesToCloud(accessToken, lessonId, personalNotes, notesSavedAt);
-        if (synced.content !== personalNotes) setPersonalNotes(synced.content);
+      } else if (localSavedAt) {
+        const synced = await saveLessonNotesToCloud(accessToken, lessonId, localContent, localSavedAt);
+        if (synced.content !== localContent) setPersonalNotes(synced.content);
         setSavedNotes(synced.content);
         setNotesSavedAt(synced.savedAt);
         writeLessonNotesSnapshot(currentUser, lessonId, synced.content, synced.savedAt);
