@@ -204,6 +204,10 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
   const HARD_TIMEOUT_GRACE_MS = 250;
   const providerTimeout = (provider: string) => {
     const fixed = Math.min(perProviderMaxMs, remaining());
+    // Caimex's auto-router can take longer than the generic 6.5s provider cap
+    // before it selects an upstream model. Give this first-choice competition
+    // gateway a bounded 12s window while preserving the rest of the chain budget.
+    if (provider === "caimex") return Math.min(remaining(), Math.max(fixed, 12000));
     if (!shareable.has(provider)) return fixed;
 
     // Divide the *remaining* chain budget across every configured provider that
