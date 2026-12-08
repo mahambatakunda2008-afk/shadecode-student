@@ -44,6 +44,27 @@ describe("lesson heading quality", () => {
   });
 });
 
+describe("lesson topic specificity", () => {
+  const blocks = [
+    { type: "objective", content: "You will be able to explain the requested topic and apply it accurately." },
+    { type: "concept", content: "This lesson explains the underlying idea and why the method works in context." },
+    { type: "example", content: "Given: a specific case. Method: apply the relevant steps. Step 1: identify the inputs. Therefore the result follows." },
+    { type: "checkpoint", content: "Question: What changes in this case? Think: identify the relevant principle before answering." },
+    { type: "summary", content: "Remember the central principle and use it to explain the result." },
+  ];
+  const request = (topic: string) => ({ intent: "teach", subject: "Computer Science", topic, prompt: topic, requestedParts: [] }) as never;
+
+  it("rejects a generic workflow label instead of teaching unrelated material", () => {
+    expect(lessonQualityFailures({ title: "Practical methods and exam transfer", blocks }, request("Practical")).failures)
+      .toContain("topic-too-vague");
+  });
+
+  it("keeps specific practical topics valid", () => {
+    expect(lessonQualityFailures({ title: "Practical programming techniques", blocks }, request("Practical programming")).failures)
+      .not.toContain("topic-too-vague");
+  });
+});
+
 describe.each(cases.flatMap(([subject, topic]) => [4, 5, 6, 7].map((count) => ({ subject, topic, count }))))(
   "$subject / $topic as a $count-section lesson",
   ({ subject, topic, count }) => {
