@@ -125,7 +125,7 @@ class OfflineStorage {
     return this.initPromise;
   }
   async saveLesson(lesson: OfflineLesson): Promise<void> {
-    if (!lesson.ownerUserId) throw new Error("Offline lessons require an authenticated owner");
+    if (!lesson.ownerUserId) throw new Error("Offline lessons require a local owner ID");
     await this.init();
     return this.put("lessonsByUser", { ...lesson, key: offlineLessonKey(lesson.ownerUserId, lesson.id) });
   }
