@@ -10,6 +10,7 @@ export interface FocusSessionSnapshot {
   isRunning: boolean;
   startedAt: number | null;
   isFinished: boolean;
+  syncPending?: boolean;
   updatedAt: string;
 }
 
