@@ -1013,7 +1013,7 @@ export async function PATCH(req: Request) {
       .update({ progress: clamped, updated_at: new Date().toISOString() })
       .eq("id", lessonId)
       .eq("user_id", user.id)
-      .lt("progress", 100)
+      .lt("progress", clamped)
       .select("id")
       .maybeSingle();
 
