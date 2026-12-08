@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import SocraticTutor from "@/components/SocraticTutor";
 import LessonDiagram from "@/components/learn/LessonDiagram";
+import LessonActivityTracker from "@/components/learn/LessonActivityTracker";
 import { autoWrapMathTokens } from "@/lib/learn/autoWrapMathTokens";
 import TeacherTutorials from "@/components/learn/TeacherTutorials";
 import { downloadManager } from "@/lib/offline/downloadManager";
@@ -669,6 +670,15 @@ export default function LessonDetailPage() {
 
   return (
     <div className="lesson-page" style={{ "--lesson-accent": t.hex, "--lesson-soft": t.bg, "--lesson-border": t.border } as React.CSSProperties}>
+      {lesson && currentUser && <LessonActivityTracker
+        lessonId={lesson.id}
+        userId={currentUser}
+        onViewedSections={(sections) => setViewedSections(previous => {
+          const merged = Array.from(new Set([...previous, ...sections]));
+          try { localStorage.setItem(`lesson_sections:${currentUser}:${lessonId}`, JSON.stringify(merged)); } catch {}
+          return merged;
+        })}
+      />}
       <style>{`
         .lesson-page{min-height:100vh;background:var(--background);color:var(--foreground)}
         .lesson-diagram{margin:8px 0 4px}.lesson-diagram-frame{border:1px solid var(--lesson-border);border-radius:16px;padding:clamp(8px,2vw,18px);background:color-mix(in srgb,var(--lesson-soft) 35%,var(--background));overflow:hidden}.lesson-diagram-svg{display:block;width:100%;height:auto;max-height:360px;color:var(--foreground)}.lesson-diagram figcaption{font-size:12px;color:var(--text-secondary);margin-top:8px;text-align:center}.lesson-diagram-fallback{padding:16px;border:1px dashed var(--lesson-border);border-radius:12px;color:var(--text-secondary)}
