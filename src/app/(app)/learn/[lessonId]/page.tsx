@@ -437,13 +437,8 @@ export default function LessonDetailPage() {
         const { data } = await sb.auth.getSession();
         if (data?.session) { setCurrentUser(data.session.user.id); await loadLesson(data.session.access_token, data.session.user.id); return; }
       } catch {}
-      if (navigator.onLine) {
-        router.push("/login");
-        return;
-      }
-
-      // A remembered identity is not an authenticated session. It may only open
-      // this learner's already-downloaded local lesson while the device is offline.
+      // Session restoration is optional for reading a downloaded lesson.
+      // This local identity never authorizes a cloud request, even while online.
       const rememberedUserId = getRememberedUserId();
       if (rememberedUserId) {
         setCurrentUser(rememberedUserId);
