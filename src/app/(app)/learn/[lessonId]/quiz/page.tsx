@@ -179,7 +179,7 @@ export default function QuizPage() {
         // requires a verified session.
         const rememberedUserId = getLocalLearnerId();
         if (!rememberedUserId) {
-          setErrMsg("Sign in while online, then download this quiz for offline practice.");
+          setErrMsg("This device could not open its local study space. Allow site storage and try again.");
           setPhase("error");
           return;
         }
