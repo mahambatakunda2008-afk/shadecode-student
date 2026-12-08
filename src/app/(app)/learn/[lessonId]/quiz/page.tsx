@@ -440,6 +440,19 @@ export default function QuizPage() {
     })();
   }, [lessonId]);
 
+  async function selectAnswer(index: number) {
+    if (confirmed || checkpointSaving || index < 0 || index > 3) return;
+    setCheckpointSaving(true);
+    try {
+      // Persist the selection immediately, not only after the learner presses
+      // Confirm. A refresh or tab close between those actions must recover it.
+      const saved = await saveCheckpoint(answers, current, index, false);
+      if (saved) setSelected(index);
+    } finally {
+      setCheckpointSaving(false);
+    }
+  }
+
   async function confirm() {
     if (selected === null || checkpointSaving || confirmed) return;
     setCheckpointSaving(true);
@@ -765,8 +778,8 @@ export default function QuizPage() {
                   type="button"
                   role="radio"
                   aria-checked={selected === i}
-                  disabled={confirmed}
-                  onClick={() => setSelected(i)}
+                  disabled={confirmed || checkpointSaving}
+                  onClick={() => void selectAnswer(i)}
                   className={`flex min-h-[52px] w-full animate-[ssc-page-in_200ms_ease_both] items-center gap-3.5 rounded-[14px] border px-4 py-3.5 text-left transition-colors enabled:cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--primary)] ${tone}`}
                   style={{ animationDelay: `${i * 0.05}s` }}
                 >
