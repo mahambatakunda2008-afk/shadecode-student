@@ -834,7 +834,7 @@ export default function LessonDetailPage() {
           <BookOpen size={28} />
           <h2 style={{ margin: "12px 0 6px", color: "var(--lesson-text)", fontSize: 17, fontWeight: 800 }}>This lesson has no saved sections yet</h2>
           <p style={{ maxWidth: 440, margin: "0 auto 16px", fontSize: 13, lineHeight: 1.6 }}>Your original topic is still here. Start another generation from that topic. This will create a fresh lesson without deleting this saved draft.</p>
-          <Link href={`/learn?subject=${encodeURIComponent(lesson.subject)}&topic=${encodeURIComponent((lesson.topic || lesson.title).replace(/^Cortex is building\\s+/i, ""))}`} style={{ display: "inline-flex", minHeight: 42, alignItems: "center", justifyContent: "center", padding: "0 16px", borderRadius: 10, background: "var(--lesson-accent)", color: "#08131d", fontWeight: 800, textDecoration: "none" }}>Retry this topic</Link>
+          <Link href={`/learn?subject=${encodeURIComponent(lesson.subject)}&topic=${encodeURIComponent((lesson.topic || lesson.title).replace(/^Cortex is building\s+/i, ""))}`} style={{ display: "inline-flex", minHeight: 42, alignItems: "center", justifyContent: "center", padding: "0 16px", borderRadius: 10, background: "var(--lesson-accent)", color: "#08131d", fontWeight: 800, textDecoration: "none" }}>Retry this topic</Link>
         </div>}
 
         <TeacherTutorials subject={lesson.subject} />
