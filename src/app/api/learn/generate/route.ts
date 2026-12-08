@@ -88,7 +88,7 @@ export function parseLesson(raw: string): { title: string; blocks: LessonBlock[]
     // Never silently discard malformed sections. Filtering a generated lesson
     // can remove a worked example, checkpoint or other essential teaching step
     // while leaving the remaining lesson looking complete.
-    if (value.blocks.length < 8 || value.blocks.length > 24) return null;
+    if (value.blocks.length < 8 || value.blocks.length > 36) return null;
 
     const supportedTypes = new Set([
       "diagram", "objective", "map", "prior", "concept", "definition",
