@@ -84,14 +84,38 @@ function parseLesson(raw: string): { title: string; blocks: LessonBlock[] } | nu
   try {
     const value = JSON.parse(candidate) as { title?: unknown; blocks?: unknown };
     if (typeof value.title !== "string" || !value.title.trim() || !Array.isArray(value.blocks)) return null;
-    const blocks = value.blocks.filter((block): block is LessonBlock => {
-      if (!block || typeof block !== "object") return false;
+
+    // Never silently discard malformed sections. Filtering a generated lesson
+    // can remove a worked example, checkpoint or other essential teaching step
+    // while leaving the remaining lesson looking complete.
+    if (value.blocks.length < 8 || value.blocks.length > 24) return null;
+
+    const supportedTypes = new Set([
+      "diagram", "objective", "map", "prior", "concept", "definition",
+      "structure", "mechanism", "formula", "example", "comparison",
+      "checkpoint", "misconception", "application", "exam", "mistake",
+      "synthesis", "curiosity", "summary", "practice", "next", "tip",
+    ]);
+    const blocks: LessonBlock[] = [];
+    for (const block of value.blocks) {
+      if (!block || typeof block !== "object") return null;
       const item = block as LessonBlock;
-      if (typeof item.type !== "string" || typeof item.content !== "string") return false;
-      if (item.type.trim().toLowerCase() === "diagram") return SUPPORTED_LESSON_DIAGRAMS.has(item.content.trim());
-      return item.content.trim().length >= 30;
-    }).slice(0, 24);
-    return blocks.length >= 8 ? { title: value.title.trim().slice(0, 255), blocks: normalizeLessonBlocks(blocks) } : null;
+      const type = typeof item.type === "string" ? item.type.trim().toLowerCase() : "";
+      const content = typeof item.content === "string" ? item.content.trim() : "";
+      if (!supportedTypes.has(type) || !content) return null;
+      if (type === "diagram") {
+        if (!SUPPORTED_LESSON_DIAGRAMS.has(content)) return null;
+      } else if (content.length < 30) {
+        return null;
+      }
+      blocks.push({
+        ...item,
+        type,
+        title: typeof item.title === "string" ? item.title.trim().slice(0, 180) : undefined,
+        content,
+      });
+    }
+    return { title: value.title.trim().slice(0, 255), blocks: normalizeLessonBlocks(blocks) };
   } catch { return null; }
 }
 
