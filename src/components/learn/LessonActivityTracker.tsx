@@ -68,7 +68,7 @@ export default function LessonActivityTracker({ lessonId, userId, onViewedSectio
     };
 
     const recordTime = () => {
-      if (!activeSection || !startedAt || document.visibilityState !== "visible") return;
+      if (!activeSection || !startedAt) return;
       const seconds = Math.min(60, Math.floor((Date.now() - startedAt) / 1000));
       if (seconds < 5) return;
       enqueue(key, { clientEventId: crypto.randomUUID(), type: "reading_time", durationSeconds: seconds, occurredAt: new Date(startedAt).toISOString() });
