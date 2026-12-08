@@ -54,12 +54,12 @@ export default function LessonActivityTracker({ lessonId, userId, onViewedSectio
       }
     };
 
-    const flush = async () => {
+    const flush = async (allowDisposed = false) => {
       if (!navigator.onLine) return;
       const queue = readQueue(key);
       if (!queue.length) return;
       const accessToken = await token();
-      if (!accessToken || disposed) return;
+      if (!accessToken || (disposed && !allowDisposed)) return;
       try {
         const response = await fetch("/api/learn/activity", {
           method: "POST",
@@ -129,7 +129,9 @@ export default function LessonActivityTracker({ lessonId, userId, onViewedSectio
       document.removeEventListener("visibilitychange", visibility);
       window.removeEventListener("online", online);
       window.removeEventListener("pagehide", recordTime);
-      void flush();
+      // The queue is durable locally; make one final authenticated attempt even
+      // after cleanup so navigation does not unnecessarily defer the last batch.
+      void flush(true);
     };
   }, [lessonId, userId]);
 
