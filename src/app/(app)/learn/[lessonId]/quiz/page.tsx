@@ -193,7 +193,10 @@ export default function QuizPage() {
           setCurrent(checkpoint.current);
           setSelected(checkpoint.selected);
           setConfirmed(checkpoint.confirmed);
-          setOfflinePractice(true);
+          // Only a downloaded answer key permits local grading. An ordinary
+          // server-issued attempt can still resume and save answers locally;
+          // verification waits until the account session is available.
+          setOfflinePractice(checkpoint.offlinePractice === true);
           if (checkpoint.offlinePractice && checkpoint.completedOffline && checkpoint.selected !== null) {
             setAnswers([...checkpoint.answers, checkpoint.selected]);
             setPhase("results");
@@ -674,8 +677,8 @@ export default function QuizPage() {
               explanation: question.explanation,
             }))
           : questions;
-        if (!retakeQuestions.length) {
-          throw new Error("The downloaded quiz is unavailable. Your previous result is still saved.");
+        if (!retakeQuestions.length || !retakeQuestions.every((question) => Number.isInteger(question.correctIndex))) {
+          throw new Error("A downloaded quiz with its answer key is required for a local retake. Your previous result is still saved.");
         }
         const attemptId = createQuizAttemptId();
         await saveQuizAttemptCheckpoint(quizUserId, {
