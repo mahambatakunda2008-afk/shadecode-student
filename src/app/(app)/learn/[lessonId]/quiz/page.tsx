@@ -650,11 +650,15 @@ export default function QuizPage() {
       // before replacing the result currently on screen.
       let verifiedSessionAvailable = false;
       try {
-        const sessionCheck = await createClient().auth.getSession();
+        const supabase = createClient();
+        const sessionCheck = await supabase.auth.getSession();
+        let candidate = sessionCheck.data.session;
+        if (candidate?.expires_at && candidate.expires_at * 1000 <= Date.now() + 60_000) {
+          const refreshed = await supabase.auth.refreshSession();
+          candidate = refreshed.error ? null : refreshed.data.session;
+        }
         verifiedSessionAvailable = Boolean(
-          !sessionCheck.error &&
-          sessionCheck.data.session &&
-          sessionCheck.data.session.user.id === quizUserId
+          !sessionCheck.error && candidate && candidate.user.id === quizUserId
         );
       } catch {
         verifiedSessionAvailable = false;
