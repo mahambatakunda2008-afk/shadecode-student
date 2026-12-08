@@ -22,7 +22,7 @@ import { localFirstStore } from "@/lib/local-first/store";
 import { useAchievementsContext } from "@/contexts/AchievementsContext";
 import { useLessonNarration } from "@/hooks/useLessonNarration";
 import { trackEvent } from "@/lib/traction/client";
-import { getRememberedUserId } from "@/lib/local-first/identity";
+import { getLocalLearnerId } from "@/lib/local-first/identity";
 
 type LessonBlock = { type: string; title?: string; content: string };
 function isLessonBlock(value: unknown): value is LessonBlock {
@@ -440,7 +440,7 @@ export default function LessonDetailPage() {
       } catch {}
       // Session restoration is optional for reading a downloaded lesson.
       // This local identity never authorizes a cloud request, even while online.
-      const rememberedUserId = getRememberedUserId();
+      const rememberedUserId = getLocalLearnerId();
       if (rememberedUserId) {
         setCurrentUser(rememberedUserId);
         try {
