@@ -420,10 +420,16 @@ export default function QuizPage() {
         if (qd?.questions?.length && typeof qd.attemptId === "string") {
           quizAttemptIdRef.current = qd.attemptId;
           setQuestions(qd.questions);
-          await saveQuizAttemptCheckpoint(session.user.id, {
-            attemptId: qd.attemptId, lessonId, questions: qd.questions, answers: [],
-            current: 0, selected: null, confirmed: false, updatedAt: new Date().toISOString(),
-          }).catch(() => {});
+          try {
+            await saveQuizAttemptCheckpoint(session.user.id, {
+              attemptId: qd.attemptId, lessonId, questions: qd.questions, answers: [],
+              current: 0, selected: null, confirmed: false, updatedAt: new Date().toISOString(),
+            });
+          } catch {
+            setErrMsg("Your quiz was created, but this device could not save its recovery checkpoint. Please retry before answering so your work can be recovered safely.");
+            setPhase("error");
+            return;
+          }
           setPhase("quiz");
           void trackEvent("quiz_started", { source: "lesson_quiz", question_count: qd.questions.length });
         }
@@ -510,11 +516,36 @@ export default function QuizPage() {
     setSubmitting(true);
     try {
       const verifyReceiptId = getVerifyInterventionReceipt({ userId: quizUserId, subject: lessonSubject, topic: lessonTopic });
-      const response = await fetch("/api/learn/quiz/submit", {
+      const submitBody = JSON.stringify({ attemptId: quizAttemptIdRef.current, answers: newAnswers, ...(verifyReceiptId ? { verifyInterventionReceiptId: verifyReceiptId } : {}) });
+      const sb = createClient();
+      const sessionResult = await sb.auth.getSession();
+      if (sessionResult.error || !sessionResult.data.session || sessionResult.data.session.user.id !== quizUserId) {
+        throw new Error("Your session has expired. Sign in again, then reopen this quiz. Your saved answers are preserved.");
+      }
+      let submitSession = sessionResult.data.session;
+      if (submitSession.expires_at && submitSession.expires_at * 1000 <= Date.now() + 60_000) {
+        const refreshed = await sb.auth.refreshSession();
+        if (refreshed.error || !refreshed.data.session || refreshed.data.session.user.id !== quizUserId) {
+          throw new Error("Your session could not be refreshed. Sign in again to verify this quiz. Your saved answers are preserved.");
+        }
+        submitSession = refreshed.data.session;
+      }
+      setToken(submitSession.access_token);
+      const sendSubmission = (accessToken: string) => fetch("/api/learn/quiz/submit", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ attemptId: quizAttemptIdRef.current, answers: newAnswers, ...(verifyReceiptId ? { verifyInterventionReceiptId: verifyReceiptId } : {}) }),
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+        body: submitBody,
       });
+      let response = await sendSubmission(submitSession.access_token);
+      if (response.status === 401) {
+        const refreshed = await sb.auth.refreshSession();
+        if (refreshed.error || !refreshed.data.session || refreshed.data.session.user.id !== quizUserId) {
+          throw new Error("Your session expired during verification. Sign in again and retry. Your answers are preserved.");
+        }
+        submitSession = refreshed.data.session;
+        setToken(submitSession.access_token);
+        response = await sendSubmission(submitSession.access_token);
+      }
       const result = await response.json();
       if (!response.ok) throw new Error(result?.error || "Could not verify this quiz. Please retry.");
       if (verifyReceiptId && result.verifyInterventionLinked === true) clearVerifyInterventionReceipt(quizUserId, verifyReceiptId);
