@@ -366,6 +366,72 @@ export default function QuizPage() {
         }
       }
 
+      // If the local checkpoint was cleared or unavailable, recover the
+      // learner's latest unfinished server attempt before generating another.
+      try {
+        const unfinishedResponse = await fetch(`/api/learn/quiz/attempt?lessonId=${encodeURIComponent(lessonId)}`, {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+        });
+        const unfinishedData = await unfinishedResponse.json();
+        if (!unfinishedResponse.ok) {
+          throw new Error(unfinishedData?.error || "Could not check for an unfinished quiz.");
+        }
+        const unfinished = unfinishedData?.attempt;
+        if (unfinished && unfinished.lessonId === lessonId && typeof unfinished.attemptId === "string" &&
+            Array.isArray(unfinished.questions) && unfinished.questions.length > 0) {
+          const recoveredQuestions = unfinished.questions as QuizQuestion[];
+          quizAttemptIdRef.current = unfinished.attemptId;
+          if (unfinished.status === "processing" && Array.isArray(unfinished.answers) &&
+              unfinished.answers.length === recoveredQuestions.length &&
+              unfinished.answers.every((answer: unknown) => Number.isInteger(answer) && answer >= 0 && answer <= 3)) {
+            const lockedAnswers = unfinished.answers as number[];
+            const retryReceiptId = getVerifyInterventionReceipt({ userId: session.user.id, subject: resolvedSubject, topic: resolvedTopic });
+            const retryResponse = await fetch("/api/learn/quiz/submit", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+              body: JSON.stringify({ attemptId: unfinished.attemptId, answers: lockedAnswers, ...(retryReceiptId ? { verifyInterventionReceiptId: retryReceiptId } : {}) }),
+            });
+            const retryResult = await retryResponse.json();
+            if (retryResponse.ok) {
+              if (retryReceiptId && retryResult.verifyInterventionLinked === true) clearVerifyInterventionReceipt(session.user.id, retryReceiptId);
+              applyVerifiedResult(retryResult, recoveredQuestions, lockedAnswers, session.user.id, resolvedSubject, resolvedTopic);
+              return;
+            }
+            await saveQuizAttemptCheckpoint(session.user.id, {
+              attemptId: unfinished.attemptId, lessonId, questions: recoveredQuestions,
+              answers: lockedAnswers.slice(0, -1), current: lockedAnswers.length - 1,
+              selected: lockedAnswers[lockedAnswers.length - 1], confirmed: true,
+              updatedAt: new Date().toISOString(),
+            });
+            setQuestions(recoveredQuestions);
+            setAnswers(lockedAnswers.slice(0, -1));
+            setCurrent(lockedAnswers.length - 1);
+            setSelected(lockedAnswers[lockedAnswers.length - 1]);
+            setConfirmed(true);
+            setSubmissionError(retryResult?.error || "Your submitted answers are safe. Retry verification when online.");
+            setPhase("quiz");
+            return;
+          }
+          if (unfinished.status === "issued") {
+            await saveQuizAttemptCheckpoint(session.user.id, {
+              attemptId: unfinished.attemptId, lessonId, questions: recoveredQuestions,
+              answers: [], current: 0, selected: null, confirmed: false,
+              updatedAt: new Date().toISOString(),
+            });
+            setQuestions(recoveredQuestions);
+            setAnswers([]);
+            setCurrent(0);
+            setSelected(null);
+            setConfirmed(false);
+            setPhase("quiz");
+            return;
+          }
+        }
+      } catch (unfinishedError) {
+        // A failed lookup must not hide the option to use a downloaded quiz.
+        setSubmissionError(unfinishedError instanceof Error ? unfinishedError.message : "Could not check for an unfinished quiz.");
+      }
+
       // A previously downloaded quiz is a complete local practice resource.
       // Try it both when the browser reports offline and when a request fails:
       // navigator.onLine can remain true on captive or broken connections.
