@@ -25,6 +25,25 @@ const cases = [
   ["Mathematics", "Trigonometry"], ["Chemistry", "Rates of reaction"], ["Biology", "Photosynthesis"],
 ] as const;
 
+describe("lesson heading quality", () => {
+  const request = { intent: "teach", subject: "Physics", topic: "Electric fields", prompt: "Electric fields", requestedParts: [] } as never;
+  const blocks = (titles: string[]) => titles.map((title, i) => ({
+    type: i === 0 ? "concept" : "example",
+    title,
+    content: `Electric fields describe the force experienced by a charge in an electric field. This happens because the field exerts a force on a test charge, which shows how the direction and magnitude can be determined.`,
+  }));
+
+  it("allows accurate headings that naturally begin with the topic", () => {
+    const lesson = { title: "Electric fields", blocks: blocks(["Electric field strength", "Electric field direction", "Electric field diagrams", "Electric field calculations"]) };
+    expect(lessonQualityFailures(lesson, request).failures).not.toContain("repetitive-topic-heading-prefix");
+  });
+
+  it("rejects mechanically repeated generic heading prefixes", () => {
+    const lesson = { title: "Electric fields", blocks: blocks(["Practical field strength", "Practical field direction", "Practical field diagrams", "Practical field calculations"]) };
+    expect(lessonQualityFailures(lesson, request).failures).toContain("repetitive-topic-heading-prefix");
+  });
+});
+
 describe.each(cases.flatMap(([subject, topic]) => [4, 5, 6, 7].map((count) => ({ subject, topic, count }))))(
   "$subject / $topic as a $count-section lesson",
   ({ subject, topic, count }) => {
