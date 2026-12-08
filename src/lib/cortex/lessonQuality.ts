@@ -380,11 +380,14 @@ export function lessonQualityFailures(lesson: { blocks: LessonQualityBlock[]; ti
   // Array-address arithmetic must preserve the multiplication that converts an
   // element index into a byte offset. Adjacent numbers are not a valid substitute.
   if (/computer science|computing/i.test(request.subject) && /array|memory address|byte offset|pointer/i.test(`${request.topic} ${request.prompt}`)) {
-    const addressTeaching = normalized.filter(block => /base address|element size|byte offset|memory address/i.test(block.content));
-    if (addressTeaching.some(block => /index\s*(?:\*|×|\\times|multiplied by)\s*(?:the\s*)?element|index\s*\([^)]*(?:\*|×|\\times)/i.test(block.content)) {
-      // Explicit operators are required in every worked substitution, not just the formula.
-      const worked = normalized.filter(block => block.normalizedType === "example" && /0x|address|index/i.test(block.content));
-      if (worked.some(block => /\(\s*\d+\s+\d+\s*\)/.test(block.content))) failures.push("array-address-multiplication-operator-missing");
+    const hasAddressFormula = normalized.some(block =>
+      /base address/i.test(block.content) &&
+      /element size/i.test(block.content) &&
+      (block.content.includes("*") || block.content.includes("×") || block.content.includes("\\times") || /multiplied by/i.test(block.content))
+    );
+    const worked = normalized.filter(block => block.normalizedType === "example" && /0x|address|index/i.test(block.content));
+    if (hasAddressFormula && worked.some(block => /\(\s*\d+\s+\d+\s*\)/.test(block.content))) {
+      failures.push("array-address-multiplication-operator-missing");
     }
   }
 
