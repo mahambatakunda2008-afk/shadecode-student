@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import SocraticTutor from "@/components/SocraticTutor";
 import LessonDiagram from "@/components/learn/LessonDiagram";
+import { autoWrapMathTokens } from "@/lib/learn/autoWrapMathTokens";
 import TeacherTutorials from "@/components/learn/TeacherTutorials";
 import { downloadManager } from "@/lib/offline/downloadManager";
 import { offlineStorage } from "@/lib/offline/storage";
@@ -101,19 +102,6 @@ function writeLessonNotesSnapshot(userId: string, lessonId: string, content: str
 
 // Keep model paragraph and equation boundaries intact. Splitting at every
 // sentence-ending period breaks decimals, abbreviations and equations.
-const MATH_TOKEN = /(\\[a-zA-Z]+(?:\{[^{}]*\}){0,2}|[A-Za-z0-9)\]][\^_](?:\{[^{}]*\}|[A-Za-z0-9+\-]+)|[A-Za-z0-9]*[∫∑√±×÷≠≤≥→∞θπΔ][A-Za-z0-9+\-=./]*)/g;
-
-function autoWrapMathTokens(text: string): string {
-  // Code examples are literal teaching material, not prose. Protect fenced and
-  // inline code alongside explicitly delimited mathematics before heuristic
-  // token wrapping, otherwise identifiers such as x^2 inside code snippets
-  // are rewritten as Markdown math.
-  const protectedSegments = /(\`\`\`[\s\S]*?(?:\`\`\`|$)|\`[^\`\n]*\`|\$\$[\s\S]*?\$\$|\$(?!\$)[^\n$]+?\$|\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\])/g;
-  return text.split(protectedSegments).map((part) => {
-    if (!part || /^(?:\`\`\`|\`|\$\$?|\s*\\\(|\s*\\\[)/.test(part)) return part;
-    return part.replace(MATH_TOKEN, (token) => "$" + token + "$");
-  }).join("");
-}
 
 function renderStructured(content: string, type: string): ReactNode {
   const normalized = autoWrapMathTokens(content.replace(/\r\n?/g, "\n").trim());
