@@ -23,6 +23,7 @@ import { useAchievementsContext } from "@/contexts/AchievementsContext";
 import { useLessonNarration } from "@/hooks/useLessonNarration";
 import { trackEvent } from "@/lib/traction/client";
 import { getLocalLearnerId } from "@/lib/local-first/identity";
+import { lessonCompletedEvent } from "@/lib/intelligence/emitLearningEvent";
 
 type LessonBlock = { type: string; title?: string; content: string };
 function isLessonBlock(value: unknown): value is LessonBlock {
@@ -556,6 +557,12 @@ export default function LessonDetailPage() {
       const completedLesson = { ...lesson, progress: 100, completed: true, updated_at: completedAt };
       setLesson(completedLesson);
       void trackEvent("lesson_completed", { lessonId: lesson.id, source: "lesson" });
+      // Canonical, idempotent learning event. The local completion above remains
+      // authoritative on this device; only an account identity is eligible for
+      // the cross-device event ledger and its retryable outbox.
+      if (getLocalLearnerId() === currentUser && !currentUser.startsWith("device:")) {
+        void lessonCompletedEvent(lesson.id, lesson.subject, lesson.title);
+      }
       await offlineStorage.saveLesson({
         ...completedLesson,
         ownerUserId: currentUser,
