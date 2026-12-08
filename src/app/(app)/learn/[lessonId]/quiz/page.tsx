@@ -517,31 +517,57 @@ export default function QuizPage() {
   }
 
   async function restart() {
+    if (submitting) return;
     setSubmissionError("");
-    setPhase("generating");
-    setCurrent(0); setSelected(null); setAnswers([]); setConfirmed(false);
+    setSubmitting(true);
     try {
+      // Retakes can happen long after the original page load. Refresh the
+      // Supabase session instead of reusing an expired access token.
+      const sb = createClient();
+      const sessionResult = await sb.auth.getSession();
+      if (sessionResult.error || !sessionResult.data.session) {
+        throw new Error("Your session has expired. Sign in again, then retry. Your previous result is محفوظ.");
+      }
+      let freshSession = sessionResult.data.session;
+      if (freshSession.expires_at && freshSession.expires_at * 1000 <= Date.now() + 60_000) {
+        const refreshed = await sb.auth.refreshSession();
+        if (refreshed.error || !refreshed.data.session) {
+          throw new Error("Your session could not be refreshed. Sign in again to retake. Your previous result is محفوظ.");
+        }
+        freshSession = refreshed.data.session;
+      }
+      setToken(freshSession.access_token);
+
       const response = await fetch("/api/learn/quiz", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${freshSession.access_token}` },
         body: JSON.stringify({ lessonId }),
       });
       const data = await response.json();
       if (!response.ok || !data?.questions?.length || typeof data.attemptId !== "string") {
         throw new Error(data?.error || "Could not start a fresh quiz attempt.");
       }
-      quizAttemptIdRef.current = data.attemptId;
-      setQuestions(data.questions);
-      await clearQuizAttemptCheckpoint(quizUserId, lessonId).catch(() => {});
+
+      // Write the new attempt before changing the visible result or replacing
+      // the previous local checkpoint. Never clear a good checkpoint first.
       await saveQuizAttemptCheckpoint(quizUserId, {
         attemptId: data.attemptId, lessonId, questions: data.questions, answers: [],
         current: 0, selected: null, confirmed: false, updatedAt: new Date().toISOString(),
-      }).catch(() => {});
+      });
+      quizAttemptIdRef.current = data.attemptId;
+      setQuestions(data.questions);
+      setCurrent(0);
+      setSelected(null);
+      setAnswers([]);
+      setConfirmed(false);
+      setOfflinePractice(false);
       setPhase("quiz");
       void trackEvent("quiz_started", { source: "lesson_quiz_retry", question_count: data.questions.length });
     } catch (error) {
-      setErrMsg(error instanceof Error ? error.message : "Could not restart this quiz.");
-      setPhase("error");
+      setSubmissionError(error instanceof Error ? error.message : "Could not restart this quiz. Your previous result is still available.");
+      setPhase("results");
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -674,7 +700,7 @@ export default function QuizPage() {
 
         {/* Actions */}
         <div className="flex gap-2.5">
-          <button type="button" onClick={restart} className="ssc-button ssc-button-secondary min-h-12 flex-1 font-semibold">
+          <button type="button" onClick={restart} disabled={submitting} className="ssc-button ssc-button-secondary min-h-12 flex-1 font-semibold disabled:opacity-60">
             <RotateCcw size={16} aria-hidden="true" /> Retake
           </button>
           <Link href={`/learn/${lessonId}`} className="ssc-button min-h-12 flex-1 font-semibold">
