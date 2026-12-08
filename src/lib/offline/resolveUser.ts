@@ -26,8 +26,8 @@ async function withTimeout<T>(promise: PromiseLike<T>, ms: number): Promise<T> {
  * Who is using the app, without a network round-trip.
  * `supabase.auth.getUser()` always calls the server, so offline it fails and screens mistake that for "signed out"
  * and redirect to /auth/login (a blank page offline). This reads the stored session instead and, when the network is
- * unavailable, falls back to the learner remembered on this device. Returns null only when the learner is truly signed
- * out (online, no session, no error), which is the one case that should redirect to login.
+ * unavailable or a session has expired, falls back to the learner remembered on this device. A missing
+ * session does not erase local access; explicit sign-out clears the remembered identity.
  * The remembered id is only used to open local data and the screen shell; server data stays protected by RLS.
  */
 export async function resolveUser(
@@ -40,7 +40,7 @@ export async function resolveUser(
 
   if (!online) return fallback();
   try {
-    const { data, error } = await withTimeout(supabase.auth.getSession(), deps.timeoutMs ?? SESSION_TIMEOUT_MS);
+    const { data } = await withTimeout(supabase.auth.getSession(), deps.timeoutMs ?? SESSION_TIMEOUT_MS);
     const user = data?.session?.user;
     if (user?.id) return { id: user.id, email: user.email ?? null, source: "session" };
     // A missing session does not invalidate the learner's device-local
