@@ -3,7 +3,7 @@ import { getRememberedUserId } from "@/lib/local-first/identity";
 export interface ResolvedUser {
   id: string;
   email: string | null;
-  /** "session" = confirmed by Supabase's stored session; "remembered" = last signed-in learner on this device (offline). */
+  /** "session" = confirmed by Supabase; "remembered" = device-local learner identity when no usable session is available. Remembered identity never authorizes cloud requests. */
   source: "session" | "remembered";
 }
 
