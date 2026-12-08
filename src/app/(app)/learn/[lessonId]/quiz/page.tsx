@@ -12,7 +12,7 @@ import { recordVerifyLearningSignal } from "@/lib/cortex/verify/learner-model-st
 import { clearVerifyInterventionReceipt, getVerifyInterventionReceipt } from "@/lib/cortex/verify/intervention-tracker";
 import { clearQuizAttemptCheckpoint, getQuizAttemptCheckpoint, saveQuizAttemptCheckpoint } from "@/lib/learn/quizAttemptCheckpoint";
 import { offlineStorage } from "@/lib/offline/storage";
-import { getRememberedUserId } from "@/lib/local-first/identity";
+import { getLocalLearnerId } from "@/lib/local-first/identity";
 import {
   ArrowLeft, CheckCircle2, XCircle, Sparkles,
   ArrowRight, RotateCcw, Trophy, Brain,
@@ -177,7 +177,7 @@ export default function QuizPage() {
         // A missing/expired session never blocks a quiz already stored on this
         // device. This identity scopes local recovery only; server grading still
         // requires a verified session.
-        const rememberedUserId = getRememberedUserId();
+        const rememberedUserId = getLocalLearnerId();
         if (!rememberedUserId) {
           setErrMsg("Sign in while online, then download this quiz for offline practice.");
           setPhase("error");
