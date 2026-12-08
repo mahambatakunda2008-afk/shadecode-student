@@ -43,8 +43,10 @@ export async function resolveUser(
     const { data, error } = await withTimeout(supabase.auth.getSession(), deps.timeoutMs ?? SESSION_TIMEOUT_MS);
     const user = data?.session?.user;
     if (user?.id) return { id: user.id, email: user.email ?? null, source: "session" };
-    // No session and no error: signed out. A transient error (weak network, refresh failed) is not a sign-out.
-    return error ? fallback() : null;
+    // A missing session does not invalidate the learner's device-local
+    // workspace. Explicit sign-out is handled by the auth state listener, which
+    // clears the remembered identity; a stale/missing session does not.
+    return fallback();
   } catch {
     return fallback();
   }
