@@ -189,6 +189,14 @@ test("lesson quiz: answers survive offline reload and verify after reconnect", a
     if (!href) throw new Error(`None of ${found.candidates} history lessons rendered a quiz: ${found.skipped.join(", ")}`);
 
     await page.goto(`${href}/quiz`, { waitUntil: "domcontentloaded" });
+    // The shared E2E learner may already have a completed attempt for this
+    // lesson (another run can finish it between discovery and this navigation).
+    // Start a fresh server-verified attempt instead of mistaking valid results
+    // recovery for a quiz-loading regression.
+    const completedAttempt = page.getByText("Quiz Complete");
+    if (await completedAttempt.isVisible().catch(() => false)) {
+      await page.getByRole("button", { name: "Retake" }).click();
+    }
     await expect(page.getByRole("radiogroup", { name: "Answer options" })).toBeVisible({ timeout: 30_000 });
     const questionCount = await page.getByRole("radio").count();
     if (questionCount !== 4) throw new Error(`Expected four answer options, found ${questionCount}`);
