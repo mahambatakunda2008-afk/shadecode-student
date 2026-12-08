@@ -233,6 +233,16 @@ export default function LearnPageResilient() {
     const data = await r.json().catch(() => ({} as ApiResponse));
     if (!r.ok) throw new Error(data.error || `Learn sync failed (${r.status})`);
     setSubjects(data.subjects ?? []);
+    // Keep the learner's enrolled subjects beside the local workspace so Learn
+    // can validate and prefill topics even when Supabase cannot restore a session.
+    try {
+      localStorage.setItem(`shadecode:profile:${ownerUserId}`, JSON.stringify({
+        subjects: (data.subjects ?? []).map((item) => item.name).filter((name): name is string => typeof name === "string" && name.trim().length > 0),
+        cachedAt: new Date().toISOString(),
+      }));
+    } catch {
+      // Subject caching is an enhancement; it must never interrupt lesson sync.
+    }
     const deviceLessons = await offlineStorage.getAllLessons(ownerUserId).catch(() => [] as OfflineLesson[]);
     setPendingSyncCount(deviceLessons.filter((lesson) => lesson.syncStatus === "pending" || lesson.syncStatus === "retry-needed").length);
     setLessons(mergeDeviceAndCloudLessons(data.lessons ?? [], deviceLessons));
