@@ -78,7 +78,7 @@ const SUPPORTED_LESSON_DIAGRAMS = new Set([
   "coordinate-plane", "wave-shape", "force-pairs", "root-bracket", "unit-circle", "binary-place-values", "particle-model", "cell-structure", "flowchart", "series-circuit",
 ]);
 
-function parseLesson(raw: string): { title: string; blocks: LessonBlock[] } | null {
+export function parseLesson(raw: string): { title: string; blocks: LessonBlock[] } | null {
   const candidate = extractObject(raw);
   if (!candidate) return null;
   try {
