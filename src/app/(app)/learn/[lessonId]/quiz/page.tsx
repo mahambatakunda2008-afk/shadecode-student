@@ -646,8 +646,42 @@ export default function QuizPage() {
     setSubmissionError("");
     setSubmitting(true);
     try {
-      // Retakes can happen long after the original page load. Refresh the
-      // Supabase session instead of reusing an expired access token.
+      // A device-local attempt can be retaken without restoring a Supabase
+      // session. Reuse the downloaded question set and persist the new attempt
+      // before replacing the result currently on screen.
+      if (offlinePractice) {
+        const cachedQuiz = await offlineStorage.getQuiz(lessonId, quizUserId).catch(() => null);
+        const retakeQuestions = cachedQuiz?.questions?.length
+          ? cachedQuiz.questions.map((question) => ({
+              id: question.id,
+              question: question.question,
+              options: question.options,
+              correctIndex: question.correctIndex,
+              explanation: question.explanation,
+            }))
+          : questions;
+        if (!retakeQuestions.length) {
+          throw new Error("The downloaded quiz is unavailable. Your previous result is still saved.");
+        }
+        const attemptId = createQuizAttemptId();
+        await saveQuizAttemptCheckpoint(quizUserId, {
+          attemptId, lessonId, questions: retakeQuestions, answers: [],
+          current: 0, selected: null, confirmed: false,
+          offlinePractice: true, updatedAt: new Date().toISOString(),
+        });
+        quizAttemptIdRef.current = attemptId;
+        setQuestions(retakeQuestions);
+        setCurrent(0);
+        setSelected(null);
+        setAnswers([]);
+        setConfirmed(false);
+        setOfflinePractice(true);
+        setPhase("quiz");
+        return;
+      }
+
+      // Cloud verification and cloud-generated retakes require a verified
+      // session. Local practice and its recovery path do not.
       const sb = createClient();
       const sessionResult = await sb.auth.getSession();
       if (sessionResult.error || !sessionResult.data.session) {
