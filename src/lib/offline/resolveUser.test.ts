@@ -17,8 +17,8 @@ describe("resolveUser", () => {
   it("offline with nobody remembered returns null", async () => {
     expect(await resolveUser(noSession, { online: false, remembered: null })).toBeNull();
   });
-  it("online with no session and no error is a real sign-out", async () => {
-    expect(await resolveUser(noSession, { online: true, remembered: "u9" })).toBeNull();
+  it("online with no session preserves the remembered local learner", async () => {
+    expect(await resolveUser(noSession, { online: true, remembered: "u9" })).toEqual({ id: "u9", email: null, source: "remembered" });
   });
   it("online but the session lookup fails (weak network) falls back to the remembered learner", async () => {
     expect(await resolveUser(failing, { online: true, remembered: "u9" })).toMatchObject({ id: "u9", source: "remembered" });
