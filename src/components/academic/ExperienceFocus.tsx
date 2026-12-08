@@ -76,6 +76,8 @@ export default function ExperienceFocus() {
   const completionHandledRef = useRef(false);
   const restoredDurationRef = useRef<number | null>(null);
   const endAtRef = useRef<number | null>(null);
+  const sessionIdRef = useRef<string | null>(null);
+  const sessionStartedAtRef = useRef<number | null>(null);
   const router = useRouter();
   const [supabase] = useState(() => createClient());
 
@@ -103,6 +105,8 @@ export default function ExperienceFocus() {
       setTotalFocusToday(stats.minutes);
       if (saved) {
         restoredDurationRef.current = saved.durationSeconds;
+        sessionIdRef.current = saved.sessionId ?? null;
+        sessionStartedAtRef.current = saved.sessionStartedAt ?? saved.startedAt ?? null;
         const presetIndex = Math.max(0, Math.min(PRESETS.length - 1, saved.presetIndex));
         const custom = Math.max(1, Math.min(120, saved.customMinutes || 30));
         const elapsed = saved.isRunning && saved.startedAt ? Math.max(0, Math.floor((Date.now() - saved.startedAt) / 1000)) : 0;
@@ -166,6 +170,8 @@ export default function ExperienceFocus() {
         newStats = { sessions: stats.sessions + 1, minutes: stats.minutes + focusMinutes };
         await saveFocusDailyStats(userId, today, newStats);
         await saveFocusSession(userId, {
+          sessionId: sessionIdRef.current ?? undefined,
+          sessionStartedAt: sessionStartedAtRef.current,
           presetIndex: selectedPreset, customMinutes, remainingSeconds: 0, durationSeconds: totalSeconds,
           isRunning: false, startedAt: null, isFinished: true, updatedAt: new Date().toISOString(),
         });
@@ -188,10 +194,19 @@ export default function ExperienceFocus() {
     if (userId) {
       try {
         const xpEarned = selectedPreset !== 1 && selectedPreset !== 2 ? Math.round(focusMinutes * 0.5) : 0;
+        const sessionId = sessionIdRef.current;
+        if (!sessionId) throw new Error("Focus session ID is missing; the session remains saved locally.");
         const response = await fetch("/api/focus/complete", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ durationMinutes: focusMinutes, mode: preset.label, xpEarned }),
+          body: JSON.stringify({
+            sessionId,
+            durationMinutes: focusMinutes,
+            durationSeconds: totalSeconds,
+            startedAt: sessionStartedAtRef.current ? new Date(sessionStartedAtRef.current).toISOString() : null,
+            mode: preset.label,
+            xpEarned,
+          }),
         });
         if (!response.ok) console.error("focus completion failed", await response.text());
       } catch (error) {
@@ -212,16 +227,23 @@ export default function ExperienceFocus() {
       setIsFinished(false);
       sessionStartedRef.current = false;
       completionHandledRef.current = false;
+      sessionIdRef.current = null;
+      sessionStartedAtRef.current = null;
     }
     const nextRunning = !isRunning;
     if (nextRunning) {
       const startingSeconds = isFinished ? totalSeconds : timeLeft;
+      const now = Date.now();
+      if (!sessionIdRef.current) sessionIdRef.current = crypto.randomUUID();
+      if (!sessionStartedAtRef.current) sessionStartedAtRef.current = now;
       setTimeLeft(startingSeconds);
       setIsFinished(false);
-      endAtRef.current = Date.now() + startingSeconds * 1000;
+      endAtRef.current = now + startingSeconds * 1000;
       if (userId) void saveFocusSession(userId, {
+        sessionId: sessionIdRef.current,
+        sessionStartedAt: sessionStartedAtRef.current,
         presetIndex: selectedPreset, customMinutes, remainingSeconds: startingSeconds,
-        durationSeconds: totalSeconds, isRunning: true, startedAt: Date.now(), isFinished: false,
+        durationSeconds: totalSeconds, isRunning: true, startedAt: now, isFinished: false,
         updatedAt: new Date().toISOString(),
       }).catch(error => console.error("[Focus] start persistence failed:", error));
     } else {
@@ -229,6 +251,8 @@ export default function ExperienceFocus() {
       setTimeLeft(remaining);
       endAtRef.current = null;
       if (userId) void saveFocusSession(userId, {
+        sessionId: sessionIdRef.current ?? undefined,
+        sessionStartedAt: sessionStartedAtRef.current,
         presetIndex: selectedPreset, customMinutes, remainingSeconds: remaining,
         durationSeconds: totalSeconds, isRunning: false, startedAt: null, isFinished: false,
         updatedAt: new Date().toISOString(),
@@ -253,7 +277,11 @@ export default function ExperienceFocus() {
     endAtRef.current = null;
     sessionStartedRef.current = false;
     completionHandledRef.current = false;
+    sessionIdRef.current = null;
+    sessionStartedAtRef.current = null;
     if (userId) void saveFocusSession(userId, {
+      sessionId: undefined,
+      sessionStartedAt: null,
       presetIndex: selectedPreset, customMinutes, remainingSeconds: totalSeconds,
       durationSeconds: totalSeconds, isRunning: false, startedAt: null, isFinished: false,
       updatedAt: new Date().toISOString(),
