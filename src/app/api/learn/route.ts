@@ -86,9 +86,10 @@ function clampProgress(v: number | null): number { return typeof v === "number" 
 function toLearnLesson(row: LearnLessonRow, subjectById: Map<string, string>) {
   const progress = clampProgress(row.progress);
   const hasSavedSections = Array.isArray(row.blocks) && row.blocks.length > 0;
-  const isEmptyGenerationDraft = progress === 0 && !hasSavedSections && /generation is resumable/i.test(row.description ?? "");
+  const isEmptyGenerationDraft = progress === 0 && !hasSavedSections &&
+    /generation is resumable|generation has started|no lesson sections have been saved yet/i.test(row.description ?? "");
   const description = isEmptyGenerationDraft
-    ? "Generation has not saved any lesson sections yet. Retry the lesson to start again."
+    ? "No lesson sections have been saved yet. If generation stopped, retry this topic to start again."
     : row.description ?? "";
   return { id: row.id, subjectId: row.subject_id, topic: row.topic ?? undefined, subject: subjectById.get(row.subject_id) ?? "Unknown subject", title: normalizeGeneratedLessonTitle(row.title, row.topic ?? "Learning"), description, difficulty: normalizeDifficulty(row.difficulty), progress, completed: progress >= 100, updated_at: row.updated_at ?? undefined, blocks: row.blocks ?? undefined } as LearnLesson;
 }
