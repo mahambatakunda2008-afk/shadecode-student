@@ -182,6 +182,7 @@ export default function LessonDetailPage() {
   const [notesOwner, setNotesOwner] = useState("");
   const [notesSavedAt, setNotesSavedAt] = useState<string | null>(null);
   const [notesSyncStatus, setNotesSyncStatus] = useState<"idle" | "syncing" | "synced" | "pending">("idle");
+  const [notesCloudRetry, setNotesCloudRetry] = useState(0);
   // The note text that is known to be on the device. Autosave and the status label compare against it so the UI
   // never claims "Saved" for text that has not been written yet, and never writes an unchanged/empty note.
   const [savedNotes, setSavedNotes] = useState("");
@@ -286,7 +287,7 @@ export default function LessonDetailPage() {
       if (!cancelled) setNotesSyncStatus("pending");
     });
     return () => { cancelled = true; };
-  }, [currentUser, lesson, lessonId, notesReady, notesOwner, accessToken, notesSavedAt, personalNotes, notesSyncStatus]);
+  }, [currentUser, lesson, lessonId, notesReady, notesOwner, accessToken, notesCloudRetry]);
 
   useEffect(() => {
     if (!currentUser || !lesson || !notesReady || notesOwner !== currentUser) return;
@@ -337,6 +338,7 @@ export default function LessonDetailPage() {
     const retryCloudNotes = () => {
       notesCloudLoadedRef.current = false;
       setNotesSyncStatus("idle");
+      setNotesCloudRetry(value => value + 1);
     };
     window.addEventListener("online", retryCloudNotes);
     return () => window.removeEventListener("online", retryCloudNotes);
