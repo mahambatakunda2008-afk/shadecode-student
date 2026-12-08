@@ -154,7 +154,23 @@ export default function LearnPageResilient() {
         if (authTimer) clearTimeout(authTimer);
       }
       const localUserId = session?.user.id ?? getRememberedUserId();
-      if (!session && localUserId && !cancelled) setUserId(localUserId);
+      if (!session && localUserId && !cancelled) {
+        setUserId(localUserId);
+        // Reuse this learner's cached profile subjects while the cloud profile is
+        // unavailable. Never substitute another account's or a generic subject list.
+        try {
+          const rawProfile = localStorage.getItem(`shadecode:profile:${localUserId}`);
+          const cachedProfile = rawProfile ? JSON.parse(rawProfile) as { subjects?: unknown } : null;
+          if (Array.isArray(cachedProfile?.subjects)) {
+            const cachedSubjects = cachedProfile.subjects
+              .filter((name): name is string => typeof name === "string" && name.trim().length > 0)
+              .map((name) => ({ id: normalizeSubjectKey(name), name: name.trim(), lessonCount: 0 }));
+            if (cachedSubjects.length) setSubjects(cachedSubjects);
+          }
+        } catch {
+          // A corrupt profile cache must not prevent local lessons from opening.
+        }
+      }
       const local = await readDeviceLessons(localUserId ?? undefined);
       if (localUserId) setPendingSyncCount((await offlineStorage.getPendingLessonSync(localUserId).catch(() => [])).length);
       if (cancelled) return;
