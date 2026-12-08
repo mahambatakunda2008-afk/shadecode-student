@@ -390,7 +390,7 @@ export default function QuizPage() {
           quizAttemptIdRef.current = unfinished.attemptId;
           if (unfinished.status === "processing" && Array.isArray(unfinished.answers) &&
               unfinished.answers.length === recoveredQuestions.length &&
-              unfinished.answers.every((answer: unknown) => typeof answer === "number" && Number.isInteger(answer) && answer >= 0 && answer <= 3)) {
+              unfinished.answers.every((answer: unknown) => typeof answer === "number" && Number.isInteger(answer) && (answer as number) >= 0 && (answer as number) <= 3)) {
             const lockedAnswers = unfinished.answers as number[];
             const retryReceiptId = getVerifyInterventionReceipt({ userId: session.user.id, subject: resolvedSubject, topic: resolvedTopic });
             const retryResponse = await fetch("/api/learn/quiz/submit", {
