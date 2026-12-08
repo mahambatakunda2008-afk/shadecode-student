@@ -106,11 +106,11 @@ const MATH_TOKEN = /(\\[a-zA-Z]+(?:\{[^{}]*\}){0,2}|[A-Za-z0-9)\]][\^_](?:\{[^{}
 function autoWrapMathTokens(text: string): string {
   // Code examples are literal teaching material, not prose. Protect fenced and
   // inline code alongside explicitly delimited mathematics before heuristic
-  // token wrapping, otherwise identifiers such as x^2 inside pseudocode/code
-  // snippets are rewritten as Markdown math.
-  const protectedSegments = /(```[\\s\\S]*?(?:```|$)|`[^`\\n]*`|\\$\\$[\\s\\S]*?\\$\\$|\\$(?!\\$)[^\\n$]+?\\$|\\\\\\([\\s\\S]*?\\\\\\)|\\\\\\[[\\s\\S]*?\\\\\\])/g;
+  // token wrapping, otherwise identifiers such as x^2 inside code snippets
+  // are rewritten as Markdown math.
+  const protectedSegments = /(\`\`\`[\s\S]*?(?:\`\`\`|$)|\`[^\`\n]*\`|\$\$[\s\S]*?\$\$|\$(?!\$)[^\n$]+?\$|\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\])/g;
   return text.split(protectedSegments).map((part) => {
-    if (!part || /^(?:```|`|\\$\\$?|\\s*\\\\\\(|\\s*\\\\\\[)/.test(part)) return part;
+    if (!part || /^(?:\`\`\`|\`|\$\$?|\s*\\\(|\s*\\\[)/.test(part)) return part;
     return part.replace(MATH_TOKEN, (token) => "$" + token + "$");
   }).join("");
 }
