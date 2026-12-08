@@ -9,7 +9,7 @@ import { useUser } from "@/contexts/UserContext";
 import { getAcademicExperience, normalizeStudyLevel } from "@/lib/academic/experience";
 import { trackEvent } from "@/lib/traction/client";
 import { resolveUser } from "@/lib/offline/resolveUser";
-import { readFocusDailyStats, readFocusSession, saveFocusDailyStats, saveFocusSession } from "@/lib/local-first/focus";
+import { readFocusDailyStats, readFocusSession, saveFocusDailyStats, saveFocusSession, type FocusSessionSnapshot } from "@/lib/local-first/focus";
 
 type Preset = { label: string; minutes: number; };
 
@@ -20,6 +20,29 @@ const PRESETS: Preset[] = [
   { label: "45 min", minutes: 45 },
   { label: "Custom", minutes: 0 },
 ];
+
+async function syncCompletedFocusSession(userId: string, snapshot: FocusSessionSnapshot): Promise<void> {
+  if (!snapshot.sessionId || !snapshot.isFinished || !snapshot.syncPending) return;
+  const focusMinutes = snapshot.presetIndex === 4
+    ? snapshot.customMinutes
+    : PRESETS[snapshot.presetIndex]?.minutes ?? Math.max(1, Math.round(snapshot.durationSeconds / 60));
+  const mode = PRESETS[snapshot.presetIndex]?.label ?? "Focus";
+  const xpEarned = snapshot.presetIndex !== 1 && snapshot.presetIndex !== 2 ? Math.round(focusMinutes * 0.5) : 0;
+  const response = await fetch("/api/focus/complete", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      sessionId: snapshot.sessionId,
+      durationMinutes: focusMinutes,
+      durationSeconds: snapshot.durationSeconds,
+      startedAt: snapshot.sessionStartedAt ? new Date(snapshot.sessionStartedAt).toISOString() : null,
+      mode,
+      xpEarned,
+    }),
+  });
+  if (!response.ok) throw new Error(await response.text().catch(() => "Focus session sync failed."));
+  await saveFocusSession(userId, { ...snapshot, syncPending: false, updatedAt: new Date().toISOString() });
+}
 
 function getCopy(family: "foundation" | "school" | "beyond-school", stage: string) {
   if (family === "beyond-school") {
@@ -120,6 +143,9 @@ export default function ExperienceFocus() {
         completionHandledRef.current = saved.isFinished;
         endAtRef.current = saved.isRunning ? Date.now() + remaining * 1000 : null;
         if (saved.isRunning && remaining === 0) completionHandledRef.current = false;
+        if (saved.isFinished && saved.syncPending) {
+          void syncCompletedFocusSession(user.id, saved).catch(error => console.error("[Focus] completion retry pending:", error));
+        }
       }
     })();
     return () => { mounted = false; };
@@ -164,17 +190,25 @@ export default function ExperienceFocus() {
     const now = new Date();
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
     let newStats = { sessions: sessionsToday + 1, minutes: totalFocusToday + focusMinutes };
+    const completionSnapshot: FocusSessionSnapshot = {
+      sessionId: sessionIdRef.current ?? undefined,
+      sessionStartedAt: sessionStartedAtRef.current,
+      presetIndex: selectedPreset, customMinutes, remainingSeconds: 0, durationSeconds: totalSeconds,
+      isRunning: false, startedAt: null, isFinished: true, syncPending: true,
+      updatedAt: new Date().toISOString(),
+    };
+    let completionSaved = false;
     if (userId) {
       try {
         const stats = await readFocusDailyStats(userId, today);
         newStats = { sessions: stats.sessions + 1, minutes: stats.minutes + focusMinutes };
         await saveFocusDailyStats(userId, today, newStats);
-        await saveFocusSession(userId, {
-          sessionId: sessionIdRef.current ?? undefined,
-          sessionStartedAt: sessionStartedAtRef.current,
-          presetIndex: selectedPreset, customMinutes, remainingSeconds: 0, durationSeconds: totalSeconds,
-          isRunning: false, startedAt: null, isFinished: true, updatedAt: new Date().toISOString(),
-        });
+      } catch (error) {
+        console.error("[Focus] daily stats save failed:", error);
+      }
+      try {
+        await saveFocusSession(userId, completionSnapshot);
+        completionSaved = true;
       } catch (error) {
         console.error("[Focus] durable completion save failed:", error);
       }
@@ -191,26 +225,12 @@ export default function ExperienceFocus() {
       studyLevel: experience.stage,
     });
 
-    if (userId) {
+    if (userId && completionSaved) {
       try {
-        const xpEarned = selectedPreset !== 1 && selectedPreset !== 2 ? Math.round(focusMinutes * 0.5) : 0;
-        const sessionId = sessionIdRef.current;
-        if (!sessionId) throw new Error("Focus session ID is missing; the session remains saved locally.");
-        const response = await fetch("/api/focus/complete", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            sessionId,
-            durationMinutes: focusMinutes,
-            durationSeconds: totalSeconds,
-            startedAt: sessionStartedAtRef.current ? new Date(sessionStartedAtRef.current).toISOString() : null,
-            mode: preset.label,
-            xpEarned,
-          }),
-        });
-        if (!response.ok) console.error("focus completion failed", await response.text());
+        await syncCompletedFocusSession(userId, completionSnapshot);
       } catch (error) {
-        console.error("focus completion error:", error);
+        // The completed snapshot stays queued locally and is retried on the next visit.
+        console.error("[Focus] completion sync pending:", error);
       }
     }
 
