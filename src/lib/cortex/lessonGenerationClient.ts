@@ -962,7 +962,7 @@ async function runJob(
       online,
       browserModelReady: localReady,
       browserModelAvailable,
-      cloudAvailable: online,
+      cloudAvailable: online && Boolean(token),
       peerAvailable: false,
     }, "deep");
 
@@ -1082,6 +1082,20 @@ async function runJob(
         ].filter(Boolean).join(". ");
         throw new Error(details || "Cloud and on-device generation did not produce a valid lesson.");
       }
+    }
+
+    if (isBrowser() && online && !token) {
+      // No account session means no private server generation or persistence.
+      // It must not mean "no lesson": use public recovery resources first, then
+      // the authored on-device curriculum lane, and save the result locally.
+      let recovered: { title: string; blocks: Array<Record<string, unknown>>; source?: "public-web-search" | "shared-library" | "verified-syllabus-guide" } | null = null;
+      recovered = await fetchLibraryRecovery(job.request.subject, job.request.prompt, "/api/learn/research", 20_000, "");
+      if (!recovered) recovered = await fetchLibraryRecovery(job.request.subject, job.request.prompt, "/api/library/recover", 6_000, "");
+      if (!recovered) recovered = await fetchLibraryRecovery(job.request.subject, job.request.prompt, "/api/library/guide", 9_000, "");
+      const localResult: LessonGenerationResult | undefined = recovered
+        ? { id: job.id, title: recovered.title, blocks: recovered.blocks, offlineFallback: true, localModel: false, source: recovered.source }
+        : undefined;
+      return saveLocalResult(job, localResult);
     }
 
     if (isBrowser() && !navigator.onLine) {
@@ -1376,16 +1390,10 @@ export async function startLessonGeneration(input: LessonGenerationInput, token:
       // If the session cannot be recovered, the caller may still be genuinely offline.
     }
 
-    if (navigator.onLine) {
-      updateGenerationJob(job.id, {
-        status: "failed",
-        error: "Your session could not be confirmed. Refresh once and try again.",
-      });
-      saveActiveId(null);
-      return getGenerationJobs().find(item => item.id === job.id) ?? job;
-    }
-
-    return saveLocalResult(job);
+    // Account authentication controls cloud persistence, not access to the
+    // learning engine. Run the same bounded local/public recovery pipeline online.
+    void runJob(job, "");
+    return getGenerationJobs().find(item => item.id === job.id) ?? job;
   }
   return job;
 }
