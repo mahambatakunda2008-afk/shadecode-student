@@ -38,6 +38,7 @@ export default function LessonActivityTracker({ lessonId, userId, onViewedSectio
     let disposed = false;
     let activeSection = "";
     let startedAt = 0;
+    let displayedSeconds = 0;
     let flushTimer: ReturnType<typeof setInterval> | null = null;
     const key = queueKey(userId, lessonId);
     const supabase = createClient();
@@ -80,6 +81,8 @@ export default function LessonActivityTracker({ lessonId, userId, onViewedSectio
       const seconds = Math.min(60, Math.floor((Date.now() - startedAt) / 1000));
       if (seconds < 5) return;
       enqueue(key, { clientEventId: crypto.randomUUID(), type: "reading_time", durationSeconds: seconds, occurredAt: new Date(startedAt).toISOString() });
+      displayedSeconds += seconds;
+      timeCallbackRef.current?.(displayedSeconds);
       startedAt = Date.now();
       void flush();
     };
@@ -104,7 +107,8 @@ export default function LessonActivityTracker({ lessonId, userId, onViewedSectio
     const reportLocalTime = () => {
       const queuedSeconds = readQueue(key).reduce((sum, event) =>
         sum + (event.type === "reading_time" ? event.durationSeconds : 0), 0);
-      timeCallbackRef.current?.(queuedSeconds);
+      displayedSeconds = Math.max(displayedSeconds, queuedSeconds);
+      timeCallbackRef.current?.(displayedSeconds);
     };
     reportLocalTime();
 
@@ -121,7 +125,8 @@ export default function LessonActivityTracker({ lessonId, userId, onViewedSectio
           const queuedSeconds = readQueue(key).reduce((sum, event) =>
             sum + (event.type === "reading_time" ? event.durationSeconds : 0), 0);
           const remoteSeconds = Number.isFinite(result.timeSpentSeconds) ? Math.max(0, Number(result.timeSpentSeconds)) : 0;
-          timeCallbackRef.current?.(remoteSeconds + queuedSeconds);
+          displayedSeconds = remoteSeconds + queuedSeconds;
+          timeCallbackRef.current?.(displayedSeconds);
         }
       } catch {}
     };
