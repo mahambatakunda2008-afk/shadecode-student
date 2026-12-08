@@ -287,6 +287,13 @@ export function lessonQualityFailures(lesson: { blocks: LessonQualityBlock[]; ti
   const has = (...names: string[]) => names.some(name => types.has(name));
   const tokens = topicTokens(request);
 
+  // A single generic workflow word is not a teachable topic. This catches
+  // malformed UI selections such as "Practical" before unrelated material is
+  // generated and saved under that label. Specific topics remain valid.
+  const normalizedTopic = request.topic.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const genericOnlyTopics = new Set(["practical", "practice", "revision", "overview", "general", "topic", "lesson", "basics", "summary"]);
+  if (genericOnlyTopics.has(normalizedTopic)) failures.push("topic-too-vague");
+
   const diagramBlocks = normalized.filter(block => block.normalizedType === "diagram");
   const supportedDiagrams = new Set(["coordinate-plane", "wave-shape", "force-pairs", "root-bracket", "unit-circle", "binary-place-values", "particle-model", "cell-structure", "flowchart", "series-circuit"]);
   if (diagramBlocks.some(block => !supportedDiagrams.has(block.content.trim()))) failures.push("unsupported-diagram");
