@@ -368,6 +368,7 @@ export default function QuizPage() {
 
       // If the local checkpoint was cleared or unavailable, recover the
       // learner's latest unfinished server attempt before generating another.
+      let unfinishedAttemptFound = false;
       try {
         const unfinishedResponse = await fetch(`/api/learn/quiz/attempt?lessonId=${encodeURIComponent(lessonId)}`, {
           headers: { Authorization: `Bearer ${session.access_token}` },
@@ -379,6 +380,7 @@ export default function QuizPage() {
         const unfinished = unfinishedData?.attempt;
         if (unfinished && unfinished.lessonId === lessonId && typeof unfinished.attemptId === "string" &&
             Array.isArray(unfinished.questions) && unfinished.questions.length > 0) {
+          unfinishedAttemptFound = true;
           const recoveredQuestions = unfinished.questions as QuizQuestion[];
           quizAttemptIdRef.current = unfinished.attemptId;
           if (unfinished.status === "processing" && Array.isArray(unfinished.answers) &&
@@ -428,6 +430,11 @@ export default function QuizPage() {
           }
         }
       } catch (unfinishedError) {
+        if (unfinishedAttemptFound) {
+          setErrMsg(unfinishedError instanceof Error ? unfinishedError.message : "Your unfinished quiz could not be recovered safely. Retry while online.");
+          setPhase("error");
+          return;
+        }
         // A failed lookup must not hide the option to use a downloaded quiz.
         setSubmissionError(unfinishedError instanceof Error ? unfinishedError.message : "Could not check for an unfinished quiz.");
       }
