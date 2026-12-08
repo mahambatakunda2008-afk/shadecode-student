@@ -3,7 +3,7 @@
 import { useLayoutEffect } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { getRememberedUserId } from "@/lib/local-first/identity";
+import { getLocalLearnerId } from "@/lib/local-first/identity";
 import { matchAllowedSubject, isGeneralSubject } from "@/lib/academic/subjectContract";
 import LearnPageResilient from "./LearnPageResilient";
 
@@ -51,7 +51,7 @@ export default function LearnPrefillGuard() {
       let profileResolved = false;
       // Prefer the last locally cached profile. This keeps subject validation
       // useful offline and avoids getUser(), which always makes a network call.
-      let localUserId = getRememberedUserId();
+      let localUserId = getLocalLearnerId();
       try {
         if (typeof navigator !== "undefined" && navigator.onLine) {
           const supabase = createClient();
