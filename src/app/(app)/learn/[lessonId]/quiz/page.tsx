@@ -160,21 +160,24 @@ export default function QuizPage() {
 
   useEffect(() => {
     (async () => {
-      const sb = createClient();
-      const { data: { session: storedSession } } = await sb.auth.getSession();
-      let session = storedSession;
-      if (session?.expires_at && session.expires_at * 1000 <= Date.now() + 60_000) {
-        const refreshed = await sb.auth.refreshSession();
-        session = refreshed.error ? null : refreshed.data.session;
+      let session = null as Awaited<ReturnType<ReturnType<typeof createClient>["auth"]["getSession"]>>["data"]["session"];
+      try {
+        const sb = createClient();
+        const { data: { session: storedSession } } = await sb.auth.getSession();
+        session = storedSession;
+        if (session?.expires_at && session.expires_at * 1000 <= Date.now() + 60_000) {
+          const refreshed = await sb.auth.refreshSession();
+          session = refreshed.error ? null : refreshed.data.session;
+        }
+      } catch {
+        // Session restoration is optional for device-local quiz practice.
+        session = null;
       }
       if (!session) {
-        if (navigator.onLine) {
-          router.push("/login");
-          return;
-        }
-
-        // A remembered identity can reopen this learner's own device-local
-        // quiz checkpoint, but it never authorizes server grading or API calls.
+        // A missing/expired session never blocks a quiz already stored on this
+        // device. This identity scopes local recovery only; server grading still
+        // requires a verified session.
+        const rememberedUserId = getRememberedUserId();
         const rememberedUserId = getRememberedUserId();
         if (!rememberedUserId) {
           setErrMsg("Sign in while online, then download this quiz for offline practice.");
@@ -191,7 +194,7 @@ export default function QuizPage() {
           setCurrent(checkpoint.current);
           setSelected(checkpoint.selected);
           setConfirmed(checkpoint.confirmed);
-          setOfflinePractice(checkpoint.offlinePractice === true);
+          setOfflinePractice(true);
           if (checkpoint.offlinePractice && checkpoint.completedOffline && checkpoint.selected !== null) {
             setAnswers([...checkpoint.answers, checkpoint.selected]);
             setPhase("results");
