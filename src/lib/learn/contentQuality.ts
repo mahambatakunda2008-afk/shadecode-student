@@ -158,6 +158,7 @@ export function buildDeepSectionGuidance(
     topicSpecificChecks,
     notationGuidance,
     "SECTION QUALITY: every block must teach one distinct, specific idea. Explain why and how, define specialist terms, use accurate subject reasoning, and avoid filler or repeated restatements. Worked examples must show the method, intermediate steps, result and interpretation. Checkpoints must test the learner without revealing their answer. Do not invent facts, data, syllabus requirements or citations.",
+    "NATURAL LANGUAGE AND HEADINGS: write like a precise human subject teacher, not a template generator. Never prepend the topic name or the same adjective (especially words such as 'Practical', 'Core', 'Key', or 'Important') to every heading or sentence. Use concise, varied, content-specific headings such as 'Tracing a variable update' or 'Finding an array element address'. Mention the topic naturally where it helps; do not force it into every block. Avoid meta-headings such as 'Methods, Synthesis, and Exam Transfer' unless those are the actual subject matter. Do not call a lesson 'deep easy' or describe its generation process."
     "SECTION SCOPE: generate only the assigned section, not a complete lesson. Follow the section-specific block count and required block types supplied separately. Do not impose a whole-lesson block count or repeat content already covered.",
   ].filter(Boolean).join("\n\n");
 }
@@ -192,6 +193,7 @@ Requirements:
 ${/math|mathematics|physics|chemistry/i.test(subject) ? "- Use standard symbolic notation with single-dollar LaTeX delimiters. Never split numeric literals with dollar signs (write $3.0$, never $3$.0 or $0$.$20$)." : ""}
 ${/integration/i.test(topic) && /math/i.test(subject) ? "- For integration, state that the power rule excludes n = -1 (not all negative exponents); distinguish signed integral from total geometric area; and distinguish displacement from distance when integrating velocity." : ""}
 - Avoid fictional narratives, anecdotes, story hooks, and story-based analogies. Teach the requested material directly, using concise worked examples and explicit reasoning.
+- Use natural student-facing language. Remove repeated topic-name prefixes, generic filler, and mechanically repeated sentence openings.
 - If the topic itself is story composition or creative writing, explain the techniques directly and use only short annotated excerpts when needed. Do not write a complete story unless explicitly requested.
 
 Draft to repair:
