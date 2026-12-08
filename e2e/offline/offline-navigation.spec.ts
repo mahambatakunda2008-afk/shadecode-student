@@ -71,6 +71,16 @@ test("offline navigation across the core screens", async ({ page, context }) => 
   await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(1500);
 
+  // A learner's normal online use: tap between the main screens. This is what saves the in-app navigation payloads
+  // the service worker reuses offline; a screen never opened this way falls back to a full page load.
+  for (const target of ["/learn", "/tasks", "/exam-sim", "/dashboard", "/learn", "/tasks", "/exam-sim", "/dashboard"]) {
+    const link = page.locator(`.ssc-bottom-nav a[href="${target}"]`).first();
+    if (!(await link.count())) continue;
+    await link.click({ timeout: 5000 }).catch(() => undefined);
+    await page.waitForURL(`**${target}`, { timeout: 10_000 }).catch(() => undefined);
+    await page.waitForTimeout(1500);
+  }
+
   // Network off. Cold hard navigation to every screen.
   await context.setOffline(true);
   for (const href of routes) {
@@ -106,4 +116,10 @@ test("offline navigation across the core screens", async ({ page, context }) => 
   await page.screenshot({ path: `${OUT}/final-offline.png`, fullPage: false }).catch(() => undefined);
   await context.setOffline(false);
   expect(saved, "the app should have saved at least some screens before going offline").toBeGreaterThan(0);
+
+  // Screens the learner already opened online must open instantly offline (soft navigation, no full reload).
+  const slowTaps = results
+    .filter((row) => String(row.page).startsWith("tap ") && row.kind === "full reload")
+    .map((row) => String(row.page));
+  expect(slowTaps, "tapping between already-visited screens offline should be a soft navigation").toEqual([]);
 });
