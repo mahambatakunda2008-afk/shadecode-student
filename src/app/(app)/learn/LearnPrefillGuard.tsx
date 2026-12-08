@@ -3,6 +3,7 @@
 import { useLayoutEffect } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { getRememberedUserId } from "@/lib/local-first/identity";
 import { matchAllowedSubject, isGeneralSubject } from "@/lib/academic/subjectContract";
 import LearnPageResilient from "./LearnPageResilient";
 
@@ -48,22 +49,49 @@ export default function LearnPrefillGuard() {
 
       let allowedSubjects: string[] = [];
       let profileResolved = false;
+      // Prefer the last locally cached profile. This keeps subject validation
+      // useful offline and avoids getUser(), which always makes a network call.
+      let localUserId = getRememberedUserId();
       try {
-        const supabase = createClient();
-        const { data: { user } } = await supabase.auth.getUser();
-        if (user) {
-          const { data: profile } = await supabase
-            .from("profiles")
-            .select("subjects, onboarding_completed")
-            .eq("id", user.id)
-            .maybeSingle();
-          if (profile) {
-            profileResolved = true;
-            if (Array.isArray(profile.subjects)) allowedSubjects = profile.subjects;
-          }
+        if (typeof navigator !== "undefined" && navigator.onLine) {
+          const supabase = createClient();
+          const { data: { session } } = await supabase.auth.getSession();
+          localUserId = session?.user.id ?? localUserId;
         }
       } catch {
-        // If profile lookup fails, do not manufacture a subject. The API remains authoritative.
+        // A failed session refresh must not block the local Learn workspace.
+      }
+      if (localUserId) {
+        try {
+          const rawProfile = localStorage.getItem(`shadecode:profile:${localUserId}`);
+          const cachedProfile = rawProfile ? JSON.parse(rawProfile) as { subjects?: unknown } : null;
+          if (Array.isArray(cachedProfile?.subjects)) {
+            allowedSubjects = cachedProfile.subjects.filter((value): value is string => typeof value === "string");
+            profileResolved = true;
+          }
+        } catch {
+          // Ignore a corrupt cache and leave subject validation to the server.
+        }
+      }
+      // Refresh the cached subject contract only when a verified session exists.
+      if (typeof navigator !== "undefined" && navigator.onLine) {
+        try {
+          const supabase = createClient();
+          const { data: { session } } = await supabase.auth.getSession();
+          if (session?.user.id) {
+            const { data: profile } = await supabase
+              .from("profiles")
+              .select("subjects, onboarding_completed")
+              .eq("id", session.user.id)
+              .maybeSingle();
+            if (profile && Array.isArray(profile.subjects)) {
+              allowedSubjects = profile.subjects.filter((value): value is string => typeof value === "string");
+              profileResolved = true;
+            }
+          }
+        } catch {
+          // Cached subjects remain usable when the profile cannot be refreshed.
+        }
       }
 
       if (cancelled) return;
