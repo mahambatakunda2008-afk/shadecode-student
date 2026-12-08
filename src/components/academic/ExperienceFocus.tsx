@@ -105,7 +105,7 @@ export default function ExperienceFocus() {
       setTotalFocusToday(stats.minutes);
       if (saved) {
         restoredDurationRef.current = saved.durationSeconds;
-        sessionIdRef.current = saved.sessionId ?? null;
+        sessionIdRef.current = saved.sessionId ?? (saved.isRunning ? crypto.randomUUID() : null);
         sessionStartedAtRef.current = saved.sessionStartedAt ?? saved.startedAt ?? null;
         const presetIndex = Math.max(0, Math.min(PRESETS.length - 1, saved.presetIndex));
         const custom = Math.max(1, Math.min(120, saved.customMinutes || 30));
