@@ -7,10 +7,10 @@ const read = (rel: string) => readFileSync(path.join(process.cwd(), rel), "utf8"
 describe("Learn lesson offline cold-start recovery", () => {
   const page = read("src/app/(app)/learn/[lessonId]/page.tsx");
 
-  it("uses the remembered learner only as a local cache owner while offline", () => {
-    expect(page).toContain('import { getRememberedUserId } from "@/lib/local-first/identity";');
+  it("uses the device learner only as a local cache owner while offline", () => {
+    expect(page).toContain('import { getLocalLearnerId } from "@/lib/local-first/identity";');
     expect(page).not.toMatch(/if \(navigator\.onLine\)\s*\{\s*router\.push\("\/login"\);\s*return;\s*\}/);
-    expect(page).toMatch(/const rememberedUserId = getRememberedUserId\(\);/);
+    expect(page).toMatch(/const rememberedUserId = getLocalLearnerId\(\);/);
     expect(page).toMatch(/offlineStorage\.getLesson\(lessonId, rememberedUserId\)/);
     expect(page).toMatch(/applyPendingLocalProgress\(cachedLesson, rememberedUserId\)/);
   });
