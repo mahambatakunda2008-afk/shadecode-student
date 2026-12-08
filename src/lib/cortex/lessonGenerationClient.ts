@@ -269,7 +269,7 @@ async function saveLocalResult(job: GenerationJob<LessonGenerationInput>, genera
     ownerUserId = null;
   }
   ownerUserId ??= getLocalLearnerId();
-  if (!ownerUserId) throw new Error("Sign in once on this device before saving a private offline lesson.");
+  if (!ownerUserId) throw new Error("This device could not create a local study space. Check browser storage permissions and retry.");
   const context = await localContext(job);
   const request = resolvedRequest(job);
   const local = generated ?? generateLocalLesson(job.request.subject, job.request.prompt, context, { board: job.request.examBoard, level: job.request.level });
