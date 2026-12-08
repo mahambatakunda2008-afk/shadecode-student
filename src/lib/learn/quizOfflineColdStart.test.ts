@@ -9,8 +9,10 @@ describe("Learn quiz offline cold-start recovery", () => {
       "utf8",
     );
     expect(source).toContain('import { getRememberedUserId } from "@/lib/local-first/identity";');
-    expect(source).toMatch(/if \(!session\) \{\s*if \(navigator\.onLine\) \{\s*router\.push\("\/login"\)/);
+    expect(source).toContain("const rememberedUserId = getRememberedUserId();");
+    expect(source).not.toMatch(/if \(!session\) \{\s*if \(navigator\.onLine\) \{\s*router\.push\("\/login"\)/);
     expect(source).toContain("getQuizAttemptCheckpoint(rememberedUserId, lessonId)");
+    expect(source).toContain("server grading still requires a verified session");
     expect(source).toContain("setQuestions(checkpoint.questions)");
     expect(source).toContain("setOfflinePractice(checkpoint.offlinePractice === true)");
   });
