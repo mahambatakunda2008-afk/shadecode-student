@@ -135,7 +135,9 @@ async function findCachedClassicLesson(subject: string, topic: string): Promise<
   try {
     const { createClient } = await import("@/lib/supabase/client");
     const { data } = await createClient().auth.getSession();
-    const userId = data.session?.user.id;
+    // A session is useful for cloud identity, but it must not hide lessons
+    // already stored under this device's remembered learner.
+    const userId = data.session?.user.id ?? getRememberedUserId();
     if (!userId) return null;
     const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
     const requestedTopic = normalize(topic);
