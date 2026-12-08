@@ -23,6 +23,8 @@ export interface QuizAttemptCheckpoint {
 
 const checkpointId = (userId: string, lessonId: string) =>
   `quiz_attempt_checkpoint:${userId}:${lessonId}`;
+const browserCheckpointId = (userId: string, lessonId: string) =>
+  `shadecode:learn:quiz-checkpoint:v1:${encodeURIComponent(userId)}:${encodeURIComponent(lessonId)}`;
 
 export function sanitizeQuizQuestions(value: unknown): SafeQuizQuestion[] {
   if (!Array.isArray(value)) return [];
@@ -46,6 +48,24 @@ export function sanitizeQuizQuestions(value: unknown): SafeQuizQuestion[] {
         : {}),
     }];
   });
+}
+
+function validateCheckpoint(value: unknown, userId: string, lessonId: string): QuizAttemptCheckpoint | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const checkpoint = value as QuizAttemptCheckpoint;
+  const questions = sanitizeQuizQuestions(checkpoint.questions);
+  if (
+    typeof checkpoint.attemptId !== "string" || !checkpoint.attemptId ||
+    checkpoint.lessonId !== lessonId ||
+    !questions.length || questions.length !== (Array.isArray(checkpoint.questions) ? checkpoint.questions.length : 0) ||
+    !Array.isArray(checkpoint.answers) ||
+    checkpoint.answers.length !== checkpoint.current ||
+    checkpoint.answers.some((answer) => !Number.isInteger(answer) || answer < 0 || answer > 3) ||
+    !Number.isInteger(checkpoint.current) || checkpoint.current < 0 || checkpoint.current >= questions.length ||
+    (checkpoint.selected !== null && (!Number.isInteger(checkpoint.selected) || checkpoint.selected < 0 || checkpoint.selected > 3)) ||
+    typeof checkpoint.confirmed !== "boolean"
+  ) return null;
+  return { ...checkpoint, questions };
 }
 
 export async function saveQuizAttemptCheckpoint(
@@ -74,12 +94,33 @@ export async function saveQuizAttemptCheckpoint(
     throw new Error("Quiz checkpoint has an invalid selected option");
   }
 
-  await localFirstStore.upsert({
-    id: checkpointId(userId, checkpoint.lessonId),
-    entity: "study_state",
-    userId,
-    payload: { ...checkpoint, questions, updatedAt: new Date().toISOString() },
-  });
+  const durableCheckpoint = { ...checkpoint, questions, updatedAt: new Date().toISOString() };
+  let primaryError: unknown = null;
+  try {
+    await localFirstStore.upsert({
+      id: checkpointId(userId, checkpoint.lessonId),
+      entity: "study_state",
+      userId,
+      payload: durableCheckpoint,
+    });
+  } catch (error) {
+    primaryError = error;
+  }
+
+  // Keep a small browser-storage recovery copy as a second durable lane. This
+  // prevents an IndexedDB/local-first transaction failure from discarding an
+  // otherwise server-issued quiz attempt or a newly selected answer.
+  try {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(browserCheckpointId(userId, checkpoint.lessonId), JSON.stringify(durableCheckpoint));
+      return;
+    }
+  } catch (fallbackError) {
+    if (primaryError) throw fallbackError;
+    return;
+  }
+
+  if (primaryError) throw primaryError;
 }
 
 export async function getQuizAttemptCheckpoint(
@@ -87,31 +128,45 @@ export async function getQuizAttemptCheckpoint(
   lessonId: string,
 ): Promise<QuizAttemptCheckpoint | null> {
   if (!userId || !lessonId) return null;
-  const record = await localFirstStore.get<QuizAttemptCheckpoint>(checkpointId(userId, lessonId));
-  if (!record || record.userId !== userId || record.deletedAt || !record.payload) return null;
-  const checkpoint = record.payload;
-  const questions = sanitizeQuizQuestions(checkpoint.questions);
-  if (
-    !checkpoint.attemptId ||
-    checkpoint.lessonId !== lessonId ||
-    !questions.length ||
-    !Array.isArray(checkpoint.answers) ||
-    checkpoint.answers.length !== checkpoint.current ||
-    checkpoint.answers.some((answer) => !Number.isInteger(answer) || answer < 0 || answer > 3) ||
-    !Number.isInteger(checkpoint.current) ||
-    checkpoint.current < 0 ||
-    checkpoint.current >= questions.length ||
-    (checkpoint.selected !== null && (!Number.isInteger(checkpoint.selected) || checkpoint.selected < 0 || checkpoint.selected > 3)) ||
-    typeof checkpoint.confirmed !== "boolean"
-  ) return null;
-  return { ...checkpoint, questions };
+  try {
+    const record = await localFirstStore.get<QuizAttemptCheckpoint>(checkpointId(userId, lessonId));
+    if (record && record.userId === userId && !record.deletedAt && record.payload) {
+      const checkpoint = validateCheckpoint(record.payload, userId, lessonId);
+      if (checkpoint) return checkpoint;
+    }
+  } catch {
+    // Continue to the browser-storage recovery lane.
+  }
+  try {
+    if (typeof window !== "undefined") {
+      const raw = window.localStorage.getItem(browserCheckpointId(userId, lessonId));
+      if (!raw) return null;
+      const checkpoint = validateCheckpoint(JSON.parse(raw), userId, lessonId);
+      if (checkpoint) return checkpoint;
+      window.localStorage.removeItem(browserCheckpointId(userId, lessonId));
+    }
+  } catch {
+    // A blocked or unavailable browser store must not crash quiz restoration.
+  }
+  return null;
 }
 
 export async function clearQuizAttemptCheckpoint(userId: string, lessonId: string): Promise<void> {
   if (!userId || !lessonId) return;
-  await localFirstStore.remove({
-    id: checkpointId(userId, lessonId),
-    entity: "study_state",
-    userId,
-  });
+  let primaryError: unknown = null;
+  try {
+    await localFirstStore.remove({
+      id: checkpointId(userId, lessonId),
+      entity: "study_state",
+      userId,
+    });
+  } catch (error) {
+    primaryError = error;
+  }
+  try {
+    if (typeof window !== "undefined") window.localStorage.removeItem(browserCheckpointId(userId, lessonId));
+  } catch {
+    if (primaryError) throw primaryError;
+  }
+  if (primaryError) throw primaryError;
 }
