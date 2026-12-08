@@ -178,7 +178,6 @@ export default function QuizPage() {
         // device. This identity scopes local recovery only; server grading still
         // requires a verified session.
         const rememberedUserId = getRememberedUserId();
-        const rememberedUserId = getRememberedUserId();
         if (!rememberedUserId) {
           setErrMsg("Sign in while online, then download this quiz for offline practice.");
           setPhase("error");
