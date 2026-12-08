@@ -100,10 +100,25 @@ function writeLessonNotesSnapshot(userId: string, lessonId: string, content: str
   }
 }
 
+async function getFreshLessonNotesToken(fallbackToken: string): Promise<string> {
+  const supabase = createClient();
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) return fallbackToken;
+  if (session.expires_at && session.expires_at * 1000 <= Date.now() + 60_000) {
+    const refreshed = await supabase.auth.refreshSession();
+    if (refreshed.error || !refreshed.data.session) {
+      throw new Error("Your sign-in needs refreshing. Notes remain saved on this device.");
+    }
+    return refreshed.data.session.access_token;
+  }
+  return session.access_token;
+}
+
 async function saveLessonNotesToCloud(accessToken: string, lessonId: string, content: string, savedAt: string): Promise<{ content: string; savedAt: string }> {
+  const freshToken = await getFreshLessonNotesToken(accessToken);
   const response = await fetch("/api/learn/notes", {
     method: "PUT",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${freshToken}` },
     body: JSON.stringify({ lessonId, content, savedAt }),
   });
   const result = await response.json().catch(() => null);
@@ -249,8 +264,9 @@ export default function LessonDetailPage() {
         return;
       }
       setNotesSyncStatus("syncing");
+      const freshToken = await getFreshLessonNotesToken(accessToken);
       const response = await fetch(`/api/learn/notes?lessonId=${encodeURIComponent(lessonId)}`, {
-        headers: { Authorization: `Bearer ${accessToken}` },
+        headers: { Authorization: `Bearer ${freshToken}` },
       });
       const result = await response.json().catch(() => null);
       if (!response.ok) throw new Error(result?.error || "Could not load cloud notes.");
