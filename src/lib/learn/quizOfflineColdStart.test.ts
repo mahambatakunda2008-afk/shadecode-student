@@ -12,7 +12,7 @@ describe("Learn quiz offline cold-start recovery", () => {
     expect(source).toContain("const rememberedUserId = getRememberedUserId();");
     expect(source).not.toMatch(/if \(!session\) \{\s*if \(navigator\.onLine\) \{\s*router\.push\("\/login"\)/);
     expect(source).toContain("getQuizAttemptCheckpoint(rememberedUserId, lessonId)");
-    expect(source).toContain("server grading still requires a verified session");
+    expect(source).toMatch(/server grading still[\s\S]{0,120}requires a verified session/);
     expect(source).toContain("setQuestions(checkpoint.questions)");
     expect(source).toContain("setOfflinePractice(checkpoint.offlinePractice === true)");
   });
