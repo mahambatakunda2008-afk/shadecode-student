@@ -1,6 +1,8 @@
 import { localFirstStore } from "@/lib/local-first/store";
 
 export interface FocusSessionSnapshot {
+  sessionId?: string;
+  sessionStartedAt?: number | null;
   presetIndex: number;
   customMinutes: number;
   remainingSeconds: number;
