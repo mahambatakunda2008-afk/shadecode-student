@@ -1,0 +1,39 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { clearRememberedUser, getLocalLearnerId, rememberActiveUser } from "./identity";
+
+function installStorage() {
+  const values = new Map<string, string>();
+  vi.stubGlobal("window", {});
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => values.set(key, value),
+    removeItem: (key: string) => values.delete(key),
+  });
+  return values;
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("device-local learner identity", () => {
+  it("creates and reuses a stable device workspace without signing in", () => {
+    const values = installStorage();
+    const first = getLocalLearnerId();
+    expect(first).toMatch(/^device:/);
+    expect(getLocalLearnerId()).toBe(first);
+    expect(values.get("shadecode:device-learner-id")).toBe(first);
+  });
+
+  it("uses an existing signed-in learner's local namespace when present", () => {
+    installStorage();
+    rememberActiveUser("account-user");
+    expect(getLocalLearnerId()).toBe("account-user");
+  });
+
+  it("keeps the device workspace after account sign-out clears the remembered account", () => {
+    installStorage();
+    const guest = getLocalLearnerId();
+    rememberActiveUser("account-user");
+    clearRememberedUser();
+    expect(getLocalLearnerId()).toBe(guest);
+  });
+});
