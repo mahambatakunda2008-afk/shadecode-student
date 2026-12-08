@@ -1004,20 +1004,45 @@ export async function PATCH(req: Request) {
     }
 
     const clamped = Math.min(100, Math.max(0, Math.round(progress)));
+    // Completion is a one-way transition. The conditional UPDATE is the
+    // idempotency gate: concurrent/retried completion requests can only let
+    // one request move this user's lesson from <100 to 100 and award XP.
+    // Completed lessons are never downgraded by a stale progress write.
     const { data: updated, error } = await supabase
       .from("learn_lessons")
       .update({ progress: clamped, updated_at: new Date().toISOString() })
       .eq("id", lessonId)
       .eq("user_id", user.id)
+      .lt("progress", 100)
       .select("id")
       .maybeSingle();
 
     if (error) return NextResponse.json({ error: "Failed to update progress" }, { status: 500 });
-    // PostgREST can return no error when RLS/user scoping matches zero rows.
-    // Never report progress saved or award completion XP without a confirmed row.
-    if (!updated?.id) return NextResponse.json({ error: "Lesson not found" }, { status: 404 });
+    if (!updated?.id) {
+      // A zero-row update can mean either an unknown lesson or an already
+      // completed one. Confirm ownership before returning an idempotent result.
+      const { data: existing, error: lookupError } = await supabase
+        .from("learn_lessons")
+        .select("id, progress")
+        .eq("id", lessonId)
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (lookupError) return NextResponse.json({ error: "Failed to verify lesson progress" }, { status: 500 });
+      if (!existing?.id) return NextResponse.json({ error: "Lesson not found" }, { status: 404 });
+      return NextResponse.json({
+        success: true,
+        lessonId: existing.id,
+        progress: Math.min(100, Math.max(0, Math.round(Number(existing.progress) || 0))),
+        alreadyCompleted: Number(existing.progress) >= 100,
+      });
+    }
 
-    if (clamped === 100) await awardXPBySource(user.id, "lesson_completion");
+    if (clamped === 100) {
+      const award = await awardXPBySource(user.id, "lesson_completion");
+      if (!award.success) {
+        console.error("[LEARN] completion XP award failed after durable completion", { userId: user.id, lessonId });
+      }
+    }
     return NextResponse.json({ success: true, lessonId: updated.id, progress: clamped });
   } catch {
     return NextResponse.json({ error: "Something went wrong" }, { status: 500 });
