@@ -363,18 +363,19 @@ export function lessonQualityFailures(lesson: { blocks: LessonQualityBlock[]; ti
   const artificialHeadings = ["demanded worked example", "distribution myth", "verification habit", "examiner looks for", "common exam error"];
   if (normalized.some(block => artificialHeadings.some(heading => `${block.title ?? ""} ${block.content}`.toLowerCase().startsWith(heading)))) failures.push("template-heading");
 
-  // Repeatedly prefixing every heading with a one-word topic ("Practical ...",
-  // "Binary ...", etc.) is a visible generation artefact, not useful topic anchoring.
-  const topicLead = request.topic.trim().toLowerCase().split(/[^a-z0-9]+/).find(word => word.length >= 5);
+  // Repeated generic adjectives are generation artefacts; a genuine topic prefix
+  // (for example, "Electric field strength") is not. Detect only boilerplate leads.
+  const genericHeadingPrefixes = ["practical", "core", "key", "important"];
   const titledBlocks = normalized.filter(block => typeof block.title === "string" && block.title.trim().length > 0);
-  if (topicLead && titledBlocks.length >= 4) {
-    const prefixedHeadings = titledBlocks.filter(block => {
-      const heading = block.title!.trim().toLowerCase();
-      return heading === topicLead || heading.startsWith(`${topicLead} `) || heading.startsWith(`${topicLead}:`);
-    }).length;
-    if (prefixedHeadings >= 3 && prefixedHeadings / titledBlocks.length >= 0.5) {
-      failures.push("repetitive-topic-heading-prefix");
-    }
+  if (titledBlocks.length >= 4) {
+    const repeatedGenericPrefix = genericHeadingPrefixes.some(prefix => {
+      const count = titledBlocks.filter(block => {
+        const heading = block.title!.trim().toLowerCase();
+        return heading === prefix || heading.startsWith(`${prefix} `) || heading.startsWith(`${prefix}:`);
+      }).length;
+      return count >= 3 && count / titledBlocks.length >= 0.5;
+    });
+    if (repeatedGenericPrefix) failures.push("repetitive-topic-heading-prefix");
   }
 
   // Array-address arithmetic must preserve the multiplication that converts an
