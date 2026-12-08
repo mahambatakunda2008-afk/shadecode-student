@@ -648,7 +648,18 @@ export default function QuizPage() {
       // A device-local attempt can be retaken without restoring a Supabase
       // session. Reuse the downloaded question set and persist the new attempt
       // before replacing the result currently on screen.
-      if (offlinePractice) {
+      let verifiedSessionAvailable = false;
+      try {
+        const sessionCheck = await createClient().auth.getSession();
+        verifiedSessionAvailable = Boolean(
+          !sessionCheck.error &&
+          sessionCheck.data.session &&
+          sessionCheck.data.session.user.id === quizUserId
+        );
+      } catch {
+        verifiedSessionAvailable = false;
+      }
+      if (offlinePractice || !verifiedSessionAvailable) {
         const cachedQuiz = await offlineStorage.getQuiz(lessonId, quizUserId).catch(() => null);
         const retakeQuestions = cachedQuiz?.questions?.length
           ? cachedQuiz.questions.map((question) => ({
