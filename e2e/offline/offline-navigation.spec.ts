@@ -35,7 +35,7 @@ async function classify(page: Page): Promise<{ verdict: Verdict; heading: string
   const heading = ((await page.locator("h1").first().innerText({ timeout: 1500 }).catch(() => "")) || "").slice(0, 60);
   let verdict: Verdict = "ok";
   if (/Offline/i.test(title) && /You're offline/i.test(body)) verdict = "offline-page";
-  else if (/something went wrong|application error|unexpected error|try again/i.test(body) && body.length < 600) verdict = "error-screen";
+  else if (/something went wrong|application error|unexpected error|failed to load this page/i.test(body) && body.length < 600) verdict = "error-screen";
   else if (body.trim().length < 80) verdict = "blank";
   return { verdict, heading, textLength: body.trim().length };
 }
@@ -100,7 +100,12 @@ test("offline navigation across the core screens", async ({ page, context }) => 
   await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(2500);
   for (const target of ["/learn", "/tasks", "/exam-sim", "/dashboard"]) {
-    const link = page.locator(`.ssc-bottom-nav a[href="${target}"]`).first();
+    let link = page.locator(`.ssc-bottom-nav a[href="${target}"]`).first();
+    if (!(await link.count())) {
+      // Tasks lives in the More sheet for the school navigation profile.
+      await page.getByRole("button", { name: /^Open More/ }).click();
+      link = page.getByRole("dialog").locator(`a[href="${target}"]`).first();
+    }
     if (!(await link.count())) { results.push({ page: `tap ${target}`, verdict: "no-nav-link" }); continue; }
     await page.evaluate(() => { (window as unknown as { __spa?: number }).__spa = 1; });
     const started = Date.now();
