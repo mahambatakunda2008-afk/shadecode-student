@@ -1,0 +1,132 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { createClient } from "@/lib/supabase/client";
+
+type ActivityEvent =
+  | { clientEventId: string; type: "section_view"; sectionId: string; occurredAt: string }
+  | { clientEventId: string; type: "reading_time"; durationSeconds: number; occurredAt: string };
+
+const queueKey = (userId: string, lessonId: string) => `shadecode:lesson-activity:v1:${userId}:${lessonId}`;
+function readQueue(key: string): ActivityEvent[] {
+  try {
+    const value = JSON.parse(localStorage.getItem(key) || "[]");
+    return Array.isArray(value) ? value.filter(item => item && typeof item.clientEventId === "string") : [];
+  } catch { return []; }
+}
+function enqueue(key: string, event: ActivityEvent) {
+  const queue = readQueue(key);
+  if (!queue.some(item => item.clientEventId === event.clientEventId)) {
+    queue.push(event);
+    try { localStorage.setItem(key, JSON.stringify(queue.slice(-500))); } catch {}
+  }
+}
+
+export default function LessonActivityTracker({ lessonId, userId, onViewedSections }: {
+  lessonId: string;
+  userId: string;
+  onViewedSections: (sections: string[]) => void;
+}) {
+  const callbackRef = useRef(onViewedSections);
+  callbackRef.current = onViewedSections;
+
+  useEffect(() => {
+    if (!lessonId || !userId) return;
+    let disposed = false;
+    let activeSection = "";
+    let startedAt = 0;
+    let flushTimer: ReturnType<typeof setInterval> | null = null;
+    const key = queueKey(userId, lessonId);
+    const supabase = createClient();
+
+    const token = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) return null;
+      if (session.expires_at && session.expires_at * 1000 < Date.now() + 60_000) {
+        const refreshed = await supabase.auth.refreshSession();
+        return refreshed.data.session?.access_token ?? null;
+      }
+      return session.access_token;
+    };
+
+    const flush = async () => {
+      if (!navigator.onLine) return;
+      const queue = readQueue(key);
+      if (!queue.length) return;
+      const accessToken = await token();
+      if (!accessToken || disposed) return;
+      try {
+        const response = await fetch("/api/learn/activity", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+          body: JSON.stringify({ lessonId, events: queue.slice(0, 40) }),
+        });
+        if (!response.ok) return;
+        const sent = new Set(queue.slice(0, 40).map(event => event.clientEventId));
+        try { localStorage.setItem(key, JSON.stringify(readQueue(key).filter(event => !sent.has(event.clientEventId)))); } catch {}
+      } catch {}
+    };
+
+    const recordTime = () => {
+      if (!activeSection || !startedAt || document.visibilityState !== "visible") return;
+      const seconds = Math.min(60, Math.floor((Date.now() - startedAt) / 1000));
+      if (seconds < 5) return;
+      enqueue(key, { clientEventId: crypto.randomUUID(), type: "reading_time", durationSeconds: seconds, occurredAt: new Date(startedAt).toISOString() });
+      startedAt = Date.now();
+      void flush();
+    };
+    const setActive = (sectionId: string) => {
+      if (sectionId === activeSection) return;
+      recordTime();
+      activeSection = sectionId;
+      startedAt = sectionId && document.visibilityState === "visible" ? Date.now() : 0;
+      if (sectionId) {
+        enqueue(key, { clientEventId: crypto.randomUUID(), type: "section_view", sectionId, occurredAt: new Date().toISOString() });
+        void flush();
+      }
+    };
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries
+        .filter(entry => entry.isIntersecting && entry.intersectionRatio >= 0.2)
+        .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+      if (visible) setActive((visible.target as HTMLElement).id);
+    }, { threshold: [0.2, 0.5, 0.75], rootMargin: "-12% 0px -35% 0px" });
+    document.querySelectorAll<HTMLElement>(".lesson-unit[id]").forEach(section => observer.observe(section));
+
+    const loadRemote = async () => {
+      if (!navigator.onLine) return;
+      const accessToken = await token();
+      if (!accessToken) return;
+      try {
+        const response = await fetch(`/api/learn/activity?lessonId=${encodeURIComponent(lessonId)}`, { headers: { Authorization: `Bearer ${accessToken}` } });
+        if (!response.ok) return;
+        const result = await response.json();
+        if (!disposed && Array.isArray(result.viewedSections)) callbackRef.current(result.viewedSections.filter((id: unknown): id is string => typeof id === "string"));
+      } catch {}
+    };
+    const visibility = () => {
+      if (document.visibilityState === "hidden") { recordTime(); activeSection = ""; startedAt = 0; void flush(); }
+      else if (activeSection) startedAt = Date.now();
+    };
+    const online = () => { void flush(); void loadRemote(); };
+    document.addEventListener("visibilitychange", visibility);
+    window.addEventListener("online", online);
+    window.addEventListener("pagehide", recordTime);
+    flushTimer = setInterval(recordTime, 30_000);
+    void loadRemote();
+    void flush();
+
+    return () => {
+      recordTime();
+      disposed = true;
+      observer.disconnect();
+      if (flushTimer) clearInterval(flushTimer);
+      document.removeEventListener("visibilitychange", visibility);
+      window.removeEventListener("online", online);
+      window.removeEventListener("pagehide", recordTime);
+      void flush();
+    };
+  }, [lessonId, userId]);
+
+  return null;
+}
