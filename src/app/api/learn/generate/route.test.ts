@@ -31,7 +31,7 @@ describe("parseLesson", () => {
 
   it("rejects unsupported block types", () => {
     const blocks = validBlocks();
-    blocks[2] = { type: "motivational_quote", content: "A sufficiently long sentence that should not be accepted as a teaching section." };
+    blocks[2] = { type: "motivational_quote", title: "Unsupported", content: "A sufficiently long sentence that should not be accepted as a teaching section." };
     expect(parseLesson(payload(blocks))).toBeNull();
   });
 
