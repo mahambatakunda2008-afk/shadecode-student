@@ -22,6 +22,7 @@ import { MAX_TOPIC_CHARS, applyTeachingApproach, topicTooLongMessage } from "@/l
 import { normalizeSubjectKey } from "@/lib/academic/subjectContract";
 import { getLearningMode, setLearningMode, type LearningMode } from "@/lib/learningMode";
 import { normalizeGeneratedLessonTitle } from "@/lib/cortex/lessonQuality";
+import { getRememberedUserId } from "@/lib/local-first/identity";
 
 const AUTH_TIMEOUT = 3_000;
 const LOCAL_TIMEOUT = 2_500;
@@ -145,18 +146,21 @@ export default function LearnPageResilient() {
           setUserId(session.user.id);
         }
       } catch (authFailure) {
-        console.error("[Learn] could not restore the current session:", authFailure);
-        if (!cancelled) {
-          setError("Your learning space could not verify your session. Try again to reconnect before starting a new lesson. Lessons saved on this device remain available.");
-        }
+        // A failed session refresh is not a reason to block the device workspace.
+        // The remembered identity is only used to read this device's owner-scoped
+        // IndexedDB records. It never authorizes cloud requests.
+        console.warn("[Learn] session unavailable; opening the local workspace:", authFailure);
       } finally {
         if (authTimer) clearTimeout(authTimer);
       }
-      const local = await readDeviceLessons(session?.user.id);
-      if (session?.user.id) setPendingSyncCount((await offlineStorage.getPendingLessonSync(session.user.id).catch(() => [])).length);
+      const localUserId = session?.user.id ?? getRememberedUserId();
+      if (!session && localUserId && !cancelled) setUserId(localUserId);
+      const local = await readDeviceLessons(localUserId ?? undefined);
+      if (localUserId) setPendingSyncCount((await offlineStorage.getPendingLessonSync(localUserId).catch(() => [])).length);
       if (cancelled) return;
       if (local.length) setLessons(local);
       setLoading(false);
+      // Only a verified Supabase session may access cloud APIs or cross-device jobs.
       if (!navigator.onLine || !session) return;
       try { await load(session.access_token, session.user.id); }
       catch (e) {
