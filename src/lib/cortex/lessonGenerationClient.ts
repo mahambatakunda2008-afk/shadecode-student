@@ -22,7 +22,7 @@ import { buildPresentationGuidance } from "@/lib/learn/presentationGuidance";
 import { getLearningMode } from "@/lib/learningMode";
 import { buildResearchMemoryContext } from "@/lib/shadenet/research-memory";
 import { matchesCachedClassicLesson } from "@/lib/cortex/classicLessonCache";
-import { getRememberedUserId } from "@/lib/local-first/identity";
+import { getLocalLearnerId } from "@/lib/local-first/identity";
 
 export interface LessonGenerationInput { prompt: string; subject: string; difficulty: "easy" | "medium" | "hard"; goal: string; level?: string; examBoard?: string; }
 interface LessonGenerationResult { id: string; title: string; blocks: Array<Record<string, unknown>>; offlineFallback?: boolean; localModel?: boolean; localOnly?: boolean; source?: "public-web-search" | "shared-library" | "verified-syllabus-guide" | "cached-local" | "authored-local"; }
@@ -135,7 +135,7 @@ async function findCachedClassicLesson(subject: string, topic: string): Promise<
   try {
     // Local cache lookup must be immediate and independent of Supabase session
     // restoration. The remembered ID only scopes this device's private records.
-    const userId = getRememberedUserId();
+    const userId = getLocalLearnerId();
     if (!userId) return null;
     const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
     const requestedTopic = normalize(topic);
@@ -268,7 +268,7 @@ async function saveLocalResult(job: GenerationJob<LessonGenerationInput>, genera
   } catch {
     ownerUserId = null;
   }
-  ownerUserId ??= getRememberedUserId();
+  ownerUserId ??= getLocalLearnerId();
   if (!ownerUserId) throw new Error("Sign in once on this device before saving a private offline lesson.");
   const context = await localContext(job);
   const request = resolvedRequest(job);
