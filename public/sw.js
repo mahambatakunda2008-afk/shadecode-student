@@ -4,12 +4,15 @@
  *   falls back to the saved copy instead of hanging.
  * - A page is only cached when it is a real HTML 200 that was NOT redirected (never a login page saved as /dashboard).
  * - WARM_ROUTES lets the app save the learner's permitted destinations and their JavaScript while online.
+ * - In-app navigation payloads (RSC) are saved under a stable key (route + full/prefetch + the layouts the client
+ *   already held), not the one-shot `_rsc` URL, so tapping between screens offline is a soft navigation, not a reload.
  * - Authenticated pages and RSC payloads are removed on sign-out and account changes. API calls are never intercepted.
  */
 const VERSION = "v9";
 const STATIC_CACHE = `shadecode-static-${VERSION}`;
 const PAGE_CACHE = `shadecode-pages-${VERSION}`;
-const RSC_CACHE = `shadecode-rsc-${VERSION}`;
+// Renamed from shadecode-rsc-* when payloads moved to stable keys; the old cache is dropped on activate.
+const RSC_CACHE = `shadecode-rsc-keyed-${VERSION}`;
 const LESSON_ASSET_CACHE = "shadecode-lesson-assets-v1";
 const OFFLINE_URL = "/offline.html";
 const STATIC_RE = /\.(?:js|css|svg|png|jpg|jpeg|gif|webp|avif|ico|pdf|woff2?)$/i;
@@ -85,18 +88,78 @@ async function handleNavigation(event, request, url) {
   }
 }
 
-async function handleRsc(event, request) {
+// Next sends the client's current route tree with every in-app navigation. The server only re-sends the segments
+// that differ from it, so a payload is only valid for a client holding the same layouts. Returns the layout context
+// that matters, or null when the header is missing/unreadable (callers then fall back to exact-URL matching).
+function routerTreeNames(header) {
+  try {
+    let tree = JSON.parse(decodeURIComponent(header));
+    const names = [];
+    while (Array.isArray(tree)) {
+      const segment = tree[0];
+      names.push(String(Array.isArray(segment) ? segment[0] : segment));
+      const next = tree[1] && tree[1].children;
+      if (!next) break;
+      tree = next;
+    }
+    return names.length ? names : null;
+  } catch {
+    return null;
+  }
+}
+
+function rscVariant(request, url) {
+  const header = request.headers.get("Next-Router-State-Tree");
+  if (!header || request.headers.has("Next-Router-Segment-Prefetch")) return null;
+  const names = routerTreeNames(header);
+  if (!names) return null;
+  if (names[names.length - 1].startsWith("__PAGE__")) names.pop();
+  let group = 0;
+  names.forEach((name, index) => { if (name.startsWith("(")) group = index; });
+  // Same top-level subtree (e.g. /learn/history -> /learn/abc): nested layouts are shared and omitted from the
+  // payload, so it is only valid for this exact origin. Otherwise only the route-group layouts are shared.
+  const below = names.slice(group + 1);
+  const target = url.pathname.split("/")[1] || "";
+  const sameSubtree = below.length > 0 && below[0] === target;
+  return (sameSubtree ? names : names.slice(0, group + 1)).join(">");
+}
+
+function rscKey(url, kind, variant) {
+  const query = Array.from(url.searchParams.entries())
+    .filter((entry) => entry[0] !== "_rsc")
+    .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+    .map((entry) => encodeURIComponent(entry[0]) + "=" + encodeURIComponent(entry[1]))
+    .join("&");
+  return self.location.origin + normalizePath(url.pathname) + "?__rsc=" + kind + "&v=" + encodeURIComponent(variant) + (query ? "&" + query : "");
+}
+
+async function handleRsc(event, request, url) {
   const cache = await caches.open(RSC_CACHE);
-  const cached = await cache.match(request);
-  if (typeof navigator !== "undefined" && navigator.onLine === false) return cached || Response.error();
+  const variant = rscVariant(request, url);
+  const isPrefetch = request.headers.get("Next-Router-Prefetch") === "1";
+  // A prefetch payload can be a partial loading shell, so it may answer prefetches but never a real navigation.
+  const lookupKeys = variant === null ? [request] : isPrefetch ? [rscKey(url, "prefetch", variant), rscKey(url, "full", variant)] : [rscKey(url, "full", variant)];
+  const storeKey = variant === null ? request : rscKey(url, isPrefetch ? "prefetch" : "full", variant);
+  const lookup = async () => {
+    for (const key of lookupKeys) {
+      const hit = await cache.match(key, { ignoreVary: true });
+      if (hit) return hit;
+    }
+    return undefined;
+  };
+  const storable = (response) =>
+    response && response.ok && !response.redirected &&
+    (variant === null || (response.headers.get("content-type") || "").includes("text/x-component"));
+
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return (await lookup()) || Response.error();
   try {
     const response = await fetchWithTimeout(request);
-    if (response && response.ok && !response.redirected) {
-      event.waitUntil(cache.put(request, response.clone()).then(() => trim(cache, MAX_RSC)).catch(() => undefined));
+    if (storable(response)) {
+      event.waitUntil(cache.put(storeKey, response.clone()).then(() => trim(cache, MAX_RSC)).catch(() => undefined));
     }
     return response;
   } catch {
-    return cached || Response.error();
+    return (await lookup()) || Response.error();
   }
 }
 
@@ -224,7 +287,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (isRsc) {
-    event.respondWith(safely(handleRsc(event, request)));
+    event.respondWith(safely(handleRsc(event, request, url)));
     return;
   }
   if (isStaticAsset(url.pathname)) event.respondWith(safely(handleAsset(event, request, url)));

@@ -11,7 +11,7 @@ Goal: a student who loses signal (load-shedding, data runs out, bad coverage) ke
 | `/` while offline | The saved dashboard if there is one, otherwise `/offline.html`. |
 | Hashed build files (`/_next/static/*`) | Saved copy first (they never change); the `?dpl=` query is ignored when matching. |
 | Images (`/_next/image`, icons) | Network first, saved copy as fallback. |
-| In-app navigation payloads (RSC) | Reused only on an exact URL match. No saved copy means a clean network error, which makes Next do a full page load, served from the saved page. |
+| In-app navigation payloads (RSC) | Saved under a stable key: route + full/prefetch + the layouts the client already held (read from `Next-Router-State-Tree`), ignoring the one-shot `_rsc` value. A screen visited online is a soft navigation offline. Reuse is allowed across pages in the same route group, never across groups or within one subtree from a different origin, and a prefetch payload never answers a real navigation. Without router-tree information it falls back to exact-URL matching. No saved copy means a clean network error, so Next does a full page load, served from the saved page. |
 | `/api/*`, non-GET, other origins, `Authorization` requests, `/sw.js` | Never touched. |
 
 ## Saving screens for offline (`WARM_ROUTES`)

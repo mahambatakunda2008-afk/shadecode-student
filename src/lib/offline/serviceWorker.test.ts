@@ -276,7 +276,7 @@ describe("build files and images", () => {
 });
 
 describe("in-app navigation (RSC)", () => {
-  it("reuses an exact saved payload offline and errors cleanly otherwise so Next does a full page load", async () => {
+  it("without router-tree information, reuses only an exact saved payload and errors cleanly otherwise so Next does a full page load", async () => {
     network.set("/learn", () => new Response("flight-data", { headers: { "content-type": "text/x-component" } }));
     await get("/learn?_rsc=abc", "cors", { RSC: "1" });
     offline = true;
@@ -284,6 +284,104 @@ describe("in-app navigation (RSC)", () => {
     expect(await text((await get("/learn?_rsc=abc", "cors", { RSC: "1" })).response)).toBe("flight-data");
     expect(fetchCalls).toEqual([]);
     expect((await get("/learn?_rsc=zzz", "cors", { RSC: "1" })).response?.type).toBe("error");
+  });
+});
+
+describe("in-app navigation (RSC) with stable keys", () => {
+  // Next sends the client's current route tree; the server only re-sends segments that differ from it.
+  const treeOf = (...names: string[]): unknown => {
+    const [head, ...rest] = names;
+    return rest.length ? [head, { children: treeOf(...rest) }] : [head, {}];
+  };
+  const nav = (url: string, origin: string[], extra: Record<string, string> = {}) =>
+    get(url, "cors", { RSC: "1", "Next-Router-State-Tree": encodeURIComponent(JSON.stringify(treeOf(...origin))), ...extra });
+  const payload = (body: string, type = "text/x-component") => () => new Response(body, { headers: { "content-type": type } });
+
+  it("reuses a saved screen offline even though Next sends a new _rsc value each time", async () => {
+    network.set("/learn", payload("learn-flight"));
+    await nav("/learn?_rsc=aaa", ["", "(app)", "dashboard", "__PAGE__"]);
+    offline = true;
+    fetchCalls.length = 0;
+    expect(await text((await nav("/learn?_rsc=bbb", ["", "(app)", "dashboard", "__PAGE__"])).response)).toBe("learn-flight");
+    expect(fetchCalls).toEqual([]);
+  });
+
+  it("reuses it when navigating from a different page in the same route group", async () => {
+    network.set("/learn", payload("learn-flight"));
+    await nav("/learn?_rsc=aaa", ["", "(app)", "dashboard", "__PAGE__"]);
+    offline = true;
+    expect(await text((await nav("/learn?_rsc=ccc", ["", "(app)", "settings", "__PAGE__"])).response)).toBe("learn-flight");
+  });
+
+  it("does not reuse a payload across route groups (it would be missing a layout)", async () => {
+    network.set("/learn", payload("learn-flight"));
+    await nav("/learn?_rsc=aaa", ["", "(app)", "dashboard", "__PAGE__"]);
+    offline = true;
+    expect((await nav("/learn?_rsc=ddd", ["", "auth", "login", "__PAGE__"])).response?.type).toBe("error");
+  });
+
+  it("keeps navigation inside the same subtree separate from navigation arriving from elsewhere", async () => {
+    network.set("/learn/abc", payload("lesson-with-learn-layout"));
+    await nav("/learn/abc?_rsc=1", ["", "(app)", "dashboard", "__PAGE__"]);
+    offline = true;
+    // From /learn/history the shared learn layout is omitted from the real payload, so the saved one is not valid here.
+    expect((await nav("/learn/abc?_rsc=2", ["", "(app)", "learn", "history", "__PAGE__"])).response?.type).toBe("error");
+    // The same origin as the saved one is still fine.
+    expect(await text((await nav("/learn/abc?_rsc=3", ["", "(app)", "dashboard", "__PAGE__"])).response)).toBe("lesson-with-learn-layout");
+  });
+
+  it("never answers a real navigation with a prefetch payload, but does answer prefetches from either", async () => {
+    network.set("/analytics", payload("prefetch-shell"));
+    await nav("/analytics?_rsc=p", ["", "(app)", "dashboard", "__PAGE__"], { "Next-Router-Prefetch": "1" });
+    offline = true;
+    expect((await nav("/analytics?_rsc=n", ["", "(app)", "dashboard", "__PAGE__"])).response?.type).toBe("error");
+    expect(await text((await nav("/analytics?_rsc=p2", ["", "(app)", "dashboard", "__PAGE__"], { "Next-Router-Prefetch": "1" })).response)).toBe("prefetch-shell");
+  });
+
+  it("answers a prefetch from a saved full payload", async () => {
+    network.set("/analytics", payload("full-flight"));
+    await nav("/analytics?_rsc=n", ["", "(app)", "dashboard", "__PAGE__"]);
+    offline = true;
+    expect(await text((await nav("/analytics?_rsc=p", ["", "(app)", "dashboard", "__PAGE__"], { "Next-Router-Prefetch": "1" })).response)).toBe("full-flight");
+  });
+
+  it("keeps different query strings apart and ignores only _rsc", async () => {
+    network.set("/learn?subject=math&_rsc=1", payload("math-flight"));
+    await nav("/learn?subject=math&_rsc=1", ["", "(app)", "dashboard", "__PAGE__"]);
+    offline = true;
+    expect(await text((await nav("/learn?_rsc=2&subject=math", ["", "(app)", "dashboard", "__PAGE__"])).response)).toBe("math-flight");
+    expect((await nav("/learn?subject=physics&_rsc=3", ["", "(app)", "dashboard", "__PAGE__"])).response?.type).toBe("error");
+  });
+
+  it("does not save a non-flight response (for example an HTML fallback) as a navigation payload", async () => {
+    network.set("/learn", payload("<html>login</html>", "text/html"));
+    await nav("/learn?_rsc=1", ["", "(app)", "dashboard", "__PAGE__"]);
+    offline = true;
+    expect((await nav("/learn?_rsc=2", ["", "(app)", "dashboard", "__PAGE__"])).response?.type).toBe("error");
+  });
+
+  it("falls back to exact-URL matching when the router tree header is unreadable", async () => {
+    network.set("/learn", payload("legacy-flight"));
+    const bad = { RSC: "1", "Next-Router-State-Tree": "%not-json" };
+    await get("/learn?_rsc=abc", "cors", bad);
+    offline = true;
+    expect(await text((await get("/learn?_rsc=abc", "cors", bad)).response)).toBe("legacy-flight");
+    expect((await get("/learn?_rsc=zzz", "cors", bad)).response?.type).toBe("error");
+  });
+
+  it("serves a saved payload when the network is slow or fails while the browser still reports online", async () => {
+    network.set("/learn", payload("learn-flight"));
+    await nav("/learn?_rsc=aaa", ["", "(app)", "dashboard", "__PAGE__"]);
+    network.set("/learn", () => { throw new TypeError("Failed to fetch"); });
+    expect(await text((await nav("/learn?_rsc=bbb", ["", "(app)", "dashboard", "__PAGE__"])).response)).toBe("learn-flight");
+  });
+
+  it("is removed on sign-out like every other saved payload", async () => {
+    network.set("/learn", payload("learn-flight"));
+    await nav("/learn?_rsc=aaa", ["", "(app)", "dashboard", "__PAGE__"]);
+    await fire("message", { data: { type: "CLEAR_APP_CACHE" } });
+    offline = true;
+    expect((await nav("/learn?_rsc=bbb", ["", "(app)", "dashboard", "__PAGE__"])).response?.type).toBe("error");
   });
 });
 
