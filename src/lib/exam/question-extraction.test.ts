@@ -115,22 +115,22 @@ describe('extractTopLevelQuestionsFromPages', () => {
     // Short, verified excerpts from the supplied paper. This is a structural
     // regression fixture, not a copy of the copyrighted question paper.
     const questions = extractTopLevelQuestionsFromPages([
-      { pageNumber: 1, text: 'Cambridge International AS & A Level Physics 9702/22/O/N/24\\n1 hour 15 minutes\\nThe total mark for this paper is 60.' },
-      { pageNumber: 2, text: 'Data\\nacceleration of free fall g = 9.81 m s-2\\nFormulae' },
-      { pageNumber: 3, text: '3\\n1   (a) State what is meant by a vector quantity.\\n(b) A sphere falls vertically through a liquid that has density 830 kg m-3.' },
-      { pageNumber: 4, text: '(iii) The volume of the sphere is 4.6 cm3. The drag force D is 0.32 N.\\nCalculate the weight of the sphere. [2]\\n[Total: 7]\\n© UCLES 2024\\n[Turn over]' },
-      { pageNumber: 5, text: '5\\n2   (a) Define momentum.\\n(b) A child stands on a scooter on horizontal ground.' },
-      { pageNumber: 6, text: '6\\n(d) At point B, the child applies the brake with a constant force to maintain a constant velocity.\\n[Total: 10]' },
-      { pageNumber: 7, text: '7\\n3   (a) The variation of stress with strain for a metal P is shown in Fig. 3.1.' },
-      { pageNumber: 8, text: '8\\n(b) State the conditions necessary for an object to be in equilibrium.' },
-      { pageNumber: 9, text: '9\\n(ii) The stress in the wire is 1.5 × 10^7 Pa. Determine the radius of the wire.\\n[Total: 12]' },
-      { pageNumber: 10, text: '10\\n4   (a) With reference to the direction of transfer of energy, compare the oscillations of transverse and longitudinal progressive waves.' },
-      { pageNumber: 11, text: '11\\n(iii) State and explain the change that is made to the frequency of the sound wave.\\n[Total: 8]' },
-      { pageNumber: 12, text: '12\\n5   (a) Define electric potential difference (p.d.).\\n(b) A power supply, three resistors and a component X are connected in the circuit shown in Fig. 5.1.' },
-      { pageNumber: 13, text: '13\\n(iv) Calculate the p.d. across component X. [2]\\n[Total: 12]' },
-      { pageNumber: 14, text: '14\\n6   (a) Compare an α-particle with a β+ particle in terms of their masses and charges.' },
-      { pageNumber: 15, text: '15\\n(c) Before the α-decay, P is travelling at a constant velocity.\\n[Total: 11]' },
-      { pageNumber: 16, text: '16\\nBLANK PAGE\\n© UCLES 2024\\nnon-question footer glyphs' },
+      { pageNumber: 1, text: 'Cambridge International AS & A Level Physics 9702/22/O/N/24\n1 hour 15 minutes\nThe total mark for this paper is 60.' },
+      { pageNumber: 2, text: 'Data\nacceleration of free fall g = 9.81 m s-2\nFormulae' },
+      { pageNumber: 3, text: '3\n1   (a) State what is meant by a vector quantity.\n(b) A sphere falls vertically through a liquid that has density 830 kg m-3.' },
+      { pageNumber: 4, text: '(iii) The volume of the sphere is 4.6 cm3. The drag force D is 0.32 N.\nCalculate the weight of the sphere. [2]\n[Total: 7]\n© UCLES 2024\n[Turn over]' },
+      { pageNumber: 5, text: '5\n2   (a) Define momentum.\n(b) A child stands on a scooter on horizontal ground.' },
+      { pageNumber: 6, text: '6\n(d) At point B, the child applies the brake with a constant force to maintain a constant velocity.\n[Total: 10]' },
+      { pageNumber: 7, text: '7\n3   (a) The variation of stress with strain for a metal P is shown in Fig. 3.1.' },
+      { pageNumber: 8, text: '8\n(b) State the conditions necessary for an object to be in equilibrium.' },
+      { pageNumber: 9, text: '9\n(ii) The stress in the wire is 1.5 × 10^7 Pa. Determine the radius of the wire.\n[Total: 12]' },
+      { pageNumber: 10, text: '10\n4   (a) With reference to the direction of transfer of energy, compare the oscillations of transverse and longitudinal progressive waves.' },
+      { pageNumber: 11, text: '11\n(iii) State and explain the change that is made to the frequency of the sound wave.\n[Total: 8]' },
+      { pageNumber: 12, text: '12\n5   (a) Define electric potential difference (p.d.).\n(b) A power supply, three resistors and a component X are connected in the circuit shown in Fig. 5.1.' },
+      { pageNumber: 13, text: '13\n(iv) Calculate the p.d. across component X. [2]\n[Total: 12]' },
+      { pageNumber: 14, text: '14\n6   (a) Compare an α-particle with a β+ particle in terms of their masses and charges.' },
+      { pageNumber: 15, text: '15\n(c) Before the α-decay, P is travelling at a constant velocity.\n[Total: 11]' },
+      { pageNumber: 16, text: '16\nBLANK PAGE\n© UCLES 2024\nnon-question footer glyphs' },
     ]);
 
     expect(questions.map(question => question.questionNumber)).toEqual(['1', '2', '3', '4', '5', '6']);
