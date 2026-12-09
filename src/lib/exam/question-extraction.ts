@@ -114,7 +114,9 @@ export function extractTopLevelQuestionsFromPages(pages: ExtractedPage[]): Extra
       const continuingCambridgeBoundary = Boolean(cambridge && cambridgePaperMode && lastAcceptedNumber !== null && candidateNumber === lastAcceptedNumber + 1);
       const accepted = Boolean(match && plainLooksLikeQuestion && Number.isInteger(candidateNumber) &&
         candidateNumber >= 1 && candidateNumber <= 40 &&
-        (firstCambridgeBoundary || continuingCambridgeBoundary || (!cambridge && (lastAcceptedNumber === null || candidateNumber === lastAcceptedNumber + 1))));
+        (firstCambridgeBoundary || continuingCambridgeBoundary ||
+          (explicit && !cambridgePaperMode) ||
+          (!cambridge && !explicit && (lastAcceptedNumber === null || candidateNumber === lastAcceptedNumber + 1))));
       if (accepted && match) {
         flush();
         currentNumber = match[1];
@@ -125,9 +127,12 @@ export function extractTopLevelQuestionsFromPages(pages: ExtractedPage[]): Extra
         if (cambridge) cambridgePaperMode = true;
         lastAcceptedNumber = candidateNumber;
       } else if (match) {
-        // A numbered line that fails the boundary sequence is page furniture
-        // or ambiguous numbering; do not fold it into the question either.
-        continue;
+        // Numbered subparts belong to the current question. Keep their wording,
+        // but never promote them to a new top-level question.
+        if (currentNumber && (cambridge || plain || explicit)) {
+          currentLines.push(line);
+          sourcePageEnd = page.pageNumber;
+        }
       } else if (currentNumber) {
         currentLines.push(line);
         sourcePageEnd = page.pageNumber;
