@@ -32,21 +32,37 @@ function hashText(text: string) {
   return createHash("sha256").update(text.trim()).digest("hex");
 }
 
-function pageTextFromItems(items: Array<Record<string, unknown>>) {
-  const lines: Array<{ y: number; text: string }> = [];
-  for (const item of items) {
-    const text = typeof item.str === "string" ? item.str.trim() : "";
-    if (!text) continue;
+export function reconstructPdfPageText(items: Array<Record<string, unknown>>) {
+  const positioned = items.flatMap((item, index) => {
+    const text = typeof item.str === "string" ? item.str : "";
     const transform = Array.isArray(item.transform) ? item.transform : [];
+    const x = typeof transform[4] === "number" ? transform[4] : Number.NaN;
     const y = typeof transform[5] === "number" ? transform[5] : Number.NaN;
-    const previous = Number.isFinite(y) ? lines[lines.length - 1] : undefined;
-    if (previous && Math.abs(previous.y - y) <= 2.5) {
-      previous.text = `${previous.text} ${text}`.trim();
-    } else {
-      lines.push({ y: Number.isFinite(y) ? y : (previous?.y ?? 0), text });
-    }
+    if (!text.trim() || !Number.isFinite(x) || !Number.isFinite(y)) return [];
+    return [{ x, y, text, index, width: typeof item.width === "number" ? item.width : text.length * 3 }];
+  });
+  // PDF.js content-stream order is not guaranteed to match visual reading order.
+  positioned.sort((a, b) => Math.abs(b.y - a.y) > 2.5 ? b.y - a.y : a.x - b.x || a.index - b.index);
+  const rows: Array<{ y: number; items: typeof positioned }> = [];
+  for (const item of positioned) {
+    const row = rows.find(candidate => Math.abs(candidate.y - item.y) <= 2.5);
+    if (row) row.items.push(item);
+    else rows.push({ y: item.y, items: [item] });
   }
-  return lines.map((line) => line.text).join("\n");
+  return rows.sort((a, b) => b.y - a.y).map(row => {
+    row.items.sort((a, b) => a.x - b.x || a.index - b.index);
+    let line = "";
+    let previousRight = Number.NaN;
+    for (const item of row.items) {
+      const chunk = item.text.trim();
+      if (!chunk) continue;
+      const gap = item.x - previousRight;
+      if (line && Number.isFinite(gap) && gap > 1.5 && !/\\s$/.test(line)) line += " ";
+      line += chunk;
+      previousRight = item.x + Math.max(0, item.width);
+    }
+    return line.trim();
+  }).filter(Boolean).join("\n");
 }
 
 export async function installPdfJsCanvasPolyfills() {
@@ -71,7 +87,7 @@ export async function extractPdfPages(file: File): Promise<PaperPage[]> {
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
       const page = await pdf.getPage(pageNumber);
       const content = await page.getTextContent();
-      const text = pageTextFromItems(content.items as Array<Record<string, unknown>>);
+      const text = reconstructPdfPageText(content.items as Array<Record<string, unknown>>);
       const viewport = page.getViewport({ scale: 1 });
       let imageCount = 0;
       let vectorGraphicCount = 0;
