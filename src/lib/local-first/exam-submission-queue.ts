@@ -117,3 +117,46 @@ export async function finalizeQueuedExamSubmission(input: PendingExamSubmission)
   if (result) return result;
   throw new Error("Queued exam result is not available yet; retry server marking when online.");
 }
+
+/**
+ * Persist a successful foreground cloud mark before acknowledging its durable
+ * submission queue entry. If this write fails, the queue remains retryable.
+ */
+export async function saveServerMarkedExamResult(
+  userId: string,
+  attemptId: string,
+  serverResult: Partial<ExamResults> & { evidenceRecorded?: boolean; paperProvenanceVerified?: boolean; evidenceReason?: string },
+) {
+  const item = await getQueuedExamSubmission(userId, attemptId);
+  if (!item) throw new Error("The durable exam submission is unavailable for result recovery.");
+  if (!Array.isArray(serverResult.results) || typeof serverResult.totalScore !== "number" || typeof serverResult.maxScore !== "number") {
+    throw new Error("Server returned an incomplete exam result");
+  }
+  if (item.paperProof && serverResult.paperProvenanceVerified && serverResult.evidenceRecorded !== true) {
+    throw new Error("Verified exam evidence is still being finalized; keep the submission queued for retry.");
+  }
+  const local = await getLocalExamResult(userId, attemptId);
+  const baseRecord = local ?? await submitExamLocally(item);
+  await saveExamResult({
+    ...baseRecord,
+    payload: {
+      ...baseRecord.payload,
+      ...serverResult,
+      subject: item.subject,
+      topic: item.topic,
+      attemptId: item.attemptId,
+      level: item.level,
+      questions: item.questions,
+      answers: item.answers,
+      source: "server",
+      pendingServerMark: false,
+      submittedAt: item.submittedAt,
+      paperMode: item.paperMode,
+      paperSource: item.paperSource,
+      paperAnnotations: item.paperAnnotations,
+      answerBooklet: item.answerBooklet,
+    },
+  });
+  await localFirstStore.remove({ id: idFor(userId, attemptId), entity: "exam_submission", userId });
+  return true;
+}
