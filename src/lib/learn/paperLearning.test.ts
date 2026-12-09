@@ -63,6 +63,30 @@ describe("paper learning question provenance", () => {
     expect(questions[0].questionText).toContain("(a)");
   });
 
+  it("recovers all six questions from split Cambridge starts and excludes page furniture from provenance", () => {
+    const questions = extractTopLevelQuestionsFromPages([
+      { pageNumber: 3, text: "3\n9702/22/O/N/24\n© UCLES 2024\n[Turn over]\n1\n(a) State what is meant by a vector quantity.\n(b) A sphere falls through a liquid.\n(i) Determine the SI base units. [3]" },
+      { pageNumber: 4, text: "4\n9702/22/O/N/24\n(iii) Calculate the weight. [2]\n[Total: 7]\n© UCLES 2024" },
+      { pageNumber: 5, text: "5\n9702/22/O/N/24\n© UCLES 2024\n[Turn over]\n2\n(a) Define momentum.\n(b) Determine the average resultant force. [2]" },
+      { pageNumber: 6, text: "6\n9702/22/O/N/24\n(c) Calculate the distance travelled. [2]\n(d) Determine the braking force. [2]\n[Total: 10]\n© UCLES 2024" },
+      { pageNumber: 7, text: "7\n9702/22/O/N/24\n[Turn over]\n3\n(a) Determine the Young modulus from Fig. 3.1. [2]" },
+      { pageNumber: 8, text: "8\n9702/22/O/N/24\n(b) State the conditions for equilibrium. [2]" },
+      { pageNumber: 9, text: "9\n9702/22/O/N/24\n(c) Determine the tension in the wire. [3]\n[Total: 12]\n© UCLES 2024" },
+      { pageNumber: 10, text: "10\n9702/22/O/N/24\n[Turn over]\n4\n(a) Explain the physical principle shown. [2]" },
+      { pageNumber: 11, text: "11\n9702/22/O/N/24\n(b) Calculate the required value. [3]\n[Total: 8]\n© UCLES 2024" },
+      { pageNumber: 12, text: "12\n9702/22/O/N/24\n[Turn over]\n5\n(a) State the relevant law. [2]" },
+      { pageNumber: 13, text: "13\n9702/22/O/N/24\n(b) Explain the observed result. [3]\n[Total: 12]\n© UCLES 2024" },
+      { pageNumber: 14, text: "14\n9702/22/O/N/24\n[Turn over]\n6\n(a) Define the quantity. [2]" },
+      { pageNumber: 15, text: "15\n9702/22/O/N/24\n(b) Determine the final answer. [3]\n[Total: 11]\n© UCLES 2024" },
+    ]);
+    expect(questions.map(question => question.questionNumber)).toEqual(["1", "2", "3", "4", "5", "6"]);
+    expect(questions.map(question => [question.sourcePageStart, question.sourcePageEnd])).toEqual([
+      [3, 4], [5, 6], [7, 9], [10, 11], [12, 13], [14, 15],
+    ]);
+    expect(questions.map(question => question.marks)).toEqual([7, 10, 12, 8, 12, 11]);
+    expect(questions[0].questionText).toContain("(iii) Calculate the weight.");
+  });
+
   it("returns no fabricated questions for pages without numbering", () => {
     expect(extractTopLevelQuestionsFromPages([
       { pageNumber: 4, text: "This page contains a diagram and explanatory prose only." },
