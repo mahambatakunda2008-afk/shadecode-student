@@ -48,6 +48,15 @@ describe("device workspace account handoff", () => {
     expect(localFirst).toContain("recordId: merge.record.id");
     expect(localFirst).toContain('if (operation.entity === "progress" && mergedProgress.has(operation.entityId))');
   });
+  it("atomically binds a device workspace to only its first verified account", () => {
+    const database = source("src/lib/local-first/db.ts");
+    const orchestrator = source("src/lib/local-first/deviceWorkspaceHandoff.ts");
+    expect(database).toContain("handoff-owner:");
+    expect(database).toContain("owner != null && owner !== accountUserId");
+    expect(orchestrator.indexOf("await localFirstDB.claimDeviceWorkspace")).toBeLessThan(
+      orchestrator.indexOf("localFirstStore.copyDeviceWorkspaceToAccount"),
+    );
+  });
   it("does not activate the account's local identity when a copy lane fails", () => {
     const userContext = source("src/contexts/UserContext.tsx");
     expect(userContext).toContain("handoffComplete = false");
