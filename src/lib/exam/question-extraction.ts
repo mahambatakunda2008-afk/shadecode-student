@@ -103,6 +103,9 @@ export function extractTopLevelQuestionsFromPages(pages: ExtractedPage[]): Extra
   let lastAcceptedNumber: number | null = null;
   for (const page of pages) {
     const normalized = page.text.replace(/\r\n?/g, '\n').replace(/\f/g, '\n');
+    // Blank pages can still contain barcode/footer glyphs in PDF text streams.
+    // Ignore the entire page so those artifacts cannot extend the prior question.
+    if (/^\s*(?:BLANK PAGE|THIS PAGE IS INTENTIONALLY LEFT BLANK)\s*$/im.test(normalized)) continue;
     const lines = normalized.split('\n');
     for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
       let line = lines[lineIndex]
