@@ -166,7 +166,7 @@ export async function buildLearnerBrainContext(
     supabase.from("learner_brain_events")
       .select("subject,topic,event_type,outcome,difficulty,metadata,created_at")
       .eq("user_id", userId).eq("topic_key", topicKey)
-      .order("created_at", { ascending: false }).limit(30),
+      .order("created_at", { ascending: false }).limit(100),
   ]);
   const { data: recentData, error: recentError } = recentResult;
   const { data: topicData, error: topicError } = topicResult;
@@ -175,7 +175,7 @@ export async function buildLearnerBrainContext(
   if (data.length === 0 && targeted.length === 0) return "";
   const current = (targeted.length > 0 ? targeted : data.filter((row) =>
     normalizeLearnerTopic(String(row.subject ?? ""), String(row.topic ?? "")) === topicKey,
-  )).slice(0, 30);
+  )).slice(0, 100);
 
   const recentTopics = [...new Map(
     data.filter((row) => row.event_type === "request")
@@ -188,7 +188,7 @@ export async function buildLearnerBrainContext(
   const directive = chooseLearningDirective(checkpointRows);
   const latestCheckIn = current.find((row) => row.event_type === "lesson_checkin");
   const historyRows = current.filter((row) => !["lesson_section_viewed", "lesson_reading_time", "lesson_checkin"].includes(String(row.event_type))).slice(0, 8);
-  const viewedSections = current.filter((row) => row.event_type === "lesson_section_viewed").length;
+  const viewedSections = new Set(current.filter((row) => row.event_type === "lesson_section_viewed").map((row) => String((row.metadata as Record<string, unknown> | null)?.sectionId ?? ""))).size;
   const readingSeconds = current.filter((row) => row.event_type === "lesson_reading_time").reduce((total, row) => {
     const metadata = row.metadata && typeof row.metadata === "object" ? row.metadata as Record<string, unknown> : {};
     const seconds = typeof metadata.durationSeconds === "number" && Number.isFinite(metadata.durationSeconds) ? Math.max(0, Math.min(300, metadata.durationSeconds)) : 0;
