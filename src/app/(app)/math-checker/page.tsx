@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
 
-export default function MathCheckerRedirect() {
-  redirect("/workmate");
+export default function LegacyMathCheckerRedirect() {
+  redirect("/cortex-verify");
 }
