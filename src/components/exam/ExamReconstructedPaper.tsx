@@ -3,6 +3,8 @@
 import { FileText, ChevronLeft, ChevronRight } from "lucide-react";
 import { renderMath as math } from "@/lib/exam/mathText";
 import { paginateExamQuestions } from "@/lib/exam/reconstructedPaper";
+import StudyCanvas from "@/components/studyspace/StudyCanvas";
+import type { ExamPaperPageAnnotations } from "@/lib/local-first/exam-attempt";
 
 type PaperQuestion = {
   id: number;
@@ -19,12 +21,15 @@ type Props = {
   level: string;
   questions: PaperQuestion[];
   currentIndex: number;
+  attemptId: string;
+  pageAnnotations: ExamPaperPageAnnotations[];
   onSelectQuestion: (index: number) => void;
+  onPageCanvasChange: (pageIndex: number, snapshot: string) => void;
 };
 
 const QUESTIONS_PER_PAGE = 3;
 
-export default function ExamReconstructedPaper({ subject, topic, level, questions, currentIndex, onSelectQuestion }: Props) {
+export default function ExamReconstructedPaper({ subject, topic, level, questions, currentIndex, attemptId, pageAnnotations, onSelectQuestion, onPageCanvasChange }: Props) {
   const pages = paginateExamQuestions(questions, QUESTIONS_PER_PAGE);
   const pageCount = Math.max(1, pages.length);
   const activePage = Math.floor(currentIndex / QUESTIONS_PER_PAGE);
@@ -64,7 +69,11 @@ export default function ExamReconstructedPaper({ subject, topic, level, question
                 );
               })}
             </div>
-            <footer className="mt-12 flex justify-between border-t border-slate-200 pt-3 text-[9px] font-semibold text-slate-400"><span>Answer in the workspace or answer booklet.</span><span>{pageIndex + 1}</span></footer>
+            <div className="mt-8 border-t border-dashed border-slate-300 pt-5">
+              <div className="mb-3"><p className="text-xs font-black uppercase tracking-wider">Your working on this page</p><p className="mt-1 text-[10px] leading-5 text-slate-500">Write calculations, draw diagrams and annotate this reconstructed paper page. Your strokes are saved with the attempt.</p></div>
+              <StudyCanvas storageKey={"exam-reconstructed-paper:" + attemptId + ":page:" + pageIndex} height={360} initialSnapshot={pageAnnotations.find((entry) => entry.pageIndex === pageIndex)?.canvasSnapshot} onSnapshotChange={(snapshot) => onPageCanvasChange(pageIndex, snapshot)} />
+            </div>
+            <footer className="mt-8 flex justify-between border-t border-slate-200 pt-3 text-[9px] font-semibold text-slate-400"><span>Shadecode Student · Paper writing page</span><span>{pageIndex + 1}</span></footer>
           </article>
         ))}
       </div>
