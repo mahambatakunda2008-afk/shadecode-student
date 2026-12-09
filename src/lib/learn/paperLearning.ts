@@ -45,6 +45,25 @@ export function pagesRequiringVisualInspection(pages: PaperPage[]) {
     .map(page => page.pageNumber);
 }
 
+export function validateQuestionTraceability(
+  questions: Array<{ questionNumber: string; sourcePageStart: number; sourcePageEnd: number }>,
+  blocks: Array<{ questionNumbers?: string[]; sourcePages?: number[] }>,
+) {
+  if (!questions.length) return true;
+  const referenced = new Set<string>();
+  for (const block of blocks) {
+    const numbers = Array.isArray(block.questionNumbers) ? block.questionNumbers : [];
+    const sourcePages = Array.isArray(block.sourcePages) ? block.sourcePages : [];
+    for (const number of numbers) {
+      const question = questions.find(item => item.questionNumber === number);
+      if (!question) return false;
+      if (!sourcePages.some(page => page >= question.sourcePageStart && page <= question.sourcePageEnd)) return false;
+      referenced.add(number);
+    }
+  }
+  return questions.every(question => referenced.has(question.questionNumber));
+}
+
 function hashText(text: string) {
   return createHash("sha256").update(text.trim()).digest("hex");
 }
