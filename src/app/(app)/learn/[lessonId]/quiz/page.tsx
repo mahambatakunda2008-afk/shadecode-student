@@ -139,7 +139,6 @@ export default function QuizPage() {
     }).catch(() => {
       setSubmissionError("Your verified result is safe on the server. This device could not save an additional recovery copy.");
     });
-    // Keep the completed attempt checkpoint until a replacement attempt has been\n    // durably saved. Clearing here races with an immediate retake and can erase\n    // the new attempt if the asynchronous delete finishes after its upsert.
   }
 
   async function saveCheckpoint(
