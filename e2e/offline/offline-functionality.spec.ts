@@ -228,12 +228,20 @@ test("lesson quiz: answers survive offline reload and verify after reconnect", a
     row.firstAnswerRecoveredAfterOfflineReload = "ok";
 
     let advanced = 0;
-    while (await page.getByRole("button", { name: "Next Question" }).count()) {
+    while (await page.getByRole("button", { name: "Next Question" }).isVisible().catch(() => false)) {
+      const progress = page.getByRole("progressbar", { name: "Quiz progress" });
+      const previousProgress = await progress.getAttribute("aria-valuenow");
       await page.getByRole("button", { name: "Next Question" }).click();
-      await page.getByRole("radiogroup", { name: "Answer options" }).waitFor();
-      await page.getByRole("radio").first().click();
-      await page.getByRole("button", { name: "Confirm Answer" }).click();
-// confirm() resolves only after the IndexedDB checkpoint commit; reload below verifies recovery.
+      // The radiogroup remains mounted during transitions. Wait for the
+      // progress value to change before interacting with the next question.
+      await expect.poll(() => progress.getAttribute("aria-valuenow"), { timeout: 10_000 }).not.toBe(previousProgress);
+      const firstOption = page.getByRole("radio").first();
+      await firstOption.click();
+      await expect(firstOption).toHaveAttribute("aria-checked", "true", { timeout: 10_000 });
+      const confirm = page.getByRole("button", { name: "Confirm Answer" });
+      await expect(confirm).toBeEnabled({ timeout: 10_000 });
+      await confirm.click();
+      await expect(page.getByRole("button", { name: /^(Next Question|Verify & See Results)$/ })).toBeVisible({ timeout: 10_000 });
       advanced += 1;
     }
     row.additionalOfflineAnswers = advanced;
@@ -337,8 +345,16 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
       }).first();
       await expect(progression).toBeVisible({ timeout: 15_000 });
       const progressionLabel = (await progression.innerText()).trim();
+      if (progressionLabel.includes("Verify & See Results")) {
+        await progression.click({ timeout: 10_000 });
+        break;
+      }
+      const progress = page.getByRole("progressbar", { name: "Quiz progress" });
+      const previousProgress = await progress.getAttribute("aria-valuenow");
       await progression.click({ timeout: 10_000 });
-      if (progressionLabel.includes("Verify & See Results")) break;
+      // Wait for the actual question transition, not merely the persistent
+      // radiogroup container, before selecting the next answer.
+      await expect.poll(() => progress.getAttribute("aria-valuenow"), { timeout: 10_000 }).not.toBe(previousProgress);
     }
     await expect(verify).toBeVisible({ timeout: 10_000 });
     await verify.click();
