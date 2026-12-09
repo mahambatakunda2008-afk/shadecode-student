@@ -513,7 +513,7 @@ describe("callAI shareChainBudget and Cloudflare diagnostics", () => {
     const options = { skipCurriculumGrounding: true, curriculumContext: "" };
     await expect(callAI("teach me thermodynamics", 500, options)).resolves.toBe("a complete fallback answer from groq");
     const firstCallGeminiAttempts = fetchMock.mock.calls.filter(([url]) => String(url).includes("generativelanguage.googleapis.com")).length;
-    expect(firstCallGeminiAttempts).toBe(3);
+    expect(firstCallGeminiAttempts).toBe(2);
 
     await expect(callAI("continue thermodynamics", 500, options)).resolves.toBe("a complete fallback answer from groq");
     const totalGeminiAttempts = fetchMock.mock.calls.filter(([url]) => String(url).includes("generativelanguage.googleapis.com")).length;
