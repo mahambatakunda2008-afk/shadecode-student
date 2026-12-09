@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FileUp, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, RotateCcw, Loader2, FileText } from "lucide-react";
 
-type PdfPage = { getViewport: (options: { scale: number }) => { width: number; height: number }; render: (options: { canvas: HTMLCanvasElement; canvasContext: CanvasRenderingContext2D; viewport: { width: number; height: number } }) => { promise: Promise<void>; cancel: () => void } };
+type PdfPage = { getViewport: (options: { scale: number }) => { width: number; height: number }; render: (options: { canvasContext: CanvasRenderingContext2D; viewport: unknown }) => { promise: Promise<void>; cancel: () => void } };
 type PdfDocument = { numPages: number; getPage: (page: number) => Promise<PdfPage>; destroy: () => Promise<void> };
 type PdfJs = { GlobalWorkerOptions: { workerSrc: string }; getDocument: (options: { data: Uint8Array }) => { promise: Promise<PdfDocument>; destroy: () => void } };
 
@@ -42,13 +42,14 @@ export default function ExamPaperViewer({ onDocumentLoaded }: Props) {
         if (cancelled) return;
         const viewport = page.getViewport({ scale });
         const outputScale = Math.min(typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1, 1.5);
+        const renderViewport = page.getViewport({ scale: scale * outputScale });
         const context = canvas.getContext("2d", { alpha: false });
         if (!context) throw new Error("This browser could not create a PDF drawing surface.");
-        canvas.width = Math.floor(viewport.width * outputScale);
-        canvas.height = Math.floor(viewport.height * outputScale);
+        canvas.width = Math.floor(renderViewport.width);
+        canvas.height = Math.floor(renderViewport.height);
         canvas.style.width = `${Math.floor(viewport.width)}px`;
         canvas.style.height = `${Math.floor(viewport.height)}px`;
-        const task = page.render({ canvas, canvasContext: context, viewport: { width: viewport.width * outputScale, height: viewport.height * outputScale } });
+        const task = page.render({ canvasContext: context, viewport: renderViewport });
         renderRef.current = task;
         await task.promise;
       } catch (cause) {
