@@ -23,7 +23,17 @@ export default function TeacherTutorialPage() {
         const response = await fetch(`/api/learn/tutorials/${encodeURIComponent(id)}`, { cache: "no-store" });
         const body = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(body.error || "This tutorial could not be opened.");
-        if (active) setTutorial(body.tutorial as Tutorial);
+        const opened = body.tutorial as Tutorial;
+        if (userId) {
+          const size = JSON.stringify(opened).length;
+          void offlineStorage.saveLesson({
+            id: `teacher-tutorial:${opened.id}`, ownerUserId: userId,
+            title: opened.title, subject: opened.subject, description: opened.summary ?? "",
+            blocks: opened.blocks as unknown as Array<Record<string, unknown>>,
+            difficulty: "medium", downloadedAt: new Date().toISOString(), size,
+          }).catch(() => undefined);
+        }
+        if (active) setTutorial(opened);
       } catch (e) {
         // A device copy remains readable without restoring an account session.
         try {
