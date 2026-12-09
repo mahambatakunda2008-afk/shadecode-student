@@ -23,6 +23,7 @@ describe("paper visual inspection page selection", () => {
   });
 });
 
+describe("paper visual reference detection", () => {
   it("flags figure, graph, circuit and table references for page-image inspection", () => {
     for (const text of [
       "Determine the gradient from Fig. 3.1.",
