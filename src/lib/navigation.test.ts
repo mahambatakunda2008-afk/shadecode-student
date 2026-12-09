@@ -127,3 +127,20 @@ describe("teacher tutorials navigation", () => {
     }
   });
 });
+
+
+describe("Cortex Verify navigation identity", () => {
+  it("exposes one canonical Verify destination", async () => {
+    const { NAV_ITEMS, SIDEBAR_GROUPS, BOTTOM_MORE } = await import("./navigation");
+    expect(NAV_ITEMS.verify.href).toBe("/cortex-verify");
+    expect(NAV_ITEMS.verify.label).toBe("Cortex Verify");
+    expect("mathChecker" in NAV_ITEMS).toBe(false);
+    expect("workmate" in NAV_ITEMS).toBe(false);
+    const allItems = [
+      ...SIDEBAR_GROUPS.flatMap((group) => group.items),
+      ...BOTTOM_MORE,
+    ];
+    expect(allItems.filter((item) => item.href === "/cortex-verify").length).toBeGreaterThan(0);
+    expect(allItems.some((item) => item.href === "/workmate")).toBe(false);
+  });
+});
