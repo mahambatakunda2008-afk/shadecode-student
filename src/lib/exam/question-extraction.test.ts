@@ -82,10 +82,10 @@ describe('extractTopLevelQuestionsFromPages', () => {
 
   it('rejoins a Cambridge question number split from its first subpart by PDF layout', () => {
     const questions = extractTopLevelQuestionsFromPages([
-      { pageNumber: 5, text: '2 (a) Define momentum.\\n(b) Explain the impulse.' },
+      { pageNumber: 5, text: '2 (a) Define momentum.\n(b) Explain the impulse.' },
       { pageNumber: 6, text: 'Continue Question 2.' },
-      { pageNumber: 7, text: '3\\n(a) The variation of stress with strain is shown in Fig. 3.1.\\n(b) Calculate the gradient.' },
-      { pageNumber: 8, text: 'Continue Question 3.\\n[Total: 12]' },
+      { pageNumber: 7, text: '3\n(a) The variation of stress with strain is shown in Fig. 3.1.\n(b) Calculate the gradient.' },
+      { pageNumber: 8, text: 'Continue Question 3.\n[Total: 12]' },
     ]);
 
     expect(questions.map(question => question.questionNumber)).toEqual(['2', '3']);
@@ -100,8 +100,8 @@ describe('extractTopLevelQuestionsFromPages', () => {
 
   it('removes Cambridge page furniture without losing question starts', () => {
     const questions = extractTopLevelQuestionsFromPages([
-      { pageNumber: 7, text: '7\\n9702/22/O/N/24\\n© UCLES 2024\\n[Turn over]\\n3\\n(a) Explain the stress-strain graph.\\nDO NOT WRITE IN THIS MARGIN\\n[Total: 4]' },
-      { pageNumber: 8, text: '8\\n9702/22/O/N/24\\n© UCLES 2024\\n(b) State the conditions for equilibrium.\\n[Total: 2]' },
+      { pageNumber: 7, text: '7\n9702/22/O/N/24\n© UCLES 2024\n[Turn over]\n3\n(a) Explain the stress-strain graph.\nDO NOT WRITE IN THIS MARGIN\n[Total: 4]' },
+      { pageNumber: 8, text: '8\n9702/22/O/N/24\n© UCLES 2024\n(b) State the conditions for equilibrium.\n[Total: 2]' },
     ]);
     expect(questions).toHaveLength(1);
     expect(questions[0]).toMatchObject({ questionNumber: '3', sourcePageStart: 7, sourcePageEnd: 8, marks: 2 });
