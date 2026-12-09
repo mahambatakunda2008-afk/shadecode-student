@@ -1,0 +1,259 @@
+/**
+ * Device-local, owner-scoped baseline checkpoints.
+ *
+ * The authenticated Supabase user ID is supplied by the caller. No cookie,
+ * browser session hint, or local-storage identity is treated as authority.
+ * A response and its replay operation are committed in one IndexedDB
+ * transaction before the caller attempts network synchronization.
+ */
+
+export interface BaselinePublicQuestion {
+  id: string;
+  question: string;
+  options: string[];
+  topic: string;
+  knowledgeKey: string;
+}
+
+export interface BaselineResponse {
+  selectedIndex: number;
+  confidence?: number;
+}
+
+export interface LocalBaselineAttempt {
+  id: string;
+  ownerId: string;
+  attemptId: string;
+  subjectId: string;
+  syllabusId: string;
+  assessmentVersion: string;
+  questions: BaselinePublicQuestion[];
+  responses: Record<string, BaselineResponse>;
+  status: "in_progress" | "completed" | "abandoned";
+  updatedAt: string;
+}
+
+export interface PendingBaselineResponse {
+  operationId: string;
+  ownerId: string;
+  attemptId: string;
+  itemId: string;
+  response: BaselineResponse;
+  createdAt: string;
+}
+
+export interface BaselineSyncResult {
+  synced: number;
+  remaining: number;
+  blocked: boolean;
+}
+
+const DB_NAME = "shadecode-baseline-local";
+const DB_VERSION = 1;
+const ATTEMPTS = "attempts";
+const RESPONSES = "responses";
+
+function requireOwner(ownerId: string): void {
+  if (!ownerId || typeof ownerId !== "string") {
+    throw new Error("Baseline local storage requires an authenticated owner ID");
+  }
+}
+
+function requestValue<T>(request: IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error ?? new Error("Baseline local storage request failed"));
+  });
+}
+
+function transactionDone(transaction: IDBTransaction): Promise<void> {
+  return new Promise((resolve, reject) => {
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error ?? new Error("Baseline local storage transaction failed"));
+    transaction.onabort = () => reject(transaction.error ?? new Error("Baseline local storage transaction aborted"));
+  });
+}
+
+class BaselineLocalStore {
+  private database?: Promise<IDBDatabase>;
+
+  private open(): Promise<IDBDatabase> {
+    if (typeof indexedDB === "undefined") {
+      return Promise.reject(new Error("Baseline checkpoints require IndexedDB in this browser"));
+    }
+    if (this.database) return this.database;
+
+    this.database = new Promise((resolve, reject) => {
+      const request = indexedDB.open(DB_NAME, DB_VERSION);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains(ATTEMPTS)) {
+          const store = db.createObjectStore(ATTEMPTS, { keyPath: "id" });
+          store.createIndex("ownerId", "ownerId", { unique: false });
+          store.createIndex("attemptId", "attemptId", { unique: false });
+        }
+        if (!db.objectStoreNames.contains(RESPONSES)) {
+          const store = db.createObjectStore(RESPONSES, { keyPath: "operationId" });
+          store.createIndex("ownerId", "ownerId", { unique: false });
+          store.createIndex("attemptId", "attemptId", { unique: false });
+          store.createIndex("createdAt", "createdAt", { unique: false });
+        }
+      };
+      request.onsuccess = () => {
+        request.result.onversionchange = () => request.result.close();
+        resolve(request.result);
+      };
+      request.onerror = () => reject(request.error ?? new Error("Could not open baseline local storage"));
+    });
+
+    return this.database;
+  }
+
+  async saveAttempt(input: Omit<LocalBaselineAttempt, "id" | "responses" | "updatedAt"> & {
+    responses?: Record<string, BaselineResponse>;
+  }): Promise<LocalBaselineAttempt> {
+    requireOwner(input.ownerId);
+    if (!input.attemptId || !Array.isArray(input.questions) || input.questions.length === 0) {
+      throw new Error("A valid server-issued baseline attempt is required");
+    }
+    const attempt: LocalBaselineAttempt = {
+      ...input,
+      id: `${input.ownerId}:${input.attemptId}`,
+      responses: input.responses ?? {},
+      updatedAt: new Date().toISOString(),
+    };
+    const db = await this.open();
+    const transaction = db.transaction(ATTEMPTS, "readwrite");
+    const done = transactionDone(transaction);
+    transaction.objectStore(ATTEMPTS).put(attempt);
+    await done;
+    return attempt;
+  }
+
+  async getAttempt(ownerId: string, attemptId: string): Promise<LocalBaselineAttempt | null> {
+    requireOwner(ownerId);
+    const db = await this.open();
+    const key = `${ownerId}:${attemptId}`;
+    const transaction = db.transaction(ATTEMPTS, "readonly");
+    const value = await requestValue(transaction.objectStore(ATTEMPTS).get(key));
+    return value && value.ownerId === ownerId ? value as LocalBaselineAttempt : null;
+  }
+
+  async checkpointResponse(
+    ownerId: string,
+    attemptId: string,
+    itemId: string,
+    response: BaselineResponse,
+  ): Promise<PendingBaselineResponse> {
+    requireOwner(ownerId);
+    if (!attemptId || !itemId || !Number.isInteger(response.selectedIndex) ||
+        response.selectedIndex < 0 || response.selectedIndex > 3 ||
+        (response.confidence !== undefined &&
+          (!Number.isFinite(response.confidence) || response.confidence < 0 || response.confidence > 1))) {
+      throw new Error("Invalid baseline answer checkpoint");
+    }
+
+    const operation: PendingBaselineResponse = {
+      operationId: crypto.randomUUID(),
+      ownerId,
+      attemptId,
+      itemId,
+      response,
+      createdAt: new Date().toISOString(),
+    };
+    const db = await this.open();
+    const transaction = db.transaction([ATTEMPTS, RESPONSES], "readwrite");
+    const done = transactionDone(transaction);
+    const attempts = transaction.objectStore(ATTEMPTS);
+    const key = `${ownerId}:${attemptId}`;
+
+    const current = await requestValue(attempts.get(key)) as LocalBaselineAttempt | undefined;
+    if (!current || current.ownerId !== ownerId || current.status !== "in_progress") {
+      transaction.abort();
+      throw new Error("Baseline attempt is not available for local editing");
+    }
+    if (!current.questions.some((question) => question.id === itemId)) {
+      transaction.abort();
+      throw new Error("Question does not belong to this local baseline attempt");
+    }
+
+    attempts.put({
+      ...current,
+      responses: { ...current.responses, [itemId]: response },
+      updatedAt: operation.createdAt,
+    });
+    transaction.objectStore(RESPONSES).put(operation);
+    await done;
+    return operation;
+  }
+
+  async listPending(ownerId: string, attemptId?: string): Promise<PendingBaselineResponse[]> {
+    requireOwner(ownerId);
+    const db = await this.open();
+    const transaction = db.transaction(RESPONSES, "readonly");
+    const rows = await requestValue(transaction.objectStore(RESPONSES).index("ownerId").getAll(ownerId)) as PendingBaselineResponse[];
+    return rows
+      .filter((row) => row.ownerId === ownerId && (!attemptId || row.attemptId === attemptId))
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+
+  async markSynced(ownerId: string, operationId: string): Promise<void> {
+    requireOwner(ownerId);
+    const db = await this.open();
+    const transaction = db.transaction(RESPONSES, "readwrite");
+    const done = transactionDone(transaction);
+    const store = transaction.objectStore(RESPONSES);
+    const current = await requestValue(store.get(operationId)) as PendingBaselineResponse | undefined;
+    if (current?.ownerId === ownerId) store.delete(operationId);
+    await done;
+  }
+
+  async flushPending(
+    ownerId: string,
+    attemptId: string,
+    accessToken: string,
+    fetcher: typeof fetch = fetch,
+  ): Promise<BaselineSyncResult> {
+    requireOwner(ownerId);
+    if (!accessToken) return { synced: 0, remaining: (await this.listPending(ownerId, attemptId)).length, blocked: true };
+
+    let synced = 0;
+    let blocked = false;
+    const pending = await this.listPending(ownerId, attemptId);
+
+    for (const operation of pending) {
+      try {
+        const response = await fetcher("/api/learner/baseline/response", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({
+            attemptId: operation.attemptId,
+            itemId: operation.itemId,
+            operationId: operation.operationId,
+            response: operation.response,
+          }),
+        });
+        if (!response.ok) {
+          blocked = true;
+          break;
+        }
+        await this.markSynced(ownerId, operation.operationId);
+        synced++;
+      } catch {
+        blocked = true;
+        break;
+      }
+    }
+
+    return {
+      synced,
+      remaining: (await this.listPending(ownerId, attemptId)).length,
+      blocked,
+    };
+  }
+}
+
+export const baselineLocalStore = new BaselineLocalStore();
