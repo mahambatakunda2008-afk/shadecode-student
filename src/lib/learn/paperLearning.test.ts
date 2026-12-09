@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   installPdfJsCanvasPolyfills,
+  hasVisualReferenceInText,
   reconstructPdfPageText,
   applyQuestionCorrections,
   buildPaperSourceText,
@@ -9,6 +10,24 @@ import {
   selectPaperQuestions,
   type PaperQuestion,
 } from "./paperLearning";
+
+describe("paper visual reference detection", () => {
+  it("flags figure, graph, circuit and table references for page-image inspection", () => {
+    for (const text of [
+      "Determine the gradient from Fig. 3.1.",
+      "Use the graph to calculate the acceleration.",
+      "The circuit shown below contains two resistors.",
+      "Complete Table 2.1 using your measurements.",
+      "Compare the particles using the nuclear chart.",
+    ]) {
+      expect(hasVisualReferenceInText(text)).toBe(true);
+    }
+  });
+
+  it("does not flag ordinary prose as a visual reference", () => {
+    expect(hasVisualReferenceInText("Define momentum and state its SI unit.")).toBe(false);
+  });
+});
 
 describe("paper learning PDF runtime", () => {
   it("installs the geometry APIs PDF.js needs before loading documents", async () => {
