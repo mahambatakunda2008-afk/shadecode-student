@@ -23,3 +23,7 @@ Date: 2026-12-09
 ## Evidence rules
 
 The snapshot can inform topic-level Cortex estimates only for the exact verified topic mappings carried by its items. Uncovered topics remain unobserved. The result is not a Cambridge grade prediction, a full syllabus diagnostic, or a definitive mastery label. Subsequent learning evidence should refine the estimate.
+
+## Production database status (2026-12-09)
+
+All three baseline migrations have now been applied to the active `shadecode-student` Supabase project. Live catalog checks confirm both tables, both RPCs, and RLS on both tables. Privilege checks confirm `anon` cannot call either RPC, `authenticated` can call the owner-checked RPCs, authenticated users cannot directly select attempt rows, and `service_role` can create attempts. This verifies schema installation and privilege shape, not end-to-end behavior for a real learner attempt.
