@@ -149,17 +149,22 @@ export default function BaselineAssessment() {
   useEffect(() => {
     let mounted = true;
     async function initialize() {
+      let hasCompletedLocalAttempt = false;
       try {
         if (user?.id) {
           const local = await baselineLocalStore.listAttempts(user.id).catch(() => []);
           const completed = local.find((item) => item.status === "completed" && item.syllabusId === PILOT_SYLLABUS);
           const active = local.find((item) => item.status === "in_progress" && item.syllabusId === PILOT_SYLLABUS);
           if (mounted && (active || completed)) {
-            setAttempt(active ?? completed ?? null);
-            setStarted(true);
+            const restored = active ?? completed ?? null;
+            setAttempt(restored);
+            if (completed?.result) {
+              setResult(completed.result as BaselineResult);
+              hasCompletedLocalAttempt = true;
+            }
           }
         }
-        if (mounted && eligible) await startOrResume();
+        if (mounted && eligible && !hasCompletedLocalAttempt) await startOrResume();
       } catch {
         if (mounted) setMessage("The assessment could not be opened. Your other learning areas are unaffected.");
       } finally {
@@ -225,7 +230,7 @@ export default function BaselineAssessment() {
         return;
       }
       setResult(payload as BaselineResult);
-      const completed = { ...attempt, status: "completed" as const, updatedAt: new Date().toISOString() };
+      const completed = { ...attempt, status: "completed" as const, result: payload, updatedAt: new Date().toISOString() };
       await baselineLocalStore.saveAttempt(completed);
       setAttempt(completed);
     } catch {
