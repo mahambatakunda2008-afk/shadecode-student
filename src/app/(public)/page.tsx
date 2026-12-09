@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, BrainCircuit, BookOpen, Calculator, CheckCircle2, ChevronDown, ClipboardList, Download, GraduationCap, Sparkles, Target, WifiOff, Zap } from "lucide-react";
+import { ArrowRight, BrainCircuit, BookOpen, FileCheck2, CheckCircle2, ChevronDown, ClipboardList, Download, GraduationCap, Sparkles, Target, WifiOff, Zap } from "lucide-react";
 import { BrandLockup } from "@/components/brand/BrandLockup";
 import { BrandMark } from "@/components/brand/BrandMark";
 import { trackEvent } from "@/lib/traction/client";
@@ -13,7 +13,7 @@ const features = [
   { icon: BrainCircuit, label: "Cortex", title: "Learning intelligence", body: "Learning activity becomes structured evidence for better next steps, without pretending that guesses are facts." },
   { icon: BookOpen, label: "Learn", title: "Curriculum-aware study", body: "Learn concepts, practise them, and keep the important context around the work you are doing." },
   { icon: Target, label: "Exam Simulation", title: "Practice that tells you something", body: "Practise timed papers, review your answers, and identify areas where further work may help." },
-  { icon: Calculator, label: "Math Checker", title: "Work through the reasoning", body: "Use handwritten-work feedback to understand methods and identify where your solution changed direction." },
+  { icon: FileCheck2, label: "Cortex Verify", title: "Mark work. Understand mistakes.", body: "Submit written or photographed work for feedback, inspect step-by-step reasoning, and switch into guided help when you need to rebuild understanding." },
   { icon: ClipboardList, label: "Project Studio", title: "Build real projects", body: "Move from problem to investigation, evidence, development, presentation and reflection with your work kept learner-owned." },
   { icon: WifiOff, label: "Offline", title: "Built for imperfect internet", body: "Shadecode is being engineered local-first so useful study state can survive unreliable connectivity." },
 ];
