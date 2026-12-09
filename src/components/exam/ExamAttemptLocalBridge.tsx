@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { getExamAttempt, saveExamAttempt, type LocalExamAttempt } from "@/lib/local-first/exam-attempt";
+import { getExamAttempt, saveExamAttempt, type ExamAnswerBookletPage, type ExamPaperPageAnnotations, type ExamPaperSource, type LocalExamAttempt } from "@/lib/local-first/exam-attempt";
 import { localFirstStore } from "@/lib/local-first/store";
 import { buildGuaranteedExam } from "@/lib/exam/guaranteedExam";
 import { syncQueuedExamSubmissions } from "@/lib/local-first/exam-submission-queue";
@@ -23,6 +23,10 @@ type LegacyExam = {
   canvas?: string;
   level?: number;
   count?: number;
+  paperMode?: LocalExamAttempt["paperMode"];
+  paperSource?: ExamPaperSource;
+  paperAnnotations?: ExamPaperPageAnnotations[];
+  answerBooklet?: ExamAnswerBookletPage[];
   paperProof?: string | null;
   paperSubjectId?: string | null;
 };
@@ -49,6 +53,10 @@ function parse(raw: string | null): LegacyExam | null {
       canvas: typeof value.canvas === "string" ? value.canvas : "",
       level: Number.isFinite(value.level) ? Number(value.level) : 1,
       count: Number.isFinite(value.count) ? Number(value.count) : value.questions.length,
+      paperMode: value.paperMode,
+      paperSource: value.paperSource,
+      paperAnnotations: Array.isArray(value.paperAnnotations) ? value.paperAnnotations : [],
+      answerBooklet: Array.isArray(value.answerBooklet) ? value.answerBooklet : [],
       paperProof: typeof value.paperProof === "string" ? value.paperProof : null,
       paperSubjectId: typeof value.paperSubjectId === "string" ? value.paperSubjectId : null,
     };
@@ -73,6 +81,10 @@ function toAttempt(saved: LegacyExam, userId: string): LocalExamAttempt {
     startedAt: Number(saved.startedAt),
     flags: saved.flags || [],
     canvas: saved.canvas || "",
+    paperMode: saved.paperMode,
+    paperSource: saved.paperSource,
+    paperAnnotations: saved.paperAnnotations || [],
+    answerBooklet: saved.answerBooklet || [],
     paperProof: saved.paperProof ?? null,
     paperSubjectId: saved.paperSubjectId ?? null,
     status: "active",
@@ -81,7 +93,27 @@ function toAttempt(saved: LegacyExam, userId: string): LocalExamAttempt {
 }
 
 function toLegacy(attempt: LocalExamAttempt): LegacyExam {
-  return { workId: attempt.attemptId, subject: attempt.subject, topic: attempt.topic, questions: attempt.questions, answers: attempt.answers, current: attempt.current, seconds: attempt.seconds, totalSeconds: attempt.totalSeconds, startedAt: attempt.startedAt, flags: attempt.flags, canvas: attempt.canvas, level: attempt.level, count: attempt.count, paperProof: attempt.paperProof ?? null, paperSubjectId: attempt.paperSubjectId ?? null };
+  return {
+    workId: attempt.attemptId,
+    subject: attempt.subject,
+    topic: attempt.topic,
+    questions: attempt.questions,
+    answers: attempt.answers,
+    current: attempt.current,
+    seconds: attempt.seconds,
+    totalSeconds: attempt.totalSeconds,
+    startedAt: attempt.startedAt,
+    flags: attempt.flags,
+    canvas: attempt.canvas,
+    level: attempt.level,
+    count: attempt.count,
+    paperMode: attempt.paperMode,
+    paperSource: attempt.paperSource,
+    paperAnnotations: attempt.paperAnnotations,
+    answerBooklet: attempt.answerBooklet,
+    paperProof: attempt.paperProof ?? null,
+    paperSubjectId: attempt.paperSubjectId ?? null,
+  };
 }
 
 function seedOfflineAttempt(subject: string, topic: string, count: number, level: number): LegacyExam | null {
