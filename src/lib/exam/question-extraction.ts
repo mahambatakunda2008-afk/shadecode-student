@@ -41,10 +41,13 @@ function parseQuestion(
   const raw = cleanBlock(currentLines);
   if (!raw) return null;
 
-  const totalMarkMatch = TOTAL_MARKS_PATTERN.exec(raw);
+  // A question may span pages and contain more than one [Total: N]
+  // marker in imperfect PDF text order. Use the final marker in the
+  // reconstructed question block, not the first page's subtotal.
+  const totalMarkMatches = [...raw.matchAll(new RegExp(TOTAL_MARKS_PATTERN.source, 'gi'))];
   const markMatches = [...raw.matchAll(MARKS_PATTERN)];
-  const marks = totalMarkMatch
-    ? Number(totalMarkMatch[1])
+  const marks = totalMarkMatches.length
+    ? Number(totalMarkMatches[totalMarkMatches.length - 1][1])
     : markMatches.length
       ? Number(markMatches[markMatches.length - 1][1])
       : null;
