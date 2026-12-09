@@ -32,6 +32,75 @@ export class LocalFirstStore {
   async listOperations(userId: string): Promise<LocalOperation[]> { return localFirstDB.getOperations(userId); }
   async listPendingOperations(userId: string): Promise<LocalOperation[]> { return localFirstDB.getPendingOperations(userId); }
   async listConflicts(userId: string): Promise<LocalConflict[]> { return localFirstDB.getConflicts(userId); }
+  /**
+   * Copies a device-owned local-first workspace into a verified account
+   * namespace. Original device rows remain untouched. Account collisions are
+   * preserved by assigning imported records a deterministic device-import ID.
+   */
+  async copyDeviceWorkspaceToAccount(deviceUserId: string, accountUserId: string): Promise<{ copiedRecords: number; copiedOperations: number; copiedConflicts: number; skipped: number }> {
+    if (!deviceUserId.startsWith("device:") || !accountUserId || accountUserId.startsWith("device:")) {
+      throw new Error("Local-first handoff requires a device workspace and a verified account ID");
+    }
+    const [sourceRecords, sourceOperations, sourceConflicts, targetOperations] = await Promise.all([
+      localFirstDB.getRecords(deviceUserId),
+      localFirstDB.getOperations(deviceUserId),
+      localFirstDB.getConflicts(deviceUserId),
+      localFirstDB.getOperations(accountUserId),
+    ]);
+    const knownOperationIds = new Set(targetOperations.map((operation) => operation.id));
+    const recordIdMap = new Map<string, string>();
+    let copiedRecords = 0;
+    let copiedOperations = 0;
+    let copiedConflicts = 0;
+    let skipped = 0;
+
+    for (const record of sourceRecords) {
+      const existing = await localFirstDB.getRecord(record.id);
+      const targetId = existing
+        ? `${record.id}:device-import:${encodeURIComponent(deviceUserId)}`
+        : record.id;
+      const targetCollision = await localFirstDB.getRecord(targetId);
+      if (targetCollision) {
+        recordIdMap.set(record.id, targetCollision.userId === accountUserId ? targetId : "");
+        skipped += 1;
+        continue;
+      }
+      recordIdMap.set(record.id, targetId);
+      const payload = record.payload && typeof record.payload === "object" && !Array.isArray(record.payload)
+        ? { ...(record.payload as Record<string, unknown>), ...(Object.prototype.hasOwnProperty.call(record.payload, "userId") ? { userId: accountUserId } : {}) }
+        : record.payload;
+      await localFirstDB.putRecord({ ...record, id: targetId, userId: accountUserId, payload });
+      copiedRecords += 1;
+    }
+
+    for (const operation of sourceOperations) {
+      if (knownOperationIds.has(operation.id)) {
+        skipped += 1;
+        continue;
+      }
+      const mappedRecordId = operation.recordId ? recordIdMap.get(operation.recordId) : undefined;
+      if (operation.recordId && !mappedRecordId) {
+        skipped += 1;
+        continue;
+      }
+      const payload = operation.payload && typeof operation.payload === "object" && !Array.isArray(operation.payload)
+        ? { ...(operation.payload as Record<string, unknown>), ...(Object.prototype.hasOwnProperty.call(operation.payload, "userId") ? { userId: accountUserId } : {}) }
+        : operation.payload;
+      await localFirstDB.putOperation({ ...operation, userId: accountUserId, ...(mappedRecordId ? { recordId: mappedRecordId } : {}), ...(payload === undefined ? {} : { payload }) });
+      knownOperationIds.add(operation.id);
+      copiedOperations += 1;
+    }
+
+    for (const conflict of sourceConflicts) {
+      const id = `${conflict.id}:device-import:${encodeURIComponent(deviceUserId)}`;
+      const winner = { ...conflict.winner, userId: accountUserId, ...(conflict.winner.recordId && recordIdMap.get(conflict.winner.recordId) ? { recordId: recordIdMap.get(conflict.winner.recordId)! } : {}) };
+      const loser = { ...conflict.loser, userId: accountUserId, ...(conflict.loser.recordId && recordIdMap.get(conflict.loser.recordId) ? { recordId: recordIdMap.get(conflict.loser.recordId)! } : {}) };
+      await localFirstDB.putConflict({ ...conflict, id, userId: accountUserId, winner, loser });
+      copiedConflicts += 1;
+    }
+
+    return { copiedRecords, copiedOperations, copiedConflicts, skipped };
+  }
   async recordConflict(conflict: LocalConflict): Promise<void> { if (!conflict.userId) throw new Error("Conflict requires an authenticated user"); if (conflict.winner.userId !== conflict.userId || conflict.loser.userId !== conflict.userId) throw new Error("Conflict operations must belong to the authenticated user"); await localFirstDB.putConflict(conflict); }
   async acknowledgeOperation(id: string): Promise<void> { await localFirstDB.markOperationSynced(id); }
   async acknowledgeEntityOperations(userId: string, entity: LocalEntity, entityId: string, throughLamport?: number): Promise<void> { const pending = await localFirstDB.getPendingOperations(userId); for (const operation of pending) { if (operation.entity !== entity || operation.entityId !== entityId) continue; if (throughLamport !== undefined && operation.lamport > throughLamport) continue; await localFirstDB.markOperationSynced(operation.id); } }
