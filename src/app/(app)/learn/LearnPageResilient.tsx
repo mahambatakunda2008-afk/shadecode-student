@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { offlineStorage, type OfflineLesson } from "@/lib/offline/storage";
-import { mergeDeviceAndCloudLessons } from "./mergeDeviceAndCloudLessons";
+import { mergeDeviceAndCloudLessons, mergeLessonProgress } from "./mergeDeviceAndCloudLessons";
 import { fetchWithTimeout } from "@/lib/fetchWithTimeout";
 import { lessonViewedEvent } from "@/lib/intelligence/emitLearningEvent";
 import { getGenerationJob, subscribeGenerationJobs, type GenerationJob } from "@/lib/cortex/generationJob";
@@ -235,10 +235,11 @@ export default function LearnPageResilient() {
     const syncedAt = new Date().toISOString();
     await Promise.all((data.lessons ?? []).map(async (lesson: LearnLesson) => {
       const cached = await offlineStorage.getLesson(lesson.id, ownerUserId).catch(() => null);
+      const progress = mergeLessonProgress(lesson, cached ?? {});
       await offlineStorage.saveLesson({
         id: lesson.id, ownerUserId, title: lesson.title, subject: lesson.subject, subjectId: lesson.subjectId ?? cached?.subjectId, topic: lesson.topic ?? cached?.topic, description: lesson.description,
         blocks: (lesson.blocks ?? cached?.blocks) as OfflineLesson["blocks"],
-        difficulty: lesson.difficulty, progress: lesson.progress, completed: lesson.completed,
+        difficulty: lesson.difficulty, ...progress,
         downloadedAt: syncedAt, lastSyncedAt: syncedAt, size: JSON.stringify(lesson).length,
       });
     }));
