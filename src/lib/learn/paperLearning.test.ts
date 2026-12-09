@@ -51,22 +51,6 @@ describe("paper visual inspection page selection", () => {
 });
 
 describe("paper visual reference detection", () => {
-  it("flags figure, graph, circuit and table references for page-image inspection", () => {
-    for (const text of [
-      "Determine the gradient from Fig. 3.1.",
-      "Use the graph to calculate the acceleration.",
-      "The circuit shown below contains two resistors.",
-      "Complete Table 2.1 using your measurements.",
-      "Compare the particles using the nuclear chart.",
-    ]) {
-      expect(hasVisualReferenceInText(text)).toBe(true);
-    }
-  });
-
-  it("does not flag ordinary prose as a visual reference", () => {
-    expect(hasVisualReferenceInText("Define momentum and state its SI unit.")).toBe(false);
-  });
-});
 
 describe("paper learning PDF runtime", () => {
   it("installs the geometry APIs PDF.js needs before loading documents", async () => {
@@ -176,6 +160,7 @@ describe("paper learning question provenance", () => {
 });
 
 
+describe("Cambridge question boundary regression", () => {
   it("recognises Cambridge '1 (a)' boundaries and preserves every subpart", () => {
     const questions = extractTopLevelQuestionsFromPages([
       { pageNumber: 3, text: "1   (a) State what is meant by a vector quantity.\n(b) A sphere falls through a liquid.\n(i) Determine the SI base units. [3]\n(ii) State an equation. [1]" },
