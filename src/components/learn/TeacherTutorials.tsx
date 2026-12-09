@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { BookOpen, ChevronDown, ChevronUp, ExternalLink, Image as ImageIcon, Loader2, Play, Video } from "lucide-react";
 import { offlineStorage } from "@/lib/offline/storage";
+import { getLocalLearnerId } from "@/lib/local-first/identity";
 import TeacherVerifiedBadge from "@/components/learn/TeacherVerifiedBadge";
 
 type TutorialSummary = { id: string; title: string; subject: string; topic: string | null; summary: string | null; published_at: string | null; verified_at?: string | null };
@@ -113,9 +114,7 @@ export default function TeacherTutorials({ subject }: { subject: string }) {
       .then(body => { if (active) setItems(Array.isArray(body.tutorials) ? body.tutorials : []); })
       .catch(async e => {
         try {
-          const { createClient } = await import("@/lib/supabase/client");
-          const { data } = await createClient().auth.getSession();
-          const userId = data.session?.user.id;
+          const userId = getLocalLearnerId();
           if (!userId) throw e;
           const cached = (await offlineStorage.getAllLessons(userId)).filter(item => item.id.startsWith("teacher-tutorial:") && item.subject === subject);
           if (active && cached.length) setItems(cached.map(item => ({ id: item.id.replace("teacher-tutorial:", ""), title: item.title, subject: item.subject, topic: null, summary: item.description ?? null, published_at: item.downloadedAt })));
@@ -129,10 +128,8 @@ export default function TeacherTutorials({ subject }: { subject: string }) {
     setBusy(true); setError("");
     let ownerUserId: string | undefined;
     try {
-      const { createClient } = await import("@/lib/supabase/client");
-      const { data: sessionData } = await createClient().auth.getSession();
-      ownerUserId = sessionData.session?.user.id;
-      if (!ownerUserId) throw new Error("Sign in on this device to save tutorials for offline study.");
+      ownerUserId = getLocalLearnerId() ?? undefined;
+      if (!ownerUserId) throw new Error("This device could not create a local study space.");
       const response = await fetch(`/api/learn/tutorials/${encodeURIComponent(id)}`, { cache: "no-store" });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || "Tutorial could not be opened.");
