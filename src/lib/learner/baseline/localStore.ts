@@ -30,6 +30,7 @@ export interface LocalBaselineAttempt {
   questions: BaselinePublicQuestion[];
   responses: Record<string, BaselineResponse>;
   status: "in_progress" | "completed" | "abandoned";
+  result?: unknown;
   updatedAt: string;
 }
 
