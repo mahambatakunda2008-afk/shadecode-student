@@ -86,20 +86,22 @@ async function post(input: LearningEventInput): Promise<boolean> {
     }, POST_TIMEOUT_MS);
     const responseBody = await response.json().catch(() => null) as Record<string, unknown> | null;
     const deliveryComplete = isLearningEventDeliveryComplete(response.ok, responseBody);
-    if (deliveryComplete && input.source === "learn" && input.type === "lesson.viewed" && input.subjectId && input.topicId) {
-      // Keep the canonical learning-event pipeline authoritative; this is a
-      // best-effort personalization signal and must never block the event.
-      void fetchWithTimeout("/api/learn/memory", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({
-          eventType: "lesson_opened",
-          subject: input.subjectId,
-          topic: input.topicId,
-        }),
-        keepalive: true,
-      }, POST_TIMEOUT_MS).catch(() => undefined);
+    if (deliveryComplete && input.source === "learn" && input.subjectId && input.topicId) {
+      const memoryEventType = input.type === "lesson.viewed" ? "lesson_opened"
+        : input.type === "lesson.checkin" ? "lesson_checkin"
+        : input.type === "lesson.section_viewed" ? "lesson_section_viewed"
+        : input.type === "lesson.reading_time" ? "lesson_reading_time" : null;
+      if (memoryEventType) {
+        const canonicalEvent = responseBody && typeof responseBody === "object" ? (responseBody as Record<string, unknown>).event : null;
+        const eventId = canonicalEvent && typeof canonicalEvent === "object" ? (canonicalEvent as Record<string, unknown>).eventId : undefined;
+        void fetchWithTimeout("/api/learn/memory", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ eventType: memoryEventType, eventId, subject: input.subjectId, topic: input.topicId, metadata: input.metadata ?? {} }),
+          keepalive: true,
+        }, POST_TIMEOUT_MS).catch(() => undefined);
+      }
     }
     return deliveryComplete;
   } catch { return false; }
