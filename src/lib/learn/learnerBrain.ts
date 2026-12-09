@@ -47,6 +47,16 @@ export async function rememberLearnerSignal(
     difficulty: signal.difficulty ?? "medium",
     metadata: signal.metadata ?? {},
   };
+  const eventId = typeof signal.metadata?.eventId === "string" ? signal.metadata.eventId : "";
+  if (eventId) {
+    const { data: existing, error: lookupError } = await supabase.from("learner_brain_events")
+      .select("id").eq("user_id", userId).contains("metadata", { eventId }).limit(1).maybeSingle();
+    if (lookupError) {
+      console.warn("[LEARN_BRAIN] idempotency lookup skipped", { eventType: signal.event_type, error: lookupError.message });
+      return;
+    }
+    if (existing?.id) return;
+  }
   const { error } = await supabase.from("learner_brain_events").insert(row);
   if (error) {
     // Memory is an enhancement, never a hard dependency for opening Learn.
