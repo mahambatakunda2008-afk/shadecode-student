@@ -50,9 +50,11 @@ describe('extractTopLevelQuestions', () => {
 3. State the conclusion.
 `);
 
-    expect(result.map((question) => question.questionNumber)).toEqual(['1', '3']);
-    expect(result[0].questionText).toContain('2 (a) Define the term.');
-    expect(result[0].questionText).toContain('2 (b) Give one example.');
+    expect(result.map((question) => question.questionNumber)).toEqual(['1', '2', '3']);
+    expect(result[0].questionText).toContain('Discuss the process.');
+    expect(result[1].questionText).toContain('(a) Define the term.');
+    expect(result[1].questionText).toContain('(b) Give one example.');
+    expect(result[2].questionText).toContain('State the conclusion.');
   });
 
   it('does not treat a bare page number as a question', () => {
