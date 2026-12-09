@@ -157,7 +157,7 @@ export function extractTopLevelQuestionsFromPages(pages: ExtractedPage[]): Extra
         Number.isInteger(candidateNumber) &&
         candidateNumber >= 1 &&
         candidateNumber <= 40 &&
-        (lastAcceptedNumber === null || candidateNumber > lastAcceptedNumber),
+        (lastAcceptedNumber === null || candidateNumber === lastAcceptedNumber + 1),
       );
       const acceptedPlainBoundary = Boolean(
         !cambridge &&
