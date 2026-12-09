@@ -145,6 +145,16 @@ class BaselineLocalStore {
     return mergedAttempt;
   }
 
+  async listAttempts(ownerId: string): Promise<LocalBaselineAttempt[]> {
+    requireOwner(ownerId);
+    const db = await this.open();
+    const transaction = db.transaction(ATTEMPTS, "readonly");
+    const rows = await requestValue(transaction.objectStore(ATTEMPTS).index("ownerId").getAll(ownerId)) as LocalBaselineAttempt[];
+    return rows
+      .filter((attempt) => attempt.ownerId === ownerId)
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }
+
   async getAttempt(ownerId: string, attemptId: string): Promise<LocalBaselineAttempt | null> {
     requireOwner(ownerId);
     const db = await this.open();
