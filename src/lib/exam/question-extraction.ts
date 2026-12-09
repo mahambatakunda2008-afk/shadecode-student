@@ -147,7 +147,7 @@ export function extractTopLevelQuestionsFromPages(pages: ExtractedPage[]): Extra
         Number.isInteger(candidateNumber) &&
         candidateNumber >= 1 &&
         candidateNumber <= 40 &&
-        (lastAcceptedNumber === null || candidateNumber > lastAcceptedNumber),
+        (lastAcceptedNumber === null || candidateNumber === lastAcceptedNumber + 1),
       );
       const accepted = Boolean(
         match &&
@@ -155,7 +155,7 @@ export function extractTopLevelQuestionsFromPages(pages: ExtractedPage[]): Extra
         candidateNumber >= 1 &&
         candidateNumber <= 40 &&
         (acceptedCambridgeBoundary ||
-          (explicit && !cambridgePaperMode && (lastAcceptedNumber === null || candidateNumber > lastAcceptedNumber)) ||
+          (explicit && !cambridgePaperMode && (lastAcceptedNumber === null || candidateNumber === lastAcceptedNumber + 1)) ||
           (!cambridge && !explicit && plainLooksLikeQuestion && (lastAcceptedNumber === null || candidateNumber === lastAcceptedNumber + 1))),
       );
       if (accepted && match) {
