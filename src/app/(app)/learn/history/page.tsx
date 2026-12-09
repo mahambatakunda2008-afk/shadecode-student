@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { offlineStorage } from "@/lib/offline/storage";
 import { getLocalLearnerId } from "@/lib/local-first/identity";
+import { createClient } from "@/lib/supabase/client";
 import {
   ArrowLeft, BookOpen, Zap, Dna, Globe, FlaskConical,
   Calculator, Brain, Code2, TrendingUp, Languages, Music,
@@ -67,26 +68,49 @@ export default function LearnHistoryPage() {
   const [showCompleted,   setShowCompleted]   = useState<"all" | "done" | "undone">("all");
 
   useEffect(() => {
+    let active = true;
     (async () => {
       const userId = getLocalLearnerId();
-      if (!userId) { setLessons([]); setSubjects([]); setLoading(false); return; }
+      if (userId) {
+        try {
+          const cached = await offlineStorage.getAllLessons(userId);
+          const localLessons: LearnLesson[] = cached.map((lesson) => ({
+            id: lesson.id, title: lesson.title, subject: lesson.subject, subjectId: "",
+            topic: lesson.topic ?? lesson.title, description: lesson.description ?? "",
+            difficulty: lesson.difficulty === "hard" || lesson.difficulty === "medium" ? lesson.difficulty : "easy",
+            progress: lesson.progress ?? 0, completed: lesson.completed ?? false,
+            updated_at: lesson.lastSyncedAt ?? lesson.downloadedAt,
+          }));
+          if (active) {
+            setLessons(localLessons);
+            setSubjects(Array.from(new Set(localLessons.map((lesson) => lesson.subject).filter(Boolean))).map((name) => ({
+              id: name.toLowerCase().replace(/[^a-z0-9]+/g, "-"), name,
+              lessonCount: localLessons.filter((lesson) => lesson.subject === name).length,
+            })));
+          }
+        } catch { if (active) setError("Your lesson history is temporarily unavailable on this device."); }
+      }
+      if (active) setLoading(false);
+      // Cloud history is an enhancement. It must never gate the device history.
+      if (!navigator.onLine) return;
       try {
-        const cached = await offlineStorage.getAllLessons(userId);
-        const localLessons: LearnLesson[] = cached.map((lesson) => ({
-          id: lesson.id, title: lesson.title, subject: lesson.subject, subjectId: "",
-          topic: lesson.topic ?? lesson.title, description: lesson.description ?? "",
-          difficulty: lesson.difficulty === "hard" || lesson.difficulty === "medium" ? lesson.difficulty : "easy",
-          progress: lesson.progress ?? 0, completed: lesson.completed ?? false,
-          updated_at: lesson.lastSyncedAt ?? lesson.downloadedAt,
-        }));
-        setLessons(localLessons);
-        setSubjects(Array.from(new Set(localLessons.map((lesson) => lesson.subject).filter(Boolean))).map((name) => ({
-          id: name.toLowerCase().replace(/[^a-z0-9]+/g, "-"), name,
-          lessonCount: localLessons.filter((lesson) => lesson.subject === name).length,
-        })));
-      } catch { setError("Your lesson history is temporarily unavailable on this device."); }
-      finally { setLoading(false); }
+        const { data } = await createClient().auth.getSession();
+        const session = data.session;
+        if (!active || !session) return;
+        const response = await fetch("/api/learn", { headers: { Authorization: `Bearer ${session.access_token}` }, cache: "no-store" });
+        if (!response.ok) return;
+        const payload = await response.json() as { lessons?: LearnLesson[]; subjects?: LearnSubject[] };
+        if (!active) return;
+        const cloudLessons = Array.isArray(payload.lessons) ? payload.lessons : [];
+        setLessons(current => {
+          const merged = new Map(cloudLessons.map(lesson => [lesson.id, lesson]));
+          for (const local of current) merged.set(local.id, { ...merged.get(local.id), ...local });
+          return Array.from(merged.values()).sort((a, b) => (b.updated_at ?? "").localeCompare(a.updated_at ?? ""));
+        });
+        if (Array.isArray(payload.subjects)) setSubjects(payload.subjects);
+      } catch { /* Cached history remains usable when cloud sync is unavailable. */ }
     })();
+    return () => { active = false; };
   }, []);
 
   // Filter + sort
