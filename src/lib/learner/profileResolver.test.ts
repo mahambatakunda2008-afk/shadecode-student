@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { educationStageForStudyLevel, resolveLearnerContextFromProfile } from "./profileResolver";
+import { curriculumBoardFor, educationStageForStudyLevel, resolveLearnerContextFromProfile } from "./profileResolver";
 
 describe("resolveLearnerContextFromProfile", () => {
   it("prefers the canonical academic profile over stale compatibility metadata", () => {
@@ -84,5 +84,23 @@ describe("educationStageForStudyLevel", () => {
 
   it("does not treat a school year as an education stage", () => {
     expect(educationStageForStudyLevel("Form 6")).toBeUndefined();
+  });
+});
+
+
+describe("curriculumBoardFor", () => {
+  it.each([
+    ["Cambridge International", "cambridge"],
+    ["CAIE", "cambridge"],
+    ["ZIMSEC", "zimsec"],
+    ["Pearson Edexcel", "pearson_edexcel"],
+    ["IB", "ib"],
+    ["Other / not listed", "custom"],
+  ])("normalizes %s to %s", (label, expected) => {
+    expect(curriculumBoardFor(label)).toBe(expected);
+  });
+
+  it("preserves unknown as unknown rather than inventing a board", () => {
+    expect(curriculumBoardFor("I don’t know yet")).toBeNull();
   });
 });
