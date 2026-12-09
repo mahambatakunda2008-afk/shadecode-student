@@ -172,9 +172,10 @@ export async function POST(req: Request) {
         seed: (seed + (topicIndex + 1) * 7919) >>> 0,
         difficulty: "medium",
       });
-      if (!generated?.length) continue;
+      const exactTopicQuestions = (generated ?? []).filter((question) => question.topic === topic);
+      if (!exactTopicQuestions.length) continue;
 
-      const admitted = generated.map((question, index) => ({
+      const admitted = exactTopicQuestions.map((question, index) => ({
         id: `p9702-${topicIndex + 1}-${index + 1}`,
         question: question.question,
         options: question.options,
