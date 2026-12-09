@@ -26,6 +26,20 @@ function normalizeMarkingData(value, questions) {
   return { results, weakAreas, strongAreas, cortexInsight };
 }
 
+function getBookletAnswers(body) {
+  const byQuestion = new Map();
+  if (!Array.isArray(body?.answerBooklet)) return byQuestion;
+  for (const page of body.answerBooklet.slice(0, 100)) {
+    const questionId = Number(page?.questionId);
+    const text = typeof page?.text === "string" ? page.text.trim().slice(0, 12000) : "";
+    if (!Number.isSafeInteger(questionId) || !text) continue;
+    const existing = byQuestion.get(questionId) || [];
+    existing.push(`Answer booklet page ${Math.max(1, Math.floor(Number(page.pageNumber) || 1))}: ${text}`);
+    byQuestion.set(questionId, existing);
+  }
+  return byQuestion;
+}
+
 function markDeterministic(questions, answers) {
   const answerMap = new Map((answers || []).map((a) => [String(a.questionId), String(a.answer || "").trim()]));
   const results = questions.map((q) => {
@@ -108,11 +122,14 @@ export async function POST(req) {
     if (deterministicPaper) {
       markingData = markDeterministic(questions, answers);
     } else {
+      const bookletAnswers = getBookletAnswers(body);
       const qaText = questions.map((q, i) => {
         const answer = answers.find((a) => a.questionId === q.id);
-        return `\nQ${i + 1} [${q.type}, ${q.marks} marks, topic: ${q.topic}]\nQuestion: ${q.question}\nOptions: ${q.options ? q.options.join(", ") : "N/A"}\nStudent answer: ${answer?.answer || "(no answer)"}\nTime spent: ${answer?.timeSpent || 0}s\n`;
+        const bookletText = bookletAnswers.get(q.id) ?? [];
+        const studentResponse = [answer?.answer || "", ...bookletText].filter(Boolean).join("\n\n");
+        return `\nQ${i + 1} [${q.type}, ${q.marks} marks, topic: ${q.topic}]\nQuestion: ${q.question}\nOptions: ${q.options ? q.options.join(", ") : "N/A"}\nStudent answer and linked typed booklet work: ${studentResponse || "(no answer)"}\nTime spent: ${answer?.timeSpent || 0}s\n`;
       }).join("\n");
-      const prompt = `You are an expert ${subject} examiner.\n\nMark this exam carefully.\n\nReturn ONLY valid JSON:\n{\n  "results": [{"questionId": 1, "score": 0, "maxScore": 1, "correct": false, "feedback": "short explanation", "modelAnswer": "correct answer", "topic": "topic"}],\n  "weakAreas": [],\n  "strongAreas": [],\n  "cortexInsight": "neutral analytical summary of performance"\n}\n\nRules:\n- MCQ: full or zero marks only\n- Structured: partial credit allowed\n- Keep feedback short and factual\n- weakAreas = topics < 50%\n- strongAreas = topics > 80%\n\nEXAM DATA:\n${qaText}`;
+      const prompt = `You are an expert ${subject} examiner.\n\nMark this exam carefully.\n\nReturn ONLY valid JSON:\n{\n  "results": [{"questionId": 1, "score": 0, "maxScore": 1, "correct": false, "feedback": "short explanation", "modelAnswer": "correct answer", "topic": "topic"}],\n  "weakAreas": [],\n  "strongAreas": [],\n  "cortexInsight": "neutral analytical summary of performance"\n}\n\nRules:\n- MCQ: full or zero marks only\n- Structured: partial credit allowed\n- Keep feedback short and factual\n- Typed answer-booklet text is supplementary student work only when explicitly linked to this question.\n- Handwritten booklet ink and paper annotations are preserved but are not transcribed by this route. Never invent their contents or award marks for unseen handwriting/diagrams. State the limitation if the response depends on them.\n- weakAreas = topics < 50%\n- strongAreas = topics > 80%\n\nEXAM DATA:\n${qaText}`;
 
       for (let attempt = 1; attempt <= 2 && !markingData; attempt++) {
         const text = await executeCortexText(prompt, 3000, { operation: "exam.mark", userId, feature: "exam_sim", subfeature: "mark_exam", maxChainMs: 20000, perProviderMaxMs: 7000 });
