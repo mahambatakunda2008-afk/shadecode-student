@@ -550,7 +550,7 @@ export default function LessonDetailPage() {
     if (changed) {
       void trackEvent("lesson_understanding_self_reported", { lessonId, response: value });
       // A weak self-report for Cortex adaptation, never evidence of mastery.
-      if (currentUser && getLocalLearnerId() === currentUser && !currentUser.startsWith("device:")) {
+      if (lesson && currentUser && getLocalLearnerId() === currentUser && !currentUser.startsWith("device:")) {
         void lessonUnderstandingEvent(lessonId, lesson.subject, lesson.title, value);
       }
     }
