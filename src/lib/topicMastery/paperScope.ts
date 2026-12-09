@@ -48,6 +48,6 @@ export function readPaperScope(metadata: unknown): PaperScope | null {
   const raw = (metadata as Record<string, unknown>).paperScope;
   if (!raw || typeof raw !== "object") return null;
   const { syllabusId, paper } = raw as Record<string, unknown>;
-  if (typeof syllabusId !== "string" || !/^cambridge-(9700|9701|9702|9709)$/.test(syllabusId)) return null;
+  if (typeof syllabusId !== "string" || !/^cambridge-(0478|0580|0610|0620|0625|9700|9701|9702|9709|9618)$/.test(syllabusId)) return null;
   return typeof paper === "number" && Number.isInteger(paper) ? { syllabusId, paper } : { syllabusId };
 }
