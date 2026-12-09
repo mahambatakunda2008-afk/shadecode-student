@@ -22,7 +22,7 @@ export interface LocalExamResult extends ExamResults {
 
 const resultId = (userId: string, attemptId: string) => `exam_result:${userId}:${attemptId}`;
 
-export async function submitExamLocally(input: { userId: string; attemptId: string; subject: string; topic?: string; level: string; questions: ExamQuestion[]; answers: ExamAnswer[]; timeTaken: number; submittedAt?: string; paperSource?: ExamPaperSource; paperAnnotations?: ExamPaperPageAnnotations[]; answerBooklet?: ExamAnswerBookletPage[] }): Promise<LocalRecord<LocalExamResult>> {
+export async function submitExamLocally(input: { userId: string; attemptId: string; subject: string; topic?: string; level: string; questions: ExamQuestion[]; answers: ExamAnswer[]; timeTaken: number; submittedAt?: string; paperMode?: LocalExamAttempt["paperMode"]; paperSource?: ExamPaperSource; paperAnnotations?: ExamPaperPageAnnotations[]; answerBooklet?: ExamAnswerBookletPage[] }): Promise<LocalRecord<LocalExamResult>> {
   if (!input.userId) throw new Error("Exam result requires an authenticated user");
   if (!input.attemptId) throw new Error("Exam result requires an attempt ID");
   if (!Array.isArray(input.questions) || input.questions.length === 0) throw new Error("Exam result requires questions");
