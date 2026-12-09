@@ -35,6 +35,21 @@ describe("Exam Sim local autosave feedback", () => {
     expect(workspace).toContain("Your exam could not be safely submitted");
     expect(workspace).toContain('import { submitExamOffline } from "@/lib/local-first/exam-submission"');
   });
+  it("keeps the final paper source, typed booklet, handwriting, and annotations in the submitted local attempt", () => {
+    const workspace = read("src/components/exam/ExamWorkspace.tsx");
+    const submitStart = workspace.indexOf("const submit = async");
+    const saveStart = workspace.indexOf("await saveExamAttempt(userId, {", submitStart);
+    const saveEnd = workspace.indexOf("});", saveStart);
+    expect(saveStart).toBeGreaterThan(submitStart);
+    const finalSave = workspace.slice(saveStart, saveEnd);
+    expect(finalSave).toContain("paperSource: paperSourceRecord");
+    expect(finalSave).toContain("paperAnnotations");
+    expect(finalSave).toContain("answerBooklet");
+    expect(finalSave).toContain("paperProof");
+    expect(finalSave).toContain("paperSubjectId");
+    expect(finalSave).toContain("canvas: canvasRef.current");
+  });
+
   it("marks answers, navigation, and timer changes unsaved before persistence", () => {
     const workspace = read("src/components/exam/ExamWorkspace.tsx");
     expect(workspace).toContain("markUnsaved(); answersRef.current = next; setAnswers(next);");
