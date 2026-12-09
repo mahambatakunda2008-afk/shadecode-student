@@ -551,7 +551,7 @@ export default function LessonDetailPage() {
       void trackEvent("lesson_understanding_self_reported", { lessonId, response: value });
       // A weak self-report for Cortex adaptation, never evidence of mastery.
       if (lesson && currentUser && getLocalLearnerId() === currentUser && !currentUser.startsWith("device:")) {
-        void lessonUnderstandingEvent(lessonId, lesson.subject, lesson.title, value);
+        void lessonUnderstandingEvent(lessonId, lesson.subject, lesson.topic || lesson.title, value);
       }
     }
     if (value === "review") setShowTutor(true);
@@ -698,7 +698,7 @@ export default function LessonDetailPage() {
         lessonId={lesson.id}
         userId={currentUser}
         subject={lesson.subject}
-        topic={lesson.title}
+        topic={lesson.topic || lesson.title}
         onViewedSections={(sections) => setViewedSections(previous => {
           const merged = Array.from(new Set([...previous, ...sections]));
           try { localStorage.setItem(`lesson_sections:${currentUser}:${lessonId}`, JSON.stringify(merged)); } catch {}
