@@ -61,6 +61,12 @@ describe("buildSelfCheckPlan", () => {
     const oLevelPhysics = buildSelfCheckPlan({ sourceName: "0625_s24_qp_42.pdf", questions, scope: { syllabusId: "cambridge-0625", paper: 4 }, outcomes: [] })!;
     expect(oLevelPhysics.subject).toBe("Physics");
     expect(oLevelPhysics.level).toBe("O Level");
+    const zimsecCs = buildSelfCheckPlan({ sourceName: "zimsec-cs.pdf", questions, scope: { syllabusId: "zimsec-computer-science-o" }, outcomes: [] })!;
+    expect(zimsecCs.subject).toBe("Computer Science");
+    expect(zimsecCs.level).toBe("O Level");
+    const zimsecPhysics = buildSelfCheckPlan({ sourceName: "zimsec-physics.pdf", questions, scope: { syllabusId: "zimsec-physics-a" }, outcomes: [] })!;
+    expect(zimsecPhysics.subject).toBe("Physics");
+    expect(zimsecPhysics.level).toBe("A Level");
   });
 
   it("restricts AS papers to AS content so A Level topics cannot be matched", () => {
