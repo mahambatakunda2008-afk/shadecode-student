@@ -59,6 +59,7 @@ export function finalLessonTitle(title: string | undefined, topic: string): stri
 }
 
 async function heartbeatGenerationLease(token: string, jobId: string, leaseId: string): Promise<"ok" | "lost" | "unknown"> {
+  if (!token) return "unknown";
   try {
     const response = await fetch("/api/cortex/generation", {
       method: "PATCH",
@@ -257,18 +258,9 @@ function validateResult(result: LessonGenerationResult, request: ReturnType<type
   return { ...result, blocks: normalized };
 }
 async function saveLocalResult(job: GenerationJob<LessonGenerationInput>, generated?: LessonGenerationResult) {
-  // Local-only writes may use the last learner identity established by a
-  // successful sign-in. This identity scopes IndexedDB records only; it is
-  // never sent to or accepted by a cloud API as authentication.
-  let ownerUserId: string | null = null;
-  try {
-    const { createClient } = await import("@/lib/supabase/client");
-    const { data: sessionData } = await createClient().auth.getSession();
-    ownerUserId = sessionData.session?.user.id ?? null;
-  } catch {
-    ownerUserId = null;
-  }
-  ownerUserId ??= getLocalLearnerId();
+  // Local-only records are scoped to the stable device learner identity.
+  // Never wait for or consult an account session to save study work locally.
+  const ownerUserId = getLocalLearnerId();
   if (!ownerUserId) throw new Error("This device could not create a local study space. Check browser storage permissions and retry.");
   const context = await localContext(job);
   const request = resolvedRequest(job);
@@ -1322,40 +1314,56 @@ export function isResumableDurableLessonJob(row: Record<string, unknown>, now = 
   return Number.isFinite(created) && now - created <= RESUMABLE_DURABLE_MAX_AGE_MS;
 }
 
-export async function resumeLessonGeneration(token: string | null) { if (!isBrowser() || !token) return null; markInterruptedJobsForRetry(); let active = getActiveGenerationJobs().filter(job => job.kind === "lesson").map(job => job as GenerationJob<LessonGenerationInput>); const preferredId = getActiveId(); let job = (preferredId && active.find(item => item.id === preferredId)) || active[0]; if (!job) { const durable = await listDurableGenerationJobs(token); const remote = durable.find((item) => isResumableDurableLessonJob(item as Record<string, unknown>)) as Record<string, unknown> | undefined; if (remote) {
-  // The id-scoped read reconciles the lesson row from the durable checkpoint
-  // before the browser resumes generation.
-  const reconciled = await getDurableGenerationJob(token, String(remote.id));
-  const source = reconciled?.job && typeof reconciled.job === "object"
-    ? reconciled.job as Record<string, unknown>
-    : remote;
-  const restored: GenerationJob<LessonGenerationInput> = {
-    id: String(source.id),
-    kind: "lesson",
-    status: String(source.status) as GenerationJobStatus,
-    request: source.request as LessonGenerationInput,
-    result: source.result,
-    partial: source.partial,
-    progress: typeof source.progress === "number" ? source.progress : 0,
-    createdAt: Date.parse(String(source.created_at ?? "")) || Date.now(),
-    updatedAt: Date.parse(String(source.updated_at ?? "")) || Date.now(),
-    error: source.error && typeof source.error === "object"
-      ? String((source.error as Record<string, unknown>).message ?? "")
-      : undefined,
-    retryCount: typeof source.retry_count === "number" ? source.retry_count : 0,
-  };
-  job = restoreGenerationJob(restored);
-} } if (!job) return null; return runJob(job, token); }
+export async function resumeLessonGeneration(token: string | null) {
+  if (!isBrowser()) return null;
+  markInterruptedJobsForRetry();
+  const active = getActiveGenerationJobs()
+    .filter(job => job.kind === "lesson")
+    .map(job => job as GenerationJob<LessonGenerationInput>);
+  const preferredId = getActiveId();
+  let job = (preferredId && active.find(item => item.id === preferredId)) || active[0];
+
+  // Device-owned jobs resume without an account. Only remote discovery and
+  // reconciliation require a verified token.
+  if (!job && token) {
+    const durable = await listDurableGenerationJobs(token);
+    const remote = durable.find((item) => isResumableDurableLessonJob(item as Record<string, unknown>)) as Record<string, unknown> | undefined;
+    if (remote) {
+      const reconciled = await getDurableGenerationJob(token, String(remote.id));
+      const source = reconciled?.job && typeof reconciled.job === "object"
+        ? reconciled.job as Record<string, unknown>
+        : remote;
+      const restored: GenerationJob<LessonGenerationInput> = {
+        id: String(source.id),
+        kind: "lesson",
+        status: String(source.status) as GenerationJobStatus,
+        request: source.request as LessonGenerationInput,
+        result: source.result,
+        partial: source.partial,
+        progress: typeof source.progress === "number" ? source.progress : 0,
+        createdAt: Date.parse(String(source.created_at ?? "")) || Date.now(),
+        updatedAt: Date.parse(String(source.updated_at ?? "")) || Date.now(),
+        error: source.error && typeof source.error === "object"
+          ? String((source.error as Record<string, unknown>).message ?? "")
+          : undefined,
+        retryCount: typeof source.retry_count === "number" ? source.retry_count : 0,
+      };
+      job = restoreGenerationJob(restored);
+    }
+  }
+  if (!job) return null;
+  return runJob(job, token ?? "");
+}
+
 export async function retryLessonGeneration(jobId: string, token: string | null) {
-  if (!token) return null;
   const job = retryGenerationJob(jobId) as GenerationJob<LessonGenerationInput> | null;
   if (!job) return null;
 
-  // Reuse the original job identity and its partial checkpoint. A retry should
-  // continue completed lesson sections instead of silently throwing them away.
+  // Reuse the original local job identity and partial checkpoint. Cloud
+  // persistence is an optional enhancement when an account token is present.
   saveActiveId(job.id);
-  await syncDurableGenerationJob(token, job, "progress");
-  void runJob(job, token);
+  if (token) await syncDurableGenerationJob(token, job, "progress");
+  void runJob(job, token ?? "");
   return getGenerationJobs().find(item => item.id === job.id) ?? job;
 }
 
