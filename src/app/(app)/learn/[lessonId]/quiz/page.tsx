@@ -10,7 +10,7 @@ import { gradeForPercentage } from "@/lib/challenge/fromResult";
 import { trackEvent } from "@/lib/traction/client";
 import { recordVerifyLearningSignal } from "@/lib/cortex/verify/learner-model-store";
 import { clearVerifyInterventionReceipt, getVerifyInterventionReceipt } from "@/lib/cortex/verify/intervention-tracker";
-import { getQuizAttemptCheckpoint, getQuizAttemptResults, saveQuizAttemptCheckpoint, saveQuizAttemptResult, type SavedQuizAttemptResult } from "@/lib/learn/quizAttemptCheckpoint";
+import { getQuizAttemptCheckpoint, getQuizAttemptResults, saveQuizAttemptCheckpoint, saveQuizAttemptResult } from "@/lib/learn/quizAttemptCheckpoint";
 import { offlineStorage } from "@/lib/offline/storage";
 import { getLocalLearnerId } from "@/lib/local-first/identity";
 import {
