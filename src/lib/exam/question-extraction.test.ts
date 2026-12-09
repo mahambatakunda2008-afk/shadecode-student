@@ -46,4 +46,25 @@ describe('extractTopLevelQuestionsFromPages', () => {
     expect(questions[0].questionNumber).toBe('3');
     expect(questions[0].questionText).toContain('(a) Hence find y.');
   });
+
+  it('recognises Cambridge "1 (a)" boundaries and preserves every subpart and total marks', () => {
+    const questions = extractTopLevelQuestionsFromPages([
+      { pageNumber: 3, text: '1   (a) State what is meant by a vector quantity.\n(b) A sphere falls through a liquid.\n(i) Determine the SI base units. [3]\n(ii) State an equation. [1]' },
+      { pageNumber: 4, text: '(iii) Calculate the weight. [2]\n[Total: 7]' },
+      { pageNumber: 5, text: '2   (a) Describe the motion shown.\n(b) Use the graph to determine the acceleration.' },
+    ]);
+
+    expect(questions.map(question => question.questionNumber)).toEqual(['1', '2']);
+    expect(questions[0]).toMatchObject({
+      sourcePageStart: 3,
+      sourcePageEnd: 4,
+      marks: 7,
+      extractionMethod: 'cambridge-numbering',
+    });
+    expect(questions[0].questionText).toContain('(a) State what is meant');
+    expect(questions[0].questionText).toContain('(b) A sphere falls');
+    expect(questions[0].questionText).toContain('(iii) Calculate the weight');
+    expect(questions[1].questionText).toContain('(a) Describe the motion');
+  });
+
 });
