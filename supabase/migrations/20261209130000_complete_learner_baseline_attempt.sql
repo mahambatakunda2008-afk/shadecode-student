@@ -63,11 +63,11 @@ begin
        or jsonb_array_length(v_item->'options') <> 4
        or coalesce((v_item->>'correctIndex')::integer,-1) not between 0 and 3
        or coalesce(jsonb_typeof(v_response) <> 'object', true)
-       or case
+       or (case
          when jsonb_typeof(v_response->'selectedIndex') = 'number'
            then (v_response->>'selectedIndex')::numeric not in (0,1,2,3)
          else true
-       end then
+       end) then
       raise exception 'Baseline item or saved response is invalid';
     end if;
 
