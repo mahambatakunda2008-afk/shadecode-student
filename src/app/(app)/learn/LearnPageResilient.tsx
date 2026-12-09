@@ -411,10 +411,10 @@ export default function LearnPageResilient() {
               <div className="relative mt-7 grid gap-4">
                 <div>
                   <label htmlFor="learn-subject" className="mb-2 block text-sm font-bold tracking-wide text-[var(--muted-foreground)]">01 / Subject</label>
-                  <input id="learn-subject" list="learn-subject-options" value={subject} onChange={e => setSubject(e.target.value)} autoComplete="on" placeholder="Enter or choose a subject" className="min-h-12 w-full rounded-xl border border-[var(--card-border)] bg-[var(--surface-2)] px-4 text-[15px] text-[var(--foreground)] outline-none transition focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20" />
-                  <datalist id="learn-subject-options">
-                    {subjects.map(s => <option key={s.id} value={s.name} />)}
-                  </datalist>
+                  <select id="learn-subject" value={subject} onChange={e => setSubject(e.target.value)} className="min-h-12 w-full rounded-xl border border-[var(--card-border)] bg-[var(--surface-2)] px-4 text-[15px] text-[var(--foreground)] outline-none transition focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20">
+                    <option value="" className="text-black">Choose your subject</option>
+                    {subjects.map(s => <option key={s.id} value={s.name} className="text-black">{s.name}</option>)}
+                  </select>
                 </div>
                 <NextTopicSuggestion
                   enabled={!offline && !loading && !topic.trim()}
