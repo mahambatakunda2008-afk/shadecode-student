@@ -187,6 +187,7 @@ export async function buildLearnerBrainContext(
   const repeatedWrongChoices = summarizeRepeatedWrongChoices(checkpointRows);
   const directive = chooseLearningDirective(checkpointRows);
   const latestCheckIn = current.find((row) => row.event_type === "lesson_checkin");
+  const historyRows = current.filter((row) => !["lesson_section_viewed", "lesson_reading_time", "lesson_checkin"].includes(String(row.event_type))).slice(0, 8);
   const viewedSections = current.filter((row) => row.event_type === "lesson_section_viewed").length;
   const readingSeconds = current.filter((row) => row.event_type === "lesson_reading_time").reduce((total, row) => {
     const metadata = row.metadata && typeof row.metadata === "object" ? row.metadata as Record<string, unknown> : {};
@@ -196,9 +197,7 @@ export async function buildLearnerBrainContext(
 
   const lines = [
     "LEARNER MEMORY (private to this signed-in learner; signals from their other devices):",
-    current.length
-      ? `History for this topic: ${current.map((row) => `${row.event_type}${row.outcome ? ` (${row.outcome})` : ""}, difficulty ${row.difficulty}`).join("; ")}.`
-      : "This is the first recorded session for this exact topic.",
+    historyRows.length ? "Recent topic history: " + historyRows.map((row) => row.event_type + (row.outcome ? " (" + row.outcome + ")" : "")).join("; ") + "." : "No other recent topic events are recorded.",
     demonstratedOutcomes.length
       ? `Recent demonstrated quiz evidence: ${demonstratedOutcomes.map((row) => {
           const metadata = row.metadata && typeof row.metadata === "object" ? row.metadata as Record<string, unknown> : {};
