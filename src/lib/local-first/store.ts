@@ -49,6 +49,7 @@ export class LocalFirstStore {
     ]);
     const knownOperationIds = new Set(targetOperations.map((operation) => operation.id));
     const recordIdMap = new Map<string, string>();
+    const mergedProgress = new Map<string, { record: LocalRecord; sourceOperations: LocalOperation[] }>();
     let copiedRecords = 0;
     let copiedOperations = 0;
     let copiedConflicts = 0;
@@ -58,13 +59,55 @@ export class LocalFirstStore {
       const payloadObject = record.payload && typeof record.payload === "object" && !Array.isArray(record.payload)
         ? record.payload as Record<string, unknown>
         : null;
-      const canonicalProgressId = record.entity === "progress" && typeof payloadObject?.lessonId === "string"
-        ? progressRecordId(accountUserId, payloadObject.lessonId)
-        : record.id;
-      const existing = await localFirstDB.getRecord(canonicalProgressId);
+      const lessonId = record.entity === "progress" && typeof payloadObject?.lessonId === "string"
+        ? payloadObject.lessonId
+        : null;
+      const canonicalId = lessonId ? progressRecordId(accountUserId, lessonId) : record.id;
+      const existing = await localFirstDB.getRecord(canonicalId);
+
+      if (lessonId && existing?.userId === accountUserId && existing.entity === "progress") {
+        const current = existing.payload && typeof existing.payload === "object" && !Array.isArray(existing.payload)
+          ? existing.payload as Record<string, unknown>
+          : {};
+        const incoming = payloadObject ?? {};
+        const currentTime = Date.parse(String(current.lastUpdated ?? "")) || existing.updatedAt;
+        const incomingTime = Date.parse(String(incoming.lastUpdated ?? "")) || record.updatedAt;
+        const newest = incomingTime > currentTime ? incoming : current;
+        const mergedPayload = {
+          ...current,
+          ...incoming,
+          ...newest,
+          lessonId,
+          userId: accountUserId,
+          completed: current.completed === true || incoming.completed === true,
+          progress: Math.max(
+            typeof current.progress === "number" ? current.progress : 0,
+            typeof incoming.progress === "number" ? incoming.progress : 0,
+          ),
+          ...(typeof newest.quizScore === "number" ? { quizScore: newest.quizScore } : {}),
+          lastUpdated: new Date(Math.max(currentTime, incomingTime)).toISOString(),
+        };
+        const mergedRecord: LocalRecord = {
+          ...existing,
+          payload: mergedPayload,
+          updatedAt: Math.max(existing.updatedAt, record.updatedAt),
+          version: Math.max(existing.version, record.version) + 1,
+        };
+        await localFirstDB.putRecord(mergedRecord);
+        recordIdMap.set(record.id, canonicalId);
+        mergedProgress.set(lessonId, {
+          record: mergedRecord,
+          sourceOperations: sourceOperations.filter((operation) =>
+            operation.entity === "progress" && operation.entityId === lessonId && !operation.syncedAt
+          ),
+        });
+        copiedRecords += 1;
+        continue;
+      }
+
       const targetId = existing
-        ? `${canonicalProgressId}:device-import:${encodeURIComponent(deviceUserId)}`
-        : canonicalProgressId;
+        ? `${canonicalId}:device-import:${encodeURIComponent(deviceUserId)}`
+        : canonicalId;
       const targetCollision = await localFirstDB.getRecord(targetId);
       if (targetCollision) {
         recordIdMap.set(record.id, targetCollision.userId === accountUserId ? targetId : "");
@@ -72,14 +115,45 @@ export class LocalFirstStore {
         continue;
       }
       recordIdMap.set(record.id, targetId);
-      const payload = record.payload && typeof record.payload === "object" && !Array.isArray(record.payload)
-        ? { ...(record.payload as Record<string, unknown>), ...(Object.prototype.hasOwnProperty.call(record.payload, "userId") ? { userId: accountUserId } : {}) }
+      const payload = payloadObject
+        ? { ...payloadObject, ...(Object.prototype.hasOwnProperty.call(payloadObject, "userId") ? { userId: accountUserId } : {}) }
         : record.payload;
       await localFirstDB.putRecord({ ...record, id: targetId, userId: accountUserId, payload });
       copiedRecords += 1;
     }
 
+    const mergedProgressOperationIds = new Set<string>();
+    for (const [lessonId, merge] of mergedProgress) {
+      const latestPending = [...merge.sourceOperations].sort((a, b) =>
+        b.lamport - a.lamport || b.timestamp.localeCompare(a.timestamp)
+      )[0];
+      if (!latestPending) continue;
+      const id = `${latestPending.id}:handoff:${encodeURIComponent(accountUserId)}`;
+      mergedProgressOperationIds.add(id);
+      if (knownOperationIds.has(id)) {
+        skipped += 1;
+        continue;
+      }
+      await localFirstDB.putOperation({
+        ...latestPending,
+        id,
+        userId: accountUserId,
+        entityId: lessonId,
+        recordId: merge.record.id,
+        kind: "update",
+        payload: merge.record.payload,
+        baseVersion: merge.record.syncVersion ?? latestPending.baseVersion ?? 0,
+        lamport: Math.max(latestPending.lamport, merge.record.version) + 1,
+      });
+      knownOperationIds.add(id);
+      copiedOperations += 1;
+    }
+
     for (const operation of sourceOperations) {
+      if (operation.entity === "progress" && mergedProgress.has(operation.entityId)) {
+        skipped += 1;
+        continue;
+      }
       if (knownOperationIds.has(operation.id)) {
         skipped += 1;
         continue;
