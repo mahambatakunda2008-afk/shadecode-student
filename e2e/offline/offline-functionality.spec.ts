@@ -307,8 +307,10 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
   ).toBe(true);
 
   if (!(await completed.isVisible().catch(() => false))) {
-    // Finish any in-progress attempt online to establish a durable prior result.
-    for (let question = 0; question < 4; question += 1) {
+    // Finish the actual quiz length. Lessons can have more than four questions.
+    const verify = page.getByRole("button", { name: "Verify & See Results" });
+    for (let question = 0; question < 50; question += 1) {
+      if (await verify.isVisible().catch(() => false)) break;
       await expect(answerGroup).toBeVisible({ timeout: 15_000 });
       const confirm = page.getByRole("button", { name: "Confirm Answer" });
       if (await confirm.isVisible().catch(() => false)) {
@@ -318,10 +320,14 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
         await expect(page.getByText("Answer saved")).toBeVisible({ timeout: 10_000 });
       }
       const next = page.getByRole("button", { name: "Next Question" });
-      if (question < 3 && await next.isVisible().catch(() => false)) await next.click();
+      if (await next.isVisible().catch(() => false)) {
+        await next.click();
+      } else if (!(await verify.isVisible().catch(() => false))) {
+        throw new Error("Quiz is neither ready for the next question nor ready to verify results.");
+      }
     }
-    const verify = page.getByRole("button", { name: "Verify & See Results" });
-    if (await verify.isVisible().catch(() => false)) await verify.click();
+    await expect(verify).toBeVisible({ timeout: 10_000 });
+    await verify.click();
     await expect(completed).toBeVisible({ timeout: 30_000 });
   }
 
