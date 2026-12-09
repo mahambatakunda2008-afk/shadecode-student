@@ -1,6 +1,18 @@
 import type { LearnLesson } from "./types";
 import type { OfflineLesson } from "@/lib/offline/storage";
 
+export function mergeLessonProgress(
+  cloud: { progress?: number; completed?: boolean },
+  device: { progress?: number; completed?: boolean },
+): { progress: number; completed: boolean } {
+  const cloudProgress = Number.isFinite(cloud.progress) ? cloud.progress ?? 0 : 0;
+  const deviceProgress = Number.isFinite(device.progress) ? device.progress ?? 0 : 0;
+  return {
+    progress: Math.max(deviceProgress, cloudProgress),
+    completed: Boolean(device.completed || cloud.completed),
+  };
+}
+
 /**
  * Merge server metadata with device content without dropping local-only lessons,
  * downloaded blocks, or learning progress that has not reached the cloud yet.
@@ -20,15 +32,13 @@ export function mergeDeviceAndCloudLessons(cloudLessons: LearnLesson[], deviceLe
   for (const lesson of cloudLessons) {
     if (!lesson?.id) continue;
     const cached = merged.get(lesson.id);
-    const cloudProgress = Number.isFinite(lesson.progress) ? lesson.progress : 0;
-    const deviceProgress = Number.isFinite(cached?.progress) ? cached!.progress : 0;
+    const progress = mergeLessonProgress(lesson, cached ?? {});
     merged.set(lesson.id, {
       ...cached,
       ...lesson,
       // Cloud metadata can refresh freely, but a stale cloud snapshot must not
       // roll back locally recorded progress or completion before sync finishes.
-      progress: Math.max(deviceProgress, cloudProgress),
-      completed: Boolean(cached?.completed || lesson.completed),
+      ...progress,
       blocks: lesson.blocks ?? cached?.blocks,
     });
   }
