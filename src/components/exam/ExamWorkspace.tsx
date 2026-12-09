@@ -319,8 +319,7 @@ export default function ExamWorkspace({ initialSubject = "", initialTopic = "", 
               timeTaken: totalRef.current - secondsRef.current,
               attemptId: workId.current ?? undefined,
               paperSource: paperSourceRecord,
-              paperAnnotations,
-              answerBooklet
+              answerBooklet: answerBooklet.map(({ id, pageNumber, questionId, text }) => ({ id, pageNumber, questionId, text }))
             })
           }, 35000);
           if (res.ok) {
