@@ -177,6 +177,31 @@ class LocalFirstDB {
   async putConflict(conflict: LocalConflict): Promise<void> { await this.transaction<void>(STORES.conflicts, "readwrite", (store, resolve, reject) => { const request = store.put(conflict); request.onsuccess = () => resolve(); request.onerror = () => reject(request.error); }); }
   async getConflicts(userId: string): Promise<LocalConflict[]> { return this.transaction<LocalConflict[]>(STORES.conflicts, "readonly", (store, resolve, reject) => { const request = store.index("userId").getAll(userId); request.onsuccess = () => resolve(request.result ?? []); request.onerror = () => reject(request.error); }); }
   async nextClock(deviceId: string, remoteLamport = 0): Promise<{ sequence: number; lamport: number }> { await this.init(); return new Promise((resolve, reject) => { const transaction = this.db!.transaction(STORES.meta, "readwrite"); const store = transaction.objectStore(STORES.meta); const lamportRequest = store.get(LAMPORT_KEY); const sequenceKey = `${SEQUENCE_PREFIX}${deviceId}`; const sequenceRequest = store.get(sequenceKey); let lamport = 0; let sequence = 0; let ready = 0; const finish = () => { ready += 1; if (ready !== 2) return; lamport = Math.max(lamport, remoteLamport) + 1; sequence += 1; store.put({ key: LAMPORT_KEY, value: lamport }); store.put({ key: sequenceKey, value: sequence }); }; lamportRequest.onsuccess = () => { lamport = typeof lamportRequest.result?.value === "number" ? lamportRequest.result.value : 0; finish(); }; sequenceRequest.onsuccess = () => { sequence = typeof sequenceRequest.result?.value === "number" ? sequenceRequest.result.value : 0; finish(); }; lamportRequest.onerror = () => reject(lamportRequest.error); sequenceRequest.onerror = () => reject(sequenceRequest.error); transaction.oncomplete = () => resolve({ sequence, lamport }); transaction.onerror = () => reject(transaction.error); transaction.onabort = () => reject(transaction.error ?? new Error("Clock transaction aborted")); }); }
+  async claimDeviceWorkspace(deviceUserId: string, accountUserId: string): Promise<void> {
+    if (!deviceUserId.startsWith("device:") || !accountUserId || accountUserId.startsWith("device:")) {
+      throw new Error("Workspace ownership requires a device ID and verified account ID");
+    }
+    await this.init();
+    const key = `handoff-owner:${deviceUserId}`;
+    await new Promise<void>((resolve, reject) => {
+      const transaction = this.db!.transaction(STORES.meta, "readwrite");
+      const store = transaction.objectStore(STORES.meta);
+      const request = store.get(key);
+      request.onsuccess = () => {
+        const owner = request.result?.value;
+        if (typeof owner === "string" && owner !== accountUserId) {
+          transaction.abort();
+          reject(new Error("This device workspace is already linked to another account"));
+          return;
+        }
+        if (!owner) store.put({ key, value: accountUserId });
+      };
+      request.onerror = () => reject(request.error);
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error ?? new Error("Workspace ownership claim failed"));
+      transaction.onabort = () => reject(transaction.error ?? new Error("Workspace ownership claim was not granted"));
+    });
+  }
   async putMeta(meta: LocalMeta): Promise<void> { await this.transaction<void>(STORES.meta, "readwrite", (store, resolve, reject) => { const request = store.put(meta); request.onsuccess = () => resolve(); request.onerror = () => reject(request.error); }); }
   async getMeta(key: string): Promise<LocalMeta | null> { return this.transaction<LocalMeta | null>(STORES.meta, "readonly", (store, resolve, reject) => { const request = store.get(key); request.onsuccess = () => resolve(request.result ?? null); request.onerror = () => reject(request.error); }); }
   async clearUser(userId: string): Promise<void> { const records = await this.getRecords(userId); const operations = await this.getOperations(userId); const conflicts = await this.getConflicts(userId); await this.init(); await new Promise<void>((resolve, reject) => { const transaction = this.db!.transaction([STORES.records, STORES.operations, STORES.conflicts], "readwrite"); const recordStore = transaction.objectStore(STORES.records); const operationStore = transaction.objectStore(STORES.operations); const conflictStore = transaction.objectStore(STORES.conflicts); records.forEach((record) => recordStore.delete(record.id)); operations.forEach((operation) => operationStore.delete(operation.id)); conflicts.forEach((conflict) => conflictStore.delete(conflict.id)); transaction.oncomplete = () => resolve(); transaction.onerror = () => reject(transaction.error); }); }
