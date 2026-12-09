@@ -27,6 +27,16 @@ describe('extractTopLevelQuestionsFromPages', () => {
     });
   });
 
+  it('ignores repeated page headers and non-sequential numbered text', () => {
+    const questions = extractTopLevelQuestionsFromPages([
+      { pageNumber: 1, text: '1. Solve the equation. [3]\\n1. Page header text\\n3. Numbered instruction' },
+      { pageNumber: 2, text: '2. Explain your answer. [4]' },
+    ]);
+    expect(questions.map(question => question.questionNumber)).toEqual(['1', '2']);
+    expect(questions[0].questionText).toContain('Page header text');
+    expect(questions[0].questionText).not.toContain('Numbered instruction');
+  });
+
   it('does not treat common subparts as top-level questions', () => {
     const questions = extractTopLevelQuestionsFromPages([
       { pageNumber: 3, text: '3. Find the value.\n(a) Hence find y.\n(b) Explain your answer.' },
