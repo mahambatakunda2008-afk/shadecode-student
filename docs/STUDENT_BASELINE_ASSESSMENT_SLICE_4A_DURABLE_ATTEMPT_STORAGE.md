@@ -34,3 +34,7 @@ Date: 2026-12-09
 ## Safety of learning evidence
 
 An unanswered or unsampled topic remains unobserved. A bounded baseline snapshot is not a whole-subject grade. Topic-level evidence may be projected only from an exact verified syllabus/topic mapping. Do not turn unverified item content into objective-level mastery.
+
+## Production database status (2026-12-09)
+
+The first two migrations were applied to the active `shadecode-student` Supabase project: `create_learner_baseline_attempts` and `baseline_response_idempotency`. The completion migration was subsequently applied as `complete_learner_baseline_attempt`. Live catalog checks confirm both tables and both RPCs exist, RLS is enabled on both tables, anonymous execution is denied, authenticated execution is granted only to the owner-checking RPCs, and authenticated users have no direct SELECT access to attempt rows. The service role can create attempt rows.
