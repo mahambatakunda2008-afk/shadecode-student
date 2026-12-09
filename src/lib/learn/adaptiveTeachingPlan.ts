@@ -22,7 +22,26 @@ export function buildAdaptiveTeachingPlan(directive: LearningDirective): Adaptiv
   }
 }
 
-export function adaptiveTeachingGuidance(directive: LearningDirective): string {
+export type LearnerEngagementSignals = {
+  understanding?: "explain" | "apply" | "review";
+  viewedSections?: number;
+  readingMinutes?: number;
+};
+
+export function learnerEngagementSignalsFromMemory(context: string): LearnerEngagementSignals {
+  const understanding = context.includes("Latest learner self-check: explain.") ? "explain"
+    : context.includes("Latest learner self-check: apply.") ? "apply"
+    : context.includes("Latest learner self-check: review.") ? "review" : undefined;
+  const sectionMatch = context.match(/Lesson engagement: ([0-9]+) distinct sections viewed/);
+  const minuteMatch = context.match(/; ([0-9]+) minutes of active reading recorded/);
+  return {
+    ...(understanding ? { understanding } : {}),
+    ...(sectionMatch ? { viewedSections: Number(sectionMatch[1]) } : {}),
+    ...(minuteMatch ? { readingMinutes: Number(minuteMatch[1]) } : {}),
+  };
+}
+
+export function adaptiveTeachingGuidance(directive: LearningDirective, signals: LearnerEngagementSignals = {}): string {
   const plan = buildAdaptiveTeachingPlan(directive);
   return [
     "DETERMINISTIC ADAPTIVE TEACHING PLAN (derived from distinct server-verified quiz attempts):",
@@ -31,6 +50,8 @@ export function adaptiveTeachingGuidance(directive: LearningDirective): string {
     `Worked examples: ${plan.workedExamples}`,
     `Retrieval and checks: ${plan.retrieval}`,
     `Pacing: ${plan.pacing}`,
-    "These are generation-shape constraints, not a diagnosis. Preserve syllabus accuracy, required lesson structure and all quality gates.",
+    ...(signals.understanding === "review" ? ["LEARNER SELF-CHECK (weak evidence): the learner previously selected Not yet. Start with a supportive prerequisite bridge and one short diagnostic check. Do not assume a specific misconception or lower their ability."] : signals.understanding === "explain" ? ["LEARNER SELF-CHECK (weak evidence): the learner said they could explain the topic. Invite them to explain the core idea in their own words, then verify with a fresh question before increasing difficulty."] : signals.understanding === "apply" ? ["LEARNER SELF-CHECK (weak evidence): the learner said they could apply the topic. Include a changed-context transfer problem and verify the reasoning before reducing explanation."] : []),
+    ...(signals.viewedSections !== undefined || signals.readingMinutes !== undefined ? [`EXPOSURE CONTEXT ONLY: ${signals.viewedSections ?? 0} sections viewed and ${signals.readingMinutes ?? 0} rounded minutes of active reading were recently recorded. Use this only to avoid needless repetition or offer a recap. Time and views do not measure attention, effort, ability or mastery.`] : []),
+    "These are generation-shape constraints, not a diagnosis. Self-checks and engagement are weak signals; only verified assessment evidence informs the performance directive. Preserve syllabus accuracy, required lesson structure and all quality gates.",
   ].join("\n");
 }
