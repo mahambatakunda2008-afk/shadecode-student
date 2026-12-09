@@ -53,6 +53,11 @@ const DB_VERSION = 1;
 const ATTEMPTS = "attempts";
 const RESPONSES = "responses";
 
+function createOperationId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  throw new Error("Secure random IDs are unavailable in this browser");
+}
+
 function requireOwner(ownerId: string): void {
   if (!ownerId || typeof ownerId !== "string") {
     throw new Error("Baseline local storage requires an authenticated owner ID");
@@ -123,11 +128,21 @@ class BaselineLocalStore {
       updatedAt: new Date().toISOString(),
     };
     const db = await this.open();
-    const transaction = db.transaction(ATTEMPTS, "readwrite");
+    const transaction = db.transaction([ATTEMPTS, RESPONSES], "readwrite");
     const done = transactionDone(transaction);
-    transaction.objectStore(ATTEMPTS).put(attempt);
+    const attempts = transaction.objectStore(ATTEMPTS);
+    const responses = transaction.objectStore(RESPONSES);
+    const [existing, pending] = await Promise.all([
+      requestValue(attempts.get(attempt.id)) as Promise<LocalBaselineAttempt | undefined>,
+      requestValue(responses.index("attemptId").getAll(input.attemptId)) as Promise<PendingBaselineResponse[]>,
+    ]);
+    const pendingForOwner = (pending ?? []).filter((row) => row.ownerId === input.ownerId);
+    const mergedResponses = { ...(existing?.responses ?? {}), ...attempt.responses };
+    for (const operation of pendingForOwner) mergedResponses[operation.itemId] = operation.response;
+    const mergedAttempt = { ...attempt, responses: mergedResponses };
+    attempts.put(mergedAttempt);
     await done;
-    return attempt;
+    return mergedAttempt;
   }
 
   async getAttempt(ownerId: string, attemptId: string): Promise<LocalBaselineAttempt | null> {
@@ -154,7 +169,7 @@ class BaselineLocalStore {
     }
 
     const operation: PendingBaselineResponse = {
-      operationId: crypto.randomUUID(),
+      operationId: createOperationId(),
       ownerId,
       attemptId,
       itemId,
