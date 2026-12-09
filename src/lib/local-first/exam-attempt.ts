@@ -18,6 +18,53 @@ export type LocalExamQuestion = {
 
 export type LocalExamAnswer = { questionId: number; answer: string; timeSpent: number };
 
+export type ExamPaperSource = {
+  sourceId: string;
+  kind: "pdf" | "generated" | "reconstructed";
+  contentHash: string;
+  pageCount: number;
+  pages?: Array<{ width: number; height: number }>;
+  title?: string;
+  provenance?: {
+    publisher?: string;
+    qualification?: string;
+    syllabusCode?: string;
+    sourceUrl?: string;
+    rightsNote?: string;
+  };
+};
+
+export type ExamPaperInkPoint = { x: number; y: number; pressure?: number };
+export type ExamPaperStroke = {
+  id: string;
+  tool: "pen" | "highlighter" | "eraser";
+  color: string;
+  width: number;
+  points: ExamPaperInkPoint[];
+};
+export type ExamPaperTextObject = {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  text: string;
+  fontSize: number;
+};
+export type ExamPaperPageAnnotations = {
+  pageIndex: number;
+  strokes: ExamPaperStroke[];
+  textObjects: ExamPaperTextObject[];
+};
+export type ExamAnswerBookletPage = {
+  id: string;
+  pageNumber: number;
+  questionId?: number;
+  subQuestionRef?: string;
+  text: string;
+  strokes: ExamPaperStroke[];
+};
+
 export type LocalExamAttempt = {
   attemptId: string;
   userId?: string;
@@ -33,6 +80,14 @@ export type LocalExamAttempt = {
   startedAt: number;
   flags: number[];
   canvas?: string;
+  /** Format is optional for backwards compatibility with saved attempts created before Paper Mode. */
+  paperMode?: "question" | "original-paper" | "reconstructed-paper";
+  /** Immutable source identity; never store a temporary signed download URL here. */
+  paperSource?: ExamPaperSource;
+  /** Page-relative vector annotations, separate from the immutable source PDF. */
+  paperAnnotations?: ExamPaperPageAnnotations[];
+  /** Expandable learner-owned answer booklet pages. */
+  answerBooklet?: ExamAnswerBookletPage[];
   paperProof?: string | null;
   paperSubjectId?: string | null;
   status: "active" | "submitted";
