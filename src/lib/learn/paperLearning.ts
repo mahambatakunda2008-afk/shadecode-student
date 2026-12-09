@@ -273,12 +273,12 @@ function findTopLevelQuestionStarts(pages: Array<Pick<PaperPage, "pageNumber" | 
         .replace(/DO NOT WRITE IN THIS MARGIN/gi, " ")
         .replace(/\.{5,}/g, " ")
         .trim();
-      if (isPaperFurnitureLine(line)) continue;
-
       // PDF.js can split the Cambridge question number and its first subpart
-      // into adjacent text rows. Rejoin only the unambiguous "N" + "(a)" pair.
+      // into adjacent text rows. Preserve that number-only row before filtering
+      // page-number furniture, but only when the next row is exactly "(a)".
       const numberOnly = /^(\d{1,2})$/.exec(line);
       const nextPart = lines[lineIndex + 1]?.match(/^\s*\(\s*a\s*\)\s*(.*)$/i);
+      if (isPaperFurnitureLine(line) && !(numberOnly && nextPart)) continue;
       if (numberOnly && nextPart) {
         line = `${numberOnly[1]} (a) ${nextPart[1]}`;
         lineIndex += 1;
