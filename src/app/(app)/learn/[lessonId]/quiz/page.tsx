@@ -845,7 +845,8 @@ export default function QuizPage() {
     setSubmissionError("");
     setSubmitting(true);
     try {
-      // Archive the visible result before the single active checkpoint is
+      // Keep the completed attempt checkpoint until a replacement attempt has been
+      // durably saved. Archive the visible result before the active checkpoint is
       // replaced by a fresh retake. Repeating this write is idempotent.
       const resultCorrect = questions.reduce(
         (count, question, index) => count + (answers[index] === question.correctIndex ? 1 : 0),
