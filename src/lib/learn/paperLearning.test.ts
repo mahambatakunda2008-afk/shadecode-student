@@ -93,7 +93,23 @@ describe("paper learning question provenance", () => {
   });
 });
 
-describe("paper learning question selection", () => {
+
+  it("recognises Cambridge '1 (a)' boundaries and preserves every subpart", () => {
+    const questions = extractTopLevelQuestionsFromPages([
+      { pageNumber: 3, text: "1   (a) State what is meant by a vector quantity.\\n(b) A sphere falls through a liquid.\\n(i) Determine the SI base units. [3]\\n(ii) State an equation. [1]" },
+      { pageNumber: 4, text: "(iii) Calculate the weight. [2]\\n[Total: 7]" },
+      { pageNumber: 5, text: "2   (a) Describe the motion shown.\\n(b) Use the graph to determine the acceleration." },
+      { pageNumber: 6, text: "3   (a) Define stress.\\n(b) Explain the graph." },
+    ]);
+    expect(questions.map(question => question.questionNumber)).toEqual(["1", "2", "3"]);
+    expect(questions[0].sourcePageStart).toBe(3);
+    expect(questions[0].sourcePageEnd).toBe(4);
+    expect(questions[0].marks).toBe(7);
+    expect(questions[0].questionText).toContain("(a) State what is meant");
+    expect(questions[0].questionText).toContain("(iii) Calculate the weight");
+    expect(questions[0].questionText).toContain("(ii) State an equation");
+  });
+\ndescribe("paper learning question selection", () => {
   const questions = [
     { questionNumber: "1", questionText: "Algebra" },
     { questionNumber: "2", questionText: "Functions" },
