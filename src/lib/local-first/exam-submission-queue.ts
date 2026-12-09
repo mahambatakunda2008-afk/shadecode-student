@@ -1,5 +1,5 @@
 import type { ExamAnswer, ExamQuestion, ExamResults } from "@/lib/exam/types";
-import type { ExamAnswerBookletPage, ExamPaperPageAnnotations, ExamPaperSource } from "./exam-attempt";
+import type { ExamAnswerBookletPage, ExamPaperPageAnnotations, ExamPaperSource, LocalExamAttempt } from "./exam-attempt";
 import { fetchWithTimeout } from "@/lib/async/fetchWithTimeout";
 import { getLocalExamResult, saveExamResult, submitExamLocally } from "./exam-result";
 import { localFirstStore } from "./store";
@@ -16,6 +16,7 @@ export interface PendingExamSubmission {
   submittedAt: string;
   paperProof?: string | null;
   paperSubjectId?: string | null;
+  paperMode?: LocalExamAttempt["paperMode"];
   paperSource?: ExamPaperSource;
   paperAnnotations?: ExamPaperPageAnnotations[];
   answerBooklet?: ExamAnswerBookletPage[];
@@ -99,6 +100,7 @@ async function runQueuedExamSubmissionSync(userId: string, accessToken: string):
             source: "server",
             pendingServerMark: false,
             submittedAt: item.submittedAt,
+            paperMode: item.paperMode,
           },
         });
       await localFirstStore.remove({ id: record.id, entity: "exam_submission", userId });
