@@ -27,6 +27,10 @@ describe("learningEventToObservation", () => {
     expect(learningEventToObservation(event("question_attempted"))).toBeNull();
   });
 
+  it("keeps self-reported lesson check-ins out of mastery projection", () => {
+    expect(learningEventToObservation(event("lesson_checkin", { selfReported: true, understanding: "review" }))).toBeNull();
+  });
+
   it("does not assume that completing a lesson proves a correct response", () => {
     expect(learningEventToObservation(event("lesson_completed"))).toBeNull();
   });
