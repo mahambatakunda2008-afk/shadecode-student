@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/client";
+import { offlineStorage } from "@/lib/offline/storage";
+import { getLocalLearnerId } from "@/lib/local-first/identity";
 import {
   ArrowLeft, BookOpen, Zap, Dna, Globe, FlaskConical,
   Calculator, Brain, Code2, TrendingUp, Languages, Music,
@@ -55,7 +55,6 @@ function ago(iso: string): string {
 }
 
 export default function LearnHistoryPage() {
-  const router = useRouter();
 
   const [lessons,  setLessons]  = useState<LearnLesson[]>([]);
   const [subjects, setSubjects] = useState<LearnSubject[]>([]);
@@ -69,21 +68,24 @@ export default function LearnHistoryPage() {
 
   useEffect(() => {
     (async () => {
-      const sb = createClient();
-      const { data: { session } } = await sb.auth.getSession();
-      if (!session) { router.push("/login"); return; }
-
+      const userId = getLocalLearnerId();
+      if (!userId) { setLessons([]); setSubjects([]); setLoading(false); return; }
       try {
-        const r = await fetch("/api/learn", { headers: { Authorization: `Bearer ${session.access_token}` } });
-        if (!r.ok) throw new Error();
-        const d = await r.json();
-        setLessons(d.lessons ?? []);
-        setSubjects(d.subjects ?? []);
-      } catch {
-        setError("Couldn't load your lesson history.");
-      } finally {
-        setLoading(false);
-      }
+        const cached = await offlineStorage.getAllLessons(userId);
+        const localLessons: LearnLesson[] = cached.map((lesson) => ({
+          id: lesson.id, title: lesson.title, subject: lesson.subject, subjectId: "",
+          topic: lesson.topic ?? lesson.title, description: lesson.description ?? "",
+          difficulty: lesson.difficulty === "hard" || lesson.difficulty === "medium" ? lesson.difficulty : "easy",
+          progress: lesson.progress ?? 0, completed: lesson.completed ?? false,
+          updated_at: lesson.lastSyncedAt ?? lesson.downloadedAt,
+        }));
+        setLessons(localLessons);
+        setSubjects(Array.from(new Set(localLessons.map((lesson) => lesson.subject).filter(Boolean))).map((name) => ({
+          id: name.toLowerCase().replace(/[^a-z0-9]+/g, "-"), name,
+          lessonCount: localLessons.filter((lesson) => lesson.subject === name).length,
+        })));
+      } catch { setError("Your lesson history is temporarily unavailable on this device."); }
+      finally { setLoading(false); }
     })();
   }, []);
 
