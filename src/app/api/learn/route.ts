@@ -19,7 +19,7 @@ import { buildLearnerBrainContext, normalizeLearnerTopic, rememberLearnerSignal,
 import { buildPresentationGuidance } from "@/lib/learn/presentationGuidance";
 import { buildLocalSectionRequirements } from "@/lib/cortex/localLessonPlan";
 import { buildCortexKnowledgeContext } from "@/lib/learn/cortexKnowledgeContext";
-import { adaptiveTeachingGuidance } from "@/lib/learn/adaptiveTeachingPlan";
+import { adaptiveTeachingGuidance, learnerEngagementSignalsFromMemory } from "@/lib/learn/adaptiveTeachingPlan";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 90;
@@ -279,7 +279,10 @@ export async function POST(req: Request) {
     }
 
     const directiveMatch = learnerMemoryContext.match(/Deterministic next teaching action: (collect_evidence|reteach_and_scaffold|targeted_practice|spaced_recheck)\./);
-    const adaptiveGuidance = adaptiveTeachingGuidance((directiveMatch?.[1] as LearningDirective | undefined) ?? "collect_evidence");
+    const adaptiveGuidance = adaptiveTeachingGuidance(
+      (directiveMatch?.[1] as LearningDirective | undefined) ?? "collect_evidence",
+      learnerEngagementSignalsFromMemory(learnerMemoryContext),
+    );
 
     const suppliedResearchContext = typeof body.researchMemoryContext === "string"
       ? sanitizeLessonText(body.researchMemoryContext).slice(0, 6000)
