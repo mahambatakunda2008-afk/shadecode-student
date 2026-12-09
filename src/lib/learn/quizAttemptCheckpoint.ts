@@ -242,3 +242,64 @@ export async function saveQuizAttemptResult(
   }
   if (primaryError) throw primaryError;
 }
+
+
+export async function getQuizAttemptResults(
+  userId: string,
+  lessonId: string,
+): Promise<SavedQuizAttemptResult[]> {
+  if (!userId || !lessonId) return [];
+  const byAttempt = new Map<string, SavedQuizAttemptResult>();
+
+  try {
+    const records = await localFirstStore.list("study_state", userId);
+    for (const record of records) {
+      if (!record.id.startsWith(`quiz_attempt_result:${userId}:`) ||
+          record.userId !== userId || record.deletedAt || !record.payload) continue;
+      const candidate = record.payload as SavedQuizAttemptResult;
+      if (candidate.lessonId !== lessonId || typeof candidate.attemptId !== "string") continue;
+      const questions = sanitizeQuizQuestions(candidate.questions);
+      if (!questions.length || questions.length !== candidate.total ||
+          !Array.isArray(candidate.answers) || candidate.answers.length !== candidate.total ||
+          candidate.answers.some((answer) => !Number.isInteger(answer) || answer < 0 || answer > 3) ||
+          !Number.isInteger(candidate.correct) || candidate.correct < 0 || candidate.correct > candidate.total ||
+          !Number.isFinite(candidate.percentage) || candidate.percentage < 0 || candidate.percentage > 100 ||
+          typeof candidate.completedAt !== "string") continue;
+      byAttempt.set(candidate.attemptId, { ...candidate, questions });
+    }
+  } catch {
+    // Continue with the browser-storage recovery lane.
+  }
+
+  try {
+    if (typeof window !== "undefined") {
+      const prefix = `shadecode:learn:quiz-result:v1:${encodeURIComponent(userId)}:`;
+      for (let index = 0; index < window.localStorage.length; index += 1) {
+        const key = window.localStorage.key(index);
+        if (!key?.startsWith(prefix)) continue;
+        const raw = window.localStorage.getItem(key);
+        if (!raw) continue;
+        try {
+          const candidate = JSON.parse(raw) as SavedQuizAttemptResult;
+          if (candidate.lessonId !== lessonId || typeof candidate.attemptId !== "string") continue;
+          const questions = sanitizeQuizQuestions(candidate.questions);
+          if (!questions.length || questions.length !== candidate.total ||
+              !Array.isArray(candidate.answers) || candidate.answers.length !== candidate.total ||
+              candidate.answers.some((answer) => !Number.isInteger(answer) || answer < 0 || answer > 3) ||
+              !Number.isInteger(candidate.correct) || candidate.correct < 0 || candidate.correct > candidate.total ||
+              !Number.isFinite(candidate.percentage) || candidate.percentage < 0 || candidate.percentage > 100 ||
+              typeof candidate.completedAt !== "string") continue;
+          byAttempt.set(candidate.attemptId, { ...candidate, questions });
+        } catch {
+          // Ignore malformed local recovery entries without blocking history.
+        }
+      }
+    }
+  } catch {
+    // Storage may be disabled by the browser.
+  }
+
+  return [...byAttempt.values()].sort(
+    (a, b) => Date.parse(b.completedAt) - Date.parse(a.completedAt),
+  );
+}
