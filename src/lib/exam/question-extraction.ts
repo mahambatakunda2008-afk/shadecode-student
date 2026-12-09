@@ -102,7 +102,17 @@ export function extractTopLevelQuestionsFromPages(pages: ExtractedPage[]): Extra
     const normalized = page.text.replace(/\r\n?/g, '\n').replace(/\f/g, '\n');
     const lines = normalized.split('\n');
     for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
-      let line = lines[lineIndex];
+      let line = lines[lineIndex]
+        .replace(/DO NOT WRITE IN THIS MARGIN/gi, " ")
+        .replace(/\.{5,}/g, " ")
+        .trim();
+      // Ignore recurring Cambridge page furniture without discarding a
+      // standalone question number immediately followed by its (a) part.
+      if (!line || /^\d{1,3}$/.test(line) && !/^\s*\(\s*a\s*\)/i.test(lines[lineIndex + 1] ?? "") ||
+          /^\d{4}\/\d{2}\/[^\s]+\/[^\s]+\/\d{2}$/.test(line) ||
+          /^©\s*UCLES\b/i.test(line) || /^\[\s*Turn over\s*\]$/i.test(line)) {
+        continue;
+      }
       // PDF text extraction can place the question number and its first
       // Cambridge subpart on separate visual rows (especially near page
       // headers). Rejoin only the unambiguous "N" + "(a)" pair.
