@@ -2,6 +2,7 @@ import type { LocalRecord } from "./types";
 import { localFirstStore } from "./store";
 import { markExamLocally } from "./exam-marker";
 import type { ExamAnswer, ExamQuestion, ExamResults } from "@/lib/exam/types";
+import type { ExamAnswerBookletPage, ExamPaperPageAnnotations, ExamPaperSource } from "./exam-attempt";
 
 export interface LocalExamResult extends ExamResults {
   attemptId: string;
@@ -13,18 +14,21 @@ export interface LocalExamResult extends ExamResults {
   source: "local-deterministic" | "server";
   pendingServerMark: boolean;
   submittedAt: string;
+  paperSource?: ExamPaperSource;
+  paperAnnotations?: ExamPaperPageAnnotations[];
+  answerBooklet?: ExamAnswerBookletPage[];
 }
 
 const resultId = (userId: string, attemptId: string) => `exam_result:${userId}:${attemptId}`;
 
-export async function submitExamLocally(input: { userId: string; attemptId: string; subject: string; topic?: string; level: string; questions: ExamQuestion[]; answers: ExamAnswer[]; timeTaken: number; submittedAt?: string }): Promise<LocalRecord<LocalExamResult>> {
+export async function submitExamLocally(input: { userId: string; attemptId: string; subject: string; topic?: string; level: string; questions: ExamQuestion[]; answers: ExamAnswer[]; timeTaken: number; submittedAt?: string; paperSource?: ExamPaperSource; paperAnnotations?: ExamPaperPageAnnotations[]; answerBooklet?: ExamAnswerBookletPage[] }): Promise<LocalRecord<LocalExamResult>> {
   if (!input.userId) throw new Error("Exam result requires an authenticated user");
   if (!input.attemptId) throw new Error("Exam result requires an attempt ID");
   if (!Array.isArray(input.questions) || input.questions.length === 0) throw new Error("Exam result requires questions");
   const submittedAt = input.submittedAt ?? new Date().toISOString();
   if (!Number.isFinite(Date.parse(submittedAt))) throw new Error("Exam result has an invalid submission time");
   const marked = markExamLocally(input.questions, input.answers, input.timeTaken);
-  const result: LocalExamResult = { ...marked, attemptId: input.attemptId, subject: input.subject, topic: input.topic, level: input.level, questions: input.questions, answers: input.answers, source: "local-deterministic", pendingServerMark: input.questions.some((q) => q.type !== "multiple_choice"), submittedAt };
+  const result: LocalExamResult = { ...marked, attemptId: input.attemptId, subject: input.subject, topic: input.topic, level: input.level, questions: input.questions, answers: input.answers, source: "local-deterministic", pendingServerMark: input.questions.some((q) => q.type !== "multiple_choice"), submittedAt, paperSource: input.paperSource, paperAnnotations: input.paperAnnotations, answerBooklet: input.answerBooklet };
   return localFirstStore.upsert({ id: resultId(input.userId, input.attemptId), entity: "exam_result", userId: input.userId, payload: result });
 }
 
