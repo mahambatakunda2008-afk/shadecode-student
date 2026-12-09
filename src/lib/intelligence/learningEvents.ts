@@ -4,6 +4,8 @@ export type LearningEventKind =
   | "lesson_viewed"
   | "lesson_completed"
   | "lesson_checkin"
+  | "lesson_section_viewed"
+  | "lesson_reading_time"
   | "activity_completed"
   | "question_attempted"
   | "quiz_completed"
@@ -53,6 +55,8 @@ const TYPE_MAP: Record<string, LearningEventKind> = {
   "lesson.viewed": "lesson_viewed",
   "lesson.completed": "lesson_completed",
   "lesson.checkin": "lesson_checkin",
+  "lesson.section_viewed": "lesson_section_viewed",
+  "lesson.reading_time": "lesson_reading_time",
   "activity.completed": "activity_completed",
   "question.attempted": "question_attempted",
   "quiz.completed": "quiz_completed",
