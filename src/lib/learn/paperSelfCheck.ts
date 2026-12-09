@@ -115,11 +115,26 @@ export interface SelfCheckPlan {
 }
 
 const SUBJECT_BY_SYLLABUS: Record<string, string> = {
+  "cambridge-0478": "Computer Science",
+  "cambridge-0580": "Mathematics",
+  "cambridge-0610": "Biology",
+  "cambridge-0620": "Chemistry",
+  "cambridge-0625": "Physics",
   "cambridge-9700": "Biology",
   "cambridge-9701": "Chemistry",
   "cambridge-9702": "Physics",
   "cambridge-9709": "Mathematics",
+  "cambridge-9618": "Computer Science",
 };
+
+const O_LEVEL_SYLLABI = new Set(["cambridge-0478", "cambridge-0580", "cambridge-0610", "cambridge-0620", "cambridge-0625"]);
+const AS_A_LEVEL_SYLLABI = new Set(["cambridge-9700", "cambridge-9701", "cambridge-9702", "cambridge-9709", "cambridge-9618"]);
+
+function levelForPaper(syllabusId: string, paper?: number) {
+  if (O_LEVEL_SYLLABI.has(syllabusId)) return "O Level";
+  if (AS_A_LEVEL_SYLLABI.has(syllabusId)) return paper !== undefined && paper <= 2 ? "AS Level" : "A Level";
+  return "Cambridge";
+}
 
 export function buildSelfCheckPlan(options: {
   sourceName: string;
@@ -167,7 +182,7 @@ export function buildSelfCheckPlan(options: {
     title: `${options.sourceName.replace(/\.pdf$/i, "")} · self-check`,
     overview: "The AI is unavailable right now, so this session uses self-checking. Attempt each question, compare it with the syllabus points, and rate honestly. Your ratings still update your mastery.",
     subject,
-    level: options.scope ? "A Level" : "",
+    level: options.scope ? levelForPaper(options.scope.syllabusId, options.scope.paper) : "",
     board: options.scope ? "Cambridge" : "",
     topics: [...matchedTitles],
     blocks,
