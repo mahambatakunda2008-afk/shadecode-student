@@ -18,6 +18,12 @@ describe("detectPaperScope", () => {
     expect(detectPaperScope(["MATHEMATICS 0580/42"])).toEqual({ syllabusId: "cambridge-0580", paper: 4 });
   });
 
+  it("recognises ZIMSEC subject and level from the paper cover", () => {
+    expect(detectPaperScope(["ZIMSEC ORDINARY LEVEL COMPUTER SCIENCE"])).toEqual({ syllabusId: "zimsec-computer-science-o" });
+    expect(detectPaperScope(["ZIMSEC ADVANCED LEVEL PHYSICS"])).toEqual({ syllabusId: "zimsec-physics-a" });
+    expect(readPaperScope({ paperScope: { syllabusId: "zimsec-computer-science-o" } })).toEqual({ syllabusId: "zimsec-computer-science-o" });
+  });
+
   it("ignores unsupported syllabi and plain text", () => {
     expect(detectPaperScope(["UNSUPPORTED 9999/12", "no code here"])).toBeNull();
   });
