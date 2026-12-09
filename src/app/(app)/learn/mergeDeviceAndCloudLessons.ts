@@ -1,7 +1,10 @@
 import type { LearnLesson } from "./types";
 import type { OfflineLesson } from "@/lib/offline/storage";
 
-/** Merge server metadata with device content without dropping local-only lessons or downloaded blocks. */
+/**
+ * Merge server metadata with device content without dropping local-only lessons,
+ * downloaded blocks, or learning progress that has not reached the cloud yet.
+ */
 export function mergeDeviceAndCloudLessons(cloudLessons: LearnLesson[], deviceLessons: OfflineLesson[]): LearnLesson[] {
   const merged = new Map<string, LearnLesson>();
   for (const lesson of deviceLessons) {
@@ -17,7 +20,17 @@ export function mergeDeviceAndCloudLessons(cloudLessons: LearnLesson[], deviceLe
   for (const lesson of cloudLessons) {
     if (!lesson?.id) continue;
     const cached = merged.get(lesson.id);
-    merged.set(lesson.id, { ...cached, ...lesson, blocks: lesson.blocks ?? cached?.blocks });
+    const cloudProgress = Number.isFinite(lesson.progress) ? lesson.progress : 0;
+    const deviceProgress = Number.isFinite(cached?.progress) ? cached!.progress : 0;
+    merged.set(lesson.id, {
+      ...cached,
+      ...lesson,
+      // Cloud metadata can refresh freely, but a stale cloud snapshot must not
+      // roll back locally recorded progress or completion before sync finishes.
+      progress: Math.max(deviceProgress, cloudProgress),
+      completed: Boolean(cached?.completed || lesson.completed),
+      blocks: lesson.blocks ?? cached?.blocks,
+    });
   }
   return [...merged.values()].sort((a, b) => (b.updated_at ?? "").localeCompare(a.updated_at ?? ""));
 }
