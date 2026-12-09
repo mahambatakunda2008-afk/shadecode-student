@@ -121,7 +121,9 @@ begin
       v_subject_name,
       v_topic.topic,
       v_topic_score,
-      now()
+      now(),
+      v_attempt.syllabus_id,
+      v_topic.knowledge_key
     );
 
     v_topic_rows := v_topic_rows || jsonb_build_array(jsonb_build_object(
