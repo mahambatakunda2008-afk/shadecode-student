@@ -17,6 +17,6 @@ describe("Learn lesson offline cold-start recovery", () => {
 
   it("does not treat remembered identity as a server access token", () => {
     expect(page).toContain("This lesson has not been saved on this device yet.");
-    expect(page).toMatch(/if \(data\?\.session\) \{ setCurrentUser\(data\.session\.user\.id\); await loadLesson\(data\.session\.access_token, data\.session\.user\.id\); return; \}/);
+    expect(page).toMatch(/const rememberedUserId = getLocalLearnerId\(\);[\s\S]*?offlineStorage\.getLesson\(lessonId, rememberedUserId\)/);\n    expect(page).toMatch(/if \(cancelled \|\| !data\?\.session\) return;/);\n    expect(page).toMatch(/loadLesson\(session\.access_token, session\.user\.id\)/);
   });
 });
