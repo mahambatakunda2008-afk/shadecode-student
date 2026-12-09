@@ -28,6 +28,16 @@ interface QuizQuestion {
 
 type Phase = "loading" | "generating" | "quiz" | "results" | "error";
 
+interface QuizAttemptHistoryItem {
+  attemptId: string;
+  correct: number;
+  total: number;
+  percentage: number;
+  completedAt: string;
+  offlinePractice: boolean;
+  verified: boolean;
+}
+
 function xpForScore(correct: number, total: number): number {
   const pct = correct / total;
   if (pct === 1)  return 50;
@@ -75,7 +85,7 @@ export default function QuizPage() {
   const [submitting, setSubmitting] = useState(false);
   const [checkpointSaving, setCheckpointSaving] = useState(false);
   const [offlinePractice, setOfflinePractice] = useState(false);
-  const [attemptHistory, setAttemptHistory] = useState<SavedQuizAttemptResult[]>([]);
+  const [attemptHistory, setAttemptHistory] = useState<QuizAttemptHistoryItem[]>([]);
 
   async function applyVerifiedResult(
     result: Record<string, unknown>,
@@ -148,13 +158,61 @@ export default function QuizPage() {
   useEffect(() => {
     if (phase !== "results" || !quizUserId || !lessonId) return;
     let active = true;
-    void getQuizAttemptResults(quizUserId, lessonId).then((results) => {
-      if (active) setAttemptHistory(results);
-    }).catch(() => {
-      if (active) setAttemptHistory([]);
-    });
+    const loadHistory = async () => {
+      const localResults = await getQuizAttemptResults(quizUserId, lessonId).catch(() => []);
+      const merged = new Map<string, QuizAttemptHistoryItem>();
+      for (const result of localResults) {
+        merged.set(result.attemptId, {
+          attemptId: result.attemptId,
+          correct: result.correct,
+          total: result.total,
+          percentage: result.percentage,
+          completedAt: result.completedAt,
+          offlinePractice: result.offlinePractice,
+          verified: !result.offlinePractice,
+        });
+      }
+
+      // Account history is authoritative for server-verified attempts and
+      // makes completed results available when the learner changes devices.
+      if (token) {
+        try {
+          const response = await fetch(`/api/learn/quiz/attempt/history?lessonId=${encodeURIComponent(lessonId)}`, {
+            headers: { Authorization: `Bearer ${token}` },
+            credentials: "include",
+          });
+          if (response.ok) {
+            const body = await response.json();
+            if (Array.isArray(body.attempts)) {
+              for (const attempt of body.attempts) {
+                if (typeof attempt?.attemptId !== "string" ||
+                    !Number.isInteger(attempt.correct) || !Number.isInteger(attempt.total) ||
+                    attempt.total < 1 || attempt.correct < 0 || attempt.correct > attempt.total ||
+                    !Number.isFinite(attempt.percentage) || typeof attempt.completedAt !== "string") continue;
+                merged.set(attempt.attemptId, {
+                  attemptId: attempt.attemptId,
+                  correct: attempt.correct,
+                  total: attempt.total,
+                  percentage: attempt.percentage,
+                  completedAt: attempt.completedAt,
+                  offlinePractice: false,
+                  verified: true,
+                });
+              }
+            }
+          }
+        } catch {
+          // Device history remains available when the account history is offline.
+        }
+      }
+      const sorted = [...merged.values()].sort(
+        (a, b) => Date.parse(b.completedAt) - Date.parse(a.completedAt),
+      );
+      if (active) setAttemptHistory(sorted);
+    };
+    void loadHistory();
     return () => { active = false; };
-  }, [phase, quizUserId, lessonId]);
+  }, [phase, quizUserId, lessonId, token]);
 
   async function saveCheckpoint(
     nextAnswers: number[],
@@ -1019,7 +1077,7 @@ export default function QuizPage() {
                     <p className="text-sm font-semibold">{index === 0 ? "Most recent attempt" : `Attempt ${attemptHistory.length - index}`}</p>
                     <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">
                       {new Date(attempt.completedAt).toLocaleString()} · {attempt.correct}/{attempt.total} correct
-                      {attempt.offlinePractice ? " · Device practice" : ""}
+                      {attempt.verified ? " · Verified" : attempt.offlinePractice ? " · Device practice" : " · Saved on this device"}
                     </p>
                   </div>
                   <span className="shrink-0 text-lg font-extrabold tabular-nums" style={{ color: gradeInfo(attempt.percentage).color }}>{attempt.percentage}%</span>
