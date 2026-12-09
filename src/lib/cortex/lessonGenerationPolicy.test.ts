@@ -12,8 +12,8 @@ describe("fast verified curriculum recovery policy", () => {
     expect(shouldUseFastVerifiedCurriculumRecovery({ online: false, hasSessionToken: true })).toBe(true);
   });
 
-  it("does not substitute curated content for an unauthenticated online learner", () => {
-    expect(shouldUseFastVerifiedCurriculumRecovery({ online: true, hasSessionToken: false })).toBe(false);
+  it("uses local verified material online when no account session is available", () => {
+    expect(shouldUseFastVerifiedCurriculumRecovery({ online: true, hasSessionToken: false })).toBe(true);
   });
 });
 
@@ -49,5 +49,9 @@ describe("local lesson generation does not depend on account sessions", () => {
     expect(implementation).not.toContain("if (!token) return null");
     expect(implementation).toContain("retryGenerationJob(jobId)");
     expect(implementation).toContain("runJob(job, token ?? \"\")");
+  });
+
+  it("allows verified authored recovery online without an account token", () => {
+    expect(source).toContain("const allowAuthoredRecovery = isBrowser() && (!navigator.onLine || !token);");
   });
 });
