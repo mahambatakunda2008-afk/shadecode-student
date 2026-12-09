@@ -47,3 +47,11 @@ export async function deleteLocalExamResult(userId: string, attemptId: string) {
   if (!userId || !attemptId) return;
   await localFirstStore.remove({ id: resultId(userId, attemptId), entity: "exam_result", userId });
 }
+
+export async function getLatestLocalExamResult(userId: string) {
+  if (!userId) return null;
+  const records = await localFirstStore.list<LocalExamResult>("exam_result", userId);
+  return records
+    .filter((record) => record.userId === userId && !record.deletedAt && record.payload?.attemptId && Array.isArray(record.payload.questions) && Array.isArray(record.payload.results))
+    .sort((a, b) => Date.parse(b.payload.submittedAt) - Date.parse(a.payload.submittedAt))[0] ?? null;
+}
