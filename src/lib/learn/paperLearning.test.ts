@@ -50,8 +50,6 @@ describe("paper visual inspection page selection", () => {
   });
 });
 
-describe("paper visual reference detection", () => {
-
 describe("paper learning PDF runtime", () => {
   it("installs the geometry APIs PDF.js needs before loading documents", async () => {
     await installPdfJsCanvasPolyfills();
