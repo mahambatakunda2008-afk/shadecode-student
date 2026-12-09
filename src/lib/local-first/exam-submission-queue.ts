@@ -72,8 +72,7 @@ async function runQueuedExamSubmissionSync(userId: string, accessToken: string):
           timeTaken: item.timeTaken,
           attemptId: item.attemptId,
           paperSource: item.paperSource,
-          paperAnnotations: item.paperAnnotations,
-          answerBooklet: item.answerBooklet,
+          answerBooklet: item.answerBooklet?.map(({ id, pageNumber, questionId, text }) => ({ id, pageNumber, questionId, text })),
         }),
       }, 35000);
       if (!response.ok) throw new Error(`Server marking failed (${response.status})`);
