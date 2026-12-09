@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { applyRateLimit, aiEndpointLimiter } from "@/lib/rate-limit/limiter";
-import { rememberLearnerSignal } from "@/lib/learn/learnerBrain";
+import { normalizeLearnerTopic, rememberLearnerSignal } from "@/lib/learn/learnerBrain";
 
 export const dynamic = "force-dynamic";
 
@@ -61,7 +61,12 @@ export async function POST(req: Request) {
       const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
       if (serviceKey && Array.isArray(data.topics)) {
         const admin = createSupabaseClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
-        const { data: subject } = await admin.from("subjects").select("name").eq("id", data.subjectId).eq("user_id", user.id).maybeSingle();
+        const { data: attempt } = await admin.from("learner_baseline_attempts")
+          .select("subject_id").eq("id", body.attemptId).eq("user_id", user.id).maybeSingle();
+        const subjectResult = attempt?.subject_id
+          ? await admin.from("subjects").select("name").eq("id", attempt.subject_id).eq("user_id", user.id).maybeSingle()
+          : { data: null };
+        const subject = subjectResult.data;
         const subjectName = typeof subject?.name === "string" ? subject.name : "Physics";
         await Promise.all(data.topics.map((topic: Record<string, unknown>) => {
           const knowledgeKey = typeof topic.knowledgeKey === "string" ? topic.knowledgeKey : "";
@@ -69,7 +74,7 @@ export async function POST(req: Request) {
           const score = typeof topic.score === "number" && Number.isFinite(topic.score) ? topic.score : null;
           if (!knowledgeKey || !topicName || score === null) return Promise.resolve();
           return rememberLearnerSignal(admin, user.id, {
-            subject: subjectName, topic: topicName, topic_key: `${subjectName.trim().toLocaleLowerCase("en")}|${topicName.trim().toLocaleLowerCase("en")}`.slice(0, 240),
+            subject: subjectName, topic: topicName, topic_key: normalizeLearnerTopic(subjectName, topicName),
             event_type: "baseline_topic_snapshot", outcome: `baseline_snapshot:${Math.round(score)}%`,
             metadata: { eventId: `baseline_${String(data.attemptId)}_${knowledgeKey}`, attemptId: String(data.attemptId), knowledgeKey, score, correctCount: topic.correctCount, questionCount: topic.questionCount, evidenceScope: "bounded_baseline_snapshot" },
           });
