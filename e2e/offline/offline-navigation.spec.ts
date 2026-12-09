@@ -71,6 +71,17 @@ test("offline navigation across the core screens", async ({ page, context }) => 
   await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(1500);
 
+  // Diagnostics: what Next actually sends for in-app navigation, what the service worker keeps, and how offline taps are answered.
+  const rscSeen: Record<string, unknown>[] = [];
+  const onRscRequest = (req: { url: () => string; headers: () => Record<string, string> }) => {
+    const h = req.headers();
+    if ((h["rsc"] || req.url().includes("_rsc=")) && rscSeen.length < 12) {
+      const u = new URL(req.url());
+      rscSeen.push({ path: u.pathname + u.search.slice(0, 40), prefetch: h["next-router-prefetch"] ?? null, segmentPrefetch: h["next-router-segment-prefetch"] ?? null, tree: decodeURIComponent(h["next-router-state-tree"] ?? "").slice(0, 150) });
+    }
+  };
+  page.on("request", onRscRequest);
+
   // A learner's normal online use: tap between the main screens. This is what saves the in-app navigation payloads
   // the service worker reuses offline; a screen never opened this way falls back to a full page load.
   for (const target of ["/learn", "/tasks", "/exam-sim", "/dashboard", "/learn", "/tasks", "/exam-sim", "/dashboard"]) {
@@ -80,6 +91,20 @@ test("offline navigation across the core screens", async ({ page, context }) => 
     await page.waitForURL(`**${target}`, { timeout: 10_000 }).catch(() => undefined);
     await page.waitForTimeout(1500);
   }
+
+  page.off("request", onRscRequest);
+  results.push({ page: "diag online rsc requests", seen: rscSeen });
+  results.push({
+    page: "diag rsc cache after online taps",
+    caches: await page.evaluate(async () => {
+      const out: Record<string, string[]> = {};
+      for (const name of await caches.keys()) {
+        if (name.includes("rsc")) out[name] = (await (await caches.open(name)).keys()).map((r) => r.url.replace(location.origin, "")).slice(0, 24);
+      }
+      return out;
+    }).catch((error) => String(error)),
+    swController: await page.evaluate(() => navigator.serviceWorker?.controller?.scriptURL ?? null).catch(() => null),
+  });
 
   // Network off. Cold hard navigation to every screen.
   await context.setOffline(true);
@@ -99,6 +124,18 @@ test("offline navigation across the core screens", async ({ page, context }) => 
   // Tap between screens through the bottom nav, as a learner would.
   await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(2500);
+  const offlineRsc: Record<string, unknown>[] = [];
+  const onRscResponse = (res: { url: () => string; status: () => number; headers: () => Record<string, string>; fromServiceWorker: () => boolean; request: () => { headers: () => Record<string, string> } }) => {
+    const rh = res.request().headers();
+    if ((rh["rsc"] || res.url().includes("_rsc=")) && offlineRsc.length < 12) {
+      const u = new URL(res.url());
+      offlineRsc.push({ path: u.pathname, status: res.status(), type: res.headers()["content-type"] ?? null, fromSW: res.fromServiceWorker(), prefetch: rh["next-router-prefetch"] ?? null });
+    }
+  };
+  const offlineRscFailed: string[] = [];
+  const onRscFailed = (req: { url: () => string }) => { if (req.url().includes("_rsc=") && offlineRscFailed.length < 12) offlineRscFailed.push(new URL(req.url()).pathname); };
+  page.on("response", onRscResponse);
+  page.on("requestfailed", onRscFailed);
   for (const target of ["/learn", "/tasks", "/exam-sim", "/dashboard"]) {
     let link = page.locator(`.ssc-bottom-nav a[href="${target}"]`).first();
     if (!(await link.count())) {
@@ -118,6 +155,9 @@ test("offline navigation across the core screens", async ({ page, context }) => 
     results.push({ page: `tap ${target}`, ...c, tapToUrlMs: ms, kind: softNav ? "soft (instant)" : "full reload" });
   }
 
+  page.off("response", onRscResponse);
+  page.off("requestfailed", onRscFailed);
+  results.push({ page: "diag offline rsc responses", responses: offlineRsc, failed: offlineRscFailed });
   await page.screenshot({ path: `${OUT}/final-offline.png`, fullPage: false }).catch(() => undefined);
   await context.setOffline(false);
   expect(saved, "the app should have saved at least some screens before going offline").toBeGreaterThan(0);

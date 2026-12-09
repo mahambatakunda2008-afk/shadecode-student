@@ -27,7 +27,8 @@ async function findUsableLesson(page: Page, suffix: string, probe: (p: Page) => 
     await page.goto(`${href}${suffix}`, { waitUntil: "domcontentloaded" });
     const usable = await probe(page).first().waitFor({ state: "visible", timeout: 10_000 }).then(() => true, () => false);
     if (usable) return { href, skipped, candidates: hrefs.length };
-    skipped.push(href);
+    const shown = ((await page.locator("body").innerText().catch(() => "")) || "").replace(/\s+/g, " ").slice(0, 110);
+    skipped.push(`${href} [${shown}]`);
   }
   return { href: null as string | null, skipped, candidates: hrefs.length };
 }
