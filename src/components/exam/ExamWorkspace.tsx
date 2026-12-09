@@ -322,8 +322,7 @@ export default function ExamWorkspace({ initialSubject = "", initialTopic = "", 
               timeTaken: totalRef.current - secondsRef.current,
               attemptId: workId.current ?? undefined,
               paperSource: paperSourceRecord,
-              paperAnnotations,
-              answerBooklet: answerBooklet.map(({ id, pageNumber, questionId, subQuestionRef, text, strokes, canvas }) => ({ id, pageNumber, questionId, subQuestionRef, text, strokes, canvas }))
+              answerBooklet: answerBooklet.map(({ id, pageNumber, questionId, text }) => ({ id, pageNumber, questionId, text }))
             })
           }, 35000);
           if (res.ok) {
@@ -387,6 +386,13 @@ export default function ExamWorkspace({ initialSubject = "", initialTopic = "", 
               seconds: secondsRef.current,
               totalSeconds: totalRef.current,
               flags,
+              paperMode: paperSourceRecord ? "original-paper" : "reconstructed-paper",
+              paperSource: paperSourceRecord,
+              paperAnnotations,
+              answerBooklet,
+              paperProof,
+              paperSubjectId,
+              canvas: canvasRef.current,
             });
           }
         } catch {
