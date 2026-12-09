@@ -1,6 +1,7 @@
 import { copyDeviceQuizCheckpointsToAccount } from "@/lib/learn/quizAttemptCheckpointMigration";
 import { offlineStorage } from "@/lib/offline/storage";
 import { localFirstStore } from "@/lib/local-first/store";
+import { localFirstDB } from "@/lib/local-first/db";
 
 let activeHandoff: Promise<void> | null = null;
 
@@ -16,6 +17,9 @@ export async function handoffDeviceWorkspaceToAccount(
   if (!deviceUserId.startsWith("device:") || !verifiedAccountUserId || verifiedAccountUserId.startsWith("device:")) {
     throw new Error("Workspace handoff requires a device workspace and a verified account");
   }
+  // Atomically bind this device workspace to its first verified account.
+  // A later account on a shared browser must never inherit the same guest data.
+  await localFirstDB.claimDeviceWorkspace(deviceUserId, verifiedAccountUserId);
   if (activeHandoff) return activeHandoff;
 
   activeHandoff = (async () => {
