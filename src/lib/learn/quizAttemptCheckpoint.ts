@@ -197,6 +197,8 @@ export interface SavedQuizAttemptResult {
 
 const resultId = (userId: string, attemptId: string) =>
   `quiz_attempt_result:${userId}:${attemptId}`;
+const browserResultId = (userId: string, attemptId: string) =>
+  `shadecode:learn:quiz-result:v1:${encodeURIComponent(userId)}:${encodeURIComponent(attemptId)}`;
 
 export async function saveQuizAttemptResult(
   userId: string,
@@ -213,10 +215,30 @@ export async function saveQuizAttemptResult(
       !Number.isFinite(result.percentage) || result.percentage < 0 || result.percentage > 100) {
     throw new Error("Quiz result is incomplete or invalid");
   }
-  await localFirstStore.upsert({
-    id: resultId(userId, result.attemptId),
-    entity: "study_state",
-    userId,
-    payload: { ...result, questions, savedAt: new Date().toISOString() },
-  });
+  const durableResult = { ...result, questions, savedAt: new Date().toISOString() };
+  let primaryError: unknown = null;
+  try {
+    await localFirstStore.upsert({
+      id: resultId(userId, result.attemptId),
+      entity: "study_state",
+      userId,
+      payload: durableResult,
+    });
+    return;
+  } catch (error) {
+    primaryError = error;
+  }
+
+  // Match the active checkpoint's browser-storage recovery lane so a local
+  // result can still be archived when IndexedDB is unavailable.
+  try {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(browserResultId(userId, result.attemptId), JSON.stringify(durableResult));
+      return;
+    }
+  } catch (fallbackError) {
+    if (primaryError) throw fallbackError;
+    return;
+  }
+  if (primaryError) throw primaryError;
 }
