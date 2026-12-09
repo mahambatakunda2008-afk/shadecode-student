@@ -176,6 +176,7 @@ describe("Cambridge question boundary regression", () => {
     expect(questions[0].questionText).toContain("(iii) Calculate the weight");
     expect(questions[0].questionText).toContain("(ii) State an equation");
   });
+});
 
 describe("paper learning question selection", () => {
   const questions = [
