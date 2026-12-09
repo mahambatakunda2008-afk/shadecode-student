@@ -185,10 +185,12 @@ class BaselineLocalStore {
     const current = await requestValue(attempts.get(key)) as LocalBaselineAttempt | undefined;
     if (!current || current.ownerId !== ownerId || current.status !== "in_progress") {
       transaction.abort();
+      await done.catch(() => undefined);
       throw new Error("Baseline attempt is not available for local editing");
     }
     if (!current.questions.some((question) => question.id === itemId)) {
       transaction.abort();
+      await done.catch(() => undefined);
       throw new Error("Question does not belong to this local baseline attempt");
     }
 
