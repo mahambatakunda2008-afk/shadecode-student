@@ -7,6 +7,7 @@ export type LearnerBrainEventType =
   | "lesson_checkin"
   | "lesson_section_viewed"
   | "lesson_reading_time"
+  | "baseline_topic_snapshot"
   | "generation_failed"
   | "checkpoint_answered"
   | "help_requested"
@@ -187,6 +188,7 @@ export async function buildLearnerBrainContext(
   const repeatedWrongChoices = summarizeRepeatedWrongChoices(checkpointRows);
   const directive = chooseLearningDirective(checkpointRows);
   const latestCheckIn = current.find((row) => row.event_type === "lesson_checkin");
+  const baselineSnapshots = current.filter((row) => row.event_type === "baseline_topic_snapshot").slice(0, 2);
   const historyRows = current.filter((row) => !["lesson_section_viewed", "lesson_reading_time", "lesson_checkin"].includes(String(row.event_type))).slice(0, 8);
   const viewedSections = new Set(current.filter((row) => row.event_type === "lesson_section_viewed").map((row) => String((row.metadata as Record<string, unknown> | null)?.sectionId ?? ""))).size;
   const readingSeconds = current.filter((row) => row.event_type === "lesson_reading_time").reduce((total, row) => {
@@ -198,6 +200,13 @@ export async function buildLearnerBrainContext(
   const lines = [
     "LEARNER MEMORY (private to this signed-in learner; signals from their other devices):",
     historyRows.length ? "Recent topic history: " + historyRows.map((row) => row.event_type + (row.outcome ? " (" + row.outcome + ")" : "")).join("; ") + "." : "No other recent topic events are recorded.",
+    baselineSnapshots.length
+      ? `Baseline topic snapshot: ${baselineSnapshots.map((row) => {
+          const metadata = row.metadata && typeof row.metadata === "object" ? row.metadata as Record<string, unknown> : {};
+          const score = typeof metadata.score === "number" && Number.isFinite(metadata.score) ? Math.round(metadata.score) : null;
+          return score === null ? "score unavailable" : `${score}%`;
+        }).join("; ")}. This is initial evidence from one bounded diagnostic, not a trend or proof of mastery. Verify with a fresh independent question.`
+      : "",
     demonstratedOutcomes.length
       ? `Recent demonstrated quiz evidence: ${demonstratedOutcomes.map((row) => {
           const metadata = row.metadata && typeof row.metadata === "object" ? row.metadata as Record<string, unknown> : {};
