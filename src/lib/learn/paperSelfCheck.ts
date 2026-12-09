@@ -125,12 +125,36 @@ const SUBJECT_BY_SYLLABUS: Record<string, string> = {
   "cambridge-9702": "Physics",
   "cambridge-9709": "Mathematics",
   "cambridge-9618": "Computer Science",
+  "zimsec-accounting-a": "Accounting",
+  "zimsec-accounting-o": "Accounting",
+  "zimsec-agriculture-o": "Agriculture",
+  "zimsec-biology-a": "Biology",
+  "zimsec-biology-o": "Biology",
+  "zimsec-business-studies-o": "Business Studies",
+  "zimsec-chemistry-a": "Chemistry",
+  "zimsec-chemistry-o": "Chemistry",
+  "zimsec-combined-science-o": "Combined Science",
+  "zimsec-commerce-o": "Commerce",
+  "zimsec-computer-science-a": "Computer Science",
+  "zimsec-computer-science-o": "Computer Science",
+  "zimsec-economics-a": "Economics",
+  "zimsec-english-language-o": "English Language",
+  "zimsec-geography-a": "Geography",
+  "zimsec-geography-o": "Geography",
+  "zimsec-history-o": "History",
+  "zimsec-mathematics-a": "Mathematics",
+  "zimsec-mathematics-o": "Mathematics",
+  "zimsec-ndebele-o": "Ndebele",
+  "zimsec-physics-a": "Physics",
+  "zimsec-physics-o": "Physics",
+  "zimsec-shona-o": "Shona",
 };
 
 const O_LEVEL_SYLLABI = new Set(["cambridge-0478", "cambridge-0580", "cambridge-0610", "cambridge-0620", "cambridge-0625"]);
 const AS_A_LEVEL_SYLLABI = new Set(["cambridge-9700", "cambridge-9701", "cambridge-9702", "cambridge-9709", "cambridge-9618"]);
 
 function levelForPaper(syllabusId: string, paper?: number) {
+  if (syllabusId.startsWith("zimsec-")) return syllabusId.endsWith("-o") ? "O Level" : "A Level";
   if (O_LEVEL_SYLLABI.has(syllabusId)) return "O Level";
   if (AS_A_LEVEL_SYLLABI.has(syllabusId)) return paper !== undefined && paper <= 2 ? "AS Level" : "A Level";
   return "Cambridge";
