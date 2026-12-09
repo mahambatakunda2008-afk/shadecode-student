@@ -98,4 +98,16 @@ describe('extractTopLevelQuestionsFromPages', () => {
     expect(questions[1].questionText).toContain('(a) The variation of stress');
   });
 
+  it('removes Cambridge page furniture without losing question starts', () => {
+    const questions = extractTopLevelQuestionsFromPages([
+      { pageNumber: 7, text: '7\\n9702/22/O/N/24\\n© UCLES 2024\\n[Turn over]\\n3\\n(a) Explain the stress-strain graph.\\nDO NOT WRITE IN THIS MARGIN\\n[Total: 4]' },
+      { pageNumber: 8, text: '8\\n9702/22/O/N/24\\n© UCLES 2024\\n(b) State the conditions for equilibrium.\\n[Total: 2]' },
+    ]);
+    expect(questions).toHaveLength(1);
+    expect(questions[0]).toMatchObject({ questionNumber: '3', sourcePageStart: 7, sourcePageEnd: 8, marks: 2 });
+    expect(questions[0].questionText).not.toContain('DO NOT WRITE IN THIS MARGIN');
+    expect(questions[0].questionText).not.toContain('9702/22/O/N/24');
+    expect(questions[0].questionText).not.toContain('UCLES');
+  });
+
 });
