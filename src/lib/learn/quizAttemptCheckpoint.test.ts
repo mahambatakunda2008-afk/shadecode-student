@@ -15,6 +15,7 @@ import {
   getQuizAttemptCheckpoint,
   sanitizeQuizQuestions,
   saveQuizAttemptCheckpoint,
+  saveQuizAttemptResult,
 } from "./quizAttemptCheckpoint";
 
 const questions = [{
@@ -97,6 +98,47 @@ describe("quiz attempt checkpoints", () => {
       confirmed: false,
       updatedAt: new Date(0).toISOString(),
     })).rejects.toThrow("invalid answers");
+    expect(store.upsert).not.toHaveBeenCalled();
+  });
+
+  it("archives a completed quiz result separately from the active checkpoint", async () => {
+    await saveQuizAttemptResult("learner-a", {
+      attemptId: "attempt-result-a",
+      lessonId: "lesson-a",
+      questions,
+      answers: [2],
+      correct: 1,
+      total: 1,
+      percentage: 100,
+      offlinePractice: true,
+      completedAt: new Date(0).toISOString(),
+    });
+
+    expect(store.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      id: "quiz_attempt_result:learner-a:attempt-result-a",
+      entity: "study_state",
+      userId: "learner-a",
+      payload: expect.objectContaining({
+        attemptId: "attempt-result-a",
+        answers: [2],
+        percentage: 100,
+        offlinePractice: true,
+      }),
+    }));
+  });
+
+  it("rejects incomplete result archives", async () => {
+    await expect(saveQuizAttemptResult("learner-a", {
+      attemptId: "attempt-result-a",
+      lessonId: "lesson-a",
+      questions,
+      answers: [],
+      correct: 0,
+      total: 1,
+      percentage: 0,
+      offlinePractice: true,
+      completedAt: new Date(0).toISOString(),
+    })).rejects.toThrow("incomplete or invalid");
     expect(store.upsert).not.toHaveBeenCalled();
   });
 
