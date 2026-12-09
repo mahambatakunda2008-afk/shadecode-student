@@ -40,6 +40,15 @@ describe("canonical learning events", () => {
     expect(normalizeLearningEvent({ ...base, type: "emotion.detected" }).status).toBe("unsupported");
   });
 
+  it("accepts lesson understanding check-ins as separate non-mastery events", () => {
+    const result = normalizeLearningEvent({ ...base, type: "lesson.checkin", sourceEventId: "lesson-checkin:lesson-a:attempt-a", metadata: { selfReported: true, understanding: "review" } });
+    expect(result.status).toBe("accepted");
+    if (result.status === "accepted") {
+      expect(result.event.kind).toBe("lesson_checkin");
+      expect(result.event.metadata).toEqual({ selfReported: true, understanding: "review" });
+    }
+  });
+
   it("rejects malformed timestamps instead of silently converting them to epoch time", () => {
     expect(normalizeLearningEvent({ ...base, occurredAt: "not-a-date" }).status).toBe("unsupported");
   });
