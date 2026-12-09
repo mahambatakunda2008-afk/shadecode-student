@@ -159,6 +159,29 @@ describe("quiz attempt checkpoints", () => {
     }));
   });
 
+  it("falls back to browser storage when the local-first result write fails", async () => {
+    store.upsert.mockRejectedValue(new Error("IndexedDB unavailable"));
+    const localStorage = { setItem: vi.fn(), getItem: vi.fn(), removeItem: vi.fn() };
+    vi.stubGlobal("window", { localStorage });
+
+    await expect(saveQuizAttemptResult("learner-a", {
+      attemptId: "attempt-result-fallback",
+      lessonId: "lesson-a",
+      questions,
+      answers: [2],
+      correct: 1,
+      total: 1,
+      percentage: 100,
+      offlinePractice: true,
+      completedAt: new Date(0).toISOString(),
+    })).resolves.toBeUndefined();
+
+    expect(localStorage.setItem).toHaveBeenCalledWith(
+      "shadecode:learn:quiz-result:v1:learner-a:attempt-result-fallback",
+      expect.stringContaining('"percentage":100'),
+    );
+  });
+
   it("rejects incomplete result archives", async () => {
     await expect(saveQuizAttemptResult("learner-a", {
       attemptId: "attempt-result-a",
