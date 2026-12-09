@@ -10,7 +10,7 @@ import { gradeForPercentage } from "@/lib/challenge/fromResult";
 import { trackEvent } from "@/lib/traction/client";
 import { recordVerifyLearningSignal } from "@/lib/cortex/verify/learner-model-store";
 import { clearVerifyInterventionReceipt, getVerifyInterventionReceipt } from "@/lib/cortex/verify/intervention-tracker";
-import { clearQuizAttemptCheckpoint, getQuizAttemptCheckpoint, saveQuizAttemptCheckpoint } from "@/lib/learn/quizAttemptCheckpoint";
+import { getQuizAttemptCheckpoint, saveQuizAttemptCheckpoint } from "@/lib/learn/quizAttemptCheckpoint";
 import { offlineStorage } from "@/lib/offline/storage";
 import { getLocalLearnerId } from "@/lib/local-first/identity";
 import {
@@ -126,7 +126,7 @@ export default function QuizPage() {
       }
     }
     void trackEvent("quiz_completed", { source: "lesson_quiz", subject: subject || undefined, correct, total: completedQuestions.length, percentage });
-    void clearQuizAttemptCheckpoint(userId, lessonId).catch(() => {});
+    // Keep the completed attempt checkpoint until a replacement attempt has been\n    // durably saved. Clearing here races with an immediate retake and can erase\n    // the new attempt if the asynchronous delete finishes after its upsert.
   }
 
   async function saveCheckpoint(
