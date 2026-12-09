@@ -100,7 +100,18 @@ export function extractTopLevelQuestionsFromPages(pages: ExtractedPage[]): Extra
   let lastAcceptedNumber: number | null = null;
   for (const page of pages) {
     const normalized = page.text.replace(/\r\n?/g, '\n').replace(/\f/g, '\n');
-    for (const line of normalized.split('\n')) {
+    const lines = normalized.split('\n');
+    for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
+      let line = lines[lineIndex];
+      // PDF text extraction can place the question number and its first
+      // Cambridge subpart on separate visual rows (especially near page
+      // headers). Rejoin only the unambiguous "N" + "(a)" pair.
+      const numberOnly = /^\\s*(\\d{1,2})\\s*$/.exec(line);
+      const nextCambridgePart = lines[lineIndex + 1]?.match(/^\\s*\\(\\s*a\\s*\\)\\s*(.*)$/i);
+      if (numberOnly && nextCambridgePart) {
+        line = `${numberOnly[1]} (a) ${nextCambridgePart[1]}`;
+        lineIndex += 1;
+      }
       const explicit = EXPLICIT_TOP_LEVEL.exec(line);
       const cambridge = explicit ? null : CAMBRIDGE_TOP_LEVEL.exec(line);
       const plain = explicit || cambridge ? null : PLAIN_TOP_LEVEL.exec(line);
