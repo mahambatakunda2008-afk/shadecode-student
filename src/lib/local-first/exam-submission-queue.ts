@@ -1,4 +1,5 @@
 import type { ExamAnswer, ExamQuestion, ExamResults } from "@/lib/exam/types";
+import type { ExamAnswerBookletPage, ExamPaperPageAnnotations, ExamPaperSource } from "./exam-attempt";
 import { fetchWithTimeout } from "@/lib/async/fetchWithTimeout";
 import { getLocalExamResult, saveExamResult, submitExamLocally } from "./exam-result";
 import { localFirstStore } from "./store";
@@ -15,6 +16,9 @@ export interface PendingExamSubmission {
   submittedAt: string;
   paperProof?: string | null;
   paperSubjectId?: string | null;
+  paperSource?: ExamPaperSource;
+  paperAnnotations?: ExamPaperPageAnnotations[];
+  answerBooklet?: ExamAnswerBookletPage[];
 }
 
 const idFor = (userId: string, attemptId: string) => `exam_submission:${userId}:${attemptId}`;
@@ -67,6 +71,9 @@ async function runQueuedExamSubmissionSync(userId: string, accessToken: string):
           answers: item.answers,
           timeTaken: item.timeTaken,
           attemptId: item.attemptId,
+          paperSource: item.paperSource,
+          paperAnnotations: item.paperAnnotations,
+          answerBooklet: item.answerBooklet,
         }),
       }, 35000);
       if (!response.ok) throw new Error(`Server marking failed (${response.status})`);
