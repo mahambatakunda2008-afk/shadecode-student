@@ -434,40 +434,50 @@ export default function LessonDetailPage() {
   };
 
   useEffect(() => {
+    let cancelled = false;
     (async () => {
-      const sb = createClient();
-      try {
-        const { data } = await sb.auth.getSession();
-        if (data?.session) { setCurrentUser(data.session.user.id); await loadLesson(data.session.access_token, data.session.user.id); return; }
-      } catch {}
-      // Session restoration is optional for reading a downloaded lesson.
-      // This local identity never authorizes a cloud request, even while online.
+      // Restore the downloaded lesson before attempting any account/session work.
       const rememberedUserId = getLocalLearnerId();
+      let hasDeviceCopy = false;
       if (rememberedUserId) {
         setCurrentUser(rememberedUserId);
         try {
           const cached = await offlineStorage.getLesson(lessonId, rememberedUserId);
-          if (cached) {
+          if (cached && !cancelled) {
             const cachedLesson: Lesson = {
-              ...cached,
-              description: cached.description ?? "",
-              difficulty: cached.difficulty ?? "medium",
-              progress: cached.progress ?? 0,
+              ...cached, description: cached.description ?? "",
+              difficulty: cached.difficulty ?? "medium", progress: cached.progress ?? 0,
               completed: cached.completed ?? false,
               blocks: (cached.blocks as unknown as LessonBlock[]) ?? [],
               updated_at: cached.lastSyncedAt,
             };
             setLesson(await applyPendingLocalProgress(cachedLesson, rememberedUserId));
             setLoading(false);
-            return;
+            hasDeviceCopy = true;
           }
-        } catch {
-          // The local cache may be unavailable or not yet initialized.
-        }
+        } catch { /* Continue to the cloud fallback if the device cache is unavailable. */ }
       }
-      setError("This lesson has not been saved on this device yet. Open it while online to make it available offline.");
-      setLoading(false);
+      // Session restoration only supplies a cloud token. It never gates a cached lesson.
+      try {
+        const { data } = await createClient().auth.getSession();
+        if (cancelled || !data?.session) {
+          if (!hasDeviceCopy && !cancelled) setError("This lesson has not been saved on this device yet. Open it while online to make it available offline.");
+          if (!cancelled) setLoading(false);
+          return;
+        }
+        const session = data.session;
+        setCurrentUser(session.user.id);
+        if (hasDeviceCopy) {
+          setAccessToken(session.access_token);
+          return;
+        }
+        await loadLesson(session.access_token, session.user.id);
+      } catch {
+        if (!hasDeviceCopy && !cancelled) setError("This lesson has not been saved on this device yet. Open it while online to make it available offline.");
+        if (!cancelled) setLoading(false);
+      }
     })();
+    return () => { cancelled = true; };
   }, [lessonId]);
 
   useEffect(() => {
