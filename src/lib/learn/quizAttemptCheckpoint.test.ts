@@ -4,6 +4,7 @@ const store = vi.hoisted(() => ({
   get: vi.fn(),
   upsert: vi.fn(),
   remove: vi.fn(),
+  list: vi.fn(),
 }));
 
 vi.mock("@/lib/local-first/store", () => ({
@@ -13,6 +14,7 @@ vi.mock("@/lib/local-first/store", () => ({
 import {
   clearQuizAttemptCheckpoint,
   getQuizAttemptCheckpoint,
+  getQuizAttemptResults,
   sanitizeQuizQuestions,
   saveQuizAttemptCheckpoint,
   saveQuizAttemptResult,
@@ -33,6 +35,7 @@ describe("quiz attempt checkpoints", () => {
     store.get.mockResolvedValue(null);
     store.upsert.mockResolvedValue(undefined);
     store.remove.mockResolvedValue(undefined);
+    store.list.mockResolvedValue([]);
   });
 
   it("preserves a downloaded answer key for local self-marked practice", () => {
@@ -180,6 +183,56 @@ describe("quiz attempt checkpoints", () => {
       "shadecode:learn:quiz-result:v1:learner-a:attempt-result-fallback",
       expect.stringContaining('"percentage":100'),
     );
+  });
+
+  it("lists completed attempts for only the requested learner and lesson", async () => {
+    store.list.mockResolvedValue([
+      {
+        id: "quiz_attempt_result:learner-a:attempt-a",
+        userId: "learner-a",
+        payload: {
+          attemptId: "attempt-a", lessonId: "lesson-a", questions, answers: [2],
+          correct: 1, total: 1, percentage: 100, offlinePractice: true,
+          completedAt: "2026-12-09T09:00:00.000Z",
+        },
+      },
+      {
+        id: "quiz_attempt_result:learner-a:attempt-b",
+        userId: "learner-a",
+        payload: {
+          attemptId: "attempt-b", lessonId: "lesson-b", questions, answers: [0],
+          correct: 0, total: 1, percentage: 0, offlinePractice: false,
+          completedAt: "2026-12-09T09:01:00.000Z",
+        },
+      },
+    ]);
+
+    const results = await getQuizAttemptResults("learner-a", "lesson-a");
+    expect(store.list).toHaveBeenCalledWith("study_state", "learner-a");
+    expect(results.map((result) => result.attemptId)).toEqual(["attempt-a"]);
+  });
+
+  it("returns browser-archived attempts when IndexedDB listing fails", async () => {
+    store.list.mockRejectedValue(new Error("IndexedDB unavailable"));
+    const result = {
+      attemptId: "attempt-browser",
+      lessonId: "lesson-a",
+      questions,
+      answers: [2],
+      correct: 1,
+      total: 1,
+      percentage: 100,
+      offlinePractice: true,
+      completedAt: "2026-12-09T09:00:00.000Z",
+    };
+    const localStorage = {
+      length: 1,
+      key: vi.fn().mockReturnValue("shadecode:learn:quiz-result:v1:learner-a:attempt-browser"),
+      getItem: vi.fn().mockReturnValue(JSON.stringify(result)),
+    };
+    vi.stubGlobal("window", { localStorage });
+
+    await expect(getQuizAttemptResults("learner-a", "lesson-a")).resolves.toEqual([result]);
   });
 
   it("rejects incomplete result archives", async () => {
