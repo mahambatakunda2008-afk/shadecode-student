@@ -65,7 +65,7 @@ export default function BaselineAssessment() {
     }
     setAccessToken(session.access_token);
     return session.access_token;
-  }, [supabase, user?.id]);
+  }, [supabase, user]);
 
   const syncPending = useCallback(async (active: LocalBaselineAttempt, token: string | null) => {
     if (!token || !navigator.onLine) return;
@@ -128,7 +128,7 @@ export default function BaselineAssessment() {
     setAttempt(saved);
     await syncPending(saved, token);
     if (payload.resumed) setMessage("Your previous assessment has been restored.");
-  }, [user?.id, refreshSession, supabase, syncPending]);
+  }, [user, refreshSession, supabase, syncPending]);
 
   useEffect(() => {
     const handleOnline = () => {
