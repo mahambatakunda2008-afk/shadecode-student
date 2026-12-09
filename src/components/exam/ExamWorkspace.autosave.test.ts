@@ -71,4 +71,17 @@ describe("Exam Sim local autosave feedback", () => {
     expect(workspace).toContain("restoreExamSeconds(saved.seconds, saved.totalSeconds, saved.startedAt)");
   });
 
+
+  it("restores reconstructed-paper written working from the attempt before consulting the browser cache", () => {
+    const canvas = read("src/components/studyspace/StudyCanvas.tsx");
+    const attempt = read("src/lib/local-first/exam-attempt.ts");
+    const paper = read("src/components/exam/ExamReconstructedPaper.tsx");
+    const workspace = read("src/components/exam/ExamWorkspace.tsx");
+    expect(attempt).toContain("writtenWorking?: string");
+    expect(paper).toContain("initialWorking={pageAnnotations.find((entry) => entry.pageIndex === pageIndex)?.writtenWorking}");
+    expect(paper).toContain("onWorkingChange={(working) => onPageWorkingChange(pageIndex, working)}");
+    expect(workspace).toContain("onPageWorkingChange={(pageIndex, writtenWorking)");
+    expect(canvas).toContain("if(initialWorking === undefined)");
+    expect(canvas).toContain("onWorkingChange?.(value)");
+  });
 });
