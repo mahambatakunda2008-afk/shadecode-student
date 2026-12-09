@@ -241,10 +241,10 @@ export default function BaselineAssessment() {
     }
   }
 
-  if (loading) return <main className="mx-auto max-w-3xl px-4 py-12"><p className="text-sm text-[var(--muted-foreground)]">Preparing your starting check…</p></main>;
+  if (loading) return <div className="mx-auto max-w-3xl px-4 py-12"><p className="text-sm text-[var(--muted-foreground)]">Preparing your starting check…</p></div>;
 
   if (!eligible) return (
-    <main className="mx-auto max-w-3xl px-4 py-12">
+    <div className="mx-auto max-w-3xl px-4 py-12">
       <Link href="/dashboard" className="inline-flex items-center gap-2 text-sm text-[var(--muted-foreground)]"><ArrowLeft className="h-4 w-4" /> Dashboard</Link>
       <section className="mt-8 rounded-3xl border border-[var(--card-border)] bg-[var(--surface)] p-7">
         <p className="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">Starting check</p>
@@ -252,11 +252,11 @@ export default function BaselineAssessment() {
         <p className="mt-3 text-sm leading-6 text-[var(--muted-foreground)]">Baseline checks are being added syllabus by syllabus. Your current learning tools are ready to use, and nothing is locked while coverage expands.</p>
         <Link href="/learn" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-3 text-sm font-semibold text-white">Go to Learn <ArrowRight className="h-4 w-4" /></Link>
       </section>
-    </main>
+    </div>
   );
 
   if (result) return (
-    <main className="mx-auto max-w-4xl px-4 py-10">
+    <div className="mx-auto max-w-4xl px-4 py-10">
       <Link href="/dashboard" className="inline-flex items-center gap-2 text-sm text-[var(--muted-foreground)]"><ArrowLeft className="h-4 w-4" /> Dashboard</Link>
       <section className="mt-6 rounded-3xl border border-[var(--card-border)] bg-[var(--surface)] p-7">
         <CheckCircle2 className="h-7 w-7 text-[var(--primary)]" />
@@ -268,11 +268,11 @@ export default function BaselineAssessment() {
         </div>
         <Link href="/learn" className="mt-7 inline-flex items-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-3 text-sm font-semibold text-white">Start learning <ArrowRight className="h-4 w-4" /></Link>
       </section>
-    </main>
+    </div>
   );
 
   return (
-    <main className="mx-auto max-w-4xl px-4 py-8">
+    <div className="mx-auto max-w-4xl px-4 py-8">
       <div className="flex items-center justify-between gap-3">
         <Link href="/dashboard" className="inline-flex items-center gap-2 text-sm text-[var(--muted-foreground)]"><ArrowLeft className="h-4 w-4" /> Dashboard</Link>
         <span className="inline-flex items-center gap-2 text-xs text-[var(--muted-foreground)]">{online ? <Cloud className="h-4 w-4" /> : <CloudOff className="h-4 w-4" />}{online ? "Sync available" : "Device saving"}</span>
@@ -307,6 +307,6 @@ export default function BaselineAssessment() {
         {message && <p role="status" className="mt-5 rounded-xl bg-[var(--surface-2)] px-4 py-3 text-sm text-[var(--muted-foreground)]">{message}</p>}
       </section>
       <p className="mt-4 text-center text-xs text-[var(--muted-foreground)]">Your answers are checkpointed on this device before sync. You can leave and resume later.</p>
-    </main>
+    </div>
   );
 }
