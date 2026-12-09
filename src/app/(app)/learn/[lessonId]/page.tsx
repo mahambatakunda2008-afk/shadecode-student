@@ -697,6 +697,8 @@ export default function LessonDetailPage() {
       {lesson && currentUser && <LessonActivityTracker
         lessonId={lesson.id}
         userId={currentUser}
+        subject={lesson.subject}
+        topic={lesson.title}
         onViewedSections={(sections) => setViewedSections(previous => {
           const merged = Array.from(new Set([...previous, ...sections]));
           try { localStorage.setItem(`lesson_sections:${currentUser}:${lessonId}`, JSON.stringify(merged)); } catch {}
