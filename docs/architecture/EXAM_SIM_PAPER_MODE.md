@@ -100,12 +100,12 @@ Coordinates must be page-relative, not viewport-relative, so zoom, resize and de
 
 1. **Foundation audit:** inspect existing PDF rendering/worker setup, StudyCanvas, exam attempt schema, local-first store, sync protocol, paper ingestion/provenance and E2E coverage. Record reuse points and gaps.
 2. **Paper source model:** define immutable source metadata, page dimensions, hashes and provenance for uploaded/curated/generated papers. No AI reconstruction required.
-3. **Original PDF viewer:** first implementation committed in `ExamPaperViewer.tsx` and integrated into the existing ExamWorkspace. It accepts a learner-selected PDF, renders one page at a time with PDF.js, page navigation and bounded zoom, and records the source SHA-256 plus page metadata on the attempt. **Not yet release-complete:** browser/worker verification, multi-page regression fixtures, and durable PDF-byte storage across reload/device recovery remain outstanding.
+3. **Original PDF viewer:** first implementation committed in `ExamPaperViewer.tsx` and integrated into the existing ExamWorkspace. It accepts a learner-selected PDF, renders one page at a time with PDF.js, page navigation and bounded zoom, and records the source SHA-256 plus page metadata on the attempt. **Not yet release-complete:** browser/worker verification and multi-page regression fixtures remain outstanding. PDF bytes now have a separate device-local IndexedDB sidecar keyed by account, attempt and SHA-256; cross-device PDF sync is intentionally not included.
 4. **Annotation engine:** first implementation committed: page-relative pen, highlighter, eraser and undo are layered over the read-only PDF canvas. Vector strokes are stored in the existing local exam attempt and restored from the saved attempt. **Not yet release-complete:** stylus pressure calibration, typed text objects, accessibility, pointer edge cases and end-to-end reload recovery tests remain outstanding.
 5. **Answer booklet:** first implementation committed: learners can add continuation pages, associate a page with an exam question, type longer responses and add handwritten working through the existing StudyCanvas. Booklet page text and canvas data are stored with the existing local exam attempt. **Not yet release-complete:** test multi-page persistence/recovery and ensure booklet content is included in marking/submission payloads with clear question mapping.
 
 
-6. **Durable recovery:** persist annotations and booklet content in the existing local-first attempt store; implement incremental writes, revisions, reconnect sync and conflict handling.
+6. **Durable recovery:** first device-local PDF recovery implementation committed. The original PDF Blob is stored separately from attempt JSON and restored by account + attempt + content hash; annotations and booklet remain in the local-first attempt. The PDF binary is not included in ordinary sync bundles. **Still open:** browser refresh/restart/offline tests, storage quota/private mode, account-switch isolation and cross-device source recovery.
 7. **Exam lifecycle integration:** timer, flags, navigator, review, submission, resume and immutable attempt snapshot work identically in both formats.
 8. **Marking and Cortex:** preserve provenance, add editable transcription where useful, and feed only trusted graded outcomes into canonical learning events.
 9. **Reconstructed digital paper:** build only from verified structured content, with a clear fallback to the original source when confidence or layout fidelity is insufficient.
@@ -113,7 +113,7 @@ Coordinates must be page-relative, not viewport-relative, so zoom, resize and de
 
 ## Current implementation notes
 
-- The initial viewer currently holds the selected PDF in memory for the active browser session. The attempt stores its content hash, source metadata and page-relative annotation vectors, **not the PDF bytes**. Reopening the same paper after a full reload is not yet supported; do not describe this as durable paper recovery until the source blob is stored in the account/device-scoped local database and tested.
+- The viewer stores the original PDF Blob in a dedicated device-local IndexedDB sidecar, separate from attempt JSON and normal sync bundles. It is keyed by authenticated user, attempt ID and SHA-256 fingerprint. Same-device restoration is implemented but still requires real-browser verification. If the Blob is missing, the learner must re-select the original PDF; cross-device PDF binary sync is not implemented.
 - PDF worker URL resolution uses the installed `pdfjs-dist` legacy worker bundle. Verify it in the real Next.js browser build; a successful TypeScript check alone is not sufficient.
 
 ## Acceptance gates
