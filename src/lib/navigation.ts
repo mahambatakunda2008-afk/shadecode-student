@@ -58,7 +58,7 @@ export const NAV_ITEMS: Record<string, NavItem> = {
   exams: { href: "/exams", label: "Assessments", icon: ClipboardCheck, feature: "assessments" },
   examHub: { href: "/exam-hub", label: "Past Papers", icon: Files, feature: "past-papers" },
   examSim: { href: "/exam-sim", label: "Exam Sim", icon: ClipboardCheck, feature: "exam-sim" },
-  verify: { href: "/cortex-verify", label: "Cortex Verify", icon: FileCheck2, feature: "workmate" },
+  verify: { href: "/cortex-verify", label: "Cortex Verify", icon: FileCheck2 },
   learn: { href: "/learn", label: "Learn", icon: BookOpen, feature: "learn" },
   teacherTutorials: { href: "/learn/tutorials", label: "Tutorials", icon: MonitorPlay, feature: "tutorials" },
   compLab: { href: "/comp-lab", label: "Comp Lab", icon: Code2, feature: "code-lab" },
