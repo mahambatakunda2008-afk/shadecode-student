@@ -610,7 +610,6 @@ export default function QuizPage() {
     if (selected === null || submitting) return;
     const newAnswers = [...answers, selected];
     if (current < questions.length - 1) {
-      await saveCheckpoint(newAnswers, current + 1, null, false);
       const stepSaved = await saveCheckpoint(newAnswers, current + 1, null, false);
       if (!stepSaved) {
         setSubmissionError("This answer could not be saved yet. Try again before moving on.");
