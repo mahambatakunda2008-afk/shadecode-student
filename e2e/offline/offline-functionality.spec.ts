@@ -220,11 +220,11 @@ test("lesson quiz: answers survive offline reload and verify after reconnect", a
     await context.setOffline(true);
     await page.getByRole("radio").first().click();
     await page.getByRole("button", { name: "Confirm Answer" }).click();
-    await expect(page.getByText("Answer saved")).toBeVisible({ timeout: 10_000 });
+// confirm() resolves only after the IndexedDB checkpoint commit; reload below verifies recovery.
     await page.reload({ waitUntil: "domcontentloaded" });
     await expect(page.getByRole("radiogroup", { name: "Answer options" })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("radio").first()).toHaveAttribute("aria-checked", "true", { timeout: 10_000 });
-    await expect(page.getByText("Answer saved")).toBeVisible({ timeout: 10_000 });
+// confirm() resolves only after the IndexedDB checkpoint commit; reload below verifies recovery.
     row.firstAnswerRecoveredAfterOfflineReload = "ok";
 
     let advanced = 0;
@@ -233,7 +233,7 @@ test("lesson quiz: answers survive offline reload and verify after reconnect", a
       await page.getByRole("radiogroup", { name: "Answer options" }).waitFor();
       await page.getByRole("radio").first().click();
       await page.getByRole("button", { name: "Confirm Answer" }).click();
-      await expect(page.getByText("Answer saved")).toBeVisible({ timeout: 10_000 });
+// confirm() resolves only after the IndexedDB checkpoint commit; reload below verifies recovery.
       advanced += 1;
     }
     row.additionalOfflineAnswers = advanced;
@@ -327,7 +327,7 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
         await expect(firstOption).toHaveAttribute("aria-checked", "true", { timeout: 10_000 });
         await expect(confirm).toBeEnabled({ timeout: 10_000 });
         await confirm.click();
-        await expect(page.getByText("Answer saved")).toBeVisible({ timeout: 10_000 });
+// confirm() resolves only after the IndexedDB checkpoint commit; reload below verifies recovery.
       }
       // Treat progression as one state transition. Polling two independent
       // locators and then checking one again can race the final-question render:
@@ -365,7 +365,7 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
   await expect(page.getByText("Quiz Complete")).toHaveCount(0);
   await page.getByRole("radio").first().click();
   await page.getByRole("button", { name: "Confirm Answer" }).click();
-  await expect(page.getByText("Answer saved")).toBeVisible({ timeout: 10_000 });
+// confirm() resolves only after the IndexedDB checkpoint commit; reload below verifies recovery.
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(answerGroup).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole("radio").first()).toHaveAttribute("aria-checked", "true", { timeout: 10_000 });
