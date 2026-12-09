@@ -1,0 +1,106 @@
+const DB_NAME = "shadecode-exam-paper-blobs";
+const DB_VERSION = 1;
+const STORE = "papers";
+
+type PaperBlobRecord = {
+  key: string;
+  userId: string;
+  attemptId: string;
+  contentHash: string;
+  fileName: string;
+  mimeType: string;
+  size: number;
+  blob: Blob;
+  updatedAt: number;
+};
+
+function recordKey(userId: string, attemptId: string, contentHash: string) {
+  if (!userId || !attemptId || !contentHash) throw new Error("Paper storage requires an account, attempt and source fingerprint.");
+  return [userId, attemptId, contentHash].join(":");
+}
+
+function openDatabase(): Promise<IDBDatabase> {
+  if (typeof indexedDB === "undefined") return Promise.reject(new Error("This browser does not support offline paper storage."));
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: "key" });
+    };
+    request.onsuccess = () => {
+      const db = request.result;
+      db.onversionchange = () => db.close();
+      resolve(db);
+    };
+    request.onerror = () => reject(request.error ?? new Error("Could not open local paper storage."));
+    request.onblocked = () => reject(new Error("Local paper storage is busy in another tab. Close the other tab and try again."));
+  });
+}
+
+export async function saveExamPaperBlob(input: {
+  userId: string;
+  attemptId: string;
+  contentHash: string;
+  fileName: string;
+  blob: Blob;
+}): Promise<void> {
+  if (input.blob.size > 40 * 1024 * 1024) throw new Error("Paper exceeds the 40 MB local storage limit.");
+  const db = await openDatabase();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction(STORE, "readwrite");
+      transaction.objectStore(STORE).put({
+        key: recordKey(input.userId, input.attemptId, input.contentHash),
+        userId: input.userId,
+        attemptId: input.attemptId,
+        contentHash: input.contentHash,
+        fileName: input.fileName,
+        mimeType: input.blob.type || "application/pdf",
+        size: input.blob.size,
+        blob: input.blob,
+        updatedAt: Date.now(),
+      } satisfies PaperBlobRecord);
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error ?? new Error("Could not save the original paper on this device."));
+      transaction.onabort = () => reject(transaction.error ?? new Error("Paper storage was interrupted."));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+export async function getExamPaperBlob(userId: string, attemptId: string, contentHash: string): Promise<{ blob: Blob; fileName: string } | null> {
+  const db = await openDatabase();
+  try {
+    return await new Promise((resolve, reject) => {
+      const transaction = db.transaction(STORE, "readonly");
+      const request = transaction.objectStore(STORE).get(recordKey(userId, attemptId, contentHash));
+      request.onsuccess = () => {
+        const record = request.result as PaperBlobRecord | undefined;
+        if (!record || record.userId !== userId || record.attemptId !== attemptId || record.contentHash !== contentHash || !(record.blob instanceof Blob)) {
+          resolve(null);
+          return;
+        }
+        resolve({ blob: record.blob, fileName: record.fileName });
+      };
+      request.onerror = () => reject(request.error ?? new Error("Could not read the saved examination paper."));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+export async function deleteExamPaperBlob(userId: string, attemptId: string, contentHash: string): Promise<void> {
+  const db = await openDatabase();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction(STORE, "readwrite");
+      transaction.objectStore(STORE).delete(recordKey(userId, attemptId, contentHash));
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error ?? new Error("Could not remove the saved paper."));
+    });
+  } finally {
+    db.close();
+  }
+}
