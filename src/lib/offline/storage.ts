@@ -136,7 +136,7 @@ class OfflineStorage {
     await this.init();
     let copied = 0;
     let skipped = 0;
-    const copyRows = async <T extends Record<string, unknown>>(
+    const copyRows = async <T extends object>(
       storeName: string,
       rows: T[],
       sourceOwnerField: string,
@@ -144,7 +144,7 @@ class OfflineStorage {
       mapOwner: (row: T) => T,
     ) => {
       for (const row of rows) {
-        if (row[sourceOwnerField] !== deviceUserId) continue;
+        if ((row as Record<string, unknown>)[sourceOwnerField] !== deviceUserId) continue;
         const key = targetKey(row);
         if (await this.get(storeName, key)) {
           skipped += 1;
