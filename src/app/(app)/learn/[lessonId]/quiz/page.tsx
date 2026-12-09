@@ -160,6 +160,57 @@ export default function QuizPage() {
 
   useEffect(() => {
     (async () => {
+      // Restore the device-owned quiz before touching Supabase auth. A slow,
+      // expired or unavailable session must never hold the learner at a spinner.
+      const localUserId = getLocalLearnerId();
+      if (localUserId) {
+        setQuizUserId(localUserId);
+        const localCheckpoint = await getQuizAttemptCheckpoint(localUserId, lessonId).catch(() => null);
+        if (localCheckpoint) {
+          quizAttemptIdRef.current = localCheckpoint.attemptId;
+          setQuestions(localCheckpoint.questions);
+          setAnswers(localCheckpoint.completedOffline && localCheckpoint.selected !== null
+            ? [...localCheckpoint.answers, localCheckpoint.selected]
+            : localCheckpoint.answers);
+          setCurrent(localCheckpoint.current);
+          setSelected(localCheckpoint.selected);
+          setConfirmed(localCheckpoint.confirmed);
+          setOfflinePractice(localCheckpoint.offlinePractice === true);
+          setPhase(localCheckpoint.offlinePractice && localCheckpoint.completedOffline ? "results" : "quiz");
+        } else {
+          const localQuiz = await offlineStorage.getQuiz(lessonId, localUserId).catch(() => null);
+          if (localQuiz?.questions?.length) {
+            const localQuestions = localQuiz.questions.map(question => ({
+              id: question.id,
+              question: question.question,
+              options: question.options,
+              correctIndex: question.correctIndex,
+              explanation: question.explanation,
+            }));
+            const localAttemptId = createQuizAttemptId();
+            try {
+              await saveQuizAttemptCheckpoint(localUserId, {
+                attemptId: localAttemptId, lessonId, questions: localQuestions, answers: [],
+                current: 0, selected: null, confirmed: false, offlinePractice: true,
+                updatedAt: new Date().toISOString(),
+              });
+              quizAttemptIdRef.current = localAttemptId;
+              setQuestions(localQuestions);
+              setAnswers([]);
+              setCurrent(0);
+              setSelected(null);
+              setConfirmed(false);
+              setOfflinePractice(true);
+              setPhase("quiz");
+            } catch {
+              setErrMsg("The downloaded quiz could not be saved for recovery on this device.");
+              setPhase("error");
+              return;
+            }
+          }
+        }
+      }
+
       let session = null as Awaited<ReturnType<ReturnType<typeof createClient>["auth"]["getSession"]>>["data"]["session"];
       try {
         const sb = createClient();
