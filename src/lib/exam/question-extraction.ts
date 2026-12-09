@@ -91,19 +91,26 @@ export function extractTopLevelQuestionsFromPages(pages: ExtractedPage[]): Extra
     if (question) questions.push(question);
   };
 
+  let lastAcceptedNumber: number | null = null;
   for (const page of pages) {
-    const normalized = page.text.replace(/\r\n?/g, '\n').replace(/\f/g, '\n');
-    for (const line of normalized.split('\n')) {
+    const normalized = page.text.replace(/\\r\\n?/g, '\\n').replace(/\\f/g, '\\n');
+    for (const line of normalized.split('\\n')) {
       const explicit = EXPLICIT_TOP_LEVEL.exec(line);
       const plain = explicit ? null : PLAIN_TOP_LEVEL.exec(line);
       const match = explicit ?? plain;
-      if (match) {
+      const candidateNumber = match ? Number(match[1]) : Number.NaN;
+      // Reject repeated page furniture, list numbering and implausible jumps.
+      const accepted = Boolean(match && Number.isInteger(candidateNumber) &&
+        candidateNumber >= 1 && candidateNumber <= 40 &&
+        (lastAcceptedNumber === null || candidateNumber === lastAcceptedNumber + 1));
+      if (accepted && match) {
         flush();
         currentNumber = match[1];
         currentLines = [match[2]];
         sourcePageStart = page.pageNumber;
         sourcePageEnd = page.pageNumber;
         extractionMethod = explicit ? 'explicit-numbering' : 'plain-numbering';
+        lastAcceptedNumber = candidateNumber;
       } else if (currentNumber) {
         currentLines.push(line);
         sourcePageEnd = page.pageNumber;
