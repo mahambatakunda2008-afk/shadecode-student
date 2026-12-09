@@ -577,7 +577,7 @@ export default function QuizPage() {
             const retryResult = await retryResponse.json();
             if (retryResponse.ok) {
               if (retryReceiptId && retryResult.verifyInterventionLinked === true) clearVerifyInterventionReceipt(session.user.id, retryReceiptId);
-              applyVerifiedResult(retryResult, recoveredQuestions, lockedAnswers, session.user.id, resolvedSubject, resolvedTopic);
+              await applyVerifiedResult(retryResult, recoveredQuestions, lockedAnswers, session.user.id, resolvedSubject, resolvedTopic);
               return;
             }
             await saveQuizAttemptCheckpoint(session.user.id, {
@@ -829,7 +829,7 @@ export default function QuizPage() {
       const result = await response.json();
       if (!response.ok) throw new Error(result?.error || "Could not verify this quiz. Please retry.");
       if (verifyReceiptId && result.verifyInterventionLinked === true) clearVerifyInterventionReceipt(quizUserId, verifyReceiptId);
-      applyVerifiedResult(result, questions, newAnswers, quizUserId, lessonSubject, lessonTopic);
+      await applyVerifiedResult(result, questions, newAnswers, quizUserId, lessonSubject, lessonTopic);
       if (reviewSessionIdRef.current) {
         try { sessionStorage.removeItem("shadecode:cortex:active-review:v1"); } catch {}
       }
