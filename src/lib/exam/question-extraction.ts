@@ -135,8 +135,8 @@ export function extractTopLevelQuestionsFromPages(pages: ExtractedPage[]): Extra
       const plainLooksLikeQuestion = /^(?:a|an|the|state|define|describe|explain|calculate|solve|answer|question|main|next|determine|show|find|sketch|draw|deduce|suggest|compare|estimate|write|give|name|identify|use|construct|complete|derive|prove|evaluate|discuss|outline|measure|plot|label|what|which|why|how)\b/i.test(match?.[2] ?? "");
       // Reject repeated page furniture, list numbering and implausible jumps.
       const firstCambridgeBoundary = Boolean(cambridge && currentNumber === null && lastAcceptedNumber === null);
-      const continuingCambridgeBoundary = Boolean(cambridge && cambridgePaperMode && lastAcceptedNumber !== null && candidateNumber === lastAcceptedNumber + 1);
-      const accepted = Boolean(match && plainLooksLikeQuestion && Number.isInteger(candidateNumber) &&
+      const continuingCambridgeBoundary = Boolean(cambridge && cambridgePaperMode && lastAcceptedNumber !== null && candidateNumber > lastAcceptedNumber);
+      const accepted = Boolean(match && (cambridge || plainLooksLikeQuestion) && Number.isInteger(candidateNumber) &&
         candidateNumber >= 1 && candidateNumber <= 40 &&
         (firstCambridgeBoundary || continuingCambridgeBoundary ||
           (explicit && !cambridgePaperMode && (lastAcceptedNumber === null || candidateNumber > lastAcceptedNumber)) ||
