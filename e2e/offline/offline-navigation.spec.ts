@@ -128,13 +128,16 @@ test("offline navigation across the core screens", async ({ page, context }) => 
   const offlineRsc: Record<string, unknown>[] = [];
   const onRscResponse = (res: { url: () => string; status: () => number; headers: () => Record<string, string>; fromServiceWorker: () => boolean; request: () => { headers: () => Record<string, string> } }) => {
     const rh = res.request().headers();
-    if ((rh["rsc"] || res.url().includes("_rsc=")) && offlineRsc.length < 12) {
+    // Only real navigation requests: prefetches are answered in bulk and would fill the log.
+    if ((rh["rsc"] || res.url().includes("_rsc=")) && !rh["next-router-prefetch"] && offlineRsc.length < 12) {
       const u = new URL(res.url());
       offlineRsc.push({ line: `${u.pathname} ${res.status()} ${(res.headers()["content-type"] ?? "?").slice(0, 16)} sw=${res.fromServiceWorker() ? "y" : "n"} pf=${rh["next-router-prefetch"] ?? "no"} tree=${rh["next-router-state-tree"] ? "y" : "n"}` });
     }
   };
   const offlineRscFailed: string[] = [];
-  const onRscFailed = (req: { url: () => string }) => { if (req.url().includes("_rsc=") && offlineRscFailed.length < 12) offlineRscFailed.push(new URL(req.url()).pathname); };
+  const onRscFailed = (req: { url: () => string; headers: () => Record<string, string> }) => {
+    if (req.url().includes("_rsc=") && !req.headers()["next-router-prefetch"] && offlineRscFailed.length < 12) offlineRscFailed.push(new URL(req.url()).pathname);
+  };
   page.on("response", onRscResponse);
   page.on("requestfailed", onRscFailed);
   for (const target of ["/learn", "/tasks", "/exam-sim", "/dashboard"]) {
