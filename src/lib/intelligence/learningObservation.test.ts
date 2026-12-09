@@ -31,6 +31,11 @@ describe("learningEventToObservation", () => {
     expect(learningEventToObservation(event("lesson_checkin", { selfReported: true, understanding: "review" }))).toBeNull();
   });
 
+  it("keeps lesson section views and reading time out of mastery projection", () => {
+    expect(learningEventToObservation(event("lesson_section_viewed", { sectionId: "lesson-section-2" }))).toBeNull();
+    expect(learningEventToObservation(event("lesson_reading_time", { durationSeconds: 30 }))).toBeNull();
+  });
+
   it("does not assume that completing a lesson proves a correct response", () => {
     expect(learningEventToObservation(event("lesson_completed"))).toBeNull();
   });
