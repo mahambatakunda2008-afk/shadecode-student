@@ -253,3 +253,15 @@ export function taskCompletedEvent(taskId: string, subject?: string, metadata?: 
 }
 
 export type { LearningEventKind };
+
+export function lessonUnderstandingEvent(lessonId: string, subject: string, topic: string, response: "explain" | "apply" | "review") {
+  return emitLearningEvent({
+    source: "learn",
+    sourceEventId: "lesson-checkin:" + lessonId + ":" + crypto.randomUUID(),
+    type: "lesson.checkin",
+    subjectId: subject,
+    topicId: topic,
+    entityId: lessonId,
+    metadata: { selfReported: true, understanding: response },
+  });
+}
