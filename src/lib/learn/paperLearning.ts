@@ -112,7 +112,7 @@ export async function renderPdfPagesForVision(file: File, pageNumbers: number[])
       const context = canvas.getContext("2d");
       context.fillStyle = "#ffffff";
       context.fillRect(0, 0, canvas.width, canvas.height);
-      await page.render({ canvasContext: context as never, viewport }).promise;
+      await page.render({ canvas: canvas as never, canvasContext: context as never, viewport }).promise;
       const image = canvas.toBuffer("image/jpeg", 76);
       renderedBytes += image.byteLength;
       if (renderedBytes > maxVisionBytes) {
