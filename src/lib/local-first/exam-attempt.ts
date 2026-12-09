@@ -63,6 +63,7 @@ export type ExamAnswerBookletPage = {
   subQuestionRef?: string;
   text: string;
   strokes: ExamPaperStroke[];
+  canvas?: string;
 };
 
 export type LocalExamAttempt = {
