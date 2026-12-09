@@ -2,7 +2,7 @@
 
 import "katex/dist/katex.min.css";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, ArrowLeft, ArrowRight, BookOpen, Calculator, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock3, CloudOff, Flag, FlagOff, Grid2X2, Lightbulb, Loader2, Menu, MoreHorizontal, Paperclip, Pencil, RotateCcw, Save, Wifi, X, Zap } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, BookOpen, Calculator, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock3, CloudOff, Flag, FlagOff, FileText, Grid2X2, Lightbulb, Loader2, Menu, MoreHorizontal, Paperclip, Pencil, RotateCcw, Save, Wifi, X, Zap } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { ShadecodeFeatureIcon } from "@/components/brand/ShadecodeFeatureIcon";
 import { fetchWithTimeout, FetchTimeoutError } from "@/lib/async/fetchWithTimeout";
