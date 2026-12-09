@@ -4,6 +4,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { initializeLearningPath } from "@/lib/learning-path";
 import { normalizeStoredCurriculumIdentities } from "@/lib/curriculum/user-profile";
 import { normalizeSubjectNames, normalizeSubjectKey } from "@/lib/academic/subjectContract";
+import { educationStageForStudyLevel } from "@/lib/learner/profileResolver";
 import { SUBJECT_CATALOG } from "@/lib/subjects/catalog";
 import type { EducationLevel, LearningGoal, SubjectInterest } from "@/types/onboarding";
 import type { StudyLevel } from "@/types";
@@ -90,7 +91,7 @@ export async function POST(request: NextRequest) {
       // Formal subject selections and broad recommendation interests are separate concepts.\n      // Older clients did not send `subjects`, so retain a compatibility fallback for them.\n      subjects: Array.isArray(body.subjects)\n        ? normalizeSelectedSubjects(body.subjects)\n        : normalizeSelectedSubjects(body.subject_interests),
       daily_goal_minutes: Number.isFinite(body.daily_goal_minutes) ? Math.max(10, Math.min(240, Number(body.daily_goal_minutes))) : 30,
       study_style: body.study_style === "structured" ? "structured" : "flexible",
-      education_stage: substage,
+      education_stage: educationStageForStudyLevel(studyLevel) ?? null,
       curriculum_board: typeof body.curriculum_board === "string" ? body.curriculum_board.trim() || null : null,
       qualification: typeof body.curriculum_qualification === "string" ? body.curriculum_qualification.trim() || null : null,
       syllabus_code: typeof body.syllabus_code === "string" ? body.syllabus_code.trim() || null : null,
