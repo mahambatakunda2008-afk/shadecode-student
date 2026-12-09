@@ -55,10 +55,16 @@ export class LocalFirstStore {
     let skipped = 0;
 
     for (const record of sourceRecords) {
-      const existing = await localFirstDB.getRecord(record.id);
-      const targetId = existing
-        ? `${record.id}:device-import:${encodeURIComponent(deviceUserId)}`
+      const payloadObject = record.payload && typeof record.payload === "object" && !Array.isArray(record.payload)
+        ? record.payload as Record<string, unknown>
+        : null;
+      const canonicalProgressId = record.entity === "progress" && typeof payloadObject?.lessonId === "string"
+        ? progressRecordId(accountUserId, payloadObject.lessonId)
         : record.id;
+      const existing = await localFirstDB.getRecord(canonicalProgressId);
+      const targetId = existing
+        ? `${canonicalProgressId}:device-import:${encodeURIComponent(deviceUserId)}`
+        : canonicalProgressId;
       const targetCollision = await localFirstDB.getRecord(targetId);
       if (targetCollision) {
         recordIdMap.set(record.id, targetCollision.userId === accountUserId ? targetId : "");
