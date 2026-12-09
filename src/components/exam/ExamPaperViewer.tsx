@@ -107,14 +107,14 @@ export default function ExamPaperViewer({ onDocumentLoaded, annotations = [], on
     const rect = event.currentTarget.getBoundingClientRect();
     return { x: Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)), y: Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height)), pressure: event.pressure || 0.5 };
   };
-  const beginInk = (event: React.PointerEvent<HTMLCanvasElement>) => {
+  const beginInk = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     if (!event.isPrimary || event.button !== 0) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     const stroke: ExamPaperStroke = { id: crypto.randomUUID(), tool, color: tool === "eraser" ? "#000000" : tool === "highlighter" ? "#facc15" : "#172554", width: tool === "highlighter" ? 0.018 : tool === "eraser" ? 0.035 : 0.0035, points: [pointFromEvent(event)] };
     activeStrokeRef.current = stroke;
     setActiveStrokes((current) => [...current, stroke]);
   };
-  const moveInk = (event: React.PointerEvent<HTMLCanvasElement>) => {
+  const moveInk = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const active = activeStrokeRef.current;
     if (!active) return;
     const next = { ...active, points: [...active.points, pointFromEvent(event)] };
