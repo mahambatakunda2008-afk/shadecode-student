@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, FileText, Loader2, Upload, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 
@@ -12,6 +12,18 @@ type Question = {
   marks: number | null;
   extractionConfidence: number;
   extractionMethod: string;
+};
+
+type PaperSessionSummary = {
+  id: string;
+  source_name: string;
+  page_count: number;
+  selected_page_start: number;
+  selected_page_end: number;
+  status: string;
+  learning_plan?: { title?: string };
+  progress?: { completedBlockIds?: string[] };
+  updated_at: string;
 };
 
 export default function PaperStudyLauncher() {
@@ -27,6 +39,24 @@ export default function PaperStudyLauncher() {
   const [inspected, setInspected] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [recentSessions, setRecentSessions] = useState<PaperSessionSummary[]>([]);
+  const [loadingSessions, setLoadingSessions] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    setLoadingSessions(true);
+    fetch("/api/learn/paper", { cache: "no-store" })
+      .then(async response => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "Couldn't load recent paper sessions.");
+        return data;
+      })
+      .then(data => { if (active) setRecentSessions(Array.isArray(data.sessions) ? data.sessions as PaperSessionSummary[] : []); })
+      .catch(() => { if (active) setRecentSessions([]); })
+      .finally(() => { if (active) setLoadingSessions(false); });
+    return () => { active = false; };
+  }, [open]);
 
   function resetSelection() {
     setQuestions([]);
@@ -110,6 +140,26 @@ export default function PaperStudyLauncher() {
         </div>
         <button type="button" onClick={() => { setOpen(false); setFile(null); resetSelection(); }} className="rounded-lg p-2 hover:bg-[var(--surface)]" aria-label="Close"><X className="h-4 w-4" /></button>
       </div>
+
+      {(loadingSessions || recentSessions.length > 0) && (
+        <div className="mt-4 rounded-2xl border border-[var(--card-border)] bg-[var(--surface)] p-4">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-xs font-black uppercase tracking-wide text-[var(--muted-foreground)]">Recent paper sessions</p>
+            {loadingSessions && <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--muted-foreground)]" />}
+          </div>
+          <div className="mt-2 space-y-2">
+            {recentSessions.filter(item => item.status === "processed").slice(0, 5).map(item => (
+              <button key={item.id} type="button" onClick={() => router.push(`/learn/paper/${item.id}`)} className="flex w-full items-center justify-between gap-3 rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-3 text-left transition hover:border-[var(--primary)]">
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-bold">{item.learning_plan?.title || item.source_name}</span>
+                  <span className="mt-1 block text-[10px] text-[var(--muted-foreground)]">{item.source_name} · Pages {item.selected_page_start}–{item.selected_page_end} · {item.progress?.completedBlockIds?.length ?? 0} checkpoints completed</span>
+                </span>
+                <span className="shrink-0 text-xs font-bold text-[var(--primary)]">Resume</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto_auto]">
         <button type="button" onClick={() => inputRef.current?.click()} className="flex min-h-12 min-w-0 items-center gap-3 rounded-xl border border-dashed border-[var(--card-border)] bg-[var(--surface)] px-4 text-left hover:border-[var(--primary)]">
