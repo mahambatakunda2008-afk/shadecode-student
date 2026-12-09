@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mergeDeviceAndCloudLessons } from "./mergeDeviceAndCloudLessons";
+import { mergeDeviceAndCloudLessons, mergeLessonProgress } from "./mergeDeviceAndCloudLessons";
 import type { OfflineLesson } from "@/lib/offline/storage";
 
 const deviceLesson = (overrides: Partial<OfflineLesson> = {}): OfflineLesson => ({
@@ -51,5 +51,22 @@ describe("mergeDeviceAndCloudLessons", () => {
       description: "", difficulty: "easy", progress: 0, completed: false,
     }], [deviceLesson()]);
     expect(result.map(lesson => lesson.id).sort()).toEqual(["cloud-lesson", "lesson-device"]);
+  });
+});
+
+describe("mergeLessonProgress", () => {
+  it("keeps locally recorded progress when cloud data is stale", () => {
+    expect(mergeLessonProgress({ progress: 10, completed: false }, { progress: 65, completed: false }))
+      .toEqual({ progress: 65, completed: false });
+  });
+
+  it("accepts newer cloud progress without regressing it", () => {
+    expect(mergeLessonProgress({ progress: 85, completed: false }, { progress: 65, completed: false }))
+      .toEqual({ progress: 85, completed: false });
+  });
+
+  it("preserves completion recorded on either side", () => {
+    expect(mergeLessonProgress({ progress: 10, completed: false }, { progress: 100, completed: true }))
+      .toEqual({ progress: 100, completed: true });
   });
 });
