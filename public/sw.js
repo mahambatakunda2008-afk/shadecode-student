@@ -135,8 +135,11 @@ function rscKey(url, kind, variant) {
 
 async function handleRsc(event, request, url) {
   const cache = await caches.open(RSC_CACHE);
-  const variant = rscVariant(request, url);
   const isPrefetch = request.headers.get("Next-Router-Prefetch") === "1";
+  const treeVariant = rscVariant(request, url);
+  // Next's prefetches usually carry no router tree. Their payload is the route's own shell, not a diff against the
+  // client's tree, so key them by route alone instead of storing one copy per one-shot `_rsc` value.
+  const variant = treeVariant !== null ? treeVariant : isPrefetch && !request.headers.has("Next-Router-Segment-Prefetch") ? "-" : null;
   // A prefetch payload can be a partial loading shell, so it may answer prefetches but never a real navigation.
   const lookupKeys = variant === null ? [request] : isPrefetch ? [rscKey(url, "prefetch", variant), rscKey(url, "full", variant)] : [rscKey(url, "full", variant)];
   const storeKey = variant === null ? request : rscKey(url, isPrefetch ? "prefetch" : "full", variant);

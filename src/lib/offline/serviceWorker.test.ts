@@ -345,6 +345,18 @@ describe("in-app navigation (RSC) with stable keys", () => {
     expect(await text((await nav("/analytics?_rsc=p", ["", "(app)", "dashboard", "__PAGE__"], { "Next-Router-Prefetch": "1" })).response)).toBe("full-flight");
   });
 
+  it("stores a tree-less prefetch once per route instead of once per _rsc value, and never uses it for a navigation", async () => {
+    network.set("/learn?_rsc=h1", payload("shell-1"));
+    network.set("/learn?_rsc=h2", payload("shell-2"));
+    const prefetch = (u: string) => get(u, "cors", { RSC: "1", "Next-Router-Prefetch": "1" });
+    await prefetch("/learn?_rsc=h1");
+    await prefetch("/learn?_rsc=h2");
+    offline = true;
+    expect(await text((await prefetch("/learn?_rsc=h3")).response)).toBe("shell-2");
+    // A real navigation without a tree never sees a prefetch shell.
+    expect((await get("/learn?_rsc=h3", "cors", { RSC: "1" })).response?.type).toBe("error");
+  });
+
   it("keeps different query strings apart and ignores only _rsc", async () => {
     network.set("/learn?subject=math&_rsc=1", payload("math-flight"));
     await nav("/learn?subject=math&_rsc=1", ["", "(app)", "dashboard", "__PAGE__"]);
