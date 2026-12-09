@@ -38,6 +38,13 @@ export function hasVisualReferenceInText(text: string) {
   return /\b(?:fig(?:ure)?\.?\s*\d|diagram|graph|circuit|schematic|apparatus|table\s+\d|chart|sketch|plot|illustrat(?:ed|ion)|shown\s+(?:in|below|above)|vector\s+diagram|nuclear\s+chart)\b/i.test(text);
 }
 
+/** Return original PDF page numbers that must be inspected as images. */
+export function pagesRequiringVisualInspection(pages: PaperPage[]) {
+  return pages
+    .filter(page => page.visual?.hasVisualContent || hasVisualReferenceInText(page.text))
+    .map(page => page.pageNumber);
+}
+
 function hashText(text: string) {
   return createHash("sha256").update(text.trim()).digest("hex");
 }
