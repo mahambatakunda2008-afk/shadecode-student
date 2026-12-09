@@ -101,6 +101,10 @@ export class LocalFirstStore {
       const id = `${conflict.id}:device-import:${encodeURIComponent(deviceUserId)}`;
       const winner = { ...conflict.winner, userId: accountUserId, ...(conflict.winner.recordId && recordIdMap.get(conflict.winner.recordId) ? { recordId: recordIdMap.get(conflict.winner.recordId)! } : {}) };
       const loser = { ...conflict.loser, userId: accountUserId, ...(conflict.loser.recordId && recordIdMap.get(conflict.loser.recordId) ? { recordId: recordIdMap.get(conflict.loser.recordId)! } : {}) };
+      if (await localFirstDB.getConflict(id)) {
+        skipped += 1;
+        continue;
+      }
       await localFirstDB.putConflict({ ...conflict, id, userId: accountUserId, winner, loser });
       copiedConflicts += 1;
     }
