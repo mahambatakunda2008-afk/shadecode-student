@@ -1,11 +1,11 @@
 /**
- * Fast authored-curriculum recovery is strictly an offline lane.
- * Missing authentication while online must not masquerade as a successful
- * generated lesson; the caller should surface the sign-in requirement instead.
+ * Fast authored-curriculum recovery is available whenever a cloud account
+ * session cannot be used. Authentication enables account sync; it does not
+ * gate access to local learning.
  */
 export function shouldUseFastVerifiedCurriculumRecovery(input: {
   online: boolean;
   hasSessionToken: boolean;
 }): boolean {
-  return !input.online;
+  return !input.online || !input.hasSessionToken;
 }
