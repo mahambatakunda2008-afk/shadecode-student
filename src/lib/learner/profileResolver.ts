@@ -77,17 +77,18 @@ export function resolveLearnerContextFromProfile(input: {
   metadata?: Record<string, unknown>;
 }): LearnerContext | null {
   const { canonical, compatibility, academic, metadata = {} } = input;
-  const rawStage = normalized(canonical?.education_stage)
-    ?? normalized(canonical?.study_level)
-    ?? normalized(metadata.stage)
-    ?? normalized(compatibility?.education_level)
-    ?? normalized(academic?.pathway);
-  const rawBoard = normalized(canonical?.curriculum_board)
-    ?? normalized(metadata.curriculum_board)
-    ?? normalized(metadata.exam_board)
-    ?? normalized(metadata.board);
-  const stage = rawStage ? stages[rawStage] : undefined;
-  const board = rawBoard ? boards[rawBoard] : undefined;
+  const stage = [
+    canonical?.education_stage,
+    canonical?.study_level,
+    metadata.stage,
+    compatibility?.education_level,
+    academic?.pathway,
+  ].map(normalized).map(value => value ? stages[value] : undefined).find(Boolean);
+  const rawBoard = clean(canonical?.curriculum_board)
+    ?? clean(metadata.curriculum_board)
+    ?? clean(metadata.exam_board)
+    ?? clean(metadata.board);
+  const board = curriculumBoardFor(rawBoard);
 
   // A context used to scope curriculum-sensitive features must not invent
   // missing stage or board values. The canonical profile itself still exists.
