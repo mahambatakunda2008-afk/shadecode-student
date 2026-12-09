@@ -249,22 +249,52 @@ const TOP_LEVEL_QUESTION_RE = /^\s*(\d{1,2})[.)](?:\s+|$)/;
 // than "1." or "1)". The first subpart is the reliable top-level boundary.
 const CAMBRIDGE_QUESTION_RE = /^\s*(\d{1,2})\s+\(\s*a\s*\)\s*(.*)$/i;
 
+function isPaperFurnitureLine(value: string) {
+  const line = value
+    .replace(/DO NOT WRITE IN THIS MARGIN/gi, "")
+    .replace(/[\u0000-\u001f\u200b-\u200f\ufeff]/g, "")
+    .trim();
+  return !line ||
+    /^\d{1,3}$/.test(line) ||
+    /^\d{4}\/\d{2}\/[A-Z0-9/]+$/i.test(line) ||
+    /^©\s*UCLES\b/i.test(line) ||
+    /^\[\s*Turn over\s*\]$/i.test(line) ||
+    /^\*\s*\d{10,}\s*\*$/.test(line) ||
+    /^[,\s\u0000-\u00ff]{8,}$/.test(line);
+}
+
 function findTopLevelQuestionStarts(pages: Array<Pick<PaperPage, "pageNumber" | "text">>) {
   const starts: NumberedQuestionStart[] = [];
   let lastAcceptedNumber = 0;
   for (const page of pages) {
     const lines = page.text.split(/\r?\n/);
-    lines.forEach((line, lineIndex) => {
+    for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
+      let line = lines[lineIndex]
+        .replace(/DO NOT WRITE IN THIS MARGIN/gi, " ")
+        .replace(/\.{5,}/g, " ")
+        .trim();
+      if (isPaperFurnitureLine(line)) continue;
+
+      // PDF.js can split the Cambridge question number and its first subpart
+      // into adjacent text rows. Rejoin only the unambiguous "N" + "(a)" pair.
+      const numberOnly = /^(\d{1,2})$/.exec(line);
+      const nextPart = lines[lineIndex + 1]?.match(/^\s*\(\s*a\s*\)\s*(.*)$/i);
+      if (numberOnly && nextPart) {
+        line = `${numberOnly[1]} (a) ${nextPart[1]}`;
+        lineIndex += 1;
+      }
+
       const explicit = line.match(TOP_LEVEL_QUESTION_RE);
       const cambridge = explicit ? null : line.match(CAMBRIDGE_QUESTION_RE);
       const match = explicit ?? cambridge;
-      if (!match) return;
+      if (!match) continue;
       const number = Number(match[1]);
-      // Ignore page numbers, repeated running furniture and ambiguous jumps.
-      if (number !== lastAcceptedNumber + 1 || number > 40) return;
+      // Require a continuous sequence. This rejects numbered page furniture,
+      // formula labels and subparts without silently skipping a real question.
+      if (number !== lastAcceptedNumber + 1 || number > 40) continue;
       starts.push({ pageNumber: page.pageNumber, lineIndex, number: match[1] });
       lastAcceptedNumber = number;
-    });
+    }
   }
   return starts;
 }
@@ -294,8 +324,11 @@ export function extractTopLevelQuestionsFromPages(
         to = next.lineIndex;
       }
       if (from < to) {
-        collected.push(...lines.slice(from, to));
-        sourcePageEnd = page.pageNumber;
+        const pageContent = lines.slice(from, to).filter(line => !isPaperFurnitureLine(line));
+        if (pageContent.length) {
+          collected.push(...pageContent);
+          sourcePageEnd = page.pageNumber;
+        }
       }
     }
 
