@@ -60,7 +60,7 @@ describe("paper learning question provenance", () => {
     expect(questions[0]).toMatchObject({ sourcePageStart: 1, sourcePageEnd: 1, marks: 4 });
     expect(questions[1]).toMatchObject({ sourcePageStart: 1, sourcePageEnd: 2, marks: 3 });
     expect(questions[2]).toMatchObject({ sourcePageStart: 2, sourcePageEnd: 2, marks: 5 });
-    expect(questions[0].questionText).not.toContain("(a)");
+    expect(questions[0].questionText).toContain("(a)");
   });
 
   it("returns no fabricated questions for pages without numbering", () => {
