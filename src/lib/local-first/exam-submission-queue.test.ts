@@ -39,6 +39,8 @@ const queued = {
     submittedAt: "2026-11-28T10:00:00.000Z",
     paperProof: "signed-proof",
     paperSubjectId: "maths-9709",
+    paperAnnotations: [{ pageIndex: 0, strokes: [{ id: "paper-ink-1", tool: "pen", color: "#172554", width: 0.0035, points: [{ x: 0.2, y: 0.3, pressure: 0.5 }, { x: 0.4, y: 0.5, pressure: 0.7 }] }], textObjects: [] }],
+    answerBooklet: [{ id: "booklet-1", pageNumber: 1, questionId: 1, subQuestionRef: "1(a)", text: "Working shown", strokes: [{ id: "booklet-ink-1", tool: "pen", color: "#172554", width: 0.0035, points: [{ x: 0.1, y: 0.2 }] }], canvas: "data:image/png;base64,abc" }],
   },
 };
 
@@ -88,6 +90,10 @@ describe("queued offline exam marking", () => {
       headers: expect.objectContaining({ Authorization: "Bearer access-token" }),
       body: expect.stringContaining('"paperProof":"signed-proof"'),
     }), 35000);
+    const submittedBody = JSON.parse(mocks.fetchWithTimeout.mock.calls[0][1].body);
+    expect(submittedBody.paperAnnotations[0].strokes[0].points).toHaveLength(2);
+    expect(submittedBody.answerBooklet[0]).toMatchObject({ subQuestionRef: "1(a)", text: "Working shown", canvas: "data:image/png;base64,abc" });
+    expect(submittedBody.answerBooklet[0].strokes[0].points).toHaveLength(1);
     expect(mocks.saveExamResult).toHaveBeenCalledWith(expect.objectContaining({
       payload: expect.objectContaining({ source: "server", pendingServerMark: false, evidenceRecorded: true }),
     }));
