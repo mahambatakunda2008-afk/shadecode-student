@@ -16,6 +16,7 @@ import { buildGuaranteedExam } from "@/lib/exam/guaranteedExam";
 import ExamSourceNotice from "./ExamSourceNotice";
 import TeacherVerifiedBadge from "@/components/learn/TeacherVerifiedBadge";
 import { submitExamOffline } from "@/lib/local-first/exam-submission";
+import { saveServerMarkedExamResult } from "@/lib/local-first/exam-submission-queue";
 import { deleteExamPaperBlob } from "@/lib/local-first/exam-paper-blob";
 import { deleteExamAttempt, getExamAttempt, getLatestActiveExamAttempt, saveExamAttempt, type LocalExamAttempt } from "@/lib/local-first/exam-attempt";
 import { sanitizeQuestions } from "@/lib/challenge/questions";
@@ -290,6 +291,23 @@ export default function ExamWorkspace({ initialSubject = "", initialTopic = "", 
     setMode("marking");
     try {
       let markingData: ExamResults | null = null;
+      let localFallback: ExamResults | null = null;
+      if (!serverMarkChallengeId) {
+        if (!userId || !workId.current) throw new Error("Your exam could not be safely submitted. Sign in and try again; your answers are still saved.");
+        const localAttempt: LocalExamAttempt = {
+          attemptId: workId.current, userId, subject, topic, level, count,
+          questions: questions as LocalExamAttempt["questions"],
+          answers: answersRef.current, current: currentRef.current,
+          seconds: secondsRef.current, totalSeconds: totalRef.current, startedAt, flags,
+          canvas: canvasRef.current,
+          paperMode: paperSourceRecord ? "original-paper" : "reconstructed-paper",
+          paperSource: paperSourceRecord, paperAnnotations, answerBooklet, paperProof, paperSubjectId,
+          status: "active", updatedAt: new Date().toISOString(),
+        };
+        // Create the durable local result and retry queue before cloud marking starts.
+        localFallback = await submitExamOffline(localAttempt, questions);
+        markingData = localFallback;
+      }
       if (serverMarkChallengeId) {
         // Verified battle: the browser holds no answer key, so the server marks and records the attempt.
         try {
@@ -333,41 +351,15 @@ export default function ExamWorkspace({ initialSubject = "", initialTopic = "", 
         }
       }
 
-      if (!markingData) {
-        if (!userId || !workId.current) {
-          throw new Error("Your exam could not be safely submitted. Sign in and try again; your answers are still saved.");
+      if (!markingData) throw new Error("Your exam result is not available yet. Your saved work remains available for recovery.");
+
+      if (!serverMarkChallengeId && localFallback && markingData !== localFallback) {
+        try {
+          await saveServerMarkedExamResult(userId!, workId.current!, markingData);
+        } catch {
+          // Keep the local result and durable queue if server-result persistence is interrupted.
+          markingData = localFallback;
         }
-        const localAttempt: LocalExamAttempt = {
-          attemptId: workId.current,
-          userId,
-          subject,
-          topic,
-          level,
-          count,
-          questions: questions as LocalExamAttempt["questions"],
-          answers: answersRef.current,
-          current: currentRef.current,
-          seconds: secondsRef.current,
-          totalSeconds: totalRef.current,
-          startedAt,
-          flags,
-          canvas: canvasRef.current,
-          paperMode: paperSourceRecord ? "original-paper" : "reconstructed-paper",
-          paperSource: paperSourceRecord,
-          paperAnnotations,
-          answerBooklet,
-          paperProof,
-          paperSubjectId,
-          status: "active",
-          updatedAt: new Date().toISOString(),
-        };
-        // Persist the marked result and pending submission before clearing the recovery snapshot.
-        const localResult = await submitExamOffline(localAttempt, questions);
-        markingData = {
-          ...localResult,
-          subject: subject.trim(),
-          topic: topic.trim(),
-        };
       }
 
       const completedResult: ExamResults = { ...markingData, subject: subject.trim(), topic: topic.trim() };
