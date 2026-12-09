@@ -108,7 +108,7 @@ export function extractTopLevelQuestionsFromPages(pages: ExtractedPage[]): Extra
       const candidateNumber = match ? Number(match[1]) : Number.NaN;
       // Plain numbering is ambiguous on cover/data pages ("1 hour 15 minutes",
       // formula labels, etc.). Require question-like wording before accepting it.
-      const plainLooksLikeQuestion = !plain || /^(?:a|an|the|state|define|describe|explain|calculate|determine|show|find|sketch|draw|deduce|suggest|compare|estimate|write|give|name|identify|use|construct|complete|derive|prove|evaluate|discuss|outline|measure|plot|label|what|which|why|how)\b/i.test(match?.[2] ?? "");
+      const plainLooksLikeQuestion = /^(?:a|an|the|state|define|describe|explain|calculate|determine|show|find|sketch|draw|deduce|suggest|compare|estimate|write|give|name|identify|use|construct|complete|derive|prove|evaluate|discuss|outline|measure|plot|label|what|which|why|how)\b/i.test(match?.[2] ?? "");
       // Reject repeated page furniture, list numbering and implausible jumps.
       const firstCambridgeBoundary = Boolean(cambridge && currentNumber === null && lastAcceptedNumber === null);
       const continuingCambridgeBoundary = Boolean(cambridge && cambridgePaperMode && lastAcceptedNumber !== null && candidateNumber === lastAcceptedNumber + 1);
