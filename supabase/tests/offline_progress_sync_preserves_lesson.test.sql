@@ -45,6 +45,20 @@ begin
     raise exception 'Progress sync modified lesson content or failed to update progress';
   end if;
 
+  -- A stale device update is accepted by the revision protocol but cannot
+  -- regress the learner's higher progress value.
+  select public.apply_sync_mutation(
+    'learn_lessons','update',v_lesson::text,
+    jsonb_build_object('id',v_lesson::text,'user_id',v_user::text,'sync_kind','progress','progress',20),
+    1,2,'offline-progress-stale-device'
+  ) into v_result;
+  if v_result->>'status' <> 'accepted' then
+    raise exception 'Stale progress sync was not reconciled: %',v_result;
+  end if;
+  if not exists(select 1 from public.learn_lessons where id=v_lesson and user_id=v_user and progress=47) then
+    raise exception 'Stale offline progress regressed the cloud value';
+  end if;
+
   begin
     perform public.apply_sync_mutation(
       'learn_lessons','delete',v_lesson::text,
