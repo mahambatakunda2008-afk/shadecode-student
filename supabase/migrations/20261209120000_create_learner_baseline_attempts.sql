@@ -9,7 +9,7 @@ create table if not exists public.learner_baseline_attempts (
   curriculum_version_id uuid references public.curriculum_versions(id) on delete set null,
   syllabus_id text,
   assessment_version text not null,
-  item_set jsonb not null check (jsonb_typeof(item_set) = 'array' and jsonb_array_length(item_set) between 1 and 40),
+  item_set jsonb not null check (case when jsonb_typeof(item_set) = 'array' then jsonb_array_length(item_set) between 1 and 40 else false end),
   responses jsonb not null default '{}'::jsonb check (jsonb_typeof(responses) = 'object'),
   status text not null default 'in_progress'
     check (status in ('in_progress', 'completed', 'abandoned')),
@@ -53,8 +53,58 @@ begin
   if p_item_id is null or length(trim(p_item_id)) = 0 or length(p_item_id) > 160
      or p_operation_id is null
      or jsonb_typeof(p_response) <> 'object'
-     or jsonb_typeof(p_response->'selectedIndex') <> 'number'
-     or (p_response->>'selectedIndex') !~ '^[0-3]$'
+     or coalesce(jsonb_typeof(p_response->'selectedIndex') <> 'number', true)
+     or coalesce((p_response->>'selectedIndex') !~ '^[0-3]
+     or (p_response ? 'confidence' and (
+       coalesce(jsonb_typeof(p_response->'confidence') <> 'number', true)
+       or (p_response->>'confidence')::numeric < 0
+       or (p_response->>'confidence')::numeric > 1
+     )) then
+    raise exception 'Invalid baseline response';
+  end if;
+
+  select * into v_attempt
+  from public.learner_baseline_attempts
+  where id = p_attempt_id and user_id = v_user_id
+  for update;
+  if not found then raise exception 'Baseline attempt not found'; end if;
+  if v_attempt.status <> 'in_progress' then
+    raise exception 'Baseline attempt is not editable';
+  end if;
+
+  select value into v_item
+  from jsonb_array_elements(v_attempt.item_set)
+  where value->>'id' = p_item_id;
+  if v_item is null then raise exception 'Question does not belong to this attempt'; end if;
+
+  v_existing := v_attempt.responses->p_item_id;
+  if v_existing->>'operationId' = p_operation_id::text then
+    return jsonb_build_object('status', 'saved', 'revision', v_attempt.revision, 'replayed', true);
+  end if;
+
+  v_next := p_response || jsonb_build_object(
+    'operationId', p_operation_id::text,
+    'savedAt', now()
+  );
+
+  update public.learner_baseline_attempts
+  set responses = responses || jsonb_build_object(p_item_id, v_next),
+      revision = revision + 1,
+      updated_at = now()
+  where id = p_attempt_id and user_id = v_user_id
+  returning * into v_attempt;
+
+  return jsonb_build_object(
+    'status', 'saved',
+    'revision', v_attempt.revision,
+    'answeredCount', (select count(*) from jsonb_object_keys(v_attempt.responses))
+  );
+end;
+$$;
+
+revoke all on function public.save_learner_baseline_response(uuid, text, jsonb, uuid) from public, anon;
+grant execute on function public.save_learner_baseline_response(uuid, text, jsonb, uuid) to authenticated;
+, true)
      or (p_response ? 'confidence' and (
        jsonb_typeof(p_response->'confidence') <> 'number'
        or (p_response->>'confidence')::numeric < 0
