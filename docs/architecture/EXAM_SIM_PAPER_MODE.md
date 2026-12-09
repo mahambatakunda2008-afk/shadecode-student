@@ -1,6 +1,6 @@
 # Exam Simulation Paper Mode
 
-**Status:** In progress. Architecture contract, typed attempt metadata and a first original-PDF viewer are committed; production/browser verification is pending.
+**Status:** In progress. Architecture contract, typed attempt metadata, integrated PDF viewer and first page-relative handwriting layer are committed; production/browser verification is pending.
 **Owner surface:** Shadecode Student `/exam-sim`, extending the existing ExamWorkspace.
 **Product boundary:** This is a first-class examination format, not a separate application and not a replacement for the existing question-by-question exam.
 
@@ -101,6 +101,7 @@ Coordinates must be page-relative, not viewport-relative, so zoom, resize and de
 1. **Foundation audit:** inspect existing PDF rendering/worker setup, StudyCanvas, exam attempt schema, local-first store, sync protocol, paper ingestion/provenance and E2E coverage. Record reuse points and gaps.
 2. **Paper source model:** define immutable source metadata, page dimensions, hashes and provenance for uploaded/curated/generated papers. No AI reconstruction required.
 3. **Original PDF viewer:** first implementation committed in `ExamPaperViewer.tsx` and integrated into the existing ExamWorkspace. It accepts a learner-selected PDF, renders one page at a time with PDF.js, page navigation and bounded zoom, and records the source SHA-256 plus page metadata on the attempt. **Not yet release-complete:** browser/worker verification, multi-page regression fixtures, and durable PDF-byte storage across reload/device recovery remain outstanding.
+4. **Annotation engine:** first implementation committed: page-relative pen, highlighter, eraser and undo are layered over the read-only PDF canvas. Vector strokes are stored in the existing local exam attempt and restored from the saved attempt. **Not yet release-complete:** stylus pressure calibration, typed text objects, accessibility, pointer edge cases and end-to-end reload recovery tests remain outstanding.
 4. **Annotation engine:** add page-relative ink overlay, pointer/stylus support, typed text and core annotation tools.
 5. **Answer booklet:** add expandable numbered pages and question/subquestion links, including continuation pages.
 6. **Durable recovery:** persist annotations and booklet content in the existing local-first attempt store; implement incremental writes, revisions, reconnect sync and conflict handling.
@@ -111,7 +112,7 @@ Coordinates must be page-relative, not viewport-relative, so zoom, resize and de
 
 ## Current implementation notes
 
-- The initial viewer currently holds the selected PDF in memory for the active browser session. The attempt stores its content hash and source metadata, **not the PDF bytes**. Reopening the same paper after a full reload is not yet supported; do not describe this as durable paper recovery until the source blob is stored in the account/device-scoped local database and tested.
+- The initial viewer currently holds the selected PDF in memory for the active browser session. The attempt stores its content hash, source metadata and page-relative annotation vectors, **not the PDF bytes**. Reopening the same paper after a full reload is not yet supported; do not describe this as durable paper recovery until the source blob is stored in the account/device-scoped local database and tested.
 - PDF worker URL resolution uses the installed `pdfjs-dist` legacy worker bundle. Verify it in the real Next.js browser build; a successful TypeScript check alone is not sufficient.
 
 ## Acceptance gates
