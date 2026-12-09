@@ -2,7 +2,7 @@ import type { LocalRecord } from "./types";
 import { localFirstStore } from "./store";
 import { markExamLocally } from "./exam-marker";
 import type { ExamAnswer, ExamQuestion, ExamResults } from "@/lib/exam/types";
-import type { ExamAnswerBookletPage, ExamPaperPageAnnotations, ExamPaperSource } from "./exam-attempt";
+import type { ExamAnswerBookletPage, ExamPaperPageAnnotations, ExamPaperSource, LocalExamAttempt } from "./exam-attempt";
 
 export interface LocalExamResult extends ExamResults {
   attemptId: string;
@@ -14,6 +14,7 @@ export interface LocalExamResult extends ExamResults {
   source: "local-deterministic" | "server";
   pendingServerMark: boolean;
   submittedAt: string;
+  paperMode?: LocalExamAttempt["paperMode"];
   paperSource?: ExamPaperSource;
   paperAnnotations?: ExamPaperPageAnnotations[];
   answerBooklet?: ExamAnswerBookletPage[];
@@ -28,7 +29,7 @@ export async function submitExamLocally(input: { userId: string; attemptId: stri
   const submittedAt = input.submittedAt ?? new Date().toISOString();
   if (!Number.isFinite(Date.parse(submittedAt))) throw new Error("Exam result has an invalid submission time");
   const marked = markExamLocally(input.questions, input.answers, input.timeTaken);
-  const result: LocalExamResult = { ...marked, attemptId: input.attemptId, subject: input.subject, topic: input.topic, level: input.level, questions: input.questions, answers: input.answers, source: "local-deterministic", pendingServerMark: input.questions.some((q) => q.type !== "multiple_choice"), submittedAt, paperSource: input.paperSource, paperAnnotations: input.paperAnnotations, answerBooklet: input.answerBooklet };
+  const result: LocalExamResult = { ...marked, attemptId: input.attemptId, subject: input.subject, topic: input.topic, level: input.level, questions: input.questions, answers: input.answers, source: "local-deterministic", pendingServerMark: input.questions.some((q) => q.type !== "multiple_choice"), submittedAt, paperMode: input.paperMode, paperSource: input.paperSource, paperAnnotations: input.paperAnnotations, answerBooklet: input.answerBooklet };
   return localFirstStore.upsert({ id: resultId(input.userId, input.attemptId), entity: "exam_result", userId: input.userId, payload: result });
 }
 
