@@ -10,7 +10,7 @@ import { gradeForPercentage } from "@/lib/challenge/fromResult";
 import { trackEvent } from "@/lib/traction/client";
 import { recordVerifyLearningSignal } from "@/lib/cortex/verify/learner-model-store";
 import { clearVerifyInterventionReceipt, getVerifyInterventionReceipt } from "@/lib/cortex/verify/intervention-tracker";
-import { getQuizAttemptCheckpoint, saveQuizAttemptCheckpoint } from "@/lib/learn/quizAttemptCheckpoint";
+import { getQuizAttemptCheckpoint, saveQuizAttemptCheckpoint, saveQuizAttemptResult } from "@/lib/learn/quizAttemptCheckpoint";
 import { offlineStorage } from "@/lib/offline/storage";
 import { getLocalLearnerId } from "@/lib/local-first/identity";
 import {
@@ -611,6 +611,12 @@ export default function QuizPage() {
     const newAnswers = [...answers, selected];
     if (current < questions.length - 1) {
       await saveCheckpoint(newAnswers, current + 1, null, false);
+      const stepSaved = await saveCheckpoint(newAnswers, current + 1, null, false);
+      if (!stepSaved) {
+        setSubmissionError("This answer could not be saved yet. Try again before moving on.");
+        return;
+      }
+      setSubmissionError("");
       setAnswers(newAnswers);
       setCurrent(c => c + 1);
       setSelected(null);
@@ -640,7 +646,28 @@ export default function QuizPage() {
         setSubmissionError("Your completed quiz could not be confirmed on this device. Please keep this screen open.");
         return;
       }
-      setAnswers([...currentCheckpoint.answers, selected]);
+      const completedAnswers = [...currentCheckpoint.answers, selected];
+      const completedCorrect = currentCheckpoint.questions.reduce(
+        (count, question, index) => count + (completedAnswers[index] === question.correctIndex ? 1 : 0),
+        0,
+      );
+      try {
+        await saveQuizAttemptResult(quizUserId, {
+          attemptId: quizAttemptIdRef.current,
+          lessonId,
+          questions: currentCheckpoint.questions,
+          answers: completedAnswers,
+          correct: completedCorrect,
+          total: currentCheckpoint.questions.length,
+          percentage: Math.round((completedCorrect / currentCheckpoint.questions.length) * 100),
+          offlinePractice: true,
+          completedAt: new Date().toISOString(),
+        });
+      } catch {
+        setSubmissionError("Your completed quiz is saved on this device. The result archive could not be written yet, so keep this result open before starting a retake.");
+        return;
+      }
+      setAnswers(completedAnswers);
       setPhase("results");
       return;
     }
@@ -699,6 +726,23 @@ export default function QuizPage() {
     setSubmissionError("");
     setSubmitting(true);
     try {
+      // Archive the visible result before the single active checkpoint is
+      // replaced by a fresh retake. Repeating this write is idempotent.
+      const resultCorrect = questions.reduce(
+        (count, question, index) => count + (answers[index] === question.correctIndex ? 1 : 0),
+        0,
+      );
+      await saveQuizAttemptResult(quizUserId, {
+        attemptId: quizAttemptIdRef.current,
+        lessonId,
+        questions,
+        answers,
+        correct: resultCorrect,
+        total: questions.length,
+        percentage: questions.length ? Math.round((resultCorrect / questions.length) * 100) : 0,
+        offlinePractice,
+        completedAt: new Date().toISOString(),
+      });
       // A device-local attempt can be retaken without restoring a Supabase
       // session. Reuse the downloaded question set and persist the new attempt
       // before replacing the result currently on screen.
