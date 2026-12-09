@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  installPdfJsCanvasPolyfills,\n  reconstructPdfPageText,
+  installPdfJsCanvasPolyfills,
+  reconstructPdfPageText,
   applyQuestionCorrections,
   buildPaperSourceText,
   extractTopLevelQuestionsFromPages,
