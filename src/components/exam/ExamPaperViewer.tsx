@@ -37,6 +37,7 @@ export default function ExamPaperViewer({ userId, attemptId, initialSource, onDo
   const [renderedPage, setRenderedPage] = useState(0);
   const [restoreNotice, setRestoreNotice] = useState<string | null>(null);
   const restoredKeyRef = useRef("");
+  const openFileRef = useRef<(file?: File) => Promise<void>>(async () => undefined);
 
   useEffect(() => () => {
     renderRef.current?.cancel();
@@ -192,6 +193,8 @@ export default function ExamPaperViewer({ userId, attemptId, initialSource, onDo
     }
   };
 
+  openFileRef.current = openFile;
+
   useEffect(() => {
     if (!userId || !attemptId || !initialSource?.contentHash) return;
     const restoreKey = `${userId}:${attemptId}:${initialSource.contentHash}`;
@@ -201,7 +204,7 @@ export default function ExamPaperViewer({ userId, attemptId, initialSource, onDo
     void getExamPaperBlob(userId, attemptId, initialSource.contentHash).then((saved) => {
       if (cancelled) return;
       if (!saved) { setRestoreNotice("The original PDF is not stored on this device. Re-open the same PDF to continue with your saved writing."); return; }
-      void openFile(new File([saved.blob], saved.fileName, { type: "application/pdf" }));
+      void openFileRef.current(new File([saved.blob], saved.fileName, { type: "application/pdf" }));
     }).catch(() => { if (!cancelled) setRestoreNotice("The saved paper could not be opened. Re-select the original PDF to continue."); });
     return () => { cancelled = true; };
   }, [userId, attemptId, initialSource?.contentHash, pageCount, loading]);
