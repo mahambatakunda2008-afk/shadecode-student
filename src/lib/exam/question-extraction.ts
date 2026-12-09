@@ -138,13 +138,26 @@ export function extractTopLevelQuestionsFromPages(pages: ExtractedPage[]): Extra
       // formula labels, etc.). Require question-like wording before accepting it.
       const plainLooksLikeQuestion = /^(?:a|an|the|state|define|describe|explain|calculate|solve|answer|question|main|next|determine|show|find|sketch|draw|deduce|suggest|compare|estimate|write|give|name|identify|use|construct|complete|derive|prove|evaluate|discuss|outline|measure|plot|label|what|which|why|how)\b/i.test(match?.[2] ?? "");
       // Reject repeated page furniture, list numbering and implausible jumps.
-      const firstCambridgeBoundary = Boolean(cambridge && currentNumber === null && lastAcceptedNumber === null);
-      const continuingCambridgeBoundary = Boolean(cambridge && cambridgePaperMode && lastAcceptedNumber !== null && candidateNumber > lastAcceptedNumber);
-      const accepted = Boolean(match && (cambridge || plainLooksLikeQuestion) && Number.isInteger(candidateNumber) &&
-        candidateNumber >= 1 && candidateNumber <= 40 &&
-        (firstCambridgeBoundary || continuingCambridgeBoundary ||
+      // Cambridge papers start each top-level question with "N (a)".
+      // Detect that boundary directly and require strictly increasing question
+      // numbers. Do not depend on a mode flag that can be affected by noisy
+      // cover/data-page numbering before Question 1.
+      const acceptedCambridgeBoundary = Boolean(
+        cambridge &&
+        Number.isInteger(candidateNumber) &&
+        candidateNumber >= 1 &&
+        candidateNumber <= 40 &&
+        (lastAcceptedNumber === null || candidateNumber > lastAcceptedNumber),
+      );
+      const accepted = Boolean(
+        match &&
+        Number.isInteger(candidateNumber) &&
+        candidateNumber >= 1 &&
+        candidateNumber <= 40 &&
+        (acceptedCambridgeBoundary ||
           (explicit && !cambridgePaperMode && (lastAcceptedNumber === null || candidateNumber > lastAcceptedNumber)) ||
-          (!cambridge && !explicit && (lastAcceptedNumber === null || candidateNumber === lastAcceptedNumber + 1))));
+          (!cambridge && !explicit && plainLooksLikeQuestion && (lastAcceptedNumber === null || candidateNumber === lastAcceptedNumber + 1))),
+      );
       if (accepted && match) {
         flush();
         currentNumber = match[1];
