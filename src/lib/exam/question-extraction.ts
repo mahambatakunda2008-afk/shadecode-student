@@ -111,6 +111,10 @@ export function extractTopLevelQuestionsFromPages(pages: ExtractedPage[]): Extra
         sourcePageEnd = page.pageNumber;
         extractionMethod = explicit ? 'explicit-numbering' : 'plain-numbering';
         lastAcceptedNumber = candidateNumber;
+      } else if (match) {
+        // A numbered line that fails the boundary sequence is page furniture
+        // or ambiguous numbering; do not fold it into the question either.
+        continue;
       } else if (currentNumber) {
         currentLines.push(line);
         sourcePageEnd = page.pageNumber;
