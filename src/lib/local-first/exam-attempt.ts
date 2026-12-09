@@ -55,6 +55,8 @@ export type ExamPaperPageAnnotations = {
   pageIndex: number;
   strokes: ExamPaperStroke[];
   textObjects: ExamPaperTextObject[];
+  /** Editable vector snapshot for the reconstructed paper's page canvas. */
+  canvasSnapshot?: string;
 };
 export type ExamAnswerBookletPage = {
   id: string;
