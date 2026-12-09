@@ -93,8 +93,8 @@ export function extractTopLevelQuestionsFromPages(pages: ExtractedPage[]): Extra
 
   let lastAcceptedNumber: number | null = null;
   for (const page of pages) {
-    const normalized = page.text.replace(/\\r\\n?/g, '\\n').replace(/\\f/g, '\\n');
-    for (const line of normalized.split('\\n')) {
+    const normalized = page.text.replace(/\r\n?/g, '\n').replace(/\f/g, '\n');
+    for (const line of normalized.split('\n')) {
       const explicit = EXPLICIT_TOP_LEVEL.exec(line);
       const plain = explicit ? null : PLAIN_TOP_LEVEL.exec(line);
       const match = explicit ?? plain;
