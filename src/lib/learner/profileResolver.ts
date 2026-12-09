@@ -120,3 +120,25 @@ export function resolveLearnerContextFromProfile(input: {
     onboardingComplete: Boolean(canonical?.onboarding_completed ?? compatibility?.onboarding_completed),
   };
 }
+
+
+/** Map the granular onboarding selection to the constrained canonical stage. */
+export function educationStageForStudyLevel(value: unknown): EducationStage | undefined {
+  switch (value) {
+    case "early-childhood":
+    case "primary":
+      return "primary";
+    case "lower-secondary":
+      return "lower_secondary";
+    case "upper-secondary":
+      return "upper_secondary";
+    case "a-level":
+      return "advanced_secondary";
+    case "university":
+    case "tvet":
+    case "professional":
+      return "tertiary";
+    default:
+      return undefined;
+  }
+}
