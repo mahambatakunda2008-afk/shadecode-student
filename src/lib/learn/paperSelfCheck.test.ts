@@ -52,6 +52,17 @@ describe("buildSelfCheckPlan", () => {
     expect(plan.topics).toEqual(["Kinematics"]);
   });
 
+  it("identifies Computer Science 9618 and distinguishes AS from A Level and O Level", () => {
+    const cs = buildSelfCheckPlan({ sourceName: "9618_s24_qp_42.pdf", questions, scope: { syllabusId: "cambridge-9618", paper: 4 }, outcomes: [] })!;
+    expect(cs.subject).toBe("Computer Science");
+    expect(cs.level).toBe("A Level");
+    const asMaths = buildSelfCheckPlan({ sourceName: "9709_s24_qp_12.pdf", questions, scope: { syllabusId: "cambridge-9709", paper: 1 }, outcomes: [] })!;
+    expect(asMaths.level).toBe("AS Level");
+    const oLevelPhysics = buildSelfCheckPlan({ sourceName: "0625_s24_qp_42.pdf", questions, scope: { syllabusId: "cambridge-0625", paper: 4 }, outcomes: [] })!;
+    expect(oLevelPhysics.subject).toBe("Physics");
+    expect(oLevelPhysics.level).toBe("O Level");
+  });
+
   it("restricts AS papers to AS content so A Level topics cannot be matched", () => {
     const asPlan = buildSelfCheckPlan({ sourceName: "p.pdf", questions: [{ questionNumber: "1", questionText: "Describe the nature of alpha, beta and gamma radiation and explain what is meant by half-life of a radioactive decay.", marks: 4, sourcePageStart: 1, sourcePageEnd: 1 }], scope: { syllabusId: "cambridge-9702", paper: 2 }, outcomes: rows })!;
     expect(asPlan.blocks[0].interaction.expectedConcepts).toEqual([]);
