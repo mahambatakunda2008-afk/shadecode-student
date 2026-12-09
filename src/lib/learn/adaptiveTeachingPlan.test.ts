@@ -33,6 +33,14 @@ describe("adaptive teaching plan", () => {
     expect(adaptiveTeachingGuidance("collect_evidence", { understanding: "apply" })).toContain("changed-context transfer problem");
   });
 
+  it("uses bounded baseline evidence without declaring mastery", () => {
+    const signals = learnerEngagementSignalsFromMemory("Baseline topic snapshot: 40%. This is initial evidence from one bounded diagnostic.");
+    const guidance = adaptiveTeachingGuidance("collect_evidence", signals);
+    expect(guidance).toContain("below 50%");
+    expect(guidance).toContain("not a mastery label");
+    expect(guidance).toContain("fresh diagnostic question");
+  });
+
   it("does not fabricate self-check guidance when memory has no self-report", () => {
     expect(learnerEngagementSignalsFromMemory("")).toEqual({});
   });
