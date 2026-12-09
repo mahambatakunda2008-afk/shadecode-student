@@ -38,14 +38,14 @@ begin
   if v_user_id is null then raise exception 'Unauthorized'; end if;
   if p_item_id is null or length(trim(p_item_id)) = 0 or length(p_item_id) > 160
      or p_operation_id is null
-     or jsonb_typeof(p_response) <> 'object'
+     or coalesce(jsonb_typeof(p_response) <> 'object', true)
      or coalesce(jsonb_typeof(p_response->'selectedIndex') <> 'number', true)
      or coalesce((p_response->>'selectedIndex') !~ '^[0-3]$', true)
-     or (p_response ? 'confidence' and (
-       coalesce(jsonb_typeof(p_response->'confidence') <> 'number', true)
-       or (p_response->>'confidence')::numeric < 0
-       or (p_response->>'confidence')::numeric > 1
-     )) then
+     or (p_response ? 'confidence' and case
+       when jsonb_typeof(p_response->'confidence') = 'number'
+         then (p_response->>'confidence')::numeric not between 0 and 1
+       else true
+     end) then
     raise exception 'Invalid baseline response';
   end if;
 
