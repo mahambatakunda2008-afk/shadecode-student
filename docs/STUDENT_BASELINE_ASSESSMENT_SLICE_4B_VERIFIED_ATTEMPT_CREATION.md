@@ -29,3 +29,7 @@ This is not a whole-subject diagnostic. The engine's topic coverage is incomplet
 ## Operational safety
 
 No AI-generated items are used for this pilot. No answer keys are returned to the learner before completion. If the exact verified curriculum or sufficient exact-topic generator coverage is missing, the endpoint refuses to start and does not create a partial attempt.
+
+## Production curriculum verification (2026-12-09)
+
+The active production database contains exactly one verified `cambridge-9702` Physics curriculum version: ID `a90d1b2c-4a7e-4122-8509-881ab7561b9e`, board `cambridge`, qualification `cambridge-as-a-level`, version `2025-2027`. It contains 101 verified topic rows overall and all 10 exact pilot topic keys pass the verified mapping/authority filter. The endpoint's exact version filters match the live row.
