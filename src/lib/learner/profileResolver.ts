@@ -54,7 +54,7 @@ function clean(value: unknown): string | undefined {
 }
 
 function normalized(value: unknown): string | undefined {
-  return clean(value)?.toLowerCase().replace(/[- ]+/g, "_");
+  return clean(value)?.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
 }
 
 function arrayOf(...values: unknown[]): string[] {
@@ -148,7 +148,7 @@ export function educationStageForStudyLevel(value: unknown): EducationStage | un
 /** Normalize onboarding labels to the constrained canonical curriculum-board ID. */
 export function curriculumBoardFor(value: unknown): CurriculumBoard | null {
   const key = normalized(value);
-  if (!key || key === "i_dont_know_yet" || key === "unknown") return null;
+  if (!key || key === "i_dont_know_yet" || key === "i_don_t_know_yet" || key === "unknown") return null;
   if (key === "cambridge_international" || key === "caie") return "cambridge";
   if (key === "pearson" || key === "edexcel" || key === "pearson_edexcel") return "pearson_edexcel";
   if (key === "other_not_listed" || key === "other") return "custom";
