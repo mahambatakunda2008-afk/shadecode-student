@@ -52,6 +52,16 @@ describe("learner brain memory", () => {
     expect(context).toContain("revisit weak evidence");
   });
 
+  it("keeps baseline snapshots distinct from repeated quiz evidence", async () => {
+    const rows = [{ subject: "Physics", topic: "Waves", event_type: "baseline_topic_snapshot", outcome: "baseline_snapshot:40%", difficulty: "medium", metadata: { score: 40, evidenceScope: "bounded_baseline_snapshot" } }];
+    const query: any = { select: () => query, eq: () => query, order: () => query, limit: async () => ({ data: rows, error: null }) };
+    const context = await buildLearnerBrainContext({ from: () => query } as any, "learner-1", "Physics", "Waves");
+    expect(context).toContain("Baseline topic snapshot: 40%");
+    expect(context).toContain("not a trend or proof of mastery");
+    expect(context).not.toContain("Longitudinal quiz signal");
+    expect(context).toContain("Deterministic next teaching action: collect_evidence");
+  });
+
   it("does not invent demonstrated understanding when only requests exist", async () => {
     const rows = [{
       subject: "Mathematics",
