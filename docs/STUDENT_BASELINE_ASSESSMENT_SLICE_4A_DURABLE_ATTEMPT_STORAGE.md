@@ -12,6 +12,7 @@ Date: 2026-12-09
 - Each response operation has a stable UUID and is recorded in `learner_baseline_response_operations`. Replaying the same operation is idempotent; reusing its ID with different content is rejected. A replay of an older operation cannot overwrite a later response.
 - The RPC locks the attempt, checks ownership and editable state, verifies the question ID occurs exactly once in the immutable item set, validates the selected option and optional confidence, and writes the response plus revision in one transaction.
 - Added `POST /api/learner/baseline/response`, which validates the bearer token against Supabase Auth and invokes the learner-scoped RPC. It does not accept or return answer keys.
+- Added `GET /api/learner/baseline/attempt/[attemptId]` for owner-scoped recovery after refresh/restart. It filters private answer-key, explanation, and marking fields from the immutable item snapshot and returns the learner's saved responses.
 
 ## Important boundaries
 
