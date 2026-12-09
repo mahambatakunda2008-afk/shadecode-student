@@ -12,13 +12,19 @@ describe("detectPaperScope", () => {
     expect(detectPaperScope(["CHEMISTRY 9701/92"])).toEqual({ syllabusId: "cambridge-9701" });
   });
 
+  it("recognises Computer Science and common O Level papers", () => {
+    expect(detectPaperScope(["COMPUTER SCIENCE 9618/42"])).toEqual({ syllabusId: "cambridge-9618", paper: 4 });
+    expect(detectPaperScope(["COMPUTER SCIENCE 0478/12"])).toEqual({ syllabusId: "cambridge-0478", paper: 1 });
+    expect(detectPaperScope(["MATHEMATICS 0580/42"])).toEqual({ syllabusId: "cambridge-0580", paper: 4 });
+  });
+
   it("ignores unsupported syllabi and plain text", () => {
-    expect(detectPaperScope(["COMPUTER SCIENCE 0478/12", "no code here"])).toBeNull();
+    expect(detectPaperScope(["UNSUPPORTED 9999/12", "no code here"])).toBeNull();
   });
 
   it("round-trips through stored metadata and rejects tampered values", () => {
     expect(readPaperScope({ paperScope: { syllabusId: "cambridge-9709", paper: 1 } })).toEqual({ syllabusId: "cambridge-9709", paper: 1 });
-    expect(readPaperScope({ paperScope: { syllabusId: "cambridge-0478", paper: 1 } })).toBeNull();
+    expect(readPaperScope({ paperScope: { syllabusId: "cambridge-0478", paper: 1 } })).toEqual({ syllabusId: "cambridge-0478", paper: 1 });
     expect(readPaperScope(null)).toBeNull();
   });
 });
