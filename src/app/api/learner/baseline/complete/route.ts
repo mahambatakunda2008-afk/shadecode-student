@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { applyRateLimit, aiEndpointLimiter } from "@/lib/rate-limit/limiter";
+import { rememberLearnerSignal } from "@/lib/learn/learnerBrain";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +53,30 @@ export async function POST(req: Request) {
           "Could not complete this assessment. Your saved answers are still there.",
         retryable: !missing,
       }, { status: missing ? 404 : incomplete ? 409 : 503 });
+    }
+
+    // Mirror verified topic snapshots into private learner memory. The
+    // atomic completion RPC remains authoritative for grading and mastery projection.
+    try {
+      const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+      if (serviceKey && Array.isArray(data.topics)) {
+        const admin = createSupabaseClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
+        const { data: subject } = await admin.from("subjects").select("name").eq("id", data.subjectId).eq("user_id", user.id).maybeSingle();
+        const subjectName = typeof subject?.name === "string" ? subject.name : "Physics";
+        await Promise.all(data.topics.map((topic: Record<string, unknown>) => {
+          const knowledgeKey = typeof topic.knowledgeKey === "string" ? topic.knowledgeKey : "";
+          const topicName = typeof topic.topic === "string" ? topic.topic : "";
+          const score = typeof topic.score === "number" && Number.isFinite(topic.score) ? topic.score : null;
+          if (!knowledgeKey || !topicName || score === null) return Promise.resolve();
+          return rememberLearnerSignal(admin, user.id, {
+            subject: subjectName, topic: topicName, topic_key: `${subjectName.trim().toLocaleLowerCase("en")}|${topicName.trim().toLocaleLowerCase("en")}`.slice(0, 240),
+            event_type: "baseline_topic_snapshot", outcome: `baseline_snapshot:${Math.round(score)}%`,
+            metadata: { eventId: `baseline_${String(data.attemptId)}_${knowledgeKey}`, attemptId: String(data.attemptId), knowledgeKey, score, correctCount: topic.correctCount, questionCount: topic.questionCount, evidenceScope: "bounded_baseline_snapshot" },
+          });
+        }));
+      }
+    } catch (memoryError) {
+      console.warn("[BASELINE] learner memory projection skipped", memoryError);
     }
 
     return NextResponse.json(data, { headers: { "Cache-Control": "private, no-store" } });
