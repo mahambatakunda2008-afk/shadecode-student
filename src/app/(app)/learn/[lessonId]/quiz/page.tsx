@@ -10,7 +10,7 @@ import { gradeForPercentage } from "@/lib/challenge/fromResult";
 import { trackEvent } from "@/lib/traction/client";
 import { recordVerifyLearningSignal } from "@/lib/cortex/verify/learner-model-store";
 import { clearVerifyInterventionReceipt, getVerifyInterventionReceipt } from "@/lib/cortex/verify/intervention-tracker";
-import { getQuizAttemptCheckpoint, saveQuizAttemptCheckpoint, saveQuizAttemptResult } from "@/lib/learn/quizAttemptCheckpoint";
+import { getQuizAttemptCheckpoint, getQuizAttemptResults, saveQuizAttemptCheckpoint, saveQuizAttemptResult, type SavedQuizAttemptResult } from "@/lib/learn/quizAttemptCheckpoint";
 import { offlineStorage } from "@/lib/offline/storage";
 import { getLocalLearnerId } from "@/lib/local-first/identity";
 import {
@@ -75,6 +75,7 @@ export default function QuizPage() {
   const [submitting, setSubmitting] = useState(false);
   const [checkpointSaving, setCheckpointSaving] = useState(false);
   const [offlinePractice, setOfflinePractice] = useState(false);
+  const [attemptHistory, setAttemptHistory] = useState<SavedQuizAttemptResult[]>([]);
 
   function applyVerifiedResult(
     result: Record<string, unknown>,
@@ -140,6 +141,17 @@ export default function QuizPage() {
       setSubmissionError("Your verified result is safe on the server. This device could not save an additional recovery copy.");
     });
   }
+
+  useEffect(() => {
+    if (phase !== "results" || !quizUserId || !lessonId) return;
+    let active = true;
+    void getQuizAttemptResults(quizUserId, lessonId).then((results) => {
+      if (active) setAttemptHistory(results);
+    }).catch(() => {
+      if (active) setAttemptHistory([]);
+    });
+    return () => { active = false; };
+  }, [phase, quizUserId, lessonId]);
 
   async function saveCheckpoint(
     nextAnswers: number[],
@@ -987,6 +999,32 @@ export default function QuizPage() {
             );
           })}
         </div>
+
+        {/* Saved attempts */}
+        <section aria-labelledby="quiz-attempt-history" className="mb-7 rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-4">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 id="quiz-attempt-history" className="text-sm font-bold">Your attempts</h2>
+            <span className="text-xs text-[var(--muted-foreground)]">{attemptHistory.length} saved</span>
+          </div>
+          {attemptHistory.length === 0 ? (
+            <p className="text-sm text-[var(--muted-foreground)]">Your completed attempts will appear here and stay available on this device.</p>
+          ) : (
+            <ol className="flex flex-col divide-y divide-[var(--card-border)]">
+              {attemptHistory.map((attempt, index) => (
+                <li key={attempt.attemptId} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold">{index === 0 ? "Most recent attempt" : `Attempt ${attemptHistory.length - index}`}</p>
+                    <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">
+                      {new Date(attempt.completedAt).toLocaleString()} · {attempt.correct}/{attempt.total} correct
+                      {attempt.offlinePractice ? " · Device practice" : ""}
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-lg font-extrabold tabular-nums" style={{ color: gradeInfo(attempt.percentage).color }}>{attempt.percentage}%</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
 
         {/* Actions */}
         <div className="flex gap-2.5">
