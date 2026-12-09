@@ -265,3 +265,28 @@ export function lessonUnderstandingEvent(lessonId: string, subject: string, topi
     metadata: { selfReported: true, understanding: response },
   });
 }
+
+
+export function lessonSectionViewedEvent(lessonId: string, subject: string, topic: string, sectionId: string) {
+  return emitLearningEvent({
+    source: "learn",
+    sourceEventId: "lesson-section-view:" + lessonId + ":" + sectionId,
+    type: "lesson.section_viewed",
+    subjectId: subject,
+    topicId: topic,
+    entityId: lessonId,
+    metadata: { sectionId },
+  });
+}
+
+export function lessonReadingTimeEvent(lessonId: string, subject: string, topic: string, durationSeconds: number) {
+  return emitLearningEvent({
+    source: "learn",
+    sourceEventId: "lesson-reading-time:" + lessonId + ":" + crypto.randomUUID(),
+    type: "lesson.reading_time",
+    subjectId: subject,
+    topicId: topic,
+    entityId: lessonId,
+    metadata: { durationSeconds },
+  });
+}
