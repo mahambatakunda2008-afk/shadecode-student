@@ -324,17 +324,16 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
         await confirm.click();
         await expect(page.getByText("Answer saved")).toBeVisible({ timeout: 10_000 });
       }
-      const next = page.getByRole("button", { name: "Next Question" });
-      // Wait for a stable next-question or final-submit state. A single
-      // visibility read can race the answer-save render.
-      await expect.poll(async () =>
-        (await next.isVisible().catch(() => false)) ||
-        (await verify.isVisible().catch(() => false)),
-        { timeout: 15_000 },
-      ).toBe(true);
-      if (await verify.isVisible().catch(() => false)) break;
-      await next.waitFor({ state: "visible", timeout: 10_000 });
-      await next.click({ timeout: 10_000 });
+      // Treat progression as one state transition. Polling two independent
+      // locators and then checking one again can race the final-question render:
+      // "Next Question" may be replaced by "Verify & See Results" between reads.
+      const progression = page.getByRole("button", {
+        name: /^(Next Question|Verify & See Results)$/,
+      }).first();
+      await expect(progression).toBeVisible({ timeout: 15_000 });
+      const progressionLabel = (await progression.innerText()).trim();
+      await progression.click({ timeout: 10_000 });
+      if (progressionLabel.includes("Verify & See Results")) break;
     }
     await expect(verify).toBeVisible({ timeout: 10_000 });
     await verify.click();
