@@ -143,7 +143,7 @@ export default function ExamWorkspace({ initialSubject = "", initialTopic = "", 
     // Funnel telemetry: exam_started only means the setup screen opened, so record the real steps.
     setPaperProof(null);
     setPaperSubjectId(null);
-    setPaperSourceRecord(undefined);
+    setPaperSourceRecord(undefined); setPaperFormat("digital");
     setPaperAnnotations([]);
     setAnswerBooklet([]);
     setFallbackReason(null);
