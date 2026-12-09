@@ -131,8 +131,8 @@ begin
     );
 
     v_topic_rows := v_topic_rows || jsonb_build_array(jsonb_build_object(
-      'topic', v_topic.topic,
-      'knowledgeKey', v_topic.knowledge_key,
+      'topic', v_topic_agg.topic,
+      'knowledgeKey', v_topic_agg.knowledge_key,
       'questionCount', v_topic_count,
       'correctCount', v_topic_correct,
       'score', v_topic_score,
