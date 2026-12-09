@@ -106,8 +106,8 @@ export function extractTopLevelQuestionsFromPages(pages: ExtractedPage[]): Extra
       // PDF text extraction can place the question number and its first
       // Cambridge subpart on separate visual rows (especially near page
       // headers). Rejoin only the unambiguous "N" + "(a)" pair.
-      const numberOnly = /^\\s*(\\d{1,2})\\s*$/.exec(line);
-      const nextCambridgePart = lines[lineIndex + 1]?.match(/^\\s*\\(\\s*a\\s*\\)\\s*(.*)$/i);
+      const numberOnly = /^\s*(\d{1,2})\s*$/.exec(line);
+      const nextCambridgePart = lines[lineIndex + 1]?.match(/^\s*\(\s*a\s*\)\s*(.*)$/i);
       if (numberOnly && nextCambridgePart) {
         line = `${numberOnly[1]} (a) ${nextCambridgePart[1]}`;
         lineIndex += 1;
