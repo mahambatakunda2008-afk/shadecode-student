@@ -31,7 +31,7 @@ function getBookletTextSnapshot(body) {
   return body.answerBooklet.slice(0, 100).map((page, index) => ({
     id: typeof page?.id === "string" ? page.id.slice(0, 80) : `page-${index + 1}`,
     pageNumber: Math.max(1, Math.floor(Number(page?.pageNumber) || index + 1)),
-    questionId: Number.isSafeInteger(Number(page?.questionId)) ? Number(page.questionId) : null,
+    questionId: page?.questionId !== undefined && page?.questionId !== null && Number.isSafeInteger(Number(page.questionId)) ? Number(page.questionId) : null,
     text: typeof page?.text === "string" ? page.text.trim().slice(0, 12000) : "",
   })).filter((page) => page.text);
 }
