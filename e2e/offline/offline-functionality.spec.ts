@@ -325,11 +325,16 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
         await expect(page.getByText("Answer saved")).toBeVisible({ timeout: 10_000 });
       }
       const next = page.getByRole("button", { name: "Next Question" });
-      if (await next.isVisible().catch(() => false)) {
-        await next.click();
-      } else if (!(await verify.isVisible().catch(() => false))) {
-        throw new Error("Quiz is neither ready for the next question nor ready to verify results.");
-      }
+      // Wait for a stable next-question or final-submit state. A single
+      // visibility read can race the answer-save render.
+      await expect.poll(async () =>
+        (await next.isVisible().catch(() => false)) ||
+        (await verify.isVisible().catch(() => false)),
+        { timeout: 15_000 },
+      ).toBe(true);
+      if (await verify.isVisible().catch(() => false)) break;
+      await next.waitFor({ state: "visible", timeout: 10_000 });
+      await next.click({ timeout: 10_000 });
     }
     await expect(verify).toBeVisible({ timeout: 10_000 });
     await verify.click();
