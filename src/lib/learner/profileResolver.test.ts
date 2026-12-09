@@ -65,6 +65,18 @@ describe("resolveLearnerContextFromProfile", () => {
       canonical: { education_stage: "upper_secondary", curriculum_board: "custom" },
     })?.board).toBe("custom");
   });
+
+  it("falls back to the canonical study level when a legacy year label is stored as education_stage", () => {
+    expect(resolveLearnerContextFromProfile({
+      userId: "user-5",
+      canonical: {
+        education_stage: "form 6",
+        study_level: "a-level",
+        curriculum_board: "Cambridge International",
+        onboarding_completed: true,
+      },
+    })).toMatchObject({ stage: "advanced_secondary", board: "cambridge" });
+  });
 });
 
 
