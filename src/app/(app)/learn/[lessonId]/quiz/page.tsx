@@ -77,14 +77,14 @@ export default function QuizPage() {
   const [offlinePractice, setOfflinePractice] = useState(false);
   const [attemptHistory, setAttemptHistory] = useState<SavedQuizAttemptResult[]>([]);
 
-  function applyVerifiedResult(
+  async function applyVerifiedResult(
     result: Record<string, unknown>,
     sourceQuestions: QuizQuestion[],
     submittedAnswers: number[],
     userId: string,
     subject: string,
     topic: string,
-  ) {
+  ): Promise<void> {
     const verifiedQuestions = Array.isArray(result.questions)
       ? result.questions as Array<Record<string, unknown>>
       : [];
@@ -104,10 +104,6 @@ export default function QuizPage() {
         : submittedAnswers[index] ?? 0;
       return selectedIndex >= 0 && selectedIndex <= 3 ? selectedIndex : 0;
     });
-    setQuestions(completedQuestions);
-    setAnswers(finalAnswers);
-    setPhase("results");
-
     const correct = completedQuestions.reduce(
       (count, question, index) => count + (finalAnswers[index] === question.correctIndex ? 1 : 0),
       0,
@@ -127,19 +123,26 @@ export default function QuizPage() {
       }
     }
     void trackEvent("quiz_completed", { source: "lesson_quiz", subject: subject || undefined, correct, total: completedQuestions.length, percentage });
-    void saveQuizAttemptResult(userId, {
-      attemptId: quizAttemptIdRef.current,
-      lessonId,
-      questions: completedQuestions,
-      answers: finalAnswers,
-      correct,
-      total: completedQuestions.length,
-      percentage,
-      offlinePractice: false,
-      completedAt: new Date().toISOString(),
-    }).catch(() => {
-      setSubmissionError("Your verified result is safe on the server. This device could not save an additional recovery copy.");
-    });
+    // Finish the device recovery write before mounting the results screen,
+    // so the attempt history reads the newly archived result immediately.
+    try {
+      await saveQuizAttemptResult(userId, {
+        attemptId: quizAttemptIdRef.current,
+        lessonId,
+        questions: completedQuestions,
+        answers: finalAnswers,
+        correct,
+        total: completedQuestions.length,
+        percentage,
+        offlinePractice: false,
+        completedAt: new Date().toISOString(),
+      });
+    } catch {
+      // The server-verified result remains authoritative if local storage fails.
+    }
+    setQuestions(completedQuestions);
+    setAnswers(finalAnswers);
+    setPhase("results");
   }
 
   useEffect(() => {
@@ -382,7 +385,7 @@ export default function QuizPage() {
           const recovery = await recoveryResponse.json();
           if (recoveryResponse.ok && recovery.lessonId === lessonId) {
             if (recovery.status === "completed" && recovery.result) {
-              applyVerifiedResult(recovery.result, checkpoint.questions, checkpoint.answers, session.user.id, resolvedSubject, resolvedTopic);
+              await applyVerifiedResult(recovery.result, checkpoint.questions, checkpoint.answers, session.user.id, resolvedSubject, resolvedTopic);
               return;
             }
             if (recovery.status === "processing" && Array.isArray(recovery.answers)) {
@@ -395,7 +398,7 @@ export default function QuizPage() {
               const retryResult = await retryResponse.json();
               if (retryResponse.ok) {
                 if (retryReceiptId && retryResult.verifyInterventionLinked === true) clearVerifyInterventionReceipt(session.user.id, retryReceiptId);
-                applyVerifiedResult(retryResult, checkpoint.questions, recovery.answers, session.user.id, resolvedSubject, resolvedTopic);
+                await applyVerifiedResult(retryResult, checkpoint.questions, recovery.answers, session.user.id, resolvedSubject, resolvedTopic);
                 return;
               }
               setSubmissionError(retryResult?.error || "Your submitted answers are saved. Retry verification when online.");
