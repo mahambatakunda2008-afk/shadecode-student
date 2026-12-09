@@ -21,6 +21,7 @@ export async function submitExamOffline(attempt: LocalExamAttempt, questions: Ex
     submittedAt: now,
     paperProof: attempt.paperProof ?? null,
     paperSubjectId: attempt.paperSubjectId ?? null,
+    paperMode: attempt.paperMode,
     paperSource: attempt.paperSource,
     paperAnnotations: attempt.paperAnnotations,
     answerBooklet: attempt.answerBooklet,
