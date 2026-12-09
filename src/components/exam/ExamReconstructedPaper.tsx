@@ -2,6 +2,7 @@
 
 import { FileText, ChevronLeft, ChevronRight } from "lucide-react";
 import { renderMath as math } from "@/lib/exam/mathText";
+import { paginateExamQuestions } from "@/lib/exam/reconstructedPaper";
 
 type PaperQuestion = {
   id: number;
@@ -24,9 +25,9 @@ type Props = {
 const QUESTIONS_PER_PAGE = 3;
 
 export default function ExamReconstructedPaper({ subject, topic, level, questions, currentIndex, onSelectQuestion }: Props) {
-  const pageCount = Math.max(1, Math.ceil(questions.length / QUESTIONS_PER_PAGE));
+  const pages = paginateExamQuestions(questions, QUESTIONS_PER_PAGE);
+  const pageCount = Math.max(1, pages.length);
   const activePage = Math.floor(currentIndex / QUESTIONS_PER_PAGE);
-  const pages = Array.from({ length: pageCount }, (_, index) => questions.slice(index * QUESTIONS_PER_PAGE, (index + 1) * QUESTIONS_PER_PAGE));
 
   return (
     <section aria-label="Reconstructed digital examination paper" className="overflow-hidden rounded-2xl border border-[var(--card-border)] bg-[var(--card)]">
