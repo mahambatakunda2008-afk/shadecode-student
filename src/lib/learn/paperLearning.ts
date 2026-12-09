@@ -35,7 +35,7 @@ export type PaperQuestionCorrection = {
  * what the visual actually depicts.
  */
 export function hasVisualReferenceInText(text: string) {
-  return /\\b(?:fig(?:ure)?\\.?\\s*\\d|diagram|graph|circuit|schematic|apparatus|table\\s+\\d|chart|sketch|plot|illustrat(?:ed|ion)|shown\\s+(?:in|below|above)|vector\\s+diagram|nuclear\\s+chart)\\b/i.test(text);
+  return /\b(?:fig(?:ure)?\.?\s*\d|diagram|graph|circuit|schematic|apparatus|table\s+\d|chart|sketch|plot|illustrat(?:ed|ion)|shown\s+(?:in|below|above)|vector\s+diagram|nuclear\s+chart)\b/i.test(text);
 }
 
 function hashText(text: string) {
