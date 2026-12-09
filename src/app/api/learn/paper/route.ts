@@ -7,7 +7,7 @@ import { detectPaperScope } from "@/lib/topicMastery/paperScope";
 import { buildSelfCheckPlan, type OutcomeInput } from "@/lib/learn/paperSelfCheck";
 import { applyRateLimit, aiEndpointLimiter } from "@/lib/rate-limit/limiter";
 import { awardXPBySource } from "@/lib/xp/manager";
-import { applyQuestionCorrections, buildPaperSourceText, extractPdfPages, normalizePageRange, renderPdfPagesForVision, selectPaperQuestions, type PaperPage, type PaperQuestionCorrection } from "@/lib/learn/paperLearning";
+import { applyQuestionCorrections, buildPaperSourceText, extractPdfPages, normalizePageRange, pagesRequiringVisualInspection, renderPdfPagesForVision, selectPaperQuestions, type PaperPage, type PaperQuestionCorrection } from "@/lib/learn/paperLearning";
 import { extractTopLevelQuestionsFromPages } from "@/lib/exam/question-extraction";
 import { resolveLearnerSubject } from "@/lib/academic/subjectAccess";
 
@@ -377,7 +377,7 @@ export async function POST(req: Request) {
     }).select("id").single();
     if (insertError || !session?.id) return NextResponse.json({ error: "The paper was read but the learning session could not be created." }, { status: 500 });
 
-    const requiredVisualPages = selectedPages.filter(page => page.visual.hasVisualContent).map(page => page.pageNumber);
+    const requiredVisualPages = pagesRequiringVisualInspection(selectedPages);
     let visionPages: Awaited<ReturnType<typeof renderPdfPagesForVision>> = [];
     let visionRenderError = false;
     if (cloudConsent) {
