@@ -155,7 +155,7 @@ export function extractTopLevelQuestionsFromPages(pages: ExtractedPage[]): Extra
         candidateNumber >= 1 &&
         candidateNumber <= 40 &&
         (acceptedCambridgeBoundary ||
-          (explicit && !cambridgePaperMode && (lastAcceptedNumber === null || candidateNumber === lastAcceptedNumber + 1)) ||
+          (explicit && (lastAcceptedNumber === null || candidateNumber === lastAcceptedNumber + 1)) ||
           (!cambridge && !explicit && plainLooksLikeQuestion && (lastAcceptedNumber === null || candidateNumber === lastAcceptedNumber + 1))),
       );
       if (accepted && match) {
