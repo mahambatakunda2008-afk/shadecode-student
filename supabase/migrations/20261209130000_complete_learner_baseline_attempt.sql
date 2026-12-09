@@ -25,7 +25,7 @@ declare
   v_topic_count integer;
   v_topic_correct integer;
   v_topic_score numeric(5,2);
-  v_topic record;
+  v_topic_agg record;
   v_event_id text;
 begin
   if v_user_id is null then raise exception 'Unauthorized'; end if;
@@ -104,7 +104,7 @@ begin
 
   v_score := round(v_correct_count::numeric / v_question_count::numeric * 100, 2);
 
-  for v_topic in
+  for v_topic_agg in
     select
       item->>'topic' as topic,
       item->>'knowledgeKey' as knowledge_key,
@@ -115,19 +115,19 @@ begin
       on response.key = item->>'id'
     group by item->>'topic', item->>'knowledgeKey'
   loop
-    v_topic_count := v_topic.question_count;
-    v_topic_correct := v_topic.correct_count;
+    v_topic_count := v_topic_agg.question_count;
+    v_topic_correct := v_topic_agg.correct_count;
     v_topic_score := round(v_topic_correct::numeric / v_topic_count::numeric * 100, 2);
 
     perform public.project_exam_topic_mastery(
       v_user_id,
       v_attempt.id::text,
       v_subject_name,
-      v_topic.topic,
+      v_topic_agg.topic,
       v_topic_score,
       now(),
       v_attempt.syllabus_id,
-      v_topic.knowledge_key
+      v_topic_agg.knowledge_key
     );
 
     v_topic_rows := v_topic_rows || jsonb_build_array(jsonb_build_object(
