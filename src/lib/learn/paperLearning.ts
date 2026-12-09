@@ -76,6 +76,49 @@ export async function installPdfJsCanvasPolyfills() {
   }
 }
 
+
+export type PaperVisionPage = {
+  mimeType: "image/jpeg";
+  data: string;
+  label: string;
+};
+
+/**
+ * Render the selected PDF pages into actual page images for multimodal reading.
+ * PDF text extraction alone cannot represent graphs, circuits, apparatus or diagrams.
+ */
+export async function renderPdfPagesForVision(file: File, pageNumbers: number[]): Promise<PaperVisionPage[]> {
+  const uniquePages = [...new Set(pageNumbers.filter(page => Number.isInteger(page) && page > 0))];
+  if (!uniquePages.length) return [];
+  const data = new Uint8Array(await file.arrayBuffer());
+  await installPdfJsCanvasPolyfills();
+  const [pdfjs, canvasModule] = await Promise.all([
+    import("pdfjs-dist/legacy/build/pdf.mjs"),
+    import("@napi-rs/canvas"),
+  ]);
+  const loadingTask = pdfjs.getDocument({ data });
+  const pdf = await loadingTask.promise;
+  const rendered: PaperVisionPage[] = [];
+  try {
+    for (const pageNumber of uniquePages) {
+      if (pageNumber > pdf.numPages) continue;
+      const page = await pdf.getPage(pageNumber);
+      const baseViewport = page.getViewport({ scale: 1 });
+      const scale = Math.min(1.35, 1500 / Math.max(baseViewport.width, baseViewport.height));
+      const viewport = page.getViewport({ scale });
+      const canvas = canvasModule.createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
+      const context = canvas.getContext("2d");
+      await page.render({ canvasContext: context as never, viewport }).promise;
+      const image = canvas.toBuffer("image/jpeg", 76);
+      rendered.push({ mimeType: "image/jpeg", data: image.toString("base64"), label: `PDF page ${pageNumber}` });
+      page.cleanup();
+    }
+  } finally {
+    await loadingTask.destroy();
+  }
+  return rendered;
+}
+
 export async function extractPdfPages(file: File): Promise<PaperPage[]> {
   const data = new Uint8Array(await file.arrayBuffer());
   await installPdfJsCanvasPolyfills();
