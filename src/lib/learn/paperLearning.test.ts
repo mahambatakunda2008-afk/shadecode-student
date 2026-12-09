@@ -27,7 +27,7 @@ describe("PDF page text reconstruction", () => {
       { str: "Question", transform: [1, 0, 0, 1, 40, 700], width: 35 },
       { str: "next line", transform: [1, 0, 0, 1, 40, 680], width: 50 },
     ]);
-    expect(text).toBe("Question second\\nnext line");
+    expect(text).toBe("Question second\nnext line");
   });
 });
 
@@ -96,10 +96,10 @@ describe("paper learning question provenance", () => {
 
   it("recognises Cambridge '1 (a)' boundaries and preserves every subpart", () => {
     const questions = extractTopLevelQuestionsFromPages([
-      { pageNumber: 3, text: "1   (a) State what is meant by a vector quantity.\\n(b) A sphere falls through a liquid.\\n(i) Determine the SI base units. [3]\\n(ii) State an equation. [1]" },
-      { pageNumber: 4, text: "(iii) Calculate the weight. [2]\\n[Total: 7]" },
-      { pageNumber: 5, text: "2   (a) Describe the motion shown.\\n(b) Use the graph to determine the acceleration." },
-      { pageNumber: 6, text: "3   (a) Define stress.\\n(b) Explain the graph." },
+      { pageNumber: 3, text: "1   (a) State what is meant by a vector quantity.\n(b) A sphere falls through a liquid.\n(i) Determine the SI base units. [3]\n(ii) State an equation. [1]" },
+      { pageNumber: 4, text: "(iii) Calculate the weight. [2]\n[Total: 7]" },
+      { pageNumber: 5, text: "2   (a) Describe the motion shown.\n(b) Use the graph to determine the acceleration." },
+      { pageNumber: 6, text: "3   (a) Define stress.\n(b) Explain the graph." },
     ]);
     expect(questions.map(question => question.questionNumber)).toEqual(["1", "2", "3"]);
     expect(questions[0].sourcePageStart).toBe(3);
