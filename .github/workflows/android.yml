@@ -21,7 +21,8 @@ permissions:
 # Keep only the newest Android build active for a branch while code is changing.
 concurrency:
   group: android-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Let an active APK build finish; rapid main pushes must not cancel packaging.
+  cancel-in-progress: false
 
 env:
   ANDROID_VERSION_CODE: ${{ github.run_number }}
