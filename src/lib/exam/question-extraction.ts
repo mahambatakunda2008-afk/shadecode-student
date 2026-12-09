@@ -112,7 +112,7 @@ export function extractTopLevelQuestionsFromPages(pages: ExtractedPage[]): Extra
       if (accepted && match) {
         flush();
         currentNumber = match[1];
-        currentLines = [match[2]];
+        currentLines = [cambridge ? `(a) ${match[2]}` : match[2]];
         sourcePageStart = page.pageNumber;
         sourcePageEnd = page.pageNumber;
         extractionMethod = explicit ? 'explicit-numbering' : cambridge ? 'cambridge-numbering' : 'plain-numbering';
