@@ -2,6 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { getLocalLearnerId } from "@/lib/local-first/identity";
+import { lessonReadingTimeEvent, lessonSectionViewedEvent } from "@/lib/intelligence/emitLearningEvent";
 
 type ActivityEvent =
   | { clientEventId: string; type: "section_view"; sectionId: string; occurredAt: string }
@@ -22,9 +24,11 @@ function enqueue(key: string, event: ActivityEvent) {
   }
 }
 
-export default function LessonActivityTracker({ lessonId, userId, onViewedSections, onTimeSpentSeconds }: {
+export default function LessonActivityTracker({ lessonId, userId, subject, topic, onViewedSections, onTimeSpentSeconds }: {
   lessonId: string;
   userId: string;
+  subject: string;
+  topic: string;
   onViewedSections: (sections: string[]) => void;
   onTimeSpentSeconds?: (seconds: number) => void;
 }) {
@@ -83,6 +87,9 @@ export default function LessonActivityTracker({ lessonId, userId, onViewedSectio
       enqueue(key, { clientEventId: crypto.randomUUID(), type: "reading_time", durationSeconds: seconds, occurredAt: new Date(startedAt).toISOString() });
       displayedSeconds += seconds;
       timeCallbackRef.current?.(displayedSeconds);
+      if (getLocalLearnerId() === userId && !userId.startsWith("device:")) {
+        void lessonReadingTimeEvent(lessonId, subject, topic, seconds);
+      }
       startedAt = Date.now();
       void flush();
     };
@@ -93,6 +100,9 @@ export default function LessonActivityTracker({ lessonId, userId, onViewedSectio
       startedAt = sectionId && document.visibilityState === "visible" ? Date.now() : 0;
       if (sectionId) {
         enqueue(key, { clientEventId: crypto.randomUUID(), type: "section_view", sectionId, occurredAt: new Date().toISOString() });
+        if (getLocalLearnerId() === userId && !userId.startsWith("device:")) {
+          void lessonSectionViewedEvent(lessonId, subject, topic, sectionId);
+        }
         void flush();
       }
     };
