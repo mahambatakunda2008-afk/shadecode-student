@@ -17,7 +17,8 @@ export const maxDuration = 90;
 
 const MAX_FILE_BYTES = 12 * 1024 * 1024;
 const MAX_PAGES = 40;
-const DEFAULT_PAGE_END = 8;
+// Default to the complete paper. normalizePageRange clamps this to the actual PDF page count.
+const DEFAULT_PAGE_END = MAX_PAGES;
 
 type AuthContext = { supabase: SupabaseClient; user: User };
 type Interaction = { prompt?: string; evaluationMode?: string; expectedConcepts?: string[]; rubric?: string; modelAnswer?: string; hints?: string[] };
