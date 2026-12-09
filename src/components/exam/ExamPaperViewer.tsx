@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { ExamPaperPageAnnotations, ExamPaperStroke, ExamPaperInkPoint } from "@/lib/local-first/exam-attempt";
 import { FileUp, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, RotateCcw, Loader2, FileText } from "lucide-react";
 
 type PdfPage = { getViewport: (options: { scale: number }) => { width: number; height: number }; render: (options: { canvasContext: CanvasRenderingContext2D; viewport: unknown }) => { promise: Promise<void>; cancel: () => void } };
@@ -9,11 +10,15 @@ type PdfJs = { GlobalWorkerOptions: { workerSrc: string }; getDocument: (options
 
 type Props = {
   onDocumentLoaded?: (metadata: { name: string; pageCount: number; size: number; contentHash: string; pageWidth: number; pageHeight: number }) => void;
+  annotations?: ExamPaperPageAnnotations[];
+  onAnnotationsChange?: (pageIndex: number, strokes: ExamPaperStroke[]) => void;
 };
 
-export default function ExamPaperViewer({ onDocumentLoaded }: Props) {
+export default function ExamPaperViewer({ onDocumentLoaded, annotations = [], onAnnotationsChange }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const inkCanvasRef = useRef<HTMLCanvasElement>(null);
+  const activeStrokeRef = useRef<ExamPaperStroke | null>(null);
   const documentRef = useRef<PdfDocument | null>(null);
   const loadingRef = useRef<{ destroy: () => void } | null>(null);
   const renderRef = useRef<{ cancel: () => void } | null>(null);
@@ -23,6 +28,9 @@ export default function ExamPaperViewer({ onDocumentLoaded }: Props) {
   const [scale, setScale] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [tool, setTool] = useState<"pen" | "highlighter" | "eraser">("pen");
+  const [activeStrokes, setActiveStrokes] = useState<ExamPaperStroke[]>([]);
+  const [renderedPage, setRenderedPage] = useState(0);
 
   useEffect(() => () => {
     renderRef.current?.cancel();
@@ -52,6 +60,7 @@ export default function ExamPaperViewer({ onDocumentLoaded }: Props) {
         const task = page.render({ canvasContext: context, viewport: renderViewport });
         renderRef.current = task;
         await task.promise;
+        if (!cancelled) setRenderedPage(pageNumber);
       } catch (cause) {
         if (!cancelled && !(cause instanceof Error && cause.name === "RenderingCancelledException")) {
           setError(cause instanceof Error ? cause.message : "This page could not be rendered.");
@@ -61,6 +70,72 @@ export default function ExamPaperViewer({ onDocumentLoaded }: Props) {
     void render();
     return () => { cancelled = true; renderRef.current?.cancel(); };
   }, [pageCount, pageNumber, scale]);
+
+  useEffect(() => {
+    setActiveStrokes(annotations.find((entry) => entry.pageIndex === pageNumber - 1)?.strokes ?? []);
+  }, [annotations, pageNumber]);
+
+  useEffect(() => {
+    const ink = inkCanvasRef.current;
+    const paper = canvasRef.current;
+    if (!ink || !paper || renderedPage !== pageNumber || !pageCount) return;
+    ink.width = paper.width;
+    ink.height = paper.height;
+    ink.style.width = paper.style.width;
+    ink.style.height = paper.style.height;
+    const context = ink.getContext("2d");
+    if (!context) return;
+    context.clearRect(0, 0, ink.width, ink.height);
+    for (const stroke of activeStrokes) {
+      if (!stroke.points.length) continue;
+      context.save();
+      context.globalCompositeOperation = stroke.tool === "eraser" ? "destination-out" : "source-over";
+      context.globalAlpha = stroke.tool === "highlighter" ? 0.28 : 1;
+      context.strokeStyle = stroke.color;
+      context.lineWidth = Math.max(2, stroke.width * ink.width);
+      context.lineCap = "round";
+      context.lineJoin = "round";
+      context.beginPath();
+      context.moveTo(stroke.points[0].x * ink.width, stroke.points[0].y * ink.height);
+      for (const point of stroke.points.slice(1)) context.lineTo(point.x * ink.width, point.y * ink.height);
+      context.stroke();
+      context.restore();
+    }
+  }, [activeStrokes, pageCount, pageNumber, renderedPage, scale]);
+
+  const pointFromEvent = (event: React.PointerEvent<HTMLCanvasElement>): ExamPaperInkPoint => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    return { x: Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)), y: Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height)), pressure: event.pressure || 0.5 };
+  };
+  const beginInk = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!event.isPrimary || event.button !== 0) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const stroke: ExamPaperStroke = { id: crypto.randomUUID(), tool, color: tool === "eraser" ? "#000000" : tool === "highlighter" ? "#facc15" : "#172554", width: tool === "highlighter" ? 0.018 : tool === "eraser" ? 0.035 : 0.0035, points: [pointFromEvent(event)] };
+    activeStrokeRef.current = stroke;
+    setActiveStrokes((current) => [...current, stroke]);
+  };
+  const moveInk = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    const active = activeStrokeRef.current;
+    if (!active) return;
+    const next = { ...active, points: [...active.points, pointFromEvent(event)] };
+    activeStrokeRef.current = next;
+    setActiveStrokes((current) => current.map((stroke) => stroke.id === next.id ? next : stroke));
+  };
+  const finishInk = () => {
+    const finished = activeStrokeRef.current;
+    if (!finished) return;
+    activeStrokeRef.current = null;
+    setActiveStrokes((current) => {
+      const next = current.map((stroke) => stroke.id === finished.id ? finished : stroke);
+      onAnnotationsChange?.(pageNumber - 1, next);
+      return next;
+    });
+  };
+  const undoInk = () => {
+    const next = activeStrokes.slice(0, -1);
+    setActiveStrokes(next);
+    onAnnotationsChange?.(pageNumber - 1, next);
+  };
 
   const openFile = async (file?: File) => {
     if (!file) return;
@@ -116,7 +191,7 @@ export default function ExamPaperViewer({ onDocumentLoaded }: Props) {
       {error && <p role="alert" className="m-3 rounded-xl bg-red-500/10 p-3 text-xs text-red-600">{error}</p>}
       {loading && <div className="flex min-h-48 items-center justify-center gap-2 text-sm text-[var(--muted-foreground)]"><Loader2 size={18} className="animate-spin" /> Opening paper…</div>}
       {!loading && !pageCount && !error && <div className="flex min-h-64 flex-col items-center justify-center px-6 text-center"><FileText size={34} className="text-[var(--muted-foreground)]" /><p className="mt-3 text-sm font-bold">Bring your examination paper</p><p className="mt-1 max-w-sm text-xs leading-5 text-[var(--muted-foreground)]">Open a Cambridge or ZIMSEC PDF. The original page layout and diagrams are preserved. Your annotations will be a separate layer.</p></div>}
-      {pageCount > 0 && !loading && <><div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--card-border)] px-3 py-2"><div className="flex items-center gap-1"><button type="button" aria-label="Previous paper page" disabled={pageNumber <= 1} onClick={() => setPageNumber((value) => Math.max(1, value - 1))} className="min-h-10 min-w-10 rounded-lg hover:bg-[var(--muted)] disabled:opacity-30"><ChevronLeft size={18} /></button><span className="min-w-20 text-center text-xs font-bold tabular-nums">Page {pageNumber} / {pageCount}</span><button type="button" aria-label="Next paper page" disabled={pageNumber >= pageCount} onClick={() => setPageNumber((value) => Math.min(pageCount, value + 1))} className="min-h-10 min-w-10 rounded-lg hover:bg-[var(--muted)] disabled:opacity-30"><ChevronRight size={18} /></button></div><div className="flex items-center gap-1"><button type="button" aria-label="Zoom out" disabled={scale <= 0.65} onClick={() => setScale((value) => Math.max(0.65, Math.round((value - 0.15) * 100) / 100))} className="min-h-10 min-w-10 rounded-lg hover:bg-[var(--muted)] disabled:opacity-30"><ZoomOut size={17} /></button><span className="w-12 text-center text-xs font-bold tabular-nums">{Math.round(scale * 100)}%</span><button type="button" aria-label="Zoom in" disabled={scale >= 1.8} onClick={() => setScale((value) => Math.min(1.8, Math.round((value + 0.15) * 100) / 100))} className="min-h-10 min-w-10 rounded-lg hover:bg-[var(--muted)] disabled:opacity-30"><ZoomIn size={17} /></button><button type="button" aria-label="Reset zoom" onClick={() => setScale(1)} className="min-h-10 min-w-10 rounded-lg hover:bg-[var(--muted)]"><RotateCcw size={15} /></button></div></div><div className="max-h-[72vh] overflow-auto bg-slate-200 p-3 sm:p-5"><div className="mx-auto w-fit max-w-full overflow-hidden rounded-sm bg-white shadow-xl"><canvas ref={canvasRef} aria-label={`Page ${pageNumber} of ${fileName}`} className="block max-w-none" /></div></div></>}
+      {pageCount > 0 && !loading && <><div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--card-border)] px-3 py-2"><div className="flex items-center gap-1"><button type="button" aria-label="Previous paper page" disabled={pageNumber <= 1} onClick={() => setPageNumber((value) => Math.max(1, value - 1))} className="min-h-10 min-w-10 rounded-lg hover:bg-[var(--muted)] disabled:opacity-30"><ChevronLeft size={18} /></button><span className="min-w-20 text-center text-xs font-bold tabular-nums">Page {pageNumber} / {pageCount}</span><button type="button" aria-label="Next paper page" disabled={pageNumber >= pageCount} onClick={() => setPageNumber((value) => Math.min(pageCount, value + 1))} className="min-h-10 min-w-10 rounded-lg hover:bg-[var(--muted)] disabled:opacity-30"><ChevronRight size={18} /></button></div><div className="flex items-center gap-1"><button type="button" aria-label="Zoom out" disabled={scale <= 0.65} onClick={() => setScale((value) => Math.max(0.65, Math.round((value - 0.15) * 100) / 100))} className="min-h-10 min-w-10 rounded-lg hover:bg-[var(--muted)] disabled:opacity-30"><ZoomOut size={17} /></button><span className="w-12 text-center text-xs font-bold tabular-nums">{Math.round(scale * 100)}%</span><button type="button" aria-label="Zoom in" disabled={scale >= 1.8} onClick={() => setScale((value) => Math.min(1.8, Math.round((value + 0.15) * 100) / 100))} className="min-h-10 min-w-10 rounded-lg hover:bg-[var(--muted)] disabled:opacity-30"><ZoomIn size={17} /></button><button type="button" aria-label="Reset zoom" onClick={() => setScale(1)} className="min-h-10 min-w-10 rounded-lg hover:bg-[var(--muted)]"><RotateCcw size={15} /></button></div></div><div className="flex flex-wrap items-center gap-1 border-b border-[var(--card-border)] px-3 py-2"><span className="mr-1 text-[10px] font-bold uppercase tracking-wide text-[var(--muted-foreground)]">Write on paper</span><button type="button" onClick={() => setTool("pen")} aria-pressed={tool === "pen"} className={`rounded-lg px-3 py-2 text-xs font-bold ${tool === "pen" ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : "hover:bg-[var(--muted)]"}`}>Pen</button><button type="button" onClick={() => setTool("highlighter")} aria-pressed={tool === "highlighter"} className={`rounded-lg px-3 py-2 text-xs font-bold ${tool === "highlighter" ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : "hover:bg-[var(--muted)]"}`}>Highlight</button><button type="button" onClick={() => setTool("eraser")} aria-pressed={tool === "eraser"} className={`rounded-lg px-3 py-2 text-xs font-bold ${tool === "eraser" ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : "hover:bg-[var(--muted)]"}`}>Eraser</button><button type="button" onClick={undoInk} disabled={!activeStrokes.length} className="ml-auto rounded-lg px-3 py-2 text-xs font-bold hover:bg-[var(--muted)] disabled:opacity-30">Undo</button></div><div className="max-h-[72vh] overflow-auto bg-slate-200 p-3 sm:p-5"><div className="mx-auto w-fit max-w-full overflow-hidden rounded-sm bg-white shadow-xl"><div className="relative"><canvas ref={canvasRef} aria-label={`Page ${pageNumber} of ${fileName}`} className="block max-w-none" /><canvas ref={inkCanvasRef} aria-label="Handwriting and annotations layer" className="absolute inset-0 block max-w-none touch-none" style={{ cursor: tool === "eraser" ? "cell" : "crosshair" }} onPointerDown={beginInk} onPointerMove={moveInk} onPointerUp={finishInk} onPointerCancel={finishInk} /></div></div></div></>}
       <p className="border-t border-[var(--card-border)] px-3 py-2 text-[10px] text-[var(--muted-foreground)]">Original PDF is read-only. Student writing and annotations are stored separately.</p>
     </section>
   );
