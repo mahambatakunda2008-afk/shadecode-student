@@ -102,7 +102,7 @@ Coordinates must be page-relative, not viewport-relative, so zoom, resize and de
 2. **Paper source model:** define immutable source metadata, page dimensions, hashes and provenance for uploaded/curated/generated papers. No AI reconstruction required.
 3. **Original PDF viewer:** first implementation committed in `ExamPaperViewer.tsx` and integrated into the existing ExamWorkspace. It accepts a learner-selected PDF, renders one page at a time with PDF.js, page navigation and bounded zoom, and records the source SHA-256 plus page metadata on the attempt. **Not yet release-complete:** browser/worker verification, multi-page regression fixtures, and durable PDF-byte storage across reload/device recovery remain outstanding.
 4. **Annotation engine:** first implementation committed: page-relative pen, highlighter, eraser and undo are layered over the read-only PDF canvas. Vector strokes are stored in the existing local exam attempt and restored from the saved attempt. **Not yet release-complete:** stylus pressure calibration, typed text objects, accessibility, pointer edge cases and end-to-end reload recovery tests remain outstanding.
-4. **Annotation engine:** add page-relative ink overlay, pointer/stylus support, typed text and core annotation tools.
+
 5. **Answer booklet:** add expandable numbered pages and question/subquestion links, including continuation pages.
 6. **Durable recovery:** persist annotations and booklet content in the existing local-first attempt store; implement incremental writes, revisions, reconnect sync and conflict handling.
 7. **Exam lifecycle integration:** timer, flags, navigator, review, submission, resume and immutable attempt snapshot work identically in both formats.
