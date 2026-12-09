@@ -277,7 +277,7 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
   page.on("response", async (response) => {
     try {
       const url = new URL(response.url());
-      const attemptMatch = url.pathname.match(/\\/api\\/learn\\/quiz\\/attempt\\/([^/]+)$/);
+      const attemptMatch = url.pathname.match(new RegExp("^/api/learn/quiz/attempt/([^/]+)$"));
       if (attemptMatch && response.request().method() === "GET") {
         observedAttemptIds.add(decodeURIComponent(attemptMatch[1]));
       }
