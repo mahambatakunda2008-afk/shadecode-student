@@ -31,6 +31,8 @@ describe("verified exam submission identity", () => {
     expect(hashExamSubmission({ ...base, attemptId: "exam:attempt-2" })).not.toBe(original);
     expect(hashExamSubmission({ ...base, paperProof: "another-proof" })).not.toBe(original);
     expect(hashExamSubmission({ ...base, answers: [{ questionId: 1, answer: "5", timeSpent: 12 }] })).not.toBe(original);
+    expect(hashExamSubmission({ ...base, answerBooklet: [{ id: "page-a", pageNumber: 1, questionId: 1, text: "Show the substitution." }] })).not.toBe(original);
+    expect(hashExamSubmission({ ...base, answerBooklet: [{ id: "page-a", pageNumber: 1, questionId: 1, text: "Different working." }] })).not.toBe(hashExamSubmission({ ...base, answerBooklet: [{ id: "page-a", pageNumber: 1, questionId: 1, text: "Show the substitution." }] }));
   });
 
   it("always produces a SHA-256 hex digest", () => {
