@@ -7,7 +7,6 @@ import type { LearnDetailResponse, LearnLesson, LearnListResponse, LearnSubject,
 import { applyRateLimit, aiEndpointLimiter } from "@/lib/rate-limit/limiter";
 import { learnCoursePreviewSchema, learnGenerateLessonSchema, validateRequestBody } from "@/lib/validation/schemas";
 import { executeCortexText } from "@/lib/cortex/runtime/execution";
-import { awardXPBySource } from "@/lib/xp/manager";
 import { normalizeSubjectKey, normalizeSubjectNames } from "@/lib/academic/subjectContract";
 import { resolveLearnerSubject } from "@/lib/academic/subjectAccess";
 import { log } from "@/lib/observability";
@@ -1005,46 +1004,33 @@ export async function PATCH(req: Request) {
     }
 
     const clamped = Math.min(100, Math.max(0, Math.round(progress)));
-    // Completion is a one-way transition. The conditional UPDATE is the
-    // idempotency gate: concurrent/retried completion requests can only let
-    // one request move this user's lesson from <100 to 100 and award XP.
-    // Completed lessons are never downgraded by a stale progress write.
-    const { data: updated, error } = await supabase
-      .from("learn_lessons")
-      .update({ progress: clamped, updated_at: new Date().toISOString() })
-      .eq("id", lessonId)
-      .eq("user_id", user.id)
-      .lt("progress", clamped)
-      .select("id")
-      .maybeSingle();
 
-    if (error) return NextResponse.json({ error: "Failed to update progress" }, { status: 500 });
-    if (!updated?.id) {
-      // A zero-row update can mean either an unknown lesson or an already
-      // completed one. Confirm ownership before returning an idempotent result.
-      const { data: existing, error: lookupError } = await supabase
-        .from("learn_lessons")
-        .select("id, progress")
-        .eq("id", lessonId)
-        .eq("user_id", user.id)
-        .maybeSingle();
-      if (lookupError) return NextResponse.json({ error: "Failed to verify lesson progress" }, { status: 500 });
-      if (!existing?.id) return NextResponse.json({ error: "Lesson not found" }, { status: 404 });
-      return NextResponse.json({
-        success: true,
-        lessonId: existing.id,
-        progress: Math.min(100, Math.max(0, Math.round(Number(existing.progress) || 0))),
-        alreadyCompleted: Number(existing.progress) >= 100,
-      });
+    // Progress and its completion reward are one database transaction. If the
+    // profile update fails, PostgreSQL rolls the lesson update back too. The
+    // row lock makes concurrent completion requests award exactly once.
+    const { data, error } = await supabase.rpc("update_learn_lesson_progress", {
+      p_user_id: user.id,
+      p_lesson_id: lessonId,
+      p_progress: clamped,
+    });
+
+    if (error) {
+      console.error("[LEARN] atomic progress update failed", { userId: user.id, lessonId, error: error.message });
+      return NextResponse.json({ error: "Failed to save lesson progress" }, { status: 500 });
     }
 
-    if (clamped === 100) {
-      const award = await awardXPBySource(user.id, "lesson_completion");
-      if (!award.success) {
-        console.error("[LEARN] completion XP award failed after durable completion", { userId: user.id, lessonId });
-      }
-    }
-    return NextResponse.json({ success: true, lessonId: updated.id, progress: clamped });
+    const result = Array.isArray(data) ? data[0] : data;
+    if (!result) return NextResponse.json({ error: "Lesson not found" }, { status: 404 });
+
+    return NextResponse.json({
+      success: true,
+      lessonId,
+      progress: result.progress,
+      alreadyCompleted: result.progress >= 100 && !result.awarded,
+      xpAwarded: result.awarded ? 35 : 0,
+      xp: result.xp,
+      level: result.level,
+    });
   } catch {
     return NextResponse.json({ error: "Something went wrong" }, { status: 500 });
   }
