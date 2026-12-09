@@ -140,6 +140,7 @@ function parsePlan(raw: string, validSourcePages: number[], requiredVisualPages:
       ...item,
       id: typeof item.id === "string" && item.id.trim() ? item.id.trim().slice(0, 80) : `block-${index + 1}`,
       sourcePages: Array.isArray(item.sourcePages) ? item.sourcePages.filter((n): n is number => typeof n === "number" && Number.isInteger(n) && n > 0).slice(0, 8) : [],
+      questionNumbers: Array.isArray(item.questionNumbers) ? item.questionNumbers.filter((n): n is string => typeof n === "string" && n.trim().length > 0).map(n => n.trim()).slice(0, 40) : [],
       interaction: item.interaction && typeof item.interaction === "object" ? {
         ...(item.interaction as Interaction),
         expectedConcepts: Array.isArray((item.interaction as Interaction).expectedConcepts) ? (item.interaction as Interaction).expectedConcepts!.filter((x): x is string => typeof x === "string").slice(0, 8) : [],
@@ -234,10 +235,10 @@ RULES
 13. Finish with NEW mastery questions based on the concepts encountered. Do not simply repeat source questions.
 14. If a page has no selectable text, explicitly say that the page may require visual/OCR inspection. Do not hallucinate its contents.
 15. Every block must include questionNumbers: an array of the exact top-level question numbers it teaches or references. Include sourcePages that overlap each referenced question original page span. A source-map block must account for every in-scope question. Never attach a question to a page outside its extracted page span.
-15. When visual content is present, use the supplied PDF itself as the authoritative visual source. Describe only what is visibly established. Do not infer hidden components, values, labels, wiring, graph shapes, or measurements.
-16. Return visualAnalysis for every selected page that contains meaningful diagrams, graphs, tables, circuits, apparatus, maps, geometry figures, screenshots, or other visual material. You have the rendered page images; do not claim a page was inspected based only on extracted text. Each entry must include the exact source page, visualType, visible elements, visible labels, relationships that are actually visible, concrete observations, and confidence from 0 to 1. If a visual is ambiguous, say so in observations and lower confidence.
-17. A visual observation may be used in teaching only when its page is included in sourcePages. Never present visual interpretation as extracted text.
-18. Use concise, scannable student-facing blocks. Every mathematical expression must be wrapped in single-dollar LaTeX delimiters.
+16. When visual content is present, use the supplied PDF itself as the authoritative visual source. Describe only what is visibly established. Do not infer hidden components, values, labels, wiring, graph shapes, or measurements.
+17. Return visualAnalysis for every selected page that contains meaningful diagrams, graphs, tables, circuits, apparatus, maps, geometry figures, screenshots, or other visual material. You have the rendered page images; do not claim a page was inspected based only on extracted text. Each entry must include the exact source page, visualType, visible elements, visible labels, relationships that are actually visible, concrete observations, and confidence from 0 to 1. If a visual is ambiguous, say so in observations and lower confidence.
+18. A visual observation may be used in teaching only when its page is included in sourcePages. Never present visual interpretation as extracted text.
+19. Use concise, scannable student-facing blocks. Every mathematical expression must be wrapped in single-dollar LaTeX delimiters.
 
 Return ONLY JSON:
 {"title":"specific learning-session title","overview":"what these pages cover","subject":"defensible subject or empty","level":"defensible level or empty","board":"defensible exam board or empty","topics":["concept actually covered"],"visualAnalysis":[{"page":1,"visualType":"circuit diagram","elements":["resistor"],"labels":["R1"],"relationships":["R1 is connected in series with the cell"],"observations":["A closed circuit is visibly drawn"],"confidence":0.9}],"blocks":[{"id":"b1","type":"source-map|concept|definition|method|example|checkpoint|mistake|pattern|application|mastery|summary","title":"short heading","content":"student-facing explanation","sourcePages":[1],"questionNumbers":["1"],"interaction":{"prompt":"question for the student","evaluationMode":"mixed","expectedConcepts":["concept"],"rubric":"evaluation rubric","modelAnswer":"answer or reasoning","hints":["small hint","stronger hint"]}}]}`;
