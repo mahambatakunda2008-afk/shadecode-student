@@ -4,7 +4,7 @@ export interface ExtractedQuestion {
   marks: number | null;
   sourcePageStart: number | null;
   sourcePageEnd: number | null;
-  extractionMethod: 'explicit-numbering' | 'plain-numbering';
+  extractionMethod: 'explicit-numbering' | 'plain-numbering' | 'cambridge-numbering';
   extractionConfidence: number;
 }
 
@@ -15,7 +15,7 @@ export interface ExtractedPage {
 
 const EXPLICIT_TOP_LEVEL = /^\s*(\d{1,2})[.)]\s+(.+)$/;
 const PLAIN_TOP_LEVEL = /^\s*(\d{1,2})\s+((?!\([a-z]\)|[a-z]\))\S.*)$/i;
-const MARKS_PATTERN = /\[\s*(\d{1,3})\s*\]/;
+const MARKS_PATTERN = /\[\s*(\d{1,3})\s*\]/g;\nconst TOTAL_MARKS_PATTERN = /\[\s*total\s*:\s*(\d{1,3})\s*\]/i;\nconst CAMBRIDGE_TOP_LEVEL = /^\\s*(\\d{1,2})\\s+\\(\\s*a\\s*\\)\\s*(.*)$/i;
 
 function normalizeLine(line: string): string {
   return line.replace(/[ \t]+/g, ' ').trim();
@@ -40,20 +40,24 @@ function parseQuestion(
   const raw = cleanBlock(currentLines);
   if (!raw) return null;
 
-  const markMatch = MARKS_PATTERN.exec(raw);
-  const marks = markMatch ? Number(markMatch[1]) : null;
-  const questionText = markMatch
-    ? (raw.slice(0, markMatch.index) + raw.slice(markMatch.index + markMatch[0].length))
-        .replace(/\s+/g, ' ')
-        .trim()
-    : raw;
+  const totalMarkMatch = TOTAL_MARKS_PATTERN.exec(raw);
+  const markMatches = [...raw.matchAll(MARKS_PATTERN)];
+  const marks = totalMarkMatch
+    ? Number(totalMarkMatch[1])
+    : markMatches.length
+      ? Number(markMatches[markMatches.length - 1][1])
+      : null;
+  const questionText = raw
+    .replace(/\[\s*(?:total\s*:\s*)?\d{1,3}\s*\]/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 
   if (questionText.length < 3) return null;
 
   // This is extraction confidence, not correctness or topic confidence.
   // Explicit punctuation is stronger evidence of a top-level boundary than
   // the more ambiguous plain-number format.
-  const confidence = extractionMethod === 'explicit-numbering' ? 0.98 : 0.9;
+  const confidence = extractionMethod === 'explicit-numbering' ? 0.98 : extractionMethod === 'cambridge-numbering' ? 0.96 : 0.9;
 
   return {
     questionNumber: currentNumber,
@@ -68,8 +72,8 @@ function parseQuestion(
 
 /**
  * Conservative parser for question-paper text with page provenance.
- * It recognizes explicit numbered top-level questions and plain numbered
- * questions while rejecting common subparts such as "2 (a)" and "3 b)".
+ * It recognizes explicit numbered questions, Cambridge "1 (a)" question
+ * starts, and plain numbered questions while rejecting other subparts.
  */
 export function extractTopLevelQuestionsFromPages(pages: ExtractedPage[]): ExtractedQuestion[] {
   const questions: ExtractedQuestion[] = [];
@@ -96,8 +100,9 @@ export function extractTopLevelQuestionsFromPages(pages: ExtractedPage[]): Extra
     const normalized = page.text.replace(/\r\n?/g, '\n').replace(/\f/g, '\n');
     for (const line of normalized.split('\n')) {
       const explicit = EXPLICIT_TOP_LEVEL.exec(line);
-      const plain = explicit ? null : PLAIN_TOP_LEVEL.exec(line);
-      const match = explicit ?? plain;
+      const cambridge = explicit ? null : CAMBRIDGE_TOP_LEVEL.exec(line);
+      const plain = explicit || cambridge ? null : PLAIN_TOP_LEVEL.exec(line);
+      const match = explicit ?? cambridge ?? plain;
       const candidateNumber = match ? Number(match[1]) : Number.NaN;
       // Reject repeated page furniture, list numbering and implausible jumps.
       const accepted = Boolean(match && Number.isInteger(candidateNumber) &&
@@ -109,7 +114,7 @@ export function extractTopLevelQuestionsFromPages(pages: ExtractedPage[]): Extra
         currentLines = [match[2]];
         sourcePageStart = page.pageNumber;
         sourcePageEnd = page.pageNumber;
-        extractionMethod = explicit ? 'explicit-numbering' : 'plain-numbering';
+        extractionMethod = explicit ? 'explicit-numbering' : cambridge ? 'cambridge-numbering' : 'plain-numbering';
         lastAcceptedNumber = candidateNumber;
       } else if (match) {
         // A numbered line that fails the boundary sequence is page furniture
