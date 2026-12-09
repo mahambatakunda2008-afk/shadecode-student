@@ -29,6 +29,7 @@ const questions = [{
 describe("quiz attempt checkpoints", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.unstubAllGlobals();
     store.get.mockResolvedValue(null);
     store.upsert.mockResolvedValue(undefined);
     store.remove.mockResolvedValue(undefined);
@@ -85,6 +86,37 @@ describe("quiz attempt checkpoints", () => {
     });
 
     await expect(getQuizAttemptCheckpoint("learner-a", "lesson-a")).resolves.toEqual(checkpoint);
+  });
+
+  it("restores the newer browser fallback when IndexedDB contains an older checkpoint", async () => {
+    const older = {
+      attemptId: "attempt-a",
+      lessonId: "lesson-a",
+      questions: sanitizeQuizQuestions(questions),
+      answers: [],
+      current: 0,
+      selected: 0,
+      confirmed: false,
+      updatedAt: "2026-12-09T08:00:00.000Z",
+    };
+    const newer = {
+      ...older,
+      selected: 2,
+      confirmed: true,
+      updatedAt: "2026-12-09T08:05:00.000Z",
+    };
+    store.get.mockResolvedValue({
+      userId: "learner-a",
+      payload: older,
+      deletedAt: undefined,
+    });
+    const localStorage = {
+      getItem: vi.fn().mockReturnValue(JSON.stringify(newer)),
+      removeItem: vi.fn(),
+    };
+    vi.stubGlobal("window", { localStorage });
+
+    await expect(getQuizAttemptCheckpoint("learner-a", "lesson-a")).resolves.toEqual(newer);
   });
 
   it("rejects invalid answer selections before writing", async () => {
