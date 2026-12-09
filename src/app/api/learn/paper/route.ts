@@ -106,13 +106,25 @@ function extractObject(raw: string) {
   return null;
 }
 
-function parsePlan(raw: string, validSourcePages: number[]) {
+function parsePlan(raw: string, validSourcePages: number[], requiredVisualPages: number[] = []) {
   const validPages = new Set(validSourcePages);
   const candidate = extractObject(raw);
   if (!candidate) return null;
   try {
     const value = JSON.parse(candidate) as { title?: unknown; overview?: unknown; subject?: unknown; level?: unknown; board?: unknown; topics?: unknown; visualAnalysis?: unknown; blocks?: unknown };
     if (typeof value.title !== "string" || !value.title.trim() || !Array.isArray(value.blocks)) return null;
+    const rawVisuals = Array.isArray(value.visualAnalysis) ? value.visualAnalysis : [];
+    const inspectedVisualPages = new Set(rawVisuals
+      .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object"))
+      .filter(item => typeof item.page === "number" && Number.isInteger(item.page) && validPages.has(item.page))
+      .filter(item => typeof item.visualType === "string" && item.visualType.trim().length > 0)
+      .filter(item => Array.isArray(item.elements) && item.elements.some(element => typeof element === "string" && element.trim().length > 0))
+      .filter(item => Array.isArray(item.observations) && item.observations.some(observation => typeof observation === "string" && observation.trim().length > 0))
+      .filter(item => typeof item.confidence === "number" && item.confidence >= 0.6)
+      .map(item => item.page as number));
+    // If a page contains diagrams/graphs/circuits, text-only lesson generation is not
+    // acceptable. Require page-specific visual evidence before accepting the plan.
+    if (requiredVisualPages.some(page => !inspectedVisualPages.has(page))) return null;
     const blocks = value.blocks.filter((block): block is Block => {
       if (!block || typeof block !== "object") return false;
       const item = block as Record<string, unknown>;
@@ -359,6 +371,7 @@ export async function POST(req: Request) {
     }).select("id").single();
     if (insertError || !session?.id) return NextResponse.json({ error: "The paper was read but the learning session could not be created." }, { status: 500 });
 
+    const requiredVisualPages = selectedPages.filter(page => page.visual.hasVisualContent).map(page => page.pageNumber);
     const raw = cloudConsent
       ? await callAI(paperPrompt(selectedPages, scopedQuestions, selectedQuestionNumbers, correctedQuestionNumbers), 6500, {
           userId: auth.user.id,
@@ -367,11 +380,12 @@ export async function POST(req: Request) {
           maxChainMs: 55000,
           perProviderMaxMs: 15000,
           media: [{ mimeType: file.type || "application/pdf", data: Buffer.from(await file.arrayBuffer()).toString("base64") }],
+          jsonResponse: true,
         })
       : null;
-    let plan: Plan | null = raw ? parsePlan(raw, selectedPages.map(page => page.pageNumber)) : null;
+    let plan: Plan | null = raw ? parsePlan(raw, selectedPages.map(page => page.pageNumber), requiredVisualPages) : null;
     let degraded = false;
-    if (!plan) {
+    if (!plan && !(cloudConsent && requiredVisualPages.length > 0)) {
       // The AI could not build a session. The extracted questions still make a working, model-free
       // self-check session, so the student is never left with a dead upload.
       const fallback = buildSelfCheckPlan({ sourceName: file.name, questions: scopedQuestions, scope: paperScope, outcomes: await loadOutcomes(auth.supabase, paperScope?.syllabusId) });
@@ -384,8 +398,9 @@ export async function POST(req: Request) {
       }
     }
     if (!plan) {
-      await auth.supabase.from("paper_learning_sessions").update({ status: "failed", source_metadata: { extraction: "pdf-text", questionCount: questions.length, selectedQuestionNumbers, pageVisuals: selectedPages.map(page => ({ pageNumber: page.pageNumber, width: page.visual.width, height: page.visual.height, imageCount: page.visual.imageCount, vectorGraphicCount: page.visual.vectorGraphicCount, hasVisualContent: page.visual.hasVisualContent })), questionIndex: questions.map(question => { const corrected = correctionResult.questions.find(item => item.questionNumber === question.questionNumber)?.questionText ?? question.questionText; return { questionNumber: question.questionNumber, sourcePageStart: question.sourcePageStart, sourcePageEnd: question.sourcePageEnd, questionText: corrected.slice(0, 6000), originalQuestionText: question.questionText.slice(0, 6000), correctedQuestionText: corrected !== question.questionText ? corrected.slice(0, 6000) : null, correctionStatus: corrected !== question.questionText ? "user-verified" : "extracted", extractionConfidence: question.extractionConfidence, extractionMethod: question.extractionMethod }; }), error: "Cortex did not return a valid learning plan." } }).eq("id", session.id).eq("user_id", auth.user.id);
-      return NextResponse.json({ error: cloudConsent ? "Cortex couldn't turn these pages into a reliable learning session. The extracted paper is still preserved so you can retry." : "No reliable numbered questions could be extracted for a self-check. Enable Cortex AI if you want it to interpret the selected PDF pages." }, { status: 422 });
+      const visualFailure = cloudConsent && requiredVisualPages.length > 0;
+      await auth.supabase.from("paper_learning_sessions").update({ status: "failed", source_metadata: { extraction: "pdf-text", questionCount: questions.length, selectedQuestionNumbers, requiredVisualPages, pageVisuals: selectedPages.map(page => ({ pageNumber: page.pageNumber, width: page.visual.width, height: page.visual.height, imageCount: page.visual.imageCount, vectorGraphicCount: page.visual.vectorGraphicCount, hasVisualContent: page.visual.hasVisualContent })), questionIndex: questions.map(question => { const corrected = correctionResult.questions.find(item => item.questionNumber === question.questionNumber)?.questionText ?? question.questionText; return { questionNumber: question.questionNumber, sourcePageStart: question.sourcePageStart, sourcePageEnd: question.sourcePageEnd, questionText: corrected.slice(0, 6000), originalQuestionText: question.questionText.slice(0, 6000), correctedQuestionText: corrected !== question.questionText ? corrected.slice(0, 6000) : null, correctionStatus: corrected !== question.questionText ? "user-verified" : "extracted", extractionConfidence: question.extractionConfidence, extractionMethod: question.extractionMethod }; }), error: visualFailure ? "Visual source inspection was incomplete; no text-only lesson was generated." : "Cortex did not return a valid learning plan." } }).eq("id", session.id).eq("user_id", auth.user.id);
+      return NextResponse.json({ error: visualFailure ? "Cortex could not confidently inspect every diagram, graph or visual on the selected pages. No lesson was generated from incomplete evidence. Try a smaller page range or a clearer PDF." : cloudConsent ? "Cortex couldn't turn these pages into a reliable learning session. The extracted paper is still preserved so you can retry." : "No reliable numbered questions could be extracted for a self-check. Enable Cortex AI if you want it to interpret the selected PDF pages." }, { status: 422 });
     }
 
     if (!plan.subject?.trim()) {
