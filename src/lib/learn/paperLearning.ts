@@ -28,6 +28,16 @@ export type PaperQuestionCorrection = {
   correctedText: string;
 };
 
+/**
+ * Text references can reveal a figure even when a PDF stores it as vector
+ * drawing operators that are not counted consistently by PDF.js. Treat these
+ * references as a reason to inspect the rendered page, never as evidence of
+ * what the visual actually depicts.
+ */
+export function hasVisualReferenceInText(text: string) {
+  return /\\b(?:fig(?:ure)?\\.?\\s*\\d|diagram|graph|circuit|schematic|apparatus|table\\s+\\d|chart|sketch|plot|illustrat(?:ed|ion)|shown\\s+(?:in|below|above)|vector\\s+diagram|nuclear\\s+chart)\\b/i.test(text);
+}
+
 function hashText(text: string) {
   return createHash("sha256").update(text.trim()).digest("hex");
 }
@@ -172,7 +182,7 @@ export async function extractPdfPages(file: File): Promise<PaperPage[]> {
           height: Math.round(viewport.height),
           imageCount,
           vectorGraphicCount,
-          hasVisualContent: imageCount > 0 || vectorGraphicCount > 0,
+          hasVisualContent: imageCount > 0 || vectorGraphicCount > 0 || hasVisualReferenceInText(text),
         },
       });
     }
