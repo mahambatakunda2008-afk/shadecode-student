@@ -206,6 +206,9 @@ function paperPrompt(pages: PaperPage[], questions: ReturnType<typeof extractTop
 SELECTED SOURCE PAGES
 ${source}
 
+VISUAL SOURCE
+You are also receiving a rendered image for every selected PDF page. Each image is labeled with its original PDF page number. Inspect those images directly. Use the extracted text for searchable wording and the page images for layout, diagrams, graphs, tables, circuits, apparatus and mathematical notation. Reconcile both sources; neither may silently override a contradiction in the other.
+
 EXTRACTED QUESTION INDEX
 ${questionIndex}
 
@@ -227,7 +230,7 @@ RULES
 13. Finish with NEW mastery questions based on the concepts encountered. Do not simply repeat source questions.
 14. If a page has no selectable text, explicitly say that the page may require visual/OCR inspection. Do not hallucinate its contents.
 15. When visual content is present, use the supplied PDF itself as the authoritative visual source. Describe only what is visibly established. Do not infer hidden components, values, labels, wiring, graph shapes, or measurements.
-16. Return visualAnalysis for pages with meaningful diagrams, graphs, tables, circuits, apparatus, maps, geometry figures, screenshots, or other visual material. Each entry must include the exact source page, visualType, visible elements, visible labels, relationships that are actually visible, concrete observations, and confidence from 0 to 1. If a visual is ambiguous, say so in observations and lower confidence.
+16. Return visualAnalysis for every selected page that contains meaningful diagrams, graphs, tables, circuits, apparatus, maps, geometry figures, screenshots, or other visual material. You have the rendered page images; do not claim a page was inspected based only on extracted text. Each entry must include the exact source page, visualType, visible elements, visible labels, relationships that are actually visible, concrete observations, and confidence from 0 to 1. If a visual is ambiguous, say so in observations and lower confidence.
 17. A visual observation may be used in teaching only when its page is included in sourcePages. Never present visual interpretation as extracted text.
 18. Use concise, scannable student-facing blocks. Every mathematical expression must be wrapped in single-dollar LaTeX delimiters.
 
