@@ -189,7 +189,7 @@ class LocalFirstDB {
       const request = store.get(key);
       request.onsuccess = () => {
         const owner = request.result?.value;
-        if (typeof owner === "string" && owner !== accountUserId) {
+        if (owner != null && owner !== accountUserId) {
           transaction.abort();
           reject(new Error("This device workspace is already linked to another account"));
           return;
