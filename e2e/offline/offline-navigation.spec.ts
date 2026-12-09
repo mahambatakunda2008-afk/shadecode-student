@@ -77,7 +77,7 @@ test("offline navigation across the core screens", async ({ page, context }) => 
     const h = req.headers();
     if ((h["rsc"] || req.url().includes("_rsc=")) && rscSeen.length < 12) {
       const u = new URL(req.url());
-      rscSeen.push({ path: u.pathname + u.search.slice(0, 40), prefetch: h["next-router-prefetch"] ?? null, segmentPrefetch: h["next-router-segment-prefetch"] ?? null, tree: decodeURIComponent(h["next-router-state-tree"] ?? "").slice(0, 150) });
+      rscSeen.push({ path: u.pathname, prefetch: h["next-router-prefetch"] ?? "no", seg: h["next-router-segment-prefetch"] ? "y" : "n", tree: h["next-router-state-tree"] ? "y" : "n" });
     }
   };
   page.on("request", onRscRequest);
@@ -93,17 +93,18 @@ test("offline navigation across the core screens", async ({ page, context }) => 
   }
 
   page.off("request", onRscRequest);
-  results.push({ page: "diag online rsc requests", seen: rscSeen });
+  results.push({ page: "diag online rsc requests", seen: rscSeen.map((r) => `${r.path} pf=${r.prefetch} seg=${r.seg} tree=${r.tree}`).join(" ; ") });
   results.push({
     page: "diag rsc cache after online taps",
-    caches: await page.evaluate(async () => {
-      const out: Record<string, string[]> = {};
+    summary: await page.evaluate(async () => {
       for (const name of await caches.keys()) {
-        if (name.includes("rsc")) out[name] = (await (await caches.open(name)).keys()).map((r) => r.url.replace(location.origin, "")).slice(0, 24);
+        if (!name.includes("rsc")) continue;
+        const urls = (await (await caches.open(name)).keys()).map((r) => r.url.replace(location.origin, ""));
+        const keyed = urls.filter((u) => u.includes("__rsc="));
+        return `total=${urls.length} keyed=${keyed.length} legacy=${urls.length - keyed.length} keyedSample=${keyed.slice(0, 4).join(" | ")}`;
       }
-      return out;
+      return "no rsc cache";
     }).catch((error) => String(error)),
-    swController: await page.evaluate(() => navigator.serviceWorker?.controller?.scriptURL ?? null).catch(() => null),
   });
 
   // Network off. Cold hard navigation to every screen.
@@ -129,7 +130,7 @@ test("offline navigation across the core screens", async ({ page, context }) => 
     const rh = res.request().headers();
     if ((rh["rsc"] || res.url().includes("_rsc=")) && offlineRsc.length < 12) {
       const u = new URL(res.url());
-      offlineRsc.push({ path: u.pathname, status: res.status(), type: res.headers()["content-type"] ?? null, fromSW: res.fromServiceWorker(), prefetch: rh["next-router-prefetch"] ?? null });
+      offlineRsc.push({ line: `${u.pathname} ${res.status()} ${(res.headers()["content-type"] ?? "?").slice(0, 16)} sw=${res.fromServiceWorker() ? "y" : "n"} pf=${rh["next-router-prefetch"] ?? "no"} tree=${rh["next-router-state-tree"] ? "y" : "n"}` });
     }
   };
   const offlineRscFailed: string[] = [];
@@ -157,7 +158,7 @@ test("offline navigation across the core screens", async ({ page, context }) => 
 
   page.off("response", onRscResponse);
   page.off("requestfailed", onRscFailed);
-  results.push({ page: "diag offline rsc responses", responses: offlineRsc, failed: offlineRscFailed });
+  results.push({ page: "diag offline rsc responses", resp: offlineRsc.map((r) => r.line).join(" ; "), failed: offlineRscFailed.join(",") });
   await page.screenshot({ path: `${OUT}/final-offline.png`, fullPage: false }).catch(() => undefined);
   await context.setOffline(false);
   expect(saved, "the app should have saved at least some screens before going offline").toBeGreaterThan(0);
