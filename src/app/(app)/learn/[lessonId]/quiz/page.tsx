@@ -126,6 +126,19 @@ export default function QuizPage() {
       }
     }
     void trackEvent("quiz_completed", { source: "lesson_quiz", subject: subject || undefined, correct, total: completedQuestions.length, percentage });
+    void saveQuizAttemptResult(userId, {
+      attemptId: quizAttemptIdRef.current,
+      lessonId,
+      questions: completedQuestions,
+      answers: finalAnswers,
+      correct,
+      total: completedQuestions.length,
+      percentage,
+      offlinePractice: false,
+      completedAt: new Date().toISOString(),
+    }).catch(() => {
+      setSubmissionError("Your verified result is safe on the server. This device could not save an additional recovery copy.");
+    });
     // Keep the completed attempt checkpoint until a replacement attempt has been\n    // durably saved. Clearing here races with an immediate retake and can erase\n    // the new attempt if the asynchronous delete finishes after its upsert.
   }
 
