@@ -337,6 +337,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "None of the selected questions could be traced to the extracted paper." }, { status: 422 });
     }
     const scopedQuestions = questionSelection.selected;
+    const cloudConsent = String(form.get("cloudConsent") ?? "") === "1";
 
     const { data: session, error: insertError } = await auth.supabase.from("paper_learning_sessions").insert({
       user_id: auth.user.id,
@@ -354,21 +355,29 @@ export async function POST(req: Request) {
     }).select("id").single();
     if (insertError || !session?.id) return NextResponse.json({ error: "The paper was read but the learning session could not be created." }, { status: 500 });
 
-    const raw = await callAI(paperPrompt(selectedPages, scopedQuestions, selectedQuestionNumbers, correctedQuestionNumbers), 6500, {
-      userId: auth.user.id,
-      feature: "paper_learning",
-      subfeature: "build_session",
-      maxChainMs: 55000,
-      perProviderMaxMs: 15000,
-      media: [{ mimeType: file.type || "application/pdf", data: Buffer.from(await file.arrayBuffer()).toString("base64") }],
-    });
+    const raw = cloudConsent
+      ? await callAI(paperPrompt(selectedPages, scopedQuestions, selectedQuestionNumbers, correctedQuestionNumbers), 6500, {
+          userId: auth.user.id,
+          feature: "paper_learning",
+          subfeature: "build_session",
+          maxChainMs: 55000,
+          perProviderMaxMs: 15000,
+          media: [{ mimeType: file.type || "application/pdf", data: Buffer.from(await file.arrayBuffer()).toString("base64") }],
+        })
+      : null;
     let plan: Plan | null = raw ? parsePlan(raw) : null;
     let degraded = false;
     if (!plan) {
       // The AI could not build a session. The extracted questions still make a working, model-free
       // self-check session, so the student is never left with a dead upload.
       const fallback = buildSelfCheckPlan({ sourceName: file.name, questions: scopedQuestions, scope: paperScope, outcomes: await loadOutcomes(auth.supabase, paperScope?.syllabusId) });
-      if (fallback) { plan = fallback as unknown as Plan; degraded = true; }
+      if (fallback) {
+        plan = fallback as unknown as Plan;
+        if (!cloudConsent) {
+          plan.overview = "This session uses self-checking from the text extracted from your PDF. The PDF was not sent to an AI provider. Compare each attempt with your mark scheme; scanned pages and diagrams still need separate OCR or visual review.";
+        }
+        degraded = true;
+      }
     }
     if (!plan) {
       await auth.supabase.from("paper_learning_sessions").update({ status: "failed", source_metadata: { extraction: "pdf-text", questionCount: questions.length, selectedQuestionNumbers, pageVisuals: selectedPages.map(page => ({ pageNumber: page.pageNumber, width: page.visual.width, height: page.visual.height, imageCount: page.visual.imageCount, vectorGraphicCount: page.visual.vectorGraphicCount, hasVisualContent: page.visual.hasVisualContent })), questionIndex: questions.map(question => { const corrected = correctionResult.questions.find(item => item.questionNumber === question.questionNumber)?.questionText ?? question.questionText; return { questionNumber: question.questionNumber, sourcePageStart: question.sourcePageStart, sourcePageEnd: question.sourcePageEnd, questionText: corrected.slice(0, 6000), originalQuestionText: question.questionText.slice(0, 6000), correctedQuestionText: corrected !== question.questionText ? corrected.slice(0, 6000) : null, correctionStatus: corrected !== question.questionText ? "user-verified" : "extracted", extractionConfidence: question.extractionConfidence, extractionMethod: question.extractionMethod }; }), error: "Cortex did not return a valid learning plan." } }).eq("id", session.id).eq("user_id", auth.user.id);
