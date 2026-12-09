@@ -99,6 +99,8 @@ export async function renderPdfPagesForVision(file: File, pageNumbers: number[])
   const loadingTask = pdfjs.getDocument({ data });
   const pdf = await loadingTask.promise;
   const rendered: PaperVisionPage[] = [];
+  let renderedBytes = 0;
+  const maxVisionBytes = 14 * 1024 * 1024;
   try {
     for (const pageNumber of uniquePages) {
       if (pageNumber > pdf.numPages) continue;
@@ -108,8 +110,14 @@ export async function renderPdfPagesForVision(file: File, pageNumbers: number[])
       const viewport = page.getViewport({ scale });
       const canvas = canvasModule.createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
       const context = canvas.getContext("2d");
+      context.fillStyle = "#ffffff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
       await page.render({ canvasContext: context as never, viewport }).promise;
       const image = canvas.toBuffer("image/jpeg", 76);
+      renderedBytes += image.byteLength;
+      if (renderedBytes > maxVisionBytes) {
+        throw new Error("Rendered page images exceed the multimodal request size limit. Select a smaller page range.");
+      }
       rendered.push({ mimeType: "image/jpeg", data: image.toString("base64"), label: `PDF page ${pageNumber}` });
       page.cleanup();
     }
