@@ -3,6 +3,7 @@ import {
   installPdfJsCanvasPolyfills,
   hasVisualReferenceInText,
   pagesRequiringVisualInspection,
+  validateQuestionTraceability,
   reconstructPdfPageText,
   applyQuestionCorrections,
   buildPaperSourceText,
@@ -11,6 +12,32 @@ import {
   selectPaperQuestions,
   type PaperQuestion,
 } from "./paperLearning";
+
+describe("paper question-to-lesson traceability", () => {
+  const questions = [
+    { questionNumber: "1", sourcePageStart: 3, sourcePageEnd: 4 },
+    { questionNumber: "2", sourcePageStart: 5, sourcePageEnd: 6 },
+  ];
+
+  it("requires every in-scope question to be referenced by a block on its source pages", () => {
+    expect(validateQuestionTraceability(questions, [
+      { questionNumbers: ["1"], sourcePages: [3, 4] },
+      { questionNumbers: ["2"], sourcePages: [6] },
+    ])).toBe(true);
+  });
+
+  it("rejects missing questions, unknown references and mismatched source pages", () => {
+    expect(validateQuestionTraceability(questions, [{ questionNumbers: ["1"], sourcePages: [3] }])).toBe(false);
+    expect(validateQuestionTraceability(questions, [
+      { questionNumbers: ["1"], sourcePages: [5] },
+      { questionNumbers: ["2"], sourcePages: [6] },
+    ])).toBe(false);
+    expect(validateQuestionTraceability(questions, [
+      { questionNumbers: ["1", "9"], sourcePages: [3, 6] },
+      { questionNumbers: ["2"], sourcePages: [6] },
+    ])).toBe(false);
+  });
+});
 
 describe("paper visual inspection page selection", () => {
   it("includes pages with detected graphics and pages whose wording references visuals", () => {
