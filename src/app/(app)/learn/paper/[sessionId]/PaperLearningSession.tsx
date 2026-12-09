@@ -80,11 +80,6 @@ export default function PaperLearningSession({ sessionId }: { sessionId: string 
     return () => { alive = false; window.removeEventListener("online", online); window.removeEventListener("offline", offlineEvent); };
   }, [sessionId]);
 
-  useEffect(() => {
-    if (currentId) setAnswer(readAnswerDraft(sessionId, currentId));
-    else setAnswer("");
-  }, [currentId, sessionId]);
-
   const blocks = session?.learning_plan?.blocks ?? [];
   const checkpoints = useMemo(() => blocks.filter(isCheckpoint), [blocks]);
   const completedIds = useMemo(() => new Set(session?.progress?.completedBlockIds ?? []), [session?.progress?.completedBlockIds]);
@@ -94,6 +89,12 @@ export default function PaperLearningSession({ sessionId }: { sessionId: string 
   const currentBlock = checkpoints.find(block => block.id === currentId) ?? null;
   const completedCount = checkpoints.filter(block => completedIds.has(block.id)).length;
   const allComplete = checkpoints.length > 0 && completedCount === checkpoints.length;
+
+  useEffect(() => {
+    if (currentId) setAnswer(readAnswerDraft(sessionId, currentId));
+    else setAnswer("");
+  }, [currentId, sessionId]);
+
   function selectCheckpoint(id: string) {
     setActiveId(id); setResult(null); setHint(null); setRevealed(null); setActionError(null); setInteraction(null); setSubmitActionId(null); setTransferSubmitActionId(null);
   }
