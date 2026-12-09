@@ -106,7 +106,8 @@ function extractObject(raw: string) {
   return null;
 }
 
-function parsePlan(raw: string) {
+function parsePlan(raw: string, validSourcePages: number[]) {
+  const validPages = new Set(validSourcePages);
   const candidate = extractObject(raw);
   if (!candidate) return null;
   try {
@@ -116,6 +117,10 @@ function parsePlan(raw: string) {
       if (!block || typeof block !== "object") return false;
       const item = block as Record<string, unknown>;
       if (typeof item.type !== "string" || typeof item.content !== "string" || item.content.trim().length < 20) return false;
+      const sourcePages = Array.isArray(item.sourcePages)
+        ? item.sourcePages.filter((page): page is number => typeof page === "number" && Number.isInteger(page) && validPages.has(page))
+        : [];
+      if (!sourcePages.length || sourcePages.length !== item.sourcePages.length) return false;
       const interaction = item.interaction && typeof item.interaction === "object" ? item.interaction as Record<string, unknown> : undefined;
       if ((item.type === "checkpoint" || item.type === "mastery") && (!interaction || typeof interaction.prompt !== "string" || interaction.prompt.trim().length < 10 || typeof interaction.rubric !== "string" || interaction.rubric.trim().length < 10 || typeof interaction.modelAnswer !== "string" || interaction.modelAnswer.trim().length < 2)) return false;
       return true;
@@ -365,7 +370,7 @@ export async function POST(req: Request) {
           media: [{ mimeType: file.type || "application/pdf", data: Buffer.from(await file.arrayBuffer()).toString("base64") }],
         })
       : null;
-    let plan: Plan | null = raw ? parsePlan(raw) : null;
+    let plan: Plan | null = raw ? parsePlan(raw, selectedPages.map(page => page.pageNumber)) : null;
     let degraded = false;
     if (!plan) {
       // The AI could not build a session. The extracted questions still make a working, model-free
