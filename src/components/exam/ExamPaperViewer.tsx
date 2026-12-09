@@ -8,7 +8,7 @@ type PdfDocument = { numPages: number; getPage: (page: number) => Promise<PdfPag
 type PdfJs = { GlobalWorkerOptions: { workerSrc: string }; getDocument: (options: { data: Uint8Array }) => { promise: Promise<PdfDocument>; destroy: () => void } };
 
 type Props = {
-  onDocumentLoaded?: (metadata: { name: string; pageCount: number; size: number }) => void;
+  onDocumentLoaded?: (metadata: { name: string; pageCount: number; size: number; contentHash: string; pageWidth: number; pageHeight: number }) => void;
 };
 
 export default function ExamPaperViewer({ onDocumentLoaded }: Props) {
@@ -80,7 +80,10 @@ export default function ExamPaperViewer({ onDocumentLoaded }: Props) {
     try {
       const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs") as unknown as PdfJs;
       pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/legacy/build/pdf.worker.mjs", import.meta.url).toString();
-      const bytes = new Uint8Array(await file.arrayBuffer());
+      const buffer = await file.arrayBuffer();
+      const bytes = new Uint8Array(buffer);
+      const digest = await crypto.subtle.digest("SHA-256", buffer);
+      const contentHash = Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");
       const task = pdfjs.getDocument({ data: bytes });
       loadingRef.current = task;
       const doc = await task.promise;
@@ -89,7 +92,9 @@ export default function ExamPaperViewer({ onDocumentLoaded }: Props) {
       setPageCount(doc.numPages);
       setPageNumber(1);
       setScale(1);
-      onDocumentLoaded?.({ name: file.name, pageCount: doc.numPages, size: file.size });
+      const firstPage = await doc.getPage(1);
+      const dimensions = firstPage.getViewport({ scale: 1 });
+      onDocumentLoaded?.({ name: file.name, pageCount: doc.numPages, size: file.size, contentHash, pageWidth: dimensions.width, pageHeight: dimensions.height });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The PDF could not be opened. The original file has not been changed.");
     } finally {
