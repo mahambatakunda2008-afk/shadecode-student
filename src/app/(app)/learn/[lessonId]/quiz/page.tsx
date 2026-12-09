@@ -155,6 +155,16 @@ export default function QuizPage() {
     setPhase("results");
   }
 
+  function applyArchivedResult(result: SavedQuizAttemptResult) {
+    setQuestions(result.questions as QuizQuestion[]);
+    setAnswers(result.answers);
+    setCurrent(Math.max(0, result.total - 1));
+    setSelected(result.answers[result.answers.length - 1] ?? null);
+    setConfirmed(true);
+    setOfflinePractice(result.offlinePractice);
+    setPhase("results");
+  }
+
   useEffect(() => {
     if (phase !== "results" || !quizUserId || !lessonId) return;
     let active = true;
@@ -253,15 +263,21 @@ export default function QuizPage() {
         const localCheckpoint = await getQuizAttemptCheckpoint(localUserId, lessonId).catch(() => null);
         if (localCheckpoint) {
           quizAttemptIdRef.current = localCheckpoint.attemptId;
-          setQuestions(localCheckpoint.questions);
-          setAnswers(localCheckpoint.completedOffline && localCheckpoint.selected !== null
-            ? [...localCheckpoint.answers, localCheckpoint.selected]
-            : localCheckpoint.answers);
-          setCurrent(localCheckpoint.current);
-          setSelected(localCheckpoint.selected);
-          setConfirmed(localCheckpoint.confirmed);
-          setOfflinePractice(localCheckpoint.offlinePractice === true);
-          setPhase(localCheckpoint.offlinePractice && localCheckpoint.completedOffline ? "results" : "quiz");
+          const archived = await getQuizAttemptResults(localUserId, lessonId).catch(() => []);
+          const savedResult = archived.find((result) => result.attemptId === localCheckpoint.attemptId);
+          if (savedResult) {
+            applyArchivedResult(savedResult);
+          } else {
+            setQuestions(localCheckpoint.questions);
+            setAnswers(localCheckpoint.completedOffline && localCheckpoint.selected !== null
+              ? [...localCheckpoint.answers, localCheckpoint.selected]
+              : localCheckpoint.answers);
+            setCurrent(localCheckpoint.current);
+            setSelected(localCheckpoint.selected);
+            setConfirmed(localCheckpoint.confirmed);
+            setOfflinePractice(localCheckpoint.offlinePractice === true);
+            setPhase(localCheckpoint.offlinePractice && localCheckpoint.completedOffline ? "results" : "quiz");
+          }
         } else {
           const localQuiz = await offlineStorage.getQuiz(lessonId, localUserId).catch(() => null);
           if (localQuiz?.questions?.length) {
@@ -323,6 +339,13 @@ export default function QuizPage() {
         setQuizUserId(rememberedUserId);
         const checkpoint = await getQuizAttemptCheckpoint(rememberedUserId, lessonId).catch(() => null);
         if (checkpoint) {
+          const archived = await getQuizAttemptResults(rememberedUserId, lessonId).catch(() => []);
+          const savedResult = archived.find((result) => result.attemptId === checkpoint.attemptId);
+          if (savedResult) {
+            quizAttemptIdRef.current = checkpoint.attemptId;
+            applyArchivedResult(savedResult);
+            return;
+          }
           quizAttemptIdRef.current = checkpoint.attemptId;
           setQuestions(checkpoint.questions);
           setAnswers(checkpoint.answers);
@@ -479,6 +502,12 @@ export default function QuizPage() {
               return;
             }
           } else if (recoveryResponse.status === 404) {
+            const archived = await getQuizAttemptResults(session.user.id, lessonId).catch(() => []);
+            const savedResult = archived.find((result) => result.attemptId === checkpoint.attemptId);
+            if (savedResult) {
+              applyArchivedResult(savedResult);
+              return;
+            }
             // A missing server attempt must never erase the learner's local work.
             // Keep the checkpoint usable, while making clear that server grading
             // may not be possible for this particular attempt.
