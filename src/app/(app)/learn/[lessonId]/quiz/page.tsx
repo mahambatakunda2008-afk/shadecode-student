@@ -1103,7 +1103,7 @@ export default function QuizPage() {
             <span className="text-xs text-[var(--muted-foreground)]">{attemptHistory.length} saved</span>
           </div>
           {attemptHistory.length === 0 ? (
-            <p className="text-sm text-[var(--muted-foreground)]">Your completed attempts will appear here and stay available on this device.</p>
+            <p className="text-sm text-[var(--muted-foreground)]">Completed attempts stay on this device. Verified attempts also sync to your account.</p>
           ) : (
             <ol className="flex flex-col divide-y divide-[var(--card-border)]">
               {attemptHistory.map((attempt, index) => (
