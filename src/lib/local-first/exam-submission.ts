@@ -21,6 +21,9 @@ export async function submitExamOffline(attempt: LocalExamAttempt, questions: Ex
     submittedAt: now,
     paperProof: attempt.paperProof ?? null,
     paperSubjectId: attempt.paperSubjectId ?? null,
+    paperSource: attempt.paperSource,
+    paperAnnotations: attempt.paperAnnotations,
+    answerBooklet: attempt.answerBooklet,
   };
 
   await queueExamSubmission(pending);
