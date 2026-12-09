@@ -1130,10 +1130,10 @@ async function runJob(
       return getGenerationJobs().find(item => item.id === job.id) ?? job;
     }
 
-    // Authenticated online Cortex AI requests must not be marked complete with curated
-    // material after provider or quality failure. Authored recovery is strictly offline;
-    // a missing session while online must surface as an authentication problem, not a fake lesson.
-    const allowAuthoredRecovery = isBrowser() && !navigator.onLine;
+    // A cloud account session enables account persistence, not access to learning.
+    // If there is no token, preserve useful authored work on this device instead of
+    // turning an authentication gap into a lesson-generation blocker.
+    const allowAuthoredRecovery = isBrowser() && (!navigator.onLine || !token);
     let curatedFallback: { title: string; blocks: Array<Record<string, unknown>> } | null = allowAuthoredRecovery
       ? buildDeterministicLessonFallback(currentJob.request.subject, currentJob.request.prompt)
       : null;
