@@ -29,7 +29,7 @@ describe('extractTopLevelQuestionsFromPages', () => {
 
   it('ignores repeated page headers and non-sequential numbered text', () => {
     const questions = extractTopLevelQuestionsFromPages([
-      { pageNumber: 1, text: '1. Solve the equation. [3]\\n1. Page header text\\n3. Numbered instruction' },
+      { pageNumber: 1, text: '1. Solve the equation. [3]\n1. Page header text\n3. Numbered instruction' },
       { pageNumber: 2, text: '2. Explain your answer. [4]' },
     ]);
     expect(questions.map(question => question.questionNumber)).toEqual(['1', '2']);
