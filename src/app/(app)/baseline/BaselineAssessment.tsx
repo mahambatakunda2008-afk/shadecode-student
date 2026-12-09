@@ -36,7 +36,7 @@ function hasPilotCurriculum(value: unknown): boolean {
 }
 
 export default function BaselineAssessment() {
-  const { user, profile } = useUser();
+  const { user, profile, loading: userLoading } = useUser();
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
   const [attempt, setAttempt] = useState<LocalBaselineAttempt | null>(null);
   const [result, setResult] = useState<BaselineResult | null>(null);
@@ -149,6 +149,7 @@ export default function BaselineAssessment() {
   useEffect(() => {
     let mounted = true;
     async function initialize() {
+      if (userLoading) return;
       let hasCompletedLocalAttempt = false;
       try {
         if (user?.id) {
@@ -173,7 +174,7 @@ export default function BaselineAssessment() {
     }
     void initialize();
     return () => { mounted = false; };
-  }, [user?.id, eligible, startOrResume]);
+  }, [user?.id, userLoading, eligible, startOrResume]);
 
   async function chooseAnswer(selectedIndex: number) {
     if (!attempt || !current || saving || attempt.status !== "in_progress") return;
