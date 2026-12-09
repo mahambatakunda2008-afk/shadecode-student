@@ -26,16 +26,23 @@ function normalizeMarkingData(value, questions) {
   return { results, weakAreas, strongAreas, cortexInsight };
 }
 
+function getBookletTextSnapshot(body) {
+  if (!Array.isArray(body?.answerBooklet)) return [];
+  return body.answerBooklet.slice(0, 100).map((page, index) => ({
+    id: typeof page?.id === "string" ? page.id.slice(0, 80) : `page-${index + 1}`,
+    pageNumber: Math.max(1, Math.floor(Number(page?.pageNumber) || index + 1)),
+    questionId: Number.isSafeInteger(Number(page?.questionId)) ? Number(page.questionId) : null,
+    text: typeof page?.text === "string" ? page.text.trim().slice(0, 12000) : "",
+  })).filter((page) => page.text);
+}
+
 function getBookletAnswers(body) {
   const byQuestion = new Map();
-  if (!Array.isArray(body?.answerBooklet)) return byQuestion;
-  for (const page of body.answerBooklet.slice(0, 100)) {
-    const questionId = Number(page?.questionId);
-    const text = typeof page?.text === "string" ? page.text.trim().slice(0, 12000) : "";
-    if (!Number.isSafeInteger(questionId) || !text) continue;
-    const existing = byQuestion.get(questionId) || [];
-    existing.push(`Answer booklet page ${Math.max(1, Math.floor(Number(page.pageNumber) || 1))}: ${text}`);
-    byQuestion.set(questionId, existing);
+  for (const page of getBookletTextSnapshot(body)) {
+    if (page.questionId === null) continue;
+    const existing = byQuestion.get(page.questionId) || [];
+    existing.push(`Answer booklet page ${page.pageNumber}: ${page.text}`);
+    byQuestion.set(page.questionId, existing);
   }
   return byQuestion;
 }
@@ -172,6 +179,7 @@ export async function POST(req) {
           questions,
           answers,
           timeTaken: Number.isFinite(timeTaken) ? timeTaken : 0,
+          answerBooklet: getBookletTextSnapshot(body),
         });
         const { data: claims, error: claimError } = await admin.rpc("claim_exam_submission", {
           p_user_id: userId,
