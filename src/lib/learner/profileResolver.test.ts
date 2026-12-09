@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveLearnerContextFromProfile } from "./profileResolver";
+import { educationStageForStudyLevel, resolveLearnerContextFromProfile } from "./profileResolver";
 
 describe("resolveLearnerContextFromProfile", () => {
   it("prefers the canonical academic profile over stale compatibility metadata", () => {
@@ -64,5 +64,25 @@ describe("resolveLearnerContextFromProfile", () => {
       userId: "user-4",
       canonical: { education_stage: "upper_secondary", curriculum_board: "custom" },
     })?.board).toBe("custom");
+  });
+});
+
+
+describe("educationStageForStudyLevel", () => {
+  it.each([
+    ["early-childhood", "primary"],
+    ["primary", "primary"],
+    ["lower-secondary", "lower_secondary"],
+    ["upper-secondary", "upper_secondary"],
+    ["a-level", "advanced_secondary"],
+    ["university", "tertiary"],
+    ["tvet", "tertiary"],
+    ["professional", "tertiary"],
+  ])("maps %s to canonical stage %s", (studyLevel, expected) => {
+    expect(educationStageForStudyLevel(studyLevel)).toBe(expected);
+  });
+
+  it("does not treat a school year as an education stage", () => {
+    expect(educationStageForStudyLevel("Form 6")).toBeUndefined();
   });
 });
