@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { TutorialArticle, type Tutorial, type TutorialBlock } from "@/components/learn/TeacherTutorials";
 import { offlineStorage } from "@/lib/offline/storage";
+import { getLocalLearnerId } from "@/lib/local-first/identity";
 
 export default function TeacherTutorialPage() {
   const { id } = useParams<{ id: string }>();
@@ -17,20 +18,16 @@ export default function TeacherTutorialPage() {
     if (!id) return;
     let active = true;
     (async () => {
-      let userId: string | undefined;
+      const userId = getLocalLearnerId() ?? undefined;
       try {
-        const { createClient } = await import("@/lib/supabase/client");
-        const { data: sessionData } = await createClient().auth.getSession();
-        userId = sessionData.session?.user.id;
-        if (!userId) throw new Error("Sign in on this device to open saved tutorials.");
         const response = await fetch(`/api/learn/tutorials/${encodeURIComponent(id)}`, { cache: "no-store" });
         const body = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(body.error || "This tutorial could not be opened.");
         if (active) setTutorial(body.tutorial as Tutorial);
       } catch (e) {
-        // Tutorials opened before are kept for offline study.
+        // A device copy remains readable without restoring an account session.
         try {
-          const cached = await offlineStorage.getLesson(`teacher-tutorial:${id}`, userId);
+          const cached = userId ? await offlineStorage.getLesson(`teacher-tutorial:${id}`, userId) : null;
           if (cached && active) {
             setTutorial({ id, title: cached.title, subject: cached.subject, topic: null, summary: cached.description ?? null, published_at: cached.downloadedAt, version: 0, blocks: (cached.blocks ?? []) as unknown as TutorialBlock[] });
             return;
