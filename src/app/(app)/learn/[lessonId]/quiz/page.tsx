@@ -800,13 +800,13 @@ export default function QuizPage() {
       const sb = createClient();
       const sessionResult = await sb.auth.getSession();
       if (sessionResult.error || !sessionResult.data.session || sessionResult.data.session.user.id !== quizUserId) {
-        throw new Error("Your session has expired. Sign in again, then reopen this quiz. Your saved answers are preserved.");
+        throw new Error("Your answers are saved on this device. Verified marking could not complete just now. Retry when ready.");
       }
       let submitSession = sessionResult.data.session;
       if (submitSession.expires_at && submitSession.expires_at * 1000 <= Date.now() + 60_000) {
         const refreshed = await sb.auth.refreshSession();
         if (refreshed.error || !refreshed.data.session || refreshed.data.session.user.id !== quizUserId) {
-          throw new Error("Your session could not be refreshed. Sign in again to verify this quiz. Your saved answers are preserved.");
+          throw new Error("Your answers are saved on this device. Verified marking is temporarily unavailable. Retry when ready.");
         }
         submitSession = refreshed.data.session;
       }
@@ -820,7 +820,7 @@ export default function QuizPage() {
       if (response.status === 401) {
         const refreshed = await sb.auth.refreshSession();
         if (refreshed.error || !refreshed.data.session || refreshed.data.session.user.id !== quizUserId) {
-          throw new Error("Your session expired during verification. Sign in again and retry. Your answers are preserved.");
+          throw new Error("Your answers are saved on this device. Verified marking could not complete just now. Retry when ready.");
         }
         submitSession = refreshed.data.session;
         setToken(submitSession.access_token);
@@ -916,13 +916,13 @@ export default function QuizPage() {
       const sb = createClient();
       const sessionResult = await sb.auth.getSession();
       if (sessionResult.error || !sessionResult.data.session) {
-        throw new Error("Your session has expired. Sign in again, then retry. Your previous result is saved.");
+        throw new Error("Your previous result is saved. A fresh verified attempt could not start just now. Retry when ready.");
       }
       let freshSession = sessionResult.data.session;
       if (freshSession.expires_at && freshSession.expires_at * 1000 <= Date.now() + 60_000) {
         const refreshed = await sb.auth.refreshSession();
         if (refreshed.error || !refreshed.data.session) {
-          throw new Error("Your session could not be refreshed. Sign in again to retake. Your previous result is saved.");
+          throw new Error("Your previous result is saved. A fresh verified attempt is temporarily unavailable. Retry when ready.");
         }
         freshSession = refreshed.data.session;
       }
