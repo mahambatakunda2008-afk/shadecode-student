@@ -36,6 +36,7 @@ describe("device workspace account handoff", () => {
     expect(offline).toContain("if (await this.get(storeName, key))");
     expect(checkpoints).toContain("window.localStorage.getItem(targetKey) !== null");
     expect(checkpoints).not.toContain("removeItem(sourceKey)");
+    expect(localFirst).toContain("if (await localFirstDB.getConflict(id))");
   });
 
   it("does not activate the account's local identity when a copy lane fails", () => {
