@@ -128,6 +128,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d shadecode_test --set ON_ERROR_STOP=1 --file supabase/migrations/20261125160000_sync_generated_lesson_topic_preserve_progress.sql
+      - name: Apply monotonic lesson progress safeguard
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d shadecode_test --set ON_ERROR_STOP=1 --file supabase/migrations/20261209095257_prevent_lesson_progress_regression.sql
       - name: Verify topic, difficulty, progress preservation and execute-grant contract
         env:
           PGPASSWORD: postgres
