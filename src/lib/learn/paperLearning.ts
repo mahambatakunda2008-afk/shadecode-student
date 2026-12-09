@@ -57,7 +57,7 @@ export function reconstructPdfPageText(items: Array<Record<string, unknown>>) {
       const chunk = item.text.trim();
       if (!chunk) continue;
       const gap = item.x - previousRight;
-      if (line && Number.isFinite(gap) && gap > 1.5 && !/\\s$/.test(line)) line += " ";
+      if (line && Number.isFinite(gap) && gap > 1.5 && !/\s$/.test(line)) line += " ";
       line += chunk;
       previousRight = item.x + Math.max(0, item.width);
     }
