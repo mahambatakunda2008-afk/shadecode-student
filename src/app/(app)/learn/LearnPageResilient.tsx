@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import type { Session } from "@supabase/supabase-js";
 import { offlineStorage, type OfflineLesson } from "@/lib/offline/storage";
 import { mergeDeviceAndCloudLessons } from "./mergeDeviceAndCloudLessons";
 import { fetchWithTimeout } from "@/lib/fetchWithTimeout";
@@ -24,7 +23,6 @@ import { getLearningMode, setLearningMode, type LearningMode } from "@/lib/learn
 import { normalizeGeneratedLessonTitle } from "@/lib/cortex/lessonQuality";
 import { getLocalLearnerId } from "@/lib/local-first/identity";
 
-const AUTH_TIMEOUT = 3_000;
 const LOCAL_TIMEOUT = 2_500;
 const LOAD_TIMEOUT = 8_000;
 const LAST_REQUEST_KEY = "shadecode:learn:last-request";
@@ -129,35 +127,11 @@ export default function LearnPageResilient() {
   useEffect(() => {
     let cancelled = false;
     const boot = async () => {
-      let session: Session | null = null;
-      let authTimer: ReturnType<typeof setTimeout> | undefined;
-      try {
-        const sb = (await import("@/lib/supabase/client")).createClient();
-        const result = await Promise.race([
-          sb.auth.getSession(),
-          new Promise<never>((_, reject) => {
-            authTimer = setTimeout(() => reject(new Error("AUTH_SESSION_TIMEOUT")), AUTH_TIMEOUT);
-          }),
-        ]);
-        if (result.error) throw result.error;
-        session = result.data.session;
-        if (session && !cancelled) {
-          setToken(session.access_token);
-          setUserId(session.user.id);
-        }
-      } catch (authFailure) {
-        // A failed session refresh is not a reason to block the device workspace.
-        // The remembered identity is only used to read this device's owner-scoped
-        // IndexedDB records. It never authorizes cloud requests.
-        console.warn("[Learn] session unavailable; opening the local workspace:", authFailure);
-      } finally {
-        if (authTimer) clearTimeout(authTimer);
-      }
-      const localUserId = session?.user.id ?? getLocalLearnerId();
-      if (!session && localUserId && !cancelled) {
+      // Render the device workspace first. Session restoration is a background
+      // cloud-sync enhancement and must never delay access to local study data.
+      const localUserId = getLocalLearnerId();
+      if (localUserId) {
         setUserId(localUserId);
-        // Reuse this learner's cached profile subjects while the cloud profile is
-        // unavailable. Never substitute another account's or a generic subject list.
         try {
           const rawProfile = localStorage.getItem(`shadecode:profile:${localUserId}`);
           const cachedProfile = rawProfile ? JSON.parse(rawProfile) as { subjects?: unknown } : null;
@@ -167,28 +141,36 @@ export default function LearnPageResilient() {
               .map((name) => ({ id: normalizeSubjectKey(name), name: name.trim(), lessonCount: 0 }));
             if (cachedSubjects.length) setSubjects(cachedSubjects);
           }
-        } catch {
-          // A corrupt profile cache must not prevent local lessons from opening.
-        }
+        } catch { /* A corrupt profile cache must not block local study. */ }
       }
       const local = await readDeviceLessons(localUserId ?? undefined);
       if (localUserId) setPendingSyncCount((await offlineStorage.getPendingLessonSync(localUserId).catch(() => [])).length);
       if (cancelled) return;
       if (local.length) setLessons(local);
       setLoading(false);
-      // Only a verified Supabase session may access cloud APIs or cross-device jobs.
-      if (!navigator.onLine || !session) return;
-      try { await load(session.access_token, session.user.id); }
-      catch (e) {
-        if (!cancelled && !local.length) setError(e instanceof Error ? e.message : "Cloud sync unavailable. Lessons saved on this device remain available.");
+
+      // Authentication is deliberately detached from the local boot path.
+      try {
+        const sb = (await import("@/lib/supabase/client")).createClient();
+        const { data, error: authError } = await sb.auth.getSession();
+        if (cancelled || authError || !data.session) return;
+        const session = data.session;
+        setToken(session.access_token);
+        setUserId(session.user.id);
+        if (!navigator.onLine) return;
+        try { await load(session.access_token, session.user.id); }
+        catch (e) {
+          if (!cancelled && !local.length) setError(e instanceof Error ? e.message : "Cloud sync unavailable. Lessons saved on this device remain available.");
+        }
+        const resumed = await resumeLessonGeneration(session.access_token);
+        if (!cancelled && resumed) setGenerationJob(resumed as LessonJob);
+      } catch {
+        // No sign-in or session-recovery message is shown. Local study remains usable.
       }
-      const resumed = await resumeLessonGeneration(session.access_token);
-      if (!cancelled && resumed) setGenerationJob(resumed as LessonJob);
     };
     void boot();
     return () => { cancelled = true; };
   }, []);
-
   useEffect(() => subscribeGenerationJobs(() => {
     const activeId = localStorage.getItem("shadecode:cortex:lesson-runner:v1");
     if (activeId) {
