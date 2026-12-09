@@ -86,7 +86,7 @@ export interface CallAIOptions {
   /** The caller has already resolved and embedded curriculum grounding in its prompt. */
   skipCurriculumGrounding?: boolean;
   /** Optional multimodal inputs. Only providers with verified media support receive these parts. */
-  media?: Array<{ mimeType: string; data: string }>;
+  media?: Array<{ mimeType: string; data: string; label?: string }>;
   /** Ask a compatible multimodal provider for JSON output only when the caller validates JSON. */
   jsonResponse?: boolean;
   /**
@@ -367,7 +367,7 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
             contents: [{
               parts: [
                 { text: groundedPrompt },
-                ...media.slice(0, 4).map(part => ({ inlineData: { mimeType: part.mimeType, data: part.data } })),
+                ...media.slice(0, 40).flatMap(part => [\n                  ...(part.label ? [{ text: `SOURCE PAGE IMAGE: ${part.label}. Inspect this page image as part of the supplied paper.` }] : []),\n                  { inlineData: { mimeType: part.mimeType, data: part.data } },\n                ]),
               ],
             }],
             generationConfig: { maxOutputTokens: maxTokens, temperature: media.length ? 0.1 : 0.35, ...(media.length && options.jsonResponse ? { responseMimeType: "application/json" } : {}) },
