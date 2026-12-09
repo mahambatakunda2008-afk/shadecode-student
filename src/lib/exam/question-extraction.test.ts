@@ -113,22 +113,22 @@ describe('extractTopLevelQuestionsFromPages', () => {
 
   it('extracts the six real Cambridge 9702/22/O/N/24 questions across page furniture and page breaks', () => {
     const questions = extractTopLevelQuestionsFromPages([
-      { pageNumber: 1, text: 'PHYSICS 9702/22 October/November 2024\\n1 hour 15 minutes\\nInstructions\\n© UCLES 2024' },
-      { pageNumber: 2, text: '2\\nData\\n1 u = 1.66 × 10^-27 kg\\nFormulae\\n9702/22/O/N/24' },
-      { pageNumber: 3, text: '3\\n1   (a) State what is meant by a vector quantity.\\n(b) A sphere falls vertically through a liquid.\\n(i) Determine the SI base units of η. [3]\\n(ii) State an equation relating W, D and U. [1]' },
-      { pageNumber: 4, text: '4\\n(iii) Calculate the weight of the sphere. [2]\\n[Total: 7]\\n© UCLES 2024\\n[Turn over]' },
-      { pageNumber: 5, text: '5\\n2   (a) Define momentum. [1]\\n(b) Determine the average resultant force. [2]' },
-      { pageNumber: 6, text: '6\\n(c) Calculate the distance travelled. [2]\\n(d) Determine the braking force and sketch kinetic energy. [5]\\n[Total: 10]' },
-      { pageNumber: 7, text: '7\\n3   (a) The variation of stress with strain is shown in Fig. 3.1.\\n(i) Determine Young modulus. [2]' },
-      { pageNumber: 8, text: '8\\n(b) State the conditions for equilibrium. [2]\\n(c) Determine the tension in the wire. [3]' },
-      { pageNumber: 9, text: '9\\n(ii) Determine the radius of the wire. [2]\\n(iii) Explain whether the wire behaves plastically or elastically. [3]\\n[Total: 12]' },
-      { pageNumber: 10, text: '10\\n4   (a) Compare transverse and longitudinal waves. [2]\\n(b) Determine the frequency of the sound wave. [4]' },
-      { pageNumber: 11, text: '11\\n(iii) State and explain the change in frequency. [2]\\n[Total: 8]' },
-      { pageNumber: 12, text: '12\\n5   (a) Define electric potential difference. [1]\\n(b) Determine current I1. [4]' },
-      { pageNumber: 13, text: '13\\n(iv) Calculate the p.d. across component X. [2]\\n(v) Calculate the power dissipated. [2]\\n(vi) Determine percentage efficiency. [2]\\n(vii) State the change in current. [1]\\n[Total: 12]' },
-      { pageNumber: 14, text: '14\\n6   (a) Compare an α-particle with a β+ particle. [3]\\n(b) Determine the proton and nucleon numbers. [3]' },
-      { pageNumber: 15, text: '15\\n(c) Determine θ using conservation of momentum. [3]\\n(ii) Calculate kinetic energy. [2]\\n[Total: 11]' },
-      { pageNumber: 16, text: '16\\nBLANK PAGE\\n© UCLES 2024' },
+      { pageNumber: 1, text: 'PHYSICS 9702/22 October/November 2024\n1 hour 15 minutes\nInstructions\n© UCLES 2024' },
+      { pageNumber: 2, text: '2\nData\n1 u = 1.66 × 10^-27 kg\nFormulae\n9702/22/O/N/24' },
+      { pageNumber: 3, text: '3\n1   (a) State what is meant by a vector quantity.\n(b) A sphere falls vertically through a liquid.\n(i) Determine the SI base units of η. [3]\n(ii) State an equation relating W, D and U. [1]' },
+      { pageNumber: 4, text: '4\n(iii) Calculate the weight of the sphere. [2]\n[Total: 7]\n© UCLES 2024\n[Turn over]' },
+      { pageNumber: 5, text: '5\n2   (a) Define momentum. [1]\n(b) Determine the average resultant force. [2]' },
+      { pageNumber: 6, text: '6\n(c) Calculate the distance travelled. [2]\n(d) Determine the braking force and sketch kinetic energy. [5]\n[Total: 10]' },
+      { pageNumber: 7, text: '7\n3   (a) The variation of stress with strain is shown in Fig. 3.1.\n(i) Determine Young modulus. [2]' },
+      { pageNumber: 8, text: '8\n(b) State the conditions for equilibrium. [2]\n(c) Determine the tension in the wire. [3]' },
+      { pageNumber: 9, text: '9\n(ii) Determine the radius of the wire. [2]\n(iii) Explain whether the wire behaves plastically or elastically. [3]\n[Total: 12]' },
+      { pageNumber: 10, text: '10\n4   (a) Compare transverse and longitudinal waves. [2]\n(b) Determine the frequency of the sound wave. [4]' },
+      { pageNumber: 11, text: '11\n(iii) State and explain the change in frequency. [2]\n[Total: 8]' },
+      { pageNumber: 12, text: '12\n5   (a) Define electric potential difference. [1]\n(b) Determine current I1. [4]' },
+      { pageNumber: 13, text: '13\n(iv) Calculate the p.d. across component X. [2]\n(v) Calculate the power dissipated. [2]\n(vi) Determine percentage efficiency. [2]\n(vii) State the change in current. [1]\n[Total: 12]' },
+      { pageNumber: 14, text: '14\n6   (a) Compare an α-particle with a β+ particle. [3]\n(b) Determine the proton and nucleon numbers. [3]' },
+      { pageNumber: 15, text: '15\n(c) Determine θ using conservation of momentum. [3]\n(ii) Calculate kinetic energy. [2]\n[Total: 11]' },
+      { pageNumber: 16, text: '16\nBLANK PAGE\n© UCLES 2024' },
     ]);
 
     expect(questions.map(question => question.questionNumber)).toEqual(['1', '2', '3', '4', '5', '6']);
