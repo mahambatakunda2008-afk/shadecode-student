@@ -124,6 +124,64 @@ class OfflineStorage {
     });
     return this.initPromise;
   }
+  /**
+   * Non-destructively copies a device workspace into a verified account
+   * namespace. Existing account rows always win; source rows are retained so
+   * an interrupted handoff can be retried without data loss.
+   */
+  async copyDeviceWorkspaceToAccount(deviceUserId: string, accountUserId: string): Promise<{ copied: number; skipped: number }> {
+    if (!deviceUserId.startsWith("device:") || !accountUserId || accountUserId.startsWith("device:")) {
+      throw new Error("Offline workspace handoff requires a device workspace and a verified account ID");
+    }
+    await this.init();
+    let copied = 0;
+    let skipped = 0;
+    const copyRows = async <T extends Record<string, unknown>>(
+      storeName: string,
+      rows: T[],
+      sourceOwnerField: string,
+      targetKey: (row: T) => string,
+      mapOwner: (row: T) => T,
+    ) => {
+      for (const row of rows) {
+        if (row[sourceOwnerField] !== deviceUserId) continue;
+        const key = targetKey(row);
+        if (await this.get(storeName, key)) {
+          skipped += 1;
+          continue;
+        }
+        await this.put(storeName, mapOwner(row));
+        copied += 1;
+      }
+    };
+
+    const [lessons, notes, quizzes, tasks, subjects] = await Promise.all([
+      this.getAll<OfflineLesson & { key: string }>("lessonsByUser"),
+      this.getAll<OfflineNotes & { key: string }>("notesByUser"),
+      this.getAll<OfflineQuiz & { key: string }>("quizzesByUser"),
+      this.getAll<OfflineTask & { key: string }>("tasksByUser"),
+      this.getAll<OfflineSubject & { key: string }>("subjectsByUser"),
+    ]);
+
+    await copyRows("lessonsByUser", lessons, "ownerUserId",
+      (row) => offlineLessonKey(accountUserId, row.id),
+      (row) => ({ ...row, ownerUserId: accountUserId, key: offlineLessonKey(accountUserId, row.id) }));
+    await copyRows("notesByUser", notes, "userId",
+      (row) => offlineContentKey(accountUserId, row.lessonId),
+      (row) => ({ ...row, userId: accountUserId, key: offlineContentKey(accountUserId, row.lessonId) }));
+    await copyRows("quizzesByUser", quizzes, "userId",
+      (row) => offlineContentKey(accountUserId, row.lessonId),
+      (row) => ({ ...row, userId: accountUserId, key: offlineContentKey(accountUserId, row.lessonId) }));
+    await copyRows("tasksByUser", tasks, "userId",
+      (row) => offlineContentKey(accountUserId, row.id),
+      (row) => ({ ...row, userId: accountUserId, key: offlineContentKey(accountUserId, row.id) }));
+    await copyRows("subjectsByUser", subjects, "userId",
+      (row) => offlineContentKey(accountUserId, row.id),
+      (row) => ({ ...row, userId: accountUserId, key: offlineContentKey(accountUserId, row.id) }));
+
+    return { copied, skipped };
+  }
+
   async saveLesson(lesson: OfflineLesson): Promise<void> {
     if (!lesson.ownerUserId) throw new Error("Offline lessons require a local owner ID");
     await this.init();
