@@ -25,6 +25,15 @@ type Evaluation = { verdict: "correct" | "partially_correct" | "incorrect"; feed
 type InteractionResponse = { action: string; message?: string; question?: string; transferId?: string; attemptCount?: number; verdict?: "correct" | "partially_correct" | "incorrect"; feedback?: string; misconception?: string | null; nextAction?: string | null; completed?: boolean };
 
 const cacheKey = (id: string) => `shadecode:paper-session:${id}`;
+const answerDraftKey = (sessionId: string, blockId: string) => `shadecode:paper-answer-draft:${sessionId}:${blockId}`;
+
+function readAnswerDraft(sessionId: string, blockId: string) {
+  try { return window.localStorage.getItem(answerDraftKey(sessionId, blockId)) ?? ""; } catch { return ""; }
+}
+
+function saveAnswerDraft(sessionId: string, blockId: string, value: string) {
+  try { window.localStorage.setItem(answerDraftKey(sessionId, blockId), value); } catch { /* Keep typing usable if local storage is unavailable. */ }
+}
 const isCheckpoint = (block: Block) => block.type === "checkpoint" || block.type === "mastery";
 
 export default function PaperLearningSession({ sessionId }: { sessionId: string }) {
@@ -71,6 +80,11 @@ export default function PaperLearningSession({ sessionId }: { sessionId: string 
     return () => { alive = false; window.removeEventListener("online", online); window.removeEventListener("offline", offlineEvent); };
   }, [sessionId]);
 
+  useEffect(() => {
+    if (currentId) setAnswer(readAnswerDraft(sessionId, currentId));
+    else setAnswer("");
+  }, [currentId, sessionId]);
+
   const blocks = session?.learning_plan?.blocks ?? [];
   const checkpoints = useMemo(() => blocks.filter(isCheckpoint), [blocks]);
   const completedIds = useMemo(() => new Set(session?.progress?.completedBlockIds ?? []), [session?.progress?.completedBlockIds]);
@@ -81,7 +95,7 @@ export default function PaperLearningSession({ sessionId }: { sessionId: string 
   const completedCount = checkpoints.filter(block => completedIds.has(block.id)).length;
   const allComplete = checkpoints.length > 0 && completedCount === checkpoints.length;
   function selectCheckpoint(id: string) {
-    setActiveId(id); setAnswer(""); setResult(null); setHint(null); setRevealed(null); setActionError(null); setInteraction(null); setSubmitActionId(null); setTransferSubmitActionId(null);
+    setActiveId(id); setResult(null); setHint(null); setRevealed(null); setActionError(null); setInteraction(null); setSubmitActionId(null); setTransferSubmitActionId(null);
   }
 
   function continueToNext() {
@@ -206,7 +220,7 @@ export default function PaperLearningSession({ sessionId }: { sessionId: string 
 
               {selected && block.interaction?.prompt && !done && <div className="mt-5 border-t border-[var(--card-border)] pt-5">
                 <p className="text-sm font-bold">Your turn</p><p className="mt-2 whitespace-pre-line text-sm leading-7">{block.interaction.prompt}</p>
-                <textarea value={answer} onChange={e => setAnswer(e.target.value)} disabled={checking || offline} rows={6} placeholder="Show your reasoning. It is okay to be unsure." className="mt-4 w-full resize-y rounded-2xl border border-[var(--card-border)] bg-[var(--surface)] p-4 text-sm outline-none focus:border-[var(--primary)]" />
+                <textarea value={answer} onChange={e => { setAnswer(e.target.value); if (currentBlock) saveAnswerDraft(sessionId, currentBlock.id, e.target.value); }} disabled={checking || offline} rows={6} placeholder="Show your reasoning. It is okay to be unsure." className="mt-4 w-full resize-y rounded-2xl border border-[var(--card-border)] bg-[var(--surface)] p-4 text-sm outline-none focus:border-[var(--primary)]" />
                 {hint && <div className="mt-3 rounded-2xl border border-[var(--card-border)] bg-[var(--surface)] p-4 text-sm leading-6"><div className="flex items-center gap-2 font-bold"><Lightbulb className="h-4 w-4 text-[var(--primary)]" /> Hint</div><p className="mt-2">{hint}</p></div>}
                 {result && <div className="mt-3 rounded-2xl border border-[var(--card-border)] bg-[var(--surface)] p-4"><p className="text-sm font-black uppercase tracking-wide">{result.verdict.replace("_", " ")}</p><p className="mt-2 text-sm leading-6">{result.feedback}</p>{result.misconception && <p className="mt-2 text-sm leading-6"><span className="font-bold">What to fix:</span> {result.misconception}</p>}{result.nextAction && <p className="mt-2 text-sm leading-6"><span className="font-bold">Next:</span> {result.nextAction}</p>}{result.nextAction && <div className="mt-4 flex flex-wrap gap-2"><button type="button" onClick={() => router.push(`/learn?subject=${encodeURIComponent(session.learning_plan.subject || "")}&topic=${encodeURIComponent(block.title || result.nextAction || "")}`)} className="inline-flex items-center gap-2 rounded-xl bg-[var(--primary)] px-3 py-2 text-xs font-bold text-[var(--primary-foreground)]"><Target className="h-3.5 w-3.5" /> Continue in Learn</button><button type="button" onClick={() => router.push(`/exam-sim?subject=${encodeURIComponent(session.learning_plan.subject || "")}&topic=${encodeURIComponent(block.title || result.nextAction || "")}&count=5`)} className="inline-flex items-center gap-2 rounded-xl border border-[var(--card-border)] bg-[var(--surface)] px-3 py-2 text-xs font-bold"><GraduationCap className="h-3.5 w-3.5" /> Practise in Exam Sim</button></div>}{result.solution && <div className="mt-3 border-t border-[var(--card-border)] pt-3 text-sm leading-6"><span className="font-bold">Reference solution:</span><p className="mt-1 whitespace-pre-line">{result.solution}</p></div>}
                   {result.verdict === "correct" && <button type="button" onClick={continueToNext} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-2.5 text-sm font-bold text-[var(--primary-foreground)]">{completedCount + 1 >= checkpoints.length ? "Finish session" : "Continue to next checkpoint"}<ChevronRight className="h-4 w-4" /></button>}
