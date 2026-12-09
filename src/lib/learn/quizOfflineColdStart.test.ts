@@ -25,4 +25,14 @@ describe("Learn quiz offline cold-start recovery", () => {
     expect(source).toContain("offlinePractice: true");
     expect(source).toContain("This quiz has not been downloaded to this device yet.");
   });
+  it("keeps the completed attempt checkpoint until a replacement retake is durably saved", () => {
+    const source = readFileSync(
+      path.join(process.cwd(), "src/app/(app)/learn/[lessonId]/quiz/page.tsx"),
+      "utf8",
+    );
+    expect(source).toContain("Keep the completed attempt checkpoint until a replacement attempt has been");
+    expect(source).not.toContain("clearQuizAttemptCheckpoint");
+    expect(source).toContain("await saveQuizAttemptCheckpoint(quizUserId, {");
+  });
+
 });
