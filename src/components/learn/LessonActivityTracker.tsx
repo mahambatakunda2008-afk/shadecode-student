@@ -165,7 +165,7 @@ export default function LessonActivityTracker({ lessonId, userId, subject, topic
       // after cleanup so navigation does not unnecessarily defer the last batch.
       void flush(true);
     };
-  }, [lessonId, userId]);
+  }, [lessonId, userId, subject, topic]);
 
   return null;
 }
