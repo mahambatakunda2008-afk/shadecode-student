@@ -142,3 +142,14 @@ export function educationStageForStudyLevel(value: unknown): EducationStage | un
       return undefined;
   }
 }
+
+
+/** Normalize onboarding labels to the constrained canonical curriculum-board ID. */
+export function curriculumBoardFor(value: unknown): CurriculumBoard | null {
+  const key = normalized(value);
+  if (!key || key === "i_dont_know_yet" || key === "unknown") return null;
+  if (key === "cambridge_international" || key === "caie") return "cambridge";
+  if (key === "pearson" || key === "edexcel" || key === "pearson_edexcel") return "pearson_edexcel";
+  if (key === "other_not_listed" || key === "other") return "custom";
+  return boards[key] ?? null;
+}
