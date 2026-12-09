@@ -67,7 +67,11 @@ export async function POST(req: Request) {
           ? await admin.from("subjects").select("name").eq("id", attempt.subject_id).eq("user_id", user.id).maybeSingle()
           : { data: null };
         const subject = subjectResult.data;
-        const subjectName = typeof subject?.name === "string" ? subject.name : "Physics";
+        // Never attach baseline evidence to an assumed subject. If ownership or
+        // subject resolution is unavailable, keep the atomic assessment result
+        // authoritative and skip only this optional memory projection.
+        const subjectName = typeof subject?.name === "string" ? subject.name.trim() : "";
+        if (!subjectName) return NextResponse.json(data, { headers: { "Cache-Control": "private, no-store" } });
         await Promise.all(data.topics.map((topic: Record<string, unknown>) => {
           const knowledgeKey = typeof topic.knowledgeKey === "string" ? topic.knowledgeKey : "";
           const topicName = typeof topic.topic === "string" ? topic.topic : "";
