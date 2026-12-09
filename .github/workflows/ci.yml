@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, fix/exam-hub-subject-access, fix/library-subject-access-followup]
+    branches: [main, fix/exam-hub-subject-access, fix/library-subject-access-followup, fix/guest-account-workspace-handoff]
   pull_request:
     branches: [main, fix/exam-hub-subject-access]
 
