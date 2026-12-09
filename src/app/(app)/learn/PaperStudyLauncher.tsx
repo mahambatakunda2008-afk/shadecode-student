@@ -41,6 +41,7 @@ export default function PaperStudyLauncher() {
   const [error, setError] = useState<string | null>(null);
   const [recentSessions, setRecentSessions] = useState<PaperSessionSummary[]>([]);
   const [loadingSessions, setLoadingSessions] = useState(false);
+  const [cloudConsent, setCloudConsent] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -63,6 +64,7 @@ export default function PaperStudyLauncher() {
     setSelectedQuestions([]);
     setCorrections({});
     setInspected(false);
+    setCloudConsent(false);
     setError(null);
   }
 
@@ -100,6 +102,7 @@ export default function PaperStudyLauncher() {
       form.set("file", file);
       form.set("pageStart", pageStart);
       form.set("pageEnd", pageEnd);
+      if (cloudConsent) form.set("cloudConsent", "1");
       if (selectedQuestions.length) form.set("questionNumbers", JSON.stringify(selectedQuestions));
       const questionCorrections = Object.entries(corrections)
         .filter(([number, text]) => {
@@ -226,6 +229,10 @@ export default function PaperStudyLauncher() {
             )}
           </div>
 
+          <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--card-border)] bg-[var(--surface)] p-3">
+            <input type="checkbox" checked={cloudConsent} onChange={event => setCloudConsent(event.target.checked)} className="mt-1 h-4 w-4 accent-[var(--primary)]" />
+            <span className="text-xs leading-5"><span className="font-bold">Allow Cortex AI to read this PDF and build a guided lesson.</span> The uploaded PDF is sent to the configured AI provider. Leave this off to create a self-check session from selectable text only.</span>
+          </label>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
             <p className="text-[11px] text-[var(--muted-foreground)]">{selectedQuestions.length ? `Teaching ${selectedQuestions.length} selected question${selectedQuestions.length === 1 ? "" : "s"} with page context.` : "Teaching the selected page range and all reliably extracted questions."}</p>
             <button type="button" onClick={() => void processPaper()} disabled={!file || busy} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-5 text-sm font-bold text-[var(--primary-foreground)] disabled:opacity-50">
