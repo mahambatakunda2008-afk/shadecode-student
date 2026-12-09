@@ -33,7 +33,7 @@ describe('extractTopLevelQuestionsFromPages', () => {
       { pageNumber: 2, text: '2. Explain your answer. [4]' },
     ]);
     expect(questions.map(question => question.questionNumber)).toEqual(['1', '2']);
-    expect(questions[0].questionText).toContain('Page header text');
+    expect(questions[0].questionText).not.toContain('Page header text');
     expect(questions[0].questionText).not.toContain('Numbered instruction');
   });
 
