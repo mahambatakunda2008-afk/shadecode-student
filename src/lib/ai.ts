@@ -350,7 +350,7 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
   // Prefer the official high-throughput Flash-Lite model first: production telemetry shows
   // repeated timeouts/503s for 3.8 Flash and timeouts for 3.6 Flash. Quality gates still
   // validate its output, and the larger stable models remain available as fallbacks.
-  const geminiModels = ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash"];
+  const geminiModels = ["gemini-3.5-flash-lite", "gemini-3.6-flash"];
 
   // A 503 is a model-capacity signal, not usually an API-key-specific failure.
   // Do not spend the remaining lesson budget retrying the same overloaded model with every key.
