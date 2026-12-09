@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 import { ChevronRight, Loader2 } from "lucide-react";
 import TeacherVerifiedBadge from "@/components/learn/TeacherVerifiedBadge";
 import type { TutorialSummary } from "@/components/learn/TeacherTutorials";
+import { offlineStorage } from "@/lib/offline/storage";
+import { getLocalLearnerId } from "@/lib/local-first/identity";
 
 export default function TeacherTutorialsPage() {
   const [items, setItems] = useState<TutorialSummary[]>([]);
@@ -26,7 +28,18 @@ export default function TeacherTutorialsPage() {
         setItems(Array.isArray(body.tutorials) ? body.tutorials : []);
         setSubjects(Array.isArray(body.subjects) ? body.subjects : []);
       })
-      .catch((e) => active && setError(e instanceof Error ? e.message : "Teacher tutorials are unavailable right now."))
+      .catch(async (e) => {
+        const userId = getLocalLearnerId();
+        try {
+          const cached = userId ? (await offlineStorage.getAllLessons(userId)).filter(item => item.id.startsWith("teacher-tutorial:")) : [];
+          if (!active) return;
+          if (cached.length) {
+            const tutorials = cached.map(item => ({ id: item.id.replace("teacher-tutorial:", ""), title: item.title, subject: item.subject, topic: null, summary: item.description ?? null, published_at: item.downloadedAt }));
+            setItems(tutorials);
+            setSubjects(Array.from(new Set(tutorials.map(item => item.subject))));
+          } else setError(e instanceof Error ? e.message : "Teacher tutorials are unavailable right now.");
+        } catch { if (active) setError(e instanceof Error ? e.message : "Teacher tutorials are unavailable right now."); }
+      })
       .finally(() => active && setLoading(false));
     return () => { active = false; };
   }, []);
