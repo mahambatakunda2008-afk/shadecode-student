@@ -45,7 +45,7 @@ export default function ExamReconstructedPaper({ subject, topic, level, question
         <button type="button" onClick={() => onSelectQuestion(Math.min(questions.length - 1, (activePage + 1) * QUESTIONS_PER_PAGE))} disabled={activePage >= pageCount - 1} className="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 text-xs font-bold disabled:opacity-30">Next page <ChevronRight size={15} /></button>
       </div>
       <div className="max-h-[min(78vh,1000px)] overflow-auto bg-slate-200 p-3 sm:p-5">
-        {pages.map((pageQuestions, pageIndex) => (
+        {pages.map((pageQuestions, pageIndex) => pageIndex !== activePage ? null : (
           <article key={pageIndex} className={`mx-auto mb-4 min-h-[900px] w-full max-w-[794px] bg-white px-7 py-8 text-slate-900 shadow-md sm:px-12 sm:py-12 ${pageIndex === activePage ? "block" : "hidden"}`}>
             <div className="border-b-2 border-slate-900 pb-5 text-center">
               <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">Shadecode Student · Examination simulation</p>
