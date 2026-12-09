@@ -57,6 +57,8 @@ export type ExamPaperPageAnnotations = {
   textObjects: ExamPaperTextObject[];
   /** Editable vector snapshot for the reconstructed paper's page canvas. */
   canvasSnapshot?: string;
+  /** Typed working saved with the exam attempt, not only browser storage. */
+  writtenWorking?: string;
 };
 export type ExamAnswerBookletPage = {
   id: string;
