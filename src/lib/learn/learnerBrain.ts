@@ -4,6 +4,9 @@ export type LearnerBrainEventType =
   | "request"
   | "lesson_opened"
   | "lesson_completed"
+  | "lesson_checkin"
+  | "lesson_section_viewed"
+  | "lesson_reading_time"
   | "generation_failed"
   | "checkpoint_answered"
   | "help_requested"
@@ -173,6 +176,13 @@ export async function buildLearnerBrainContext(
   const checkpointTrend = summarizeCheckpointTrend(checkpointRows);
   const repeatedWrongChoices = summarizeRepeatedWrongChoices(checkpointRows);
   const directive = chooseLearningDirective(checkpointRows);
+  const latestCheckIn = current.find((row) => row.event_type === "lesson_checkin");
+  const viewedSections = current.filter((row) => row.event_type === "lesson_section_viewed").length;
+  const readingSeconds = current.filter((row) => row.event_type === "lesson_reading_time").reduce((total, row) => {
+    const metadata = row.metadata && typeof row.metadata === "object" ? row.metadata as Record<string, unknown> : {};
+    const seconds = typeof metadata.durationSeconds === "number" && Number.isFinite(metadata.durationSeconds) ? Math.max(0, Math.min(300, metadata.durationSeconds)) : 0;
+    return total + seconds;
+  }, 0);
 
   const lines = [
     "LEARNER MEMORY (private to this signed-in learner; signals from their other devices):",
@@ -194,11 +204,17 @@ export async function buildLearnerBrainContext(
     repeatedWrongChoices.length
       ? `Repeated wrong-choice signal (not a confirmed misconception): ${repeatedWrongChoices.map((item) => `selected “${item.option}” in ${item.attempts} separate attempts; example question stems: ${item.examples.join(" / ")}`).join("; ")}. Verify the learner’s reasoning with a fresh diagnostic question before assigning a cause.`
       : "",
+    latestCheckIn
+      ? `Latest learner self-check: ${String((latestCheckIn.metadata as Record<string, unknown> | null)?.understanding ?? latestCheckIn.outcome ?? "unspecified")}. This is self-reported and should guide support or a follow-up question, never mastery.`
+      : "",
+    viewedSections > 0 || readingSeconds > 0
+      ? `Lesson engagement: ${viewedSections} distinct sections viewed; ${Math.round(readingSeconds / 60)} minutes of active reading recorded. Use this only as exposure/engagement context, not proof of understanding.`
+      : "",
     recentTopics.length
       ? `Recently requested topics: ${recentTopics.map((row) => `${String(row.subject)}: ${String(row.topic)}`).join(" | ")}.`
       : "",
     `Deterministic next teaching action: ${directive}. Apply the corresponding structure below, not just tone.`,
-    "Personalization rules: use verified checkpoint outcomes to choose explanation depth and practice; revisit weak evidence with a fresh question; treat strong results as provisional until reinforced across sessions; never infer mastery from requests or lesson opens; do not reveal or invent personal details; never let memory override factual accuracy or the requested syllabus.",
+    "Personalization rules: use verified checkpoint outcomes to choose explanation depth and practice; self-checks and engagement may guide support but are not mastery evidence; revisit weak evidence with a fresh question; treat strong results as provisional until reinforced across sessions; never infer mastery from requests or lesson opens; do not reveal or invent personal details; never let memory override factual accuracy or the requested syllabus.",
   ].filter(Boolean);
 
   return lines.join("\n").slice(0, 1800);
