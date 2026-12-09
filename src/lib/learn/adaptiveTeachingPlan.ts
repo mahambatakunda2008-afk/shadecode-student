@@ -26,6 +26,7 @@ export type LearnerEngagementSignals = {
   understanding?: "explain" | "apply" | "review";
   viewedSections?: number;
   readingMinutes?: number;
+  baselineScore?: number;
 };
 
 export function learnerEngagementSignalsFromMemory(context: string): LearnerEngagementSignals {
@@ -34,10 +35,12 @@ export function learnerEngagementSignalsFromMemory(context: string): LearnerEnga
     : context.includes("Latest learner self-check: review.") ? "review" : undefined;
   const sectionMatch = context.match(/Lesson engagement: ([0-9]+) distinct sections viewed/);
   const minuteMatch = context.match(/; ([0-9]+) minutes of active reading recorded/);
+  const baselineMatch = context.match(/Baseline topic snapshot: ([0-9]+)%/);
   return {
     ...(understanding ? { understanding } : {}),
     ...(sectionMatch ? { viewedSections: Number(sectionMatch[1]) } : {}),
     ...(minuteMatch ? { readingMinutes: Number(minuteMatch[1]) } : {}),
+    ...(baselineMatch ? { baselineScore: Number(baselineMatch[1]) } : {}),
   };
 }
 
@@ -51,6 +54,13 @@ export function adaptiveTeachingGuidance(directive: LearningDirective, signals: 
     `Retrieval and checks: ${plan.retrieval}`,
     `Pacing: ${plan.pacing}`,
     ...(signals.understanding === "review" ? ["LEARNER SELF-CHECK (weak evidence): the learner previously selected Not yet. Start with a supportive prerequisite bridge and one short diagnostic check. Do not assume a specific misconception or lower their ability."] : signals.understanding === "explain" ? ["LEARNER SELF-CHECK (weak evidence): the learner said they could explain the topic. Invite them to explain the core idea in their own words, then verify with a fresh question before increasing difficulty."] : signals.understanding === "apply" ? ["LEARNER SELF-CHECK (weak evidence): the learner said they could apply the topic. Include a changed-context transfer problem and verify the reasoning before reducing explanation."] : []),
+    ...(signals.baselineScore !== undefined ? [
+      signals.baselineScore < 50
+        ? "BASELINE EVIDENCE (one bounded diagnostic, not a mastery label): the sampled topic score was below 50%. Begin with a short prerequisite bridge and a fresh diagnostic question. Do not assume a specific misconception."
+        : signals.baselineScore < 80
+          ? "BASELINE EVIDENCE (one bounded diagnostic, not a mastery label): the sampled topic score was between 50% and 79%. Use targeted explanation and a new application question to locate what is secure."
+          : "BASELINE EVIDENCE (one bounded diagnostic, not a mastery label): the sampled topic score was at least 80%. Avoid unnecessary repetition, but verify retention with a fresh question in a changed context."
+    ] : []),
     ...(signals.viewedSections !== undefined || signals.readingMinutes !== undefined ? [`EXPOSURE CONTEXT ONLY: ${signals.viewedSections ?? 0} sections viewed and ${signals.readingMinutes ?? 0} rounded minutes of active reading were recently recorded. Use this only to avoid needless repetition or offer a recap. Time and views do not measure attention, effort, ability or mastery.`] : []),
     "These are generation-shape constraints, not a diagnosis. Self-checks and engagement are weak signals; only verified assessment evidence informs the performance directive. Preserve syllabus accuracy, required lesson structure and all quality gates.",
   ].join("\n");
