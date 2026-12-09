@@ -67,4 +67,17 @@ describe('extractTopLevelQuestionsFromPages', () => {
     expect(questions[1].questionText).toContain('(a) Describe the motion');
   });
 
+
+  it('does not mistake cover-page duration or formula-sheet numbering for Question 1', () => {
+    const questions = extractTopLevelQuestionsFromPages([
+      { pageNumber: 1, text: '1 hour 15 minutes\nWrite your name here.' },
+      { pageNumber: 2, text: '1 u = 1 kg m s\n1 at 2 = 0.5\nData and formulae' },
+      { pageNumber: 3, text: '1 (a) State what is meant by a vector quantity.\n(b) A sphere falls through a liquid.' },
+      { pageNumber: 4, text: '2 (a) Define momentum.' },
+    ]);
+    expect(questions.map(question => question.questionNumber)).toEqual(['1', '2']);
+    expect(questions[0].questionText).toContain('(a) State what is meant');
+    expect(questions[0].sourcePageStart).toBe(3);
+  });
+
 });
