@@ -72,14 +72,6 @@ function requestValue<T>(request: IDBRequest<T>): Promise<T> {
   });
 }
 
-function transactionDone(transaction: IDBTransaction): Promise<void> {
-  return new Promise((resolve, reject) => {
-    transaction.oncomplete = () => resolve();
-    transaction.onerror = () => reject(transaction.error ?? new Error("Baseline local storage transaction failed"));
-    transaction.onabort = () => reject(transaction.error ?? new Error("Baseline local storage transaction aborted"));
-  });
-}
-
 class BaselineLocalStore {
   private database?: Promise<IDBDatabase>;
 
