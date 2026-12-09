@@ -193,16 +193,26 @@ type NumberedQuestionStart = {
   number: string;
 };
 
-const TOP_LEVEL_QUESTION_RE = /^\s*(\d{1,3})[.)](?:\s+|$)/;
+const TOP_LEVEL_QUESTION_RE = /^\s*(\d{1,2})[.)](?:\s+|$)/;
+// Cambridge structured papers commonly begin a question with "1 (a)" rather
+// than "1." or "1)". The first subpart is the reliable top-level boundary.
+const CAMBRIDGE_QUESTION_RE = /^\s*(\d{1,2})\s+\(\s*a\s*\)\s*(.*)$/i;
 
 function findTopLevelQuestionStarts(pages: Array<Pick<PaperPage, "pageNumber" | "text">>) {
   const starts: NumberedQuestionStart[] = [];
+  let lastAcceptedNumber = 0;
   for (const page of pages) {
     const lines = page.text.split(/\r?\n/);
     lines.forEach((line, lineIndex) => {
-      const match = line.match(TOP_LEVEL_QUESTION_RE);
+      const explicit = line.match(TOP_LEVEL_QUESTION_RE);
+      const cambridge = explicit ? null : line.match(CAMBRIDGE_QUESTION_RE);
+      const match = explicit ?? cambridge;
       if (!match) return;
+      const number = Number(match[1]);
+      // Ignore page numbers, repeated running furniture and ambiguous jumps.
+      if (number !== lastAcceptedNumber + 1 || number > 40) return;
       starts.push({ pageNumber: page.pageNumber, lineIndex, number: match[1] });
+      lastAcceptedNumber = number;
     });
   }
   return starts;
@@ -239,14 +249,16 @@ export function extractTopLevelQuestionsFromPages(
     const questionText = collected.join("\n").trim();
     if (!questionText) continue;
 
+    const totalMarks = questionText.match(/\[\s*Total\s*:\s*(\d{1,3})\s*\]/i);
     const marksMatches = [...questionText.matchAll(/\[(\d{1,3})\]/g)];
-    const marks = marksMatches.length ? Number(marksMatches[marksMatches.length - 1][1]) : null;
+    const marks = totalMarks ? Number(totalMarks[1]) : marksMatches.length ? Number(marksMatches[marksMatches.length - 1][1]) : null;
 
     questions.push({
       questionNumber: start.number,
       sourcePageStart: start.pageNumber,
       sourcePageEnd,
-      questionText: questionText.replace(/\n\s*\(\s*[a-z]\s*\)[^\n]*/gi, "").trim(),
+      // Keep every subpart. Removing "(a)", "(b)", etc. destroys the actual task.
+      questionText,
       extractionMethod: "deterministic-top-level-numbering",
       extractionConfidence: 0.96,
       marks,
