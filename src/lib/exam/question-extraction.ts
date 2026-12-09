@@ -108,14 +108,14 @@ export function extractTopLevelQuestionsFromPages(pages: ExtractedPage[]): Extra
       const candidateNumber = match ? Number(match[1]) : Number.NaN;
       // Plain numbering is ambiguous on cover/data pages ("1 hour 15 minutes",
       // formula labels, etc.). Require question-like wording before accepting it.
-      const plainLooksLikeQuestion = /^(?:a|an|the|state|define|describe|explain|calculate|solve|answer|question|determine|show|find|sketch|draw|deduce|suggest|compare|estimate|write|give|name|identify|use|construct|complete|derive|prove|evaluate|discuss|outline|measure|plot|label|what|which|why|how)\b/i.test(match?.[2] ?? "");
+      const plainLooksLikeQuestion = /^(?:a|an|the|state|define|describe|explain|calculate|solve|answer|question|main|determine|show|find|sketch|draw|deduce|suggest|compare|estimate|write|give|name|identify|use|construct|complete|derive|prove|evaluate|discuss|outline|measure|plot|label|what|which|why|how)\b/i.test(match?.[2] ?? "");
       // Reject repeated page furniture, list numbering and implausible jumps.
       const firstCambridgeBoundary = Boolean(cambridge && currentNumber === null && lastAcceptedNumber === null);
       const continuingCambridgeBoundary = Boolean(cambridge && cambridgePaperMode && lastAcceptedNumber !== null && candidateNumber === lastAcceptedNumber + 1);
       const accepted = Boolean(match && plainLooksLikeQuestion && Number.isInteger(candidateNumber) &&
         candidateNumber >= 1 && candidateNumber <= 40 &&
         (firstCambridgeBoundary || continuingCambridgeBoundary ||
-          (explicit && !cambridgePaperMode && (lastAcceptedNumber === null || candidateNumber === lastAcceptedNumber + 1)) ||
+          (explicit && !cambridgePaperMode && (lastAcceptedNumber === null || candidateNumber > lastAcceptedNumber)) ||
           (!cambridge && !explicit && (lastAcceptedNumber === null || candidateNumber === lastAcceptedNumber + 1))));
       if (accepted && match) {
         flush();
@@ -127,9 +127,11 @@ export function extractTopLevelQuestionsFromPages(pages: ExtractedPage[]): Extra
         if (cambridge) cambridgePaperMode = true;
         lastAcceptedNumber = candidateNumber;
       } else if (match) {
-        // Numbered subparts belong to the current question. Keep their wording,
-        // but never promote them to a new top-level question.
-        if (currentNumber && (cambridge || plain || explicit)) {
+        // Repeated or implausible explicit numbering is page furniture, not
+        // question content. Other numbered subparts remain attached to the
+        // current question so their wording is preserved.
+        const repeatedOrInvalidExplicit = Boolean(explicit && currentNumber && candidateNumber <= (lastAcceptedNumber ?? 0));
+        if (currentNumber && !repeatedOrInvalidExplicit && (cambridge || plain || explicit)) {
           currentLines.push(line);
           sourcePageEnd = page.pageNumber;
         }
