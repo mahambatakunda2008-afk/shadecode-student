@@ -1,6 +1,6 @@
 "use client";
 
-import { FileText, ChevronLeft, ChevronRight, Printer } from "lucide-react";
+import { FileText, ChevronLeft, ChevronRight } from "lucide-react";
 import { renderMath as math } from "@/lib/exam/mathText";
 
 type PaperQuestion = {
@@ -32,7 +32,6 @@ export default function ExamReconstructedPaper({ subject, topic, level, question
     <section aria-label="Reconstructed digital examination paper" className="overflow-hidden rounded-2xl border border-[var(--card-border)] bg-[var(--card)]">
       <header className="flex flex-wrap items-center gap-3 border-b border-[var(--card-border)] p-3">
         <div className="flex min-w-0 flex-1 items-center gap-2"><FileText size={18} className="text-[var(--primary)]" /><div className="min-w-0"><h2 className="text-sm font-black">Digital paper</h2><p className="text-[11px] text-[var(--muted-foreground)]">Built from this attempt's structured questions</p></div></div>
-        <button type="button" onClick={() => window.print()} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[var(--card-border)] px-3 text-xs font-bold hover:bg-[var(--muted)]"><Printer size={14} /> Print</button>
       </header>
       <div className="flex items-center justify-between gap-2 border-b border-[var(--card-border)] px-3 py-2">
         <button type="button" onClick={() => onSelectQuestion(Math.max(0, activePage * QUESTIONS_PER_PAGE - QUESTIONS_PER_PAGE))} disabled={activePage === 0} className="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 text-xs font-bold disabled:opacity-30"><ChevronLeft size={15} /> Previous page</button>
