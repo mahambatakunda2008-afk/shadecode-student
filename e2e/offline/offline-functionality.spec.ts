@@ -321,6 +321,11 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
       if (await confirm.isVisible().catch(() => false)) {
         const firstOption = page.getByRole("radio").first();
         if ((await firstOption.getAttribute("aria-checked")) !== "true") await firstOption.click();
+        // Answer selection is persisted asynchronously to IndexedDB. Do not
+        // race Confirm against that write: the control stays disabled until
+        // the selected answer is durably checkpointed.
+        await expect(firstOption).toHaveAttribute("aria-checked", "true", { timeout: 10_000 });
+        await expect(confirm).toBeEnabled({ timeout: 10_000 });
         await confirm.click();
         await expect(page.getByText("Answer saved")).toBeVisible({ timeout: 10_000 });
       }
