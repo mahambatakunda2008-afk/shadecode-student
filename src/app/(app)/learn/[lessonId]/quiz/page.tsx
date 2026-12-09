@@ -10,7 +10,7 @@ import { gradeForPercentage } from "@/lib/challenge/fromResult";
 import { trackEvent } from "@/lib/traction/client";
 import { recordVerifyLearningSignal } from "@/lib/cortex/verify/learner-model-store";
 import { clearVerifyInterventionReceipt, getVerifyInterventionReceipt } from "@/lib/cortex/verify/intervention-tracker";
-import { getQuizAttemptCheckpoint, getQuizAttemptResults, saveQuizAttemptCheckpoint, saveQuizAttemptResult } from "@/lib/learn/quizAttemptCheckpoint";
+import { getQuizAttemptCheckpoint, getQuizAttemptResults, saveQuizAttemptCheckpoint, saveQuizAttemptResult, type SavedQuizAttemptResult } from "@/lib/learn/quizAttemptCheckpoint";
 import { offlineStorage } from "@/lib/offline/storage";
 import { getLocalLearnerId } from "@/lib/local-first/identity";
 import {
@@ -526,6 +526,12 @@ export default function QuizPage() {
             throw new Error("The recovered quiz belongs to a different lesson. Your local answers remain safe.");
           }
         } catch (recoveryError) {
+          const archived = await getQuizAttemptResults(session.user.id, lessonId).catch(() => []);
+          const savedResult = archived.find((result) => result.attemptId === checkpoint.attemptId);
+          if (savedResult) {
+            applyArchivedResult(savedResult);
+            return;
+          }
           // A local checkpoint remains the source of truth whenever the server
           // cannot be reached or recovered. Transient online failures must not
           // turn a recoverable attempt into an error screen or delete its work.
