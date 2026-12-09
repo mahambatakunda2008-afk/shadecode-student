@@ -4,7 +4,8 @@ import { createContext, useContext, useEffect, useState, useCallback, useMemo, t
 import { createBrowserClient } from "@supabase/ssr";
 import type { User } from "@supabase/supabase-js";
 import { offlineSync } from "@/lib/offline/sync";
-import { getRememberedUserId, rememberActiveUser, clearRememberedUser } from "@/lib/local-first/identity";
+import { getLocalLearnerId, getRememberedUserId, rememberActiveUser, clearRememberedUser } from "@/lib/local-first/identity";
+import { handoffDeviceWorkspaceToAccount } from "@/lib/local-first/deviceWorkspaceHandoff";
 import { offlineStorage } from "@/lib/offline/storage";
 import { isComputerScienceCurriculumSubject } from "@/lib/academic/code-lab";
 import type { StudyLevel } from "@/types";
@@ -73,6 +74,32 @@ export function UserProvider({ children }: { children: ReactNode }) {
       } as User);
     };
 
+    const activateVerifiedSession = async (currentUser: User) => {
+      const previousUserId = getRememberedUserId();
+      if (previousUserId && previousUserId !== currentUser.id) clearPrivateRouteCaches();
+
+      let handoffComplete = true;
+      if (!previousUserId) {
+        const deviceWorkspaceId = getLocalLearnerId();
+        if (deviceWorkspaceId?.startsWith("device:")) {
+          try {
+            await handoffDeviceWorkspaceToAccount(deviceWorkspaceId, currentUser.id);
+          } catch {
+            // Keep the device identity active if any local lane cannot be copied.
+            // The original data remains intact and a later verified refresh retries.
+            handoffComplete = false;
+          }
+        }
+      }
+
+      if (!mounted) return;
+      if (handoffComplete) rememberActiveUser(currentUser.id);
+      setUser(currentUser);
+      const cached = readCachedProfile(currentUser.id);
+      setProfile(cached ? prioritizeComputerScience(cached) : null);
+      void fetchProfile(currentUser.id);
+    };
+
     const initAuth = async () => {
       try {
         if (!navigator.onLine) {
@@ -97,12 +124,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
             setProfile(null);
             return;
           }
-          if (previousUserId && previousUserId !== currentUser.id) clearPrivateRouteCaches();
-          setUser(currentUser);
-          const cached = readCachedProfile(currentUser.id);
-          setProfile(cached ? prioritizeComputerScience(cached) : null);
-          rememberActiveUser(currentUser.id);
-          void fetchProfile(currentUser.id);
+          await activateVerifiedSession(currentUser);
         } catch {
           // A failed refresh or weak connection must not discard the device identity.
           if (mounted) restoreDeviceIdentity();
@@ -140,14 +162,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
       }
       if (!session) return;
       if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
-        const previousUserId = getRememberedUserId();
-        if (previousUserId && previousUserId !== session.user.id) {
-          clearPrivateRouteCaches();
-          setProfile(null);
-        }
-        rememberActiveUser(session.user.id);
-        setUser(session.user);
-        void fetchProfile(session.user.id);
+        void activateVerifiedSession(session.user);
       }
     });
 
