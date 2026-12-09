@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { ExamPaperPageAnnotations, ExamPaperStroke, ExamPaperInkPoint } from "@/lib/local-first/exam-attempt";
 import { FileUp, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, RotateCcw, Loader2, FileText } from "lucide-react";
 
@@ -103,7 +103,7 @@ export default function ExamPaperViewer({ onDocumentLoaded, annotations = [], on
     }
   }, [activeStrokes, pageCount, pageNumber, renderedPage, scale]);
 
-  const pointFromEvent = (event: React.PointerEvent<HTMLCanvasElement>): ExamPaperInkPoint => {
+  const pointFromEvent = (event: ReactPointerEvent<HTMLCanvasElement>): ExamPaperInkPoint => {
     const rect = event.currentTarget.getBoundingClientRect();
     return { x: Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)), y: Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height)), pressure: event.pressure || 0.5 };
   };
@@ -125,11 +125,9 @@ export default function ExamPaperViewer({ onDocumentLoaded, annotations = [], on
     const finished = activeStrokeRef.current;
     if (!finished) return;
     activeStrokeRef.current = null;
-    setActiveStrokes((current) => {
-      const next = current.map((stroke) => stroke.id === finished.id ? finished : stroke);
-      onAnnotationsChange?.(pageNumber - 1, next);
-      return next;
-    });
+    const next = activeStrokes.map((stroke) => stroke.id === finished.id ? finished : stroke);
+    setActiveStrokes(next);
+    onAnnotationsChange?.(pageNumber - 1, next);
   };
   const undoInk = () => {
     const next = activeStrokes.slice(0, -1);
