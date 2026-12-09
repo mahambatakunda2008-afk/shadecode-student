@@ -38,6 +38,7 @@ describe("buildEngineQuiz", () => {
       expect(q.correctIndex).toBeLessThanOrEqual(3);
       expect(q.question).not.toMatch(/[\\$]/);
       expect(q.explanation.length).toBeGreaterThan(10);
+      expect(ALL_GENERATORS.some((generator) => generator.subject === "Physics" && generator.topic === q.topic)).toBe(true);
     }
   });
 
