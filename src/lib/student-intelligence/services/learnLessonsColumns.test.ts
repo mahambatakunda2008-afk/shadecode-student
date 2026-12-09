@@ -46,9 +46,10 @@ describe("learn_lessons column contract", () => {
     const source = readFileSync("src/app/api/learn/route.ts", "utf8");
     const patchHandler = source.slice(source.indexOf("export async function PATCH"));
     const guard = patchHandler.indexOf("if (!/^[0-9a-f]{8}-[0-9a-f]{4}");
-    const query = patchHandler.indexOf('.eq("id", lessonId)');
+    const query = patchHandler.indexOf('supabase.rpc("update_learn_lesson_progress"');
     expect(guard).toBeGreaterThanOrEqual(0);
     expect(query).toBeGreaterThan(guard);
     expect(patchHandler).toContain("status: 404");
+    expect(patchHandler).toContain("p_lesson_id: lessonId");
   });
 });
