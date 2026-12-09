@@ -9,7 +9,7 @@ describe("Learn lesson offline cold-start recovery", () => {
 
   it("uses the device learner only as a local cache owner while offline", () => {
     expect(page).toContain('import { getLocalLearnerId } from "@/lib/local-first/identity";');
-    expect(page).not.toMatch(/if (navigator\.onLine)\s*\{\s*router\.push\("\/login"\);\s*return;\s*\}/);
+    expect(page).not.toMatch(/if (navigator\.onLine)\s*\{\s*router\.push("\/login");\s*return;\s*\}/);
     expect(page).toMatch(/const rememberedUserId = getLocalLearnerId\(\);/);
     expect(page).toMatch(/offlineStorage\.getLesson\(lessonId, rememberedUserId\)/);
     expect(page).toMatch(/applyPendingLocalProgress\(cachedLesson, rememberedUserId\)/);
