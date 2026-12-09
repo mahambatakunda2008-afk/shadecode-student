@@ -49,6 +49,15 @@ describe("canonical learning events", () => {
     }
   });
 
+  it("accepts lesson engagement signals as canonical events", () => {
+    const section = normalizeLearningEvent({ ...base, type: "lesson.section_viewed", sourceEventId: "section-1", metadata: { sectionId: "lesson-section-1" } });
+    const reading = normalizeLearningEvent({ ...base, type: "lesson.reading_time", sourceEventId: "reading-1", metadata: { durationSeconds: 30 } });
+    expect(section.status).toBe("accepted");
+    expect(reading.status).toBe("accepted");
+    if (section.status === "accepted") expect(section.event.kind).toBe("lesson_section_viewed");
+    if (reading.status === "accepted") expect(reading.event.kind).toBe("lesson_reading_time");
+  });
+
   it("rejects malformed timestamps instead of silently converting them to epoch time", () => {
     expect(normalizeLearningEvent({ ...base, occurredAt: "not-a-date" }).status).toBe("unsupported");
   });
