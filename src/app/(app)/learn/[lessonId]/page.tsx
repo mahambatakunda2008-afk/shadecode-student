@@ -23,7 +23,7 @@ import { useAchievementsContext } from "@/contexts/AchievementsContext";
 import { useLessonNarration } from "@/hooks/useLessonNarration";
 import { trackEvent } from "@/lib/traction/client";
 import { getLocalLearnerId } from "@/lib/local-first/identity";
-import { lessonCompletedEvent } from "@/lib/intelligence/emitLearningEvent";
+import { lessonCompletedEvent, lessonUnderstandingEvent } from "@/lib/intelligence/emitLearningEvent";
 
 type LessonBlock = { type: string; title?: string; content: string };
 function isLessonBlock(value: unknown): value is LessonBlock {
@@ -547,7 +547,13 @@ export default function LessonDetailPage() {
     setUnderstanding(value);
     try { localStorage.setItem(`lesson_understanding_${lessonId}`, value); } catch {}
     // This is a self-reported check-in, not verified mastery. Never send lesson text.
-    if (changed) void trackEvent("lesson_understanding_self_reported", { lessonId, response: value });
+    if (changed) {
+      void trackEvent("lesson_understanding_self_reported", { lessonId, response: value });
+      // A weak self-report for Cortex adaptation, never evidence of mastery.
+      if (currentUser && getLocalLearnerId() === currentUser && !currentUser.startsWith("device:")) {
+        void lessonUnderstandingEvent(lessonId, lesson.subject, lesson.title, value);
+      }
+    }
     if (value === "review") setShowTutor(true);
   }
 
