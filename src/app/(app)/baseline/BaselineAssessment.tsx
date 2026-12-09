@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, CheckCircle2, Cloud, CloudOff, LoaderCircle, RotateCcw } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, Cloud, CloudOff, LoaderCircle } from "lucide-react";
 import { useUser } from "@/contexts/UserContext";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
@@ -16,7 +16,7 @@ type BaselineResult = {
   score: number;
   correctCount: number;
   questionCount: number;
-  topics: Array<{ topic: string; questionCount: number; correctCount: number; score: number }>;
+  topics: Array<{ topic: string; knowledgeKey: string; questionCount: number; correctCount: number; score: number }>;
   questions: Array<{ id: string; question: string; correct: boolean; selectedIndex: number; correctIndex: number; explanation: string; topic: string }>;
 };
 
@@ -46,7 +46,6 @@ export default function BaselineAssessment() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
-  const [started, setStarted] = useState(false);
 
   const eligible = hasPilotCurriculum(profile?.curriculum_subjects);
   const questions = attempt?.questions ?? [];
@@ -85,7 +84,6 @@ export default function BaselineAssessment() {
     const localActive = localAttempts.find((item) => item.status === "in_progress" && item.syllabusId === PILOT_SYLLABUS);
     if (localActive) {
       setAttempt(localActive);
-      setStarted(true);
     }
 
     const token = await refreshSession();
@@ -128,7 +126,6 @@ export default function BaselineAssessment() {
       status: payload.status ?? "in_progress",
     });
     setAttempt(saved);
-    setStarted(true);
     await syncPending(saved, token);
     if (payload.resumed) setMessage("Your previous assessment has been restored.");
   }, [user?.id, refreshSession, supabase, syncPending]);
@@ -289,7 +286,7 @@ export default function BaselineAssessment() {
               {current.options.map((option, index) => {
                 const selected = responses[current.id]?.selectedIndex === index;
                 return <button key={index} type="button" disabled={saving || attempt?.status !== "in_progress"} onClick={() => void chooseAnswer(index)} className={`w-full rounded-xl border px-4 py-3 text-left text-sm transition ${selected ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--foreground)]" : "border-[var(--card-border)] bg-[var(--surface-2)] text-[var(--foreground)] hover:border-[var(--primary)]/50"}`}>
-                  <span className="mr-3 inline-flex h-6 w-6 items-center justify-center rounded-full border border-current/20 text-xs font-bold">{String.fromCharCode(65 + index)}</span>{option}
+{option}
                 </button>;
               })}
             </div>
