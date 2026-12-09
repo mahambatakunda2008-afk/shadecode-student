@@ -18,6 +18,7 @@ export interface EngineQuizQuestion {
   options: string[];
   correctIndex: number;
   explanation: string;
+  topic: string;
 }
 
 const LETTERS = ["A", "B", "C", "D"] as const;
@@ -79,6 +80,7 @@ export function buildEngineQuiz(options: { subject: string; topic: string; count
       options: choices,
       correctIndex,
       explanation: `The answer is ${formatAnswer(spec)}. ${working}`.trim(),
+      topic: question.topic,
     };
   });
 }
