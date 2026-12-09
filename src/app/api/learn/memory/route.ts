@@ -50,11 +50,15 @@ export async function POST(req: Request) {
     if (authError || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const body = await req.json().catch(() => ({}));
-    if (!body || body.eventType !== "lesson_opened") {
+    const allowedTypes = new Set(["lesson_opened", "lesson_checkin", "lesson_section_viewed", "lesson_reading_time"]);
+    if (!body || typeof body.eventType !== "string" || !allowedTypes.has(body.eventType)) {
       return NextResponse.json({ error: "Unsupported learner memory event." }, { status: 400 });
     }
     const subject = typeof body.subject === "string" ? body.subject.trim().slice(0, 120) : "";
     const topic = typeof body.topic === "string" ? body.topic.trim().slice(0, 240) : "";
+    const eventId = typeof body.eventId === "string" && /^le_[a-f0-9]{32}$/.test(body.eventId) ? body.eventId : "";
+    const metadata = body.metadata && typeof body.metadata === "object" && !Array.isArray(body.metadata) ? body.metadata as Record<string, unknown> : {};
+    if (body.eventType !== "lesson_opened" && !eventId) return NextResponse.json({ error: "A canonical event identity is required." }, { status: 400 });
     if (!subject || !topic) return NextResponse.json({ error: "Subject and topic are required." }, { status: 400 });
 
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -69,9 +73,15 @@ export async function POST(req: Request) {
       subject: subjectAccess.subject,
       topic,
       topic_key: normalizeLearnerTopic(subjectAccess.subject, topic),
-      event_type: "lesson_opened",
-      outcome: "opened",
-      metadata: { source: "lesson_view" },
+      event_type: body.eventType,
+      outcome: body.eventType === "lesson_checkin" ? "self_reported:" + String(metadata.understanding ?? "unspecified").slice(0, 30) : body.eventType === "lesson_section_viewed" ? "section_viewed" : body.eventType === "lesson_reading_time" ? "active_reading" : "opened",
+      metadata: {
+        source: "lesson_activity",
+        ...(eventId ? { eventId } : {}),
+        ...(body.eventType === "lesson_checkin" && ["explain", "apply", "review"].includes(String(metadata.understanding)) ? { understanding: metadata.understanding, selfReported: true } : {}),
+        ...(body.eventType === "lesson_section_viewed" && typeof metadata.sectionId === "string" ? { sectionId: metadata.sectionId.slice(0, 160) } : {}),
+        ...(body.eventType === "lesson_reading_time" && typeof metadata.durationSeconds === "number" && Number.isFinite(metadata.durationSeconds) ? { durationSeconds: Math.max(0, Math.min(300, Math.round(metadata.durationSeconds))) } : {}),
+      },
     });
     return NextResponse.json({ accepted: true }, { status: 202 });
   } catch {
