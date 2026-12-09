@@ -91,9 +91,12 @@ describe("queued offline exam marking", () => {
       body: expect.stringContaining('"paperProof":"signed-proof"'),
     }), 35000);
     const submittedBody = JSON.parse(mocks.fetchWithTimeout.mock.calls[0][1].body);
-    expect(submittedBody.paperAnnotations[0].strokes[0].points).toHaveLength(2);
-    expect(submittedBody.answerBooklet[0]).toMatchObject({ subQuestionRef: "1(a)", text: "Working shown", canvas: "data:image/png;base64,abc" });
-    expect(submittedBody.answerBooklet[0].strokes[0].points).toHaveLength(1);
+    expect(submittedBody.answerBooklet).toEqual([{ id: "booklet-1", pageNumber: 1, questionId: 1, text: "Working shown" }]);
+    expect(submittedBody.paperAnnotations).toBeUndefined();
+    expect(JSON.stringify(submittedBody)).not.toContain("data:image/png;base64,abc");
+    // The durable local queue record still retains ink and page annotations for review/recovery.
+    expect(queued.payload.paperAnnotations[0].strokes[0].points).toHaveLength(2);
+    expect(queued.payload.answerBooklet[0].strokes[0].points).toHaveLength(1);
     expect(mocks.saveExamResult).toHaveBeenCalledWith(expect.objectContaining({
       payload: expect.objectContaining({ source: "server", pendingServerMark: false, evidenceRecorded: true }),
     }));
