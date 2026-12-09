@@ -3,6 +3,7 @@ import { normalizeLearningContextLabel } from "./learningContextKey";
 export type LearningEventKind =
   | "lesson_viewed"
   | "lesson_completed"
+  | "lesson_checkin"
   | "activity_completed"
   | "question_attempted"
   | "quiz_completed"
@@ -51,6 +52,7 @@ export type SupportedSourceEvent = {
 const TYPE_MAP: Record<string, LearningEventKind> = {
   "lesson.viewed": "lesson_viewed",
   "lesson.completed": "lesson_completed",
+  "lesson.checkin": "lesson_checkin",
   "activity.completed": "activity_completed",
   "question.attempted": "question_attempted",
   "quiz.completed": "quiz_completed",
