@@ -36,4 +36,15 @@ describe("device-local learner identity", () => {
     clearRememberedUser();
     expect(getLocalLearnerId()).toBe(guest);
   });
+
+  it("switches local namespaces between accounts without merging their identities", () => {
+    installStorage();
+    const guest = getLocalLearnerId();
+    rememberActiveUser("account-a");
+    expect(getLocalLearnerId()).toBe("account-a");
+    rememberActiveUser("account-b");
+    expect(getLocalLearnerId()).toBe("account-b");
+    clearRememberedUser();
+    expect(getLocalLearnerId()).toBe(guest);
+  });
 });
