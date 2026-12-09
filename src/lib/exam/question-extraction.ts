@@ -15,8 +15,9 @@ export interface ExtractedPage {
 
 const EXPLICIT_TOP_LEVEL = /^\s*(\d{1,2})[.)]\s+(.+)$/;
 const PLAIN_TOP_LEVEL = /^\s*(\d{1,2})\s+((?!\([a-z]\)|[a-z]\))\S.*)$/i;
-const MARKS_PATTERN = /\[\s*(\d{1,3})\s*\]/g;\nconst TOTAL_MARKS_PATTERN = /\[\s*total\s*:\s*(\d{1,3})\s*\]/i;\nconst CAMBRIDGE_TOP_LEVEL = /^\\s*(\\d{1,2})\\s+\\(\\s*a\\s*\\)\\s*(.*)$/i;
-
+const MARKS_PATTERN = /\[\s*(\d{1,3})\s*\]/g;
+const TOTAL_MARKS_PATTERN = /\[\s*total\s*:\s*(\d{1,3})\s*\]/i;
+const CAMBRIDGE_TOP_LEVEL = /^\s*(\d{1,2})\s+\(\s*a\s*\)\s*(.*)$/i;
 function normalizeLine(line: string): string {
   return line.replace(/[ \t]+/g, ' ').trim();
 }
