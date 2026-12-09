@@ -147,6 +147,8 @@ export default function ExamPaperViewer({ onDocumentLoaded, annotations = [], on
     }
     setLoading(true);
     setError(null);
+    setPageCount(0);
+    setRenderedPage(0);
     renderRef.current?.cancel();
     loadingRef.current?.destroy();
     await documentRef.current?.destroy();
