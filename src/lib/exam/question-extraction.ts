@@ -102,7 +102,7 @@ export function extractTopLevelQuestionsFromPages(pages: ExtractedPage[]): Extra
     const normalized = page.text.replace(/\r\n?/g, '\n').replace(/\f/g, '\n');
     for (const line of normalized.split('\n')) {
       const explicit = EXPLICIT_TOP_LEVEL.exec(line);
-      const cambridge = !explicit && cambridgePaperMode ? CAMBRIDGE_TOP_LEVEL.exec(line) : null;
+      const cambridge = explicit ? null : CAMBRIDGE_TOP_LEVEL.exec(line);
       const plain = explicit || cambridge ? null : PLAIN_TOP_LEVEL.exec(line);
       const match = explicit ?? cambridge ?? plain;
       const candidateNumber = match ? Number(match[1]) : Number.NaN;
@@ -110,9 +110,11 @@ export function extractTopLevelQuestionsFromPages(pages: ExtractedPage[]): Extra
       // formula labels, etc.). Require question-like wording before accepting it.
       const plainLooksLikeQuestion = !plain || /^(?:a|an|the|state|define|describe|explain|calculate|determine|show|find|sketch|draw|deduce|suggest|compare|estimate|write|give|name|identify|use|construct|complete|derive|prove|evaluate|discuss|outline|measure|plot|label|what|which|why|how)\b/i.test(match?.[2] ?? "");
       // Reject repeated page furniture, list numbering and implausible jumps.
+      const firstCambridgeBoundary = Boolean(cambridge && currentNumber === null && lastAcceptedNumber === null);
+      const continuingCambridgeBoundary = Boolean(cambridge && cambridgePaperMode && lastAcceptedNumber !== null && candidateNumber === lastAcceptedNumber + 1);
       const accepted = Boolean(match && plainLooksLikeQuestion && Number.isInteger(candidateNumber) &&
         candidateNumber >= 1 && candidateNumber <= 40 &&
-        (lastAcceptedNumber === null || candidateNumber === lastAcceptedNumber + 1));
+        (firstCambridgeBoundary || continuingCambridgeBoundary || (!cambridge && (lastAcceptedNumber === null || candidateNumber === lastAcceptedNumber + 1))));
       if (accepted && match) {
         flush();
         currentNumber = match[1];
