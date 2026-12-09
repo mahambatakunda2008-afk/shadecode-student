@@ -128,27 +128,38 @@ export async function getQuizAttemptCheckpoint(
   lessonId: string,
 ): Promise<QuizAttemptCheckpoint | null> {
   if (!userId || !lessonId) return null;
+
+  let indexedDbCheckpoint: QuizAttemptCheckpoint | null = null;
   try {
     const record = await localFirstStore.get<QuizAttemptCheckpoint>(checkpointId(userId, lessonId));
     if (record && record.userId === userId && !record.deletedAt && record.payload) {
-      const checkpoint = validateCheckpoint(record.payload, lessonId);
-      if (checkpoint) return checkpoint;
+      indexedDbCheckpoint = validateCheckpoint(record.payload, lessonId);
     }
   } catch {
     // Continue to the browser-storage recovery lane.
   }
+
+  let browserCheckpoint: QuizAttemptCheckpoint | null = null;
   try {
     if (typeof window !== "undefined") {
       const raw = window.localStorage.getItem(browserCheckpointId(userId, lessonId));
-      if (!raw) return null;
-      const checkpoint = validateCheckpoint(JSON.parse(raw), lessonId);
-      if (checkpoint) return checkpoint;
-      window.localStorage.removeItem(browserCheckpointId(userId, lessonId));
+      if (raw) {
+        browserCheckpoint = validateCheckpoint(JSON.parse(raw), lessonId);
+        if (!browserCheckpoint) window.localStorage.removeItem(browserCheckpointId(userId, lessonId));
+      }
     }
   } catch {
     // A blocked or unavailable browser store must not crash quiz restoration.
   }
-  return null;
+
+  if (!indexedDbCheckpoint) return browserCheckpoint;
+  if (!browserCheckpoint) return indexedDbCheckpoint;
+
+  // A fallback write can be newer than an older IndexedDB record when an
+  // IndexedDB transaction fails. Always restore the freshest valid copy.
+  const indexedDbTime = Date.parse(indexedDbCheckpoint.updatedAt) || 0;
+  const browserTime = Date.parse(browserCheckpoint.updatedAt) || 0;
+  return browserTime > indexedDbTime ? browserCheckpoint : indexedDbCheckpoint;
 }
 
 export async function clearQuizAttemptCheckpoint(userId: string, lessonId: string): Promise<void> {
