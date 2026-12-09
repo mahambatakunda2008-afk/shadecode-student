@@ -109,7 +109,8 @@ describe("paper learning question provenance", () => {
     expect(questions[0].questionText).toContain("(iii) Calculate the weight");
     expect(questions[0].questionText).toContain("(ii) State an equation");
   });
-\ndescribe("paper learning question selection", () => {
+
+describe("paper learning question selection", () => {
   const questions = [
     { questionNumber: "1", questionText: "Algebra" },
     { questionNumber: "2", questionText: "Functions" },
