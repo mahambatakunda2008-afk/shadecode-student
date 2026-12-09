@@ -122,14 +122,12 @@ export class LocalFirstStore {
       copiedRecords += 1;
     }
 
-    const mergedProgressOperationIds = new Set<string>();
     for (const [lessonId, merge] of mergedProgress) {
       const latestPending = [...merge.sourceOperations].sort((a, b) =>
         b.lamport - a.lamport || b.timestamp.localeCompare(a.timestamp)
       )[0];
       if (!latestPending) continue;
       const id = `${latestPending.id}:handoff:${encodeURIComponent(accountUserId)}`;
-      mergedProgressOperationIds.add(id);
       if (knownOperationIds.has(id)) {
         skipped += 1;
         continue;
