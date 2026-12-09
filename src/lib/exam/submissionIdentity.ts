@@ -10,6 +10,7 @@ export interface ExamSubmissionIdentityInput {
   questions: unknown[];
   answers: unknown[];
   timeTaken: number;
+  answerBooklet?: Array<{ id: string; pageNumber: number; questionId: number | null; text: string }>;
 }
 
 function canonicalize(value: unknown): unknown {
