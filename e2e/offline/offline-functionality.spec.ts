@@ -270,6 +270,87 @@ test("lesson quiz: answers survive offline reload and verify after reconnect", a
   }
 });
 
+test("lesson quiz: retake creates a fresh attempt without losing the previous result", async ({ page }) => {
+  test.setTimeout(240_000);
+  await signIn(page);
+  const observedAttemptIds = new Set<string>();
+  page.on("response", async (response) => {
+    try {
+      const url = new URL(response.url());
+      const attemptMatch = url.pathname.match(/\\/api\\/learn\\/quiz\\/attempt\\/([^/]+)$/);
+      if (attemptMatch && response.request().method() === "GET") {
+        observedAttemptIds.add(decodeURIComponent(attemptMatch[1]));
+      }
+      if (url.pathname === "/api/learn/quiz" && response.request().method() === "POST" && response.ok()) {
+        const body = await response.json();
+        if (typeof body.attemptId === "string") observedAttemptIds.add(body.attemptId);
+      }
+    } catch {
+      // The assertions below use the visible result and the retake response.
+    }
+  });
+
+  const found = await findUsableLesson(
+    page,
+    "/quiz",
+    (p) => p.getByText("Quiz Complete").or(p.getByRole("radiogroup", { name: "Answer options" })),
+  );
+  if (!found.href) throw new Error(`No usable saved quiz was found. Skipped: ${found.skipped.join(", ")}`);
+  await page.goto(`${found.href}/quiz`, { waitUntil: "domcontentloaded" });
+
+  const answerGroup = page.getByRole("radiogroup", { name: "Answer options" });
+  const completed = page.getByText("Quiz Complete");
+  await expect.poll(async () =>
+    (await completed.isVisible().catch(() => false)) ||
+    (await answerGroup.isVisible().catch(() => false)),
+    { timeout: 30_000 },
+  ).toBe(true);
+
+  if (!(await completed.isVisible().catch(() => false))) {
+    // Finish any in-progress attempt online to establish a durable prior result.
+    for (let question = 0; question < 4; question += 1) {
+      await expect(answerGroup).toBeVisible({ timeout: 15_000 });
+      const confirm = page.getByRole("button", { name: "Confirm Answer" });
+      if (await confirm.isVisible().catch(() => false)) {
+        const firstOption = page.getByRole("radio").first();
+        if ((await firstOption.getAttribute("aria-checked")) !== "true") await firstOption.click();
+        await confirm.click();
+        await expect(page.getByText("Answer saved")).toBeVisible({ timeout: 10_000 });
+      }
+      const next = page.getByRole("button", { name: "Next Question" });
+      if (question < 3 && await next.isVisible().catch(() => false)) await next.click();
+    }
+    const verify = page.getByRole("button", { name: "Verify & See Results" });
+    if (await verify.isVisible().catch(() => false)) await verify.click();
+    await expect(completed).toBeVisible({ timeout: 30_000 });
+  }
+
+  const priorResultText = (await page.locator("body").innerText()).match(/\\b\\d+%\\b/)?.[0] ?? "";
+  expect(priorResultText, "the previous result should be visible before retaking").not.toBe("");
+
+  const retakeResponsePromise = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/learn/quiz" &&
+    response.request().method() === "POST",
+    { timeout: 30_000 },
+  );
+  await page.getByRole("button", { name: "Retake" }).click();
+  const retakeResponse = await retakeResponsePromise;
+  expect(retakeResponse.ok(), "the server must issue a fresh retake attempt").toBe(true);
+  const retakePayload = await retakeResponse.json();
+  expect(typeof retakePayload.attemptId).toBe("string");
+  expect(observedAttemptIds.has(retakePayload.attemptId), "the new attempt ID should be observed").toBe(true);
+  expect(observedAttemptIds.size, "the retake should not reuse an earlier attempt ID").toBeGreaterThan(1);
+
+  await expect(answerGroup).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("Quiz Complete")).toHaveCount(0);
+  await page.getByRole("radio").first().click();
+  await page.getByRole("button", { name: "Confirm Answer" }).click();
+  await expect(page.getByText("Answer saved")).toBeVisible({ timeout: 10_000 });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(answerGroup).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("radio").first()).toHaveAttribute("aria-checked", "true", { timeout: 10_000 });
+});
+
 test("exam simulation: can an exam be started offline", async ({ page, context }) => {
   test.setTimeout(180_000);
   await signIn(page);
