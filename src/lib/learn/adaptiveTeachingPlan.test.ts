@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adaptiveTeachingGuidance, buildAdaptiveTeachingPlan } from "./adaptiveTeachingPlan";
+import { adaptiveTeachingGuidance, buildAdaptiveTeachingPlan, learnerEngagementSignalsFromMemory } from "./adaptiveTeachingPlan";
 
 describe("adaptive teaching plan", () => {
   it("scaffolds learners with repeated low quiz evidence", () => {
@@ -18,5 +18,22 @@ describe("adaptive teaching plan", () => {
   });
   it("produces explicit instructions for the lesson generator", () => {
     expect(adaptiveTeachingGuidance("reteach_and_scaffold")).toContain("generation-shape constraints");
+  });
+
+  it("turns a Not yet self-check into supportive scaffolding without diagnosing ability", () => {
+    const signals = learnerEngagementSignalsFromMemory("Latest learner self-check: review. Lesson engagement: 4 distinct sections viewed; 6 minutes of active reading recorded.");
+    const guidance = adaptiveTeachingGuidance("collect_evidence", signals);
+    expect(guidance).toContain("previously selected Not yet");
+    expect(guidance).toContain("Do not assume a specific misconception");
+    expect(guidance).toContain("Time and views do not measure");
+  });
+
+  it("uses explain and apply self-checks to request independent verification", () => {
+    expect(adaptiveTeachingGuidance("collect_evidence", { understanding: "explain" })).toContain("verify with a fresh question");
+    expect(adaptiveTeachingGuidance("collect_evidence", { understanding: "apply" })).toContain("changed-context transfer problem");
+  });
+
+  it("does not fabricate self-check guidance when memory has no self-report", () => {
+    expect(learnerEngagementSignalsFromMemory("")).toEqual({});
   });
 });
