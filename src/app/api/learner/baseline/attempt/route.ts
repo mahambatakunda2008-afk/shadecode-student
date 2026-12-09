@@ -181,7 +181,8 @@ export async function POST(req: Request) {
         options: question.options,
         correctIndex: question.correctIndex,
         explanation: question.explanation,
-        topic,
+        topic: mapping.curriculumTopic,
+        generatorTopic: topic,
         knowledgeKey: mapping.knowledgeKey,
         source: "deterministic_exam_engine",
       }));
