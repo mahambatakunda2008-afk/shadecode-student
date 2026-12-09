@@ -17,13 +17,19 @@ export interface PaperScope {
 }
 
 const SUPPORTED_CODES: Record<string, number> = {
+  "0478": 2,
+  "0580": 4,
+  "0610": 6,
+  "0620": 6,
+  "0625": 6,
   "9700": 5,
   "9701": 5,
   "9702": 5,
   "9709": 6,
+  "9618": 4,
 };
 
-const CODE_PATTERN = /\b(9700|9701|9702|9709)\s*\/\s*(\d)(\d)\b/g;
+const CODE_PATTERN = /\b(0478|0580|0610|0620|0625|9700|9701|9702|9709|9618)\s*\/\s*(\d)(\d)\b/g;
 
 /** Scans extracted page text (first match wins; the cover page prints it first). */
 export function detectPaperScope(pageTexts: string[]): PaperScope | null {
