@@ -293,8 +293,10 @@ export function extractTopLevelQuestionsFromPages(
       if (page.pageNumber === start.pageNumber && next?.pageNumber === start.pageNumber) {
         to = next.lineIndex;
       }
-      if (from < to) collected.push(...lines.slice(from, to));
-      if (page.pageNumber >= start.pageNumber) sourcePageEnd = page.pageNumber;
+      if (from < to) {
+        collected.push(...lines.slice(from, to));
+        sourcePageEnd = page.pageNumber;
+      }
     }
 
     const questionText = collected.join("\n").trim();
