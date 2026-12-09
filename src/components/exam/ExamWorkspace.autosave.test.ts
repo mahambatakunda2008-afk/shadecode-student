@@ -8,7 +8,7 @@ describe("Exam Sim local autosave feedback", () => {
   it("does not report a save until the durable local persistence sequence completes", () => {
     const workspace = read("src/components/exam/ExamWorkspace.tsx");
     const start = workspace.indexOf("const persist = useCallback");
-    const end = workspace.indexOf("}, [count, flags, level", start);
+    const end = workspace.indexOf("}, [", start);
     expect(start).toBeGreaterThanOrEqual(0);
     expect(end).toBeGreaterThan(start);
     const persist = workspace.slice(start, end);
