@@ -71,7 +71,7 @@ describe("offline exam submission idempotency", () => {
       submittedAt: queued.submittedAt,
       seconds: 0,
     }));
-    expect(result.submittedAt).toBe(queued.submittedAt);
+    expect(result).toEqual({ attemptId: "attempt-1", submittedAt: queued.submittedAt, percentage: 50 });
   });
 
   it("returns the already saved result when the attempt is already submitted", async () => {
