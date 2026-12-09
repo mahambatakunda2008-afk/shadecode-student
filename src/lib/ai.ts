@@ -367,7 +367,10 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
             contents: [{
               parts: [
                 { text: groundedPrompt },
-                ...media.slice(0, 40).flatMap(part => [\n                  ...(part.label ? [{ text: `SOURCE PAGE IMAGE: ${part.label}. Inspect this page image as part of the supplied paper.` }] : []),\n                  { inlineData: { mimeType: part.mimeType, data: part.data } },\n                ]),
+                ...media.slice(0, 40).flatMap(part => [
+                  ...(part.label ? [{ text: `SOURCE PAGE IMAGE: ${part.label}. Inspect this page image as part of the supplied paper.` }] : []),
+                  { inlineData: { mimeType: part.mimeType, data: part.data } },
+                ]),
               ],
             }],
             generationConfig: { maxOutputTokens: maxTokens, temperature: media.length ? 0.1 : 0.35, ...(media.length && options.jsonResponse ? { responseMimeType: "application/json" } : {}) },
