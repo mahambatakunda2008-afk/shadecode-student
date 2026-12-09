@@ -39,6 +39,15 @@ describe("device workspace account handoff", () => {
     expect(localFirst).toContain("if (await localFirstDB.getConflict(id))");
   });
 
+  it("merges colliding lesson progress without replaying guest operations over account data", () => {
+    const localFirst = source("src/lib/local-first/store.ts");
+    expect(localFirst).toContain("completed: current.completed === true || incoming.completed === true");
+    expect(localFirst).toContain("progress: Math.max(");
+    expect(localFirst).toContain("const newest = incomingTime > currentTime ? incoming : current");
+    expect(localFirst).toContain("latestPending.id}:handoff:");
+    expect(localFirst).toContain("recordId: merge.record.id");
+    expect(localFirst).toContain('if (operation.entity === "progress" && mergedProgress.has(operation.entityId))');
+  });
   it("does not activate the account's local identity when a copy lane fails", () => {
     const userContext = source("src/contexts/UserContext.tsx");
     expect(userContext).toContain("handoffComplete = false");
