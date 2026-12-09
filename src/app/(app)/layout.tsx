@@ -25,6 +25,7 @@ import { installLearningEventSync } from "@/lib/intelligence/emitLearningEvent";
 import { resolveUser } from "@/lib/offline/resolveUser";
 import { ShadecodeIconDefs } from "@/components/brand/ShadecodeFeatureIcon";
 import { installTractionSync, trackEvent, trackPageView } from "@/lib/traction/client";
+import { clearRememberedUser } from "@/lib/local-first/identity";
 
 const ADMIN_CACHE_PREFIX = "shadecode:admin:";
 /** Which user last proved to be an admin on this device; lets the admin shell paint first instead of flashing the student one. */
@@ -93,7 +94,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     void bootstrap();
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
       if (event === "SIGNED_IN") void trackEvent("user_logged_in", { authMethod: "session" });
-      if (event === "SIGNED_OUT") { try { window.localStorage.removeItem(LAST_ADMIN_KEY); } catch {} setIsAdmin(false); router.replace("/auth/login"); }
+      if (event === "SIGNED_OUT") { clearRememberedUser(); try { window.localStorage.removeItem(LAST_ADMIN_KEY); } catch {} setIsAdmin(false); router.replace("/auth/login"); }
     });
     return () => { cancelled = true; subscription.unsubscribe(); };
   }, [router, supabase]);
