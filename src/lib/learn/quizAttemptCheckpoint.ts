@@ -170,3 +170,42 @@ export async function clearQuizAttemptCheckpoint(userId: string, lessonId: strin
   }
   if (primaryError) throw primaryError;
 }
+
+
+export interface SavedQuizAttemptResult {
+  attemptId: string;
+  lessonId: string;
+  questions: SafeQuizQuestion[];
+  answers: number[];
+  correct: number;
+  total: number;
+  percentage: number;
+  offlinePractice: boolean;
+  completedAt: string;
+}
+
+const resultId = (userId: string, attemptId: string) =>
+  `quiz_attempt_result:${userId}:${attemptId}`;
+
+export async function saveQuizAttemptResult(
+  userId: string,
+  result: SavedQuizAttemptResult,
+): Promise<void> {
+  if (!userId || !result.attemptId || !result.lessonId) {
+    throw new Error("Quiz results require a learner, attempt and lesson");
+  }
+  const questions = sanitizeQuizQuestions(result.questions);
+  if (!questions.length || questions.length !== result.total ||
+      !Array.isArray(result.answers) || result.answers.length !== result.total ||
+      result.answers.some((answer) => !Number.isInteger(answer) || answer < 0 || answer > 3) ||
+      !Number.isInteger(result.correct) || result.correct < 0 || result.correct > result.total ||
+      !Number.isFinite(result.percentage) || result.percentage < 0 || result.percentage > 100) {
+    throw new Error("Quiz result is incomplete or invalid");
+  }
+  await localFirstStore.upsert({
+    id: resultId(userId, result.attemptId),
+    entity: "study_state",
+    userId,
+    payload: { ...result, questions, savedAt: new Date().toISOString() },
+  });
+}
