@@ -83,6 +83,9 @@ export async function POST(req: Request) {
     const { data: versions, error: versionError } = await admin.from("curriculum_versions")
       .select("id,syllabus_id,subject_id,status")
       .eq("syllabus_id", PILOT_SYLLABUS)
+      .eq("syllabus_version", "2025-2027")
+      .eq("board_id", "cambridge")
+      .eq("qualification_id", "cambridge-as-a-level")
       .eq("subject_id", "physics")
       .eq("status", "verified")
       .limit(2);
@@ -109,6 +112,49 @@ export async function POST(req: Request) {
     if (knowledgeError) {
       console.error("Baseline knowledge lookup failed:", knowledgeError);
       return NextResponse.json({ error: "Could not verify diagnostic topic coverage." }, { status: 503 });
+    }
+
+    // A repeated start request resumes the current attempt instead of creating
+    // a second copy and risking confusion or lost answers.
+    const { data: existing, error: existingError } = await admin.from("learner_baseline_attempts")
+      .select("id,item_set,responses,status,revision,created_at,updated_at")
+      .eq("user_id", user.id)
+      .eq("subject_id", subject.id)
+      .eq("curriculum_version_id", curriculumVersion.id)
+      .eq("status", "in_progress")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (existingError) {
+      console.error("Existing baseline attempt lookup failed:", existingError);
+      return NextResponse.json({ error: "Could not check for an unfinished assessment." }, { status: 503 });
+    }
+    if (existing) {
+      const existingItems = Array.isArray(existing.item_set) ? existing.item_set as Array<Record<string, unknown>> : [];
+      const grouped = new Map<string, { topic: string; knowledgeKey: string; questionCount: number }>();
+      for (const item of existingItems) {
+        const topic = typeof item.topic === "string" ? item.topic : "Unmapped";
+        const knowledgeKey = typeof item.knowledgeKey === "string" ? item.knowledgeKey : "";
+        const key = topic + "|" + knowledgeKey;
+        const row = grouped.get(key) ?? { topic, knowledgeKey, questionCount: 0 };
+        row.questionCount++;
+        grouped.set(key, row);
+      }
+      return NextResponse.json({
+        attemptId: existing.id,
+        subjectId: subject.id,
+        syllabusId: PILOT_SYLLABUS,
+        assessmentVersion: ASSESSMENT_VERSION,
+        status: existing.status,
+        revision: existing.revision,
+        createdAt: existing.created_at,
+        updatedAt: existing.updated_at,
+        responses: existing.responses,
+        questions: existingItems.map(publicQuestion),
+        coverage: [...grouped.values()],
+        coverageNote: "This is a bounded topic snapshot, not a whole-subject grade. Topics not sampled remain unobserved.",
+        resumed: true,
+      }, { headers: { "Cache-Control": "private, no-store" } });
     }
 
     const seed = new DataView(crypto.getRandomValues(new Uint32Array(1)).buffer).getUint32(0);
