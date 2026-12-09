@@ -81,6 +81,27 @@ describe("callAI provider fallback chain", () => {
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("api.groq.com"))).toBe(false);
   });
 
+  it("uses the measured Gemini fallback and skips the model with no recorded successes", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "gemini-key");
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes("/models/gemini-3.5-flash-lite:")) {
+        return jsonResponse({ error: { message: "model overloaded" } }, false, 503);
+      }
+      if (String(url).includes("/models/gemini-3.6-flash:")) {
+        return jsonResponse({ candidates: [{ content: { parts: [{ text: "fallback answer from gemini" }] } }] });
+      }
+      throw new Error(`unexpected provider call: ${url}`);
+    });
+    const { callAI } = await import("./ai");
+    const result = await callAI("teach me waves", 500, { skipCurriculumGrounding: true, curriculumContext: "" });
+    expect(result).toBe("fallback answer from gemini");
+    const urls = fetchMock.mock.calls.map(([url]) => String(url));
+    expect(urls).toHaveLength(2);
+    expect(urls[0]).toContain("/models/gemini-3.5-flash-lite:");
+    expect(urls[1]).toContain("/models/gemini-3.6-flash:");
+    expect(urls.some(url => String(url).includes("gemini-3.8-flash"))).toBe(false);
+  });
+
   it("tries Groq before OpenRouter, falling through to OpenRouter on failure", async () => {
     vi.stubEnv("GROQ_API_KEY", "groq-key");
     vi.stubEnv("OPENROUTER_API_KEY", "or-key");
