@@ -7,7 +7,7 @@ import { detectPaperScope } from "@/lib/topicMastery/paperScope";
 import { buildSelfCheckPlan, type OutcomeInput } from "@/lib/learn/paperSelfCheck";
 import { applyRateLimit, aiEndpointLimiter } from "@/lib/rate-limit/limiter";
 import { awardXPBySource } from "@/lib/xp/manager";
-import { applyQuestionCorrections, buildPaperSourceText, extractPdfPages, normalizePageRange, selectPaperQuestions, type PaperPage, type PaperQuestionCorrection } from "@/lib/learn/paperLearning";
+import { applyQuestionCorrections, buildPaperSourceText, extractPdfPages, normalizePageRange, renderPdfPagesForVision, selectPaperQuestions, type PaperPage, type PaperQuestionCorrection } from "@/lib/learn/paperLearning";
 import { extractTopLevelQuestionsFromPages } from "@/lib/exam/question-extraction";
 import { resolveLearnerSubject } from "@/lib/academic/subjectAccess";
 
@@ -372,20 +372,33 @@ export async function POST(req: Request) {
     if (insertError || !session?.id) return NextResponse.json({ error: "The paper was read but the learning session could not be created." }, { status: 500 });
 
     const requiredVisualPages = selectedPages.filter(page => page.visual.hasVisualContent).map(page => page.pageNumber);
-    const raw = cloudConsent
+    let visionPages: Awaited<ReturnType<typeof renderPdfPagesForVision>> = [];
+    let visionRenderError = false;
+    if (cloudConsent) {
+      try {
+        // Give the model the actual selected page images, not just a PDF text dump.
+        // Each image is labeled so visual observations can be tied to exact page provenance.
+        visionPages = await renderPdfPagesForVision(file, selectedPages.map(page => page.pageNumber));
+        visionRenderError = visionPages.length !== selectedPages.length;
+      } catch (error) {
+        visionRenderError = true;
+        console.error("[learn/paper] selected-page rendering failed:", error);
+      }
+    }
+    const raw = cloudConsent && !visionRenderError
       ? await callAI(paperPrompt(selectedPages, scopedQuestions, selectedQuestionNumbers, correctedQuestionNumbers), 6500, {
           userId: auth.user.id,
           feature: "paper_learning",
           subfeature: "build_session",
           maxChainMs: 55000,
           perProviderMaxMs: 15000,
-          media: [{ mimeType: file.type || "application/pdf", data: Buffer.from(await file.arrayBuffer()).toString("base64") }],
+          media: visionPages,
           jsonResponse: true,
         })
       : null;
     let plan: Plan | null = raw ? parsePlan(raw, selectedPages.map(page => page.pageNumber), requiredVisualPages) : null;
     let degraded = false;
-    if (!plan && !(cloudConsent && requiredVisualPages.length > 0)) {
+    if (!plan && !(cloudConsent && (requiredVisualPages.length > 0 || visionRenderError))) {
       // The AI could not build a session. The extracted questions still make a working, model-free
       // self-check session, so the student is never left with a dead upload.
       const fallback = buildSelfCheckPlan({ sourceName: file.name, questions: scopedQuestions, scope: paperScope, outcomes: await loadOutcomes(auth.supabase, paperScope?.syllabusId) });
@@ -398,9 +411,9 @@ export async function POST(req: Request) {
       }
     }
     if (!plan) {
-      const visualFailure = cloudConsent && requiredVisualPages.length > 0;
+      const visualFailure = cloudConsent && (requiredVisualPages.length > 0 || visionRenderError);
       await auth.supabase.from("paper_learning_sessions").update({ status: "failed", source_metadata: { extraction: "pdf-text", questionCount: questions.length, selectedQuestionNumbers, requiredVisualPages, pageVisuals: selectedPages.map(page => ({ pageNumber: page.pageNumber, width: page.visual.width, height: page.visual.height, imageCount: page.visual.imageCount, vectorGraphicCount: page.visual.vectorGraphicCount, hasVisualContent: page.visual.hasVisualContent })), questionIndex: questions.map(question => { const corrected = correctionResult.questions.find(item => item.questionNumber === question.questionNumber)?.questionText ?? question.questionText; return { questionNumber: question.questionNumber, sourcePageStart: question.sourcePageStart, sourcePageEnd: question.sourcePageEnd, questionText: corrected.slice(0, 6000), originalQuestionText: question.questionText.slice(0, 6000), correctedQuestionText: corrected !== question.questionText ? corrected.slice(0, 6000) : null, correctionStatus: corrected !== question.questionText ? "user-verified" : "extracted", extractionConfidence: question.extractionConfidence, extractionMethod: question.extractionMethod }; }), error: visualFailure ? "Visual source inspection was incomplete; no text-only lesson was generated." : "Cortex did not return a valid learning plan." } }).eq("id", session.id).eq("user_id", auth.user.id);
-      return NextResponse.json({ error: visualFailure ? "Cortex could not confidently inspect every diagram, graph or visual on the selected pages. No lesson was generated from incomplete evidence. Try a smaller page range or a clearer PDF." : cloudConsent ? "Cortex couldn't turn these pages into a reliable learning session. The extracted paper is still preserved so you can retry." : "No reliable numbered questions could be extracted for a self-check. Enable Cortex AI if you want it to interpret the selected PDF pages." }, { status: 422 });
+      return NextResponse.json({ error: visionRenderError ? "Cortex could not render every selected PDF page for visual inspection. No lesson was generated from incomplete evidence. Try the PDF again or use a clearer copy." : visualFailure ? "Cortex could not confidently inspect every diagram, graph or visual on the selected pages. No lesson was generated from incomplete evidence. Try a smaller page range or a clearer PDF." : cloudConsent ? "Cortex couldn't turn these pages into a reliable learning session. The extracted paper is still preserved so you can retry." : "No reliable numbered questions could be extracted for a self-check. Enable Cortex AI if you want it to interpret the selected PDF pages." }, { status: 422 });
     }
 
     if (!plan.subject?.trim()) {
