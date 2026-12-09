@@ -57,6 +57,31 @@ describe("buildEngineQuiz", () => {
     }
   });
 
+  it("retains exact generator topics for the 9702 baseline pilot", () => {
+    const topics = [
+      "Kinematics",
+      "Dynamics",
+      "Work, energy and power",
+      "Deformation of solids",
+      "Waves",
+      "Scalars and vectors",
+      "Circular motion",
+      "Temperature",
+      "Radioactive decay",
+      "Practical skills: uncertainty and measurements",
+    ];
+    for (const [index, topic] of topics.entries()) {
+      const quiz = buildEngineQuiz({
+        subject: "Physics",
+        topic,
+        count: 2,
+        seed: 41000 + index * 97,
+        difficulty: "medium",
+      }) ?? [];
+      expect(quiz.some((question) => question.topic === topic), topic).toBe(true);
+    }
+  });
+
   it("is deterministic and refuses uncovered topics", () => {
     expect(buildEngineQuiz({ subject: "Chemistry", topic: "moles", seed: 9 })).toEqual(buildEngineQuiz({ subject: "Chemistry", topic: "moles", seed: 9 }));
     expect(buildEngineQuiz({ subject: "Physics", topic: "Magnetism" })).toBeNull();
