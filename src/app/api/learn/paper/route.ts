@@ -192,7 +192,7 @@ function safePlan(plan: Plan) {
 function paperPrompt(pages: PaperPage[], questions: ReturnType<typeof extractTopLevelQuestionsFromPages>, selectedQuestionNumbers: string[], correctedQuestionNumbers: string[]) {
   const source = buildPaperSourceText(pages);
   const questionIndex = questions.length
-    ? questions.map(q => `Q${q.questionNumber}: pages ${q.sourcePageStart}-${q.sourcePageEnd}; marks ${q.marks ?? "unknown"}; confidence ${q.extractionConfidence}.\\nExtracted or student-corrected wording:\\n${q.questionText.slice(0, 6000)}`).join("\n\n")
+    ? questions.map(q => `Q${q.questionNumber}: pages ${q.sourcePageStart}-${q.sourcePageEnd}; marks ${q.marks ?? "unknown"}; confidence ${q.extractionConfidence}.\nExtracted or student-corrected wording:\n${q.questionText.slice(0, 6000)}`).join("\n\n")
     : "No reliable top-level question index was extracted. Do not invent one.";
   const corrections = correctedQuestionNumbers.length
     ? `USER-VERIFIED QUESTION CORRECTIONS: ${correctedQuestionNumbers.map(number => `Q${number}`).join(", ")}. Use the corrected wording below as the student-verified transcription, while preserving the original extraction in provenance.`
