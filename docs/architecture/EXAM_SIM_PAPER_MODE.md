@@ -1,6 +1,6 @@
 # Exam Simulation Paper Mode
 
-**Status:** In progress. Architecture contract, typed attempt metadata, integrated PDF viewer and first page-relative handwriting layer are committed; production/browser verification is pending.
+**Status:** In progress. Original-PDF viewer, annotation layer, answer booklet, device-local PDF recovery, submission/marking bridge and first structured digital-paper renderer are committed; production/browser verification is pending.
 **Owner surface:** Shadecode Student `/exam-sim`, extending the existing ExamWorkspace.
 **Product boundary:** This is a first-class examination format, not a separate application and not a replacement for the existing question-by-question exam.
 
@@ -108,14 +108,14 @@ Coordinates must be page-relative, not viewport-relative, so zoom, resize and de
 6. **Durable recovery:** first device-local PDF recovery implementation committed. The original PDF Blob is stored separately from attempt JSON and restored by account + attempt + content hash; annotations and booklet remain in the local-first attempt. The PDF binary is not included in ordinary sync bundles. **Still open:** browser refresh/restart/offline tests, storage quota/private mode, account-switch isolation and cross-device source recovery.
 7. **Exam lifecycle integration:** first integration pass committed. Paper source metadata, annotations and answer-booklet pages remain on the same attempt; the offline submission queue and local result preserve the complete paper work; cloud and queued marking requests include question-linked typed booklet text. The attempt is marked submitted through the existing lifecycle. **Still open:** end-to-end tests for refresh/resume, submit/retry idempotency, and checking every result/review surface.
 8. **Marking and Cortex:** first typed-booklet bridge committed. Only text on booklet pages explicitly linked to a structured question is added to that question's marking context, and the typed booklet snapshot is included in the idempotency hash. Handwritten ink and freehand diagrams remain preserved as student work but are not OCR-transcribed or graded by this route. Uploaded original PDFs do not yet become trusted structured questions automatically; provenance and canonical learning-event gates remain server-owned.
-9. **Reconstructed digital paper:** build only from verified structured content, with a clear fallback to the original source when confidence or layout fidelity is insufficient.
+9. **Reconstructed digital paper:** first renderer committed. Exam Sim can now display the exact structured question objects already used by the active attempt as a paginated, paper-like digital paper, with question navigation synchronized to the existing navigator. The original PDF remains a separate view and authoritative source when uploaded. This is deliberately not an OCR/AI reconstruction of uploaded PDFs, and the renderer does not claim the structured questions are an exact facsimile of a source paper. **Still open:** richer sub-question/diagram layout, syllabus/board-specific front matter, verified source metadata, and browser/accessibility testing.
 10. **Release verification:** desktop, touch mobile, stylus where available, offline/reload/reopen, account isolation, storage pressure, accessibility, long papers and real student acceptance.
 
 ## Current implementation notes
 
 - The viewer stores the original PDF Blob in a dedicated device-local IndexedDB sidecar, separate from attempt JSON and normal sync bundles. It is keyed by authenticated user, attempt ID and SHA-256 fingerprint. Same-device restoration is implemented but still requires real-browser verification. If the Blob is missing, the learner must re-select the original PDF; cross-device PDF binary sync is not implemented.
 - PDF worker URL resolution uses the installed `pdfjs-dist` legacy worker bundle. Verify it in the real Next.js browser build; a successful TypeScript check alone is not sufficient.
-- Typed answer-booklet text is sent to marking only when the learner explicitly links the page to a structured question. Handwriting/ink remains intact in the attempt and is not represented as recognized text. The original PDF Blob is device-local; it is never embedded in the marking request or ordinary sync JSON.
+- Typed answer-booklet text is sent to marking only when the learner explicitly links the page to a structured question. Handwriting/ink remains intact in the attempt and is not represented as recognized text. The original PDF Blob is device-local; it is never embedded in the marking request or ordinary sync JSON.\n- The structured digital paper renders the current attempt question objects through the existing safe math/text renderer. It does not extract or infer content from uploaded PDF files. Switching to Original PDF restores the separate PDF viewer; switching back to Digital paper returns to the structured attempt questions.
 
 ## Acceptance gates
 
