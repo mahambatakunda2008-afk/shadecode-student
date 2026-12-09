@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  installPdfJsCanvasPolyfills,
+  installPdfJsCanvasPolyfills,\n  reconstructPdfPageText,
   applyQuestionCorrections,
   buildPaperSourceText,
   extractTopLevelQuestionsFromPages,
@@ -16,6 +16,17 @@ describe("paper learning PDF runtime", () => {
     expect(globals.DOMMatrix).toBeTruthy();
     expect(globals.ImageData).toBeTruthy();
     expect(globals.Path2D).toBeTruthy();
+  });
+});
+
+describe("PDF page text reconstruction", () => {
+  it("orders PDF text by visual coordinates instead of content-stream order", () => {
+    const text = reconstructPdfPageText([
+      { str: "second", transform: [1, 0, 0, 1, 80, 700], width: 30 },
+      { str: "Question", transform: [1, 0, 0, 1, 40, 700], width: 35 },
+      { str: "next line", transform: [1, 0, 0, 1, 40, 680], width: 50 },
+    ]);
+    expect(text).toBe("Question second\\nnext line");
   });
 });
 
