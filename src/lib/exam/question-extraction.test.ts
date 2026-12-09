@@ -80,4 +80,22 @@ describe('extractTopLevelQuestionsFromPages', () => {
     expect(questions[0].sourcePageStart).toBe(3);
   });
 
+  it('rejoins a Cambridge question number split from its first subpart by PDF layout', () => {
+    const questions = extractTopLevelQuestionsFromPages([
+      { pageNumber: 5, text: '2 (a) Define momentum.\\n(b) Explain the impulse.' },
+      { pageNumber: 6, text: 'Continue Question 2.' },
+      { pageNumber: 7, text: '3\\n(a) The variation of stress with strain is shown in Fig. 3.1.\\n(b) Calculate the gradient.' },
+      { pageNumber: 8, text: 'Continue Question 3.\\n[Total: 12]' },
+    ]);
+
+    expect(questions.map(question => question.questionNumber)).toEqual(['2', '3']);
+    expect(questions[1]).toMatchObject({
+      sourcePageStart: 7,
+      sourcePageEnd: 8,
+      extractionMethod: 'cambridge-numbering',
+      marks: 12,
+    });
+    expect(questions[1].questionText).toContain('(a) The variation of stress');
+  });
+
 });
