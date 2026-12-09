@@ -331,7 +331,7 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
     await expect(completed).toBeVisible({ timeout: 30_000 });
   }
 
-  const priorResultText = (await page.locator("body").innerText()).match(/\\b\\d+%\\b/)?.[0] ?? "";
+  const priorResultText = (await page.locator("body").innerText()).match(/[0-9]+%/)?.[0] ?? "";
   expect(priorResultText, "the previous result should be visible before retaking").not.toBe("");
 
   const previousAttemptIds = new Set(observedAttemptIds);
