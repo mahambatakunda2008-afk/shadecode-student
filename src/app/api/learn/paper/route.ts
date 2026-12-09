@@ -117,10 +117,9 @@ function parsePlan(raw: string, validSourcePages: number[]) {
       if (!block || typeof block !== "object") return false;
       const item = block as Record<string, unknown>;
       if (typeof item.type !== "string" || typeof item.content !== "string" || item.content.trim().length < 20) return false;
-      const sourcePages = Array.isArray(item.sourcePages)
-        ? item.sourcePages.filter((page): page is number => typeof page === "number" && Number.isInteger(page) && validPages.has(page))
-        : [];
-      if (!sourcePages.length || sourcePages.length !== item.sourcePages.length) return false;
+      const rawSourcePages = Array.isArray(item.sourcePages) ? item.sourcePages : [];
+      const sourcePages = rawSourcePages.filter((page): page is number => typeof page === "number" && Number.isInteger(page) && validPages.has(page));
+      if (!sourcePages.length || sourcePages.length !== rawSourcePages.length) return false;
       const interaction = item.interaction && typeof item.interaction === "object" ? item.interaction as Record<string, unknown> : undefined;
       if ((item.type === "checkpoint" || item.type === "mastery") && (!interaction || typeof interaction.prompt !== "string" || interaction.prompt.trim().length < 10 || typeof interaction.rubric !== "string" || interaction.rubric.trim().length < 10 || typeof interaction.modelAnswer !== "string" || interaction.modelAnswer.trim().length < 2)) return false;
       return true;
