@@ -142,22 +142,34 @@ export function extractTopLevelQuestionsFromPages(pages: ExtractedPage[]): Extra
       // Detect that boundary directly and require strictly increasing question
       // numbers. Do not depend on a mode flag that can be affected by noisy
       // cover/data-page numbering before Question 1.
+      // "N (a)" is the strongest Cambridge question-start signal. Permit
+      // skipped question numbers, but never let numbered lettered subparts
+      // become top-level boundaries.
       const acceptedCambridgeBoundary = Boolean(
         cambridge &&
         Number.isInteger(candidateNumber) &&
         candidateNumber >= 1 &&
         candidateNumber <= 40 &&
-        (lastAcceptedNumber === null || candidateNumber === lastAcceptedNumber + 1),
+        (lastAcceptedNumber === null || candidateNumber > lastAcceptedNumber),
       );
-      const accepted = Boolean(
-        match &&
+      const acceptedExplicitBoundary = Boolean(
+        explicit &&
         Number.isInteger(candidateNumber) &&
         candidateNumber >= 1 &&
         candidateNumber <= 40 &&
-        (acceptedCambridgeBoundary ||
-          (explicit && (lastAcceptedNumber === null || candidateNumber === lastAcceptedNumber + 1)) ||
-          (!cambridge && !explicit && plainLooksLikeQuestion && (lastAcceptedNumber === null || candidateNumber === lastAcceptedNumber + 1))),
+        (lastAcceptedNumber === null || candidateNumber > lastAcceptedNumber),
       );
+      const acceptedPlainBoundary = Boolean(
+        !cambridge &&
+        !explicit &&
+        match &&
+        plainLooksLikeQuestion &&
+        Number.isInteger(candidateNumber) &&
+        candidateNumber >= 1 &&
+        candidateNumber <= 40 &&
+        (lastAcceptedNumber === null || candidateNumber === lastAcceptedNumber + 1),
+      );
+      const accepted = acceptedCambridgeBoundary || acceptedExplicitBoundary || acceptedPlainBoundary;
       if (accepted && match) {
         flush();
         currentNumber = match[1];
