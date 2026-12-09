@@ -57,6 +57,15 @@ describe("Exam Sim local autosave feedback", () => {
     expect(workspace).toContain("setSavedAt(null); setSaveError(null); setSeconds(next);");
   });
 
+
+  it("does not resume a stale snapshot from another attempt and prefers the newest recovery copy", () => {
+    const workspace = read("src/components/exam/ExamWorkspace.tsx");
+    expect(workspace).toContain("candidate.workId === resumeId && candidate.questions?.length");
+    expect(workspace).toContain("snapshotTime > attemptTime");
+    expect(workspace).toContain("getExamAttempt(userId, resumeId)");
+    expect(workspace).toContain("updatedAt: new Date().toISOString()");
+  });
+
   it("restores exam time from the original deadline after a restart", () => {
     const workspace = read("src/components/exam/ExamWorkspace.tsx");
     expect(workspace).toContain("restoreExamSeconds(saved.seconds, saved.totalSeconds, saved.startedAt)");
