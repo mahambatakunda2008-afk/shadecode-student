@@ -161,6 +161,7 @@ describe('extractTopLevelQuestionsFromPages', () => {
 
     expect(questions.map(question => question.questionNumber)).toEqual(['1', '2', '3', '4', '5', '6']);
     expect(questions.map(question => question.marks)).toEqual([7, 10, 12, 8, 12, 11]);
+    expect(matchesDeclaredPaperMarkTotal(questions, 60)).toBe(true);
     expect(questions.map(question => [question.sourcePageStart, question.sourcePageEnd])).toEqual([
       [3, 4], [5, 6], [7, 9], [10, 11], [12, 13], [14, 15],
     ]);
