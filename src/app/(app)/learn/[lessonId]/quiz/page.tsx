@@ -61,6 +61,9 @@ export default function QuizPage() {
   const lessonId = params?.lessonId as string;
   const quizAttemptIdRef = useRef<string>("");
   const reviewSessionIdRef = useRef<string | undefined>(undefined);
+  // State updates are asynchronous; this ref serializes rapid answer/save events
+  // so two overlapping IndexedDB writes cannot leave the confirmation UI locked.
+  const checkpointSavingRef = useRef(false);
 
   const createQuizAttemptId = () => {
     if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
@@ -701,7 +704,8 @@ export default function QuizPage() {
   }, [lessonId]);
 
   async function selectAnswer(index: number) {
-    if (confirmed || checkpointSaving || index < 0 || index > 3) return;
+    if (confirmed || checkpointSavingRef.current || index < 0 || index > 3) return;
+    checkpointSavingRef.current = true;
     setCheckpointSaving(true);
     try {
       // Persist the selection immediately, not only after the learner presses
@@ -709,12 +713,14 @@ export default function QuizPage() {
       const saved = await saveCheckpoint(answers, current, index, false);
       if (saved) setSelected(index);
     } finally {
+      checkpointSavingRef.current = false;
       setCheckpointSaving(false);
     }
   }
 
   async function confirm() {
-    if (selected === null || checkpointSaving || confirmed) return;
+    if (selected === null || checkpointSavingRef.current || confirmed) return;
+    checkpointSavingRef.current = true;
     setCheckpointSaving(true);
     try {
       // Only confirm after IndexedDB has committed the checkpoint. This avoids
@@ -722,6 +728,7 @@ export default function QuizPage() {
       const saved = await saveCheckpoint(answers, current, selected, true);
       if (saved) setConfirmed(true);
     } finally {
+      checkpointSavingRef.current = false;
       setCheckpointSaving(false);
     }
   }
