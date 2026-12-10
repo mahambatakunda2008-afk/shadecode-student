@@ -123,4 +123,18 @@ describe("Exam Sim local autosave feedback", () => {
     expect(viewer).toContain("if (generation !== loadGenerationRef.current) return;");
     expect(viewer).toContain("if (generation === loadGenerationRef.current) setLoading(false)");
   });
+  it("invalidates pending PDF work and releases viewer resources when the paper tab unmounts", () => {
+    const viewer = read("src/components/exam/ExamPaperViewer.tsx");
+    const cleanupStart = viewer.indexOf("useEffect(() => () => {");
+    const cleanupEnd = viewer.indexOf("}, []);", cleanupStart);
+    expect(cleanupStart).toBeGreaterThanOrEqual(0);
+    expect(cleanupEnd).toBeGreaterThan(cleanupStart);
+    const cleanup = viewer.slice(cleanupStart, cleanupEnd);
+    expect(cleanup).toContain("loadGenerationRef.current += 1");
+    expect(cleanup).toContain("renderRef.current?.cancel()");
+    expect(cleanup).toContain("loadingRef.current = null");
+    expect(cleanup).toContain("documentRef.current = null");
+    expect(cleanup).toContain("void document?.destroy()");
+  });
+
 });
