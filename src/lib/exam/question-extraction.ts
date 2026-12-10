@@ -41,7 +41,7 @@ function cleanBlock(lines: string[]): string {
 export function assessExtractedTextQuality(text: string) {
   const flags: string[] = [];
   if (/\uFFFD/.test(text)) flags.push("replacement_characters");
-  if (/[\uE000-\uF8FF\uF0000-\uFFFFD\u100000-\u10FFFD]/u.test(text)) flags.push("private_use_glyphs");
+  if (/[\uE000-\uF8FF\u{F0000}-\u{FFFFD}\u{100000}-\u{10FFFD}]/u.test(text)) flags.push("private_use_glyphs");
   if (/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(text)) flags.push("control_characters");
   // PDF text layers often flatten superscripts/subscripts into ordinary digits.
   // Keep the readable transcription, but request visual reconciliation by Cortex.
