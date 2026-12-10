@@ -90,14 +90,14 @@ export async function GET() {
   try {
     const supabase = createServerClient();
     const authClient = await createSupabaseServerClient();
-    const { data: { user }, error: authError } = await authClient.auth.getUser();
+    const { data: claimsData, error: authError } = await authClient.auth.getClaims();
+    const userId = typeof claimsData?.claims?.sub === "string" ? claimsData.claims.sub : null;
 
-    if (authError || !user) {
+    if (authError || !userId) {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const today = new Date().toISOString().split("T")[0];
-    const userId = user.id;
 
     const { data: existing, error: existingError } = await supabase
       .from("daily_challenges")
