@@ -35,6 +35,11 @@ describe("Exam Sim local autosave feedback", () => {
     expect(workspace).toContain("Your exam could not be safely submitted");
     expect(workspace).toContain('import { submitExamOffline } from "@/lib/local-first/exam-submission"');
   });
+  it("preserves the original submission timestamp after cloud marking", () => {
+    const workspace = read("src/components/exam/ExamWorkspace.tsx");
+    expect(workspace).toContain("submittedAt: savedAttempt.submittedAt ?? new Date().toISOString()");
+  });
+
   it("keeps the final paper source, typed booklet, handwriting, and annotations in the submitted local attempt", () => {
     const workspace = read("src/components/exam/ExamWorkspace.tsx");
     const submitStart = workspace.indexOf("const submit = async");
