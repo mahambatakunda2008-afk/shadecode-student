@@ -8,7 +8,7 @@ import { buildSelfCheckPlan, type OutcomeInput } from "@/lib/learn/paperSelfChec
 import { applyRateLimit, aiEndpointLimiter } from "@/lib/rate-limit/limiter";
 import { awardXPBySource } from "@/lib/xp/manager";
 import { applyQuestionCorrections, buildPaperSourceText, extractPdfPages, normalizePageRange, pagesRequiringVisualInspection, renderPdfPagesForVision, selectPaperQuestions, validateQuestionTraceability, type PaperPage, type PaperQuestionCorrection } from "@/lib/learn/paperLearning";
-import { extractTopLevelQuestionsFromPages } from "@/lib/exam/question-extraction";
+import { extractTopLevelQuestionsFromPages, hasContiguousCambridgeQuestionSequence } from "@/lib/exam/question-extraction";
 import { resolveLearnerSubject } from "@/lib/academic/subjectAccess";
 
 export const dynamic = "force-dynamic";
@@ -313,6 +313,9 @@ export async function POST(req: Request) {
       }
     }
     const questions = extractTopLevelQuestionsFromPages(selectedPages);
+    if (!hasContiguousCambridgeQuestionSequence(questions)) {
+      return NextResponse.json({ error: "The paper text could not be divided into a complete, reliable sequence of Cambridge questions. Check the PDF pages or correct the question transcription before generating a lesson." }, { status: 422, code: "QUESTION_EXTRACTION_INCOMPLETE" });
+    }
     const inspectOnly = String(form.get("inspect") ?? "").toLowerCase() === "1" || String(form.get("inspect") ?? "").toLowerCase() === "true";
     if (inspectOnly) {
       const inspectQuestions: QuestionSelection[] = questions.map(question => ({
