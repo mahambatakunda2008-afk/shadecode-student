@@ -23,7 +23,12 @@ export async function POST(request: Request) {
     }
 
     const supabase = await createSupabaseServerClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    // Verify a signed-in visitor's JWT without an Auth user-record lookup on
+    // every event. Anonymous visitors continue through the same ingestion path.
+    const { data: claimsData, error: authError } = await supabase.auth.getClaims();
+    const userId = !authError && typeof claimsData?.claims?.sub === "string"
+      ? claimsData.claims.sub
+      : null;
 
     const rawProperties = body?.properties && typeof body.properties === "object" && !Array.isArray(body.properties)
       ? body.properties
@@ -42,7 +47,7 @@ export async function POST(request: Request) {
 
     const { error } = await writer.from("traction_events").upsert({
       client_event_id: clientEventId,
-      user_id: user?.id ?? null,
+      user_id: userId,
       anonymous_id: typeof body?.anonymousId === "string" ? body.anonymousId.slice(0, 120) : null,
       session_id: typeof body?.sessionId === "string" ? body.sessionId.slice(0, 120) : null,
       name,
