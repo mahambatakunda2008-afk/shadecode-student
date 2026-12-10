@@ -179,8 +179,8 @@ export default function PaperStudyLauncher({ standalone = false }: { standalone?
 
   if (!open) {
     return (
-      <a href="/learn/paper/new" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[var(--card-border)] bg-[var(--card)] px-4 text-sm font-bold transition hover:border-[var(--primary)]">
-        <FileText className="h-4 w-4 text-[var(--primary)]" /> Study from a paper <span aria-hidden="true">↗</span>
+      <a href="/learn/paper/new" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[var(--card-border)] bg-[var(--card)] px-4 text-sm font-bold transition hover:border-[var(--primary)]">
+        <FileText className="h-4 w-4 text-[var(--primary)]" /> Study from a paper
       </a>
     );
   }
