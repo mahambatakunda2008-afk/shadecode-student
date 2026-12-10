@@ -383,6 +383,13 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
       // Wait for the actual question transition, not merely the persistent
       // radiogroup container, before selecting the next answer.
       await expect.poll(() => progress.getAttribute("aria-valuenow"), { timeout: 10_000 }).not.toBe(previousProgress);
+      // The progress bar can update before the quiz has reset the option
+      // controls for the next question. Require one coherent unanswered state.
+      const nextOption = page.getByRole("radio").first();
+      await expect.poll(async () => ({
+        enabled: await nextOption.isEnabled().catch(() => false),
+        checked: await nextOption.getAttribute("aria-checked").catch(() => null),
+      }), { timeout: 15_000 }).toEqual({ enabled: true, checked: "false" });
     }
     if (!verifySubmitted) {
       await expect(verify).toBeVisible({ timeout: 10_000 });
