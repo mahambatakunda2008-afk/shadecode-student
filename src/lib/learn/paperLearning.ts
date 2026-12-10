@@ -220,7 +220,10 @@ export async function extractPdfPages(file: File): Promise<PaperPage[]> {
           height: Math.round(viewport.height),
           imageCount,
           vectorGraphicCount,
-          hasVisualContent: imageCount > 0 || vectorGraphicCount > 0 || hasVisualReferenceInText(text),
+          // PDF.js also reports vector path operations for ordinary glyphs and page furniture.
+        // Those operations alone are not evidence of a meaningful diagram. Use embedded
+        // images or explicit visual references in the extracted wording instead.
+        hasVisualContent: imageCount > 0 || hasVisualReferenceInText(text),
         },
       });
     }
