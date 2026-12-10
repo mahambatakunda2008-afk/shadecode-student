@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { assessExtractedTextQuality } from "@/lib/exam/question-extraction";
 
 export type PaperPage = {
   pageNumber: number;
@@ -41,7 +42,7 @@ export function hasVisualReferenceInText(text: string) {
 /** Return original PDF page numbers that must be inspected as images. */
 export function pagesRequiringVisualInspection(pages: PaperPage[]) {
   return pages
-    .filter(page => page.visual?.hasVisualContent || hasVisualReferenceInText(page.text))
+    .filter(page => page.visual?.hasVisualContent || hasVisualReferenceInText(page.text) || assessExtractedTextQuality(page.text).qualityFlags.length > 0)
     .map(page => page.pageNumber);
 }
 
