@@ -172,10 +172,12 @@ export async function POST(req: Request) {
           },
         )
       : await createSupabaseServerClient();
-    const { data: { user }, error: authError } = await supabase.auth.getUser(
+    const { data: claimsData, error: authError } = await supabase.auth.getClaims(
       bearerToken || undefined,
     );
-    if (authError || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const userId = typeof claimsData?.claims?.sub === "string" ? claimsData.claims.sub : null;
+    if (authError || !userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const user = { id: userId };
 
     const rateLimitResponse = await applyRateLimit(req, aiEndpointLimiter);
     if (rateLimitResponse) return rateLimitResponse;
@@ -215,7 +217,8 @@ export async function POST(req: Request) {
           }
         : undefined;
       const sharedContext = await resolveAuthenticatedCortexStudentContext(
-        bearerToken || undefined,
+        supabase,
+        user.id,
         verifiedSyllabusId,
         curriculumIdentity,
       );
