@@ -147,4 +147,11 @@ describe("Exam Sim local autosave feedback", () => {
     expect(reset).toContain("loadGenerationRef.current += 1");
   });
 
+  it("finalizes an active paper stroke if the browser releases pointer capture", () => {
+    const viewer = read("src/components/exam/ExamPaperViewer.tsx");
+    expect(viewer).toContain("onPointerUp={finishInk}");
+    expect(viewer).toContain("onPointerCancel={finishInk}");
+    expect(viewer).toContain("onLostPointerCapture={finishInk}");
+  });
+
 });
