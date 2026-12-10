@@ -31,7 +31,7 @@ type VisualAnalysis = {
   confidence: number;
 };
 type Plan = { title?: string; overview?: string; subject?: string; level?: string; board?: string; topics?: string[]; visualAnalysis?: VisualAnalysis[]; blocks?: Block[] };
-type QuestionSelection = { questionNumber: string; sourcePageStart: number; sourcePageEnd: number };
+type QuestionSelection = { questionNumber: string; sourcePageStart: number; sourcePageEnd: number; textQualityScore?: number; qualityFlags?: string[] };
 
 function adminClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -193,7 +193,7 @@ function safePlan(plan: Plan) {
 function paperPrompt(pages: PaperPage[], questions: ReturnType<typeof extractTopLevelQuestionsFromPages>, selectedQuestionNumbers: string[], correctedQuestionNumbers: string[]) {
   const source = buildPaperSourceText(pages);
   const questionIndex = questions.length
-    ? questions.map(q => `Q${q.questionNumber}: pages ${q.sourcePageStart}-${q.sourcePageEnd}; marks ${q.marks ?? "unknown"}; confidence ${q.extractionConfidence}.\nExtracted or student-corrected wording:\n${q.questionText.slice(0, 6000)}`).join("\n\n")
+    ? questions.map(q => `Q${q.questionNumber}: pages ${q.sourcePageStart}-${q.sourcePageEnd}; marks ${q.marks ?? "unknown"}; boundary confidence ${q.extractionConfidence}; text quality ${q.textQualityScore ?? "unrated"}; quality flags ${(q.qualityFlags ?? []).join(", ") || "none"}.\nExtracted or student-corrected wording:\n${q.questionText.slice(0, 6000)}`).join("\n\n")
     : "No reliable top-level question index was extracted. Do not invent one.";
   const corrections = correctedQuestionNumbers.length
     ? `USER-VERIFIED QUESTION CORRECTIONS: ${correctedQuestionNumbers.map(number => `Q${number}`).join(", ")}. Use the corrected wording below as the student-verified transcription, while preserving the original extraction in provenance.`
@@ -323,6 +323,8 @@ export async function POST(req: Request) {
         sourcePageEnd: question.sourcePageEnd ?? range.end,
         questionText: question.questionText.slice(0, 1200),
         marks: question.marks,
+        textQualityScore: question.textQualityScore,
+        qualityFlags: question.qualityFlags,
         extractionConfidence: question.extractionConfidence,
         extractionMethod: question.extractionMethod,
       }));
@@ -384,7 +386,7 @@ export async function POST(req: Request) {
       selected_page_start: range.start,
       selected_page_end: range.end,
       status: "processing",
-      source_metadata: { extraction: "pdf-text", cloudAiConsent: cloudConsent, processingMode: cloudConsent ? "cloud-ai" : "self-check", extractedAt: new Date().toISOString(), paperScope, questionCount: questions.length, selectionMode: selectedQuestionNumbers.length ? "questions" : "pages", selectedQuestionNumbers, pageVisuals: selectedPages.map(page => ({ pageNumber: page.pageNumber, width: page.visual.width, height: page.visual.height, imageCount: page.visual.imageCount, vectorGraphicCount: page.visual.vectorGraphicCount, hasVisualContent: page.visual.hasVisualContent })), questionIndex: questions.map(question => ({ questionNumber: question.questionNumber, sourcePageStart: question.sourcePageStart, sourcePageEnd: question.sourcePageEnd, questionText: question.questionText.slice(0, 6000), originalQuestionText: question.questionText.slice(0, 6000), correctedQuestionText: null, correctionStatus: "extracted", extractionConfidence: question.extractionConfidence, extractionMethod: question.extractionMethod })) },
+      source_metadata: { extraction: "pdf-text", cloudAiConsent: cloudConsent, processingMode: cloudConsent ? "cloud-ai" : "self-check", extractedAt: new Date().toISOString(), paperScope, questionCount: questions.length, selectionMode: selectedQuestionNumbers.length ? "questions" : "pages", selectedQuestionNumbers, pageVisuals: selectedPages.map(page => ({ pageNumber: page.pageNumber, width: page.visual.width, height: page.visual.height, imageCount: page.visual.imageCount, vectorGraphicCount: page.visual.vectorGraphicCount, hasVisualContent: page.visual.hasVisualContent })), questionIndex: questions.map(question => ({ questionNumber: question.questionNumber, sourcePageStart: question.sourcePageStart, sourcePageEnd: question.sourcePageEnd, questionText: question.questionText.slice(0, 6000), originalQuestionText: question.questionText.slice(0, 6000), correctedQuestionText: null, correctionStatus: "extracted", extractionConfidence: question.extractionConfidence, extractionMethod: question.extractionMethod, textQualityScore: question.textQualityScore, qualityFlags: question.qualityFlags })) },
       pages: selectedPages,
       learning_plan: {},
       progress: {},
