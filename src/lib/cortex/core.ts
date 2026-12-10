@@ -1,5 +1,5 @@
 import { getMemory, updateMemory } from "./memory";
-import { resolveAuthenticatedCortexStudentContext } from "./student-context";
+import { resolveCortexStudentContextFromToken } from "./student-context";
 import { scoreAnswer, type ScoreAnswerInput } from "./tools/scoring";
 import { generateTutoringResponse } from "./tools/tutor";
 import { getCurriculumState } from "@/lib/curriculum";
@@ -141,7 +141,7 @@ export async function CortexCore(input: CortexInput): Promise<CortexOutput> {
       let learnerContextStatus: NonNullable<CortexOutput["learnerContextStatus"]> = "unavailable";
       try {
         const curriculumIdentity = input.curriculum?.identity;
-        studentContext = await resolveAuthenticatedCortexStudentContext(
+        studentContext = await resolveCortexStudentContextFromToken(
           input.accessToken,
           curriculumIdentity?.syllabusId,
           curriculumIdentity
