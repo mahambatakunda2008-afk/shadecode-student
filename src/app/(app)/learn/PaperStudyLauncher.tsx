@@ -13,6 +13,8 @@ type Question = {
   marks: number | null;
   extractionConfidence: number;
   extractionMethod: string;
+  textQualityScore?: number;
+  qualityFlags?: string[];
 };
 
 type PaperSessionSummary = {
@@ -249,7 +251,7 @@ export default function PaperStudyLauncher({ standalone = false }: { standalone?
               <div className="mt-3 max-h-72 space-y-2 overflow-y-auto">
                 {questions.map(question => {
                   const selected = selectedQuestions.includes(question.questionNumber);
-                  const uncertain = question.extractionConfidence < 0.95;
+                  const uncertain = question.extractionConfidence < 0.95 || (question.textQualityScore ?? 1) < 0.95 || Boolean(question.qualityFlags?.length);
                   return (
                     <label key={question.questionNumber} className="flex cursor-pointer gap-3 rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-3">
                       <input type="checkbox" checked={selected} onChange={() => toggleQuestion(question.questionNumber)} className="mt-1 h-4 w-4 accent-[var(--primary)]" />
@@ -257,7 +259,7 @@ export default function PaperStudyLauncher({ standalone = false }: { standalone?
                         <span className="flex flex-wrap items-center gap-2 text-sm font-bold">
                           Q{question.questionNumber}
                           <span className="text-[10px] font-semibold text-[var(--muted-foreground)]">Pages {question.sourcePageStart}–{question.sourcePageEnd}{question.marks ? ` · ${question.marks} marks` : ""}</span>
-                          {uncertain && <span className="rounded-full border border-[var(--card-border)] px-2 py-0.5 text-[9px] font-bold">Check extraction</span>}
+                          {uncertain && <span className="rounded-full border border-[var(--card-border)] px-2 py-0.5 text-[9px] font-bold">Verify wording</span>}
                         </span>
                         <span className="mt-1 block text-xs leading-5 text-[var(--muted-foreground)]">{question.questionText}</span>
                         {uncertain && (
@@ -272,7 +274,7 @@ export default function PaperStudyLauncher({ standalone = false }: { standalone?
                               className="w-full rounded-xl border border-[var(--card-border)] bg-[var(--surface)] p-3 text-xs leading-5 outline-none focus:border-[var(--primary)]"
                               aria-label={`Corrected text for question ${question.questionNumber}`}
                             />
-                            <span className="mt-1 block text-[10px] text-[var(--muted-foreground)]">This correction is sent to Cortex as student-verified wording. The original extraction remains in provenance.</span>
+                            <span className="mt-1 block text-[10px] text-[var(--muted-foreground)]">Local extraction is a first pass. Check symbols, powers, units and any figure references against the PDF. Your correction is sent to Cortex as student-verified wording; the original remains in provenance.</span>
                           </span>
                         )}
                       </span>
@@ -285,10 +287,10 @@ export default function PaperStudyLauncher({ standalone = false }: { standalone?
 
           <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--card-border)] bg-[var(--surface)] p-3">
             <input type="checkbox" checked={cloudConsent} onChange={event => setCloudConsent(event.target.checked)} className="mt-1 h-4 w-4 accent-[var(--primary)]" />
-            <span className="text-xs leading-5"><span className="font-bold">Allow Cortex AI to read this PDF and build a guided lesson.</span> The uploaded PDF is sent to the configured AI provider. Leave this off to create a self-check session from selectable text only.</span>
+            <span className="text-xs leading-5"><span className="font-bold">Allow Cortex AI to work with the local extraction and inspect the PDF pages.</span> Shadecode first extracts searchable text, question boundaries and page provenance on the server. With consent, Cortex AI receives that local extraction together with rendered page images to verify notation, figures and context, then builds the guided lesson. The AI does not replace the local extraction.</span>
           </label>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-[11px] text-[var(--muted-foreground)]">{cloudConsent ? (selectedQuestions.length ? `Cortex AI will teach ${selectedQuestions.length} selected question${selectedQuestions.length === 1 ? "" : "s"} with page context.` : "Cortex AI will build a guided lesson from the selected pages.") : "No AI upload. Self-check needs numbered questions and a recognized syllabus code."}</p>
+            <p className="text-[11px] text-[var(--muted-foreground)]">{cloudConsent ? (selectedQuestions.length ? `Cortex AI will teach ${selectedQuestions.length} selected question${selectedQuestions.length === 1 ? "" : "s"} with page context.` : "Cortex AI will build a guided lesson from the selected pages.") : "Local extraction only. No PDF is sent to an AI provider; visual and mathematical transcription may need manual verification."}</p>
             <button type="button" onClick={() => void processPaper()} disabled={!file || busy} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-5 text-sm font-bold text-[var(--primary-foreground)] disabled:opacity-50">
               {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> {cloudConsent ? "Building lesson…" : "Creating self-check…"}</> : <><Check className="h-4 w-4" /> {cloudConsent ? "Build guided lesson" : "Create self-check session"}</>}
             </button>
