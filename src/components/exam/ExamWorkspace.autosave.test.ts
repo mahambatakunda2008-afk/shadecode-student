@@ -179,4 +179,10 @@ describe("Exam Sim local autosave feedback", () => {
     expect(viewer).toContain("onClick={() => changePage(Math.min(pageCount, pageNumber + 1))}");
   });
 
+
+  it("does not let a stale PDF load clear a newer attempt's document", () => {
+    const viewer = read("src/components/exam/ExamPaperViewer.tsx");
+    expect(viewer).toContain("if (documentRef.current === doc) documentRef.current = null;");
+    expect(viewer).toContain("await doc.destroy();");
+  });
 });
