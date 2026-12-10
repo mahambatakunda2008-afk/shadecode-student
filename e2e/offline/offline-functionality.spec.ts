@@ -241,6 +241,11 @@ test("lesson quiz: answers survive offline reload and verify after reconnect", a
       // progress value to change before interacting with the next question.
       await expect.poll(() => progress.getAttribute("aria-valuenow"), { timeout: 10_000 }).not.toBe(previousProgress);
       const firstOption = page.getByRole("radio").first();
+      // Progress updates can render just before the answer controls finish
+      // resetting from the previous question. Wait for the new unanswered
+      // state, not merely the progress bar, before selecting an option.
+      await expect(firstOption).toBeEnabled({ timeout: 10_000 });
+      await expect(firstOption).toHaveAttribute("aria-checked", "false", { timeout: 10_000 });
       await firstOption.click();
       await expect(firstOption).toHaveAttribute("aria-checked", "true", { timeout: 10_000 });
       const confirm = page.getByRole("button", { name: "Confirm Answer" });
