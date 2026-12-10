@@ -10,7 +10,7 @@ vi.mock("./memory", () => ({
 }));
 
 vi.mock("./student-context", () => ({
-  resolveAuthenticatedCortexStudentContext: vi.fn(),
+  resolveCortexStudentContextFromToken: vi.fn(),
 }));
 
 
@@ -30,7 +30,7 @@ vi.mock("./memoryTracker", () => ({
 }));
 
 import { getMemory, updateMemory } from "./memory";
-import { resolveAuthenticatedCortexStudentContext } from "./student-context";
+import { resolveCortexStudentContextFromToken } from "./student-context";
 import { generateTutoringResponse } from "./tools/tutor";
 import { getCurriculumState } from "@/lib/curriculum";
 import { buildSystemCurriculumContext } from "@/lib/curriculum/system-curriculum-context";
@@ -70,7 +70,7 @@ describe("CortexCore learning requests", () => {
     vi.clearAllMocks();
     vi.mocked(getMemory).mockResolvedValue(memory);
     vi.mocked(updateMemory).mockResolvedValue(memory);
-    vi.mocked(resolveAuthenticatedCortexStudentContext).mockRejectedValue(new Error("No session context in this unit test."));
+    vi.mocked(resolveCortexStudentContextFromToken).mockRejectedValue(new Error("No session context in this unit test."));
     vi.mocked(generateTutoringResponse).mockResolvedValue("A tutoring response.");
     vi.mocked(getCurriculumState).mockRejectedValue(new Error("Curriculum is not needed in this unit test."));
     vi.mocked(generateRecommendation).mockResolvedValue("Continue with your next topic.");
@@ -79,7 +79,7 @@ describe("CortexCore learning requests", () => {
   });
 
   it("reports insufficient evidence separately from an unavailable learner-context read", async () => {
-    vi.mocked(resolveAuthenticatedCortexStudentContext).mockResolvedValue({
+    vi.mocked(resolveCortexStudentContextFromToken).mockResolvedValue({
       profile: { state: "insufficient_evidence" },
       topics: { state: "insufficient_evidence" },
       curriculumObjectives: { state: "insufficient_evidence" },
@@ -104,7 +104,7 @@ describe("CortexCore learning requests", () => {
   });
 
   it("reports available learner evidence when at least one evidence lane has observations", async () => {
-    vi.mocked(resolveAuthenticatedCortexStudentContext).mockResolvedValue({
+    vi.mocked(resolveCortexStudentContextFromToken).mockResolvedValue({
       profile: { state: "insufficient_evidence" },
       topics: { state: "available" },
       curriculumObjectives: { state: "insufficient_evidence" },
@@ -125,7 +125,7 @@ describe("CortexCore learning requests", () => {
   });
 
   it("reports unavailable when authenticated learner-context resolution fails", async () => {
-    vi.mocked(resolveAuthenticatedCortexStudentContext).mockRejectedValueOnce(new Error("database unavailable"));
+    vi.mocked(resolveCortexStudentContextFromToken).mockRejectedValueOnce(new Error("database unavailable"));
 
     const result = await CortexCore({
       userId: "learner-1",
