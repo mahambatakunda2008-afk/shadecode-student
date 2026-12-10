@@ -227,6 +227,8 @@ export default function ExamPaperViewer({ userId, attemptId, initialSource, onDo
     const previousDocument = documentRef.current;
     documentRef.current = null;
     void previousDocument?.destroy();
+    activeStrokeRef.current = null;
+    setActiveStrokes([]);
     setPageCount(0);
     setPageNumber(1);
     setFileName("");
