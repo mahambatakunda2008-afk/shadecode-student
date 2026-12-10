@@ -104,8 +104,8 @@ describe("queued offline exam marking", () => {
         pendingServerMark: false,
         evidenceRecorded: true,
         paperMode: queued.payload.paperMode,
-        paperAnnotations: queued.payload.paperAnnotations,
-        answerBooklet: queued.payload.answerBooklet,
+        paperAnnotations: queued.payload.paperAnnotations!,
+        answerBooklet: queued.payload.answerBooklet!,
       }),
     }));
     expect(mocks.remove).toHaveBeenCalledWith({ id: queued.id, entity: "exam_submission", userId: "user-1" });
