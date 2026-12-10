@@ -244,9 +244,14 @@ test("lesson quiz: answers survive offline reload and verify after reconnect", a
       // Progress updates can render just before the answer controls finish
       // resetting from the previous question. Wait for the new unanswered
       // state, not merely the progress bar, before selecting an option.
-      await expect(firstOption).toBeEnabled({ timeout: 10_000 });
-      await expect(firstOption).toHaveAttribute("aria-checked", "false", { timeout: 10_000 });
-      await firstOption.click();
+      // Check both conditions together. Separate assertions can pass on two
+      // different renders: enabled on the outgoing question, then checked on
+      // the incoming one. Wait for one coherent unanswered control state.
+      await expect.poll(async () => ({
+        enabled: await firstOption.isEnabled().catch(() => false),
+        checked: await firstOption.getAttribute("aria-checked").catch(() => null),
+      }), { timeout: 15_000 }).toEqual({ enabled: true, checked: "false" });
+      await firstOption.click({ timeout: 15_000 });
       await expect(firstOption).toHaveAttribute("aria-checked", "true", { timeout: 10_000 });
       const confirm = page.getByRole("button", { name: "Confirm Answer" });
       await expect(confirm).toBeEnabled({ timeout: 10_000 });
