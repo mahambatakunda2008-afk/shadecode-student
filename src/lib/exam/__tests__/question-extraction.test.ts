@@ -1,5 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { extractTopLevelQuestions } from '../question-extraction';
+import { assessExtractedTextQuality, extractTopLevelQuestions } from '../question-extraction';
+
+describe('assessExtractedTextQuality', () => {
+  it('flags replacement and private-use glyphs, including supplementary planes', () => {
+    const result = assessExtractedTextQuality(`A damaged glyph \uFFFD and private glyph ${String.fromCodePoint(0xF0001)}`);
+    expect(result.qualityFlags).toContain('replacement_characters');
+    expect(result.qualityFlags).toContain('private_use_glyphs');
+    expect(result.textQualityScore).toBeLessThan(1);
+  });
+
+  it('flags likely flattened mathematical exponents without claiming to repair them', () => {
+    const result = assessExtractedTextQuality('The speed is 0.60 m s -1 and the force is 1.5 × 10 4 N.');
+    expect(result.qualityFlags).toContain('possible_math_formatting_loss');
+    expect(result.textQualityScore).toBe(0.92);
+  });
+
+  it('leaves clean prose unflagged', () => {
+    expect(assessExtractedTextQuality('Explain why the object accelerates.')).toEqual({
+      textQualityScore: 1,
+      qualityFlags: [],
+    });
+  });
+});
 
 describe('extractTopLevelQuestions', () => {
   it('extracts numbered questions and preserves subparts', () => {
