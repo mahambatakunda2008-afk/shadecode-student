@@ -1,7 +1,6 @@
 import "server-only";
 
-import { createClient as createSupabaseClient } from "@supabase/supabase-js";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { deriveRecurringMistakes, deriveRepeatedTopicErrors, type RecurringMistake, type RepeatedTopicError } from "./mistake-patterns";
 import { deriveSpacedRetrievalEvidence, type SpacedRetrievalEvidence } from "./spaced-retrieval";
 import { deriveEvidenceBasedReviewSuggestions, type EvidenceBasedReviewSuggestion } from "./review-suggestions";
@@ -123,35 +122,17 @@ export interface CortexStudentContext {
 /**
  * Resolve the current authenticated learner's durable Cortex context.
  *
- * This function accepts no user ID. It verifies either the current server
- * session or a supplied bearer token with Supabase Auth, then uses that same
- * identity for RLS-scoped reads. Query failures throw; absent rows are
- * represented as insufficient evidence rather than database outages.
+ * The route verifies the request JWT once with getClaims, then passes this
+ * same request-scoped client and the verified subject ID here. This avoids a
+ * second Auth network request while preserving RLS-scoped database reads.
+ * Query failures throw; absent rows are represented as insufficient evidence.
  */
 export async function resolveAuthenticatedCortexStudentContext(
-  accessToken?: string,
+  supabase: SupabaseClient,
+  userId: string,
   syllabusId?: string | null,
   curriculumIdentity?: { boardId: string; qualificationId: string; syllabusVersion: string; subjectId: string },
 ): Promise<CortexStudentContext> {
-  const supabase = accessToken
-    ? createSupabaseClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-        {
-          auth: { autoRefreshToken: false, persistSession: false },
-          global: { headers: { Authorization: `Bearer ${accessToken}` } },
-        },
-      )
-    : await createSupabaseServerClient();
-  const { data: authData, error: authError } = accessToken
-    ? await supabase.auth.getUser(accessToken)
-    : await supabase.auth.getUser();
-
-  if (authError || !authData.user) {
-    throw new Error("UNAUTHENTICATED");
-  }
-
-  const userId = authData.user.id;
 
   // Resolve one exact verified curriculum version before reading objective
   // progress. A missing or ambiguous version is insufficient evidence, never
