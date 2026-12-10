@@ -189,4 +189,11 @@ describe('extractTopLevelQuestionsFromPages', () => {
     expect(quality.qualityFlags).toContain('private_use_glyphs');
   });
 
+  it('detects repeated glyph runs without flagging ordinary repeated letters', () => {
+    const damaged = assessExtractedTextQuality('Question text ──────────');
+    expect(damaged.qualityFlags).toContain('repeated_glyphs');
+    const ordinary = assessExtractedTextQuality('A correct answer.');
+    expect(ordinary.qualityFlags).not.toContain('repeated_glyphs');
+  });
+
 });
