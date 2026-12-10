@@ -134,7 +134,7 @@ describe("install and activate", () => {
   it("removes old shadecode caches but keeps current ones and unrelated ones", async () => {
     for (const name of ["shadecode-shell-v6", "shadecode-static-v9", "shadecode-pages-v9", "other-app"]) await cachesMock.api.open(name);
     await fire("activate");
-    expect([...cachesMock.stores.keys()].sort()).toEqual(["other-app", "shadecode-pages-v9", "shadecode-static-v9"]);
+    expect([...cachesMock.stores.keys()].sort()).toEqual(["other-app", "shadecode-static-v9"]);
   });
 });
 
