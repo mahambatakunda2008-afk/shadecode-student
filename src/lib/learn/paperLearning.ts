@@ -77,12 +77,24 @@ export function reconstructPdfPageText(items: Array<Record<string, unknown>>) {
     if (!text.trim() || !Number.isFinite(x) || !Number.isFinite(y)) return [];
     return [{ x, y, text, index, width: typeof item.width === "number" ? item.width : text.length * 3 }];
   });
-  // PDF.js content-stream order is not guaranteed to match visual reading order.
-  positioned.sort((a, b) => Math.abs(b.y - a.y) > 2.5 ? b.y - a.y : a.x - b.x || a.index - b.index);
+  // Sort by one strict visual order before clustering. A pairwise comparator
+  // that sometimes compares y and sometimes x is non-transitive, so V8 may
+  // interleave neighbouring PDF rows and move question starts across pages.
+  positioned.sort((a, b) => b.y - a.y || a.x - b.x || a.index - b.index);
   const rows: Array<{ y: number; items: typeof positioned }> = [];
   for (const item of positioned) {
-    const row = rows.find(candidate => Math.abs(candidate.y - item.y) <= 2.5);
-    if (row) row.items.push(item);
+    // Compare against a stable row anchor, not the last item added. This avoids
+    // chaining several near-baseline fragments into two visually distinct rows.
+    let bestRow: (typeof rows)[number] | undefined;
+    let bestDistance = Number.POSITIVE_INFINITY;
+    for (const candidate of rows) {
+      const distance = Math.abs(candidate.y - item.y);
+      if (distance <= 2.5 && distance < bestDistance) {
+        bestRow = candidate;
+        bestDistance = distance;
+      }
+    }
+    if (bestRow) bestRow.items.push(item);
     else rows.push({ y: item.y, items: [item] });
   }
   return rows.sort((a, b) => b.y - a.y).map(row => {
