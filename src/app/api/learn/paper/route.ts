@@ -200,7 +200,9 @@ function paperPrompt(pages: PaperPage[], questions: ReturnType<typeof extractTop
     : "NO USER-VERIFIED QUESTION CORRECTIONS WERE PROVIDED.";
   const selection = selectedQuestionNumbers.length
     ? `ONLY THESE QUESTIONS ARE IN SCOPE: ${selectedQuestionNumbers.map(number => `Q${number}`).join(", ")}. You may use surrounding source text for prerequisites/context, but do not teach or solve unrelated questions.`
-    : "QUESTION SCOPE: all reliably extracted top-level questions in the selected pages.";
+    : questions.length
+      ? "QUESTION SCOPE: all reliably extracted top-level questions in the selected pages."
+      : "NO RELIABLE QUESTION INDEX: teach from the actual concepts, explanations, worked examples and visuals on the selected pages. Do not invent question numbers, question boundaries or marks.";
 
   return `You are Cortex, the learning engine inside Shadecode Student. Turn the student's actual source pages into a grounded learning session. This is NOT an answer dump and NOT a generic textbook lesson.
 
