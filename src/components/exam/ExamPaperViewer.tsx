@@ -38,6 +38,7 @@ export default function ExamPaperViewer({ userId, attemptId, initialSource, onDo
   const [restoreNotice, setRestoreNotice] = useState<string | null>(null);
   const restoredKeyRef = useRef("");
   const restoreIdentityRef = useRef("");
+  const loadGenerationRef = useRef(0);
   const openFileRef = useRef<(file?: File, expectedContentHash?: string) => Promise<void>>(async () => undefined);
 
   useEffect(() => () => {
@@ -153,6 +154,7 @@ export default function ExamPaperViewer({ userId, attemptId, initialSource, onDo
       setError("This paper is larger than 40 MB. Choose a smaller PDF to keep the exam room responsive.");
       return;
     }
+    const generation = ++loadGenerationRef.current;
     setLoading(true);
     setError(null);
     setPageCount(0);
@@ -163,10 +165,13 @@ export default function ExamPaperViewer({ userId, attemptId, initialSource, onDo
     documentRef.current = null;
     try {
       const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs") as unknown as PdfJs;
+      if (generation !== loadGenerationRef.current) return;
       pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/legacy/build/pdf.worker.mjs", import.meta.url).toString();
       const buffer = await file.arrayBuffer();
+      if (generation !== loadGenerationRef.current) return;
       const bytes = new Uint8Array(buffer);
       const digest = await crypto.subtle.digest("SHA-256", buffer);
+      if (generation !== loadGenerationRef.current) return;
       const contentHash = Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");
       if (expectedContentHash && contentHash !== expectedContentHash) {
         throw new Error("The saved PDF does not match this exam attempt. Re-open the original paper to protect your annotations.");
@@ -174,12 +179,14 @@ export default function ExamPaperViewer({ userId, attemptId, initialSource, onDo
       const task = pdfjs.getDocument({ data: bytes });
       loadingRef.current = task;
       const doc = await task.promise;
+      if (generation !== loadGenerationRef.current) { await doc.destroy(); return; }
       documentRef.current = doc;
       setFileName(file.name);
       setPageCount(doc.numPages);
       setPageNumber(1);
       setScale(1);
       const firstPage = await doc.getPage(1);
+      if (generation !== loadGenerationRef.current) { await doc.destroy(); documentRef.current = null; return; }
       const dimensions = firstPage.getViewport({ scale: 1 });
       if (userId && attemptId) {
         try {
@@ -191,13 +198,28 @@ export default function ExamPaperViewer({ userId, attemptId, initialSource, onDo
       }
       onDocumentLoaded?.({ name: file.name, pageCount: doc.numPages, size: file.size, contentHash, pageWidth: dimensions.width, pageHeight: dimensions.height });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The PDF could not be opened. The original file has not been changed.");
+      if (generation === loadGenerationRef.current) setError(cause instanceof Error ? cause.message : "The PDF could not be opened. The original file has not been changed.");
     } finally {
-      setLoading(false);
+      if (generation === loadGenerationRef.current) setLoading(false);
     }
   };
 
   openFileRef.current = openFile;
+
+  useEffect(() => {
+    loadGenerationRef.current += 1;
+    renderRef.current?.cancel();
+    loadingRef.current?.destroy();
+    void documentRef.current?.destroy();
+    documentRef.current = null;
+    setPageCount(0);
+    setPageNumber(1);
+    setFileName("");
+    setRenderedPage(0);
+    setLoading(false);
+    setError(null);
+    setRestoreNotice(null);
+  }, [userId, attemptId]);
 
   useEffect(() => {
     const contentHash = initialSource?.contentHash;
