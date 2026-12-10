@@ -77,8 +77,8 @@ async function authenticateRequest(req: Request): Promise<AuthContext | null> {
         setAll(cookiesToSet) { try { cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options)); } catch {} },
       },
     });
-    const { data: { claims }, error } = await sessionClient.auth.getClaims();
-    const userId = typeof claims?.sub === "string" ? claims.sub : null;
+    const { data, error } = await sessionClient.auth.getClaims();
+    const userId = typeof data?.claims?.sub === "string" ? data.claims.sub : null;
     return error || !userId ? null : { supabase: admin, user: { id: userId } };
   } catch { return null; }
 }
