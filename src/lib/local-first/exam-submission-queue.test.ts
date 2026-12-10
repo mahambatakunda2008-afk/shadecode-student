@@ -96,8 +96,8 @@ describe("queued offline exam marking", () => {
     expect(submittedBody.paperAnnotations).toBeUndefined();
     expect(JSON.stringify(submittedBody)).not.toContain("data:image/png;base64,abc");
     // The durable local queue record still retains ink and page annotations for review/recovery.
-    expect(queued.payload.paperAnnotations[0].strokes[0].points).toHaveLength(2);
-    expect(queued.payload.answerBooklet[0].strokes[0].points).toHaveLength(1);
+    expect(queued.payload.paperAnnotations?.[0].strokes[0].points).toHaveLength(2);
+    expect(queued.payload.answerBooklet?.[0].strokes[0].points).toHaveLength(1);
     expect(mocks.saveExamResult).toHaveBeenCalledWith(expect.objectContaining({
       payload: expect.objectContaining({
         source: "server",
