@@ -62,8 +62,8 @@ async function authenticateRequest(req: Request): Promise<AuthContext | null> {
   const admin = getSupabaseAdmin();
   const token = getBearerToken(req);
   if (token) {
-    const { data: { claims }, error } = await admin.auth.getClaims(token);
-    const userId = typeof claims?.sub === "string" ? claims.sub : null;
+    const { data, error } = await admin.auth.getClaims(token);
+    const userId = typeof data?.claims?.sub === "string" ? data.claims.sub : null;
     if (!error && userId) return { supabase: admin, user: { id: userId } };
   }
   try {
