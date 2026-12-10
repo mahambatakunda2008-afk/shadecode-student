@@ -141,10 +141,10 @@ describe('extractTopLevelQuestionsFromPages', () => {
 
   it('rejoins a split Cambridge question number before filtering standalone page numbers', () => {
     const questions = extractTopLevelQuestionsFromPages([
-      { pageNumber: 3, text: '3\\n1\\n(a) State what is meant by a vector quantity.\\n[Total: 7]' },
-      { pageNumber: 4, text: '4\\n(iii) Calculate the weight of the sphere.\\n[Total: 7]' },
-      { pageNumber: 5, text: '5\\n2\\n(a) Define momentum.' },
-      { pageNumber: 6, text: '6\\n(b) Explain impulse.\\n[Total: 10]' },
+      { pageNumber: 3, text: '3\n1\n(a) State what is meant by a vector quantity.\n[Total: 7]' },
+      { pageNumber: 4, text: '4\n(iii) Calculate the weight of the sphere.\n[Total: 7]' },
+      { pageNumber: 5, text: '5\n2\n(a) Define momentum.' },
+      { pageNumber: 6, text: '6\n(b) Explain impulse.\n[Total: 10]' },
     ]);
     expect(questions.map(question => question.questionNumber)).toEqual(['1', '2']);
     expect(questions.map(question => [question.sourcePageStart, question.sourcePageEnd])).toEqual([[3, 4], [5, 6]]);
