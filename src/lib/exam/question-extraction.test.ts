@@ -125,6 +125,20 @@ describe('extractTopLevelQuestionsFromPages', () => {
     expect(questions[1].questionText).toContain('(a) The variation of stress');
   });
 
+  it('does not extend question spans with Cambridge barcode and control-character rows', () => {
+    const questions = extractTopLevelQuestionsFromPages([
+      { pageNumber: 3, text: '1 (a) Define a vector.\n[Total: 7]' },
+      { pageNumber: 4, text: '* 0000800000004 *\n4\n,\u0001\u0001\u0001\u0001\n© UCLES 2024' },
+      { pageNumber: 5, text: '* 0000800000005 *\n5\n,\u0001\u0001\u0001\u0001\n2 (a) Define momentum.' },
+      { pageNumber: 6, text: '* 0000800000006 *\n6\n,\u0001\u0001\u0001\u0001\n(b) Explain impulse.' },
+      { pageNumber: 7, text: '* 0000800000007 *\n7\n,\u0001\u0001\u0001\u0001\n3 (a) Explain stress.' },
+    ]);
+    expect(questions.map(question => question.questionNumber)).toEqual(['1', '2', '3']);
+    expect(questions.map(question => [question.sourcePageStart, question.sourcePageEnd])).toEqual([
+      [3, 4], [5, 6], [7, 7],
+    ]);
+  });
+
   it('removes Cambridge page furniture without losing question starts', () => {
     const questions = extractTopLevelQuestionsFromPages([
       { pageNumber: 7, text: '7\n9702/22/O/N/24\n© UCLES 2024\n[Turn over]\n3\n(a) Explain the stress-strain graph.\nDO NOT WRITE IN THIS MARGIN\n[Total: 4]' },
