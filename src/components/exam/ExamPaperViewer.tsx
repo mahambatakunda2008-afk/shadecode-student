@@ -39,6 +39,7 @@ export default function ExamPaperViewer({ userId, attemptId, initialSource, onDo
   const restoredKeyRef = useRef("");
   const restoreIdentityRef = useRef("");
   const loadGenerationRef = useRef(0);
+  const loadedContentHashRef = useRef("");
   const openFileRef = useRef<(file?: File, expectedContentHash?: string) => Promise<void>>(async () => undefined);
 
   useEffect(() => () => {
@@ -197,6 +198,13 @@ export default function ExamPaperViewer({ userId, attemptId, initialSource, onDo
       const firstPage = await doc.getPage(1);
       if (generation !== loadGenerationRef.current) { await doc.destroy(); documentRef.current = null; return; }
       const dimensions = firstPage.getViewport({ scale: 1 });
+      // Annotations are page-relative. Never carry them onto a different PDF
+      // merely because it was opened inside the same exam attempt.
+      if (loadedContentHashRef.current && loadedContentHashRef.current !== contentHash) {
+        for (const annotation of annotations) onAnnotationsChange?.(annotation.pageIndex, []);
+        setActiveStrokes([]);
+      }
+      loadedContentHashRef.current = contentHash;
       if (userId && attemptId) {
         try {
           await saveExamPaperBlob({ userId, attemptId, contentHash, fileName: file.name, blob: file });
@@ -228,6 +236,7 @@ export default function ExamPaperViewer({ userId, attemptId, initialSource, onDo
     documentRef.current = null;
     void previousDocument?.destroy();
     activeStrokeRef.current = null;
+    loadedContentHashRef.current = initialSource?.contentHash ?? "";
     setActiveStrokes([]);
     setPageCount(0);
     setPageNumber(1);
