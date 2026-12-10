@@ -196,6 +196,7 @@ export default function ExamPaperViewer({ userId, attemptId, initialSource, onDo
           setRestoreNotice("Paper opened, but this browser could not save its PDF for recovery after closing. Keep the original file available.");
         }
       }
+      if (generation !== loadGenerationRef.current) return;
       onDocumentLoaded?.({ name: file.name, pageCount: doc.numPages, size: file.size, contentHash, pageWidth: dimensions.width, pageHeight: dimensions.height });
     } catch (cause) {
       if (generation === loadGenerationRef.current) setError(cause instanceof Error ? cause.message : "The PDF could not be opened. The original file has not been changed.");
