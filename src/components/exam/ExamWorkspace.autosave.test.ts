@@ -89,4 +89,13 @@ describe("Exam Sim local autosave feedback", () => {
     expect(canvas).toContain("if(initialWorking === undefined)");
     expect(canvas).toContain("onWorkingChange?.(value)");
   });
+
+  it("invalidates in-flight PDF loads when the active exam attempt changes", () => {
+    const viewer = read("src/components/exam/ExamPaperViewer.tsx");
+    expect(viewer).toContain("const loadGenerationRef = useRef(0)");
+    expect(viewer).toContain("const generation = ++loadGenerationRef.current");
+    expect(viewer).toContain("}, [userId, attemptId]);");
+    expect(viewer).toContain("if (generation !== loadGenerationRef.current) return;");
+    expect(viewer).toContain("if (generation === loadGenerationRef.current) setLoading(false)");
+  });
 });
