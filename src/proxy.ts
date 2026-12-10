@@ -42,8 +42,12 @@ export async function proxy(req: NextRequest): Promise<NextResponse> {
   );
 
   try {
-    const { data: { user } } = await withTimeout(supabase.auth.getUser(), 3000);
-    if (!user) {
+    // getClaims verifies the access-token signature locally against Supabase's
+    // cached JWKS when asymmetric signing is enabled. Unlike getUser, it avoids
+    // an Auth network round-trip on every protected page request.
+    const { data: { claims }, error } = await withTimeout(supabase.auth.getClaims(), 3000);
+    const userId = typeof claims?.sub === "string" ? claims.sub : null;
+    if (error || !userId) {
       const url = req.nextUrl.clone();
       url.pathname = '/auth/login';
       url.searchParams.set('redirect', safeRedirectTarget(req));
@@ -53,7 +57,11 @@ export async function proxy(req: NextRequest): Promise<NextResponse> {
     }
     return response;
   } catch (error) {
-    console.error('[proxy] protected auth check failed:', error);
+    // Auth timeouts are expected transient failures; avoid emitting one log per
+    // navigation while preserving the existing safe redirect behaviour.
+    if (!(error instanceof Error && error.message.includes("auth timeout"))) {
+      console.error('[proxy] protected auth verification failed:', error);
+    }
     const url = req.nextUrl.clone();
     url.pathname = '/auth/login';
     url.searchParams.set('redirect', safeRedirectTarget(req));
