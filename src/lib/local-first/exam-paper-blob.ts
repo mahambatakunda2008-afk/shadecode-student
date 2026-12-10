@@ -23,6 +23,7 @@ function openDatabase(): Promise<IDBDatabase> {
   if (typeof indexedDB === "undefined") return Promise.reject(new Error("This browser does not support offline paper storage."));
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
+    let settled = false;
     request.onupgradeneeded = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: "key" });
@@ -30,10 +31,25 @@ function openDatabase(): Promise<IDBDatabase> {
     request.onsuccess = () => {
       const db = request.result;
       db.onversionchange = () => db.close();
+      if (settled) {
+        // A blocked open can later succeed after the caller has already been
+        // told to retry. Close that late connection instead of leaking it.
+        db.close();
+        return;
+      }
+      settled = true;
       resolve(db);
     };
-    request.onerror = () => reject(request.error ?? new Error("Could not open local paper storage."));
-    request.onblocked = () => reject(new Error("Local paper storage is busy in another tab. Close the other tab and try again."));
+    request.onerror = () => {
+      if (settled) return;
+      settled = true;
+      reject(request.error ?? new Error("Could not open local paper storage."));
+    };
+    request.onblocked = () => {
+      if (settled) return;
+      settled = true;
+      reject(new Error("Local paper storage is busy in another tab. Close the other tab and try again."));
+    };
   });
 }
 
