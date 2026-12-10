@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractTopLevelQuestionsFromPages } from './question-extraction';
+import { extractTopLevelQuestionsFromPages, hasContiguousCambridgeQuestionSequence } from './question-extraction';
 
 describe('extractTopLevelQuestionsFromPages', () => {
   it('preserves question boundaries, marks, and page provenance', () => {
@@ -67,6 +67,21 @@ describe('extractTopLevelQuestionsFromPages', () => {
     expect(questions[1].questionText).toContain('(a) Describe the motion');
   });
 
+
+  it('detects missing Cambridge question boundaries instead of accepting a partial index', () => {
+    const complete = extractTopLevelQuestionsFromPages([
+      { pageNumber: 3, text: '1 (a) Define a vector.' },
+      { pageNumber: 4, text: '2 (a) Define momentum.' },
+      { pageNumber: 5, text: '3 (a) Explain stress.' },
+    ]);
+    const incomplete = extractTopLevelQuestionsFromPages([
+      { pageNumber: 3, text: '1 (a) Define a vector.' },
+      { pageNumber: 4, text: '2 (a) Define momentum.\n4 (a) Explain waves.' },
+      { pageNumber: 5, text: '5 (a) Define potential difference.' },
+    ]);
+    expect(hasContiguousCambridgeQuestionSequence(complete)).toBe(true);
+    expect(hasContiguousCambridgeQuestionSequence(incomplete)).toBe(false);
+  });
 
   it('does not mistake cover-page duration or formula-sheet numbering for Question 1', () => {
     const questions = extractTopLevelQuestionsFromPages([
