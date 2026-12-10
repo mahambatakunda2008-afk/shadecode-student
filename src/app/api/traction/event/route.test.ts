@@ -8,11 +8,11 @@ let adminAvailable = true;
 vi.mock("@/lib/supabase/server", () => ({
   createSupabaseServerClient: async () => ({
     auth: { getUser: async () => ({ data: { user: currentUser } }) },
-    from: () => ({ insert: userInsert }),
+    from: () => ({ upsert: userInsert }),
   }),
 }));
 vi.mock("@/lib/supabase/admin", () => ({
-  createSupabaseAdminClient: () => (adminAvailable ? { from: () => ({ insert: adminInsert }) } : null),
+  createSupabaseAdminClient: () => (adminAvailable ? { from: () => ({ upsert: adminInsert }) } : null),
 }));
 
 import { POST } from "./route";
@@ -57,9 +57,13 @@ describe("POST /api/traction/event", () => {
     expect((await post({ ...valid, clientEventId: "bad id" })).status).toBe(400);
     expect(adminInsert).not.toHaveBeenCalled();
   });
-  it("treats a duplicate client event id as success", async () => {
-    adminInsert.mockResolvedValue({ error: { code: "23505" } });
+  it("uses conflict-free idempotent upsert for duplicate client event ids", async () => {
     const res = await post(valid);
-    expect(await res.json()).toMatchObject({ ok: true, duplicate: true });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ ok: true });
+    expect(adminInsert).toHaveBeenCalledWith(
+      expect.objectContaining({ client_event_id: "evt_1" }),
+      { onConflict: "client_event_id", ignoreDuplicates: true },
+    );
   });
 });
