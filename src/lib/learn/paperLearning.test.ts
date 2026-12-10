@@ -61,6 +61,17 @@ describe("paper learning PDF runtime", () => {
 });
 
 describe("PDF page text reconstruction", () => {
+  it("keeps nearby PDF rows in strict top-to-bottom order when content items are shuffled", () => {
+    const text = reconstructPdfPageText([
+      { str: "lower-right", transform: [1, 0, 0, 1, 90, 678], width: 45 },
+      { str: "upper-right", transform: [1, 0, 0, 1, 90, 700], width: 45 },
+      { str: "lower-left", transform: [1, 0, 0, 1, 40, 680], width: 40 },
+      { str: "upper-left", transform: [1, 0, 0, 1, 40, 702], width: 40 },
+      { str: "middle", transform: [1, 0, 0, 1, 40, 690], width: 35 },
+    ]);
+    expect(text).toBe("upper-left upper-right\nmiddle\nlower-left lower-right");
+  });
+
   it("orders PDF text by visual coordinates instead of content-stream order", () => {
     const text = reconstructPdfPageText([
       { str: "second", transform: [1, 0, 0, 1, 80, 700], width: 30 },
