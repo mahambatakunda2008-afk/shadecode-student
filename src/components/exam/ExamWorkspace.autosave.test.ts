@@ -171,4 +171,12 @@ describe("Exam Sim local autosave feedback", () => {
     expect(viewer).toContain("if (strokePage === pageNumber - 1) setActiveStrokes(next)");
   });
 
+  it("finishes active handwriting before navigating to another PDF page", () => {
+    const viewer = read("src/components/exam/ExamPaperViewer.tsx");
+    expect(viewer).toContain("const changePage = (nextPage: number) =>");
+    expect(viewer).toContain("finishInk();");
+    expect(viewer).toContain("onClick={() => changePage(Math.max(1, pageNumber - 1))}");
+    expect(viewer).toContain("onClick={() => changePage(Math.min(pageCount, pageNumber + 1))}");
+  });
+
 });
