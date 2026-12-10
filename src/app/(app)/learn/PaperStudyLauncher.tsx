@@ -243,7 +243,7 @@ export default function PaperStudyLauncher({ standalone = false }: { standalone?
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-bold">{questions.length ? `${questions.length} question${questions.length === 1 ? "" : "s"} found` : "No reliable top-level questions found"}</p>
-                <p className="mt-1 text-[11px] leading-5 text-[var(--muted-foreground)]">{questions.length ? "Select specific questions, or leave everything unselected to teach the full page range." : "You can still study these pages. Cortex will explicitly treat question numbering as uncertain."}</p>
+                <p className="mt-1 text-[11px] leading-5 text-[var(--muted-foreground)]">{questions.length ? "Select specific questions, or leave everything unselected to teach the full page range." : "Enable Cortex AI to build a guided lesson from these pages even when reliable question numbering cannot be extracted."}</p>
               </div>
               {questions.length > 0 && <button type="button" onClick={() => setSelectedQuestions(selectedQuestions.length === questions.length ? [] : questions.map(q => q.questionNumber))} className="rounded-lg px-3 py-2 text-xs font-bold hover:bg-[var(--card)]">{selectedQuestions.length === questions.length ? "Clear selection" : "Select all"}</button>}
             </div>
