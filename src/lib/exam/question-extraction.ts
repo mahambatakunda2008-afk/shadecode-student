@@ -6,6 +6,8 @@ export interface ExtractedQuestion {
   sourcePageEnd: number | null;
   extractionMethod: 'explicit-numbering' | 'plain-numbering' | 'cambridge-numbering';
   extractionConfidence: number;
+  textQualityScore: number;
+  qualityFlags: string[];
 }
 
 export interface ExtractedPage {
@@ -29,6 +31,26 @@ function cleanBlock(lines: string[]): string {
     .join(' ')
     .replace(/\s+([,.;:!?])/g, '$1')
     .trim();
+}
+
+/**
+ * Assess transcription quality separately from question-boundary confidence.
+ * A correctly detected question number does not mean its wording or notation
+ * was reconstructed faithfully from the PDF text layer.
+ */
+export function assessExtractedTextQuality(text: string) {
+  const flags: string[] = [];
+  if (/\uFFFD/.test(text)) flags.push("replacement_characters");
+  if (/[\uE000-\uF8FF\uF0000-\uFFFFD\u100000-\u10FFFD]/u.test(text)) flags.push("private_use_glyphs");
+  if (/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(text)) flags.push("control_characters");
+  // PDF text layers often flatten superscripts/subscripts into ordinary digits.
+  // Keep the readable transcription, but request visual reconciliation by Cortex.
+  if (/\\b(?:cm|mm|km|m|s|kg|N|Pa|J|W|V|A)\\s*[-+]?\\d{1,2}\\b|\\b\\d+(?:\\.\\d+)?\\s*[×x]\\s*10\\s*\\^?\\s*[-+]?\\d+/i.test(text)) {
+    flags.push("possible_math_formatting_loss");
+  }
+  if (/(.)\\1{7,}/u.test(text)) flags.push("repeated_glyphs");
+  const score = Math.max(0, 1 - flags.reduce((total, flag) => total + (flag === "possible_math_formatting_loss" ? 0.08 : 0.3), 0));
+  return { textQualityScore: Number(score.toFixed(2)), qualityFlags: flags };
 }
 
 function parseQuestion(
@@ -63,9 +85,11 @@ function parseQuestion(
   // the more ambiguous plain-number format.
   const confidence = extractionMethod === 'explicit-numbering' ? 0.98 : extractionMethod === 'cambridge-numbering' ? 0.96 : 0.9;
 
+  const textQuality = assessExtractedTextQuality(questionText);
   return {
     questionNumber: currentNumber,
     questionText,
+    ...textQuality,
     marks,
     sourcePageStart,
     sourcePageEnd,
