@@ -375,7 +375,7 @@ export default function ExamWorkspace({ initialSubject = "", initialTopic = "", 
             await saveExamAttempt(userId, {
               ...savedAttempt,
               status: "submitted",
-              submittedAt: new Date().toISOString(),
+              submittedAt: savedAttempt.submittedAt ?? new Date().toISOString(),
               answers: answersRef.current,
               current: currentRef.current,
               seconds: secondsRef.current,
