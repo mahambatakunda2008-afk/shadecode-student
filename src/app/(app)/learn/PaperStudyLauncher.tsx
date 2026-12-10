@@ -26,10 +26,10 @@ type PaperSessionSummary = {
   updated_at: string;
 };
 
-export default function PaperStudyLauncher() {
+export default function PaperStudyLauncher({ standalone = false }: { standalone?: boolean } = {}) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(standalone);
   const [file, setFile] = useState<File | null>(null);
   const [pageStart, setPageStart] = useState("");
   const [pageEnd, setPageEnd] = useState("");
@@ -128,20 +128,21 @@ export default function PaperStudyLauncher() {
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[var(--card-border)] bg-[var(--card)] px-4 text-sm font-bold transition hover:border-[var(--primary)]">
-        <FileText className="h-4 w-4 text-[var(--primary)]" /> Study from a paper
-      </button>
+      <a href="/learn/paper/new" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[var(--card-border)] bg-[var(--card)] px-4 text-sm font-bold transition hover:border-[var(--primary)]">
+        <FileText className="h-4 w-4 text-[var(--primary)]" /> Study from a paper <span aria-hidden="true">↗</span>
+      </a>
     );
   }
 
   return (
-    <section className="rounded-3xl border border-[var(--card-border)] bg-[var(--card)] p-5 shadow-sm sm:p-6" aria-label="Study from a paper">
+    <main className={standalone ? "min-h-screen bg-[var(--background)] px-4 py-6 text-[var(--foreground)] sm:px-6 sm:py-10" : ""}>
+    <section className={`rounded-3xl border border-[var(--card-border)] bg-[var(--card)] p-5 shadow-sm sm:p-6 ${standalone ? "mx-auto w-full max-w-5xl" : ""}`} aria-label="Study from a paper">
       <div className="flex items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 text-sm font-bold"><FileText className="h-4 w-4 text-[var(--primary)]" /> Study from a paper</div>
           <p className="mt-1 text-xs text-[var(--muted-foreground)]">Upload a paper. Cortex reads every page by default, then lets you narrow the lesson to specific questions if you want.</p>
         </div>
-        <button type="button" onClick={() => { setOpen(false); setFile(null); resetSelection(); }} className="rounded-lg p-2 hover:bg-[var(--surface)]" aria-label="Close"><X className="h-4 w-4" /></button>
+        {!standalone && <button type="button" onClick={() => { setOpen(false); setFile(null); resetSelection(); }} className="rounded-lg p-2 hover:bg-[var(--surface)]" aria-label="Close"><X className="h-4 w-4" /></button>}
       </div>
 
       {(loadingSessions || recentSessions.length > 0) && (
@@ -244,5 +245,6 @@ export default function PaperStudyLauncher() {
 
       {error && <p role="alert" className="mt-3 rounded-xl border border-[var(--card-border)] bg-[var(--surface)] p-3 text-xs font-medium text-[var(--destructive,#ef4444)]">{error}</p>}
     </section>
+    </main>
   );
 }
