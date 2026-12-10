@@ -327,13 +327,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ pageCount: pages.length, selectedPageStart: range.start, selectedPageEnd: range.end, questions: inspectQuestions });
     }
     if (!hasContiguousCambridgeQuestionSequence(questions)) {
-      return NextResponse.json({ error: "The paper text could not be divided into a complete, reliable sequence of Cambridge questions. Check the PDF pages or correct the question transcription before generating a lesson." }, { status: 422, code: "QUESTION_EXTRACTION_INCOMPLETE" });
+      return NextResponse.json({ error: "The paper text could not be divided into a complete, reliable sequence of Cambridge questions. Check the PDF pages or correct the question transcription before generating a lesson.", code: "QUESTION_EXTRACTION_INCOMPLETE" }, { status: 422 });
     }
     const declaredPaperTotal = pages.map(page => page.text).join("\n").match(/total mark for this paper is\s+(\d{1,3})/i);
     const declaredTotal = declaredPaperTotal ? Number(declaredPaperTotal[1]) : null;
     if (!selectedQuestionNumbers.length && range.start === 1 && range.end === pages.length &&
         !matchesDeclaredPaperMarkTotal(questions, declaredTotal)) {
-      return NextResponse.json({ error: "The extracted question marks do not add up to the paper's stated total. Check the extracted question boundaries before generating a lesson." }, { status: 422, code: "QUESTION_MARK_TOTAL_MISMATCH" });
+      return NextResponse.json({ error: "The extracted question marks do not add up to the paper's stated total. Check the extracted question boundaries before generating a lesson.", code: "QUESTION_MARK_TOTAL_MISMATCH" }, { status: 422 });
     }
 
     const rawCorrections = form.get("questionCorrections");
