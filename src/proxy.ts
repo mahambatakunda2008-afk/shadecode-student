@@ -45,8 +45,8 @@ export async function proxy(req: NextRequest): Promise<NextResponse> {
     // getClaims verifies the access-token signature locally against Supabase's
     // cached JWKS when asymmetric signing is enabled. Unlike getUser, it avoids
     // an Auth network round-trip on every protected page request.
-    const { data: { claims }, error } = await withTimeout(supabase.auth.getClaims(), 3000);
-    const userId = typeof claims?.sub === "string" ? claims.sub : null;
+    const { data, error } = await withTimeout(supabase.auth.getClaims(), 3000);
+    const userId = typeof data?.claims?.sub === "string" ? data.claims.sub : null;
     if (error || !userId) {
       const url = req.nextUrl.clone();
       url.pathname = '/auth/login';
