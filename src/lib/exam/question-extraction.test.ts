@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractTopLevelQuestionsFromPages, hasContiguousCambridgeQuestionSequence, matchesDeclaredPaperMarkTotal } from './question-extraction';
+import { assessExtractedTextQuality, extractTopLevelQuestionsFromPages, hasContiguousCambridgeQuestionSequence, matchesDeclaredPaperMarkTotal } from './question-extraction';
 
 describe('extractTopLevelQuestionsFromPages', () => {
   it('preserves question boundaries, marks, and page provenance', () => {
@@ -173,6 +173,20 @@ describe('extractTopLevelQuestionsFromPages', () => {
     expect(questions[5].questionText).toContain('α-particle with a β+ particle');
     expect(questions.every(question => question.extractionMethod === 'cambridge-numbering')).toBe(true);
     expect(questions[5].questionText).not.toContain('non-question footer glyphs');
+  });
+
+  it('flags flattened mathematical notation without confusing it with question-boundary confidence', () => {
+    const quality = assessExtractedTextQuality('The volume is 4.6 cm3 and acceleration is 9.81 m s-2. The stress is 1.5 × 10^7 Pa.');
+    expect(quality.qualityFlags).toContain('possible_math_formatting_loss');
+    expect(quality.textQualityScore).toBeLessThan(1);
+    const clean = assessExtractedTextQuality('State what is meant by a vector quantity.');
+    expect(clean).toEqual({ textQualityScore: 1, qualityFlags: [] });
+  });
+
+  it('flags replacement and private-use glyphs as extraction damage', () => {
+    const quality = assessExtractedTextQuality('Calculate the value � and compare .');
+    expect(quality.qualityFlags).toContain('replacement_characters');
+    expect(quality.qualityFlags).toContain('private_use_glyphs');
   });
 
 });
