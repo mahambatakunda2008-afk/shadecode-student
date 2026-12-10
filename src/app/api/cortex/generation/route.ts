@@ -15,8 +15,9 @@ async function authenticate(req: Request) {
   const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim();
   if (!token) return null;
   const client = admin();
-  const { data: { user }, error } = await client.auth.getUser(token);
-  return error || !user ? null : { client, user };
+  const { data: { claims }, error } = await client.auth.getClaims(token);
+  const userId = typeof claims?.sub === "string" ? claims.sub : null;
+  return error || !userId ? null : { client, user: { id: userId } };
 }
 
 function validId(id: unknown): id is string {
