@@ -90,7 +90,8 @@ describe('extractTopLevelQuestionsFromPages', () => {
     ];
     expect(matchesDeclaredPaperMarkTotal(questions, 60)).toBe(true);
     expect(matchesDeclaredPaperMarkTotal(questions.slice(0, 5), 60)).toBe(false);
-    expect(matchesDeclaredPaperMarkTotal([{ marks: null }], 60)).toBe(true);
+    expect(matchesDeclaredPaperMarkTotal([{ marks: null }], 60)).toBe(false);
+    expect(matchesDeclaredPaperMarkTotal([], 60)).toBe(false);
     expect(matchesDeclaredPaperMarkTotal(questions, null)).toBe(true);
   });
 
