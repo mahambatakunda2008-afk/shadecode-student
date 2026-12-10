@@ -46,7 +46,7 @@ export function pagesRequiringVisualInspection(pages: PaperPage[]) {
 }
 
 export function validateQuestionTraceability(
-  questions: Array<{ questionNumber: string; sourcePageStart: number; sourcePageEnd: number }>,
+  questions: Array<Pick<PaperQuestion, "questionNumber" | "sourcePageStart" | "sourcePageEnd">>,
   blocks: Array<{ questionNumbers?: string[]; sourcePages?: number[] }>,
 ) {
   if (!questions.length) return true;
