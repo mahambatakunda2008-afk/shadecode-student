@@ -211,7 +211,13 @@ export default function ExamPaperViewer({ userId, attemptId, initialSource, onDo
       setPageNumber(1);
       setScale(1);
       const firstPage = await doc.getPage(1);
-      if (generation !== loadGenerationRef.current) { await doc.destroy(); documentRef.current = null; return; }
+      if (generation !== loadGenerationRef.current) {
+        // A newer attempt may already own documentRef. Never clear its PDF
+        // while disposing this stale load.
+        if (documentRef.current === doc) documentRef.current = null;
+        await doc.destroy();
+        return;
+      }
       const dimensions = firstPage.getViewport({ scale: 1 });
       // Annotations are page-relative. Never carry them onto a different PDF
       // merely because it was opened inside the same exam attempt.
