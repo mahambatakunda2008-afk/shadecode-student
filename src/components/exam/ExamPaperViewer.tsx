@@ -161,9 +161,11 @@ export default function ExamPaperViewer({ userId, attemptId, initialSource, onDo
     setRenderedPage(0);
     renderRef.current?.cancel();
     loadingRef.current?.destroy();
-    await documentRef.current?.destroy();
-    documentRef.current = null;
+    loadingRef.current = null;
     try {
+      await documentRef.current?.destroy();
+      documentRef.current = null;
+      if (generation !== loadGenerationRef.current) return;
       const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs") as unknown as PdfJs;
       if (generation !== loadGenerationRef.current) return;
       pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/legacy/build/pdf.worker.mjs", import.meta.url).toString();
@@ -191,9 +193,12 @@ export default function ExamPaperViewer({ userId, attemptId, initialSource, onDo
       if (userId && attemptId) {
         try {
           await saveExamPaperBlob({ userId, attemptId, contentHash, fileName: file.name, blob: file });
+          if (generation !== loadGenerationRef.current) return;
           setRestoreNotice(null);
         } catch {
-          setRestoreNotice("Paper opened, but this browser could not save its PDF for recovery after closing. Keep the original file available.");
+          if (generation === loadGenerationRef.current) {
+            setRestoreNotice("Paper opened, but this browser could not save its PDF for recovery after closing. Keep the original file available.");
+          }
         }
       }
       if (generation !== loadGenerationRef.current) return;
