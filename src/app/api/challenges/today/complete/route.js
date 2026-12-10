@@ -5,108 +5,58 @@ export const dynamic = "force-dynamic";
 
 export async function POST(req) {
   try {
-    const supabase = createServerClient();
     const body = await req.json();
-    const challengeId = body?.challengeId;
+    const challengeId = typeof body?.challengeId === "string" ? body.challengeId : "";
 
-    if (!challengeId) {
-      return Response.json(
-        {
-          error: "Challenge ID is required",
-        },
-        {
-          status: 400,
-        }
-      );
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(challengeId)) {
+      return Response.json({ error: "A valid challenge ID is required" }, { status: 400 });
     }
 
-    // Get authenticated user from session cookie
     const authClient = await createSupabaseServerClient();
-    const { data: { user } } = await authClient.auth.getUser();
+    const { data: { user }, error: authError } = await authClient.auth.getUser();
 
-    if (!user) {
-      return Response.json(
-        { error: "Unauthorized" },
-        { status: 401 }
-      );
+    if (authError || !user) {
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const userId = user.id;
+    const supabase = createServerClient();
 
-    const { data: challengeRow, error: fetchError } = await supabase
+    // Check ownership before invoking the service-role-only atomic function.
+    const { data: ownedChallenge, error: ownershipError } = await supabase
       .from("daily_challenges")
-      .select("*")
+      .select("id")
       .eq("id", challengeId)
-      .eq("user_id", userId)
-      .single();
+      .eq("user_id", user.id)
+      .maybeSingle();
 
-    if (fetchError || !challengeRow) {
-      return Response.json(
-        {
-          error: "Challenge not found",
-        },
-        {
-          status: 404,
-        }
-      );
+    if (ownershipError) throw ownershipError;
+    if (!ownedChallenge) {
+      return Response.json({ error: "Challenge not found" }, { status: 404 });
     }
 
-    // Prevent XP farming
-    if (challengeRow.completed) {
-      return Response.json({
-        success: true,
-        already_completed: true,
-        xp_awarded: 0,
-      });
-    }
+    // The database function locks the row and awards XP in the same
+    // transaction, so parallel completion requests cannot farm XP.
+    const { data, error } = await supabase.rpc("complete_daily_challenge", {
+      p_challenge_id: challengeId,
+    });
 
-    const xpReward =
-      challengeRow?.challenge?.xp_reward || 50;
+    if (error) throw error;
+    const result = Array.isArray(data) ? data[0] : data;
 
-    const { error: updateError } = await supabase
-      .from("daily_challenges")
-      .update({
-        completed: true,
-        completed_at: new Date().toISOString(),
-      })
-      .eq("id", challengeId)
-      .eq("user_id", userId);
-
-    if (updateError) {
-      throw updateError;
-    }
-
-    // XP logging
-    try {
-      await supabase.from("xp").insert({
-        user_id: userId,
-        amount: xpReward,
-        source: "daily_challenge",
-        challenge_id: challengeId,
-        created_at: new Date().toISOString(),
-      });
-    } catch (xpError) {
-      console.error(
-        "XP award failed but challenge completed:",
-        xpError
-      );
+    if (!result?.success) {
+      return Response.json({ error: "Challenge not found" }, { status: 404 });
     }
 
     return Response.json({
       success: true,
-      xp_awarded: xpReward,
+      already_completed: result.already_completed === true,
+      xp_awarded: result.xp_awarded ?? 0,
+      total_xp: result.total_xp ?? null,
+      level: result.level ?? null,
       challenge_completed: true,
     });
   } catch (err) {
-    console.error(err);
-
-    return Response.json(
-      {
-        error: "Failed to complete challenge",
-      },
-      {
-        status: 500,
-      }
-    );
+    console.error("[daily-challenge] completion failed:", err);
+    return Response.json({ error: "Failed to complete challenge" }, { status: 500 });
   }
 }
