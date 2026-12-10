@@ -462,7 +462,9 @@ test("exam simulation: can an exam be started offline", async ({ page, context }
 test("more screens open offline", async ({ page, context }) => {
   test.setTimeout(280_000);
   await signIn(page);
-  const routes = ["/analytics", "/insights/history", "/leaderboard", "/projects", "/subjects", "/studyspace", "/workmate", "/cortex-verify", "/code-lab", "/comp-lab", "/practical-practice", "/discovery", "/support", "/feedback"];
+  // /workmate is a legacy server redirect to /cortex-verify, not a distinct app screen.
+  // Its redirect response cannot be cached as an offline document; test the destination instead.
+  const routes = ["/analytics", "/insights/history", "/leaderboard", "/projects", "/subjects", "/studyspace", "/cortex-verify", "/code-lab", "/comp-lab", "/practical-practice", "/discovery", "/support", "/feedback"];
   for (const r of routes) { await page.goto(r, { waitUntil: "domcontentloaded" }).catch(() => undefined); await page.waitForTimeout(1500); }
   await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(2500);
