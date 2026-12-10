@@ -393,7 +393,12 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
   const retakeConfirm = page.getByRole("button", { name: "Confirm Answer" });
   await expect(retakeConfirm).toBeEnabled({ timeout: 10_000 });
   await retakeConfirm.click();
-  await expect(page.getByRole("button", { name: /^(Next Question|Verify & See Results)$/ })).toBeVisible({ timeout: 15_000 });
+  const retakeProgression = page.getByRole("button", { name: /^(Next Question|Verify & See Results)$/ }).first();
+  await expect(retakeProgression).toBeVisible({ timeout: 15_000 });
+  // Confirm performs an asynchronous durable checkpoint. The progression
+  // control remains disabled until that write completes, so wait for the
+  // committed state before reloading and verifying the recovered answer.
+  await expect(retakeProgression).toBeEnabled({ timeout: 15_000 });
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(answerGroup).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole("radio").first()).toHaveAttribute("aria-checked", "true", { timeout: 10_000 });
