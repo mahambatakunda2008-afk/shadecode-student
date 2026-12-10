@@ -71,6 +71,14 @@ describe("paper visual inspection page selection", () => {
     expect(pagesRequiringVisualInspection(pages)).toEqual(references.map(([pageNumber]) => pageNumber));
   });
 
+  it("does not treat ordinary instruction wording as a visual reference", () => {
+    const pages = [
+      { pageNumber: 1, text: "The number of marks for each question is shown in brackets [ ].", textHash: "a", visual: { width: 595, height: 842, imageCount: 0, vectorGraphicCount: 0, hasVisualContent: false } },
+      { pageNumber: 2, text: "The sphere moves as shown in Fig. 1.1.", textHash: "b", visual: { width: 595, height: 842, imageCount: 0, vectorGraphicCount: 0, hasVisualContent: false } },
+    ];
+    expect(pagesRequiringVisualInspection(pages)).toEqual([2]);
+  });
+
   it("includes pages with detected graphics and pages whose wording references visuals", () => {
     const pages = [
       { pageNumber: 3, text: "Define momentum.", textHash: "a", visual: { width: 612, height: 792, imageCount: 0, vectorGraphicCount: 0, hasVisualContent: false } },
