@@ -137,4 +137,14 @@ describe("Exam Sim local autosave feedback", () => {
     expect(cleanup).toContain("void document?.destroy()");
   });
 
+  it("clears in-progress handwriting when the active PDF attempt changes", () => {
+    const viewer = read("src/components/exam/ExamPaperViewer.tsx");
+    const resetStart = viewer.indexOf("}, [userId, attemptId]);");
+    const effectStart = viewer.lastIndexOf("useEffect(() => {", resetStart);
+    const reset = viewer.slice(effectStart, resetStart);
+    expect(reset).toContain("activeStrokeRef.current = null");
+    expect(reset).toContain("setActiveStrokes([])");
+    expect(reset).toContain("loadGenerationRef.current += 1");
+  });
+
 });
