@@ -161,7 +161,6 @@ export function extractTopLevelQuestionsFromPages(pages: ExtractedPage[]): Extra
           // content and must not extend the previous question's page span.
           /^\*\s*[\d\s]{10,}\s*\*$/.test(line) ||
           /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(line) ||
-          /^\d{1,3}$/.test(line) && !/^\s*\(\s*a\s*\)/i.test(lines[lineIndex + 1] ?? "") ||
           /^\d{4}\/\d{2}\/[^\s]+\/[^\s]+\/\d{2}$/.test(line) ||
           /^©\s*UCLES\b/i.test(line) || /^\[\s*Turn over\s*\]$/i.test(line) ||
           /^(?:BLANK PAGE|THIS PAGE IS INTENTIONALLY LEFT BLANK)$/i.test(line)) {
@@ -176,6 +175,10 @@ export function extractTopLevelQuestionsFromPages(pages: ExtractedPage[]): Extra
         line = `${numberOnly[1]} (a) ${nextCambridgePart[1]}`;
         lineIndex += 1;
       }
+      // A standalone numeral at the top of a Cambridge page is usually
+      // the printed page number. Only discard it after giving the split
+      // question-number + (a) form above a chance to rejoin.
+      if (/^\d{1,3}$/.test(line)) continue;
       const explicit = EXPLICIT_TOP_LEVEL.exec(line);
       const cambridge = explicit ? null : CAMBRIDGE_TOP_LEVEL.exec(line);
       const plain = explicit || cambridge ? null : PLAIN_TOP_LEVEL.exec(line);
