@@ -345,7 +345,6 @@ export async function POST(req: Request) {
 
     const pages = await extractPdfPages(file);
     if (!pages.length) return NextResponse.json({ error: "No pages could be extracted from this PDF." }, { status: 422 });
-    if (pages.length > MAX_PAGES) return NextResponse.json({ error: `This PDF has ${pages.length} pages. For now, select a paper of ${MAX_PAGES} pages or fewer.` }, { status: 413 });
 
     const rawPageStart = form.get("pageStart");
     const rawPageEnd = form.get("pageEnd");
@@ -355,6 +354,9 @@ export async function POST(req: Request) {
       pages.length,
     );
     const selectedPages = pages.slice(range.start - 1, range.end);
+    if (selectedPages.length > MAX_PAGES) {
+      return NextResponse.json({ error: `The selected range contains ${selectedPages.length} pages. For now, process up to ${MAX_PAGES} pages at a time.` }, { status: 413 });
+    }
     // Cambridge prints the syllabus code (e.g. 9702/22) on the cover page, so scan the whole document, not only the selection.
     const paperScope = detectPaperScope(pages.map(page => page.text));
     if (paperScope?.syllabusId) {
