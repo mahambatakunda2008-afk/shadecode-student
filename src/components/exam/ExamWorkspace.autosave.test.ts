@@ -90,6 +90,15 @@ describe("Exam Sim local autosave feedback", () => {
     expect(canvas).toContain("onWorkingChange?.(value)");
   });
 
+  it("closes a late IndexedDB connection when a blocked paper-store open is retried", () => {
+    const storage = read("src/lib/local-first/exam-paper-blob.ts");
+    expect(storage).toContain("let settled = false");
+    expect(storage).toContain("request.onblocked = () => {");
+    expect(storage).toContain("if (settled) {");
+    expect(storage).toContain("db.close();");
+    expect(storage).toContain("reject(new Error(\"Local paper storage is busy in another tab.");
+  });
+
   it("does not let a previous attempt's asynchronous PDF save change the active attempt's recovery notice", () => {
     const viewer = read("src/components/exam/ExamPaperViewer.tsx");
     const saveStart = viewer.indexOf("await saveExamPaperBlob");
