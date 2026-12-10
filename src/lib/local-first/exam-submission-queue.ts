@@ -101,6 +101,9 @@ async function runQueuedExamSubmissionSync(userId: string, accessToken: string):
             pendingServerMark: false,
             submittedAt: item.submittedAt,
             paperMode: item.paperMode,
+            paperSource: item.paperSource,
+            paperAnnotations: item.paperAnnotations,
+            answerBooklet: item.answerBooklet,
           },
         });
       await localFirstStore.remove({ id: record.id, entity: "exam_submission", userId });
