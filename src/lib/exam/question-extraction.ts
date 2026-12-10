@@ -58,6 +58,13 @@ export function assessExtractedTextQuality(text: string) {
   let previousGlyph = "";
   let glyphRunLength = 0;
   for (const glyph of text) {
+    // PDF text layers commonly contain alignment padding. Repeated spaces or
+    // tabs are layout, not damaged glyphs, and must not trigger visual review.
+    if (/\s/.test(glyph)) {
+      previousGlyph = "";
+      glyphRunLength = 0;
+      continue;
+    }
     glyphRunLength = glyph === previousGlyph ? glyphRunLength + 1 : 1;
     previousGlyph = glyph;
     if (glyphRunLength >= 8) {
