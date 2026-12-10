@@ -45,6 +45,9 @@ describe("paper visual inspection page selection", () => {
       { pageNumber: 3, text: "Define momentum.", textHash: "a", visual: { width: 612, height: 792, imageCount: 0, vectorGraphicCount: 0, hasVisualContent: false } },
       { pageNumber: 4, text: "Use Fig. 2.1 to determine the gradient.", textHash: "b", visual: { width: 612, height: 792, imageCount: 0, vectorGraphicCount: 0, hasVisualContent: false } },
       { pageNumber: 5, text: "Calculate the resistance.", textHash: "c", visual: { width: 612, height: 792, imageCount: 1, vectorGraphicCount: 0, hasVisualContent: true } },
+      // PDF.js reports vector paths for text glyphs too. A path count alone
+      // must not turn an otherwise text-only page into a diagram requirement.
+      { pageNumber: 6, text: "State the principle of conservation of momentum.", textHash: "d", visual: { width: 612, height: 792, imageCount: 0, vectorGraphicCount: 209, hasVisualContent: false } },
     ];
     expect(pagesRequiringVisualInspection(pages)).toEqual([4, 5]);
   });
