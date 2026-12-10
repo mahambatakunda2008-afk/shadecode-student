@@ -20,7 +20,7 @@ const item = {
   topic: "Algebra", level: "A-Level standard",
   questions: [{ id: 1, type: "multiple_choice" as const, question: "2+2?", options: ["3", "4"], marks: 1, topic: "Algebra" }],
   answers: [{ questionId: 1, answer: "4", timeSpent: 5 }],
-  timeTaken: 5, submittedAt: "2026-12-09T10:00:00.000Z",
+  timeTaken: 5, submittedAt: "2026-12-09T10:00:00.000Z", paperProof: "verified-paper-proof",
 };
 
 const local = {
