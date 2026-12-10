@@ -23,6 +23,7 @@ export default function ExamPaperViewer({ userId, attemptId, initialSource, onDo
   const inputRef = useRef<HTMLInputElement>(null);
   const inkCanvasRef = useRef<HTMLCanvasElement>(null);
   const activeStrokeRef = useRef<ExamPaperStroke | null>(null);
+  const activeStrokePageRef = useRef<number | null>(null);
   const documentRef = useRef<PdfDocument | null>(null);
   const loadingRef = useRef<{ destroy: () => void } | null>(null);
   const renderRef = useRef<{ cancel: () => void } | null>(null);
@@ -129,6 +130,7 @@ export default function ExamPaperViewer({ userId, attemptId, initialSource, onDo
     event.currentTarget.setPointerCapture(event.pointerId);
     const stroke: ExamPaperStroke = { id: crypto.randomUUID(), tool, color: tool === "eraser" ? "#000000" : tool === "highlighter" ? "#facc15" : "#172554", width: tool === "highlighter" ? 0.018 : tool === "eraser" ? 0.035 : 0.0035, points: [pointFromEvent(event)] };
     activeStrokeRef.current = stroke;
+    activeStrokePageRef.current = pageNumber - 1;
     setActiveStrokes((current) => [...current, stroke]);
   };
   const moveInk = (event: ReactPointerEvent<HTMLCanvasElement>) => {
@@ -142,9 +144,15 @@ export default function ExamPaperViewer({ userId, attemptId, initialSource, onDo
     const finished = activeStrokeRef.current;
     if (!finished) return;
     activeStrokeRef.current = null;
-    const next = activeStrokes.map((stroke) => stroke.id === finished.id ? finished : stroke);
-    setActiveStrokes(next);
-    onAnnotationsChange?.(pageNumber - 1, next);
+    const strokePage = activeStrokePageRef.current;
+    activeStrokePageRef.current = null;
+    if (strokePage === null) return;
+    // A student can change pages before releasing the pointer. Commit the
+    // stroke to the page where it began, not whichever page is now visible.
+    const existing = annotations.find((entry) => entry.pageIndex === strokePage)?.strokes ?? [];
+    const next = [...existing.filter((stroke) => stroke.id !== finished.id), finished];
+    if (strokePage === pageNumber - 1) setActiveStrokes(next);
+    onAnnotationsChange?.(strokePage, next);
   };
   const undoInk = () => {
     const next = activeStrokes.slice(0, -1);
@@ -201,6 +209,8 @@ export default function ExamPaperViewer({ userId, attemptId, initialSource, onDo
       // Annotations are page-relative. Never carry them onto a different PDF
       // merely because it was opened inside the same exam attempt.
       if (loadedContentHashRef.current && loadedContentHashRef.current !== contentHash) {
+        activeStrokeRef.current = null;
+        activeStrokePageRef.current = null;
         for (const annotation of annotations) onAnnotationsChange?.(annotation.pageIndex, []);
         setActiveStrokes([]);
       }
@@ -236,6 +246,7 @@ export default function ExamPaperViewer({ userId, attemptId, initialSource, onDo
     documentRef.current = null;
     void previousDocument?.destroy();
     activeStrokeRef.current = null;
+    activeStrokePageRef.current = null;
     loadedContentHashRef.current = initialSource?.contentHash ?? "";
     setActiveStrokes([]);
     setPageCount(0);
