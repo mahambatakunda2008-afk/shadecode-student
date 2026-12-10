@@ -36,17 +36,19 @@ describe("POST /api/traction/event", () => {
     expect(adminInsert.mock.calls[0][0]).toMatchObject({ user_id: null, name: "landing_viewed" });
     expect(userInsert).not.toHaveBeenCalled();
   });
-  it("keeps signed-in users on their own RLS-scoped client", async () => {
+  it("writes signed-in events with the verified user id through the server client", async () => {
     currentUser = { id: "user-1" };
     const res = await post(valid);
     expect(res.status).toBe(200);
-    expect(userInsert.mock.calls[0][0]).toMatchObject({ user_id: "user-1" });
-    expect(adminInsert).not.toHaveBeenCalled();
+    expect(adminInsert.mock.calls[0][0]).toMatchObject({ user_id: "user-1" });
+    expect(userInsert).not.toHaveBeenCalled();
   });
-  it("falls back to the user client if the service key is not configured", async () => {
+  it("fails closed when the server-side service key is unavailable", async () => {
     adminAvailable = false;
-    await post(valid);
-    expect(userInsert).toHaveBeenCalledTimes(1);
+    const res = await post(valid);
+    expect(res.status).toBe(503);
+    expect(adminInsert).not.toHaveBeenCalled();
+    expect(userInsert).not.toHaveBeenCalled();
   });
   it("drops oversized properties instead of storing them", async () => {
     await post({ ...valid, properties: { blob: "x".repeat(5000) } });
