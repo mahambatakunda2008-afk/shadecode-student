@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import {
   NAVIGATION_PAYLOAD_CACHE_PREFIX,
@@ -8,15 +8,20 @@ import {
   savedNavigationPaths,
 } from "@/lib/offline/navigationPayloads";
 
+const PAGE_CACHE_NAME = "shadecode-pages-v10";
+const normalizePath = (pathname: string) =>
+  pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+
 /**
- * Next.js client transitions require a server Flight (RSC) response. When offline, ordinary in-app links become
- * document navigations so the service worker can serve the saved HTML route, unless the service worker has a saved
- * navigation payload for the destination: then the router is allowed to make a soft (instant) transition. If a saved
- * payload cannot be used, the service worker answers with a clean error and Next itself falls back to a document load.
+ * Keep the current React screen mounted when an offline destination has neither
+ * a reusable Flight payload nor a saved HTML document. Reloading an unavailable
+ * destination would replace a working screen with the generic offline fallback.
  */
 export default function OfflineNavigationFallback() {
   const pathname = usePathname();
   const savedPaths = useRef<Set<string>>(new Set());
+  const savedDocuments = useRef<Set<string>>(new Set());
+  const [unavailableNotice, setUnavailableNotice] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -28,15 +33,29 @@ export default function OfflineNavigationFallback() {
           if (!name.startsWith(NAVIGATION_PAYLOAD_CACHE_PREFIX)) continue;
           for (const request of await (await caches.open(name)).keys()) urls.push(request.url);
         }
-        if (!cancelled) savedPaths.current = savedNavigationPaths(urls, window.location.origin);
+        const documents = new Set<string>();
+        const pageCache = await caches.open(PAGE_CACHE_NAME);
+        for (const request of await pageCache.keys()) {
+          const url = new URL(request.url);
+          documents.add(normalizePath(url.pathname));
+        }
+        if (!cancelled) {
+          savedPaths.current = savedNavigationPaths(urls, window.location.origin);
+          savedDocuments.current = documents;
+        }
       } catch {
-        // Keep the previous list; the safe default is a document navigation.
+        // Keep the previous inventory. Unknown destinations are not safe to reload offline.
       }
     };
-    // Payloads are saved just after a navigation completes, and the list must be ready before the connection drops.
-    const timer = window.setTimeout(refresh, 1500);
+    const timer = window.setTimeout(() => void refresh(), 300);
     window.addEventListener("offline", refresh);
-    return () => { cancelled = true; window.clearTimeout(timer); window.removeEventListener("offline", refresh); };
+    window.addEventListener("online", refresh);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      window.removeEventListener("offline", refresh);
+      window.removeEventListener("online", refresh);
+    };
   }, [pathname]);
 
   useEffect(() => {
@@ -58,7 +77,15 @@ export default function OfflineNavigationFallback() {
 
       event.preventDefault();
       event.stopImmediatePropagation();
-      window.location.assign(destination.href);
+
+      // A cached document can be opened through the worker even without an RSC
+      // payload. Otherwise stay on the current screen; never force a dead reload.
+      if (savedDocuments.current.has(normalizePath(destination.pathname))) {
+        window.location.assign(destination.href);
+        return;
+      }
+      setUnavailableNotice(true);
+      window.setTimeout(() => setUnavailableNotice(false), 2800);
     };
 
     // Capture before Next.js Link's bubble-phase router handler.
@@ -66,5 +93,13 @@ export default function OfflineNavigationFallback() {
     return () => document.removeEventListener("click", onClick, true);
   }, []);
 
-  return null;
+  return unavailableNotice ? (
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed bottom-4 left-1/2 z-[80] -translate-x-1/2 rounded-full border border-[var(--card-border)] bg-[var(--surface)] px-4 py-2 text-xs font-medium text-[var(--foreground)] shadow-lg"
+    >
+      That screen isn’t saved on this device yet. Your current work is still here.
+    </div>
+  ) : null;
 }
