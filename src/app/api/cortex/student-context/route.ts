@@ -20,10 +20,10 @@ export async function GET(request: Request) {
       : await createSupabaseServerClient();
     // Verify the JWT signature once. getClaims uses cached JWKS verification
     // for asymmetric signing keys and avoids a /auth/v1/user round-trip.
-    const { data: { claims }, error: authError } = accessToken
+    const { data: claimsData, error: authError } = accessToken
       ? await supabase.auth.getClaims(accessToken)
       : await supabase.auth.getClaims();
-    const userId = typeof claims?.sub === "string" ? claims.sub : null;
+    const userId = typeof claimsData?.claims?.sub === "string" ? claimsData.claims.sub : null;
     if (authError || !userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     const curriculum = await resolveUserSystemCurriculum(userId, subjectId, accessToken);
     const verifiedSyllabusId = curriculum.resolved.status === "resolved"
