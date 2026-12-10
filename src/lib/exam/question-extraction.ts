@@ -48,7 +48,7 @@ export function assessExtractedTextQuality(text: string) {
   if (/\b(?:cm|mm|km|m|s|kg|N|Pa|J|W|V|A)\s*[-+]?\d{1,2}\b|\b\d+(?:\.\d+)?\s*[×x]\s*10\s*\^?\s*[-+]?\d+/i.test(text)) {
     flags.push("possible_math_formatting_loss");
   }
-  if (/(.)\1{7,}/u.test(text)) flags.push("repeated_glyphs");
+  if (/(.)\1{7,}/.test(text)) flags.push("repeated_glyphs");
   const score = Math.max(0, 1 - flags.reduce((total, flag) => total + (flag === "possible_math_formatting_loss" ? 0.08 : 0.3), 0));
   return { textQualityScore: Number(score.toFixed(2)), qualityFlags: flags };
 }
