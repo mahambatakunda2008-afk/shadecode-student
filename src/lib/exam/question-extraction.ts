@@ -222,3 +222,11 @@ export function hasContiguousCambridgeQuestionSequence(
   if (numbers.some(number => !Number.isInteger(number) || number < 1)) return false;
   return numbers.every((number, index) => index === 0 || number === numbers[index - 1] + 1);
 }
+
+export function matchesDeclaredPaperMarkTotal(
+  questions: Array<Pick<ExtractedQuestion, "marks">>,
+  declaredTotal: number | null,
+): boolean {
+  if (!questions.length || declaredTotal === null || questions.some(question => question.marks === null)) return true;
+  return questions.reduce((sum, question) => sum + (question.marks ?? 0), 0) === declaredTotal;
+}
