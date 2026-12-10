@@ -1,6 +1,7 @@
 import "server-only";
 
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { createClient as createSupabaseClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { deriveRecurringMistakes, deriveRepeatedTopicErrors, type RecurringMistake, type RepeatedTopicError } from "./mistake-patterns";
 import { deriveSpacedRetrievalEvidence, type SpacedRetrievalEvidence } from "./spaced-retrieval";
 import { deriveEvidenceBasedReviewSuggestions, type EvidenceBasedReviewSuggestion } from "./review-suggestions";
@@ -127,6 +128,34 @@ export interface CortexStudentContext {
  * second Auth network request while preserving RLS-scoped database reads.
  * Query failures throw; absent rows are represented as insufficient evidence.
  */
+/**
+ * Verify a bearer token (or the current cookie session) and resolve Cortex
+ * context. Use this wrapper when the caller does not already have a verified
+ * request-scoped Supabase client and subject ID.
+ */
+export async function resolveCortexStudentContextFromToken(
+  accessToken?: string,
+  syllabusId?: string | null,
+  curriculumIdentity?: { boardId: string; qualificationId: string; syllabusVersion: string; subjectId: string },
+): Promise<CortexStudentContext> {
+  const supabase = accessToken
+    ? createSupabaseClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+        {
+          auth: { autoRefreshToken: false, persistSession: false },
+          global: { headers: { Authorization: `Bearer ${accessToken}` } },
+        },
+      )
+    : await createSupabaseServerClient();
+  const { data, error } = accessToken
+    ? await supabase.auth.getClaims(accessToken)
+    : await supabase.auth.getClaims();
+  const userId = typeof data?.claims?.sub === "string" ? data.claims.sub : null;
+  if (error || !userId) throw new Error("UNAUTHENTICATED");
+  return resolveAuthenticatedCortexStudentContext(supabase, userId, syllabusId, curriculumIdentity);
+}
+
 export async function resolveAuthenticatedCortexStudentContext(
   supabase: SupabaseClient,
   userId: string,
