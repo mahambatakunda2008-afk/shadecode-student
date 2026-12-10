@@ -7,7 +7,7 @@ let adminAvailable = true;
 
 vi.mock("@/lib/supabase/server", () => ({
   createSupabaseServerClient: async () => ({
-    auth: { getUser: async () => ({ data: { user: currentUser } }) },
+    auth: { getClaims: async () => ({ data: currentUser ? { claims: { sub: currentUser.id } } : null, error: null }) },
     from: () => ({ upsert: userInsert }),
   }),
 }));
