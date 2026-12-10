@@ -31,8 +31,8 @@ export default function PaperStudyLauncher() {
   const inputRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [file, setFile] = useState<File | null>(null);
-  const [pageStart, setPageStart] = useState("1");
-  const [pageEnd, setPageEnd] = useState("8");
+  const [pageStart, setPageStart] = useState("");
+  const [pageEnd, setPageEnd] = useState("");
   const [questions, setQuestions] = useState<Question[]>([]);
   const [selectedQuestions, setSelectedQuestions] = useState<string[]>([]);
   const [corrections, setCorrections] = useState<Record<string, string>>({});
@@ -75,8 +75,8 @@ export default function PaperStudyLauncher() {
     try {
       const form = new FormData();
       form.set("file", file);
-      form.set("pageStart", pageStart);
-      form.set("pageEnd", pageEnd);
+      if (pageStart.trim()) form.set("pageStart", pageStart.trim());
+      if (pageEnd.trim()) form.set("pageEnd", pageEnd.trim());
       form.set("inspect", "1");
       const response = await fetch("/api/learn/paper", { method: "POST", body: form, cache: "no-store" });
       const data = await response.json().catch(() => ({}));
@@ -100,8 +100,8 @@ export default function PaperStudyLauncher() {
     try {
       const form = new FormData();
       form.set("file", file);
-      form.set("pageStart", pageStart);
-      form.set("pageEnd", pageEnd);
+      if (pageStart.trim()) form.set("pageStart", pageStart.trim());
+      if (pageEnd.trim()) form.set("pageEnd", pageEnd.trim());
       if (cloudConsent) form.set("cloudConsent", "1");
       if (selectedQuestions.length) form.set("questionNumbers", JSON.stringify(selectedQuestions));
       const questionCorrections = Object.entries(corrections)
@@ -139,7 +139,7 @@ export default function PaperStudyLauncher() {
       <div className="flex items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 text-sm font-bold"><FileText className="h-4 w-4 text-[var(--primary)]" /> Study from a paper</div>
-          <p className="mt-1 text-xs text-[var(--muted-foreground)]">Choose pages first, then choose the exact questions Cortex should teach.</p>
+          <p className="mt-1 text-xs text-[var(--muted-foreground)]">Upload a paper. Cortex reads every page by default, then lets you narrow the lesson to specific questions if you want.</p>
         </div>
         <button type="button" onClick={() => { setOpen(false); setFile(null); resetSelection(); }} className="rounded-lg p-2 hover:bg-[var(--surface)]" aria-label="Close"><X className="h-4 w-4" /></button>
       </div>
@@ -170,13 +170,13 @@ export default function PaperStudyLauncher() {
           <span className="min-w-0 truncate text-sm font-semibold">{file ? file.name : "Choose PDF question paper"}</span>
         </button>
         <input ref={inputRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => { setFile(e.target.files?.[0] ?? null); resetSelection(); }} />
-        <label className="flex min-h-12 items-center gap-2 rounded-xl border border-[var(--card-border)] bg-[var(--surface)] px-3 text-xs font-semibold">From <input inputMode="numeric" min="1" type="number" value={pageStart} onChange={(e) => { setPageStart(e.target.value); resetSelection(); }} className="w-12 bg-transparent text-center outline-none" /></label>
-        <label className="flex min-h-12 items-center gap-2 rounded-xl border border-[var(--card-border)] bg-[var(--surface)] px-3 text-xs font-semibold">To <input inputMode="numeric" min="1" type="number" value={pageEnd} onChange={(e) => { setPageEnd(e.target.value); resetSelection(); }} className="w-12 bg-transparent text-center outline-none" /></label>
+        <label className="flex min-h-12 items-center gap-2 rounded-xl border border-[var(--card-border)] bg-[var(--surface)] px-3 text-xs font-semibold">From <input aria-label="First page (optional)" placeholder="All" inputMode="numeric" min="1" type="number" value={pageStart} onChange={(e) => { setPageStart(e.target.value); resetSelection(); }} className="w-12 bg-transparent text-center outline-none" /></label>
+        <label className="flex min-h-12 items-center gap-2 rounded-xl border border-[var(--card-border)] bg-[var(--surface)] px-3 text-xs font-semibold">To <input aria-label="Last page (optional)" placeholder="All" inputMode="numeric" min="1" type="number" value={pageEnd} onChange={(e) => { setPageEnd(e.target.value); resetSelection(); }} className="w-12 bg-transparent text-center outline-none" /></label>
       </div>
 
       {!inspected ? (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-[11px] text-[var(--muted-foreground)]">Default: first 8 pages. We inspect numbering before generating anything so question provenance stays explicit.</p>
+          <p className="text-[11px] text-[var(--muted-foreground)]">Default: all pages in the PDF. Leave both page fields blank to read the complete paper, or enter a range to narrow it.</p>
           <button type="button" onClick={() => void inspectPaper()} disabled={!file || busy} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-5 text-sm font-bold text-[var(--primary-foreground)] disabled:opacity-50">
             {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Reading paper…</> : "Read paper"}
           </button>
