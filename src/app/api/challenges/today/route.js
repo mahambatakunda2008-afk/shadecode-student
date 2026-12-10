@@ -120,7 +120,7 @@ export async function GET() {
     const [{ data: subjects, error: subjectsError }, { data: tasks, error: tasksError }, { data: exams, error: examsError }] =
       await Promise.all([
         supabase.from("subjects").select("name, user_id").eq("user_id", userId),
-        supabase.from("tasks").select("title, completed, due_date, user_id").eq("user_id", userId),
+        supabase.from("tasks").select("title, completed, user_id").eq("user_id", userId),
         supabase.from("exams").select("subject, exam_date, user_id").eq("user_id", userId),
       ]);
 
