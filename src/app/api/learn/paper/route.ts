@@ -33,7 +33,7 @@ type VisualAnalysis = {
   confidence: number;
 };
 type Plan = { title?: string; overview?: string; subject?: string; level?: string; board?: string; topics?: string[]; visualAnalysis?: VisualAnalysis[]; blocks?: Block[] };
-type QuestionSelection = Pick<PaperQuestionCorrection, "questionNumber"> & { sourcePageStart: number; sourcePageEnd: number };
+type QuestionSelection = { questionNumber: string; sourcePageStart: number; sourcePageEnd: number };
 
 function adminClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
