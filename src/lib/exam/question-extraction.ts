@@ -213,3 +213,12 @@ export function extractTopLevelQuestions(text: string): ExtractedQuestion[] {
 export function normalizeExtractedQuestionText(text: string): string {
   return cleanBlock(text.split('\n'));
 }
+
+export function hasContiguousCambridgeQuestionSequence(
+  questions: Array<Pick<ExtractedQuestion, "questionNumber" | "extractionMethod">>,
+): boolean {
+  if (!questions.length || !questions.every(question => question.extractionMethod === "cambridge-numbering")) return true;
+  const numbers = questions.map(question => Number(question.questionNumber));
+  if (numbers.some(number => !Number.isInteger(number) || number < 1)) return false;
+  return numbers.every((number, index) => index === 0 || number === numbers[index - 1] + 1);
+}
