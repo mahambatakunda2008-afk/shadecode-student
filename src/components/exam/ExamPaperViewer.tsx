@@ -37,6 +37,7 @@ export default function ExamPaperViewer({ userId, attemptId, initialSource, onDo
   const [renderedPage, setRenderedPage] = useState(0);
   const [restoreNotice, setRestoreNotice] = useState<string | null>(null);
   const restoredKeyRef = useRef("");
+  const restoreIdentityRef = useRef("");
   const openFileRef = useRef<(file?: File, expectedContentHash?: string) => Promise<void>>(async () => undefined);
 
   useEffect(() => () => {
@@ -199,9 +200,12 @@ export default function ExamPaperViewer({ userId, attemptId, initialSource, onDo
   openFileRef.current = openFile;
 
   useEffect(() => {
-    if (!userId || !attemptId || !initialSource?.contentHash) return;
-    const restoreKey = `${userId}:${attemptId}:${initialSource.contentHash}`;
-    if (restoredKeyRef.current === restoreKey || pageCount > 0 || loading) return;
+    const restoreKey = userId && attemptId && initialSource?.contentHash ? `${userId}:${attemptId}:${initialSource.contentHash}` : "";
+    if (restoreIdentityRef.current !== restoreKey) {
+      restoreIdentityRef.current = restoreKey;
+      restoredKeyRef.current = "";
+    }
+    if (!restoreKey || restoredKeyRef.current === restoreKey || pageCount > 0 || loading) return;
     restoredKeyRef.current = restoreKey;
     let cancelled = false;
     void getExamPaperBlob(userId, attemptId, initialSource.contentHash).then((saved) => {
