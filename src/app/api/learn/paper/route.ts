@@ -329,13 +329,6 @@ export async function POST(req: Request) {
     if (!hasContiguousCambridgeQuestionSequence(questions)) {
       return NextResponse.json({ error: "The paper text could not be divided into a complete, reliable sequence of Cambridge questions. Check the PDF pages or correct the question transcription before generating a lesson.", code: "QUESTION_EXTRACTION_INCOMPLETE" }, { status: 422 });
     }
-    const declaredPaperTotal = pages.map(page => page.text).join("\n").match(/total mark for this paper is\s+(\d{1,3})/i);
-    const declaredTotal = declaredPaperTotal ? Number(declaredPaperTotal[1]) : null;
-    if (!selectedQuestionNumbers.length && range.start === 1 && range.end === pages.length &&
-        !matchesDeclaredPaperMarkTotal(questions, declaredTotal)) {
-      return NextResponse.json({ error: "The extracted question marks do not add up to the paper's stated total. Check the extracted question boundaries before generating a lesson.", code: "QUESTION_MARK_TOTAL_MISMATCH" }, { status: 422 });
-    }
-
     const rawCorrections = form.get("questionCorrections");
     let requestedCorrections: PaperQuestionCorrection[] = [];
     if (typeof rawCorrections === "string" && rawCorrections.trim()) {
@@ -369,6 +362,13 @@ export async function POST(req: Request) {
     const selectedQuestionNumbers = questionSelection.requestedNumbers.filter(number => !questionSelection.missingNumbers.includes(number));
     if (requestedQuestionNumbers.length > 0 && selectedQuestionNumbers.length === 0) {
       return NextResponse.json({ error: "None of the selected questions could be traced to the extracted paper." }, { status: 422 });
+    }
+
+    const declaredPaperTotal = pages.map(page => page.text).join("\n").match(/total mark for this paper is\s+(\d{1,3})/i);
+    const declaredTotal = declaredPaperTotal ? Number(declaredPaperTotal[1]) : null;
+    if (!selectedQuestionNumbers.length && range.start === 1 && range.end === pages.length &&
+        !matchesDeclaredPaperMarkTotal(questions, declaredTotal)) {
+      return NextResponse.json({ error: "The extracted question marks do not add up to the paper's stated total. Check the extracted question boundaries before generating a lesson.", code: "QUESTION_MARK_TOTAL_MISMATCH" }, { status: 422 });
     }
     const scopedQuestions = questionSelection.selected;
     const cloudConsent = String(form.get("cloudConsent") ?? "") === "1";
