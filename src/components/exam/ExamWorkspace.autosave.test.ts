@@ -154,4 +154,12 @@ describe("Exam Sim local autosave feedback", () => {
     expect(viewer).toContain("onLostPointerCapture={finishInk}");
   });
 
+  it("does not carry page-relative annotations onto a different PDF in the same attempt", () => {
+    const viewer = read("src/components/exam/ExamPaperViewer.tsx");
+    expect(viewer).toContain('const loadedContentHashRef = useRef("")');
+    expect(viewer).toContain("loadedContentHashRef.current !== contentHash");
+    expect(viewer).toContain("for (const annotation of annotations) onAnnotationsChange?.(annotation.pageIndex, [])");
+    expect(viewer).toContain('loadedContentHashRef.current = initialSource?.contentHash ?? ""');
+  });
+
 });
