@@ -2,7 +2,7 @@ import { cleanJsonText, extractJSONObject, parseSectionJson } from "@/lib/cortex
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
-import { createClient as createSupabaseClient, type SupabaseClient, type User } from "@supabase/supabase-js";
+import { createClient as createSupabaseClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { LearnDetailResponse, LearnLesson, LearnListResponse, LearnSubject, LessonDifficulty } from "@/app/(app)/learn/types";
 import { applyRateLimit, aiEndpointLimiter } from "@/lib/rate-limit/limiter";
 import { learnCoursePreviewSchema, learnGenerateLessonSchema, validateRequestBody } from "@/lib/validation/schemas";
@@ -28,7 +28,7 @@ interface SubjectRow { id: string; name: string; }
 interface ProfileRow { xp: number | null; streak: number | null; level: number | null; }
 interface LessonBlock { type: string; title?: string; content: string; formula?: string; example?: { question: string; answer: string }; options?: string[]; answer?: string; }
 interface LearnLessonRow { id: string; subject_id: string; topic: string | null; title: string; description: string | null; difficulty: string | null; progress: number | null; updated_at: string | null; blocks: LessonBlock[] | null; }
-interface AuthContext { supabase: SupabaseClient; user: User; }
+interface AuthContext { supabase: SupabaseClient; user: { id: string }; }
 
 function getSupabaseAdmin() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -62,8 +62,9 @@ async function authenticateRequest(req: Request): Promise<AuthContext | null> {
   const admin = getSupabaseAdmin();
   const token = getBearerToken(req);
   if (token) {
-    const { data: { user }, error } = await admin.auth.getUser(token);
-    if (!error && user) return { supabase: admin, user };
+    const { data: { claims }, error } = await admin.auth.getClaims(token);
+    const userId = typeof claims?.sub === "string" ? claims.sub : null;
+    if (!error && userId) return { supabase: admin, user: { id: userId } };
   }
   try {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -76,8 +77,9 @@ async function authenticateRequest(req: Request): Promise<AuthContext | null> {
         setAll(cookiesToSet) { try { cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options)); } catch {} },
       },
     });
-    const { data: { user }, error } = await sessionClient.auth.getUser();
-    return error || !user ? null : { supabase: admin, user };
+    const { data: { claims }, error } = await sessionClient.auth.getClaims();
+    const userId = typeof claims?.sub === "string" ? claims.sub : null;
+    return error || !userId ? null : { supabase: admin, user: { id: userId } };
   } catch { return null; }
 }
 function normalizeDifficulty(v: string | null): LessonDifficulty { return v === "medium" || v === "hard" ? v : "easy"; }
