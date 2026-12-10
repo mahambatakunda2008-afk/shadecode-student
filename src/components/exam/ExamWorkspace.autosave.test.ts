@@ -92,8 +92,17 @@ describe("Exam Sim local autosave feedback", () => {
 
   it("does not let a previous attempt's asynchronous PDF save change the active attempt's recovery notice", () => {
     const viewer = read("src/components/exam/ExamPaperViewer.tsx");
-    expect(viewer).toContain("if (generation !== loadGenerationRef.current) return;\\n          setRestoreNotice(null)");
-    expect(viewer).toContain("if (generation === loadGenerationRef.current) {\\n            setRestoreNotice");
+    const saveStart = viewer.indexOf("await saveExamPaperBlob");
+    const successGuard = viewer.indexOf("if (generation !== loadGenerationRef.current) return;", saveStart);
+    const clearNotice = viewer.indexOf("setRestoreNotice(null)", successGuard);
+    const catchStart = viewer.indexOf("} catch {", saveStart);
+    const catchGuard = viewer.indexOf("if (generation === loadGenerationRef.current)", catchStart);
+    const failureNotice = viewer.indexOf("setRestoreNotice(", catchGuard);
+    expect(saveStart).toBeGreaterThanOrEqual(0);
+    expect(successGuard).toBeGreaterThan(saveStart);
+    expect(clearNotice).toBeGreaterThan(successGuard);
+    expect(catchGuard).toBeGreaterThan(catchStart);
+    expect(failureNotice).toBeGreaterThan(catchGuard);
     expect(viewer).toContain("loadingRef.current = null");
   });
 
