@@ -98,7 +98,14 @@ describe("queued offline exam marking", () => {
     expect(queued.payload.paperAnnotations[0].strokes[0].points).toHaveLength(2);
     expect(queued.payload.answerBooklet[0].strokes[0].points).toHaveLength(1);
     expect(mocks.saveExamResult).toHaveBeenCalledWith(expect.objectContaining({
-      payload: expect.objectContaining({ source: "server", pendingServerMark: false, evidenceRecorded: true }),
+      payload: expect.objectContaining({
+        source: "server",
+        pendingServerMark: false,
+        evidenceRecorded: true,
+        paperMode: queued.payload.paperMode,
+        paperAnnotations: queued.payload.paperAnnotations,
+        answerBooklet: queued.payload.answerBooklet,
+      }),
     }));
     expect(mocks.remove).toHaveBeenCalledWith({ id: queued.id, entity: "exam_submission", userId: "user-1" });
   });
