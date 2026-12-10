@@ -89,44 +89,44 @@ function generateChallenge({
 export async function GET() {
   try {
     const supabase = createServerClient();
-    // Get authenticated user from session cookie
     const authClient = await createSupabaseServerClient();
-    const { data: { user } } = await authClient.auth.getUser();
+    const { data: { user }, error: authError } = await authClient.auth.getUser();
 
-    if (!user) {
-      return Response.json(
-        { error: "Unauthorized" },
-        { status: 401 }
-      );
+    if (authError || !user) {
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const today = new Date().toISOString().split("T")[0];
     const userId = user.id;
 
-    const today = new Date().toISOString().split("T")[0];
-
-    const { data: existing } = await supabase
+    const { data: existing, error: existingError } = await supabase
       .from("daily_challenges")
-      .select("*")
+      .select("id, challenge, completed")
       .eq("user_id", userId)
       .eq("date", today)
       .maybeSingle();
 
+    if (existingError) throw existingError;
     if (existing) {
       return Response.json({
-        challenge: {
-          id: existing.id,
-          ...existing.challenge,
-        },
+        challenge: { id: existing.id, ...(existing.challenge || {}) },
         completed: existing.completed,
       });
     }
 
-    const [{ data: subjects }, { data: tasks }, { data: exams }] =
+    // Every source is explicitly scoped to the signed-in learner. The service
+    // client is used for server-side persistence, not as a reason to read
+    // other learners' academic data.
+    const [{ data: subjects, error: subjectsError }, { data: tasks, error: tasksError }, { data: exams, error: examsError }] =
       await Promise.all([
-        supabase.from("subjects").select("*"),
-        supabase.from("tasks").select("*"),
-        supabase.from("exams").select("*"),
+        supabase.from("subjects").select("name, user_id").eq("user_id", userId),
+        supabase.from("tasks").select("title, completed, due_date, user_id").eq("user_id", userId),
+        supabase.from("exams").select("subject, exam_date, user_id").eq("user_id", userId),
       ]);
+
+    if (subjectsError) throw subjectsError;
+    if (tasksError) throw tasksError;
+    if (examsError) throw examsError;
 
     const challenge = generateChallenge({
       subjects: subjects || [],
@@ -134,36 +134,42 @@ export async function GET() {
       exams: exams || [],
     });
 
-    const { data, error } = await supabase
+    const { data: inserted, error: insertError } = await supabase
       .from("daily_challenges")
-      .insert({
+      .upsert({
         user_id: userId,
         date: today,
+        title: challenge.title,
+        description: challenge.description,
+        xp_reward: challenge.xp_reward,
+        type: challenge.reason,
         challenge,
         completed: false,
-      })
-      .select()
-      .single();
+      }, { onConflict: "user_id,date", ignoreDuplicates: true })
+      .select("id, challenge, completed")
+      .maybeSingle();
 
-    if (error) throw error;
+    if (insertError) throw insertError;
+
+    // A concurrent request may have created today's row first. Re-read it
+    // rather than replacing its completion state or generating a second row.
+    const { data: resolved, error: resolveError } = inserted
+      ? { data: inserted, error: null }
+      : await supabase
+          .from("daily_challenges")
+          .select("id, challenge, completed")
+          .eq("user_id", userId)
+          .eq("date", today)
+          .single();
+
+    if (resolveError || !resolved) throw resolveError || new Error("Challenge could not be created");
 
     return Response.json({
-      challenge: {
-        id: data.id,
-        ...challenge,
-      },
-      completed: false,
+      challenge: { id: resolved.id, ...(resolved.challenge || challenge) },
+      completed: resolved.completed,
     });
   } catch (err) {
-    console.error(err);
-
-    return Response.json(
-      {
-        error: "Failed to fetch challenge",
-      },
-      {
-        status: 500,
-      }
-    );
+    console.error("[daily-challenge] fetch failed:", err);
+    return Response.json({ error: "Failed to fetch challenge" }, { status: 500 });
   }
 }
