@@ -4,7 +4,7 @@
  */
 
 /** Must match VERSION in public/sw.js: a new worker version saves again. */
-export const OFFLINE_WARM_VERSION = "v9";
+export const OFFLINE_WARM_VERSION = "10";
 export const WARM_INTERVAL_MS = 12 * 60 * 60 * 1000;
 export const WARM_START_DELAY_MS = 8_000;
 
