@@ -1,9 +1,11 @@
 import { withSentryConfig } from "@sentry/nextjs";
 
 /**
- * Keep application boot deterministic. The PWA service worker is intentionally
- * disabled until its lifecycle is rebuilt and tested. Next.js must own all
- * HTML, RSC, navigation and API requests without a worker in between.
+ * Keep next-pwa's generated worker disabled. Offline support is handled by the
+ * hand-maintained public/sw.js, registered explicitly by
+ * src/components/ServiceWorkerRegistration.tsx. That worker owns only the
+ * tested navigation, RSC and static-asset cache paths; API requests and writes
+ * remain under normal Next.js/network handling.
  */
 const nextConfig = {
   serverExternalPackages: ["@napi-rs/canvas", "pdfjs-dist"],
