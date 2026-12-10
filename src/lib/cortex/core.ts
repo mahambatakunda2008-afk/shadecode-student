@@ -137,7 +137,7 @@ export async function CortexCore(input: CortexInput): Promise<CortexOutput> {
       const topic = (asString(payload.topic) ?? "your current topic").slice(0, 500);
       const subjectId = asString(payload.subjectId);
       const subjectName = asString(payload.subjectName);
-      let studentContext: Awaited<ReturnType<typeof resolveAuthenticatedCortexStudentContext>> | null = null;
+      let studentContext: Awaited<ReturnType<typeof resolveCortexStudentContextFromToken>> | null = null;
       let learnerContextStatus: NonNullable<CortexOutput["learnerContextStatus"]> = "unavailable";
       try {
         const curriculumIdentity = input.curriculum?.identity;
