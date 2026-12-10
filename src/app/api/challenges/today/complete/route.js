@@ -13,9 +13,10 @@ export async function POST(req) {
     }
 
     const authClient = await createSupabaseServerClient();
-    const { data: { user }, error: authError } = await authClient.auth.getUser();
+    const { data: claimsData, error: authError } = await authClient.auth.getClaims();
+    const userId = typeof claimsData?.claims?.sub === "string" ? claimsData.claims.sub : null;
 
-    if (authError || !user) {
+    if (authError || !userId) {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -26,7 +27,7 @@ export async function POST(req) {
       .from("daily_challenges")
       .select("id")
       .eq("id", challengeId)
-      .eq("user_id", user.id)
+      .eq("user_id", userId)
       .maybeSingle();
 
     if (ownershipError) throw ownershipError;
