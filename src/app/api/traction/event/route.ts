@@ -36,7 +36,7 @@ export async function POST(request: Request) {
     // events are written server-side after the validation above. Signed-in users keep using RLS.
     const writer = user ? supabase : (createSupabaseAdminClient() ?? supabase);
 
-    const { error } = await writer.from("traction_events").insert({
+    const { error } = await writer.from("traction_events").upsert({
       client_event_id: clientEventId,
       user_id: user?.id ?? null,
       anonymous_id: typeof body?.anonymousId === "string" ? body.anonymousId.slice(0, 120) : null,
@@ -44,9 +44,10 @@ export async function POST(request: Request) {
       name,
       path: typeof body?.path === "string" ? body.path.slice(0, 500) : null,
       properties,
-    });
+    }, { onConflict: "client_event_id", ignoreDuplicates: true });
 
-    if (error?.code === "23505") return NextResponse.json({ ok: true, duplicate: true });
+    // ON CONFLICT DO NOTHING treats retries as successful idempotent delivery
+    // without filling Postgres error logs with expected duplicate-key errors.
     if (error) return NextResponse.json({ error: "Unable to record event" }, { status: 500 });
     return NextResponse.json({ ok: true });
   } catch {
