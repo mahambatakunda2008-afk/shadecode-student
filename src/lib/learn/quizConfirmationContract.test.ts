@@ -16,6 +16,9 @@ describe("lesson quiz durable answer confirmation", () => {
     expect(confirm).toContain("const saved = await saveCheckpoint(answers, current, selected, true)");
     expect(confirm.indexOf("await saveCheckpoint")).toBeLessThan(confirm.indexOf("if (saved) setConfirmed(true)"));
     expect(confirm).toContain("if (saved) setConfirmed(true)");
+    expect(confirm).toContain("checkpointSavingRef.current = true");
+    expect(confirm).toContain("checkpointSavingRef.current = false");
+    expect(source).toContain("if (confirmed || checkpointSavingRef.current");
     expect(source).toContain('checkpointSaving ? "Saving locally…" : "Confirm Answer"');
     expect(source).toContain("disabled={selected === null || checkpointSaving}");
   });
