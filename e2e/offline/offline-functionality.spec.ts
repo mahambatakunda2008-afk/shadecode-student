@@ -335,7 +335,11 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
       const confirm = page.getByRole("button", { name: "Confirm Answer" });
       if (await confirm.isVisible().catch(() => false)) {
         const firstOption = page.getByRole("radio").first();
-        if ((await firstOption.getAttribute("aria-checked")) !== "true") await firstOption.click();
+        if ((await firstOption.getAttribute("aria-checked")) !== "true") {
+          // The UI disables options immediately while the IndexedDB write runs.
+          // Trigger the already-visible control once, then wait for its saved state.
+          await firstOption.evaluate((element) => (element as HTMLButtonElement).click());
+        }
         // Answer selection is persisted asynchronously to IndexedDB. Do not
         // race Confirm against that write: the control stays disabled until
         // the selected answer is durably checkpointed.
