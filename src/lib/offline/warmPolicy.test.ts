@@ -36,7 +36,7 @@ describe("core routes and storage key", () => {
   });
   it("is saved per learner and per worker version", () => {
     expect(warmStorageKey("a")).not.toBe(warmStorageKey("b"));
-    expect(warmStorageKey("a")).toContain("v9");
+    expect(warmStorageKey("a")).toContain("10");
   });
 });
 
