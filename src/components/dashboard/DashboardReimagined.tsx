@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { ArrowRight, CheckCircle2, Loader2, RotateCcw, Target, Trophy, BookOpen, Clock3, Sparkles, Lightbulb } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { useUser } from "@/contexts/UserContext";
 import { progressService, performanceService, activityService, intelligenceEngine } from "@/lib/student-intelligence";
 import type { StudentProgress, StudentPerformance, StudentActivity, StudentIntelligenceData } from "@/lib/student-intelligence";
 import { withTimeout, TimeoutError } from "@/lib/async/withTimeout";
@@ -32,6 +33,7 @@ function accentFor(subject?: string) { return SUBJECT_ACCENTS[subject || ""] || 
 
 export default function DashboardReimagined() {
   const router = useRouter(); const supabase = createClient(); const prefersReducedMotion = useReducedMotionSafe();
+  const { user: contextUser, profile, loading: authLoading } = useUser();
   const [exams, setExams] = useState<any[]>([]); const [firstStep, setFirstStep] = useState<FirstStep | null | undefined>(undefined); const [reviews, setReviews] = useState<GoalReview[]>([]); const [reviewActivity, setReviewActivity] = useState<GoalReviewActivity[]>([]); const [loading, setLoading] = useState(true); const [userName, setUserName] = useState("Student"); const [userId, setUserId] = useState<string | null>(null);
   const [core, setCore] = useState<{ progress: StudentProgress; performance: StudentPerformance; activity: StudentActivity } | null>(null); const [coreLoading, setCoreLoading] = useState(true); const [coreError, setCoreError] = useState<string | null>(null); const [coreCachedAt, setCoreCachedAt] = useState<number | null>(null);
   const [intel, setIntel] = useState<StudentIntelligenceData | null>(null); const [intelLoading, setIntelLoading] = useState(true); const [intelError, setIntelError] = useState<string | null>(null); const [intelCachedAt, setIntelCachedAt] = useState<number | null>(null);
@@ -72,16 +74,17 @@ export default function DashboardReimagined() {
   };
   useEffect(() => {
     let alive = true;
-    (async () => {
-      // Session discovery is local and fast. It must not wait for a network
-      // round-trip just to decide whether the dashboard may render.
-      const { data: auth } = await supabase.auth.getSession();
-      const user = auth.session?.user;
-      if (!user) { router.push("/auth/login"); return; }
-      if (!alive) return;
+    // UserProvider owns session restoration and the remembered-device fallback.
+    // Reusing that identity avoids a second auth lookup blocking offline startup.
+    if (authLoading) return;
+    const user = contextUser;
+    if (!user) {
+      router.push("/auth/login");
+      return;
+    }
 
       setUserId(user.id);
-      setUserName(user.user_metadata?.full_name?.split(" ")[0] || user.email?.split("@")[0] || "Student");
+      setUserName(profile?.first_name || profile?.full_name?.split(" ")[0] || user.user_metadata?.full_name?.split(" ")[0] || profile?.email?.split("@")[0] || user.email?.split("@")[0] || "Student");
       void trackEvent("dashboard_opened");
 
       // Paint the device snapshot before any live request. These reads are
@@ -125,10 +128,9 @@ export default function DashboardReimagined() {
           // usable when this request is unavailable.
         }
       })();
-    })();
     return () => { alive = false; };
     /* eslint-disable-next-line react-hooks/exhaustive-deps */
-  }, []);
+  }, [authLoading, contextUser?.id]);
   // Brand-new students get one real syllabus topic as their first step (verified curriculum only).
   const needsFirstStep = isNewLearner({ loaded: !!core && !coreLoading && !coreError && !intelLoading && !intelError, lessonCount: core?.progress?.lessons?.length ?? 0, examCount: core?.performance?.exams?.length ?? 0, recommendationCount: intel?.recommendations?.length ?? 0 });
   useEffect(() => {
