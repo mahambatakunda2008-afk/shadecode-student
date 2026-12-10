@@ -37,7 +37,7 @@ export default function ExamPaperViewer({ userId, attemptId, initialSource, onDo
   const [renderedPage, setRenderedPage] = useState(0);
   const [restoreNotice, setRestoreNotice] = useState<string | null>(null);
   const restoredKeyRef = useRef("");
-  const openFileRef = useRef<(file?: File) => Promise<void>>(async () => undefined);
+  const openFileRef = useRef<(file?: File, expectedContentHash?: string) => Promise<void>>(async () => undefined);
 
   useEffect(() => () => {
     renderRef.current?.cancel();
@@ -142,7 +142,7 @@ export default function ExamPaperViewer({ userId, attemptId, initialSource, onDo
     onAnnotationsChange?.(pageNumber - 1, next);
   };
 
-  const openFile = async (file?: File) => {
+  const openFile = async (file?: File, expectedContentHash?: string) => {
     if (!file) return;
     if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
       setError("Choose a PDF examination paper.");
@@ -167,6 +167,9 @@ export default function ExamPaperViewer({ userId, attemptId, initialSource, onDo
       const bytes = new Uint8Array(buffer);
       const digest = await crypto.subtle.digest("SHA-256", buffer);
       const contentHash = Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");
+      if (expectedContentHash && contentHash !== expectedContentHash) {
+        throw new Error("The saved PDF does not match this exam attempt. Re-open the original paper to protect your annotations.");
+      }
       const task = pdfjs.getDocument({ data: bytes });
       loadingRef.current = task;
       const doc = await task.promise;
@@ -204,7 +207,7 @@ export default function ExamPaperViewer({ userId, attemptId, initialSource, onDo
     void getExamPaperBlob(userId, attemptId, initialSource.contentHash).then((saved) => {
       if (cancelled) return;
       if (!saved) { setRestoreNotice("The original PDF is not stored on this device. Re-open the same PDF to continue with your saved writing."); return; }
-      void openFileRef.current(new File([saved.blob], saved.fileName, { type: "application/pdf" }));
+      void openFileRef.current(new File([saved.blob], saved.fileName, { type: "application/pdf" }), initialSource.contentHash);
     }).catch(() => { if (!cancelled) setRestoreNotice("The saved paper could not be opened. Re-select the original PDF to continue."); });
     return () => { cancelled = true; };
   }, [userId, attemptId, initialSource?.contentHash, pageCount, loading]);
