@@ -1,4 +1,6 @@
-/* Shadecode Student service worker v9. Design notes: docs/OFFLINE_ARCHITECTURE.md
+/* Shadecode Student service worker v10. Page/RSC caches rotate after schema-aligned client updates;
+ * static assets and lesson assets are retained to preserve offline materials.
+ * Design notes: docs/OFFLINE_ARCHITECTURE.md
  *
  * - Documents are cached by PATH (not full URL), network-first with a timeout, so a weak connection
  *   falls back to the saved copy instead of hanging.
@@ -8,11 +10,10 @@
  *   already held), not the one-shot `_rsc` URL, so tapping between screens offline is a soft navigation, not a reload.
  * - Authenticated pages and RSC payloads are removed on sign-out and account changes. API calls are never intercepted.
  */
-const VERSION = "v9";
-const STATIC_CACHE = `shadecode-static-${VERSION}`;
-const PAGE_CACHE = `shadecode-pages-${VERSION}`;
-// Renamed from shadecode-rsc-* when payloads moved to stable keys; the old cache is dropped on activate.
-const RSC_CACHE = `shadecode-rsc-keyed-${VERSION}`;
+const STATIC_CACHE = "shadecode-static-v9";
+const PAGE_CACHE = "shadecode-pages-v10";
+// Rotate stale route payloads after the schema update; keep immutable static and lesson assets.
+const RSC_CACHE = "shadecode-rsc-keyed-v10";
 const LESSON_ASSET_CACHE = "shadecode-lesson-assets-v1";
 const OFFLINE_URL = "/offline.html";
 const STATIC_RE = /\.(?:js|css|svg|png|jpg|jpeg|gif|webp|avif|ico|pdf|woff2?)$/i;
