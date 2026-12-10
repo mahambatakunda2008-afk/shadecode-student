@@ -7,7 +7,7 @@ import { detectPaperScope } from "@/lib/topicMastery/paperScope";
 import { buildSelfCheckPlan, type OutcomeInput } from "@/lib/learn/paperSelfCheck";
 import { applyRateLimit, aiEndpointLimiter } from "@/lib/rate-limit/limiter";
 import { awardXPBySource } from "@/lib/xp/manager";
-import { applyQuestionCorrections, buildPaperSourceText, extractPdfPages, normalizePageRange, pagesRequiringVisualInspection, renderPdfPagesForVision, selectPaperQuestions, validateQuestionTraceability, type PaperPage, type PaperQuestionCorrection } from "@/lib/learn/paperLearning";
+import { applyQuestionCorrections, buildPaperSourceText, extractPdfPages, resolvePaperPageRange, pagesRequiringVisualInspection, renderPdfPagesForVision, selectPaperQuestions, validateQuestionTraceability, type PaperPage, type PaperQuestionCorrection } from "@/lib/learn/paperLearning";
 import { extractTopLevelQuestionsFromPages, hasContiguousCambridgeQuestionSequence, matchesDeclaredPaperMarkTotal } from "@/lib/exam/question-extraction";
 import { resolveLearnerSubject } from "@/lib/academic/subjectAccess";
 
@@ -292,9 +292,13 @@ export async function POST(req: Request) {
     if (!pages.length) return NextResponse.json({ error: "No pages could be extracted from this PDF." }, { status: 422 });
     if (pages.length > MAX_PAGES) return NextResponse.json({ error: `This PDF has ${pages.length} pages. For now, select a paper of ${MAX_PAGES} pages or fewer.` }, { status: 413 });
 
-    const requestedStart = Number(form.get("pageStart") ?? 1);
-    const requestedEnd = Number(form.get("pageEnd") ?? DEFAULT_PAGE_END);
-    const range = normalizePageRange(Number.isFinite(requestedStart) ? requestedStart : 1, Number.isFinite(requestedEnd) ? requestedEnd : DEFAULT_PAGE_END, pages.length);
+    const rawPageStart = form.get("pageStart");
+    const rawPageEnd = form.get("pageEnd");
+    const range = resolvePaperPageRange(
+      typeof rawPageStart === "string" ? rawPageStart : null,
+      typeof rawPageEnd === "string" ? rawPageEnd : null,
+      pages.length,
+    );
     const selectedPages = pages.slice(range.start - 1, range.end);
     // Cambridge prints the syllabus code (e.g. 9702/22) on the cover page, so scan the whole document, not only the selection.
     const paperScope = detectPaperScope(pages.map(page => page.text));
