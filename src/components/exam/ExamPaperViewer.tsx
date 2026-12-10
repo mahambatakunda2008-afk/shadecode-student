@@ -42,9 +42,16 @@ export default function ExamPaperViewer({ userId, attemptId, initialSource, onDo
   const openFileRef = useRef<(file?: File, expectedContentHash?: string) => Promise<void>>(async () => undefined);
 
   useEffect(() => () => {
+    // Invalidate imports, PDF.js loads and IndexedDB saves that outlive this
+    // viewer (for example, when the student switches away from the paper tab).
+    loadGenerationRef.current += 1;
     renderRef.current?.cancel();
+    renderRef.current = null;
     loadingRef.current?.destroy();
-    void documentRef.current?.destroy();
+    loadingRef.current = null;
+    const document = documentRef.current;
+    documentRef.current = null;
+    void document?.destroy();
   }, []);
 
   useEffect(() => {
@@ -216,8 +223,10 @@ export default function ExamPaperViewer({ userId, attemptId, initialSource, onDo
     loadGenerationRef.current += 1;
     renderRef.current?.cancel();
     loadingRef.current?.destroy();
-    void documentRef.current?.destroy();
+    loadingRef.current = null;
+    const previousDocument = documentRef.current;
     documentRef.current = null;
+    void previousDocument?.destroy();
     setPageCount(0);
     setPageNumber(1);
     setFileName("");
