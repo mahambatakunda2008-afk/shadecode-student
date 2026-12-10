@@ -206,13 +206,16 @@ export default function ExamPaperViewer({ userId, attemptId, initialSource, onDo
       restoreIdentityRef.current = restoreKey;
       restoredKeyRef.current = "";
     }
-    if (!restoreKey || !userId || !attemptId || !contentHash || restoredKeyRef.current === restoreKey || pageCount > 0 || loading) return;
+    if (!restoreKey || restoredKeyRef.current === restoreKey || pageCount > 0 || loading || !userId || !attemptId || !contentHash) return;
+    const restoreUserId = userId;
+    const restoreAttemptId = attemptId;
+    const restoreContentHash = contentHash;
     restoredKeyRef.current = restoreKey;
     let cancelled = false;
-    void getExamPaperBlob(userId, attemptId, contentHash).then((saved) => {
+    void getExamPaperBlob(restoreUserId, restoreAttemptId, restoreContentHash).then((saved) => {
       if (cancelled) return;
       if (!saved) { setRestoreNotice("The original PDF is not stored on this device. Re-open the same PDF to continue with your saved writing."); return; }
-      void openFileRef.current(new File([saved.blob], saved.fileName, { type: "application/pdf" }), contentHash);
+      void openFileRef.current(new File([saved.blob], saved.fileName, { type: "application/pdf" }), restoreContentHash);
     }).catch(() => { if (!cancelled) setRestoreNotice("The saved paper could not be opened. Re-select the original PDF to continue."); });
     return () => { cancelled = true; };
   }, [userId, attemptId, initialSource?.contentHash, pageCount, loading]);
