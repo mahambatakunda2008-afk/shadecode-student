@@ -8,7 +8,7 @@ import { buildSelfCheckPlan, type OutcomeInput } from "@/lib/learn/paperSelfChec
 import { applyRateLimit, aiEndpointLimiter } from "@/lib/rate-limit/limiter";
 import { awardXPBySource } from "@/lib/xp/manager";
 import { applyQuestionCorrections, buildPaperSourceText, extractPdfPages, normalizePageRange, pagesRequiringVisualInspection, renderPdfPagesForVision, selectPaperQuestions, validateQuestionTraceability, type PaperPage, type PaperQuestionCorrection } from "@/lib/learn/paperLearning";
-import { extractTopLevelQuestionsFromPages, hasContiguousCambridgeQuestionSequence } from "@/lib/exam/question-extraction";
+import { extractTopLevelQuestionsFromPages, hasContiguousCambridgeQuestionSequence, matchesDeclaredPaperMarkTotal } from "@/lib/exam/question-extraction";
 import { resolveLearnerSubject } from "@/lib/academic/subjectAccess";
 
 export const dynamic = "force-dynamic";
@@ -328,6 +328,12 @@ export async function POST(req: Request) {
     }
     if (!hasContiguousCambridgeQuestionSequence(questions)) {
       return NextResponse.json({ error: "The paper text could not be divided into a complete, reliable sequence of Cambridge questions. Check the PDF pages or correct the question transcription before generating a lesson." }, { status: 422, code: "QUESTION_EXTRACTION_INCOMPLETE" });
+    }
+    const declaredPaperTotal = pages.map(page => page.text).join("\n").match(/total mark for this paper is\s+(\d{1,3})/i);
+    const declaredTotal = declaredPaperTotal ? Number(declaredPaperTotal[1]) : null;
+    if (!selectedQuestionNumbers.length && range.start === 1 && range.end === pages.length &&
+        !matchesDeclaredPaperMarkTotal(questions, declaredTotal)) {
+      return NextResponse.json({ error: "The extracted question marks do not add up to the paper's stated total. Check the extracted question boundaries before generating a lesson." }, { status: 422, code: "QUESTION_MARK_TOTAL_MISMATCH" });
     }
 
     const rawCorrections = form.get("questionCorrections");
