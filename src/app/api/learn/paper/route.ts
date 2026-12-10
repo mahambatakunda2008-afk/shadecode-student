@@ -210,7 +210,7 @@ function parseVisualAnalysis(raw: string, requiredPages: number[], validPages: n
       // A page flagged for damaged text or a math transcription warning may
       // legitimately contain no diagram. Do not reject an honest, confident
       // "text page" assessment merely because there are no visual elements.
-      const isTextPage = /\\btext\\s*page\\b|no meaningful diagram/i.test(item.visualType);
+      const isTextPage = /\btext\s*page\b|no meaningful diagram/i.test(item.visualType);
       if ((!elements.length && !isTextPage) || !observations.length || confidence < 0.6) continue;
       byPage.set(item.page, {
         page: item.page,
