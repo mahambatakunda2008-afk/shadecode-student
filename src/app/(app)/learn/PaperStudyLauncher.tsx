@@ -186,7 +186,7 @@ export default function PaperStudyLauncher({ standalone = false }: { standalone?
   }
 
   return (
-    <main className={standalone ? "min-h-screen bg-[var(--background)] px-4 py-6 text-[var(--foreground)] sm:px-6 sm:py-10" : ""}>
+    <div className={standalone ? "min-h-screen bg-[var(--background)] px-4 py-6 text-[var(--foreground)] sm:px-6 sm:py-10" : ""}>
     <section className={`rounded-3xl border border-[var(--card-border)] bg-[var(--card)] p-5 shadow-sm sm:p-6 ${standalone ? "mx-auto w-full max-w-5xl" : ""}`} aria-label="Study from a paper">
       {standalone && draftStatus && <p className="mb-3 text-[11px] text-[var(--muted-foreground)]" role="status">{draftStatus === "restored" ? "Your previous paper and work were restored from this device." : draftStatus === "saved" ? "Draft saved on this device. It will be available after a refresh." : "Local draft storage is unavailable in this browser. Keep this tab open until your session is created."}</p>}
       <div className="flex items-start justify-between gap-4">
@@ -297,6 +297,6 @@ export default function PaperStudyLauncher({ standalone = false }: { standalone?
 
       {error && <p role="alert" className="mt-3 rounded-xl border border-[var(--card-border)] bg-[var(--surface)] p-3 text-xs font-medium text-[var(--destructive,#ef4444)]">{error}</p>}
     </section>
-    </main>
+    </div>
   );
 }
