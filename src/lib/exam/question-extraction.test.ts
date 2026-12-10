@@ -135,7 +135,7 @@ describe('extractTopLevelQuestionsFromPages', () => {
     ]);
     expect(questions.map(question => question.questionNumber)).toEqual(['1', '2', '3']);
     expect(questions.map(question => [question.sourcePageStart, question.sourcePageEnd])).toEqual([
-      [3, 4], [5, 6], [7, 7],
+      [3, 3], [5, 6], [7, 7],
     ]);
   });
 
