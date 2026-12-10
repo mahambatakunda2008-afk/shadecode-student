@@ -328,9 +328,6 @@ export async function POST(req: Request) {
       }));
       return NextResponse.json({ pageCount: pages.length, selectedPageStart: range.start, selectedPageEnd: range.end, questions: inspectQuestions });
     }
-    if (!hasContiguousCambridgeQuestionSequence(questions)) {
-      return NextResponse.json({ error: "The paper text could not be divided into a complete, reliable sequence of Cambridge questions. Check the PDF pages or correct the question transcription before generating a lesson.", code: "QUESTION_EXTRACTION_INCOMPLETE" }, { status: 422 });
-    }
     const rawCorrections = form.get("questionCorrections");
     let requestedCorrections: PaperQuestionCorrection[] = [];
     if (typeof rawCorrections === "string" && rawCorrections.trim()) {
@@ -362,6 +359,9 @@ export async function POST(req: Request) {
     const correctedQuestionNumbers = correctionResult.appliedNumbers;
     const questionSelection = selectPaperQuestions(correctionResult.questions, requestedQuestionNumbers);
     const selectedQuestionNumbers = questionSelection.requestedNumbers.filter(number => !questionSelection.missingNumbers.includes(number));
+    if (!hasContiguousCambridgeQuestionSequence(questions)) {
+      return NextResponse.json({ error: "The paper text could not be divided into a complete, reliable sequence of Cambridge questions. Check the PDF pages or correct the question transcription before generating a lesson.", code: "QUESTION_EXTRACTION_INCOMPLETE" }, { status: 422 });
+    }
     if (requestedQuestionNumbers.length > 0 && selectedQuestionNumbers.length === 0) {
       return NextResponse.json({ error: "None of the selected questions could be traced to the extracted paper." }, { status: 422 });
     }
