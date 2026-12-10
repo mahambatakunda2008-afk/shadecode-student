@@ -18,11 +18,14 @@ export async function GET(request: Request) {
           { auth: { autoRefreshToken: false, persistSession: false }, global: { headers: { Authorization: `Bearer ${accessToken}` } } },
         )
       : await createSupabaseServerClient();
-    const { data: authData, error: authError } = accessToken
-      ? await supabase.auth.getUser(accessToken)
-      : await supabase.auth.getUser();
-    if (authError || !authData.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    const curriculum = await resolveUserSystemCurriculum(authData.user.id, subjectId, accessToken);
+    // Verify the JWT signature once. getClaims uses cached JWKS verification
+    // for asymmetric signing keys and avoids a /auth/v1/user round-trip.
+    const { data: { claims }, error: authError } = accessToken
+      ? await supabase.auth.getClaims(accessToken)
+      : await supabase.auth.getClaims();
+    const userId = typeof claims?.sub === "string" ? claims.sub : null;
+    if (authError || !userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const curriculum = await resolveUserSystemCurriculum(userId, subjectId, accessToken);
     const verifiedSyllabusId = curriculum.resolved.status === "resolved"
       ? curriculum.identity?.syllabusId ?? null
       : null;
@@ -34,7 +37,7 @@ export async function GET(request: Request) {
           subjectId: curriculum.identity.subjectId,
         }
       : undefined;
-    const context = await resolveAuthenticatedCortexStudentContext(accessToken, verifiedSyllabusId, curriculumIdentity);
+    const context = await resolveAuthenticatedCortexStudentContext(supabase, userId, verifiedSyllabusId, curriculumIdentity);
     return NextResponse.json(context, {
       headers: { "Cache-Control": "private, no-store, max-age=0" },
     });
