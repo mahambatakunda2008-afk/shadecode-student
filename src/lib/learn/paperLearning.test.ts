@@ -261,3 +261,19 @@ describe("paper visual reference detection", () => {
     expect(hasVisualReferenceInText("Define momentum and state its SI unit.")).toBe(false);
   });
 });
+
+
+describe("paper learning default page range", () => {
+  it("uses every page when both optional page fields are blank or missing", async () => {
+    const { resolvePaperPageRange } = await import("./paperLearning");
+    expect(resolvePaperPageRange("", "", 16)).toEqual({ start: 1, end: 16 });
+    expect(resolvePaperPageRange(null, null, 16)).toEqual({ start: 1, end: 16 });
+  });
+
+  it("supports an explicit range while defaulting a missing endpoint", async () => {
+    const { resolvePaperPageRange } = await import("./paperLearning");
+    expect(resolvePaperPageRange("3", "", 16)).toEqual({ start: 3, end: 16 });
+    expect(resolvePaperPageRange("", "8", 16)).toEqual({ start: 1, end: 8 });
+    expect(resolvePaperPageRange("3", "8", 16)).toEqual({ start: 3, end: 8 });
+  });
+});
