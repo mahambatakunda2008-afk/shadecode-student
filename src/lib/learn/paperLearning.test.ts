@@ -282,20 +282,20 @@ describe("paper learning default page range", () => {
 describe("9702/22/O/N/24 source-paper extraction regression", () => {
   it("preserves all six real Cambridge question boundaries, page spans and declared totals", () => {
     const questions = extractTopLevelQuestionsFromPages([
-      { pageNumber: 3, text: "3\\n1   (a) State what is meant by a vector quantity.\\n(b) A sphere falls vertically through a liquid.\\n(i) Determine the SI base units of η. [3]\\n(ii) State an equation showing the relationship between W, D and U. [1]" },
-      { pageNumber: 4, text: "4\\n(iii) The volume of the sphere is 4.6 cm3. The drag force D is 0.32 N.\\nCalculate the weight of the sphere. [2]\\n[Total: 7]" },
-      { pageNumber: 5, text: "5\\n2   (a) Define momentum.\\n(b) A child stands on a scooter. Determine the average resultant force. [2]\\n(c) Later, the child travels down a slope. Calculate the distance x travelled. [2]" },
-      { pageNumber: 6, text: "6\\n(d) At point B, the child applies the brake.\\n(i) Determine the magnitude of the braking force. [2]\\n(ii) Sketch the variation of kinetic energy with distance. [3]\\n[Total: 10]" },
-      { pageNumber: 7, text: "7\\n3   (a) The variation of stress with strain for metal P is shown in Fig. 3.1. [2]\\n(i) Use Fig. 3.1 to determine the Young modulus. [2]\\n(ii) Show the limit of proportionality. [1]" },
-      { pageNumber: 8, text: "8\\n(b) Describe the behaviour of the metal. [3]" },
-      { pageNumber: 9, text: "9\\n(c) Determine the required value from the graph. [3]\\n[Total: 12]" },
-      { pageNumber: 10, text: "10\\n4   (a) Describe the formation of a stationary wave. [2]\\n(b) Explain the position of nodes and antinodes. [3]" },
-      { pageNumber: 11, text: "11\\n(ii) Determine the frequency of the sound wave. [3]\\n(iii) State and explain the change made to the frequency. [2]\\n[Total: 8]" },
-      { pageNumber: 12, text: "12\\n5   (a) Define electric potential difference. [1]\\n(b) A power supply, three resistors and component X are connected in a circuit. [1]\\n(ii) Show that the p.d. across the 0.86 Ω resistor is 6.0 V. [1]" },
-      { pageNumber: 13, text: "13\\n(iii) Determine the current I1. [2]\\n(iv) Calculate the p.d. across component X. [2]\\n(v) Calculate the power dissipated in X. [2]\\n(vi) Determine the percentage efficiency. [2]\\n(vii) State what happens to the current. [1]\\n[Total: 12]" },
-      { pageNumber: 14, text: "14\\n6   (a) Compare an α-particle with a β+ particle in terms of their masses and charges. [3]\\n(b) Nucleus P undergoes α-decay. [1]\\n(i) Show the proton number and nucleon number of Q. [1]" },
-      { pageNumber: 15, text: "15\\n(ii) State the names of the particles emitted. [2]\\n(c) Use conservation of momentum to determine θ. [3]\\n(ii) Calculate the kinetic energy of the α-particle. [2]\\n[Total: 11]" },
-      { pageNumber: 16, text: "16\\nBLANK PAGE" },
+      { pageNumber: 3, text: "3\n1   (a) State what is meant by a vector quantity.\n(b) A sphere falls vertically through a liquid.\n(i) Determine the SI base units of η. [3]\n(ii) State an equation showing the relationship between W, D and U. [1]" },
+      { pageNumber: 4, text: "4\n(iii) The volume of the sphere is 4.6 cm3. The drag force D is 0.32 N.\nCalculate the weight of the sphere. [2]\n[Total: 7]" },
+      { pageNumber: 5, text: "5\n2   (a) Define momentum.\n(b) A child stands on a scooter. Determine the average resultant force. [2]\n(c) Later, the child travels down a slope. Calculate the distance x travelled. [2]" },
+      { pageNumber: 6, text: "6\n(d) At point B, the child applies the brake.\n(i) Determine the magnitude of the braking force. [2]\n(ii) Sketch the variation of kinetic energy with distance. [3]\n[Total: 10]" },
+      { pageNumber: 7, text: "7\n3   (a) The variation of stress with strain for metal P is shown in Fig. 3.1. [2]\n(i) Use Fig. 3.1 to determine the Young modulus. [2]\n(ii) Show the limit of proportionality. [1]" },
+      { pageNumber: 8, text: "8\n(b) Describe the behaviour of the metal. [3]" },
+      { pageNumber: 9, text: "9\n(c) Determine the required value from the graph. [3]\n[Total: 12]" },
+      { pageNumber: 10, text: "10\n4   (a) Describe the formation of a stationary wave. [2]\n(b) Explain the position of nodes and antinodes. [3]" },
+      { pageNumber: 11, text: "11\n(ii) Determine the frequency of the sound wave. [3]\n(iii) State and explain the change made to the frequency. [2]\n[Total: 8]" },
+      { pageNumber: 12, text: "12\n5   (a) Define electric potential difference. [1]\n(b) A power supply, three resistors and component X are connected in a circuit. [1]\n(ii) Show that the p.d. across the 0.86 Ω resistor is 6.0 V. [1]" },
+      { pageNumber: 13, text: "13\n(iii) Determine the current I1. [2]\n(iv) Calculate the p.d. across component X. [2]\n(v) Calculate the power dissipated in X. [2]\n(vi) Determine the percentage efficiency. [2]\n(vii) State what happens to the current. [1]\n[Total: 12]" },
+      { pageNumber: 14, text: "14\n6   (a) Compare an α-particle with a β+ particle in terms of their masses and charges. [3]\n(b) Nucleus P undergoes α-decay. [1]\n(i) Show the proton number and nucleon number of Q. [1]" },
+      { pageNumber: 15, text: "15\n(ii) State the names of the particles emitted. [2]\n(c) Use conservation of momentum to determine θ. [3]\n(ii) Calculate the kinetic energy of the α-particle. [2]\n[Total: 11]" },
+      { pageNumber: 16, text: "16\nBLANK PAGE" },
     ]);
     expect(questions.map(question => question.questionNumber)).toEqual(["1", "2", "3", "4", "5", "6"]);
     expect(questions.map(question => [question.sourcePageStart, question.sourcePageEnd])).toEqual([
