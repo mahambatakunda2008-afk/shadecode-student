@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import {
   NAVIGATION_PAYLOAD_CACHE_PREFIX,
   hasSavedNavigationPayload,
   savedNavigationPaths,
 } from "@/lib/offline/navigationPayloads";
 
-const PAGE_CACHE_NAME = "shadecode-pages-v10";
 const normalizePath = (pathname: string) =>
   pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
 
@@ -19,6 +19,7 @@ const normalizePath = (pathname: string) =>
  */
 export default function OfflineNavigationFallback() {
   const pathname = usePathname();
+  const isOnline = useOnlineStatus();
   const savedPaths = useRef<Set<string>>(new Set());
   const savedDocuments = useRef<Set<string>>(new Set());
   const [unavailableNotice, setUnavailableNotice] = useState(false);
@@ -34,10 +35,13 @@ export default function OfflineNavigationFallback() {
           for (const request of await (await caches.open(name)).keys()) urls.push(request.url);
         }
         const documents = new Set<string>();
-        const pageCache = await caches.open(PAGE_CACHE_NAME);
-        for (const request of await pageCache.keys()) {
-          const url = new URL(request.url);
-          documents.add(normalizePath(url.pathname));
+        for (const name of await caches.keys()) {
+          if (!name.startsWith("shadecode-pages-")) continue;
+          const pageCache = await caches.open(name);
+          for (const request of await pageCache.keys()) {
+            const url = new URL(request.url);
+            documents.add(normalizePath(url.pathname));
+          }
         }
         if (!cancelled) {
           savedPaths.current = savedNavigationPaths(urls, window.location.origin);
@@ -60,7 +64,7 @@ export default function OfflineNavigationFallback() {
 
   useEffect(() => {
     const onClick = (event: MouseEvent) => {
-      if (navigator.onLine || event.defaultPrevented || event.button !== 0) return;
+      if ((navigator.onLine && isOnline) || event.defaultPrevented || event.button !== 0) return;
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 
       const target = event.target;
@@ -91,7 +95,7 @@ export default function OfflineNavigationFallback() {
     // Capture before Next.js Link's bubble-phase router handler.
     document.addEventListener("click", onClick, true);
     return () => document.removeEventListener("click", onClick, true);
-  }, []);
+  }, [isOnline]);
 
   return unavailableNotice ? (
     <div
