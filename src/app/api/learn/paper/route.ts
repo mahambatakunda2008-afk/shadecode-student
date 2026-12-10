@@ -405,7 +405,7 @@ export async function POST(req: Request) {
           jsonResponse: true,
         })
       : null;
-    let plan: Plan | null = raw ? parsePlan(raw, selectedPages.map(page => page.pageNumber), requiredVisualPages, scopedQuestions.map(question => ({ questionNumber: question.questionNumber, sourcePageStart: question.sourcePageStart ?? range.start, sourcePageEnd: question.sourcePageEnd ?? range.end }))) : null;
+    let plan: Plan | null = raw ? parsePlan(raw, selectedPages.map(page => page.pageNumber), requiredVisualPages, scopedQuestions.map(question => ({ ...question, sourcePageStart: question.sourcePageStart ?? range.start, sourcePageEnd: question.sourcePageEnd ?? range.end }))) : null;
     let degraded = false;
     if (!plan && !(cloudConsent && (requiredVisualPages.length > 0 || visionRenderError))) {
       // The AI could not build a session. The extracted questions still make a working, model-free
