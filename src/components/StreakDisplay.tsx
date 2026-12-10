@@ -26,15 +26,19 @@ export default function StreakDisplay() {
     let alive = true;
     (async () => {
       const supabase = createClient();
+      // This is a display-only read. The table's RLS policy is the authority,
+      // so read the cached session locally instead of making an Auth /user call
+      // every time the dashboard component mounts.
       const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user || !alive) return;
+        data: { session },
+      } = await supabase.auth.getSession();
+      const userId = session?.user?.id;
+      if (!userId || !alive) return;
 
       const { data: memory } = await supabase
         .from("cortex_memory")
         .select("current_streak, longest_streak, streak_freeze_week")
-        .eq("user_id", user.id)
+        .eq("user_id", userId)
         .maybeSingle();
 
       if (!alive) return;
