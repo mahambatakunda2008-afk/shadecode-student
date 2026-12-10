@@ -101,13 +101,31 @@ export async function GET() {
 
     const { data: existing, error: existingError } = await supabase
       .from("daily_challenges")
-      .select("id, challenge, completed")
+      .select("id, challenge, completed, streak")
       .eq("user_id", userId)
       .eq("date", today)
       .maybeSingle();
 
     if (existingError) throw existingError;
+
+    const { data: memory, error: memoryError } = await supabase
+      .from("cortex_memory")
+      .select("current_streak")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (memoryError) throw memoryError;
+    const currentStreak = Number(memory?.current_streak ?? 0);
+
     if (existing) {
+      // Keep the deprecated streak snapshot current for older installed clients.
+      if (existing.streak !== currentStreak) {
+        const { error: streakUpdateError } = await supabase
+          .from("daily_challenges")
+          .update({ streak: currentStreak })
+          .eq("id", existing.id)
+          .eq("user_id", userId);
+        if (streakUpdateError) throw streakUpdateError;
+      }
       return Response.json({
         challenge: { id: existing.id, ...(existing.challenge || {}) },
         completed: existing.completed,
@@ -145,6 +163,7 @@ export async function GET() {
         type: challenge.reason,
         challenge,
         completed: false,
+        streak: currentStreak,
       }, { onConflict: "user_id,date", ignoreDuplicates: true })
       .select("id, challenge, completed")
       .maybeSingle();
