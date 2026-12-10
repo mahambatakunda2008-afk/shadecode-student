@@ -32,9 +32,13 @@ export async function POST(request: Request) {
       ? rawProperties
       : { properties_dropped: true };
 
-    // Logged-out visitors (landing and signup funnel) have no insert policy by design, so their
-    // events are written server-side after the validation above. Signed-in users keep using RLS.
-    const writer = user ? supabase : (createSupabaseAdminClient() ?? supabase);
+    // This is a server-only ingestion endpoint. Authenticate the optional user above,
+    // then write through the service-role client so both anonymous funnel events and
+    // verified learner events use one predictable, server-owned write path.
+    const writer = createSupabaseAdminClient();
+    if (!writer) {
+      return NextResponse.json({ error: "Event ingestion is temporarily unavailable" }, { status: 503 });
+    }
 
     const { error } = await writer.from("traction_events").upsert({
       client_event_id: clientEventId,
