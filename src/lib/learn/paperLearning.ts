@@ -238,6 +238,20 @@ export function normalizePageRange(start: number, end: number, pageCount: number
   return { start: safeStart, end: safeEnd };
 }
 
+/**
+ * Empty page inputs mean the complete PDF. HTML number inputs submit empty
+ * strings, so callers must not coerce those strings with Number("") (zero).
+ */
+export function resolvePaperPageRange(start: string | null, end: string | null, pageCount: number) {
+  const parsedStart = start?.trim() ? Number(start) : 1;
+  const parsedEnd = end?.trim() ? Number(end) : pageCount;
+  return normalizePageRange(
+    Number.isFinite(parsedStart) ? parsedStart : 1,
+    Number.isFinite(parsedEnd) ? parsedEnd : pageCount,
+    pageCount,
+  );
+}
+
 export function selectPaperQuestions<T extends { questionNumber: string }>(questions: T[], requestedNumbers: string[]) {
   const requested = [...new Set(requestedNumbers.map(number => number.trim()).filter(Boolean))];
   if (!requested.length) return { selected: questions, requestedNumbers: [], missingNumbers: [] as string[] };
