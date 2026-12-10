@@ -90,6 +90,13 @@ describe("Exam Sim local autosave feedback", () => {
     expect(canvas).toContain("onWorkingChange?.(value)");
   });
 
+  it("does not let a previous attempt's asynchronous PDF save change the active attempt's recovery notice", () => {
+    const viewer = read("src/components/exam/ExamPaperViewer.tsx");
+    expect(viewer).toContain("if (generation !== loadGenerationRef.current) return;\\n          setRestoreNotice(null)");
+    expect(viewer).toContain("if (generation === loadGenerationRef.current) {\\n            setRestoreNotice");
+    expect(viewer).toContain("loadingRef.current = null");
+  });
+
   it("invalidates in-flight PDF loads when the active exam attempt changes", () => {
     const viewer = read("src/components/exam/ExamPaperViewer.tsx");
     expect(viewer).toContain("const loadGenerationRef = useRef(0)");
