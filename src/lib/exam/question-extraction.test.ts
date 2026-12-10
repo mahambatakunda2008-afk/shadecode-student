@@ -219,6 +219,8 @@ describe('extractTopLevelQuestionsFromPages', () => {
     expect(damaged.qualityFlags).toContain('repeated_glyphs');
     const ordinary = assessExtractedTextQuality('A correct answer.');
     expect(ordinary.qualityFlags).not.toContain('repeated_glyphs');
+    const aligned = assessExtractedTextQuality('Question          text with PDF alignment padding.');
+    expect(aligned.qualityFlags).not.toContain('repeated_glyphs');
   });
 
 });
