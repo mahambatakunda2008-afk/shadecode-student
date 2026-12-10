@@ -170,6 +170,61 @@ function parsePlan(raw: string, validSourcePages: number[], requiredVisualPages:
   }
 }
 
+function visualInspectionPrompt(pages: PaperPage[], requiredPages: number[]) {
+  const pageText = pages
+    .filter(page => requiredPages.includes(page.pageNumber))
+    .map(page => `=== PDF PAGE ${page.pageNumber} ===\n${page.text.slice(0, 1800) || "[No selectable text on this page.]"}`)
+    .join("\n\n");
+  return `You are Cortex's visual inspection stage. Inspect every supplied original PDF page image, not just its extracted text.
+
+REQUIRED ORIGINAL PAGE NUMBERS: ${requiredPages.join(", ")}
+
+PAGE TEXT FOR ORIENTATION (the image is authoritative):
+${pageText}
+
+For EACH required page, return exactly one visualAnalysis entry. Identify only visible elements, labels, spatial relationships and concrete observations. If the page is mostly text, say "text page; no meaningful diagram" with high confidence. If a figure is unclear, describe the uncertainty and lower confidence. Never infer unseen labels, values, graph shapes, circuit connections or measurements. Preserve original page numbers exactly.
+
+Return ONLY JSON:
+{"visualAnalysis":[{"page":1,"visualType":"diagram, graph, circuit, table, apparatus, text page, or other","elements":["visible element"],"labels":["visible label"],"relationships":["visible relationship"],"observations":["specific visual observation or explicit uncertainty"],"confidence":0.9}]}`;
+}
+
+function parseVisualAnalysis(raw: string, requiredPages: number[], validPages: number[]): VisualAnalysis[] | null {
+  const candidate = extractObject(raw);
+  if (!candidate) return null;
+  try {
+    const value = JSON.parse(candidate) as { visualAnalysis?: unknown };
+    if (!Array.isArray(value.visualAnalysis)) return null;
+    const valid = new Set(validPages);
+    const byPage = new Map<number, VisualAnalysis>();
+    for (const entry of value.visualAnalysis) {
+      if (!entry || typeof entry !== "object") continue;
+      const item = entry as Record<string, unknown>;
+      if (typeof item.page !== "number" || !Number.isInteger(item.page) || !valid.has(item.page)) continue;
+      if (typeof item.visualType !== "string" || !item.visualType.trim()) continue;
+      const strings = (value: unknown) => Array.isArray(value)
+        ? value.filter((part): part is string => typeof part === "string" && part.trim().length > 0).map(part => part.trim()).slice(0, 20)
+        : [];
+      const elements = strings(item.elements);
+      const observations = strings(item.observations);
+      const confidence = typeof item.confidence === "number" ? Math.max(0, Math.min(1, item.confidence)) : 0;
+      if (!elements.length || !observations.length || confidence < 0.6) continue;
+      byPage.set(item.page, {
+        page: item.page,
+        visualType: item.visualType.trim().slice(0, 120),
+        elements,
+        labels: strings(item.labels),
+        relationships: strings(item.relationships),
+        observations,
+        confidence,
+      });
+    }
+    if (requiredPages.some(page => !byPage.has(page))) return null;
+    return requiredPages.map(page => byPage.get(page)!);
+  } catch {
+    return null;
+  }
+}
+
 function safePlan(plan: Plan) {
   return {
     title: plan.title || "Learning from your paper",
@@ -190,7 +245,7 @@ function safePlan(plan: Plan) {
   };
 }
 
-function paperPrompt(pages: PaperPage[], questions: ReturnType<typeof extractTopLevelQuestionsFromPages>, selectedQuestionNumbers: string[], correctedQuestionNumbers: string[]) {
+function paperPrompt(pages: PaperPage[], questions: ReturnType<typeof extractTopLevelQuestionsFromPages>, selectedQuestionNumbers: string[], correctedQuestionNumbers: string[], visualAnalysis: VisualAnalysis[]) {
   const source = buildPaperSourceText(pages);
   const questionIndex = questions.length
     ? questions.map(q => `Q${q.questionNumber}: pages ${q.sourcePageStart}-${q.sourcePageEnd}; marks ${q.marks ?? "unknown"}; boundary confidence ${q.extractionConfidence}; text quality ${q.textQualityScore ?? "unrated"}; quality flags ${(q.qualityFlags ?? []).join(", ") || "none"}.\nExtracted or student-corrected wording:\n${q.questionText.slice(0, 6000)}`).join("\n\n")
@@ -210,7 +265,7 @@ SELECTED SOURCE PAGES
 ${source}
 
 LOCAL EXTRACTION + AI RECONCILIATION
-The local PDF text extraction and question-boundary parser have already run. Treat them as the searchable first-pass transcription and structural index, not guaranteed-correct wording. You are also receiving rendered images for selected pages flagged as containing meaningful visual content, labeled with original page numbers. Inspect the images and reconcile them against the local text. Use local extraction for searchable wording, question numbering, marks and provenance; use page images to verify mathematical notation, superscripts, subscripts, symbols, labels, diagrams, graphs, tables, circuits and layout. When the two disagree, prefer what is visibly supported by the page image, preserve uncertainty, and never silently invent a correction. Quality flags such as possible_math_formatting_loss explicitly request visual inspection. Do not discard useful local extraction and do not treat image reading as a separate replacement pipeline.
+The local PDF text extraction and question-boundary parser have already run. Treat them as the searchable first-pass transcription and structural index, not guaranteed-correct wording. A separate visual-inspection stage has already inspected the original rendered page images. Its page-specific findings are supplied below. Use local extraction for searchable wording, question numbering, marks and provenance; use visual findings to reconcile mathematical notation, superscripts, subscripts, symbols, labels, diagrams, graphs, tables, circuits and layout. When text and visual evidence disagree, prefer what is visibly supported by the page image, preserve uncertainty, and never silently invent a correction. Quality flags such as possible_math_formatting_loss request reconciliation against the supplied visual findings.\n\nVISUAL INSPECTION RESULTS (original PDF page numbers):\n${JSON.stringify(visualAnalysis)} Do not discard useful local extraction and do not treat image reading as a separate replacement pipeline.
 
 EXTRACTED QUESTION INDEX
 ${questionIndex}
@@ -413,18 +468,35 @@ export async function POST(req: Request) {
         console.error("[learn/paper] visual-page rendering failed:", error);
       }
     }
-    const raw = cloudConsent && !visionRenderError
-      ? await callAI(paperPrompt(selectedPages, scopedQuestions, selectedQuestionNumbers, correctedQuestionNumbers), 6500, {
+    let visualAnalysis: VisualAnalysis[] = [];
+    let visualAnalysisError = false;
+    if (cloudConsent && requiredVisualPages.length > 0 && !visionRenderError) {
+      const visualRaw = await callAI(visualInspectionPrompt(selectedPages, requiredVisualPages), 2600, {
+        userId: auth.user.id,
+        feature: "paper_learning",
+        subfeature: "inspect_visuals",
+        maxChainMs: 25000,
+        perProviderMaxMs: 12000,
+        media: visionPages,
+        jsonResponse: true,
+      });
+      const parsedVisuals = visualRaw
+        ? parseVisualAnalysis(visualRaw, requiredVisualPages, selectedPages.map(page => page.pageNumber))
+        : null;
+      if (parsedVisuals) visualAnalysis = parsedVisuals;
+      else visualAnalysisError = true;
+    }
+    const raw = cloudConsent && !visionRenderError && !visualAnalysisError
+      ? await callAI(paperPrompt(selectedPages, scopedQuestions, selectedQuestionNumbers, correctedQuestionNumbers, visualAnalysis), 6500, {
           userId: auth.user.id,
           feature: "paper_learning",
           subfeature: "build_session",
           maxChainMs: 55000,
-          perProviderMaxMs: 15000,
-          media: visionPages,
-          jsonResponse: true,
+          perProviderMaxMs: 12000,
         })
       : null;
-    let plan: Plan | null = raw ? parsePlan(raw, selectedPages.map(page => page.pageNumber), requiredVisualPages, scopedQuestions.map(question => ({ ...question, sourcePageStart: question.sourcePageStart ?? range.start, sourcePageEnd: question.sourcePageEnd ?? range.end }))) : null;
+    let plan: Plan | null = raw ? parsePlan(raw, selectedPages.map(page => page.pageNumber), [], scopedQuestions.map(question => ({ ...question, sourcePageStart: question.sourcePageStart ?? range.start, sourcePageEnd: question.sourcePageEnd ?? range.end }))) : null;
+    if (plan) plan.visualAnalysis = visualAnalysis;
     let degraded = false;
     if (!plan && !(cloudConsent && (requiredVisualPages.length > 0 || visionRenderError))) {
       // The AI could not build a session. The extracted questions still make a working, model-free
@@ -439,8 +511,8 @@ export async function POST(req: Request) {
       }
     }
     if (!plan) {
-      const visualFailure = cloudConsent && (requiredVisualPages.length > 0 || visionRenderError);
-      await auth.supabase.from("paper_learning_sessions").update({ status: "failed", source_metadata: { extraction: "pdf-text", questionCount: questions.length, selectedQuestionNumbers, requiredVisualPages, pageVisuals: selectedPages.map(page => ({ pageNumber: page.pageNumber, width: page.visual.width, height: page.visual.height, imageCount: page.visual.imageCount, vectorGraphicCount: page.visual.vectorGraphicCount, hasVisualContent: page.visual.hasVisualContent })), questionIndex: questions.map(question => { const corrected = correctionResult.questions.find(item => item.questionNumber === question.questionNumber)?.questionText ?? question.questionText; return { questionNumber: question.questionNumber, sourcePageStart: question.sourcePageStart, sourcePageEnd: question.sourcePageEnd, questionText: corrected.slice(0, 6000), originalQuestionText: question.questionText.slice(0, 6000), correctedQuestionText: corrected !== question.questionText ? corrected.slice(0, 6000) : null, correctionStatus: corrected !== question.questionText ? "user-verified" : "extracted", extractionConfidence: question.extractionConfidence, extractionMethod: question.extractionMethod }; }), error: visualFailure ? "Visual source inspection was incomplete; no text-only lesson was generated." : "Cortex did not return a valid learning plan." } }).eq("id", session.id).eq("user_id", auth.user.id);
+      const visualFailure = cloudConsent && (requiredVisualPages.length > 0 || visionRenderError || visualAnalysisError);
+      await auth.supabase.from("paper_learning_sessions").update({ status: "failed", source_metadata: { extraction: "pdf-text", questionCount: questions.length, selectedQuestionNumbers, requiredVisualPages, visualAnalysisError, visualAnalysis, pageVisuals: selectedPages.map(page => ({ pageNumber: page.pageNumber, width: page.visual.width, height: page.visual.height, imageCount: page.visual.imageCount, vectorGraphicCount: page.visual.vectorGraphicCount, hasVisualContent: page.visual.hasVisualContent })), questionIndex: questions.map(question => { const corrected = correctionResult.questions.find(item => item.questionNumber === question.questionNumber)?.questionText ?? question.questionText; return { questionNumber: question.questionNumber, sourcePageStart: question.sourcePageStart, sourcePageEnd: question.sourcePageEnd, questionText: corrected.slice(0, 6000), originalQuestionText: question.questionText.slice(0, 6000), correctedQuestionText: corrected !== question.questionText ? corrected.slice(0, 6000) : null, correctionStatus: corrected !== question.questionText ? "user-verified" : "extracted", extractionConfidence: question.extractionConfidence, extractionMethod: question.extractionMethod }; }), error: visualFailure ? "Visual source inspection was incomplete; no text-only lesson was generated." : "Cortex did not return a valid learning plan." } }).eq("id", session.id).eq("user_id", auth.user.id);
       return NextResponse.json({ error: visionRenderError ? "Cortex could not render every selected PDF page for visual inspection. No lesson was generated from incomplete evidence. Try a smaller page range or use a clearer copy." : visualFailure ? "Cortex could not confidently inspect every diagram, graph or visual on the selected pages. No lesson was generated from incomplete evidence. Try a smaller page range or a clearer PDF." : cloudConsent ? "Cortex couldn't turn these pages into a reliable learning session. The extracted paper is still preserved so you can retry." : "No reliable numbered questions could be extracted for a self-check. Enable Cortex AI if you want it to interpret the selected PDF pages." }, { status: 422 });
     }
 
