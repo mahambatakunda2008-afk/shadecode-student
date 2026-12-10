@@ -727,7 +727,10 @@ export default function QuizPage() {
   }
 
   async function next() {
-    if (selected === null || submitting) return;
+    // Progression is allowed only after the selected answer is durably
+    // checkpointed and explicitly confirmed. This prevents Next racing the
+    // asynchronous IndexedDB write started by confirm().
+    if (selected === null || !confirmed || checkpointSaving || submitting) return;
     const newAnswers = [...answers, selected];
     if (current < questions.length - 1) {
       const stepSaved = await saveCheckpoint(newAnswers, current + 1, null, false);
@@ -1221,7 +1224,7 @@ export default function QuizPage() {
               {checkpointSaving ? "Saving locally…" : "Confirm Answer"}
             </button>
           ) : (
-            <button type="button" onClick={next} disabled={submitting} aria-busy={submitting} className="ssc-button min-h-12 w-full font-bold disabled:opacity-70">
+            <button type="button" onClick={next} disabled={!confirmed || checkpointSaving || submitting} aria-busy={checkpointSaving || submitting} className="ssc-button min-h-12 w-full font-bold disabled:opacity-70">
               {submitting ? "Verifying your answers…" : current < questions.length - 1 ? "Next Question" : "Verify & See Results"} {!submitting && <ArrowRight size={16} aria-hidden="true" />}
             </button>
           )}
