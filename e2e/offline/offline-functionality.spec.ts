@@ -341,6 +341,7 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
   if (!(await completed.isVisible().catch(() => false))) {
     // Finish the actual quiz length. Lessons can have more than four questions.
     const verify = page.getByRole("button", { name: "Verify & See Results" });
+    let verifySubmitted = false;
     for (let question = 0; question < 50; question += 1) {
       if (await verify.isVisible().catch(() => false)) break;
       await expect(answerGroup).toBeVisible({ timeout: 15_000 });
@@ -373,6 +374,7 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
       const progressionLabel = (await progression.innerText()).trim();
       if (progressionLabel.includes("Verify & See Results")) {
         await progression.click({ timeout: 10_000 });
+        verifySubmitted = true;
         break;
       }
       const progress = page.getByRole("progressbar", { name: "Quiz progress" });
@@ -382,8 +384,11 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
       // radiogroup container, before selecting the next answer.
       await expect.poll(() => progress.getAttribute("aria-valuenow"), { timeout: 10_000 }).not.toBe(previousProgress);
     }
-    await expect(verify).toBeVisible({ timeout: 10_000 });
-    await verify.click();
+    if (!verifySubmitted) {
+      await expect(verify).toBeVisible({ timeout: 10_000 });
+      await expect(verify).toBeEnabled({ timeout: 15_000 });
+      await verify.click({ timeout: 10_000 });
+    }
     await expect(completed).toBeVisible({ timeout: 30_000 });
   }
 
