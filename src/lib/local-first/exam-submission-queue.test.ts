@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { syncQueuedExamSubmissions } from "@/lib/local-first/exam-submission-queue";
+import { syncQueuedExamSubmissions, type PendingExamSubmission } from "@/lib/local-first/exam-submission-queue";
 
 const mocks = vi.hoisted(() => ({
   list: vi.fn(),
@@ -22,7 +22,7 @@ vi.mock("@/lib/async/fetchWithTimeout", () => ({
   fetchWithTimeout: mocks.fetchWithTimeout,
 }));
 
-const queued = {
+const queued: { id: string; userId: string; entity: string; deletedAt: undefined; payload: PendingExamSubmission } = {
   id: "exam_submission:user-1:attempt-1",
   userId: "user-1",
   entity: "exam_submission",
