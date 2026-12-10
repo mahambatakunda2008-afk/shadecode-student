@@ -208,7 +208,7 @@ SELECTED SOURCE PAGES
 ${source}
 
 LOCAL EXTRACTION + AI RECONCILIATION
-The local PDF text extraction and question-boundary parser have already run. Treat them as the searchable first-pass transcription and structural index, not guaranteed-correct wording. You are also receiving rendered images for the selected PDF pages, labeled with original page numbers. Inspect the images and reconcile them against the local text. Use local extraction for searchable wording, question numbering, marks and provenance; use page images to verify mathematical notation, superscripts, subscripts, symbols, labels, diagrams, graphs, tables, circuits and layout. When the two disagree, prefer what is visibly supported by the page image, preserve uncertainty, and never silently invent a correction. Quality flags such as possible_math_formatting_loss explicitly request visual inspection. Do not discard useful local extraction and do not treat image reading as a separate replacement pipeline.
+The local PDF text extraction and question-boundary parser have already run. Treat them as the searchable first-pass transcription and structural index, not guaranteed-correct wording. You are also receiving rendered images for selected pages flagged as containing meaningful visual content, labeled with original page numbers. Inspect the images and reconcile them against the local text. Use local extraction for searchable wording, question numbering, marks and provenance; use page images to verify mathematical notation, superscripts, subscripts, symbols, labels, diagrams, graphs, tables, circuits and layout. When the two disagree, prefer what is visibly supported by the page image, preserve uncertainty, and never silently invent a correction. Quality flags such as possible_math_formatting_loss explicitly request visual inspection. Do not discard useful local extraction and do not treat image reading as a separate replacement pipeline.
 
 EXTRACTED QUESTION INDEX
 ${questionIndex}
@@ -396,15 +396,16 @@ export async function POST(req: Request) {
     const requiredVisualPages = pagesRequiringVisualInspection(selectedPages);
     let visionPages: Awaited<ReturnType<typeof renderPdfPagesForVision>> = [];
     let visionRenderError = false;
-    if (cloudConsent) {
+    if (cloudConsent && requiredVisualPages.length > 0) {
       try {
-        // Give the model the actual selected page images, not just a PDF text dump.
-        // Each image is labeled so visual observations can be tied to exact page provenance.
-        visionPages = await renderPdfPagesForVision(file, selectedPages.map(page => page.pageNumber));
-        visionRenderError = visionPages.length !== selectedPages.length;
+        // Render only pages that contain meaningful visual content or explicit visual references.
+        // Local extraction already supplies searchable text and provenance for every selected page.
+        // This keeps the multimodal request focused while preserving the original page numbers.
+        visionPages = await renderPdfPagesForVision(file, requiredVisualPages);
+        visionRenderError = visionPages.length !== requiredVisualPages.length;
       } catch (error) {
         visionRenderError = true;
-        console.error("[learn/paper] selected-page rendering failed:", error);
+        console.error("[learn/paper] visual-page rendering failed:", error);
       }
     }
     const raw = cloudConsent && !visionRenderError
