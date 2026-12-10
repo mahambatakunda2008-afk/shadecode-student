@@ -162,4 +162,13 @@ describe("Exam Sim local autosave feedback", () => {
     expect(viewer).toContain('loadedContentHashRef.current = initialSource?.contentHash ?? ""');
   });
 
+  it("commits an in-progress PDF stroke to the page where it began", () => {
+    const viewer = read("src/components/exam/ExamPaperViewer.tsx");
+    expect(viewer).toContain("const activeStrokePageRef = useRef<number | null>(null)");
+    expect(viewer).toContain("activeStrokePageRef.current = pageNumber - 1");
+    expect(viewer).toContain("const strokePage = activeStrokePageRef.current");
+    expect(viewer).toContain("onAnnotationsChange?.(strokePage, next)");
+    expect(viewer).toContain("if (strokePage === pageNumber - 1) setActiveStrokes(next)");
+  });
+
 });
