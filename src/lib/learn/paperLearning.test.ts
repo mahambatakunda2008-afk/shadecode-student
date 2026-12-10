@@ -40,6 +40,28 @@ describe("paper question-to-lesson traceability", () => {
 });
 
 describe("paper visual inspection page selection", () => {
+  it("selects every figure-bearing page in the supplied 9702/22/O/N/24 paper", () => {
+    const references = [
+      [3, "A sphere falls through a liquid, as shown in Fig. 1.1."],
+      [5, "The child travels down a slope, as shown in Fig. 2.1."],
+      [6, "Point C is shown in Fig. 2.2. Sketch the graph on Fig. 2.3."],
+      [7, "The variation of stress with strain is shown in Fig. 3.1."],
+      [8, "A wire holds a shelf horizontally as shown in Fig. 3.2."],
+      [9, "Use Fig. 3.1 to state and explain the behaviour."],
+      [10, "A stationary wave is formed in the pipe, as illustrated in Fig. 4.1."],
+      [12, "The circuit is shown in Fig. 5.1."],
+      [14, "The proton and nucleon numbers are shown in Fig. 6.1."],
+      [15, "The velocities are shown in Fig. 6.2."],
+    ] as const;
+    const pages = references.map(([pageNumber, text]) => ({
+      pageNumber,
+      text,
+      textHash: String(pageNumber),
+      visual: { width: 612, height: 792, imageCount: 0, vectorGraphicCount: 0, hasVisualContent: false },
+    }));
+    expect(pagesRequiringVisualInspection(pages)).toEqual(references.map(([pageNumber]) => pageNumber));
+  });
+
   it("includes pages with detected graphics and pages whose wording references visuals", () => {
     const pages = [
       { pageNumber: 3, text: "Define momentum.", textHash: "a", visual: { width: 612, height: 792, imageCount: 0, vectorGraphicCount: 0, hasVisualContent: false } },
