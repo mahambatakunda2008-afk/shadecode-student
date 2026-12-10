@@ -343,14 +343,16 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
       if (await confirm.isVisible().catch(() => false)) {
         const firstOption = page.getByRole("radio").first();
         if ((await firstOption.getAttribute("aria-checked")) !== "true") {
-          // The UI disables options immediately while the IndexedDB write runs.
-          // Trigger the already-visible control once, then wait for its saved state.
-          await firstOption.evaluate((element) => (element as HTMLButtonElement).click());
+          // Wait until the newly rendered question is interactive. A DOM-level
+          // click bypasses Playwright's actionability checks and can silently
+          // do nothing while the option is temporarily disabled during a save.
+          await expect(firstOption).toBeEnabled({ timeout: 15_000 });
+          await firstOption.click({ timeout: 15_000 });
         }
         // Answer selection is persisted asynchronously to IndexedDB. Do not
         // race Confirm against that write: the control stays disabled until
         // the selected answer is durably checkpointed.
-        await expect(firstOption).toHaveAttribute("aria-checked", "true", { timeout: 10_000 });
+        await expect(firstOption).toHaveAttribute("aria-checked", "true", { timeout: 15_000 });
         await expect(confirm).toBeEnabled({ timeout: 10_000 });
         await confirm.click();
 // confirm() resolves only after the IndexedDB checkpoint commit; reload below verifies recovery.
