@@ -361,7 +361,10 @@ export async function POST(req: Request) {
     const correctedQuestionNumbers = correctionResult.appliedNumbers;
     const questionSelection = selectPaperQuestions(correctionResult.questions, requestedQuestionNumbers);
     const selectedQuestionNumbers = questionSelection.requestedNumbers.filter(number => !questionSelection.missingNumbers.includes(number));
-    if (!hasContiguousCambridgeQuestionSequence(questions)) {
+    // Question numbering is a useful integrity check when a Cambridge-style
+    // sequence is actually present. It must not block scanned, unnumbered or
+    // prose-led papers from reaching the AI visual-reading path.
+    if (questions.length > 0 && !hasContiguousCambridgeQuestionSequence(questions)) {
       return NextResponse.json({ error: "The paper text could not be divided into a complete, reliable sequence of Cambridge questions. Check the PDF pages or correct the question transcription before generating a lesson.", code: "QUESTION_EXTRACTION_INCOMPLETE" }, { status: 422 });
     }
     if (requestedQuestionNumbers.length > 0 && selectedQuestionNumbers.length === 0) {
@@ -370,7 +373,7 @@ export async function POST(req: Request) {
 
     const declaredPaperTotal = pages.map(page => page.text).join("\n").match(/total mark for this paper is\s+(\d{1,3})/i);
     const declaredTotal = declaredPaperTotal ? Number(declaredPaperTotal[1]) : null;
-    if (!selectedQuestionNumbers.length && range.start === 1 && range.end === pages.length &&
+    if (questions.length > 0 && !selectedQuestionNumbers.length && range.start === 1 && range.end === pages.length &&
         !matchesDeclaredPaperMarkTotal(questions, declaredTotal)) {
       return NextResponse.json({ error: "The extracted question marks do not add up to the paper's stated total. Check the extracted question boundaries before generating a lesson.", code: "QUESTION_MARK_TOTAL_MISMATCH" }, { status: 422 });
     }
