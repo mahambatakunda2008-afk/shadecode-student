@@ -40,6 +40,15 @@ describe("paper question-to-lesson traceability", () => {
 });
 
 describe("paper visual inspection page selection", () => {
+  it("also inspects pages whose extracted mathematics carries quality warnings", () => {
+    const pages = [
+      { pageNumber: 2, text: "Define momentum.", textHash: "a", visual: { width: 612, height: 792, imageCount: 0, vectorGraphicCount: 0, hasVisualContent: false } },
+      { pageNumber: 3, text: "The speed is 3.0 × 10^8 m s-1.", textHash: "b", visual: { width: 612, height: 792, imageCount: 0, vectorGraphicCount: 0, hasVisualContent: false } },
+      { pageNumber: 4, text: "A replacement glyph appears: \uFFFD.", textHash: "c", visual: { width: 612, height: 792, imageCount: 0, vectorGraphicCount: 0, hasVisualContent: false } },
+    ];
+    expect(pagesRequiringVisualInspection(pages)).toEqual([3, 4]);
+  });
+
   it("selects every figure-bearing page in the supplied 9702/22/O/N/24 paper", () => {
     const references = [
       [3, "A sphere falls through a liquid, as shown in Fig. 1.1."],
