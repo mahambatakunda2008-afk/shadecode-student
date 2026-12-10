@@ -5,7 +5,7 @@ import { RotateCcw, WifiOff } from "lucide-react";
 import ExperienceDashboard from "@/components/academic/ExperienceDashboard";
 
 const WATCHDOG_TIMEOUT = 15_000;
-const DASHBOARD_READY_SELECTOR = '[data-dashboard-ready="true"], .dashboard-shell[data-experience]';
+const DASHBOARD_READY_SELECTOR = '[data-dashboard-ready="true"], .dashboard-shell[data-experience], [data-experience="school"]';
 
 export default function DashboardWatchdog() {
   const [timedOut, setTimedOut] = useState(false);
