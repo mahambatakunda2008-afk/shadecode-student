@@ -227,6 +227,7 @@ export function matchesDeclaredPaperMarkTotal(
   questions: Array<Pick<ExtractedQuestion, "marks">>,
   declaredTotal: number | null,
 ): boolean {
-  if (!questions.length || declaredTotal === null || questions.some(question => question.marks === null)) return true;
+  if (declaredTotal === null) return true;
+  if (!questions.length || questions.some(question => question.marks === null)) return false;
   return questions.reduce((sum, question) => sum + (question.marks ?? 0), 0) === declaredTotal;
 }
