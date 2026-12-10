@@ -26,6 +26,34 @@ type PaperSessionSummary = {
   updated_at: string;
 };
 
+type PaperStudyDraft = { file: File | null; pageStart: string; pageEnd: string; questions: Question[]; selectedQuestions: string[]; corrections: Record<string, string>; inspected: boolean; cloudConsent: boolean; };
+const PAPER_STUDY_DB = "shadecode-paper-study";
+const PAPER_STUDY_STORE = "drafts";
+const PAPER_STUDY_DRAFT_KEY = "current";
+function openPaperStudyDraftDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(PAPER_STUDY_DB, 1);
+    request.onupgradeneeded = () => { if (!request.result.objectStoreNames.contains(PAPER_STUDY_STORE)) request.result.createObjectStore(PAPER_STUDY_STORE); };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+async function readPaperStudyDraft(): Promise<PaperStudyDraft | null> {
+  const db = await openPaperStudyDraftDb();
+  try { return await new Promise((resolve, reject) => { const request = db.transaction(PAPER_STUDY_STORE, 'readonly').objectStore(PAPER_STUDY_STORE).get(PAPER_STUDY_DRAFT_KEY); request.onsuccess = () => resolve((request.result as PaperStudyDraft | undefined) ?? null); request.onerror = () => reject(request.error); }); }
+  finally { db.close(); }
+}
+async function writePaperStudyDraft(draft: PaperStudyDraft): Promise<void> {
+  const db = await openPaperStudyDraftDb();
+  try { await new Promise<void>((resolve, reject) => { const request = db.transaction(PAPER_STUDY_STORE, 'readwrite').objectStore(PAPER_STUDY_STORE).put(draft, PAPER_STUDY_DRAFT_KEY); request.onsuccess = () => resolve(); request.onerror = () => reject(request.error); }); }
+  finally { db.close(); }
+}
+async function clearPaperStudyDraft(): Promise<void> {
+  const db = await openPaperStudyDraftDb();
+  try { await new Promise<void>((resolve, reject) => { const request = db.transaction(PAPER_STUDY_STORE, 'readwrite').objectStore(PAPER_STUDY_STORE).delete(PAPER_STUDY_DRAFT_KEY); request.onsuccess = () => resolve(); request.onerror = () => reject(request.error); }); }
+  finally { db.close(); }
+}
+
 export default function PaperStudyLauncher({ standalone = false }: { standalone?: boolean } = {}) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -42,6 +70,28 @@ export default function PaperStudyLauncher({ standalone = false }: { standalone?
   const [recentSessions, setRecentSessions] = useState<PaperSessionSummary[]>([]);
   const [loadingSessions, setLoadingSessions] = useState(false);
   const [cloudConsent, setCloudConsent] = useState(false);
+  const [draftRestored, setDraftRestored] = useState(false);
+  const [draftStatus, setDraftStatus] = useState<"restored" | "saved" | "unavailable" | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (!standalone) { setDraftRestored(true); return; }
+    readPaperStudyDraft().then(draft => {
+      if (!active || !draft) return;
+      setFile(draft.file); setPageStart(draft.pageStart ?? ''); setPageEnd(draft.pageEnd ?? '');
+      setQuestions(Array.isArray(draft.questions) ? draft.questions : []);
+      setSelectedQuestions(Array.isArray(draft.selectedQuestions) ? draft.selectedQuestions : []);
+      setCorrections(draft.corrections ?? {}); setInspected(Boolean(draft.inspected)); setCloudConsent(Boolean(draft.cloudConsent));
+      setDraftStatus('restored');
+    }).catch(() => { if (active) setDraftStatus('unavailable'); }).finally(() => { if (active) setDraftRestored(true); });
+    return () => { active = false; };
+  }, [standalone]);
+
+  useEffect(() => {
+    if (!standalone || !draftRestored) return;
+    const draft: PaperStudyDraft = { file, pageStart, pageEnd, questions, selectedQuestions, corrections, inspected, cloudConsent };
+    writePaperStudyDraft(draft).then(() => setDraftStatus('saved')).catch(() => setDraftStatus('unavailable'));
+  }, [standalone, draftRestored, file, pageStart, pageEnd, questions, selectedQuestions, corrections, inspected, cloudConsent]);
 
   useEffect(() => {
     if (!open) return;
@@ -114,6 +164,7 @@ export default function PaperStudyLauncher({ standalone = false }: { standalone?
       const response = await fetch("/api/learn/paper", { method: "POST", body: form, cache: "no-store" });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !data.id) throw new Error(data.error || "Couldn't process the paper.");
+      await clearPaperStudyDraft().catch(() => undefined);
       router.push(`/learn/paper/${data.id}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't process the paper.");
@@ -137,6 +188,7 @@ export default function PaperStudyLauncher({ standalone = false }: { standalone?
   return (
     <main className={standalone ? "min-h-screen bg-[var(--background)] px-4 py-6 text-[var(--foreground)] sm:px-6 sm:py-10" : ""}>
     <section className={`rounded-3xl border border-[var(--card-border)] bg-[var(--card)] p-5 shadow-sm sm:p-6 ${standalone ? "mx-auto w-full max-w-5xl" : ""}`} aria-label="Study from a paper">
+      {standalone && draftStatus && <p className="mb-3 text-[11px] text-[var(--muted-foreground)]" role="status">{draftStatus === "restored" ? "Your previous paper and work were restored from this device." : draftStatus === "saved" ? "Draft saved on this device. It will be available after a refresh." : "Local draft storage is unavailable in this browser. Keep this tab open until your session is created."}</p>}
       <div className="flex items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 text-sm font-bold"><FileText className="h-4 w-4 text-[var(--primary)]" /> Study from a paper</div>
