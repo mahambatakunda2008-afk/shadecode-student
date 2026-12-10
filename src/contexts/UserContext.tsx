@@ -45,13 +45,64 @@ export function UserProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const fetchProfile = useCallback(async (userId: string) => {
+  const fetchProfile = useCallback(async (userId: string, authUser?: User) => {
     const cached = readCachedProfile(userId); if (cached) setProfile(prioritizeComputerScience(cached));
     if (!navigator.onLine) return;
-    try { const result = await withTimeout(supabase.from("profiles").select(`id, full_name, first_name, email, avatar_url, level, xp, xp_to_next_level, streak, weekly_xp, focus_minutes_today, avg_score, streak_message, created_at, updated_at, study_level, education_stage, subjects, curriculum_subjects, daily_goal_minutes, study_style`).eq("id", userId).single(), PROFILE_FETCH_TIMEOUT_MS); if (!result.error && result.data) { const next = prioritizeComputerScience(result.data as UserProfile); cacheProfile(next); setProfile(next); } } catch { /* device state remains authoritative */ }
+    try {
+      // Keep this projection aligned with the live public.profiles schema.
+      // Legacy UI-only fields are derived locally instead of requesting columns
+      // that do not exist in production.
+      const result = await withTimeout(
+        supabase.from("profiles")
+          .select("id, username, display_name, level, xp, streak, weekly_xp, created_at, study_level, education_stage, subjects, curriculum_subjects, daily_goal_minutes, study_style")
+          .eq("id", userId)
+          .maybeSingle(),
+        PROFILE_FETCH_TIMEOUT_MS,
+      );
+      if (result.error || !result.data) return;
+      const row = result.data;
+      const displayName = typeof row.display_name === "string" && row.display_name.trim()
+        ? row.display_name
+        : typeof row.username === "string" ? row.username : null;
+      const xp = Number(row.xp ?? 0);
+      const level = Number(row.level ?? 1);
+      const createdAt = typeof row.created_at === "string" ? row.created_at : new Date().toISOString();
+      const next: UserProfile = {
+        id: userId,
+        full_name: displayName,
+        first_name: displayName?.trim().split(/\s+/)[0] ?? null,
+        email: authUser?.email ?? cached?.email ?? null,
+        avatar_url: typeof authUser?.user_metadata?.avatar_url === "string"
+          ? authUser.user_metadata.avatar_url
+          : typeof authUser?.user_metadata?.picture === "string"
+            ? authUser.user_metadata.picture
+            : cached?.avatar_url ?? null,
+        level,
+        xp,
+        xp_to_next_level: Math.max(0, level * 100 - xp),
+        streak: Number(row.streak ?? 0),
+        weekly_xp: Number(row.weekly_xp ?? 0),
+        focus_minutes_today: cached?.focus_minutes_today ?? 0,
+        avg_score: cached?.avg_score ?? null,
+        streak_message: cached?.streak_message ?? null,
+        created_at: createdAt,
+        updated_at: createdAt,
+        study_level: (row.study_level ?? null) as StudyLevel | null,
+        education_stage: typeof row.education_stage === "string" ? row.education_stage : null,
+        subjects: Array.isArray(row.subjects) ? row.subjects as string[] : null,
+        curriculum_subjects: Array.isArray(row.curriculum_subjects) ? row.curriculum_subjects : [],
+        daily_goal_minutes: typeof row.daily_goal_minutes === "number" ? row.daily_goal_minutes : null,
+        study_style: row.study_style === "structured" ? "structured" : "flexible",
+      };
+      const prioritized = prioritizeComputerScience(next);
+      cacheProfile(prioritized);
+      setProfile(prioritized);
+    } catch {
+      /* device state remains authoritative */
+    }
   }, [supabase]);
 
-  const refreshProfile = useCallback(async () => { if (user) await fetchProfile(user.id); }, [user, fetchProfile]);
+  const refreshProfile = useCallback(async () => { if (user) await fetchProfile(user.id, user); }, [user, fetchProfile]);
 
   useEffect(() => {
     let mounted = true;
@@ -102,7 +153,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
           const cached = readCachedProfile(currentUser.id);
           setProfile(cached ? prioritizeComputerScience(cached) : null);
           rememberActiveUser(currentUser.id);
-          void fetchProfile(currentUser.id);
+          void fetchProfile(currentUser.id, currentUser);
         } catch {
           // A failed refresh or weak connection must not discard the device identity.
           if (mounted) restoreDeviceIdentity();
@@ -147,7 +198,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
         }
         rememberActiveUser(session.user.id);
         setUser(session.user);
-        void fetchProfile(session.user.id);
+        void fetchProfile(session.user.id, session.user);
       }
     });
 
@@ -160,7 +211,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
   }, [supabase, fetchProfile]);
 
   useEffect(() => { if (!user) return; const timer = window.setTimeout(() => { void offlineSync.startAutoSync(); void offlineSync.syncAll(); }, 1500); return () => { window.clearTimeout(timer); offlineSync.stopAutoSync(); }; }, [user]);
-  useEffect(() => { if (!user) return; const handleOnline = () => void fetchProfile(user.id); window.addEventListener("online", handleOnline); return () => window.removeEventListener("online", handleOnline); }, [user, fetchProfile]);
+  useEffect(() => { if (!user) return; const handleOnline = () => void fetchProfile(user.id, user); window.addEventListener("online", handleOnline); return () => window.removeEventListener("online", handleOnline); }, [user, fetchProfile]);
   void offlineStorage;
   return <UserContext.Provider value={{ user, profile, loading, refreshProfile }}>{children}</UserContext.Provider>;
 }
