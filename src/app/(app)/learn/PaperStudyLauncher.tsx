@@ -291,8 +291,8 @@ export default function PaperStudyLauncher({ standalone = false }: { standalone?
           </label>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
             <p className="text-[11px] text-[var(--muted-foreground)]">{cloudConsent ? (selectedQuestions.length ? `Cortex AI will teach ${selectedQuestions.length} selected question${selectedQuestions.length === 1 ? "" : "s"} with page context.` : "Cortex AI will build a guided lesson from the selected pages.") : "Local extraction only. No PDF is sent to an AI provider; visual and mathematical transcription may need manual verification."}</p>
-            <button type="button" onClick={() => void processPaper()} disabled={!file || busy} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-5 text-sm font-bold text-[var(--primary-foreground)] disabled:opacity-50">
-              {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> {cloudConsent ? "Building lesson…" : "Creating self-check…"}</> : <><Check className="h-4 w-4" /> {cloudConsent ? "Build guided lesson" : "Create self-check session"}</>}
+            <button type="button" onClick={() => void processPaper()} disabled={!file || busy || (!cloudConsent && questions.length === 0)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-5 text-sm font-bold text-[var(--primary-foreground)] disabled:opacity-50">
+              {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> {cloudConsent ? "Building lesson…" : "Creating self-check…"}</> : <><Check className="h-4 w-4" /> {cloudConsent ? "Build guided lesson" : questions.length === 0 ? "Enable Cortex AI to continue" : "Create self-check session"}</>}
             </button>
           </div>
         </>
