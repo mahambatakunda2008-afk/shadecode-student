@@ -200,18 +200,19 @@ export default function ExamPaperViewer({ userId, attemptId, initialSource, onDo
   openFileRef.current = openFile;
 
   useEffect(() => {
-    const restoreKey = userId && attemptId && initialSource?.contentHash ? `${userId}:${attemptId}:${initialSource.contentHash}` : "";
+    const contentHash = initialSource?.contentHash;
+    const restoreKey = userId && attemptId && contentHash ? `${userId}:${attemptId}:${contentHash}` : "";
     if (restoreIdentityRef.current !== restoreKey) {
       restoreIdentityRef.current = restoreKey;
       restoredKeyRef.current = "";
     }
-    if (!restoreKey || restoredKeyRef.current === restoreKey || pageCount > 0 || loading) return;
+    if (!restoreKey || !userId || !attemptId || !contentHash || restoredKeyRef.current === restoreKey || pageCount > 0 || loading) return;
     restoredKeyRef.current = restoreKey;
     let cancelled = false;
-    void getExamPaperBlob(userId, attemptId, initialSource.contentHash).then((saved) => {
+    void getExamPaperBlob(userId, attemptId, contentHash).then((saved) => {
       if (cancelled) return;
       if (!saved) { setRestoreNotice("The original PDF is not stored on this device. Re-open the same PDF to continue with your saved writing."); return; }
-      void openFileRef.current(new File([saved.blob], saved.fileName, { type: "application/pdf" }), initialSource.contentHash);
+      void openFileRef.current(new File([saved.blob], saved.fileName, { type: "application/pdf" }), contentHash);
     }).catch(() => { if (!cancelled) setRestoreNotice("The saved paper could not be opened. Re-select the original PDF to continue."); });
     return () => { cancelled = true; };
   }, [userId, attemptId, initialSource?.contentHash, pageCount, loading]);
