@@ -207,8 +207,8 @@ function paperPrompt(pages: PaperPage[], questions: ReturnType<typeof extractTop
 SELECTED SOURCE PAGES
 ${source}
 
-VISUAL SOURCE
-You are also receiving a rendered image for every selected PDF page. Each image is labeled with its original PDF page number. Inspect those images directly. Use the extracted text for searchable wording and the page images for layout, diagrams, graphs, tables, circuits, apparatus and mathematical notation. Reconcile both sources; neither may silently override a contradiction in the other.
+LOCAL EXTRACTION + AI RECONCILIATION
+The local PDF text extraction and question-boundary parser have already run. Treat them as the searchable first-pass transcription and structural index, not guaranteed-correct wording. You are also receiving rendered images for the selected PDF pages, labeled with original page numbers. Inspect the images and reconcile them against the local text. Use local extraction for searchable wording, question numbering, marks and provenance; use page images to verify mathematical notation, superscripts, subscripts, symbols, labels, diagrams, graphs, tables, circuits and layout. When the two disagree, prefer what is visibly supported by the page image, preserve uncertainty, and never silently invent a correction. Quality flags such as possible_math_formatting_loss explicitly request visual inspection. Do not discard useful local extraction and do not treat image reading as a separate replacement pipeline.
 
 EXTRACTED QUESTION INDEX
 ${questionIndex}
