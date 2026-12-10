@@ -155,8 +155,14 @@ export function extractTopLevelQuestionsFromPages(pages: ExtractedPage[]): Extra
         .trim();
       // Ignore recurring Cambridge page furniture without discarding a
       // standalone question number immediately followed by its (a) part.
-      if (!line || /^\d{1,3}$/.test(line) && !/^\s*\(\s*a\s*\)/i.test(lines[lineIndex + 1] ?? "") ||
-          /^\d{4}\/\d{2}\/[^\s]+\/[^\s]+\/\d{2}$/.test(line) ||
+      if (!line ||
+          // Cambridge barcodes and their control-character payloads are
+          // emitted as selectable text by some PDFs. They are not question
+          // content and must not extend the previous question's page span.
+          /^\*\s*[\d\s]{10,}\s*\*$/.test(line) ||
+          /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(line) ||
+          /^\d{1,3}$/.test(line) && !/^\s*\(\s*a\s*\)/i.test(lines[lineIndex + 1] ?? "") ||
+          /^\\d{4}\\/\\d{2}\\/[^\\s]+\\/[^\\s]+\\/\\d{2}$/.test(line) ||
           /^©\s*UCLES\b/i.test(line) || /^\[\s*Turn over\s*\]$/i.test(line) ||
           /^(?:BLANK PAGE|THIS PAGE IS INTENTIONALLY LEFT BLANK)$/i.test(line)) {
         continue;
