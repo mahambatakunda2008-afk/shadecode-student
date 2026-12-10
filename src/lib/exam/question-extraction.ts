@@ -45,7 +45,7 @@ export function assessExtractedTextQuality(text: string) {
   if (/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(text)) flags.push("control_characters");
   // PDF text layers often flatten superscripts/subscripts into ordinary digits.
   // Keep the readable transcription, but request visual reconciliation by Cortex.
-  if (/\b(?:cm|mm|km|m|s|kg|N|Pa|J|W|V|A)\s*[-+]?\d{1,2}\b|\b\d+(?:\.\d+)?\s*[×x]\s*10\s*\\^?\s*[-+]?\d+/i.test(text)) {
+  if (/\b(?:cm|mm|km|m|s|kg|N|Pa|J|W|V|A)\s*[-+]?\d{1,2}\b|\b\d+(?:\.\d+)?\s*[×x]\s*10\s*\^?\s*[-+]?\d+/i.test(text)) {
     flags.push("possible_math_formatting_loss");
   }
   if (/(.)\1{7,}/u.test(text)) flags.push("repeated_glyphs");
