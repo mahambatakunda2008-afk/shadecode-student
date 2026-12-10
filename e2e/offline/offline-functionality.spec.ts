@@ -250,7 +250,9 @@ test("lesson quiz: answers survive offline reload and verify after reconnect", a
       await expect(firstOption).toHaveAttribute("aria-checked", "true", { timeout: 10_000 });
       const confirm = page.getByRole("button", { name: "Confirm Answer" });
       await expect(confirm).toBeEnabled({ timeout: 10_000 });
-      await confirm.click();
+      // Confirmation swaps the control for the progression button in the same render.
+      // Dispatch once so Playwright does not retry against a detached control.
+      await confirm.evaluate((element) => (element as HTMLButtonElement).click());
       const progression = page.getByRole("button", { name: /^(Next Question|Verify & See Results)$/ }).first();
       await expect(progression).toBeVisible({ timeout: 15_000 });
       await expect(progression).toBeEnabled({ timeout: 15_000 });
