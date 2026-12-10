@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractTopLevelQuestionsFromPages, hasContiguousCambridgeQuestionSequence } from './question-extraction';
+import { extractTopLevelQuestionsFromPages, hasContiguousCambridgeQuestionSequence, matchesDeclaredPaperMarkTotal } from './question-extraction';
 
 describe('extractTopLevelQuestionsFromPages', () => {
   it('preserves question boundaries, marks, and page provenance', () => {
@@ -81,6 +81,17 @@ describe('extractTopLevelQuestionsFromPages', () => {
     ]);
     expect(hasContiguousCambridgeQuestionSequence(complete)).toBe(true);
     expect(hasContiguousCambridgeQuestionSequence(incomplete)).toBe(false);
+  });
+
+  it('checks extracted question totals against the paper total when all question marks are present', () => {
+    const questions = [
+      { marks: 7 }, { marks: 10 }, { marks: 12 },
+      { marks: 8 }, { marks: 12 }, { marks: 11 },
+    ];
+    expect(matchesDeclaredPaperMarkTotal(questions, 60)).toBe(true);
+    expect(matchesDeclaredPaperMarkTotal(questions.slice(0, 5), 60)).toBe(false);
+    expect(matchesDeclaredPaperMarkTotal([{ marks: null }], 60)).toBe(true);
+    expect(matchesDeclaredPaperMarkTotal(questions, null)).toBe(true);
   });
 
   it('does not mistake cover-page duration or formula-sheet numbering for Question 1', () => {
