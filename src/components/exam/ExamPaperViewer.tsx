@@ -13,12 +13,13 @@ type Props = {
   userId?: string;
   attemptId?: string;
   initialSource?: ExamPaperSource;
+  initialFile?: File | null;
   onDocumentLoaded?: (metadata: { name: string; pageCount: number; size: number; contentHash: string; pageWidth: number; pageHeight: number }) => void;
   annotations?: ExamPaperPageAnnotations[];
   onAnnotationsChange?: (pageIndex: number, strokes: ExamPaperStroke[]) => void;
 };
 
-export default function ExamPaperViewer({ userId, attemptId, initialSource, onDocumentLoaded, annotations = [], onAnnotationsChange }: Props) {
+export default function ExamPaperViewer({ userId, attemptId, initialSource, initialFile, onDocumentLoaded, annotations = [], onAnnotationsChange }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const inkCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -249,6 +250,15 @@ export default function ExamPaperViewer({ userId, attemptId, initialSource, onDo
   };
 
   openFileRef.current = openFile;
+
+  const initialFileKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!initialFile) return;
+    const key = `${initialFile.name}:${initialFile.size}:${initialFile.lastModified}`;
+    if (initialFileKeyRef.current === key) return;
+    initialFileKeyRef.current = key;
+    void openFile(initialFile);
+  }, [initialFile]);
 
   useEffect(() => {
     loadGenerationRef.current += 1;
