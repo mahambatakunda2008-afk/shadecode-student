@@ -51,7 +51,9 @@ printf 'Exporting Supabase schema...\n'
 supabase db dump --remote="$SUPABASE_DB_URL" -f "$work_dir/schema.sql"
 
 printf 'Exporting Supabase data...\n'
-supabase db dump --remote="$SUPABASE_DB_URL" --use-copy --data-only -f "$work_dir/data.sql"
+supabase db dump --remote="$SUPABASE_DB_URL" --use-copy --data-only \\
+  -x "storage.buckets_vectors" -x "storage.vector_indexes" \\
+  -f "$work_dir/data.sql"
 
 for file in schema.sql data.sql; do
   test -s "$work_dir/$file" || {
