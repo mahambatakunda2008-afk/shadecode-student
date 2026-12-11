@@ -69,7 +69,7 @@ export async function GET(
       .maybeSingle();
 
     return NextResponse.json({
-      paper: { ...paper, state: state ?? null },
+      paper: { ...paper, subject: syllabus.subject, state: state ?? null },
       signedUrl: signed.signedUrl,
     });
   } catch (err) {
