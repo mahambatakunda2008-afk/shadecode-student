@@ -119,3 +119,21 @@ Do not send every user transaction to two independent databases in application c
 ## No production action
 
 This evaluation did not create a VM, new Supabase project, storage bucket, database, replication slot, API key or DNS record. It did not copy or change production data.
+
+
+## Independent backup object storage candidate: Cloudflare R2
+
+R2 is not a database and is not proposed as the application runtime. It is a candidate destination for encrypted database archives and independent copies of Storage objects.
+
+Cloudflare's current Standard free allowance is 10 GB-month of storage, 1 million Class A operations and 10 million Class B operations per month, with no R2 egress fee. The free allowance applies to Standard storage, not Infrequent Access. Usage above the free allowance is metered.
+
+Cloudflare announced that new pay-as-you-go subscriptions created on or after 2027-01-01 will pay USD 0.0185 per GB-month for Standard storage instead of USD 0.015; existing subscriptions move to the new rate on 2027-03-15. The free allowance is still published separately. This makes R2 a strong low-cost candidate, not a promise of unlimited free storage.
+
+Official pricing: https://developers.cloudflare.com/r2/pricing/
+Pricing change notice: https://developers.cloudflare.com/changelog/post/2026-12-08-r2-pricing-update/
+
+A 40.46 MB copy of the current Student past-paper objects would fit comfortably within the published storage allowance by itself. The complete database export, retained history, future uploads and other Shadecode products must be measured before setting retention. Keep the bucket private, use scoped S3 credentials, encrypt database exports before upload, monitor usage, and avoid public bucket access.
+
+R2 is one provider-independent backup destination, not a substitute for a second database or an offline copy. If Cloudflare becomes unavailable, the primary application and database should still run; recovery from R2 would be delayed until access returns. Keep a separate offline copy or a second backup destination for critical recovery material.
+
+No R2 bucket or account has been created as part of this evaluation.
