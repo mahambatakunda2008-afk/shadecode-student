@@ -4,7 +4,9 @@ Status: prepared, not yet executed against production.
 
 ## Scope
 
-`scripts/backup/export-supabase-postgres-encrypted.sh` creates an encrypted logical export of the managed Supabase PostgreSQL database. It exports roles, schema and data using the Supabase CLI's Supabase-aware `db dump` command.
+`scripts/backup/export-supabase-postgres-encrypted.sh` creates an encrypted **partial application-database export**, not a complete Supabase platform backup. It exports eligible user-defined roles, application schema and application data using the Supabase-aware `db dump` command.
+
+The current CLI explicitly excludes managed schemas including `auth`, `storage` and extension-created schemas. This export is therefore not independently sufficient to restore the live application or its users.
 
 It is a read-only operation against the source database. It does not create, change or delete database records.
 
