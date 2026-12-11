@@ -257,7 +257,7 @@ export default function ExamPaperViewer({ userId, attemptId, initialSource, init
     const key = `${initialFile.name}:${initialFile.size}:${initialFile.lastModified}`;
     if (initialFileKeyRef.current === key) return;
     initialFileKeyRef.current = key;
-    void openFile(initialFile);
+    void openFileRef.current(initialFile);
   }, [initialFile]);
 
   useEffect(() => {
