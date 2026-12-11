@@ -21,16 +21,35 @@ jobs:
         with:
           version: 3.0.0
 
-      - name: Install age
+      - name: Install pinned age 1.4.0
+        env:
+          AGE_ARCHIVE_SHA256: 63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes age
+          set -euo pipefail
+          archive="$RUNNER_TEMP/age-v1.4.0-linux-amd64.tar.gz"
+          install_dir="$RUNNER_TEMP/age"
+          curl --fail --silent --show-error --location \
+            https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz \
+            --output "$archive"
+          echo "$AGE_ARCHIVE_SHA256  $archive" | sha256sum --check -
+          mkdir -p "$install_dir"
+          tar -xzf "$archive" -C "$install_dir"
+          age_bin="$(find "$install_dir" -type f -name age -perm -u+x -print -quit)"
+          test -n "$age_bin"
+          printf '%s\n' "$(dirname "$age_bin")" >> "$GITHUB_PATH"
 
       - name: Verify required tools
         run: |
           supabase --version
           age --version
           docker info >/dev/null
+
+      - name: Validate post-quantum backup recipient
+        env:
+          BACKUP_AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
+        run: |
+          test -n "$BACKUP_AGE_RECIPIENT"
+          printf 'recipient-validation' | age -r "$BACKUP_AGE_RECIPIENT" >/dev/null
 
       - name: Export and encrypt database
         env:
