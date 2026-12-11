@@ -8,6 +8,7 @@ on:
       - 'docs/**'
       - '**/*.md'
       - 'scripts/backup/**'
+      - 'scripts/ops/**'
   workflow_dispatch:
 
 permissions:
