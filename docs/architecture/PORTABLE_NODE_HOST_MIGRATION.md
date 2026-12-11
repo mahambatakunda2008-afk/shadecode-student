@@ -47,7 +47,17 @@ This workflow publishes an image only. It does not provision a server, configure
 
 Potential fit for a persistent Node.js container without a monthly compute subscription, subject to account eligibility and capacity in the tenancy's home region. The current published Always Free A1 allowance is 1,500 OCPU-hours and 9,000 GB-hours monthly, equivalent to 2 OCPUs and 12 GB RAM. Capacity is not guaranteed. Account signup, VM provisioning, firewall hardening, backups, monitoring and patching remain operational responsibilities.
 
-### Google Cloud Run
+#### Important Always Free reliability limit
+
+Oracle's current Always Free resources page lists 1,500 OCPU-hours and 9,000 GB-hours per month for A1, equivalent to **2 OCPUs and 12 GB RAM** for an Always Free tenancy. Capacity is not guaranteed in the home region. Oracle also documents reclamation of idle Always Free compute: an A1 instance may be considered idle when, over a seven-day period, CPU p95 is below 20%, network utilization is below 20%, and memory utilization is below 20%.
+
+Therefore, Always Free A1 is a candidate for a cost-constrained deployment, not a guaranteed production SLA. Do not generate artificial traffic to evade reclamation. Before choosing it as the only production host, assess expected real workload, availability requirements and the consequences of reclamation. If the risk is unacceptable, choose a low-cost paid VPS or managed container service with explicit spend controls instead.
+
+Official references:
+- https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm
+- https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier.htm
+
+## Google Cloud Run
 
 A managed container option with a monthly free tier, but it requires a billing account and usage beyond the free allowance is chargeable. Do not enable billing or deploy without explicit approval and a spend-control plan.
 
