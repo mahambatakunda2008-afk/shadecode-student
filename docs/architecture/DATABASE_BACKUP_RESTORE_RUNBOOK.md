@@ -143,6 +143,8 @@ Do not extract production data onto a shared or public machine. Delete temporary
 
 Never restore over the live production database during a routine test.
 
+The successful 2026-12-11 application-data dump emitted circular foreign-key warnings for `curriculum_knowledge` and `platform_groups`. Treat these as explicit restore-test checks: confirm the chosen restore method handles the dependency cycles (for example, by using the compatible documented trigger/constraint strategy), then verify row counts and relationships. Do not assume a plain data-only import will succeed unchanged.
+
 Restore into a separate, isolated PostgreSQL/Supabase instance using the official platform-to-self-host guide:
 https://supabase.com/docs/guides/self-hosting/restore-from-platform
 
