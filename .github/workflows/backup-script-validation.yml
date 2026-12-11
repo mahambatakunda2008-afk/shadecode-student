@@ -1,0 +1,32 @@
+name: Backup script validation
+
+on:
+  push:
+    branches:
+      - infra/portable-container-host
+    paths:
+      - 'scripts/backup/**'
+      - '.github/workflows/backup-script-validation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Validate Bash syntax
+        run: bash -n scripts/backup/export-supabase-postgres-encrypted.sh
+
+      - name: Install ShellCheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes shellcheck
+
+      - name: Lint backup script
+        run: shellcheck --severity=warning scripts/backup/export-supabase-postgres-encrypted.sh
