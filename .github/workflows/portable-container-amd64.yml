@@ -42,6 +42,19 @@ jobs:
             NEXT_PUBLIC_SUPABASE_URL=${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
             NEXT_PUBLIC_SUPABASE_ANON_KEY=${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
 
+      - name: Verify image privilege and secret boundaries
+        run: |
+          set -euo pipefail
+          image_user="$(docker image inspect --format '{{.Config.User}}' shadecode-student:portable-smoke-amd64)"
+          test "$image_user" = "nextjs"
+          image_env="$(docker image inspect --format '{{json .Config.Env}}' shadecode-student:portable-smoke-amd64)"
+          for forbidden in SUPABASE_SERVICE_ROLE_KEY CRON_SECRET GEMINI_API_KEY WHATSAPP_APP_SECRET; do
+            if printf '%s' "$image_env" | grep -q "$forbidden"; then
+              echo "Unexpected server secret variable in image configuration: $forbidden" >&2
+              exit 1
+            fi
+          done
+          echo "Image runs as non-root user and contains no forbidden server-secret environment names."
       - name: Start container and verify health endpoint
         run: |
           set -euo pipefail
