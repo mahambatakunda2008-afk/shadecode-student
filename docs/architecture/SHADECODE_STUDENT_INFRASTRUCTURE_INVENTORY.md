@@ -40,7 +40,7 @@ Read-only catalog inspection returned:
 
 All 121 public base tables had row-level security enabled in the catalog query. This does not prove every policy is correct or that every function is safe; the 31 SECURITY DEFINER functions need a deliberate privilege and ownership review before any independent Postgres restore is treated as equivalent.
 
-The database has a large extension catalogue. Only extensions actually installed in the project should be treated as migration requirements; the Supabase extension listing includes available-but-not-installed extensions. The installed extension set must be captured explicitly as part of the eventual backup manifest.
+The installed extensions observed by the read-only SQL manifest are: `pg_stat_statements` 1.11, `pgcrypto` 1.3, `plpgsql` 1.0, `supabase_vault` 0.3.1, `uuid-ossp` 1.1 and `wrappers` 0.6.0. Only installed extensions should be treated as migration requirements; the Supabase extension catalogue also lists available-but-not-installed extensions. The read-only manifest query in `scripts/backup/infrastructure-inventory.sql` was executed successfully against the live Student project and returns the table/RLS, policy, function, trigger, extension and Storage inventory without reading application row contents.
 
 ## Storage inventory
 
