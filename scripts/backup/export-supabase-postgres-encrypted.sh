@@ -143,7 +143,7 @@ const manifest = {
   },
   components: ["roles.sql", "schema.sql", "auth-schema.sql", "data.sql", "auth-data.sql"],
   encryption: "age",
-  note: "Database export, not a complete Supabase platform backup. Supabase-managed Auth schema data is exported separately with a table-scoped PostgreSQL 17 pg_dump; auth.schema_migrations is excluded so the target Auth service retains its own migration history. Storage object bytes, Auth provider settings, API/JWT secrets, signing keys, SMTP configuration, Edge Functions, webhooks and scheduled jobs require separate transfer or configuration. An isolated restore test is still required before treating this archive as a proven recovery point."
+  note: "Database export, not a complete Supabase platform backup. Supabase-managed Auth schema DDL and data are exported separately with PostgreSQL 17 pg_dump; auth.schema_migrations is excluded so the target Auth service retains its own migration history. The Auth schema snapshot must be restored only into a compatible isolated Supabase Auth version. Storage object bytes, Auth provider settings, API/JWT secrets, signing keys, SMTP configuration, Edge Functions, webhooks and scheduled jobs require separate transfer or configuration. An isolated restore test is still required before treating this archive as a proven recovery point."
 };
 writeFileSync(process.argv[2], JSON.stringify(manifest, null, 2) + "\n", { mode: 0o600 });
 NODE
