@@ -95,6 +95,28 @@ The script:
 
 The output directory is local to the machine. It is not yet an off-provider backup until the encrypted archive is copied to a separate storage provider or offline medium and verified there.
 
+## One-time encrypted export through GitHub Actions
+
+The repository includes a manual workflow named **Encrypted database export (manual)**. It creates an encrypted archive and a checksum, then uploads only those encrypted files as a short-lived GitHub Actions artifact for verification and transfer. Artifact retention is seven days. This is a temporary transfer mechanism, not an independent long-term backup destination.
+
+Before running it, add these repository Actions secrets:
+- `SUPABASE_DB_URL`: the Student project's database connection string from Supabase Dashboard > Connect. Do not reset the database password just for this workflow.
+- `BACKUP_AGE_RECIPIENT`: the public age recipient generated from a key pair. The private age key must stay offline or in a dedicated secret manager and must never be added to GitHub.
+
+Generate an age key pair on a trusted machine with `age-keygen`, keep the private key safe, and obtain the public recipient with `age-keygen -y <private-key-file>`. Add only the public recipient to GitHub Actions secrets.
+
+Then open GitHub Actions, select **Encrypted database export (manual)**, and run it on the migration branch. The script fails closed if the exported data lacks the `auth.users` or `auth.identities` COPY blocks.
+
+After the workflow succeeds:
+1. Download the encrypted artifact and checksum.
+2. Verify the checksum before decryption.
+3. Decrypt only on a trusted machine with the private age key.
+4. Confirm the Auth table row counts against the source baseline and inspect the SQL for required tables.
+5. Complete an isolated restore test before treating the export as migration-ready.
+6. Copy the encrypted archive to a separate private backup destination and keep an offline copy.
+
+Do not leave the only copy in GitHub Actions artifacts. Do not upload decrypted SQL or the private age key to GitHub.
+
 ## Verify the encrypted archive
 
 Verify the checksum:
