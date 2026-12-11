@@ -130,3 +130,14 @@ Do not enable automated backups until:
 - Monitoring alerts on missed backups are configured.
 
 A backup job that only writes to the same server or provider as the primary database is not an independent disaster-recovery copy.
+
+
+## Candidate off-provider destination
+
+Cloudflare R2 Standard is the current first candidate for the encrypted archive and object-copy destination. Its published monthly free allowance is 10 GB-month storage, 1 million Class A operations and 10 million Class B operations; R2 egress is free. Storage and operation usage above the included amounts is billed. The free allowance does not apply to Infrequent Access.
+
+Official pricing: https://developers.cloudflare.com/r2/pricing/
+
+Before enabling uploads, measure the encrypted database archive size, object-store total and planned retention. Keep the bucket private and encrypt database exports with age before upload. Use scoped credentials and usage alerts. R2 is a separate backup destination, not a second database and not a guarantee against Cloudflare account/provider outage. Keep another offline copy of critical archives.
+
+No R2 account, bucket, credentials or scheduled upload has been configured.
