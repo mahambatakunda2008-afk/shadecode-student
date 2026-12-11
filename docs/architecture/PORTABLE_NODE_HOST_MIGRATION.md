@@ -38,6 +38,20 @@ Useful for DNS/CDN and potentially lightweight request handling. Do not move the
 
 Not selected as the default production target: their free tiers sleep or have very limited monthly resource allowances and are not a dependable always-on production replacement.
 
+## Region placement
+
+The current Student Supabase database is in `eu-west-1` (Ireland). Do not choose a compute region using student proximity alone: placing the app in Johannesburg while leaving the database in Ireland adds cross-region latency to authenticated reads and writes.
+
+Two coherent options need measured latency tests:
+- Keep Supabase managed in `eu-west-1` and place the Node host near the database, then measure student-facing latency from Zimbabwe.
+- Move the complete Supabase stack and app together to a Johannesburg host, then verify database compatibility, capacity, backups and operational recovery before cutover.
+
+Oracle lists South Africa Central (Johannesburg) as `af-johannesburg-1`. Always Free compute is provisioned only in the tenancy's home region, and Oracle says the home region cannot be changed after signup. Choose it deliberately; capacity is not guaranteed and an "out of host capacity" response may require waiting. Do not create the account or provision infrastructure until the region and account constraints are confirmed.
+
+References:
+- https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier.htm
+- https://docs.oracle.com/en-us/iaas/Content/General/Concepts/regions.htm
+
 ## Release gates
 
 1. ARM64 container build succeeds in CI.
