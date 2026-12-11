@@ -60,7 +60,7 @@ supabase db dump --remote="$SUPABASE_DB_URL" --use-copy --data-only \
 # fail closed if either required COPY block is absent from this actual export.
 for table in auth.users auth.identities; do
   if ! grep -Eq "^COPY ${table//./\\.} \\(" "$work_dir/data.sql"; then
-    printf 'Required Auth data is missing from export: %s\\n' "$table" >&2
+    printf 'Required Auth data is missing from export: %s\n' "$table" >&2
     exit 1
   fi
 done
