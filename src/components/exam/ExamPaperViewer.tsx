@@ -275,11 +275,11 @@ export default function ExamPaperViewer({ userId, attemptId, initialSource, init
   const initialFileKeyRef = useRef<string | null>(null);
   useEffect(() => {
     if (!initialFile) return;
-    const key = `${initialFile.name}:${initialFile.size}:${initialFile.lastModified}`;
+    const key = `${userId ?? "anonymous"}:${attemptId ?? "unassigned"}:${initialFile.name}:${initialFile.size}:${initialFile.lastModified}`;
     if (initialFileKeyRef.current === key) return;
     initialFileKeyRef.current = key;
     void openFileRef.current(initialFile);
-  }, [initialFile]);
+  }, [initialFile, userId, attemptId]);
 
   useEffect(() => {
     const contentHash = initialSource?.contentHash;
