@@ -157,6 +157,7 @@ Never commit secrets. Environment requirements belong in deployment configuratio
 - `docs/LEARNING_EXPERIENCE_V2.md` — Learning Experience direction
 - `docs/CANVAS_AND_TOOLING_V2.md` — shared Canvas and tooling direction
 - `docs/UNIVERSAL_TECHNOLOGY_INFRASTRUCTURE_STANDARD.md` — cross-product portability, provider independence, security, deployment, data recovery and resilience standard
+- `docs/architecture/PORTABILITY_SERVICE_INVENTORY.md` — current Shadecode repositories, Vercel projects, data stores, integrations, scheduled jobs and migration gates
 - `docs/ARCHITECTURE.md` — system architecture
 - `docs/AUDIT_2026-08.md` — reliability/schema audit history
 - `.cortex/tasks.md` — executable engineering roadmap
