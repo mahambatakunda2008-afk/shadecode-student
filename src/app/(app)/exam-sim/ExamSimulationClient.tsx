@@ -52,6 +52,7 @@ export default function ExamSimulationClient() {
   const count = Number(params.get("count") || params.get("cnt") || 10);
   const safeCount = [5, 10, 15, 20].includes(count) ? count : 10;
   const challengeId = decode(params.get("cid"));
+  const initialPaperId = decode(params.get("paperId"));
   const challengerName = decode(params.get("cname")) || "your friend";
   const [subject, setSubject] = useState("");
   const [battle, setBattle] = useState<{ won: boolean; percentage: number; verified: boolean } | null>(null);
@@ -221,7 +222,7 @@ export default function ExamSimulationClient() {
   }
 
   return <>
-    <ExamAttemptLocalBridge subject={subject} topic={topic} count={safeCount} level={1}><AcademicExamContext /><ExamWorkspace initialDifficulty={defaultExamLevelIndex({ educationStage: profile?.education_stage, studyLevel: profile?.study_level })} initialSubject={subject} initialTopic={topic} initialQuestionCount={safeCount} frozenQuestions={frozenQuestions ?? undefined} serverMarkChallengeId={challengeId && marking === "server" && frozenQuestions ? challengeId : undefined} onExit={() => router.push("/dashboard")} onFinished={handleFinished} /></ExamAttemptLocalBridge>;
+    <ExamAttemptLocalBridge subject={subject} topic={topic} count={safeCount} level={1}><AcademicExamContext /><ExamWorkspace initialPaperId={initialPaperId || undefined} initialDifficulty={defaultExamLevelIndex({ educationStage: profile?.education_stage, studyLevel: profile?.study_level })} initialSubject={subject} initialTopic={topic} initialQuestionCount={safeCount} frozenQuestions={frozenQuestions ?? undefined} serverMarkChallengeId={challengeId && marking === "server" && frozenQuestions ? challengeId : undefined} onExit={() => router.push("/dashboard")} onFinished={handleFinished} /></ExamAttemptLocalBridge>;
     {battle && challengeId && (
       <aside role="status" aria-live="polite" className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-md rounded-2xl border border-white/10 bg-[var(--card)] p-5 shadow-lg backdrop-blur">
         <p className="text-sm font-semibold text-[var(--foreground)]">{battle.won ? `You beat ${challengerName}!` : `${challengerName} takes this one.`}</p>
