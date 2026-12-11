@@ -108,12 +108,22 @@ Generate an age key pair on a trusted machine with `age-keygen`, keep the privat
 Then open GitHub Actions, select **Encrypted database export (manual)**, and run it on the migration branch. The script fails closed if the exported data lacks the `auth.users` or `auth.identities` COPY blocks.
 
 After the workflow succeeds:
-1. Download the encrypted artifact and checksum.
-2. Verify the checksum before decryption.
-3. Decrypt only on a trusted machine with the private age key.
-4. Confirm the Auth table row counts against the source baseline and inspect the SQL for required tables.
+1. Download the GitHub Actions artifact ZIP. The ZIP is only a wrapper containing the encrypted `.tar.gz.age` file and its `.sha256` checksum.
+2. Extract the ZIP on a trusted machine. Verify the encrypted archive before decrypting:
+   ```sh
+   sha256sum --check shadecode-student-YYYYMMDDTHHMMSSZ.tar.gz.age.sha256
+   ```
+3. Decrypt only on that trusted machine with the private age key:
+   ```sh
+   umask 077
+   age --decrypt --identity /secure/path/age-private-key.txt \
+     --output /secure/restore-test/backup.tar.gz \
+     shadecode-student-YYYYMMDDTHHMMSSZ.tar.gz.age
+   tar -tzf /secure/restore-test/backup.tar.gz
+   ```
+4. Confirm the Auth table row counts against the source baseline and inspect the SQL for required tables. Keep decrypted SQL and the private key off GitHub and shared folders.
 5. Complete an isolated restore test before treating the export as migration-ready.
-6. Copy the encrypted archive to a separate private backup destination and keep an offline copy.
+6. Copy the encrypted archive to a separate private backup destination and keep an offline copy. The Actions artifact expires after seven days and is not durable storage.
 
 Do not leave the only copy in GitHub Actions artifacts. Do not upload decrypted SQL or the private age key to GitHub.
 
