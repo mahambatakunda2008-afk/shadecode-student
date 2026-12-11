@@ -323,7 +323,7 @@ export default function PaperViewerPage() {
           </div>
 
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {paper.kind === "qp" && <button type="button" onClick={() => router.push(`/exam-sim?paperId=${encodeURIComponent(params.paperId)}`)} className="ssc-focus-ring inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-3.5 py-2 text-xs font-bold text-[var(--primary-foreground)]">Sit in Exam Sim</button>}
+            {paper.kind === "qp" && <button type="button" onClick={() => router.push(`/exam-sim?paperId=${encodeURIComponent(params.paperId)}&subject=${encodeURIComponent((paper as PastPaperWithState & { subject?: string }).subject ?? "")}`)} className="ssc-focus-ring inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-3.5 py-2 text-xs font-bold text-[var(--primary-foreground)]">Sit in Exam Sim</button>}
             <ActionButton
               icon={paper.state?.bookmarked ? BookmarkCheck : Bookmark}
               label={paper.state?.bookmarked ? "Bookmarked" : "Bookmark"}
