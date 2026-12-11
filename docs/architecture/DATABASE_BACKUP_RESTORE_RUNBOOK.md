@@ -92,9 +92,14 @@ The documented restore flow uses:
 - schema.sql
 - data.sql
 
+The current Supabase CLI reference says `--db-url` is deprecated in CLI v3 and removed in v4; the script therefore uses `--remote=<connection-string>`, which accepts a database URL. See [Supabase CLI db dump reference](https://supabase.com/docs/reference/cli/global-flags).
+
+**Auth export verification is a hard gate.** Supabase's self-host restore guide says `auth.users` is included, while the general CLI reference describes managed schemas such as `auth` as excluded. Because those descriptions are not perfectly aligned, do not assume user identities were exported just because the command exited successfully. After decrypting a test export, inspect the schema/data SQL for the expected Auth objects and confirm `auth.users` and `auth.identities` are present in the isolated restore. If they are absent, stop and use a documented, version-compatible Auth export method before proceeding. Never improvise by dumping all managed schemas with raw `pg_dump`.
+
 The destination must have compatible Postgres and Supabase service versions and all required installed extensions. The restore guide documents version-mismatch cases, especially when the managed platform and self-hosted stack run different Postgres/Auth/Storage versions.
 
 A restore is successful only after:
+- Auth schema and identity records are verified in the exported files and restored test instance.
 - Schema and migration versions are reconciled.
 - Expected table, function, trigger, policy and extension inventories match.
 - Auth identities and stable user IDs are verified.
