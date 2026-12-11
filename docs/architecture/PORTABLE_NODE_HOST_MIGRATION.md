@@ -1,0 +1,59 @@
+# Portable Node.js hosting migration
+
+## Goal
+
+Make Shadecode Student deployable as a standard Node.js container, independent of Vercel-specific runtime behavior. Preserve the current Next.js App Router application, Supabase Auth/Postgres, existing data, API contracts, PWA behavior and current production deployment until a replacement has passed end-to-end verification.
+
+## Why container-first
+
+The application uses Next.js 16 App Router and a large set of server route handlers, including AI generation, PDF processing and authenticated data workflows. It also externalizes `@napi-rs/canvas` and `pdfjs-dist`. A standard Node.js runtime is the lowest-risk portability target because it preserves Node APIs and avoids forcing the entire application into a restricted edge runtime.
+
+Cloudflare Workers remains useful for DNS, CDN and static delivery. It is not assumed to be the primary application runtime: its Free plan allows 10 ms CPU per invocation, while authenticated SSR and parsing workloads can exceed that. The Workers Paid plan starts at $5/month, so it is not a no-cost assumption.
+
+## Current branch implementation
+
+- Enable Next.js standalone output.
+- Add a multi-stage Node 24 Dockerfile.
+- Keep runtime secrets outside the image. Only the two already-public Supabase build variables are build arguments.
+- Run as a non-root user.
+- Include a health check against the existing unauthenticated `/api/ping` route.
+- Add an ARM64 build-and-run smoke test, targeting an Oracle Cloud Ampere A1 Always Free VM as one candidate host.
+- Keep the image portable to other ARM64 or x86_64 container hosts.
+
+## Candidate hosting
+
+### Oracle Cloud Infrastructure Always Free
+
+Potential fit for a persistent Node.js container without a monthly compute subscription, subject to account eligibility and capacity in the tenancy's home region. The current published Always Free A1 allowance is 1,500 OCPU-hours and 9,000 GB-hours monthly, equivalent to 2 OCPUs and 12 GB RAM. Capacity is not guaranteed. Account signup, VM provisioning, firewall hardening, backups, monitoring and patching remain operational responsibilities.
+
+### Google Cloud Run
+
+A managed container option with a monthly free tier, but it requires a billing account and usage beyond the free allowance is chargeable. Do not enable billing or deploy without explicit approval and a spend-control plan.
+
+### Cloudflare Workers
+
+Useful for DNS/CDN and potentially lightweight request handling. Do not move the full Student runtime onto Workers Free without evidence that the real SSR/API CPU budget fits the 10 ms per-invocation ceiling. Paid Workers begins at $5/month.
+
+### Railway / Render
+
+Not selected as the default production target: their free tiers sleep or have very limited monthly resource allowances and are not a dependable always-on production replacement.
+
+## Release gates
+
+1. ARM64 container build succeeds in CI.
+2. Container starts and health endpoint responds.
+3. Test authenticated login, cookie refresh, protected routes and logout.
+4. Test Learn generation, Cortex, Verify, Exam Sim, paper upload/processing, image/canvas flows, WhatsApp webhook and scheduled/outbox processing.
+5. Test PWA install, offline cache, queued writes and sync after reconnect.
+6. Confirm all required runtime environment variables and secrets are mapped without exposing them in logs or image layers.
+7. Verify database access, RLS, Supabase auth signing and webhook callbacks.
+8. Add monitoring, backups, TLS, firewall and automated deploy/rollback.
+9. Test on a temporary host and temporary hostname before touching production DNS.
+10. Switch production traffic only after explicit approval and successful end-to-end checks. Keep the existing Vercel deployment and DNS rollback path intact during the cutover window.
+
+## Safety boundaries
+
+- No Vercel upgrade.
+- No Cloudflare paid plan, Google billing enablement, Railway upgrade or other paid service without explicit approval.
+- No production DNS changes, database migrations, data deletion or Vercel project deletion as part of this preparation.
+- Do not place service-role keys, AI provider keys, webhook secrets or other private values in Docker build arguments or image layers.
