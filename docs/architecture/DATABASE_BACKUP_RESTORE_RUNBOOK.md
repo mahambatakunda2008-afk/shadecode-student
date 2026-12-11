@@ -9,7 +9,8 @@ Status: prepared, not yet executed against production.
 It is a read-only operation against the source database. It does not create, change or delete database records.
 
 It does not export:
-- Supabase Storage object bytes.
+- Auth schema and identity records (`auth.users`, `auth.identities`) unless a separate, documented export path is completed and verified.
+- Supabase Storage schema/metadata and object bytes.
 - Auth provider configuration, JWT/API secrets or signing keys.
 - SMTP settings, OAuth console settings, webhook secrets or scheduled-job secrets.
 - Edge Functions source unless separately exported.
@@ -50,11 +51,12 @@ bash scripts/backup/export-supabase-postgres-encrypted.sh
 The script:
 1. Uses a private temporary directory and restrictive file permissions.
 2. Exports roles, schema and data as separate SQL files.
-3. Refuses to continue if any export is empty.
-4. Writes a small manifest.
-5. Packages and encrypts the archive with age.
-6. Writes a SHA-256 checksum for the encrypted archive.
-7. Removes plaintext temporary files on exit.
+3. Excludes the Supabase-managed Storage vector tables identified in the current CLI backup guide.
+4. Refuses to continue if any export is empty.
+5. Writes a manifest that labels the archive as a partial export.
+6. Packages and encrypts the archive with age.
+7. Writes a SHA-256 checksum for the encrypted archive.
+8. Removes plaintext temporary files on exit.
 
 The output directory is local to the machine. It is not yet an off-provider backup until the encrypted archive is copied to a separate storage provider or offline medium and verified there.
 
@@ -92,9 +94,11 @@ The documented restore flow uses:
 - schema.sql
 - data.sql
 
+These three files alone are not a complete platform recovery set. The CLI excludes managed Auth and Storage schemas; separate, tested procedures are required for identity records and Storage metadata/object bytes.
+
 The current Supabase CLI reference says `--db-url` is deprecated in CLI v3 and removed in v4; the script therefore uses `--remote=<connection-string>`, which accepts a database URL. See [Supabase CLI db dump reference](https://supabase.com/docs/reference/cli/global-flags).
 
-**Auth export verification is a hard gate.** Supabase's self-host restore guide says `auth.users` is included, while the general CLI reference describes managed schemas such as `auth` as excluded. Because those descriptions are not perfectly aligned, do not assume user identities were exported just because the command exited successfully. After decrypting a test export, inspect the schema/data SQL for the expected Auth objects and confirm `auth.users` and `auth.identities` are present in the isolated restore. If they are absent, stop and use a documented, version-compatible Auth export method before proceeding. Never improvise by dumping all managed schemas with raw `pg_dump`.
+**Auth export verification is a hard gate.** The current CLI reference explicitly says the standard `db dump` excludes managed schemas including `auth`; this script therefore does not claim to export Auth users or identities. Do not assume user identities were exported just because the command exited successfully. Before any production cutover, identify and test a documented, version-compatible method to export and restore `auth.users` and `auth.identities` into an isolated compatible Supabase stack. If this cannot be done and verified, the migration is blocked. Never improvise by dumping all managed schemas with raw `pg_dump`.
 
 The destination must have compatible Postgres and Supabase service versions and all required installed extensions. The restore guide documents version-mismatch cases, especially when the managed platform and self-hosted stack run different Postgres/Auth/Storage versions.
 
