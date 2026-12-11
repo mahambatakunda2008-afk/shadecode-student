@@ -4,14 +4,14 @@ Status: prepared, not yet executed against production.
 
 ## Scope
 
-`scripts/backup/export-supabase-postgres-encrypted.sh` creates an encrypted **partial application-database export**, not a complete Supabase platform backup. It exports eligible user-defined roles, application schema and application data using the Supabase-aware `db dump` command. It then performs a separate, narrowly scoped raw `pg_dump --data-only --schema=auth` for Auth records, excluding `auth.schema_migrations`. The resulting archive contains `roles.sql`, `schema.sql`, `data.sql`, `auth-data.sql` and `manifest.json`.
+`scripts/backup/export-supabase-postgres-encrypted.sh` creates an encrypted **partial application-database export**, not a complete Supabase platform backup. It exports eligible user-defined roles, application schema and application data using the Supabase-aware `db dump` command. It then performs a separate, narrowly scoped raw `pg_dump --data-only --schema=auth` for Auth records, excluding `auth.schema_migrations`. The resulting archive contains `roles.sql`, `schema.sql`, `auth-schema.sql`, `data.sql`, `auth-data.sql` and `manifest.json`.
 
-The schema and application-data dumps exclude Supabase-managed schemas. Auth data is exported separately into `auth-data.sql` using raw PostgreSQL `pg_dump` restricted to the `auth` schema and excluding `auth.schema_migrations`. The workflow verifies `COPY` blocks and row counts for `auth.users` and `auth.identities`. This captures data, not Auth schema DDL or platform configuration. The export must still be proven in an isolated, compatible Supabase restore. Storage object bytes and platform configuration are not included.
+The schema and application-data dumps exclude Supabase-managed schemas. The workflow therefore exports `auth-schema.sql` and `auth-data.sql` separately using PostgreSQL 17 `pg_dump`, both restricted to the `auth` schema and excluding `auth.schema_migrations`. It verifies the DDL definitions and data COPY blocks for `auth.users` and `auth.identities`. The Auth DDL is a versioned snapshot, not a substitute for a compatible Supabase Auth service or its configuration. Restore it only in an isolated environment with a compatible Supabase Auth version. Storage object bytes and platform configuration are not included.
 
 It is a read-only operation against the source database. It does not create, change or delete database records.
 
 It does not export:
-- Auth schema DDL and platform Auth configuration. Auth table data is included separately in `auth-data.sql`; verify compatibility and restore it only into a matching Supabase Auth schema.
+- Auth provider configuration, JWT/API secrets or signing keys. The archive includes a versioned Auth schema snapshot and Auth table data, but not the running Auth service or its configuration.
 - Supabase Storage object bytes. Storage schema DDL is managed separately; inspect any Storage metadata rows in the data export and do not assume the complete Storage service is restored.
 - Auth provider configuration, JWT/API secrets or signing keys.
 - SMTP settings, OAuth console settings, webhook secrets or scheduled-job secrets.
@@ -158,11 +158,11 @@ The successful 2026-12-11 application-data dump emitted circular foreign-key war
 Restore into a separate, isolated PostgreSQL/Supabase instance using the official platform-to-self-host guide:
 https://supabase.com/docs/guides/self-hosting/restore-from-platform
 
-The archive contains five files: `roles.sql`, `schema.sql`, `data.sql`, `auth-data.sql` and `manifest.json`. Restore application objects using the official platform-to-self-host procedure, then restore `auth-data.sql` only after confirming the destination Auth schema is version-compatible. The Auth data file contains data only, not Auth DDL or service configuration. Storage object bytes and platform configuration require separate procedures. Check Storage metadata coverage and managed-schema compatibility in the isolated restore.
+The archive contains six files: `roles.sql`, `schema.sql`, `auth-schema.sql`, `data.sql`, `auth-data.sql` and `manifest.json`. Restore application objects using the official platform-to-self-host procedure, then restore `auth-data.sql` only after confirming the destination Auth schema is version-compatible. `auth-schema.sql` contains the Auth schema DDL snapshot and `auth-data.sql` contains its data. Both must be restored only against a compatible isolated Supabase Auth version. Storage object bytes and platform configuration require separate procedures. Check Storage metadata coverage and managed-schema compatibility in the isolated restore.
 
 The current Supabase CLI reference says `--db-url` is deprecated in CLI v3 and removed in v4; the script therefore uses `--remote=<connection-string>`, which accepts a database URL. See [Supabase CLI db dump reference](https://supabase.com/docs/reference/cli/global-flags).
 
-**Auth export verification is a hard gate.** The current workflow creates `auth-data.sql` separately and verifies `COPY` blocks and counts. In the successful 2026-12-11 export, it reported `users=80` and `identities=80`. This is a data export only. Restore it into an isolated compatible Supabase stack, not the live source, and verify user IDs, identities, sessions, refresh tokens, MFA records, constraints and Auth service compatibility. Never improvise by dumping all managed schemas with raw `pg_dump`.
+**Auth export verification is a hard gate.** The updated workflow creates `auth-schema.sql` and `auth-data.sql` separately, checks the `auth.users` and `auth.identities` definitions, then verifies COPY blocks and row counts. The successful 2026-12-11 archive predates this change and does not contain Auth DDL. A fresh v3 archive is required. Restore both Auth files only into an isolated compatible Supabase stack, not the live source, and verify user IDs, identities, sessions, refresh tokens, MFA records, constraints and Auth service compatibility. Never improvise by dumping all managed schemas with raw `pg_dump`.
 
 The destination must have compatible Postgres and Supabase service versions and all required installed extensions. The restore guide documents version-mismatch cases, especially when the managed platform and self-hosted stack run different Postgres/Auth/Storage versions.
 
