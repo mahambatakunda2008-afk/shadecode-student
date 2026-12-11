@@ -4,6 +4,8 @@ This describes how Shadecode Student is actually built, verified against the
 repository rather than aspirational. See `docs/AUDIT_2026-08.md` and
 `docs/FINAL_AUDIT_REPORT_2026-08.md` for the audit record.
 
+> **Cross-product engineering standard:** `docs/UNIVERSAL_TECHNOLOGY_INFRASTRUCTURE_STANDARD.md` defines the required portability, provider-independence, security, deployment, data-recovery and operational-resilience practices. It is a target standard; current implementation status must be verified separately.
+>
 > **Strategic direction:** `docs/SHADECODE_DISTRIBUTED_INFRASTRUCTURE_ARCHITECTURE.md` defines the proposed long-term evolution toward device-native distributed infrastructure. It expands the earlier distributed-AI proposal to include compute, storage, knowledge, synchronization, content delivery, and selected services. It is a strategic proposal and does not claim these capabilities are implemented today.
 
 ## Current system overview
