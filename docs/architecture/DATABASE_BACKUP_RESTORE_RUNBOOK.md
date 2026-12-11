@@ -1,0 +1,132 @@
+# Database backup and restore runbook
+
+Status: prepared, not yet executed against production.
+
+## Scope
+
+`scripts/backup/export-supabase-postgres-encrypted.sh` creates an encrypted logical export of the managed Supabase PostgreSQL database. It exports roles, schema and data using the Supabase CLI's Supabase-aware `db dump` command.
+
+It is a read-only operation against the source database. It does not create, change or delete database records.
+
+It does not export:
+- Supabase Storage object bytes.
+- Auth provider configuration, JWT/API secrets or signing keys.
+- SMTP settings, OAuth console settings, webhook secrets or scheduled-job secrets.
+- Edge Functions source unless separately exported.
+- Vercel/GitHub configuration or other third-party provider settings.
+
+Those surfaces have separate procedures.
+
+## Prerequisites
+
+Install and verify:
+- Supabase CLI.
+- Docker (the CLI uses a Postgres container for the dump).
+- `age`.
+- `tar`, `gzip`, `sha256sum` and Node.js.
+
+Create an age key pair on a trusted machine. Keep the private key offline or in a dedicated secret manager. Only the public recipient is needed to create a backup. A lost private key makes encrypted backups unrecoverable.
+
+Do not commit connection strings, private keys, database passwords or decrypted dumps.
+
+## Run a manual encrypted export
+
+Set these values in the shell without pasting them into source control:
+
+- `SUPABASE_DB_URL`: database connection string from the Supabase dashboard, preferably a session/direct connection suitable for the dump.
+- `BACKUP_AGE_RECIPIENT`: age public recipient.
+- `SHADECODE_PROJECT_REF`: expected project ref.
+
+Optional:
+- `SHADECODE_BACKUP_DIR`: private output directory, default `$HOME/shadecode-backups`.
+- `SHADECODE_GIT_COMMIT`: application commit associated with the backup.
+
+Run:
+
+```sh
+bash scripts/backup/export-supabase-postgres-encrypted.sh
+```
+
+The script:
+1. Uses a private temporary directory and restrictive file permissions.
+2. Exports roles, schema and data as separate SQL files.
+3. Refuses to continue if any export is empty.
+4. Writes a small manifest.
+5. Packages and encrypts the archive with age.
+6. Writes a SHA-256 checksum for the encrypted archive.
+7. Removes plaintext temporary files on exit.
+
+The output directory is local to the machine. It is not yet an off-provider backup until the encrypted archive is copied to a separate storage provider or offline medium and verified there.
+
+## Verify the encrypted archive
+
+Verify the checksum:
+
+```sh
+cd "$HOME/shadecode-backups"
+sha256sum --check shadecode-student-YYYYMMDDTHHMMSSZ.tar.gz.age.sha256
+```
+
+Decrypt only into a protected temporary directory on a trusted machine:
+
+```sh
+umask 077
+mkdir -p /secure/restore-test
+age --decrypt --identity /secure/path/age-private-key.txt \
+  --output /secure/restore-test/backup.tar.gz \
+  shadecode-student-YYYYMMDDTHHMMSSZ.tar.gz.age
+tar -tzf /secure/restore-test/backup.tar.gz
+```
+
+Do not extract production data onto a shared or public machine. Delete temporary plaintext after verification.
+
+## Restore test policy
+
+Never restore over the live production database during a routine test.
+
+Restore into a separate, isolated PostgreSQL/Supabase instance using the official platform-to-self-host guide:
+https://supabase.com/docs/guides/self-hosting/restore-from-platform
+
+The documented restore flow uses:
+- roles.sql
+- schema.sql
+- data.sql
+
+The destination must have compatible Postgres and Supabase service versions and all required installed extensions. The restore guide documents version-mismatch cases, especially when the managed platform and self-hosted stack run different Postgres/Auth/Storage versions.
+
+A restore is successful only after:
+- Schema and migration versions are reconciled.
+- Expected table, function, trigger, policy and extension inventories match.
+- Auth identities and stable user IDs are verified.
+- RLS and grants are verified.
+- Critical domain invariants and aggregate counts pass.
+- Storage objects are copied and verified separately.
+- Login, paper retrieval, Learn, Cortex, Verify, Exam Sim and background jobs pass integration tests.
+
+## Storage backup is separate
+
+The Student project has a private `past-papers` bucket containing 58 objects (approximately 40.46 MB at the 2026-12-11 audit). Supabase's database dump does not contain those object bytes.
+
+Supabase documents S3-protocol transfer with `rclone`:
+https://supabase.com/docs/guides/self-hosting/copy-from-platform-s3
+
+Before copying:
+- Select and approve a destination provider and understand its recurring cost/egress.
+- Create matching destination buckets and preserve privacy settings.
+- Generate scoped source and destination S3 credentials.
+- Copy objects without destructive sync/delete flags.
+- Compare object counts, sizes and checksums.
+- Test downloads through the destination Storage API and the application.
+
+The existing `shadecode-backups` bucket is a per-user encrypted local-first sync relay. It is not the platform database backup destination and must not be confused with this export.
+
+## Scheduling
+
+Do not enable automated backups until:
+- A second storage destination is selected.
+- Its credentials and encryption key are safely configured.
+- Retention and rotation rules are approved.
+- A restore test has passed.
+- Monitoring alerts on missed backups are configured.
+
+A backup job that only writes to the same server or provider as the primary database is not an independent disaster-recovery copy.
