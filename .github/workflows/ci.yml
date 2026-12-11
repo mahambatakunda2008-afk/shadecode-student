@@ -69,29 +69,33 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v5
 
-      - name: Install PostgreSQL client
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Locate PostgreSQL client in service container
+        run: |
+          POSTGRES_CONTAINER="$(docker ps -q --filter ancestor=postgres:17 | head -n 1)"
+          test -n "$POSTGRES_CONTAINER"
+          echo "POSTGRES_CONTAINER=$POSTGRES_CONTAINER" >> "$GITHUB_ENV"
+          docker exec "$POSTGRES_CONTAINER" psql --version
 
       - name: Prepare isolated security fixture
         env:
           PGPASSWORD: postgres
         run: |
-          psql -h localhost -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
-            --file supabase/tests/fixtures/security_execute_grants_schema.sql
+          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
+            < supabase/tests/fixtures/security_execute_grants_schema.sql
 
       - name: Apply least-privilege migration
         env:
           PGPASSWORD: postgres
         run: |
-          psql -h localhost -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
-            --file supabase/migrations/20261116101500_restrict_trigger_and_answer_key_grants.sql
+          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
+            < supabase/migrations/20261116101500_restrict_trigger_and_answer_key_grants.sql
 
       - name: Verify grants and prove trigger execution
         env:
           PGPASSWORD: postgres
         run: |
-          psql -h localhost -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
-            --file supabase/tests/security_execute_grants_contract.sql
+          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
+            < supabase/tests/security_execute_grants_contract.sql
 
   generated_lesson_sync_contract:
     name: Generated lesson sync database contract
@@ -114,32 +118,24 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v5
-      - name: Install PostgreSQL client
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Locate PostgreSQL client in service container
+        run: |
+          POSTGRES_CONTAINER="$(docker ps -q --filter ancestor=postgres:17 | head -n 1)"
+          test -n "$POSTGRES_CONTAINER"
+          echo "POSTGRES_CONTAINER=$POSTGRES_CONTAINER" >> "$GITHUB_ENV"
+          docker exec "$POSTGRES_CONTAINER" psql --version
       - name: Prepare isolated lesson sync schema
-        env:
-          PGPASSWORD: postgres
-        run: psql -h localhost -U postgres -d shadecode_test --set ON_ERROR_STOP=1 --file supabase/tests/fixtures/sync_generated_lesson_schema.sql
+        run: docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 < supabase/tests/fixtures/sync_generated_lesson_schema.sql
       - name: Apply current progress-preserving sync contract
-        env:
-          PGPASSWORD: postgres
-        run: psql -h localhost -U postgres -d shadecode_test --set ON_ERROR_STOP=1 --file supabase/migrations/20261122170000_sync_lesson_progress_without_overwriting_content.sql
+        run: docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 < supabase/migrations/20261122170000_sync_lesson_progress_without_overwriting_content.sql
       - name: Apply generated lesson topic migration
-        env:
-          PGPASSWORD: postgres
-        run: psql -h localhost -U postgres -d shadecode_test --set ON_ERROR_STOP=1 --file supabase/migrations/20261125160000_sync_generated_lesson_topic_preserve_progress.sql
+        run: docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 < supabase/migrations/20261125160000_sync_generated_lesson_topic_preserve_progress.sql
       - name: Apply monotonic lesson progress safeguard
-        env:
-          PGPASSWORD: postgres
-        run: psql -h localhost -U postgres -d shadecode_test --set ON_ERROR_STOP=1 --file supabase/migrations/20261209095257_prevent_lesson_progress_regression.sql
+        run: docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 < supabase/migrations/20261209095257_prevent_lesson_progress_regression.sql
       - name: Verify topic, difficulty, progress preservation and execute-grant contract
-        env:
-          PGPASSWORD: postgres
-        run: psql -h localhost -U postgres -d shadecode_test --set ON_ERROR_STOP=1 --file supabase/tests/sync_generated_lesson_topic_preserves_progress.test.sql
+        run: docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 < supabase/tests/sync_generated_lesson_topic_preserves_progress.test.sql
       - name: Verify progress-only content preservation and delete protection
-        env:
-          PGPASSWORD: postgres
-        run: psql -h localhost -U postgres -d shadecode_test --set ON_ERROR_STOP=1 --file supabase/tests/offline_progress_sync_preserves_lesson.test.sql
+        run: docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 < supabase/tests/offline_progress_sync_preserves_lesson.test.sql
 
   verify:
     name: Typecheck, lint, test, build
