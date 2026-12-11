@@ -75,6 +75,7 @@ Source inspection identified:
 - `OPENAI_API_KEY` for Idea Analysis.
 - `GEMINI_API_KEY` for ambassador AI review.
 - `AMBASSADOR_ADMIN_SECRET` for protected ambassador administration and signed internal triggers.
+- `CRON_SECRET` for `Authorization: Bearer <CRON_SECRET>` on the scheduled queue GET route.
 - Supabase Edge Function endpoint for ambassador applications and review records.
 - Vercel schedule `ambassador-ai-review-retry`, every 15 minutes in `Africa/Harare`, calling `/api/student-ambassadors/admin/ai-review/queue`.
 
