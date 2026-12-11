@@ -312,7 +312,15 @@ export async function GET(req: Request) {
     const { data, error } = await auth.supabase.from("paper_learning_sessions").select("id,source_name,mime_type,source_size_bytes,page_count,selected_page_start,selected_page_end,status,source_metadata,pages,learning_plan,progress,created_at,updated_at").eq("id", id).eq("user_id", auth.user.id).maybeSingle();
     if (error) return NextResponse.json({ error: "Couldn't load the paper session." }, { status: 500 });
     if (!data) return NextResponse.json({ error: "Paper session not found." }, { status: 404 });
-    const plan = data.learning_plan as Plan;
+    const plan = (data.learning_plan ?? {}) as Plan;
+    // Failed extraction sessions may not have a verified subject or a learning
+    // plan yet. They still belong to this authenticated user and contain the
+    // extracted source pages/question index needed to recover the work.
+    // Allow the owner to inspect that preserved evidence without granting
+    // access to a processed lesson for an unverified subject.
+    if (data.status === "failed" && (typeof plan?.subject !== "string" || !plan.subject.trim())) {
+      return NextResponse.json({ ...data, learning_plan: safePlan(plan) });
+    }
     if (typeof plan?.subject !== "string" || !plan.subject.trim()) {
       return NextResponse.json({ error: "Paper session subject could not be verified.", code: "SUBJECT_NOT_ALLOWED" }, { status: 403 });
     }
@@ -324,7 +332,11 @@ export async function GET(req: Request) {
   if (error) return NextResponse.json({ error: "Couldn't load paper sessions." }, { status: 500 });
   const sessions = [];
   for (const session of data ?? []) {
-    const plan = session.learning_plan as Plan;
+    const plan = (session.learning_plan ?? {}) as Plan;
+    if (session.status === "failed" && (typeof plan?.subject !== "string" || !plan.subject.trim())) {
+      sessions.push({ ...session, learning_plan: safePlan(plan) });
+      continue;
+    }
     if (typeof plan?.subject !== "string" || !plan.subject.trim()) continue;
     const access = await resolveLearnerSubject(auth.supabase, auth.user.id, plan.subject);
     if (!access.ok) continue;
