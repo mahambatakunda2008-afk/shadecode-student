@@ -174,12 +174,45 @@ Supabase documents S3-protocol transfer with `rclone`:
 https://supabase.com/docs/guides/self-hosting/copy-from-platform-s3
 
 Before copying:
-- Select and approve a destination provider and understand its recurring cost/egress.
-- Create matching destination buckets and preserve privacy settings.
-- Generate scoped source and destination S3 credentials.
-- Copy objects without destructive sync/delete flags.
-- Compare object counts, sizes and checksums.
-- Test downloads through the destination Storage API and the application.
+- Select and approve a destination provider and understand its recurring cost/egress. No destination bucket or account is currently configured.
+- Use Supabase **Storage > S3 Configuration** to enable the S3 protocol and generate a dedicated source access-key pair. The secret is shown once; store it in a local secret manager or protected environment, never in GitHub source files.
+- Configure the destination Supabase Storage S3 endpoint and credentials. Create all four buckets first, preserving their exact names and private status. The populated source bucket is `past-papers`; the other three currently have zero objects.
+- Use `rclone` S3-to-S3 copy. Do not copy files directly into a self-hosted Storage volume: Supabase warns that bypasses Storage's metadata handling.
+- Do not use `sync`, `purge`, `delete` or other destructive flags for the initial transfer.
+- Compare per-bucket object counts and total bytes, then perform per-object checksum verification where supported. S3 ETags are not always content MD5 hashes, especially for multipart uploads, so do not treat ETag equality alone as proof.
+- Test authenticated downloads through the destination Storage API and the application, including several past-paper files and access-denial checks for unauthenticated users.
+- Revoke the temporary source S3 access key after verification if it is no longer needed.
+
+Example rclone remotes (store credentials in a protected rclone config file, not in this document):
+
+```ini
+[source]
+type = s3
+provider = Other
+access_key_id = <source-access-key>
+secret_access_key = <source-secret-key>
+endpoint = https://zczdtffwzkctkxwmvalb.supabase.co/storage/v1/s3
+region = eu-west-1
+
+[destination]
+type = s3
+provider = Other
+access_key_id = <destination-access-key>
+secret_access_key = <destination-secret-key>
+endpoint = <destination-s3-endpoint>
+region = <destination-region>
+```
+
+After the destination bucket exists, copy without deletion:
+
+```sh
+rclone copy source:past-papers destination:past-papers --progress
+rclone size source:past-papers
+rclone size destination:past-papers
+rclone check source:past-papers destination:past-papers --one-way
+```
+
+The example is a transfer recipe, not an executed backup. Do not create credentials or run a copy until a destination is selected and approved.
 
 The existing `shadecode-backups` bucket is a per-user encrypted local-first sync relay. It is not the platform database backup destination and must not be confused with this export.
 
