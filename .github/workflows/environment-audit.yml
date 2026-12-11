@@ -1,0 +1,49 @@
+name: Secret-safe environment inventory
+
+on:
+  push:
+    branches:
+      - infra/portable-container-host
+    paths:
+      - 'scripts/ops/audit-env-usage.mjs'
+      - '.github/workflows/environment-audit.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Generate variable-name inventory
+        run: node scripts/ops/audit-env-usage.mjs > "$RUNNER_TEMP/environment-usage.json"
+
+      - name: Verify required deployment variables are detected
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync } from "node:fs";
+          const report = JSON.parse(readFileSync(process.env.RUNNER_TEMP + "/environment-usage.json", "utf8"));
+          const names = new Set(report.variables.map((entry) => entry.name));
+          const required = [
+            "NEXT_PUBLIC_SUPABASE_URL",
+            "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+            "SUPABASE_SERVICE_ROLE_KEY",
+            "CRON_SECRET",
+            "WHATSAPP_VERIFY_TOKEN",
+            "WHATSAPP_APP_SECRET",
+            "GEMINI_API_KEY",
+          ];
+          const missing = required.filter((name) => !names.has(name));
+          if (missing.length) {
+            throw new Error("Environment audit missed expected variable names: " + missing.join(", "));
+          }
+          if (JSON.stringify(report).includes("service_role_key_value")) {
+            throw new Error("Environment report unexpectedly contains a secret-like value.");
+          }
+          console.log(`Detected ${report.variableCount} environment variable names and ${report.dynamicEnvironmentAccesses.length} dynamic access locations.`);
+          NODE
