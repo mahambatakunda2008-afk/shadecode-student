@@ -115,7 +115,7 @@ The product should prove value and retention before aggressive monetization. Pos
 - **Framework:** Next.js App Router + TypeScript
 - **Database/Auth:** Supabase Postgres, RLS and Auth
 - **AI:** routed provider chain with local/cloud research evolving independently of deterministic learning state
-- **Deployment:** Vercel
+- **Runtime/deployment:** Next.js standalone on Node.js 24; portable OCI container target, with Vercel retained as the existing deployment/rollback reference until migration is verified
 - **PWA:** `@ducanh2912/next-pwa`
 - **Testing:** Vitest
 - **CI:** GitHub Actions
