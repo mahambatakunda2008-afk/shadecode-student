@@ -71,6 +71,15 @@ describe("paper visual inspection page selection", () => {
     expect(pagesRequiringVisualInspection(pages)).toEqual(references.map(([pageNumber]) => pageNumber));
   });
 
+  it("requires visual inspection for pages with no selectable text, including scanned pages", () => {
+    const pages = [
+      { pageNumber: 1, text: "Define momentum.", textHash: "a", visual: { width: 612, height: 792, imageCount: 0, vectorGraphicCount: 0, hasVisualContent: false } },
+      { pageNumber: 2, text: "   ", textHash: "b", visual: { width: 612, height: 792, imageCount: 0, vectorGraphicCount: 0, hasVisualContent: false } },
+      { pageNumber: 3, text: "", textHash: "c", visual: { width: 612, height: 792, imageCount: 1, vectorGraphicCount: 0, hasVisualContent: true } },
+    ];
+    expect(pagesRequiringVisualInspection(pages)).toEqual([2, 3]);
+  });
+
   it("does not treat ordinary instruction wording as a visual reference", () => {
     const pages = [
       { pageNumber: 1, text: "The number of marks for each question is shown in brackets [ ].", textHash: "a", visual: { width: 595, height: 842, imageCount: 0, vectorGraphicCount: 0, hasVisualContent: false } },
