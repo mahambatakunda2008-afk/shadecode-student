@@ -20,6 +20,27 @@ Cloudflare Workers remains useful for DNS, CDN and static delivery. It is not as
 - Add an ARM64 build-and-run smoke test, targeting an Oracle Cloud Ampere A1 Always Free VM as one candidate host.
 - Keep the image portable to other ARM64 or x86_64 container hosts.
 
+## Portable image publishing
+
+The repository now includes a manual GitHub Actions workflow: `.github/workflows/publish-portable-image.yml`.
+
+It builds and publishes a multi-platform OCI image to GitHub Container Registry (GHCR):
+- `ghcr.io/mahambatakunda2008-afk/shadecode-student:<full-commit-sha>` — immutable deployment reference.
+- `ghcr.io/mahambatakunda2008-afk/shadecode-student:portable-latest` — convenience tag only; do not use it as the production release pin.
+- Platforms: `linux/amd64` and `linux/arm64`.
+- Authentication uses the workflow-scoped `GITHUB_TOKEN` with `packages: write`.
+- The only image build arguments are `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`, which are public client configuration. Server secrets remain runtime-only.
+
+To publish:
+1. Open GitHub Actions > **Publish portable OCI image (manual)**.
+2. Select the reviewed commit on `infra/portable-container-host` and run the workflow.
+3. Wait for both architecture builds and the registry push to succeed.
+4. Record the immutable SHA tag and image digest from the workflow summary.
+5. Confirm the package visibility and access policy in GitHub Packages. If the selected host should pull anonymously, explicitly make the image package public; otherwise provision a narrowly scoped read-only package credential on the host.
+6. Pull the immutable SHA tag on the target host and verify the image manifest includes both required architectures.
+
+This workflow publishes an image only. It does not provision a server, configure secrets, run a container, change DNS or deploy production. Do not put a registry token into the image or repository. A registry package may be private by default and must not be assumed publicly pullable.
+
 ## Candidate hosting
 
 ### Oracle Cloud Infrastructure Always Free
