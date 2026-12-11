@@ -53,12 +53,18 @@ supabase db dump --db-url "$SUPABASE_DB_URL" -f "$work_dir/schema.sql"
 printf 'Exporting Supabase data...\n'
 supabase db dump --db-url "$SUPABASE_DB_URL" --use-copy --data-only -f "$work_dir/data.sql"
 
-for file in roles.sql schema.sql data.sql; do
+for file in schema.sql data.sql; do
   test -s "$work_dir/$file" || {
     printf 'Backup export is empty: %s\n' "$file" >&2
     exit 1
   }
 done
+
+# Supabase filters reserved platform roles from role-only dumps. If no custom
+# Postgres roles exist, an empty roles export is expected and must remain valid.
+if [ ! -s "$work_dir/roles.sql" ]; then
+  printf '%s\n' '-- No user-defined Postgres roles were present in this export.' > "$work_dir/roles.sql"
+fi
 
 export BACKUP_TIMESTAMP="$timestamp"
 export BACKUP_PROJECT_REF="$SHADECODE_PROJECT_REF"
