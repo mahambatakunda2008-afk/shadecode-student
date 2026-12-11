@@ -80,7 +80,7 @@ const manifest = {
   application_commit: process.env.BACKUP_GIT_COMMIT,
   components: ["roles.sql", "schema.sql", "data.sql"],
   encryption: "age",
-  note: "Partial application-database export only, not a complete Supabase platform backup. The Supabase CLI excludes managed auth/storage schemas and extension-created schemas. Auth users/identities, Storage metadata/object bytes, Auth provider settings, API/JWT secrets, signing keys, SMTP configuration, webhooks and scheduled jobs require separate export or configuration and isolated restore verification."
+  note: "Partial application-database export only, not a complete Supabase platform backup. The schema dump excludes Supabase-managed schemas; the data-only dump may include Auth records such as auth.users and auth.identities, which must be verified in the actual export and isolated restore. Storage object bytes, platform Auth provider settings, API/JWT secrets, signing keys, SMTP configuration, webhooks and scheduled jobs require separate transfer or configuration."
 };
 writeFileSync(process.argv[2], JSON.stringify(manifest, null, 2) + "\n", { mode: 0o600 });
 NODE
