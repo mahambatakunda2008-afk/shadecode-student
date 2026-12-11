@@ -34,11 +34,15 @@ timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
 work_dir="$(mktemp -d "${TMPDIR:-/tmp}/shadecode-db-backup.XXXXXX")"
 archive="$work_dir/shadecode-student-$timestamp.tar.gz"
 output="$backup_dir/shadecode-student-$timestamp.tar.gz.age"
+encrypted_tmp="$backup_dir/.shadecode-student-$timestamp.tar.gz.age.tmp"
 
 cleanup() {
   rm -rf "$work_dir"
+  rm -f "$encrypted_tmp"
 }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 printf 'Exporting Supabase roles...\n'
 supabase db dump --db-url "$SUPABASE_DB_URL" --role-only -f "$work_dir/roles.sql"
@@ -74,7 +78,9 @@ writeFileSync(process.argv[2], JSON.stringify(manifest, null, 2) + "\n", { mode:
 NODE
 
 tar -czf "$archive" -C "$work_dir" roles.sql schema.sql data.sql manifest.json
-age -r "$BACKUP_AGE_RECIPIENT" -o "$output" "$archive"
+age -r "$BACKUP_AGE_RECIPIENT" -o "$encrypted_tmp" "$archive"
+chmod 600 "$encrypted_tmp"
+mv -- "$encrypted_tmp" "$output"
 chmod 600 "$output"
 (
   cd "$backup_dir"
