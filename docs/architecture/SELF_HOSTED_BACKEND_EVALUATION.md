@@ -64,7 +64,7 @@ Supabase documents a supported platform-to-self-host workflow:
 5. Separately configure JWT/API secrets, Auth providers, SMTP and other settings.
 6. Copy Storage objects separately using the Storage S3 protocol and `rclone`.
 
-The documented dump includes database schema, data, roles, RLS policies, functions, triggers and `auth.users`. It does not transfer Storage object bytes, Edge Functions, JWT/API secrets, Auth provider settings, SMTP configuration or DNS. Managed Postgres 17 and self-hosted service-version mismatches can also require compatibility work. A successful dump is not proof that restore will work.
+The self-hosted restore guide says the dump includes database schema, data, roles, RLS policies, functions, triggers and `auth.users`. However, the general CLI reference describes managed schemas such as `auth` as excluded. Treat Auth identity export as an explicit verification gate: inspect the actual dump and prove `auth.users` and `auth.identities` restore correctly before any migration decision. The dump does not transfer Storage object bytes, Edge Functions, JWT/API secrets, Auth provider settings, SMTP configuration or DNS. Managed Postgres 17 and self-hosted service-version mismatches can also require compatibility work. A successful dump is not proof that restore will work.
 
 For Shadecode Student, the restore test must specifically validate all 121 public tables, 232 RLS policies, 71 public functions, 31 SECURITY DEFINER functions, 32 triggers, installed extensions, Auth identities and 58 existing past-paper objects. Those are the point-in-time audit figures from 2026-12-11, not permanent counts.
 
