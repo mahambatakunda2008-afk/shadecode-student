@@ -26,13 +26,16 @@ Read-only inventory from the Shadecode Student Supabase project:
 
 | Item | Source value |
 |---|---:|
-| PostgreSQL version | 17.6 |
+| Supabase region | eu-west-1 |
+| PostgreSQL version | 17.6.1.104 (engine 17) |
 | Auth users | 80 |
 | Auth identities | 80 |
 | Public tables | 121 |
 | Storage buckets | 4 |
 | Storage objects | 58 |
 | Storage tables | 10 |
+| Applied migrations | 200 (latest: `20261210114823`) |
+| Supabase Edge Functions | 0 |
 
 Installed extensions at inventory time:
 - `pg_stat_statements` 1.11
