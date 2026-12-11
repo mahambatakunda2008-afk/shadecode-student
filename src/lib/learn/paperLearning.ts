@@ -42,7 +42,9 @@ export function hasVisualReferenceInText(text: string) {
 /** Return original PDF page numbers that must be inspected as images. */
 export function pagesRequiringVisualInspection(pages: PaperPage[]) {
   return pages
-    .filter(page => page.visual?.hasVisualContent || hasVisualReferenceInText(page.text) || assessExtractedTextQuality(page.text).qualityFlags.length > 0)
+    // A page with no selectable text may be a scan. It must be rendered for
+    // visual/OCR inspection rather than silently omitted from the AI evidence.
+    .filter(page => !page.text.trim() || page.visual?.hasVisualContent || hasVisualReferenceInText(page.text) || assessExtractedTextQuality(page.text).qualityFlags.length > 0)
     .map(page => page.pageNumber);
 }
 
