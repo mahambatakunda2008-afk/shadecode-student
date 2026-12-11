@@ -78,3 +78,16 @@ Next config wraps the application with Sentry. Confirm DSN, organization/project
 ## Safety
 
 This document records code-level configuration requirements only. It does not contain or export live secret values and does not change any production configuration.
+
+
+## Automated source inventory
+
+Run the secret-safe environment name audit from the repository root:
+
+```sh
+node scripts/ops/audit-env-usage.mjs > environment-usage.json
+```
+
+The report contains variable names, source file/line references and dynamic environment-access locations only. It never reads `.env` files and never prints environment values. Review the output before migration, classify each variable as build-time public, runtime secret, optional integration or obsolete, then compare it against the host's configured secret names. Delete the generated report after the review if it contains internal source structure that should not be shared.
+
+The scanner intentionally reports dynamic environment access separately because computed variable names cannot be safely inferred from static text. It is a source audit, not proof that every integration is enabled in production.
