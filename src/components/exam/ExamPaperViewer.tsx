@@ -251,15 +251,6 @@ export default function ExamPaperViewer({ userId, attemptId, initialSource, init
 
   openFileRef.current = openFile;
 
-  const initialFileKeyRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!initialFile) return;
-    const key = `${initialFile.name}:${initialFile.size}:${initialFile.lastModified}`;
-    if (initialFileKeyRef.current === key) return;
-    initialFileKeyRef.current = key;
-    void openFileRef.current(initialFile);
-  }, [initialFile]);
-
   useEffect(() => {
     loadGenerationRef.current += 1;
     renderRef.current?.cancel();
@@ -280,6 +271,15 @@ export default function ExamPaperViewer({ userId, attemptId, initialSource, init
     setError(null);
     setRestoreNotice(null);
   }, [userId, attemptId]);
+
+  const initialFileKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!initialFile) return;
+    const key = `${initialFile.name}:${initialFile.size}:${initialFile.lastModified}`;
+    if (initialFileKeyRef.current === key) return;
+    initialFileKeyRef.current = key;
+    void openFileRef.current(initialFile);
+  }, [initialFile]);
 
   useEffect(() => {
     const contentHash = initialSource?.contentHash;
