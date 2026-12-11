@@ -45,13 +45,13 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 printf 'Exporting Supabase roles...\n'
-supabase db dump --db-url "$SUPABASE_DB_URL" --role-only -f "$work_dir/roles.sql"
+supabase db dump --remote="$SUPABASE_DB_URL" --role-only -f "$work_dir/roles.sql"
 
 printf 'Exporting Supabase schema...\n'
-supabase db dump --db-url "$SUPABASE_DB_URL" -f "$work_dir/schema.sql"
+supabase db dump --remote="$SUPABASE_DB_URL" -f "$work_dir/schema.sql"
 
 printf 'Exporting Supabase data...\n'
-supabase db dump --db-url "$SUPABASE_DB_URL" --use-copy --data-only -f "$work_dir/data.sql"
+supabase db dump --remote="$SUPABASE_DB_URL" --use-copy --data-only -f "$work_dir/data.sql"
 
 for file in schema.sql data.sql; do
   test -s "$work_dir/$file" || {
