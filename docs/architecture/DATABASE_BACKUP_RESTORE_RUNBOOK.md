@@ -31,11 +31,17 @@ Read-only inventory from the Shadecode Student Supabase project:
 | Auth users | 80 |
 | Auth identities | 80 |
 | Public tables | 121 |
-| Storage buckets | 4 |
-| Storage objects | 58 |
+| Storage buckets | 4, all private |
+| Storage objects | 58 (40,462,742 bytes) |
 | Storage tables | 10 |
 | Applied migrations | 200 (latest: `20261210114823`) |
 | Supabase Edge Functions | 0 |
+
+Storage bucket inventory:
+- `past-papers`: 58 objects, 40,462,742 bytes, private.
+- `community-uploads-pending`: 0 objects, private.
+- `shadecode-backups`: 0 objects, private.
+- `teacher-media`: 0 objects, private.
 
 Installed extensions at inventory time:
 - `pg_stat_statements` 1.11
