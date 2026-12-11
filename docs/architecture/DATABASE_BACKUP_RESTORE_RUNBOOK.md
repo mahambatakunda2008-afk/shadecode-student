@@ -6,13 +6,13 @@ Status: prepared, not yet executed against production.
 
 `scripts/backup/export-supabase-postgres-encrypted.sh` creates an encrypted **partial application-database export**, not a complete Supabase platform backup. It exports eligible user-defined roles, application schema and application data using the Supabase-aware `db dump` command.
 
-The current CLI explicitly excludes managed schemas including `auth`, `storage` and extension-created schemas. This export is therefore not independently sufficient to restore the live application or its users.
+The schema dump excludes Supabase-managed schemas, while the data-only dump can include Auth records such as `auth.users` and `auth.identities` according to Supabase's platform-to-self-host restore guide. Because the CLI reference and restore guide describe filtering at different levels, inspect the actual export and prove those records restore correctly before treating identities as recoverable. Storage object bytes and platform configuration are not included.
 
 It is a read-only operation against the source database. It does not create, change or delete database records.
 
 It does not export:
-- Auth schema and identity records (`auth.users`, `auth.identities`) unless a separate, documented export path is completed and verified.
-- Supabase Storage schema/metadata and object bytes.
+- Auth schema DDL and platform Auth configuration. The data-only export may include `auth.users` and `auth.identities`; verify both in the actual SQL and isolated restore.
+- Supabase Storage object bytes. Storage schema DDL is managed separately; inspect any Storage metadata rows in the data export and do not assume the complete Storage service is restored.
 - Auth provider configuration, JWT/API secrets or signing keys.
 - SMTP settings, OAuth console settings, webhook secrets or scheduled-job secrets.
 - Edge Functions source unless separately exported.
@@ -96,11 +96,11 @@ The documented restore flow uses:
 - schema.sql
 - data.sql
 
-These three files alone are not a complete platform recovery set. The CLI excludes managed Auth and Storage schemas; separate, tested procedures are required for identity records and Storage metadata/object bytes.
+These three files alone are not a complete platform recovery set. Auth user and identity rows may be carried in `data.sql` and must be verified; Auth service configuration and Storage object bytes require separate procedures. Check Storage metadata coverage and managed-schema compatibility in the isolated restore.
 
 The current Supabase CLI reference says `--db-url` is deprecated in CLI v3 and removed in v4; the script therefore uses `--remote=<connection-string>`, which accepts a database URL. See [Supabase CLI db dump reference](https://supabase.com/docs/reference/cli/global-flags).
 
-**Auth export verification is a hard gate.** The current CLI reference explicitly says the standard `db dump` excludes managed schemas including `auth`; this script therefore does not claim to export Auth users or identities. Do not assume user identities were exported just because the command exited successfully. Before any production cutover, identify and test a documented, version-compatible method to export and restore `auth.users` and `auth.identities` into an isolated compatible Supabase stack. If this cannot be done and verified, the migration is blocked. Never improvise by dumping all managed schemas with raw `pg_dump`.
+**Auth export verification is a hard gate.** Supabase's self-host restore guide says the data dump includes `auth.users`, while the general CLI reference describes managed-schema filtering. Treat the actual generated `data.sql` as the source of truth: verify that both `auth.users` and `auth.identities` are present, compare their row counts with the source using a secure process, and restore them into an isolated compatible Supabase stack. If either table is absent or incompatible, stop and use a documented, version-compatible export method before proceeding. Never improvise by dumping all managed schemas with raw `pg_dump`.
 
 The destination must have compatible Postgres and Supabase service versions and all required installed extensions. The restore guide documents version-mismatch cases, especially when the managed platform and self-hosted stack run different Postgres/Auth/Storage versions.
 
