@@ -535,12 +535,12 @@ export async function POST(req: Request) {
     }
 
     if (!plan.subject?.trim()) {
-      await auth.supabase.from("paper_learning_sessions").update({ status: "failed", source_metadata: { extraction: "pdf-text", error: "Learning plan subject could not be verified." } }).eq("id", session.id).eq("user_id", auth.user.id);
+      await auth.supabase.from("paper_learning_sessions").update({ status: "failed" }).eq("id", session.id).eq("user_id", auth.user.id);
       return NextResponse.json({ error: cloudConsent ? "Cortex could not reliably identify this paper subject." : "Local self-check needs a recognized syllabus code so the session can be assigned to the right subject. Enable Cortex AI to let it identify the subject from the PDF." , code: "SUBJECT_NOT_ALLOWED" }, { status: 403 });
     }
     const planAccess = await resolveLearnerSubject(auth.supabase, auth.user.id, plan.subject);
     if (!planAccess.ok) {
-      await auth.supabase.from("paper_learning_sessions").update({ status: "failed", source_metadata: { extraction: "pdf-text", error: "Paper subject is not selected by this learner." } }).eq("id", session.id).eq("user_id", auth.user.id);
+      await auth.supabase.from("paper_learning_sessions").update({ status: "failed" }).eq("id", session.id).eq("user_id", auth.user.id);
       return NextResponse.json({ error: planAccess.error, code: "SUBJECT_NOT_ALLOWED" }, { status: planAccess.status });
     }
     plan.subject = planAccess.subject;
