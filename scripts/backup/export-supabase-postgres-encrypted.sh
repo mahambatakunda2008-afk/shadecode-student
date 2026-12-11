@@ -56,16 +56,34 @@ supabase db dump --remote="$SUPABASE_DB_URL" --use-copy --data-only \
   -f "$work_dir/data.sql"
 
 # The Supabase CLI deliberately filters managed schemas, including auth.
-# Export Auth table data separately with a version-matched PostgreSQL 17
-# client. This is data-only and restricted to auth; schema_migrations is
-# intentionally excluded so a target Auth service keeps its own migration
-# history. Never run a whole-database raw pg_dump against the managed project.
+# Export only the Auth schema DDL and Auth data separately with a version-
+# matched PostgreSQL 17 client. Both commands are narrowly scoped to auth and
+# exclude schema_migrations so the destination Auth service retains its own
+# migration history. Never run a whole-database raw pg_dump against the
+# managed project. The DDL is a versioned snapshot and must only be restored
+# into a compatible isolated Supabase Auth schema.
+printf 'Exporting Supabase Auth schema...\n'
+docker run --rm --network host \
+  --env SUPABASE_DB_URL \
+  postgres:17-bookworm \
+  sh -ceu 'exec pg_dump --dbname="$SUPABASE_DB_URL" --schema-only --schema=auth --exclude-table=auth.schema_migrations --no-owner --no-privileges --no-comments' \
+  > "$work_dir/auth-schema.sql"
+
 printf 'Exporting Supabase Auth data separately...\n'
 docker run --rm --network host \
   --env SUPABASE_DB_URL \
   postgres:17-bookworm \
   sh -ceu 'exec pg_dump --dbname="$SUPABASE_DB_URL" --data-only --schema=auth --exclude-table=auth.schema_migrations --no-owner --no-privileges --no-comments' \
   > "$work_dir/auth-data.sql"
+
+# Fail closed unless the Auth schema export contains the identity-critical
+# table definitions. The separate data export is checked below for COPY rows.
+for table in users identities; do
+  if ! grep -Eiq "CREATE TABLE( IF NOT EXISTS)? \"?auth\"?\.\"?$table\"?[[:space:]]*\(" "$work_dir/auth-schema.sql"; then
+    printf 'Required Auth table definition is missing: auth.%s\n' "$table" >&2
+    exit 1
+  fi
+done
 
 # Fail closed unless the actual Auth export contains both identity-critical
 # tables. Count the COPY rows so the manifest records what was exported.
@@ -94,7 +112,7 @@ if [ "$auth_users_count" -lt 1 ] || [ "$auth_identities_count" -lt 1 ]; then
   exit 1
 fi
 
-for file in schema.sql data.sql auth-data.sql; do
+for file in schema.sql auth-schema.sql data.sql auth-data.sql; do
   test -s "$work_dir/$file" || {
     printf 'Backup export is empty: %s\n' "$file" >&2
     exit 1
@@ -115,7 +133,7 @@ export BACKUP_AUTH_IDENTITIES_COUNT="$auth_identities_count"
 node --input-type=module - "$work_dir/manifest.json" <<'NODE'
 import { writeFileSync } from "node:fs";
 const manifest = {
-  format: "shadecode-postgres-export-v2",
+  format: "shadecode-postgres-export-v3",
   created_at_utc: process.env.BACKUP_TIMESTAMP,
   project_ref: process.env.BACKUP_PROJECT_REF,
   application_commit: process.env.BACKUP_GIT_COMMIT,
@@ -123,14 +141,14 @@ const manifest = {
     users: Number(process.env.BACKUP_AUTH_USERS_COUNT),
     identities: Number(process.env.BACKUP_AUTH_IDENTITIES_COUNT)
   },
-  components: ["roles.sql", "schema.sql", "data.sql", "auth-data.sql"],
+  components: ["roles.sql", "schema.sql", "auth-schema.sql", "data.sql", "auth-data.sql"],
   encryption: "age",
   note: "Database export, not a complete Supabase platform backup. Supabase-managed Auth schema data is exported separately with a table-scoped PostgreSQL 17 pg_dump; auth.schema_migrations is excluded so the target Auth service retains its own migration history. Storage object bytes, Auth provider settings, API/JWT secrets, signing keys, SMTP configuration, Edge Functions, webhooks and scheduled jobs require separate transfer or configuration. An isolated restore test is still required before treating this archive as a proven recovery point."
 };
 writeFileSync(process.argv[2], JSON.stringify(manifest, null, 2) + "\n", { mode: 0o600 });
 NODE
 
-tar -czf "$archive" -C "$work_dir" roles.sql schema.sql data.sql auth-data.sql manifest.json
+tar -czf "$archive" -C "$work_dir" roles.sql schema.sql auth-schema.sql data.sql auth-data.sql manifest.json
 age -r "$BACKUP_AGE_RECIPIENT" -o "$encrypted_tmp" "$archive"
 chmod 600 "$encrypted_tmp"
 mv -- "$encrypted_tmp" "$output"
