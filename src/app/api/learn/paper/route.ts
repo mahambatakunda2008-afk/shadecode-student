@@ -347,6 +347,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   let auth: AuthContext | null = null;
+  let processingSessionId: string | null = null;
   try {
     const limited = await applyRateLimit(req, aiEndpointLimiter);
     if (limited) return limited;
@@ -470,6 +471,7 @@ export async function POST(req: Request) {
       progress: {},
     }).select("id").single();
     if (insertError || !session?.id) return NextResponse.json({ error: "The paper was read but the learning session could not be created." }, { status: 500 });
+    processingSessionId = session.id;
 
     const requiredVisualPages = pagesRequiringVisualInspection(selectedPages);
     let visionPages: Awaited<ReturnType<typeof renderPdfPagesForVision>> = [];
@@ -530,7 +532,7 @@ export async function POST(req: Request) {
     }
     if (!plan) {
       const visualFailure = cloudConsent && (requiredVisualPages.length > 0 || visionRenderError || visualAnalysisError);
-      await auth.supabase.from("paper_learning_sessions").update({ status: "failed", source_metadata: { extraction: "pdf-text", questionCount: questions.length, selectedQuestionNumbers, requiredVisualPages, visualAnalysisError, visualAnalysis, pageVisuals: selectedPages.map(page => ({ pageNumber: page.pageNumber, width: page.visual.width, height: page.visual.height, imageCount: page.visual.imageCount, vectorGraphicCount: page.visual.vectorGraphicCount, hasVisualContent: page.visual.hasVisualContent })), questionIndex: questions.map(question => { const corrected = correctionResult.questions.find(item => item.questionNumber === question.questionNumber)?.questionText ?? question.questionText; return { questionNumber: question.questionNumber, sourcePageStart: question.sourcePageStart, sourcePageEnd: question.sourcePageEnd, questionText: corrected.slice(0, 6000), originalQuestionText: question.questionText.slice(0, 6000), correctedQuestionText: corrected !== question.questionText ? corrected.slice(0, 6000) : null, correctionStatus: corrected !== question.questionText ? "user-verified" : "extracted", extractionConfidence: question.extractionConfidence, extractionMethod: question.extractionMethod }; }), error: visualFailure ? "Visual source inspection was incomplete; no text-only lesson was generated." : "Cortex did not return a valid learning plan." } }).eq("id", session.id).eq("user_id", auth.user.id);
+      await auth.supabase.from("paper_learning_sessions").update({ status: "failed", source_metadata: { extraction: "pdf-text", questionCount: questions.length, selectedQuestionNumbers, requiredVisualPages, visualAnalysisError, visualAnalysis, pageVisuals: selectedPages.map(page => ({ pageNumber: page.pageNumber, width: page.visual.width, height: page.visual.height, imageCount: page.visual.imageCount, vectorGraphicCount: page.visual.vectorGraphicCount, hasVisualContent: page.visual.hasVisualContent })), questionIndex: questions.map(question => { const corrected = correctionResult.questions.find(item => item.questionNumber === question.questionNumber)?.questionText ?? question.questionText; return { questionNumber: question.questionNumber, sourcePageStart: question.sourcePageStart, sourcePageEnd: question.sourcePageEnd, questionText: corrected.slice(0, 6000), originalQuestionText: question.questionText.slice(0, 6000), correctedQuestionText: corrected !== question.questionText ? corrected.slice(0, 6000) : null, correctionStatus: corrected !== question.questionText ? "user-verified" : "extracted", extractionConfidence: question.extractionConfidence, extractionMethod: question.extractionMethod, textQualityScore: question.textQualityScore, qualityFlags: question.qualityFlags }; }), error: visualFailure ? "Visual source inspection was incomplete; no text-only lesson was generated." : "Cortex did not return a valid learning plan." } }).eq("id", session.id).eq("user_id", auth.user.id);
       return NextResponse.json({ error: visionRenderError ? "Cortex could not render every selected PDF page for visual inspection. No lesson was generated from incomplete evidence. Try a smaller page range or use a clearer copy." : visualFailure ? "Cortex could not confidently inspect every diagram, graph or visual on the selected pages. No lesson was generated from incomplete evidence. Try a smaller page range or a clearer PDF." : cloudConsent ? "Cortex couldn't turn these pages into a reliable learning session. The extracted paper is still preserved so you can retry." : "No reliable numbered questions could be extracted for a self-check. Enable Cortex AI if you want it to interpret the selected PDF pages." }, { status: 422 });
     }
 
@@ -551,6 +553,20 @@ export async function POST(req: Request) {
     if (!degraded) await awardXPBySource(auth.user.id, "lesson_generation", { difficulty: "medium" });
     return NextResponse.json({ id: session.id, degraded, ...safePlan(plan), pageCount: pages.length, selectedPageStart: range.start, selectedPageEnd: range.end, questionCount: questions.length, selectedQuestionNumbers });
   } catch (error) {
+    if (auth && processingSessionId) {
+      // An unexpected exception after session creation must not strand the
+      // student's saved extraction in "processing". Only change status so
+      // the already-persisted pages, question index and corrections survive.
+      try {
+        await auth.supabase.from("paper_learning_sessions")
+          .update({ status: "failed" })
+          .eq("id", processingSessionId)
+          .eq("user_id", auth.user.id)
+          .eq("status", "processing");
+      } catch (recoveryError) {
+        console.error("[learn/paper] failed to mark interrupted session recoverable:", recoveryError);
+      }
+    }
     return NextResponse.json({ error: error instanceof Error ? error.message : "Something went wrong while processing the paper." }, { status: 500 });
   }
 }
