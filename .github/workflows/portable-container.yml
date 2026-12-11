@@ -4,6 +4,10 @@ on:
   push:
     branches:
       - infra/portable-container-host
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - 'scripts/backup/**'
   workflow_dispatch:
 
 permissions:
