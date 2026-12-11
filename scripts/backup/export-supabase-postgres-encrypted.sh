@@ -21,7 +21,7 @@ umask 077
 
 for command in supabase age tar gzip sha256sum node docker; do
   command -v "$command" >/dev/null 2>&1 || {
-    printf 'Required command not found: %s\\n' "$command" >&2
+    printf 'Required command not found: %s\n' "$command" >&2
     exit 1
   }
 done
@@ -44,15 +44,15 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-printf 'Exporting Supabase roles...\\n'
+printf 'Exporting Supabase roles...\n'
 supabase db dump --remote="$SUPABASE_DB_URL" --role-only -f "$work_dir/roles.sql"
 
-printf 'Exporting Supabase schema...\\n'
+printf 'Exporting Supabase schema...\n'
 supabase db dump --remote="$SUPABASE_DB_URL" -f "$work_dir/schema.sql"
 
-printf 'Exporting application data...\\n'
-supabase db dump --remote="$SUPABASE_DB_URL" --use-copy --data-only \\
-  -x "storage.buckets_vectors" -x "storage.vector_indexes" \\
+printf 'Exporting application data...\n'
+supabase db dump --remote="$SUPABASE_DB_URL" --use-copy --data-only \
+  -x "storage.buckets_vectors" -x "storage.vector_indexes" \
   -f "$work_dir/data.sql"
 
 # The Supabase CLI deliberately filters managed schemas, including auth.
@@ -60,11 +60,11 @@ supabase db dump --remote="$SUPABASE_DB_URL" --use-copy --data-only \\
 # client. This is data-only and restricted to auth; schema_migrations is
 # intentionally excluded so a target Auth service keeps its own migration
 # history. Never run a whole-database raw pg_dump against the managed project.
-printf 'Exporting Supabase Auth data separately...\\n'
-docker run --rm --network host \\
-  --env SUPABASE_DB_URL \\
-  postgres:17-bookworm \\
-  sh -ceu 'exec pg_dump --dbname="$SUPABASE_DB_URL" --data-only --schema=auth --exclude-table=auth.schema_migrations --no-owner --no-privileges --no-comments' \\
+printf 'Exporting Supabase Auth data separately...\n'
+docker run --rm --network host \
+  --env SUPABASE_DB_URL \
+  postgres:17-bookworm \
+  sh -ceu 'exec pg_dump --dbname="$SUPABASE_DB_URL" --data-only --schema=auth --exclude-table=auth.schema_migrations --no-owner --no-privileges --no-comments' \
   > "$work_dir/auth-data.sql"
 
 # Fail closed unless the actual Auth export contains both identity-critical
@@ -73,15 +73,15 @@ copy_row_count() {
   local table="$1"
   awk -v prefix="COPY $table (" '
     index($0, prefix) == 1 { copying = 1; next }
-    copying && $0 == "\\\\." { copying = 0; next }
+    copying && $0 == "\\." { copying = 0; next }
     copying { count++ }
     END { print count + 0 }
   ' "$work_dir/auth-data.sql"
 }
 
 for table in auth.users auth.identities; do
-  if ! grep -Eq "^COPY ${table//./\\\\.} \\(" "$work_dir/auth-data.sql"; then
-    printf 'Required Auth data is missing from separate export: %s\\n' "$table" >&2
+  if ! grep -Eq "^COPY ${table//./\\.} \(" "$work_dir/auth-data.sql"; then
+    printf 'Required Auth data is missing from separate export: %s\n' "$table" >&2
     exit 1
   fi
 done
@@ -89,14 +89,14 @@ done
 auth_users_count="$(copy_row_count auth.users)"
 auth_identities_count="$(copy_row_count auth.identities)"
 if [ "$auth_users_count" -lt 1 ] || [ "$auth_identities_count" -lt 1 ]; then
-  printf 'Auth export contains no user or identity rows (users=%s, identities=%s).\\n' \\
+  printf 'Auth export contains no user or identity rows (users=%s, identities=%s).\n' \
     "$auth_users_count" "$auth_identities_count" >&2
   exit 1
 fi
 
 for file in schema.sql data.sql auth-data.sql; do
   test -s "$work_dir/$file" || {
-    printf 'Backup export is empty: %s\\n' "$file" >&2
+    printf 'Backup export is empty: %s\n' "$file" >&2
     exit 1
   }
 done
@@ -104,7 +104,7 @@ done
 # Supabase filters reserved platform roles from role-only dumps. If no custom
 # Postgres roles exist, an empty roles export is expected and remains valid.
 if [ ! -s "$work_dir/roles.sql" ]; then
-  printf '%s\\n' '-- No user-defined Postgres roles were present in this export.' > "$work_dir/roles.sql"
+  printf '%s\n' '-- No user-defined Postgres roles were present in this export.' > "$work_dir/roles.sql"
 fi
 
 export BACKUP_TIMESTAMP="$timestamp"
@@ -127,7 +127,7 @@ const manifest = {
   encryption: "age",
   note: "Database export, not a complete Supabase platform backup. Supabase-managed Auth schema data is exported separately with a table-scoped PostgreSQL 17 pg_dump; auth.schema_migrations is excluded so the target Auth service retains its own migration history. Storage object bytes, Auth provider settings, API/JWT secrets, signing keys, SMTP configuration, Edge Functions, webhooks and scheduled jobs require separate transfer or configuration. An isolated restore test is still required before treating this archive as a proven recovery point."
 };
-writeFileSync(process.argv[2], JSON.stringify(manifest, null, 2) + "\\n", { mode: 0o600 });
+writeFileSync(process.argv[2], JSON.stringify(manifest, null, 2) + "\n", { mode: 0o600 });
 NODE
 
 tar -czf "$archive" -C "$work_dir" roles.sql schema.sql data.sql auth-data.sql manifest.json
@@ -141,7 +141,7 @@ chmod 600 "$output"
 )
 chmod 600 "$output.sha256"
 
-printf 'Encrypted database export created: %s\\n' "$output"
-printf 'Auth rows included: users=%s, identities=%s\\n' "$auth_users_count" "$auth_identities_count"
-printf 'Checksum created: %s.sha256\\n' "$output"
-printf 'Plaintext temporary export removed on exit.\\n'
+printf 'Encrypted database export created: %s\n' "$output"
+printf 'Auth rows included: users=%s, identities=%s\n' "$auth_users_count" "$auth_identities_count"
+printf 'Checksum created: %s.sha256\n' "$output"
+printf 'Plaintext temporary export removed on exit.\n'
