@@ -20,6 +20,30 @@ It does not export:
 
 Those surfaces have separate procedures.
 
+## Source database baseline (2026-12-11)
+
+Read-only inventory from the Shadecode Student Supabase project:
+
+| Item | Source value |
+|---|---:|
+| PostgreSQL version | 17.6 |
+| Auth users | 80 |
+| Auth identities | 80 |
+| Public tables | 121 |
+| Storage buckets | 4 |
+| Storage objects | 58 |
+| Storage tables | 10 |
+
+Installed extensions at inventory time:
+- `pg_stat_statements` 1.11
+- `pgcrypto` 1.3
+- `plpgsql` 1.0
+- `supabase_vault` 0.3.1
+- `uuid-ossp` 1.1
+- `wrappers` 0.6.0
+
+These are point-in-time source baselines, not permanent constants. Re-query and record fresh counts immediately before a final export and compare them with the isolated restore. The destination should use PostgreSQL 17-compatible Supabase services and enable the required extensions before restoring application objects. Vault-encrypted values need special handling because the encryption root key is platform-specific.
+
 ## Prerequisites
 
 Install and verify:
