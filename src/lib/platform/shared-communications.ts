@@ -17,7 +17,7 @@ export interface QueueStudentWhatsAppInput {
 
 export type QueueStudentWhatsAppResult =
   | { status: "disabled" | "not_linked" | "not_consented" }
-  | { status: "queued"; messageId: string; duplicate: boolean };
+  | { status: "accepted" | "queued" | "sending" | "sent" | "delivered" | "read" | "failed" | "unknown"; messageId: string; duplicate: boolean };
 
 const MAX_MESSAGE_LENGTH = 1000;
 
@@ -44,7 +44,7 @@ export async function queueStudentWhatsAppMessage(
 
   if (
     !input.userId.trim() ||
-    !/^[a-zA-Z0-9._:-]{8,128}$/.test(input.eventId) ||
+    !/^[a-zA-Z0-9._:-]{8,96}$/.test(input.eventId) ||
     !input.message.trim() ||
     input.message.length > MAX_MESSAGE_LENGTH
   ) {
@@ -81,12 +81,12 @@ export async function queueStudentWhatsAppMessage(
     status?: unknown;
   };
 
-  if (typeof result.messageId !== "string" || result.status !== "queued" && result.status !== "sending" && result.status !== "sent") {
+  if (typeof result.messageId !== "string" || !["accepted", "queued", "sending", "sent", "delivered", "read", "failed", "unknown"].includes(String(result.status))) {
     throw new Error("Shadecode Communications API returned an invalid response.");
   }
 
   return {
-    status: "queued",
+    status: result.status as QueueStudentWhatsAppResult extends { status: infer S } ? S : never,
     messageId: result.messageId,
     duplicate: result.duplicate === true,
   };
