@@ -2,6 +2,9 @@
 
 import { useEffect, useMemo } from "react";
 import { useUser } from "@/contexts/UserContext";
+import { createClient } from "@/lib/supabase/client";
+import { downloadManager } from "@/lib/offline/downloadManager";
+import { provisionLearnerLessons } from "@/lib/offline/lessonProvisioner";
 import { getAcademicExperience, normalizeStudyLevel } from "@/lib/academic/experience";
 import { getExperienceNavGroups } from "@/lib/navigation";
 import { OFFLINE_WARM_VERSION, WARM_START_DELAY_MS, coreRouteHrefs, getOfflineWarmRoutes, shouldWarmRoutes, warmSucceeded, warmStorageKey } from "@/lib/offline/warmPolicy";
@@ -23,6 +26,55 @@ export default function OfflineWarmup() {
     // Put core destinations first because the worker has a strict route cap.
     return [...new Set([...coreRouteHrefs(), ...getOfflineWarmRoutes(navGroups)])];
   }, [profile?.study_level, profile?.curriculum_subjects, profile?.subjects]);
+
+  // Provision the learner's saved Learn library automatically. This is deliberately
+  // separate from route warming: lesson pages are never opened to make lesson content available.
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    let running = false;
+
+    const provision = async () => {
+      if (cancelled || running || !navigator.onLine) return;
+      running = true;
+      try {
+        const { data } = await createClient().auth.getSession();
+        const session = data.session;
+        if (!session || session.user.id !== userId || cancelled) return;
+
+        const result = await provisionLearnerLessons({
+          userId,
+          accessToken: session.access_token,
+          isReady: (lessonId, ownerId) => downloadManager.isLessonDownloaded(lessonId, ownerId),
+          download: (lesson, ownerId) => downloadManager.downloadLesson(lesson.id, lesson, ownerId),
+          concurrency: 2,
+        });
+
+        // Keep an honest device-local report for the offline readiness screen.
+        // Failed packs are retried on the next launch or reconnection.
+        if (!cancelled) {
+          try {
+            window.localStorage.setItem(
+              `shadecode:offline-lesson-provision:v1:${userId}`,
+              JSON.stringify({ ...result, checkedAt: new Date().toISOString() }),
+            );
+          } catch { /* IndexedDB remains the source of truth for lesson content. */ }
+        }
+      } catch (error) {
+        console.warn("[OfflineProvisioning] Lesson catalogue provisioning will retry:", error);
+      } finally {
+        running = false;
+      }
+    };
+
+    void provision();
+    const onOnline = () => { void provision(); };
+    window.addEventListener("online", onOnline);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("online", onOnline);
+    };
+  }, [userId]);
 
   useEffect(() => {
     if (!userId || process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
