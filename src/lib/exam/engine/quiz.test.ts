@@ -66,6 +66,7 @@ describe("buildEngineQuiz", () => {
       "physics.electrical-resistivity",
       "physics.specific-latent-heat-energy",
       "physics.charge-current-time",
+      "physics.microscopic-current",
     ];
     for (const id of ids) {
       const generator = ALL_GENERATORS.find((item) => item.id === id)!;
