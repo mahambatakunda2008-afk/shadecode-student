@@ -88,7 +88,32 @@ export async function PUT(request: Request) {
   const now = new Date().toISOString();
   const granted = value.granted;
   try {
-    const { data, error } = await adminClient()
+    const admin = adminClient();
+
+    if (granted && value.channel === "whatsapp") {
+      const { data: identity, error: identityError } = await admin
+        .from("platform_channel_identities")
+        .select("id")
+        .eq("user_id", user.id)
+        .eq("channel", "whatsapp")
+        .eq("status", "active")
+        .limit(1)
+        .maybeSingle();
+      if (identityError) throw identityError;
+      if (!identity) {
+        return NextResponse.json({ error: "Link an active WhatsApp account before enabling WhatsApp notifications." }, { status: 409 });
+      }
+    }
+
+    if (granted && value.channel === "sms") {
+      return NextResponse.json({ error: "SMS consent is unavailable until a phone number is verified for this account." }, { status: 409 });
+    }
+
+    if (granted && value.channel === "email" && !user.email_confirmed_at) {
+      return NextResponse.json({ error: "Verify your account email before enabling email notifications." }, { status: 409 });
+    }
+
+    const { data, error } = await admin
       .from("platform_channel_consents")
       .upsert({
         user_id: user.id,
