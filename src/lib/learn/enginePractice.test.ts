@@ -23,7 +23,7 @@ describe("engine practice", () => {
   it("diagnoses a classic mistake with a kind hint and the mistake id", () => {
     let diagnosed = 0;
     for (let seed = 1; seed <= 80; seed++) {
-      const q = newPracticeQuestion("Physics", "Kinematics", seed * 977)!;
+      const q = newPracticeQuestion("Physics", "Kinematics", seed * 977, { "physics.suvat-v": 1000 })!;
       const exact = checkPracticeAnswer("Physics", "Kinematics", q.seed, q.generator, "")!;
       expect(exact.correct).toBe(false);
       // suvat-v: forgetting u gives a*t; recover it from the question text.
