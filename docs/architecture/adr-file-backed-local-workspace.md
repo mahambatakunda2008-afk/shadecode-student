@@ -1,6 +1,6 @@
 # ADR: File-backed local workspace for Cortex OS
 
-Status: accepted for a staged technical spike; not yet approved for production rollout
+Status: staged prototype implemented; browser runtime validation and production integration remain blocked on test evidence
 Date: 2026-12-12
 Branch: infra/netlify-staging
 
@@ -10,7 +10,7 @@ Evaluate SQLite compiled to WebAssembly and stored in the browser Origin Private
 
 The intended browser-side database is a per-origin private file, for example `cortex.db`, created automatically on first use. SQLite provides relational tables, indexes, constraints and transactions without requiring a hosted database provider for local study workflows.
 
-Use the official `@sqlite.org/sqlite-wasm` package as the first implementation candidate. Run the SQLite engine in a dedicated Web Worker; do not block the UI thread with database operations. Prototype the `opfs-sahpool` VFS first because SQLite documents it for deployments that cannot safely add COOP/COEP headers. Do not add cross-origin isolation headers globally without auditing every third-party asset, auth flow and embedded resource. Prefer a single coordinated database worker per origin until multi-tab locking has been proven.
+Use the official `@sqlite.org/sqlite-wasm` package as the first implementation candidate. Run the SQLite engine in a dedicated Web Worker; do not block the UI thread with database operations. Prototype the `opfs-sahpool` VFS first because SQLite documents it for deployments that cannot safely add COOP/COEP headers. Do not add cross-origin isolation headers globally without auditing every third-party asset, auth flow and embedded resource. The prototype uses the `opfs-sahpool` VFS with a Web Lock to enforce one active database worker per origin. A second tab receives a clear busy error rather than waiting indefinitely or opening the same database concurrently. This is an explicit prototype limitation; production UX must coordinate tabs or fall back to the existing IndexedDB store.
 
 ## What this does and does not mean
 
@@ -29,14 +29,14 @@ Do not replace these stores in one step. First inventory every durable data doma
 
 ## Technical spike acceptance tests
 
-1. Build and load SQLite WASM in a dedicated worker under the current Next.js and Netlify staging configuration.
+1. Build and load SQLite WASM in a dedicated worker under the current Next.js and Netlify staging configuration. The initial isolated prototype now exists in `src/lib/storage/`; this acceptance test is not yet verified.
 2. Create/open `cortex.db` in OPFS automatically on HTTPS; close and reopen the app and verify records remain.
 3. Test transactions, schema migrations, interrupted writes, quota exhaustion, storage unavailable, and worker restart.
 4. Test the supported browsers actually used by target learners, including current Chromium/Chrome/Edge and Firefox; test Safari where it is in the support target.
-5. Test two tabs and worker lifecycle/locking. If reliable concurrency cannot be guaranteed, enforce one writer and coordinate tabs explicitly.
+5. Test two tabs and worker lifecycle/locking. The prototype enforces one active writer with Web Locks and rejects a second tab; verify lock release on normal close, tab close and worker crash.
 6. Prototype `opfs-sahpool` without changing global response headers. Verify worker bundling and WASM asset loading in Next.js/Netlify. Only test other VFS modes if required; any COOP/COEP change requires a full third-party asset and auth compatibility audit.
 7. Demonstrate export, import, encrypted backup/restore and integrity checks.
-8. Demonstrate a full offline study workflow without Supabase credentials, login or AI-provider keys.
+8. Demonstrate a full offline study workflow without Supabase credentials, login or AI-provider keys. The current SQLite adapter is intentionally not connected to production repositories, so this remains unverified.
 9. Measure bundle size, startup time, memory and query/write latency on low-end devices before deciding to ship it.
 
 ## Rollout strategy
