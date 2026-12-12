@@ -57,6 +57,9 @@ export async function unlinkUserChannelIdentity(channel: ClientChannel, userId: 
   if (consentReadError) throw new Error(consentReadError.message);
 
   if ((activeConsents ?? []).length > 0) {
+    if (channel !== "whatsapp" && channel !== "sms" && channel !== "email") {
+      throw new Error("Central consent synchronization does not support this channel.");
+    }
     const { data: identity, error: identityError } = await client
       .from("platform_channel_identities")
       .select("external_user_id")
