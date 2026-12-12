@@ -49,7 +49,7 @@ describe("automatic lesson provisioning", () => {
       userId: "learner-1", accessToken: "token",
       fetcher: mocks.fetcher, isReady: mocks.isReady, download: mocks.download,
     });
-    expect(result).toMatchObject({ total: 1, ready: 1, incomplete: 1 });
+    expect(result).toMatchObject({ catalogueTotal: 2, total: 1, ready: 1, incomplete: 1 });
   });
 
   it("keeps failures visible instead of claiming complete offline coverage", async () => {
