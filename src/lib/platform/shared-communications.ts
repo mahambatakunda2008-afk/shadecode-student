@@ -85,6 +85,7 @@ export async function queueStudentWhatsAppMessage(
       channel: "whatsapp",
       recipient: identity.externalUserId,
       body: input.message.trim(),
+      purpose: input.eventType,
       idempotencyKey: `sc-student:${input.eventType}:${input.eventId}`,
     }),
     cache: "no-store",
