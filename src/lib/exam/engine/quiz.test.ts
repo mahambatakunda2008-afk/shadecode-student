@@ -57,7 +57,7 @@ describe("buildEngineQuiz", () => {
     }
   });
 
-  it("retains exact generator topics for the 9702 baseline pilot", () => {
+  it("builds deterministic Physics uncertainty, hydrostatic pressure, upthrust and resistivity forms", () => {\n    const ids = ["physics.derived-absolute-uncertainty","physics.derived-percentage-uncertainty","physics.hydrostatic-pressure","physics.upthrust","physics.electrical-resistivity"];\n    for (const id of ids) { const generator = ALL_GENERATORS.find((item) => item.id === id)!; expect(generator, id).toBeDefined(); for (let seed = 1; seed <= 100; seed++) { const first = generator.build(createRng(seed * 977)); expect(first).toEqual(generator.build(createRng(seed * 977))); expect(Number.isFinite(first.numeric.exact)).toBe(true); expect(first.numeric.tolerance).toBeGreaterThan(0); expect(first.working.length).toBeGreaterThan(0); } }\n  });\n\n  it("retains exact generator topics for the 9702 baseline pilot", () => {
     const topics = [
       "Kinematics",
       "Dynamics",
