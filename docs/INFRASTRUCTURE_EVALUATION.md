@@ -139,3 +139,14 @@ A candidate is eligible for production only if all gates pass:
 - Cloudflare Workers pricing and limits: https://developers.cloudflare.com/workers/platform/pricing/
 - Cloudflare R2 pricing: https://developers.cloudflare.com/r2/pricing/
 - Firebase App Hosting: https://firebase.google.com/docs/app-hosting
+## Related Shadecode main-site Cloudflare pilot
+
+A separate Cloudflare Worker is already configured for the main Shadecode website in the private repository mahambatakunda2008-afk/Shadecode. The Cloudflare dashboard shows the production Worker named shadecode at shadecode.mahambatakunda2008.workers.dev, connected to branch infra/cloudflare-compatibility-check. Its deploy command is npm run deploy:vinext and the repository uses vinext with the Cloudflare Vite plugin.
+
+This is an existing live Cloudflare-hosting experiment, not merely a proposed CDN configuration. Keep it separate from the SC Student container pilot because the main website and Student have different dependency/runtime profiles.
+
+Dashboard inspection showed two runtime secrets (AMBASSADOR_ADMIN_SECRET and CRON_SECRET), no configured resource bindings, no cron triggers and no queue consumers on this Worker at the time of inspection. Logs and traces are configured to persist. These observations are a point-in-time dashboard snapshot; recheck before changing the Worker.
+
+The main-site branch uses Next.js, React 19, vinext and the Cloudflare Vite plugin, with Node 26 declared for local tooling. The Cloudflare deployment is therefore a distinct compatibility track. Validate route coverage, form/API behaviour, caching, runtime secrets, observability and rollback before treating it as equivalent to the standard Next.js/Vercel deployment.
+
+Do not redirect the main domain or assume the Worker is a complete backend replacement solely because its production environment is deployed. Confirm all user journeys and external dependencies first.
