@@ -64,6 +64,7 @@ describe("buildEngineQuiz", () => {
       "physics.hydrostatic-pressure",
       "physics.upthrust",
       "physics.electrical-resistivity",
+      "physics.specific-latent-heat-energy",
     ];
     for (const id of ids) {
       const generator = ALL_GENERATORS.find((item) => item.id === id)!;
