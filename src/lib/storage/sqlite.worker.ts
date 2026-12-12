@@ -32,7 +32,8 @@ const opened = new Promise<void>((resolve) => {
       }
       const initModule = sqlite3InitModule as unknown as () => Promise<any>;
       const sqlite3 = await initModule();
-      await navigator.locks.request("shadecode-cortex-opfs-database", { mode: "exclusive" }, async () => {
+      await navigator.locks.request("shadecode-cortex-opfs-database", { mode: "exclusive", ifAvailable: true }, async (lock) => {
+        if (!lock) throw new Error("The local workspace is already open in another tab. Close the other tab and retry.");
         const installed = await sqlite3.installOpfsSAHPoolVfs({
           directory: "shadecode-cortex-sahpool",
           initialCapacity: 8,
@@ -59,7 +60,9 @@ const opened = new Promise<void>((resolve) => {
             value TEXT NOT NULL
           );
         `);
-        db.exec("PRAGMA user_version = 1");
+        const currentSchemaVersion = Number(db.selectValue("PRAGMA user_version") ?? 0);
+        if (currentSchemaVersion > 1) throw new Error("The local workspace was created by a newer app version.");
+        if (currentSchemaVersion < 1) db.exec("PRAGMA user_version = 1");
         resolve();
         await new Promise<void>((release) => { releaseDatabaseLock = release; });
         db.close();
@@ -96,17 +99,22 @@ worker.addEventListener("message", (event: MessageEvent<RequestMessage>) => {
             `INSERT INTO workspace_records (id, owner_id, entity, payload_json, updated_at, schema_version)
              VALUES (?, ?, ?, ?, ?, 1)
              ON CONFLICT(id) DO UPDATE SET
-               owner_id = excluded.owner_id,
                entity = excluded.entity,
                payload_json = excluded.payload_json,
                updated_at = excluded.updated_at,
-               schema_version = excluded.schema_version`,
+               schema_version = excluded.schema_version
+             WHERE workspace_records.owner_id = excluded.owner_id`,
             { bind: [record.id, record.ownerId, record.entity, payload, record.updatedAt ?? Date.now()] },
           );
+          if (database.changes() === 0) {
+            const owner = database.selectValue("SELECT owner_id FROM workspace_records WHERE id = ?", [record.id]);
+            if (owner !== undefined && owner !== record.ownerId) throw new Error("Refusing to overwrite a record owned by another local workspace.");
+          }
           reply(message.id, { saved: true });
           break;
         }
         case "get": {
+          if (!message.ownerId || !message.recordId) throw new Error("Workspace owner and record ID are required.");
           const row = database.selectObject(
             "SELECT id, owner_id, entity, payload_json, updated_at, schema_version FROM workspace_records WHERE id = ? AND owner_id = ?",
             [message.recordId, message.ownerId],
@@ -119,6 +127,7 @@ worker.addEventListener("message", (event: MessageEvent<RequestMessage>) => {
           break;
         }
         case "list": {
+          if (!message.ownerId) throw new Error("Workspace owner is required.");
           const rows = (message.entity
             ? database.selectObjects(
                 "SELECT id, owner_id, entity, payload_json, updated_at, schema_version FROM workspace_records WHERE owner_id = ? AND entity = ? ORDER BY updated_at DESC",
@@ -136,6 +145,7 @@ worker.addEventListener("message", (event: MessageEvent<RequestMessage>) => {
           break;
         }
         case "delete":
+          if (!message.ownerId || !message.recordId) throw new Error("Workspace owner and record ID are required.");
           database.exec("DELETE FROM workspace_records WHERE id = ? AND owner_id = ?", { bind: [message.recordId, message.ownerId] });
           reply(message.id, { deleted: database.changes() > 0 });
           break;
