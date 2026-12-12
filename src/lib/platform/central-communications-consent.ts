@@ -16,7 +16,7 @@ export async function syncCentralCommunicationConsent(input: {
 
   const response = await fetch(consentUrl, {
     method: "PUT",
-    headers: { Authorization: \`Bearer \${key}\`, "Content-Type": "application/json" },
+    headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
     body: JSON.stringify({
       productId: "sc-student",
       channel: input.channel,
@@ -28,5 +28,5 @@ export async function syncCentralCommunicationConsent(input: {
     cache: "no-store",
     signal: AbortSignal.timeout(8000),
   });
-  if (!response.ok) throw new Error(\`Central consent update failed (\${response.status}).\`);
+  if (!response.ok) throw new Error("Central consent update failed (" + response.status + ").");
 }
