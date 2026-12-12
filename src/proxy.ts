@@ -57,18 +57,13 @@ export async function proxy(req: NextRequest): Promise<NextResponse> {
     }
     return response;
   } catch (error) {
-    // Auth timeouts are expected transient failures; avoid emitting one log per
-    // navigation while preserving the existing safe redirect behaviour.
+    // A transient verification failure must not sign an existing learner out.
+    // The app shell resolves the locally stored session and remembered identity;
+    // Supabase RLS and authenticated API handlers remain the security boundary.
     if (!(error instanceof Error && error.message.includes("auth timeout"))) {
-      console.error('[proxy] protected auth verification failed:', error);
+      console.error('[proxy] protected auth verification deferred:', error);
     }
-    const url = req.nextUrl.clone();
-    url.pathname = '/auth/login';
-    url.searchParams.set('redirect', safeRedirectTarget(req));
-    url.searchParams.set('error', 'session_check');
-    const redirect = NextResponse.redirect(url);
-    response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
-    return redirect;
+    return response;
   }
 }
 
