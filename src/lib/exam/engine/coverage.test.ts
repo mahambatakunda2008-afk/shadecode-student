@@ -43,6 +43,9 @@ describe("curriculum generator coverage registry", () => {
         expect(mapping.knowledgeKey.startsWith(`outcome|${entry.topicKey}|`), mapping.knowledgeKey).toBe(true);
         expect(outcomeKeys.has(mapping.knowledgeKey), mapping.knowledgeKey).toBe(false);
         outcomeKeys.add(mapping.knowledgeKey);
+        expect(mapping.objectiveKeys.length, mapping.knowledgeKey).toBeGreaterThan(0);
+        for (const objectiveKey of mapping.objectiveKeys) expect(objectiveKey).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+        expect(new Set(mapping.objectiveKeys).size).toBe(mapping.objectiveKeys.length);
         expect(mapping.generatorIds.length).toBeGreaterThan(0);
         for (const id of mapping.generatorIds) {
           expect(mappedIds.has(id), `${mapping.knowledgeKey}: ${id}`).toBe(true);
