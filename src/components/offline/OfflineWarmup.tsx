@@ -50,13 +50,20 @@ export default function OfflineWarmup() {
           concurrency: 2,
         });
 
+        // Warm each dynamic lesson document in the background. The learner never
+        // has to visit a lesson to make its route shell available offline.
+        if (result.lessonRoutes.length > 0 && !cancelled) {
+          const registration = await navigator.serviceWorker?.ready.catch(() => null);
+          registration?.active?.postMessage({ type: "WARM_ROUTES", routes: result.lessonRoutes });
+        }
+
         // Keep an honest device-local report for the offline readiness screen.
         // Failed packs are retried on the next launch or reconnection.
         if (!cancelled) {
           try {
             window.localStorage.setItem(
               `shadecode:offline-lesson-provision:v1:${userId}`,
-              JSON.stringify({ ...result, checkedAt: new Date().toISOString() }),
+              JSON.stringify({ total: result.total, ready: result.ready, downloaded: result.downloaded, alreadyReady: result.alreadyReady, incomplete: result.incomplete, failed: result.failed, checkedAt: new Date().toISOString() }),
             );
           } catch { /* IndexedDB remains the source of truth for lesson content. */ }
         }
