@@ -417,6 +417,14 @@ describe("saving routes for offline (warm-up)", () => {
     expect((clientMessages[0] as { assets: number }).assets).toBe(4);
   });
 
+  it("prewarms dynamic lesson documents without opening their pages in the app", async () => {
+    network.set("/learn/lesson-uuid", () => page("<h1>Lesson shell</h1>"));
+    await fire("message", { data: { type: "WARM_ROUTES", routes: ["/learn/lesson-uuid"] } });
+    offline = true;
+    expect(await text((await get("/learn/lesson-uuid")).response)).toContain("Lesson shell");
+    expect(clientMessages[0]).toEqual(expect.objectContaining({ type: "WARM_DONE", pages: 1, failed: 0 }));
+  });
+
   it("does not save a route that redirected to sign-in and reports it as failed", async () => {
     network.set("/exam-sim", () => html("<h1>login</h1>", { redirected: true }));
     await fire("message", { data: { type: "WARM_ROUTES", routes: ["/exam-sim"] } });
