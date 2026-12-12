@@ -31,7 +31,8 @@ export function useAchievements() {
     process.env.NEXT_PUBLIC_SUPABASE_URL &&
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   );
-  const supabase = hasSupabaseConfig ? createClient() : null;
+  // This hook only performs browser-side achievement sync. Never create a Supabase client during SSR/prerender.
+  const supabase = typeof window !== "undefined" && hasSupabaseConfig ? createClient() : null;
 
   const fetchAchievements = useCallback(async () => {
     if (!supabase) {
