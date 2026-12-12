@@ -3,6 +3,7 @@ const ANON_KEY = "shadecode_anonymous_id";
 const QUEUE_KEY = "shadecode:traction:event-queue:v1";
 const MAX_QUEUE = 500;
 const POST_TIMEOUT_MS = 7000;
+const MAX_FLUSH_EVENTS = 20;
 let flushing = false;
 
 type QueuedEvent = {
@@ -86,11 +87,14 @@ export async function flushQueuedEvents(): Promise<void> {
   flushing = true;
   try {
     const queue = readQueue();
-    const remaining: QueuedEvent[] = [];
-    for (const event of queue) {
-      if (!(await postEvent(event))) remaining.push(event);
+    // Old installations may have accumulated a large offline queue. Drain a
+    // small slice per sync instead of producing hundreds of sequential requests.
+    const batch = queue.slice(0, MAX_FLUSH_EVENTS);
+    const failed: QueuedEvent[] = [];
+    for (const event of batch) {
+      if (!(await postEvent(event))) failed.push(event);
     }
-    writeQueue(remaining);
+    writeQueue([...failed, ...queue.slice(batch.length)]);
   } finally {
     flushing = false;
   }
@@ -118,7 +122,6 @@ export async function trackEvent(
 
   const sent = await postEvent(event);
   if (!sent) enqueue(event);
-  else void flushQueuedEvents();
 }
 
 export function trackPageView() {
