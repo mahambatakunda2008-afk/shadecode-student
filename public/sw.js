@@ -18,6 +18,7 @@ const RSC_CACHE = "shadecode-rsc-keyed-v10";
 const LESSON_ASSET_CACHE = "shadecode-lesson-assets-v1";
 const OFFLINE_URL = "/offline.html";
 const STATIC_RE = /\.(?:js|css|svg|png|jpg|jpeg|gif|webp|avif|ico|pdf|woff2?)$/i;
+const LESSON_MEDIA_RE = /\.(?:avif|gif|jpe?g|png|svg|webp|pdf|woff2?|mp3|mp4|webm|ogg|wav)$/i;
 const NETWORK_TIMEOUT_MS = 6_000;
 const MAX_PAGES = 1100;
 const MAX_RSC = 240;
@@ -284,6 +285,7 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) {
+    if (!LESSON_MEDIA_RE.test(url.pathname)) return;
     // Lesson packs may contain CORS-fetchable CDN media. Serve an exact saved
     // copy first; otherwise leave the request on its normal network path.
     event.respondWith((async () => {
