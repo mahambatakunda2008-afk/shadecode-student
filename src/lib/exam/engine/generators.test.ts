@@ -1086,7 +1086,16 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
       expect(independentlyCalculated).toBe(n(p.force));
       expect(exact).toBe(independentlyCalculated);
     },
-    "physics.specific-heat-capacity-energy": (p, exact) => {
+    "physics.specific-latent-heat-energy": (p, exact) => {
+    const mass = n(p.mass);
+    const latentHeat = n(p.specificLatentHeat);
+    expect(["fusion", "vaporisation"]).toContain(p.phase);
+    expect(latentHeat).toBe(p.phase === "fusion" ? 3.34e5 : 2.26e6);
+    expect(exact).toBe(mass * latentHeat);
+    expect(exact).toBe(n(p.energy));
+    expect(mass).toBeGreaterThan(0);
+  },
+  "physics.specific-heat-capacity-energy": (p, exact) => {
       const independentlyCalculated = n(p.mass) * n(p.specificHeatCapacity) * n(p.temperatureChange);
       expect(n(p.mass)).toBeGreaterThan(0);
       expect(n(p.specificHeatCapacity)).toBeGreaterThan(0);
