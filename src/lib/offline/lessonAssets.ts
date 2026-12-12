@@ -22,7 +22,7 @@ export function collectLessonAssetUrls(value: unknown, origin: string): string[]
     if (typeof item === "object") for (const child of Object.values(item as Record<string, unknown>)) visit(child, depth + 1);
   };
   visit(value, 0);
-  return [...found].slice(0, 80);
+  return [...found];
 }
 
 export async function cacheLessonAssets(value: unknown): Promise<{ cached: string[]; missing: string[] }> {
