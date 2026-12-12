@@ -167,38 +167,97 @@ export async function PATCH(request: NextRequest) {
   if ("error" in context) return context.error;
 
   const raw = await request.text();
-  if (raw.length > 16_000) return responseError("Review payload is too large.", 413);
+  if (raw.length > MAX_BODY_BYTES) return responseError("Review payload is too large.", 413);
   let body: unknown;
   try { body = JSON.parse(raw); } catch { return responseError("Request body must be valid JSON.", 400); }
-  if (!isRecord(body) || typeof body.id !== "string" || typeof body.review_status !== "string") {
-    return responseError("Provide an asset id and review_status.", 400);
+  if (!isRecord(body) || typeof body.id !== "string" || !body.id.trim()) {
+    return responseError("Provide an asset id.", 400);
   }
-  const nextStatus = body.review_status;
-  if (!REVIEW_STATES.has(nextStatus)) return responseError("Unknown review status.", 400);
 
   const { data: existing, error: readError } = await context.admin
     .from("published_learning_assets")
-    .select("id, content, provenance, quality_checks, review_status, curriculum_version_id, subject_id")
+    .select("id, content, content_hash, provenance, quality_checks, review_status, curriculum_version_id, subject_id")
     .eq("id", body.id)
     .maybeSingle();
 
   if (readError) return responseError("Asset could not be loaded for review.", 503);
   if (!existing) return responseError("Asset not found.", 404);
 
-  const provenance = isRecord(existing.provenance) ? existing.provenance : {};
-  const qualityChecks = isRecord(existing.quality_checks) ? existing.quality_checks : {};
+  const editableFields = ["title", "topic_key", "asset_type", "content", "objective_keys", "provenance", "quality_checks", "subject_id"];
+  const editing = editableFields.some((field) => Object.prototype.hasOwnProperty.call(body, field));
+  if (editing && !["draft", "in_review"].includes(existing.review_status)) {
+    return responseError("Only draft or in-review assets can be edited.", 409);
+  }
+
+  const update: Record<string, unknown> = {};
+  if (Object.prototype.hasOwnProperty.call(body, "title")) {
+    if (typeof body.title !== "string" || !body.title.trim() || body.title.trim().length > 240) {
+      return responseError("Title must contain 1 to 240 characters.", 400);
+    }
+    update.title = body.title.trim();
+  }
+  if (Object.prototype.hasOwnProperty.call(body, "topic_key")) {
+    if (typeof body.topic_key !== "string" || !body.topic_key.trim() || body.topic_key.trim().length > 180) {
+      return responseError("Topic key must contain 1 to 180 characters.", 400);
+    }
+    update.topic_key = body.topic_key.trim();
+  }
+  if (Object.prototype.hasOwnProperty.call(body, "asset_type")) {
+    if (typeof body.asset_type !== "string" || !ASSET_TYPES.has(body.asset_type)) {
+      return responseError("Unknown learning asset type.", 400);
+    }
+    update.asset_type = body.asset_type;
+  }
+  if (Object.prototype.hasOwnProperty.call(body, "content")) {
+    if (!Array.isArray(body.content) && !isRecord(body.content)) {
+      return responseError("Content must be an object or array.", 400);
+    }
+    if (Array.isArray(body.content) && body.content.length > 0 && !body.content.every((block) =>
+      isRecord(block) && typeof block.type === "string" && typeof block.content === "string"
+    )) {
+      return responseError("Lesson blocks must each have a string type and string content.", 422);
+    }
+    update.content = body.content;
+    update.content_hash = createHash("sha256").update(JSON.stringify(body.content)).digest("hex");
+  }
+  if (Object.prototype.hasOwnProperty.call(body, "objective_keys")) {
+    if (!Array.isArray(body.objective_keys) || body.objective_keys.length > 100 ||
+      !body.objective_keys.every((key) => typeof key === "string" && key.trim().length > 0)) {
+      return responseError("Objective keys must be an array of up to 100 non-empty strings.", 400);
+    }
+    update.objective_keys = [...new Set(body.objective_keys as string[])];
+  }
+  if (Object.prototype.hasOwnProperty.call(body, "provenance")) {
+    if (!isRecord(body.provenance)) return responseError("Provenance must be an object.", 400);
+    update.provenance = body.provenance;
+  }
+  if (Object.prototype.hasOwnProperty.call(body, "quality_checks")) {
+    if (!isRecord(body.quality_checks)) return responseError("Quality checks must be an object.", 400);
+    update.quality_checks = body.quality_checks;
+  }
+  if (Object.prototype.hasOwnProperty.call(body, "subject_id") && body.subject_id !== existing.subject_id) {
+    return responseError("Changing an asset's subject requires creating a new draft against the correct curriculum version.", 422);
+  }
+
+  const nextStatus = body.review_status === undefined ? existing.review_status : body.review_status;
+  if (typeof nextStatus !== "string" || !REVIEW_STATES.has(nextStatus)) {
+    return responseError("Unknown review status.", 400);
+  }
+  const provenance = (update.provenance ?? existing.provenance) as Record<string, unknown>;
+  const qualityChecks = (update.quality_checks ?? existing.quality_checks) as Record<string, unknown>;
   if (nextStatus === "approved" && !hasReviewEvidence(qualityChecks, provenance)) {
     return responseError("Cannot publish yet. Record source_reference, syllabus_checked, factual_accuracy_checked, assessment_checked, accessibility_checked, and at least one substantive review note first.", 422);
   }
 
-  const now = new Date().toISOString();
-  const update = {
-    review_status: nextStatus,
-    reviewed_by: nextStatus === "approved" || nextStatus === "rejected" ? context.auth.user.id : null,
-    reviewed_at: nextStatus === "approved" || nextStatus === "rejected" ? now : null,
-    published_at: nextStatus === "approved" ? now : null,
-    updated_at: now,
-  };
+  if (nextStatus !== existing.review_status) {
+    const now = new Date().toISOString();
+    update.review_status = nextStatus;
+    update.reviewed_by = nextStatus === "approved" || nextStatus === "rejected" ? context.auth.user.id : null;
+    update.reviewed_at = nextStatus === "approved" || nextStatus === "rejected" ? now : null;
+    update.published_at = nextStatus === "approved" ? now : null;
+  }
+  if (Object.keys(update).length === 0) return responseError("No editable fields or review decision were supplied.", 400);
+  update.updated_at = new Date().toISOString();
 
   const { data, error } = await context.admin
     .from("published_learning_assets")
@@ -209,7 +268,7 @@ export async function PATCH(request: NextRequest) {
 
   if (error) {
     console.error("[library/editor] review update failed", error);
-    return responseError("Review decision could not be saved.", 503);
+    return responseError("Review update could not be saved.", 503);
   }
   return NextResponse.json({ asset: data }, {
     headers: { "Cache-Control": "private, no-store" },
