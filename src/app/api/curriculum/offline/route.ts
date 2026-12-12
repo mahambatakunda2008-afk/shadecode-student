@@ -70,18 +70,28 @@ export async function GET(req: Request) {
     // level, syllabus ID, syllabus version and subject ID. Never infer a syllabus.
     const all: Array<Record<string, unknown>> = [];
     for (const identity of selected) {
-      const { data, error } = await db.from("curriculum_knowledge")
-        .select("id, board_id, qualification_id, level, syllabus_id, syllabus_version, subject_id, paper_component_id, kind, knowledge_key, title, content, parent_id, topic_key, objective_keys, metadata, provenance, created_at")
-        .eq("status", "verified")
-        .eq("board_id", identity.boardId)
-        .eq("qualification_id", identity.qualificationId)
-        .eq("level", identity.level)
-        .eq("syllabus_id", identity.syllabusId)
-        .eq("syllabus_version", identity.syllabusVersion)
-        .eq("subject_id", identity.subjectId)
-        .order("id", { ascending: true });
-      if (error) throw error;
-      for (const row of data ?? []) all.push(row as Record<string, unknown>);
+      let databaseOffset = 0;
+      let identityTotal = 0;
+      do {
+        const { data, error, count } = await db.from("curriculum_knowledge")
+          .select("id, board_id, qualification_id, level, syllabus_id, syllabus_version, subject_id, paper_component_id, kind, knowledge_key, title, content, parent_id, topic_key, objective_keys, metadata, provenance, created_at", { count: "exact" })
+          .eq("status", "verified")
+          .eq("board_id", identity.boardId)
+          .eq("qualification_id", identity.qualificationId)
+          .eq("level", identity.level)
+          .eq("syllabus_id", identity.syllabusId)
+          .eq("syllabus_version", identity.syllabusVersion)
+          .eq("subject_id", identity.subjectId)
+          .order("id", { ascending: true })
+          .range(databaseOffset, databaseOffset + 499);
+        if (error) throw error;
+        identityTotal = count ?? 0;
+        for (const row of data ?? []) all.push(row as Record<string, unknown>);
+        databaseOffset += data?.length ?? 0;
+        if (!data?.length && databaseOffset < identityTotal) {
+          throw new Error("Verified curriculum pagination stopped before the catalogue was complete.");
+        }
+      } while (databaseOffset < identityTotal);
     }
     all.sort((a, b) => String(a.id).localeCompare(String(b.id)));
     const knowledge = all.slice(offset, offset + limit);
