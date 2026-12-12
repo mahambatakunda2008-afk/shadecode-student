@@ -19,11 +19,12 @@ const LESSON_ASSET_CACHE = "shadecode-lesson-assets-v1";
 const OFFLINE_URL = "/offline.html";
 const STATIC_RE = /\.(?:js|css|svg|png|jpg|jpeg|gif|webp|avif|ico|pdf|woff2?)$/i;
 const NETWORK_TIMEOUT_MS = 6_000;
-const MAX_PAGES = 160;
+const MAX_PAGES = 1100;
 const MAX_RSC = 240;
 const WARM_FRESH_MS = 6 * 60 * 60 * 1000;
 const WARM_ASSET_CONCURRENCY = 2;
-const MAX_WARM_ROUTES = 120;
+const MAX_WARM_ROUTES = 1000;
+const WARM_PAGE_CONCURRENCY = 2;
 
 const isPublicEntry = (pathname) => pathname === "/" || pathname === "/auth" || pathname.startsWith("/auth/");
 const normalizePath = (pathname) => (pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname);
@@ -219,10 +220,11 @@ async function warmRoutes(routes) {
   const pages = await caches.open(PAGE_CACHE);
   const statics = await caches.open(STATIC_CACHE);
   const assetUrls = new Set();
+  const limitedRoutes = routes.slice(0, MAX_WARM_ROUTES);
+  result.failed += Math.max(0, routes.length - limitedRoutes.length);
+  const safePaths = limitedRoutes.map(safeRoute).filter(Boolean);
 
-  for (const raw of routes.slice(0, MAX_WARM_ROUTES)) {
-    const path = safeRoute(raw);
-    if (!path) continue;
+  await runPool(safePaths, WARM_PAGE_CONCURRENCY, async (path) => {
     try {
       const existing = await pages.match(pageKey(path), { ignoreVary: true });
       let html;
@@ -231,7 +233,7 @@ async function warmRoutes(routes) {
         html = await existing.clone().text();
       } else {
         const response = await fetchWithTimeout(new Request(new URL(path, self.location.origin).href, { credentials: "same-origin", headers: { accept: "text/html" }, redirect: "follow" }));
-        if (!isCacheableDocument(response)) { result.failed += 1; continue; }
+        if (!isCacheableDocument(response)) { result.failed += 1; return; }
         html = await response.clone().text();
         await pages.put(pageKey(path), response);
         result.pages += 1;
@@ -240,7 +242,7 @@ async function warmRoutes(routes) {
     } catch {
       result.failed += 1;
     }
-  }
+  });
   await trim(pages, MAX_PAGES);
 
   const missing = [];
