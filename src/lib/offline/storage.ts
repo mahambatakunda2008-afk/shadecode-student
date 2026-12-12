@@ -10,7 +10,7 @@ const DB_VERSION = 10;
 export interface OfflineLesson {
   id: string; ownerUserId?: string; title: string; subject: string; subjectId?: string; topic?: string; description?: string;
   blocks?: Array<Record<string, unknown>>; difficulty?: string; assetUrls?: string[]; missingAssetUrls?: string[];
-  offlineReady?: boolean; offlineContentVersion?: number;
+  offlineReady?: boolean; offlineContentVersion?: number;\n  sourceType?: "published-curriculum"; sourceAssetVersion?: number; sourceUpdatedAt?: string;
   downloadedAt: string; lastSyncedAt?: string; size: number;
   progress?: number; completed?: boolean;
   generationJobId?: string;
