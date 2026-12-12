@@ -29,11 +29,19 @@ export function CommunicationsPreferencesCard() {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch("/api/account/communications/preferences", { cache: "no-store" });
+      const response = await fetch("/api/account/communication-consents", { cache: "no-store" });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload?.error || "Unable to load preferences.");
-      setLinked(payload.linked === true);
-      setPreferences({ ...EMPTY, ...(payload.preferences ?? {}) });
+      const whatsappStatus = await fetch("/api/account/whatsapp/status", { cache: "no-store" });
+      const whatsapp = whatsappStatus.ok ? await whatsappStatus.json() : null;
+      setLinked(whatsapp?.connected === true);
+      const next = { ...EMPTY };
+      for (const consent of payload.consents ?? []) {
+        if (consent.channel === "whatsapp" && consent.granted === true && consent.purpose in next) {
+          next[consent.purpose as Purpose] = true;
+        }
+      }
+      setPreferences(next);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to load preferences.");
     } finally {
@@ -47,14 +55,14 @@ export function CommunicationsPreferencesCard() {
     setSaving(purpose);
     setError(null);
     try {
-      const response = await fetch("/api/account/communications/preferences", {
-        method: "PATCH",
+      const response = await fetch("/api/account/communication-consents", {
+        method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ purpose, enabled }),
+        body: JSON.stringify({ channel: "whatsapp", purpose, granted: enabled }),
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload?.error || "Unable to save preference.");
-      setPreferences((current) => ({ ...current, [purpose]: enabled }));
+      setPreferences((current) => ({ ...current, [purpose]: payload.granted === true }));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to save preference.");
     } finally {
