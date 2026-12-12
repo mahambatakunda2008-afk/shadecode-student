@@ -8,6 +8,7 @@ import { withSentryConfig } from "@sentry/nextjs";
  * remain under normal Next.js/network handling.
  */
 const nextConfig = {
+  output: "standalone",
   serverExternalPackages: ["@napi-rs/canvas", "pdfjs-dist"],
   outputFileTracingIncludes: {
     "/api/learn/paper": ["./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs"],
