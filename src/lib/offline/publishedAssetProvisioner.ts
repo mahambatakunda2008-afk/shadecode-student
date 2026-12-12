@@ -13,6 +13,7 @@ type PublishedAsset = {
 };
 
 export type PublishedAssetProvisionResult = {
+  lessonIds: string[];
   lessonRoutes: string[];
   total: number;
   eligible: number;
@@ -95,6 +96,7 @@ export async function provisionPublishedLessons(options: {
 
   const lessons: OfflineLesson[] = [];
   const result: PublishedAssetProvisionResult = {
+    lessonIds: [],
     lessonRoutes: [],
     total, eligible: 0, downloaded: 0, alreadyReady: 0, unsupported: 0, failed: 0,
   };
@@ -124,6 +126,7 @@ export async function provisionPublishedLessons(options: {
   }
 
   result.eligible = lessons.length;
+  result.lessonIds = lessons.map((lesson) => lesson.id);
   result.lessonRoutes = lessons.map((lesson) => `/learn/${lesson.id}`);
   let cursor = 0;
   const worker = async () => {
