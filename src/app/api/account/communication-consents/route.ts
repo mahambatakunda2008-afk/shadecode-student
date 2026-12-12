@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { syncCentralCommunicationConsent } from "@/lib/platform/central-communications-consent";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -90,28 +91,46 @@ export async function PUT(request: Request) {
   try {
     const admin = adminClient();
 
-    if (granted && value.channel === "whatsapp") {
-      const { data: identity, error: identityError } = await admin
+    let recipient: string | null = null;
+    if (value.channel === "whatsapp" || value.channel === "sms") {
+      const identityQuery = await admin
         .from("platform_channel_identities")
-        .select("id")
+        .select("external_user_id,status")
         .eq("user_id", user.id)
-        .eq("channel", "whatsapp")
-        .eq("status", "active")
+        .eq("channel", value.channel)
+        .order("linked_at", { ascending: false })
         .limit(1)
         .maybeSingle();
-      if (identityError) throw identityError;
-      if (!identity) {
+      if (identityQuery.error) throw identityQuery.error;
+      recipient = identityQuery.data?.external_user_id ?? null;
+
+      if (granted && value.channel === "whatsapp" && identityQuery.data?.status !== "active") {
         return NextResponse.json({ error: "Link an active WhatsApp account before enabling WhatsApp notifications." }, { status: 409 });
+      }
+      if (granted && value.channel === "sms") {
+        return NextResponse.json({ error: "SMS consent is unavailable until a phone number is verified for this account." }, { status: 409 });
       }
     }
 
-    if (granted && value.channel === "sms") {
-      return NextResponse.json({ error: "SMS consent is unavailable until a phone number is verified for this account." }, { status: 409 });
+    if (value.channel === "email") {
+      recipient = user.email ?? null;
+      if (granted && !user.email_confirmed_at) {
+        return NextResponse.json({ error: "Verify your account email before enabling email notifications." }, { status: 409 });
+      }
     }
 
-    if (granted && value.channel === "email" && !user.email_confirmed_at) {
-      return NextResponse.json({ error: "Verify your account email before enabling email notifications." }, { status: 409 });
+    if (!recipient) {
+      return NextResponse.json({ error: "A verified channel identity is required to update consent." }, { status: 409 });
     }
+
+    // Synchronize the central delivery gate first. A failed revocation must
+    // never leave a stale central grant that could authorize queued delivery.
+    await syncCentralCommunicationConsent({
+      channel: value.channel as Channel,
+      recipient,
+      purpose: value.purpose as Purpose,
+      granted,
+    });
 
     const { data, error } = await admin
       .from("platform_channel_consents")
