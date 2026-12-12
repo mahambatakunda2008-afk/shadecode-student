@@ -63,6 +63,12 @@ Cloud Run runs the existing Node 24 standalone container rather than requiring t
 
 This is build/smoke evidence, not a live Cloud Run deployment or proof of production readiness. Cloud Run still requires a Google Cloud billing account and usage monitoring. A free allowance is not a guarantee that no billing setup or charges will ever be required. Do not create a Cloud Run service or change billing without explicit approval.
 
+### Render
+
+**Useful no-card preview candidate, not a production replacement on its free tier.**
+
+Render offers free Docker web services without a credit card, with 750 instance hours per workspace each month. The free service has 512 MB RAM, spins down after 15 idle minutes, takes about a minute to wake, may restart, and has an ephemeral filesystem. Render explicitly says not to use free instances for production. Free web services also cannot run background workers, cron jobs or persistent disks. This makes Render useful for testing whether the existing Docker image starts and for a temporary preview, but not a dependable always-on student service or a home for persistent application data. Supabase remains the data store, so ephemeral local storage is not a data-loss risk only if the app never relies on it for durable server-side state.
+
 ### Self-hosting / other OCI hosts
 
 The existing standalone Docker image is portable to ordinary Node 24 hosts that support containers. This is the strongest route to infrastructure independence, but it needs reliable power, connectivity, backups, monitoring and security. It is a future option when suitable hardware and operating conditions are available, not a production cutover today.
@@ -80,11 +86,12 @@ These workflows do not publish an image or deploy a service.
 ## Next steps
 
 1. Keep Vercel production untouched. No plan upgrade.
-2. Prepare a Netlify preview only after the account is connected and the provider's current free limits are confirmed. First verify build, authentication, SSR, route handlers, uploads and the offline service worker.
-3. Before any Netlify production decision, move large PDF upload/processing behind a storage-first, background Node processing boundary and test the 12 MiB / 90-second use case without reducing capability.
-4. Keep Cloudflare as a separate compatibility experiment, not a migration assumption. Test the actual dependency graph and Worker bundle size before porting any runtime code.
-5. Preserve the Docker/Node path as the portable fallback. Do not publish images or deploy infrastructure without approval.
-6. Require a clean-profile offline acceptance run: automatic provisioning, disconnect, direct app launch, lesson reading, quiz/work persistence, restart, and sync after reconnect.
+2. Use Render only as an optional, temporary Docker preview if an account is connected. Do not treat its free instance as production hosting.
+3. Prepare a Netlify preview only after the account is connected and the provider's current free limits are confirmed. First verify build, authentication, SSR, route handlers, uploads and the offline service worker.
+4. Before any Netlify production decision, move large PDF upload/processing behind a storage-first, background Node processing boundary and test the 12 MiB / 90-second use case without reducing capability.
+5. Keep Cloudflare as a separate compatibility experiment, not a migration assumption. Test the actual dependency graph and Worker bundle size before porting any runtime code.
+6. Preserve the Docker/Node path as the portable fallback. Do not publish images or deploy infrastructure without approval.
+7. Require a clean-profile offline acceptance run: automatic provisioning, disconnect, direct app launch, lesson reading, quiz/work persistence, restart, and sync after reconnect.
 
 ## Non-negotiable migration gate
 
