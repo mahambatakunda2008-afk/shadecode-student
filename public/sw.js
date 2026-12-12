@@ -1,4 +1,4 @@
-/* Shadecode Student service worker v10. Page/RSC caches rotate after schema-aligned client updates;
+/* Shadecode Student service worker v11. Page/RSC caches rotate after schema-aligned client updates;
  * static assets and lesson assets are retained to preserve offline materials.
  * Design notes: docs/OFFLINE_ARCHITECTURE.md
  *
