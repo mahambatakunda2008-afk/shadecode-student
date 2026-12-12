@@ -7,7 +7,7 @@ export function collectLessonAssetUrls(value: unknown, origin: string): string[]
   const visit = (item: unknown, depth: number) => {
     if (depth > 12 || item == null) return;
     if (typeof item === "string") {
-      const candidates = item.match(/(?:https?:\\/\\/|\\/\\/)[^\\s"'<>()[\\]]+|(?<!\\/)\\/(?!\\/)[^\\s"'<>()[\\]]+/g) ?? [];
+      const candidates = item.match(/(?:https?:\/\/|\/\/)[^\s"'<>()[\]]+|(?<!\/)\/(?!\/)[^\s"'<>()[\]]+/g) ?? [];
       for (const candidate of candidates) {
         try {
           const url = new URL(candidate.replace(/[),.;]+$/, ""), origin);
