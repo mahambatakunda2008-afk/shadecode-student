@@ -52,9 +52,13 @@ export default function OfflineWarmup() {
 
         // Warm each dynamic lesson document in the background. The learner never
         // has to visit a lesson to make its route shell available offline.
-        if (result.lessonRoutes.length > 0 && !cancelled) {
-          const registration = await navigator.serviceWorker?.ready.catch(() => null);
-          registration?.active?.postMessage({ type: "WARM_ROUTES", routes: result.lessonRoutes });
+        if (result.lessonRoutes.length > 0 && process.env.NODE_ENV === "production" &&
+            "serviceWorker" in navigator && !cancelled) {
+          void navigator.serviceWorker.ready
+            .then((registration) => {
+              if (!cancelled) registration.active?.postMessage({ type: "WARM_ROUTES", routes: result.lessonRoutes });
+            })
+            .catch((error) => console.warn("[OfflineProvisioning] Lesson routes will warm on the next launch:", error));
         }
 
         // Keep an honest device-local report for the offline readiness screen.
