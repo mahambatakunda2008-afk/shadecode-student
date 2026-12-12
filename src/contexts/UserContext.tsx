@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useState, useCallback, useMemo, t
 import { createBrowserClient } from "@supabase/ssr";
 import type { User } from "@supabase/supabase-js";
 import { offlineSync } from "@/lib/offline/sync";
-import { getRememberedUserId, rememberActiveUser, clearRememberedUser } from "@/lib/local-first/identity";
+import { getRememberedUserId, getLocalLearnerId, rememberActiveUser, clearRememberedUser } from "@/lib/local-first/identity";
 import { offlineStorage } from "@/lib/offline/storage";
 import { isComputerScienceCurriculumSubject } from "@/lib/academic/code-lab";
 import type { StudyLevel } from "@/types";
@@ -112,7 +112,9 @@ export function UserProvider({ children }: { children: ReactNode }) {
     let mounted = true;
 
     const restoreDeviceIdentity = () => {
-      const remembered = getRememberedUserId();
+      // Prefer the last active workspace, but create a stable device-local
+      // workspace when this installation has never had an authenticated user.
+      const remembered = getRememberedUserId() ?? getLocalLearnerId();
       if (!remembered) return;
       const cached = readCachedProfile(remembered);
       if (cached) setProfile(prioritizeComputerScience(cached));
