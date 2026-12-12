@@ -214,9 +214,12 @@ describe("a broken worker must never break the site", () => {
   it("serves downloaded lesson media from its dedicated cache while offline", async () => {
     const media = await cachesMock.api.open("shadecode-lesson-assets-v1");
     await media.put("/images/waves.png", new Response("cached wave diagram", { headers: { "content-type": "image/png" } }));
+    await media.put("https://cdn.example.test/waves.svg", new Response("cached CDN diagram", { headers: { "content-type": "image/svg+xml" } }));
     offline = true;
     const response = await get("/images/waves.png", "no-cors");
     expect(await text(response.response)).toBe("cached wave diagram");
+    const external = await get("https://cdn.example.test/waves.svg", "cors");
+    expect(await text(external.response)).toBe("cached CDN diagram");
     expect(fetchCalls).toEqual([]);
   });
 
