@@ -7,7 +7,7 @@
 import { offlineStorage, OfflineLesson, OfflineNotes, OfflineQuiz, OfflineProgress } from "./storage";
 import { offlineSync } from "./sync";
 import { log } from "@/lib/observability";
-import { cacheLessonAssets } from "./lessonAssets";
+import { cacheLessonAssets, LESSON_ASSET_CACHE } from "./lessonAssets";
 
 export interface DownloadProgress {
   lessonId: string;
@@ -270,9 +270,21 @@ class DownloadManager {
 
   async isLessonDownloaded(lessonId: string, userId: string): Promise<boolean> {
     const lesson = await offlineStorage.getLesson(lessonId, userId);
-    return lesson?.offlineReady === true &&
-      lesson.offlineContentVersion === 1 &&
-      (lesson.missingAssetUrls?.length ?? 0) === 0;
+    if (!lesson || lesson.offlineReady !== true || lesson.offlineContentVersion !== 1 ||
+        (lesson.missingAssetUrls?.length ?? 0) > 0 ||
+        !Array.isArray(lesson.blocks) || lesson.blocks.length === 0) return false;
+
+    const assets = lesson.assetUrls ?? [];
+    if (assets.length > 0) {
+      if (typeof caches === "undefined") return false;
+      try {
+        const cache = await caches.open(LESSON_ASSET_CACHE);
+        for (const url of assets) if (!(await cache.match(url))) return false;
+      } catch {
+        return false;
+      }
+    }
+    return true;
   }
 
   async areNotesDownloaded(lessonId: string, userId: string): Promise<boolean> {
