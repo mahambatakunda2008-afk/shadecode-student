@@ -2,6 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 
+type MappingSuggestion = {
+  knowledge_key: string;
+  title: string;
+  topic_key: string | null;
+  kind: string;
+  objective_keys: string[];
+  match_basis: string;
+  review_required: boolean;
+};
+
 type LearningAsset = {
   id: string;
   title: string;
@@ -10,7 +20,7 @@ type LearningAsset = {
   asset_type: string;
   review_status: string;
   content: unknown;
-  provenance: Record<string, unknown>;
+  provenance: Record<string, unknown> & { mapping_suggestions?: MappingSuggestion[] };
   quality_checks: Record<string, unknown>;
   updated_at: string;
 };
@@ -142,6 +152,21 @@ export default function AdminLearningAssetsPage() {
               <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginBottom: 14 }}>
                 <div><div style={{ fontSize: 11, color: "var(--muted-foreground)" }}>{selected.subject_id} · {selected.asset_type} · {selected.review_status}</div><div style={{ fontSize: 11, color: "var(--muted-foreground)", marginTop: 3 }}>Asset ID: {selected.id}</div></div>
               </div>
+              {Array.isArray(selected.provenance.mapping_suggestions) && selected.provenance.mapping_suggestions.length > 0 && (
+                <div style={{ marginBottom: 14, padding: 12, border: "1px solid var(--card-border)", borderRadius: 10, background: "var(--surface-2)" }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: "var(--foreground)" }}>Syllabus mapping candidates</div>
+                  <p style={{ fontSize: 11, color: "var(--muted-foreground)", margin: "5px 0 9px" }}>
+                    Exact-title candidates from verified syllabus records. These are suggestions only, not confirmed mappings. Check the actual lesson content before assigning objectives.
+                  </p>
+                  {selected.provenance.mapping_suggestions.map((candidate, index) => (
+                    <div key={`${candidate.knowledge_key}-${index}`} style={{ padding: "8px 0", borderTop: index ? "1px solid var(--card-border)" : "none" }}>
+                      <div style={{ fontSize: 12, fontWeight: 650, color: "var(--foreground)" }}>{candidate.title}</div>
+                      <div style={{ fontSize: 11, color: "var(--muted-foreground)", marginTop: 3 }}>{candidate.kind} · {candidate.knowledge_key} · topic {candidate.topic_key ?? "not specified"}</div>
+                      {candidate.objective_keys.length > 0 && <div style={{ fontSize: 11, color: "var(--muted-foreground)", marginTop: 3 }}>Objectives: {candidate.objective_keys.join(", ")}</div>}
+                    </div>
+                  ))}
+                </div>
+              )}
               <div style={{ marginBottom: 12 }}><label style={labelStyle}>Lesson title</label><input value={title} onChange={(event) => setTitle(event.target.value)} style={fieldStyle} /></div>
               <div style={{ marginBottom: 12 }}><label style={labelStyle}>Topic key</label><input value={topicKey} onChange={(event) => setTopicKey(event.target.value)} style={fieldStyle} /></div>
               <div style={{ marginBottom: 12 }}><label style={labelStyle}>Lesson blocks (JSON)</label><textarea value={contentText} onChange={(event) => setContentText(event.target.value)} rows={14} spellCheck={false} style={{ ...fieldStyle, fontFamily: "monospace", resize: "vertical" }} /></div>
