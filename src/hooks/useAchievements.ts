@@ -24,9 +24,21 @@ export function useAchievements() {
   const [newUnlocked, setNewUnlocked] = useState<AchievementData[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const supabase = createClient();
+  // Achievements are optional during local-first/staging builds. Avoid
+  // constructing a server Supabase client during prerender when the staging
+  // environment has not been configured yet.
+  const hasSupabaseConfig = Boolean(
+    process.env.NEXT_PUBLIC_SUPABASE_URL &&
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  );
+  const supabase = hasSupabaseConfig ? createClient() : null;
 
   const fetchAchievements = useCallback(async () => {
+    if (!supabase) {
+      setLoading(false);
+      return;
+    }
+
     try {
       setLoading(true);
       const { data: { user } } = await supabase.auth.getUser();
@@ -50,6 +62,8 @@ export function useAchievements() {
   }, [supabase]);
 
   const checkNewAchievements = useCallback(async () => {
+    if (!supabase) return;
+
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
