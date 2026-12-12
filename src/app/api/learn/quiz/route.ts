@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
-import { applyRateLimit, aiEndpointLimiter } from "@/lib/rate-limit/limiter";
+import { applyRateLimit, aiEndpointLimiter, generalApiLimiter } from "@/lib/rate-limit/limiter";
 import { learnQuizSchema, validateRequestBody } from "@/lib/validation/schemas";
 import { callAI } from "@/lib/ai";
 import { buildEngineQuiz } from "@/lib/exam/engine/quiz";
@@ -33,7 +33,7 @@ async function issueQuizAttempt(supabase: ReturnType<typeof getSupabaseAdmin>, u
   });
 }
 function safeParseJSON(raw: string) { const candidates = [extractJSONObject(raw), extractJSONObject(cleanJsonText(raw)), extractJSONObject(raw.replace(/\\/g, ""))].filter((v): v is string => Boolean(v)); for (const candidate of candidates) { try { const parsed = validateQuiz(JSON.parse(candidate)); if (parsed) return parsed; } catch {} } return null; }
-export async function POST(req: Request) { try { const rateLimitCheck = await applyRateLimit(req, aiEndpointLimiter); if (rateLimitCheck) return rateLimitCheck; const token = getBearerToken(req); if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 }); const supabase = getSupabaseAdmin(); const { data: { user }, error } = await supabase.auth.getUser(token); if (error || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 }); const body = await req.json(); const includeAnswerKey = body?.offlinePackage === true; const validation = validateRequestBody(body, learnQuizSchema); if (!validation.success || !validation.data) return NextResponse.json({ error: "Validation failed", details: validation.details?.issues.map((e: any) => ({ field: e.path.join('.'), message: e.message })) }, { status: 400 }); const { lessonId } = validation.data; let lesson: { id: string; title: string; subject_id: string; blocks: unknown; difficulty: string };
+export async function POST(req: Request) { try { const generalRateLimitCheck = await applyRateLimit(req, generalApiLimiter); if (generalRateLimitCheck) return generalRateLimitCheck; const token = getBearerToken(req); if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 }); const supabase = getSupabaseAdmin(); const { data: { user }, error } = await supabase.auth.getUser(token); if (error || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 }); const body = await req.json(); const includeAnswerKey = body?.offlinePackage === true; if (body?.deterministicOnly !== true) { const aiRateLimitCheck = await applyRateLimit(req, aiEndpointLimiter); if (aiRateLimitCheck) return aiRateLimitCheck; } const validation = validateRequestBody(body, learnQuizSchema); if (!validation.success || !validation.data) return NextResponse.json({ error: "Validation failed", details: validation.details?.issues.map((e: any) => ({ field: e.path.join('.'), message: e.message })) }, { status: 400 }); const { lessonId } = validation.data; let lesson: { id: string; title: string; subject_id: string; blocks: unknown; difficulty: string };
     let subject: string;
     const { data: savedLesson, error: lessonErr } = await supabase
       .from("learn_lessons")
