@@ -1,6 +1,8 @@
 import "server-only";
 import { resolveUserChannelIdentity } from "@/lib/platform/channel-identity-store";
 
+export type SharedMessageStatus = "accepted" | "queued" | "sending" | "sent" | "delivered" | "read" | "failed" | "unknown";
+
 export type StudentCommunicationEvent =
   | "study_session_reminder"
   | "exam_approaching"
@@ -17,7 +19,7 @@ export interface QueueStudentWhatsAppInput {
 
 export type QueueStudentWhatsAppResult =
   | { status: "disabled" | "not_linked" | "not_consented" }
-  | { status: "accepted" | "queued" | "sending" | "sent" | "delivered" | "read" | "failed" | "unknown"; messageId: string; duplicate: boolean };
+  | { status: SharedMessageStatus; messageId: string; duplicate: boolean };
 
 const MAX_MESSAGE_LENGTH = 1000;
 
@@ -86,7 +88,7 @@ export async function queueStudentWhatsAppMessage(
   }
 
   return {
-    status: result.status as QueueStudentWhatsAppResult extends { status: infer S } ? S : never,
+    status: result.status as SharedMessageStatus,
     messageId: result.messageId,
     duplicate: result.duplicate === true,
   };
