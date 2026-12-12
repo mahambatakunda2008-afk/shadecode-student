@@ -793,4 +793,19 @@ export const physicsGenerators: QuestionGenerator[] = [
     },
   },
 
+  { id: "physics.derived-absolute-uncertainty", subject: "Physics", topic: "Practical skills: uncertainty and measurements", keywords: ["practical","uncertainty","derived quantity","absolute uncertainty","measurement"], build(rng) {
+    const x = rng.int(20,80)/10, y = rng.int(20,80)/10, dx = rng.int(1,5)/10, dy = rng.int(1,5)/10, total = dx + dy;
+    return { question: "A quantity q = x + y is calculated from x = " + x + " ± " + dx + " units and y = " + y + " ± " + dy + " units. Calculate the absolute uncertainty in q (units).", numeric: { exact: total, tolerance: 1e-8, unit: "units" }, working: ["For a sum, add absolute uncertainties.", "Δq = Δx + Δy = " + dx + " + " + dy + " = " + total + " units."], marks: 2, params: { x, y, dx, dy, total } }; } },
+  { id: "physics.derived-percentage-uncertainty", subject: "Physics", topic: "Practical skills: uncertainty and measurements", keywords: ["practical","uncertainty","derived quantity","percentage uncertainty","measurement"], build(rng) {
+    const dx = rng.int(1,5), dy = rng.int(1,5), total = dx + dy;
+    return { question: "A derived quantity is calculated by multiplying two measured quantities. Their percentage uncertainties are " + dx + "% and " + dy + "%. Calculate the percentage uncertainty in the derived quantity.", numeric: { exact: total, tolerance: 1e-8, unit: "%" }, working: ["For a product, add percentage uncertainties.", "Percentage uncertainty = " + dx + "% + " + dy + "% = " + total + "%."], marks: 2, params: { dx, dy, total } }; } },
+  { id: "physics.hydrostatic-pressure", subject: "Physics", topic: "Pressure and density", keywords: ["pressure","hydrostatic","fluid","liquid","depth","density"], build(rng) {
+    const density = rng.pick([800,900,1000,1200]), depth = rng.int(2,15)/10, pressure = density * G * depth, result = sf3(pressure, "Pa");
+    return { question: "A point in a liquid of density " + density + " kg m⁻³ is " + depth + " m below the surface. Calculate the increase in pressure, using g = 9.81 m s⁻², to 3 significant figures (Pa).", numeric: result.numeric, working: ["Use Δp = ρgΔh.", "Δp = " + density + " × 9.81 × " + depth + " = " + result.rounded + " Pa."], marks: 2, params: { density, depth, pressure } }; } },
+  { id: "physics.upthrust", subject: "Physics", topic: "Pressure and density", keywords: ["upthrust","buoyancy","archimedes","fluid","displaced","volume","density"], build(rng) {
+    const density = rng.pick([800,900,1000,1200]), volume = rng.int(2,20)/1000, force = density * G * volume, result = sf3(force, "N");
+    return { question: "An object displaces " + volume + " m³ of a liquid with density " + density + " kg m⁻³. Calculate the upthrust using g = 9.81 m s⁻², to 3 significant figures (N).", numeric: result.numeric, working: ["By Archimedes’ principle, upthrust equals the weight of displaced fluid.", "F = ρgV.", "F = " + density + " × 9.81 × " + volume + " = " + result.rounded + " N."], marks: 2, params: { density, volume, force } }; } },
+  { id: "physics.electrical-resistivity", subject: "Physics", topic: "Electric circuits", keywords: ["resistivity","resistance","conductor","length","cross-sectional area","electricity"], build(rng) {
+    const rho = rng.pick([1,1.5,2,2.5]) * 1e-6, length = rng.int(2,10), area = rng.int(2,10) * 1e-6, resistance = rho * length / area, result = sf3(resistance, "ohm");
+    return { question: "A wire has resistivity " + rho.toExponential(2) + " Ω m, length " + length + " m and cross-sectional area " + area.toExponential(2) + " m². Calculate its resistance to 3 significant figures (Ω).", numeric: result.numeric, working: ["Use R = ρL/A.", "R = (" + rho.toExponential(2) + " × " + length + ") ÷ " + area.toExponential(2) + " = " + result.rounded + " Ω."], marks: 2, params: { rho, length, area, resistance } }; } },
 ];
