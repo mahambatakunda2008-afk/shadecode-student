@@ -31,22 +31,46 @@ export async function provisionLearnerLessons(options: {
   if (!options.userId || !options.accessToken) throw new Error("A signed-in learner is required for offline provisioning.");
 
   const fetcher = options.fetcher ?? fetch;
-  const response = await fetcher("/api/learn?subjectId=all", {
-    method: "GET",
-    headers: { Authorization: `Bearer ${options.accessToken}`, Accept: "application/json" },
-    cache: "no-store",
-  });
-  if (!response.ok) throw new Error(`Could not load the learner's lesson catalogue (${response.status}).`);
+  const catalogue: unknown[] = [];
+  let offset = 0;
+  let catalogueTotal = 0;
+  let pageCount = 0;
+  while (true) {
+    const response = await fetcher(`/api/learn?subjectId=all&offlineCatalogue=1&offset=${offset}&limit=50`, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${options.accessToken}`, Accept: "application/json" },
+      cache: "no-store",
+    });
+    if (!response.ok) throw new Error(`Could not load the learner's lesson catalogue (${response.status}).`);
 
-  const payload = await response.json() as { lessons?: unknown };
-  if (!Array.isArray(payload.lessons)) throw new Error("The lesson catalogue response was incomplete.");
+    const payload = await response.json() as {
+      lessons?: unknown;
+      page?: { offset?: number; limit?: number; total?: number; hasMore?: boolean };
+    };
+    if (!Array.isArray(payload.lessons) || !payload.page ||
+        payload.page.offset !== offset || !Number.isSafeInteger(payload.page.limit) ||
+        !Number.isSafeInteger(payload.page.total) || typeof payload.page.hasMore !== "boolean") {
+      throw new Error("The lesson catalogue response was incomplete.");
+    }
+    catalogue.push(...payload.lessons);
+    catalogueTotal = payload.page.total as number;
+    pageCount += 1;
+    if (!payload.page.hasMore) break;
+    if (payload.lessons.length === 0 || pageCount >= 10_000) {
+      throw new Error("The lesson catalogue could not be completely paginated.");
+    }
+    offset += payload.page.limit as number;
+  }
+  if (catalogue.length !== catalogueTotal) {
+    throw new Error("The lesson catalogue was incomplete; not all pages were received.");
+  }
 
   const result: LessonProvisionResult = {
     total: 0, ready: 0, downloaded: 0, alreadyReady: 0, incomplete: 0, failed: 0,
   };
   const lessons: ProvisionableLesson[] = [];
 
-  for (const value of payload.lessons) {
+  for (const value of catalogue) {
     if (!value || typeof value !== "object") { result.incomplete += 1; continue; }
     const lesson = value as Record<string, unknown>;
     if (typeof lesson.id !== "string" || typeof lesson.title !== "string" ||
