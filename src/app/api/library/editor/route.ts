@@ -65,6 +65,26 @@ export async function GET(request: NextRequest) {
   if ("error" in context) return context.error;
 
   const state = request.nextUrl.searchParams.get("status") ?? "draft";
+  if (state === "work_queue") {
+    let query = context.admin
+      .from("curriculum_lesson_work_queue")
+      .select("*")
+      .order("subject_id", { ascending: true })
+      .order("topic_key", { ascending: true })
+      .limit(250);
+    const subjectId = request.nextUrl.searchParams.get("subject_id");
+    const curriculumVersionId = request.nextUrl.searchParams.get("curriculum_version_id");
+    if (subjectId) query = query.eq("subject_id", subjectId);
+    if (curriculumVersionId) query = query.eq("curriculum_version_id", curriculumVersionId);
+    const { data, error } = await query;
+    if (error) {
+      console.error("[library/editor] work queue unavailable", error);
+      return responseError("Syllabus authoring queue is not available. Apply the curriculum work-queue migration first.", 503);
+    }
+    return NextResponse.json({ work_items: data ?? [] }, {
+      headers: { "Cache-Control": "private, no-store" },
+    });
+  }
   if (!REVIEW_STATES.has(state)) return responseError("Unknown review status.", 400);
 
   const { data, error } = await context.admin
