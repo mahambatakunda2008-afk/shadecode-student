@@ -36,7 +36,7 @@ describe("published curriculum lesson provisioning", () => {
       ownerUserId: "learner-1",
       sourceType: "published-curriculum",
       sourceAssetVersion: 2,
-      subject: "computer-science",
+      subject: "Computer Science",
       blocks: lesson.content.blocks,
     }), "learner-1");
     expect(result).toEqual({
