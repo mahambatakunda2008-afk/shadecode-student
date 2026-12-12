@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { downloadManager } from "@/lib/offline/downloadManager";
 import { provisionLearnerLessons } from "@/lib/offline/lessonProvisioner";
 import { provisionLearnerQuizzes } from "@/lib/offline/quizProvisioner";
+import { offlineStorage } from "@/lib/offline/storage";
 import { getAcademicExperience, normalizeStudyLevel } from "@/lib/academic/experience";
 import { getExperienceNavGroups } from "@/lib/navigation";
 import { OFFLINE_WARM_VERSION, WARM_START_DELAY_MS, coreRouteHrefs, getOfflineWarmRoutes, shouldWarmRoutes, warmSucceeded, warmStorageKey } from "@/lib/offline/warmPolicy";
@@ -54,7 +55,7 @@ export default function OfflineWarmup() {
         const quizResult = await provisionLearnerQuizzes({
           lessonIds: result.lessonRoutes.map((route) => route.slice("/learn/".length)),
           accessToken: session.access_token,
-          isReady: async (lessonId) => Boolean(await (await import("@/lib/offline/storage")).offlineStorage.getQuiz(lessonId, userId)),
+          isReady: async (lessonId) => Boolean(await offlineStorage.getQuiz(lessonId, userId)),
           download: (lessonId, quiz) => downloadManager.downloadQuiz(lessonId, quiz, userId),
           concurrency: 2,
         });
