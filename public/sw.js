@@ -10,7 +10,7 @@
  *   already held), not the one-shot `_rsc` URL, so tapping between screens offline is a soft navigation, not a reload.
  * - Authenticated pages and RSC payloads are removed on sign-out and account changes. API calls are never intercepted.
  */
-const VERSION = "10";
+const VERSION = "11";
 const STATIC_CACHE = "shadecode-static-v9";
 const PAGE_CACHE = "shadecode-pages-v10";
 // Rotate stale route payloads after the schema update; keep immutable static and lesson assets.
