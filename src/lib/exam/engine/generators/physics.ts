@@ -728,6 +728,30 @@ export const physicsGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "physics.specific-latent-heat-energy",
+    subject: "Physics",
+    level: "alevel",
+    topic: "Temperature",
+    keywords: ["specific latent heat", "latent heat", "fusion", "vaporisation", "vaporization", "change of state", "thermal energy"],
+    build(rng) {
+      const mass = rng.int(2, 8) / 10;
+      const phase = rng.pick(["fusion", "vaporisation"] as const);
+      const specificLatentHeat = phase === "fusion" ? 3.34e5 : 2.26e6;
+      const energy = mass * specificLatentHeat;
+      return {
+        question: `A ${mass} kg sample of a substance changes state by ${phase === "fusion" ? "melting" : "boiling"}. Its specific latent heat is ${specificLatentHeat} J kg⁻¹. Calculate the thermal energy transferred (J).`,
+        numeric: exactInteger(energy),
+        working: [
+          "Use E = mL for a change of state.",
+          `m = ${mass} kg and L = ${specificLatentHeat} J kg⁻¹.`,
+          `E = mL = ${mass} × ${specificLatentHeat} = ${energy} J.`,
+        ],
+        marks: 2,
+        params: { mass, phase, specificLatentHeat, energy },
+      };
+    },
+  },
+  {
     id: "physics.vector-resolution-horizontal",
     subject: "Physics",
     level: "alevel",
