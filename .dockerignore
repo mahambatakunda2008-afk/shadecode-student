@@ -1,0 +1,15 @@
+.git
+.github
+.vercel
+.wrangler
+.open-next
+node_modules
+.next
+coverage
+playwright-report
+test-results
+mobile-metrics
+e2e/vendor
+.env
+.env.*
+*.log
