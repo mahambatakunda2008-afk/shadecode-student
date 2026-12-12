@@ -1,6 +1,6 @@
 /**
  * When and what to save for offline use. Pure, so the data-cost rules are tested.
- * Students pay for data, so saving is quiet, rare and skipped on data-saver or 2G connections.
+ * Core routes are provisioned automatically on any connection. The worker uses low concurrency;
  */
 
 /** Must match VERSION in public/sw.js: a new worker version saves again. */
@@ -64,8 +64,7 @@ export interface WarmContext {
 }
 
 export function shouldWarmRoutes(context: WarmContext): boolean {
-  if (!context.hasServiceWorker || !context.online || context.saveData) return false;
-  if (context.effectiveType === "slow-2g" || context.effectiveType === "2g") return false;
+  if (!context.hasServiceWorker || !context.online) return false;
   if (context.lastWarmAt === null) return true;
   return context.now - context.lastWarmAt >= WARM_INTERVAL_MS;
 }
@@ -78,5 +77,5 @@ export const coreRouteHrefs = () => CORE_OFFLINE_ROUTES.map((route) => route.hre
 /** A save counts as done when it mostly worked, so a flaky connection retries sooner instead of waiting 12 hours. */
 export function warmSucceeded(result: { pages: number; skipped: number; failed: number }): boolean {
   const saved = result.pages + result.skipped;
-  return saved > 0 && saved >= result.failed * 3;
+  return saved > 0 && result.failed === 0;
 }
