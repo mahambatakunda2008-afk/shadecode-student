@@ -10,7 +10,7 @@ Evaluate SQLite compiled to WebAssembly and stored in the browser Origin Private
 
 The intended browser-side database is a per-origin private file, for example `cortex.db`, created automatically on first use. SQLite provides relational tables, indexes, constraints and transactions without requiring a hosted database provider for local study workflows.
 
-Run the SQLite engine in a dedicated Web Worker. Do not block the UI thread with database operations. Select and validate an OPFS VFS strategy that works with the actual Netlify response headers and the required browser matrix. Prefer a single coordinated database worker per origin until multi-tab locking has been proven.
+Use the official `@sqlite.org/sqlite-wasm` package as the first implementation candidate. Run the SQLite engine in a dedicated Web Worker; do not block the UI thread with database operations. Prototype the `opfs-sahpool` VFS first because SQLite documents it for deployments that cannot safely add COOP/COEP headers. Do not add cross-origin isolation headers globally without auditing every third-party asset, auth flow and embedded resource. Prefer a single coordinated database worker per origin until multi-tab locking has been proven.
 
 ## What this does and does not mean
 
@@ -34,7 +34,7 @@ Do not replace these stores in one step. First inventory every durable data doma
 3. Test transactions, schema migrations, interrupted writes, quota exhaustion, storage unavailable, and worker restart.
 4. Test the supported browsers actually used by target learners, including current Chromium/Chrome/Edge and Firefox; test Safari where it is in the support target.
 5. Test two tabs and worker lifecycle/locking. If reliable concurrency cannot be guaranteed, enforce one writer and coordinate tabs explicitly.
-6. Verify that the required VFS works without adding COOP/COEP headers that could break third-party assets. If headers are needed, audit the whole app before enabling them.
+6. Prototype `opfs-sahpool` without changing global response headers. Verify worker bundling and WASM asset loading in Next.js/Netlify. Only test other VFS modes if required; any COOP/COEP change requires a full third-party asset and auth compatibility audit.
 7. Demonstrate export, import, encrypted backup/restore and integrity checks.
 8. Demonstrate a full offline study workflow without Supabase credentials, login or AI-provider keys.
 9. Measure bundle size, startup time, memory and query/write latency on low-end devices before deciding to ship it.
@@ -52,5 +52,6 @@ Do not replace these stores in one step. First inventory every durable data doma
 ## References
 
 - MDN, Origin Private File System: https://developer.mozilla.org/en-US/docs/Web/API/File_System_API/Origin_private_file_system
-- SQLite WASM, Persistent Storage Options: https://sqlite.org/wasm/doc/tip/persistence.md
+- Official SQLite WASM package: https://www.npmjs.com/package/@sqlite.org/sqlite-wasm
+- SQLite WASM, Persistent Storage Options: https://sqlite.org/wasm/doc/trunk/persistence.md
 - MDN, Storage quotas and eviction criteria: https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria
