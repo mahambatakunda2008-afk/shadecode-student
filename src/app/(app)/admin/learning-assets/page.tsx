@@ -12,6 +12,26 @@ type MappingSuggestion = {
   review_required: boolean;
 };
 
+type WorkQueueItem = {
+  curriculum_version_id: string;
+  subject_id: string;
+  syllabus_id: string;
+  syllabus_version: string;
+  topic_key: string;
+  display_title: string;
+  knowledge_keys: string[];
+  source_records: Array<{
+    knowledge_key: string;
+    objective_keys?: string[];
+    provenance?: { sourceUrl?: string; source_reference?: string };
+  }>;
+  knowledge_record_count: number;
+  learning_outcome_count: number;
+  content_scope_count: number;
+  lesson_asset_count: number;
+  approved_lesson_count: number;
+};
+
 type LearningAsset = {
   id: string;
   title: string;
@@ -37,6 +57,8 @@ const labelStyle: CSSProperties = {
 
 export default function AdminLearningAssetsPage() {
   const [assets, setAssets] = useState<LearningAsset[]>([]);
+  const [workItems, setWorkItems] = useState<WorkQueueItem[]>([]);
+  const [creatingFrom, setCreatingFrom] = useState("");
   const [selectedId, setSelectedId] = useState("");
   const [title, setTitle] = useState("");
   const [topicKey, setTopicKey] = useState("");
@@ -54,14 +76,19 @@ export default function AdminLearningAssetsPage() {
     setLoading(true);
     setError("");
     try {
-      const [draftResponse, reviewResponse] = await Promise.all([
+      const [draftResponse, reviewResponse, workResponse] = await Promise.all([
         fetch("/api/library/editor?status=draft", { cache: "no-store" }),
         fetch("/api/library/editor?status=in_review", { cache: "no-store" }),
+        fetch("/api/library/editor?status=work_queue", { cache: "no-store" }),
       ]);
-      const [draftData, reviewData] = await Promise.all([draftResponse.json(), reviewResponse.json()]);
+      const [draftData, reviewData, workData] = await Promise.all([
+        draftResponse.json(), reviewResponse.json(), workResponse.json(),
+      ]);
       if (!draftResponse.ok) throw new Error(draftData.error || "Editorial queue unavailable.");
       if (!reviewResponse.ok) throw new Error(reviewData.error || "Review queue unavailable.");
+      if (!workResponse.ok) throw new Error(workData.error || "Syllabus authoring queue unavailable.");
       const all = [...(draftData.assets ?? []), ...(reviewData.assets ?? [])] as LearningAsset[];
+      setWorkItems((workData.work_items ?? []) as WorkQueueItem[]);
       setAssets(all);
       setSelectedId((current) => all.some((asset) => asset.id === current) ? current : all[0]?.id ?? "");
     } catch (cause) {
@@ -82,6 +109,54 @@ export default function AdminLearningAssetsPage() {
     setQualityText(JSON.stringify(selected.quality_checks ?? {}, null, 2));
     setMessage("");
   }, [selectedId, selected]);
+
+  const createDraftFromWorkItem = async (item: WorkQueueItem) => {
+    setCreatingFrom(item.topic_key);
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch("/api/library/editor", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          curriculum_version_id: item.curriculum_version_id,
+          asset_key: `syllabus-${item.topic_key.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+          asset_type: "lesson",
+          title: item.display_title,
+          subject_id: item.subject_id,
+          topic_key: item.topic_key,
+          source_knowledge_keys: item.knowledge_keys,
+          content: [],
+          provenance: {
+            source_reference: item.source_records.find((record) =>
+              record.provenance?.sourceUrl || record.provenance?.source_reference
+            )?.provenance?.sourceUrl ??
+              item.source_records.find((record => record.provenance?.source_reference))?.provenance?.source_reference ??
+              "Verified curriculum knowledge records",
+            mapping_status: "exact_verified_topic_key",
+            syllabus_id: item.syllabus_id,
+            syllabus_version: item.syllabus_version,
+          },
+          quality_checks: {
+            syllabus_checked: false,
+            factual_accuracy_checked: false,
+            assessment_checked: false,
+            accessibility_checked: false,
+            review_notes: [],
+          },
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not create syllabus lesson draft.");
+      setMessage("A private lesson draft has been created from this verified syllabus topic. Add teaching content and review it before publication.");
+      await load();
+      setSelectedId(data.asset.id);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not create syllabus lesson draft.");
+    } finally {
+      setCreatingFrom("");
+    }
+  };
 
   const save = async (reviewStatus?: "draft" | "in_review" | "approved") => {
     if (!selected) return;
@@ -133,6 +208,18 @@ export default function AdminLearningAssetsPage() {
         <div style={{ display: "grid", gridTemplateColumns: "minmax(220px, 0.8fr) minmax(0, 2fr)", gap: 16, marginTop: 16 }}>
           <aside style={{ border: "1px solid var(--card-border)", borderRadius: 14, padding: 12, background: "var(--surface-1)", maxHeight: "75vh", overflowY: "auto" }}>
             <div style={{ fontSize: 12, color: "var(--muted-foreground)", marginBottom: 10 }}>{loading ? "Loading…" : `${assets.length} draft / review assets`}</div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: "var(--foreground)", margin: "12px 0 8px" }}>Verified syllabus work queue ({workItems.length})</div>
+            <p style={{ fontSize: 11, color: "var(--muted-foreground)", margin: "0 0 8px" }}>Start a private lesson draft for an exact syllabus topic. No lesson is published automatically.</p>
+            {workItems.filter((item) => item.approved_lesson_count === 0).map((item) => (
+              <div key={`${item.curriculum_version_id}-${item.topic_key}`} style={{ padding: 8, marginBottom: 6, border: "1px solid var(--card-border)", borderRadius: 9 }}>
+                <div style={{ fontSize: 11, fontWeight: 650, color: "var(--foreground)" }}>{item.display_title}</div>
+                <div style={{ fontSize: 10, color: "var(--muted-foreground)", marginTop: 3 }}>{item.subject_id} · {item.topic_key} · {item.learning_outcome_count} outcomes · {item.content_scope_count} scope records</div>
+                <button disabled={Boolean(creatingFrom) || saving} onClick={() => void createDraftFromWorkItem(item)} style={{ ...fieldStyle, marginTop: 7, padding: "6px 8px", fontSize: 11, cursor: "pointer" }}>
+                  {creatingFrom === item.topic_key ? "Creating…" : item.lesson_asset_count > 0 ? "Create another draft" : "Start lesson draft"}
+                </button>
+              </div>
+            ))}
+            <div style={{ fontSize: 12, fontWeight: 700, color: "var(--foreground)", margin: "16px 0 8px" }}>Drafts and reviews</div>
             {assets.map((asset) => (
               <button key={asset.id} onClick={() => setSelectedId(asset.id)} style={{
                 display: "block", width: "100%", textAlign: "left", padding: 10, marginBottom: 6,
