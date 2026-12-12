@@ -147,14 +147,13 @@ export async function POST(request: NextRequest) {
     return responseError("Asset must match an existing verified curriculum version and subject.", 422);
   }
 
-  const sourceKnowledgeKeys = Array.isArray(body.source_knowledge_keys)
-    ? [...new Set(body.source_knowledge_keys.filter((key): key is string =>
-        typeof key === "string" && key.trim().length > 0
-      ))].slice(0, 100)
-    : [];
+  const requestedSourceKeys = Array.isArray(body.source_knowledge_keys) ? body.source_knowledge_keys : [];
+  const sourceKnowledgeKeys = [...new Set(requestedSourceKeys.filter((key): key is string =>
+    typeof key === "string" && key.trim().length > 0
+  ))].slice(0, 100);
   let verifiedObjectiveKeys: string[] = objectiveKeys;
   if (Object.prototype.hasOwnProperty.call(body, "source_knowledge_keys")) {
-    if (sourceKnowledgeKeys.length === 0 || sourceKnowledgeKeys.length !== body.source_knowledge_keys.length) {
+    if (sourceKnowledgeKeys.length === 0 || sourceKnowledgeKeys.length !== requestedSourceKeys.length || requestedSourceKeys.length > 100) {
       return responseError("Source knowledge keys must be a non-empty list of unique syllabus record keys.", 400);
     }
     const { data: workItem, error: workItemError } = await admin
@@ -170,9 +169,10 @@ export async function POST(request: NextRequest) {
     const sourceRecords = Array.isArray(workItem?.source_records)
       ? workItem.source_records as Array<Record<string, unknown>>
       : [];
-    const sourceByKey = new Map(sourceRecords
-      .filter((record) => typeof record.knowledge_key === "string")
-      .map((record) => [record.knowledge_key as string, record]));
+    const sourceByKey = new Map<string, Record<string, unknown>>();
+    for (const record of sourceRecords) {
+      if (typeof record.knowledge_key === "string") sourceByKey.set(record.knowledge_key, record);
+    }
     if (!workItem || sourceKnowledgeKeys.some((key) => !sourceByKey.has(key))) {
       return responseError("Every lesson source key must belong to this exact verified syllabus topic.", 422);
     }
