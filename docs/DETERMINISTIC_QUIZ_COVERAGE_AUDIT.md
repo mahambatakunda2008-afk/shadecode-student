@@ -66,28 +66,26 @@ Do not claim full offline assessment coverage until the exact verified syllabus 
 
 A conservative registry now exists at `src/lib/exam/engine/coverage.ts`. It uses exact curriculum identity (`Cambridge International / 9702 / 2025-2027 / physics / topic_key`) and explicit generator IDs. It does not change runtime topic matching or claim objective-level completeness.
 
-The pilot currently maps 20 verified subtopics to existing generators as **partial**:
-- 1.3 Errors and uncertainties
-- 1.4 Scalars and vectors
-- 2.1 Equations of motion
-- 3.1 Momentum and Newton's laws of motion
-- 3.2 Non-uniform motion
-- 3.3 Linear momentum and its conservation
-- 4.1 Turning effects of forces
-- 4.2 Equilibrium of forces
-- 4.3 Density and pressure
-- 5.1 Energy conservation
-- 5.2 Gravitational potential energy and kinetic energy
-- 6.1 Stress and strain
-- 6.2 Elastic and plastic behaviour
-- 7.1 Progressive waves
-- 9.1 Electric current
-- 9.3 Resistance and resistivity
-- 11.1 Atoms, nuclei and radiation
-- 12.2 Centripetal acceleration
-- 14.3 Specific heat capacity and specific latent heat
-- 23.2 Radioactive decay
+The pilot now maps 16 verified Physics subtopics to exact learning-outcome knowledge keys and the specific generator IDs that assess each mapped outcome. These remain **partial** topic mappings:
+- 1.4 Scalars and vectors: outcome 3 (perpendicular vector components)
+- 2.1 Equations of motion: outcome 7 (selected constant-acceleration calculations)
+- 3.1 Momentum and Newton's laws: outcome 2 (F = ma)
+- 3.3 Linear momentum and its conservation: outcome 2 (selected inelastic collision calculations)
+- 4.1 Turning effects of forces: outcome 2 (moment of a force)
+- 4.2 Equilibrium of forces: outcome 1 (principle of moments)
+- 4.3 Density and pressure: outcomes 1–2 (basic density and pressure)
+- 5.1 Energy conservation: outcomes 1–7 (work, energy accounting, efficiency and power calculations)
+- 5.2 Gravitational potential and kinetic energy: outcomes 2 and 4 (use of the two energy equations)
+- 6.1 Stress and strain: outcome 4 (spring constant)
+- 6.2 Elastic and plastic behaviour: outcome 4 (elastic potential energy)
+- 7.1 Progressive waves: outcome 5 (wave-speed equation)
+- 9.3 Resistance and resistivity: outcomes 2 and 5 (Ohm's law)
+- 12.2 Centripetal acceleration: outcome 4 (centripetal-force equation)
+- 14.3 Specific heat capacity and specific latent heat: outcome 1 (specific heat capacity)
+- 23.2 Radioactive decay: outcome 4 (half-life calculation)
 
-Every entry records generator IDs and a limitation statement. The remaining verified Physics topic keys are unmapped. Even mapped topics remain partial because the current numeric generator formats do not assess every linked syllabus objective or question style. In particular, qualitative explanations, graph interpretation, diagrams, practical reasoning, and missing formula families still need dedicated question types. The 6.1 stress-and-strain entry is only a Hooke's-law adjacent candidate, and 4.2 is limited to moments/equilibrium calculations.
+Mappings that could not be tied to a matching generator form were removed, including the earlier candidates for 3.2, 9.1 and 11.1. The registry now records an explicit `outcomeMappings` entry per supported learning outcome, with only the generator IDs relevant to that outcome. It does not infer support for neighbouring outcomes.
+
+All 16 topic entries remain `partial`. Important gaps include graphical and qualitative explanations, practical methods, vector addition, drag and terminal velocity, full Newton's laws, 2D collision coverage, hydrostatic pressure and upthrust, Young modulus, intensity and CRO methods, resistivity and component I–V curves, centripetal acceleration equations, latent heat, and radioactive decay modelling. This is not complete syllabus coverage.
 
 A unit test verifies exact identity matching, rejects fuzzy fallback, checks every referenced generator ID exists, and requires every mapping to remain explicitly partial. This is an initial reviewed topic-candidate layer, not a syllabus-complete assessment claim.
