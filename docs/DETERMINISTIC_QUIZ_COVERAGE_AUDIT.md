@@ -5,7 +5,7 @@ Branch: `infra/cloud-run-pilot`
 
 ## Executive finding
 
-The deterministic question engine is a useful offline-capable foundation, but it is **not yet a syllabus-complete assessment bank**. Its current generator registry contains 183 parameterised generators across four subject families plus a junior mathematics set. Biology has no deterministic generator bank.
+The deterministic question engine is a useful offline-capable foundation, but it is **not yet a syllabus-complete assessment bank**. Its current generator registry contains 184 parameterised generators across four subject families plus a junior mathematics set. Biology has no deterministic generator bank.
 
 A generator's topic label or keyword match is not proof that it covers a Cambridge or ZIMSEC syllabus objective. The engine currently resolves topics through token overlap, so this inventory must not be presented as verified syllabus coverage.
 
@@ -15,13 +15,13 @@ Counts were taken from the generator registries on this branch.
 
 | Subject family | Generator count | Registry files | Distinct labels in registry |
 |---|---:|---|---:|
-| Physics | 47 | `physics.ts` | 15 |
+| Physics | 48 | `physics.ts` | 15 |
 | Mathematics (A-Level/general) | 69 | `maths.ts` | 25 |
 | Mathematics (junior) | 18 | `mathsJunior.ts` | 15 |
 | Computer Science | 39 | `computing.ts` | 10 |
 | Chemistry | 10 | `chemistry.ts` | 5 |
 | Biology | 0 | none | 0 |
-| **Total** | **183** | **5 files** | Labels overlap between mathematics sets |
+| **Total** | **184** | **5 files** | Labels overlap between mathematics sets |
 
 The registry is uneven. Physics and Mathematics have broader numerical coverage; Computer Science has algorithm/data-representation and selected hardware/network topics; Chemistry is currently concentrated on quantitative calculations. Biology has no deterministic bank.
 
@@ -66,7 +66,7 @@ Do not claim full offline assessment coverage until the exact verified syllabus 
 
 A conservative registry now exists at `src/lib/exam/engine/coverage.ts`. It uses exact curriculum identity (`Cambridge International / 9702 / 2025-2027 / physics / topic_key`) and explicit generator IDs. It does not change runtime topic matching or claim objective-level completeness.
 
-The pilot maps 18 verified Physics subtopics and 35 exact learning-outcome knowledge keys to specific generator IDs. Each mapped outcome is now also bound to its exact `curriculum_knowledge.objective_keys` UUID from the verified Cambridge 9702 2025–27 database snapshot. The objective UUIDs are evidence links, not proof that the generator covers every interpretation or question style for that objective. Against the verified database snapshot of 300 Physics learning outcomes across 101 topic keys, these 35 linked outcomes represent 11.7% of outcomes and 17.8% of topic keys with at least one candidate mapping. The remaining 265 outcomes have no explicit mapping in this pilot. These percentages describe registry links only, not mastery, question-bank depth, or exam readiness. These remain **partial** topic mappings. An outcome key is not marked fully covered merely because one question form exists:
+The pilot maps 18 verified Physics subtopics and 36 exact learning-outcome knowledge keys to specific generator IDs. Each mapped outcome is now also bound to its exact `curriculum_knowledge.objective_keys` UUID from the verified Cambridge 9702 2025–27 database snapshot. The objective UUIDs are evidence links, not proof that the generator covers every interpretation or question style for that objective. Against the verified database snapshot of 300 Physics learning outcomes across 101 topic keys, these 36 linked outcomes represent 12.0% of outcomes and 17.8% of topic keys with at least one candidate mapping. The remaining 264 outcomes have no explicit mapping in this pilot. These percentages describe registry links only, not mastery, question-bank depth, or exam readiness. These remain **partial** topic mappings. An outcome key is not marked fully covered merely because one question form exists:
 - 1.4 Scalars and vectors: outcome 3 (perpendicular vector components)
 - 1.3 Errors and uncertainties: outcome 3 (simple addition of absolute or percentage uncertainties)\n- 2.1 Equations of motion: outcomes 3–5 and 7 (velocity–time area, displacement–time gradient, velocity–time gradient and selected constant-acceleration calculations)
 - 3.1 Momentum and Newton's laws: outcome 2 (F = ma)
@@ -79,12 +79,12 @@ The pilot maps 18 verified Physics subtopics and 35 exact learning-outcome knowl
 - 6.1 Stress and strain: outcomes 3–4 (Hooke's law and spring constant, using one narrow spring force-extension generator)
 - 6.2 Elastic and plastic behaviour: outcome 4 (elastic potential energy)
 - 7.1 Progressive waves: outcome 5 (wave-speed equation)
-- 9.1 Electric current: outcome 3 (Q = It)\n- 9.3 Resistance and resistivity: outcomes 2, 5 and 6 (Ohm's law and R = ρL/A)
+- 9.1 Electric current: outcomes 3–4 (Q = It and microscopic current I = Anvq, with explicit unit conversions)\n- 9.3 Resistance and resistivity: outcomes 2, 5 and 6 (Ohm's law and R = ρL/A)
 - 12.2 Centripetal acceleration: outcome 4 (centripetal-force equation)
 - 14.3 Specific heat capacity and specific latent heat: outcomes 1–2 (specific heat capacity and numerical latent-heat calculations)
 - 23.2 Radioactive decay: outcome 4 (half-life calculation)
 
-Mappings that could not be tied to a matching generator form were removed, including the earlier candidates for 3.2 and 11.1. The new 9.1 mapping is limited to Q = It. The registry now records an explicit `outcomeMappings` entry per supported learning outcome, with only the generator IDs relevant to that outcome. It does not infer support for neighbouring outcomes.
+Mappings that could not be tied to a matching generator form were removed, including the earlier candidates for 3.2 and 11.1. The 9.1 mapping now includes Q = It and a separate microscopic-current numerical form I = Anvq; charge quantisation remains unmapped. The registry now records an explicit `outcomeMappings` entry per supported learning outcome, with only the generator IDs relevant to that outcome. It does not infer support for neighbouring outcomes.
 
 All 18 topic entries remain `partial`. Important gaps include graphical and qualitative explanations, practical methods, vector addition, drag and terminal velocity, full Newton's laws, 2D collision coverage, hydrostatic pressure derivation and qualitative upthrust, Young modulus, intensity and CRO methods, component I–V curves, microscopic current, charge quantisation, centripetal acceleration equations, heating curves, qualitative latent-heat explanations, and radioactive decay modelling. This is not complete syllabus coverage.
 
