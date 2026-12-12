@@ -34,9 +34,10 @@ Do not invite external beta participants until all critical checks below pass on
 
 ### A. Install, startup and offline behavior
 
-- The installed app opens and remains navigable without a network connection.
+- The installed app opens and remains navigable without a network connection. Every module must remain usable offline or provide an honest, non-blocking local alternative when a genuinely remote operation is unavailable.
 - Offline support must not depend on the learner opening each page online first to populate a cache.
-- Required lessons and their essential assets are available offline through a defined initial content-pack/bootstrap process. A lesson is not considered offline-ready merely because it was previously opened.
+- Every published lesson in the supported beta curriculum, plus its essential assets, is available offline through automatic content-pack/bootstrap provisioning. A lesson is not considered offline-ready merely because it was previously opened.
+- Offline lesson availability for the supported beta curriculum must be 100%, verified by inventory and airplane-mode tests, not inferred from a sample of cached pages.
 - The agreed beta lesson set is verified end-to-end offline: lesson list, lesson content, diagrams/media required to understand it, questions, saved answers and progress.
 - Offline status is subtle and non-blocking. No disruptive full-screen "You're offline" dead end.
 - Local writes survive refresh, app restart, browser restart and temporary connectivity loss.
@@ -80,7 +81,19 @@ Do not invite external beta participants until all critical checks below pass on
 - Record initial transfer size, subsequent transfer size and offline storage footprint for the chosen workflow.
 - Do not claim a universal offline guarantee from a single device test. The agreed beta lesson set must, however, pass the full offline acceptance test above.
 
-## 4. First cohort
+## 4. Known release blockers to reconcile
+
+The repository already tracks important work that must be rechecked rather than assumed complete:
+- [#627](https://github.com/mahambatakunda2008-afk/shadecode-student/issues/627): whole-app offline resilience, durable local-first data and content-pack availability. Its documented baseline describes limited route warming and visited-page caching, not universal offline availability.
+- [#573](https://github.com/mahambatakunda2008-afk/shadecode-student/issues/573): student sovereignty and explicit offline capability states.
+- [#605](https://github.com/mahambatakunda2008-afk/shadecode-student/issues/605): P0 module isolation, fault recovery and whole-app crash resistance.
+- [#703](https://github.com/mahambatakunda2008-afk/shadecode-student/issues/703): Learn quiz progression and retake recovery verification.
+- [#624](https://github.com/mahambatakunda2008-afk/shadecode-student/issues/624): native Learn recovery after process death and reconnect.
+- [#685](https://github.com/mahambatakunda2008-afk/shadecode-student/issues/685): curriculum and content completeness, including verified offline-pack eligibility.
+
+These are release-gate references, not a claim that every issue is wholly unresolved. Reconcile current main, deployed builds, tests and real-device evidence before changing their status.
+
+## 5. First cohort
 
 Start with **5–10 willing students** from one clearly defined segment and one subject/workflow. The cohort is a discovery sample, not a statistical proof.
 
@@ -97,7 +110,7 @@ The participant task should be concrete, for example:
 
 Do not recruit across every age, level, syllabus and subject at once. Do not require a school-wide rollout. Ask group administrators for permission before posting invitations. Do not add participants to a group or marketing list without separate consent.
 
-## 5. Two-week beta protocol
+## 6. Two-week beta protocol
 
 ### Before Day 1
 - Select one segment, subject, task and candidate build.
@@ -129,7 +142,7 @@ Do not recruit across every age, level, syllabus and subject at once. Do not req
 - Decide whether to repair, narrow, repeat or cautiously expand.
 - Invite honest public feedback only if participants have enough experience; no review is required.
 
-## 6. Success and stop criteria
+## 7. Success and stop criteria
 
 Track:
 - Activation: opted-in participants who attempt the agreed task.
@@ -144,7 +157,7 @@ A few positive comments, registrations, downloads or XP gains do not establish s
 
 **Stop or pause the cohort immediately** for a privacy/security issue, silent loss of learner work, materially incorrect high-impact educational feedback, or repeated failure of the chosen core workflow.
 
-## 7. Exit decision
+## 8. Exit decision
 
 - **Repair before continuing:** critical reliability, offline, persistence, correctness or trust failures.
 - **Narrow and repeat:** one segment/workflow works but evidence is mixed or too small.
@@ -153,7 +166,7 @@ A few positive comments, registrations, downloads or XP gains do not establish s
 
 Expansion means another small cohort or adjacent subject, not an immediate mass launch.
 
-## 8. Operating rules
+## 9. Operating rules
 
 - Beta is a product-learning exercise, not an ambassador or influencer campaign.
 - No payment, reward or access is conditional on positive sentiment.
