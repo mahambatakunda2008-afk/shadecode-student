@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import type { OfflineLesson } from "./storage";
 import { provisionPublishedLessons } from "./publishedAssetProvisioner";
 
 const lessonAsset = (id: string, overrides: Record<string, unknown> = {}) => ({
@@ -27,7 +28,7 @@ describe("published curriculum offline provisioning", () => {
       lessonAsset("quiz-1", { asset_type: "quiz" }),
       lessonAsset("unsupported", { content: { blocks: [] } }),
     ], 0, 3, false));
-    const download = vi.fn(async () => undefined);
+    const download = vi.fn<(lesson: OfflineLesson, userId: string) => Promise<void>>(async () => undefined);
     const result = await provisionPublishedLessons({
       userId: "learner-1",
       accessToken: "token",
@@ -85,7 +86,7 @@ describe("published curriculum offline provisioning", () => {
       lessonAsset("ready"),
       lessonAsset("retry"),
     ], 0, 2, false));
-    const download = vi.fn(async () => { throw new Error("asset unavailable"); });
+    const download = vi.fn<(lesson: OfflineLesson, userId: string) => Promise<void>>(async () => { throw new Error("asset unavailable"); });
     const result = await provisionPublishedLessons({
       userId: "learner-1",
       accessToken: "token",
