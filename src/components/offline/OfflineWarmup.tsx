@@ -7,6 +7,7 @@ import { downloadManager } from "@/lib/offline/downloadManager";
 import { provisionLearnerLessons } from "@/lib/offline/lessonProvisioner";
 import { provisionLearnerQuizzes } from "@/lib/offline/quizProvisioner";
 import { provisionVerifiedCurriculum } from "@/lib/offline/curriculumProvisioner";
+import { provisionPublishedLessons } from "@/lib/offline/publishedAssetProvisioner";
 import { offlineStorage } from "@/lib/offline/storage";
 import { getAcademicExperience, normalizeStudyLevel } from "@/lib/academic/experience";
 import { getExperienceNavGroups } from "@/lib/navigation";
@@ -66,6 +67,27 @@ export default function OfflineWarmup() {
           curriculumResult.failed = 1;
         }
 
+        let publishedLessonResult = { total: 0, eligible: 0, downloaded: 0, alreadyReady: 0, unsupported: 0, failed: 0 };
+        try {
+          publishedLessonResult = await provisionPublishedLessons({
+            userId,
+            accessToken: session.access_token,
+            isReady: async (lesson, ownerId) => {
+              const cached = await offlineStorage.getLesson(lesson.id, ownerId);
+              return Boolean(
+                cached?.sourceType === "published-curriculum" &&
+                cached.sourceAssetVersion === lesson.sourceAssetVersion &&
+                cached.sourceUpdatedAt === lesson.sourceUpdatedAt &&
+                await downloadManager.isLessonDownloaded(lesson.id, ownerId)
+              );
+            },
+            download: (lesson, ownerId) => downloadManager.downloadLesson(lesson.id, lesson, ownerId),
+          });
+        } catch (error) {
+          console.warn("[OfflineProvisioning] Published lesson pack will retry:", error);
+          publishedLessonResult.failed = 1;
+        }
+
         let quizResult = { total: result.lessonRoutes.length, ready: 0, downloaded: 0, alreadyReady: 0, unavailable: 0, failed: 0 };
         try {
           quizResult = await provisionLearnerQuizzes({
@@ -97,7 +119,7 @@ export default function OfflineWarmup() {
           try {
             window.localStorage.setItem(
               `shadecode:offline-lesson-provision:v1:${userId}`,
-              JSON.stringify({ total: result.total, ready: result.ready, downloaded: result.downloaded, alreadyReady: result.alreadyReady, incomplete: result.incomplete, failed: result.failed, quizzesTotal: quizResult.total, quizzesReady: quizResult.ready, quizzesUnavailable: quizResult.unavailable, quizzesFailed: quizResult.failed, curriculumTotal: curriculumResult.total, curriculumDownloaded: curriculumResult.downloaded, curriculumAlreadyPresent: curriculumResult.alreadyPresent, curriculumFailed: curriculumResult.failed, checkedAt: new Date().toISOString() }),
+              JSON.stringify({ total: result.total, ready: result.ready, downloaded: result.downloaded, alreadyReady: result.alreadyReady, incomplete: result.incomplete, failed: result.failed, quizzesTotal: quizResult.total, quizzesReady: quizResult.ready, quizzesUnavailable: quizResult.unavailable, quizzesFailed: quizResult.failed, curriculumTotal: curriculumResult.total, curriculumDownloaded: curriculumResult.downloaded, curriculumAlreadyPresent: curriculumResult.alreadyPresent, curriculumFailed: curriculumResult.failed, publishedLessonsTotal: publishedLessonResult.total, publishedLessonsEligible: publishedLessonResult.eligible, publishedLessonsDownloaded: publishedLessonResult.downloaded, publishedLessonsReady: publishedLessonResult.alreadyReady, publishedLessonsUnsupported: publishedLessonResult.unsupported, publishedLessonsFailed: publishedLessonResult.failed, checkedAt: new Date().toISOString() }),
             );
           } catch { /* IndexedDB remains the source of truth for lesson content. */ }
         }
