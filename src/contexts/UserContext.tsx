@@ -40,14 +40,18 @@ function clearPrivateRouteCaches(): void {
 }
 
 export function UserProvider({ children }: { children: ReactNode }) {
-  const supabase = useMemo(() => createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!), []);
+  const supabase = useMemo(() => {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    return url && anonKey ? createBrowserClient(url, anonKey) : null;
+  }, []);
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
 
   const fetchProfile = useCallback(async (userId: string, authUser?: User) => {
     const cached = readCachedProfile(userId); if (cached) setProfile(prioritizeComputerScience(cached));
-    if (!navigator.onLine) return;
+    if (!supabase || !navigator.onLine) return;
     try {
       // Keep this projection aligned with the live public.profiles schema.
       // Legacy UI-only fields are derived locally instead of requesting columns
@@ -126,7 +130,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
 
     const initAuth = async () => {
       try {
-        if (!navigator.onLine) {
+        if (!navigator.onLine || !supabase) {
           restoreDeviceIdentity();
           return;
         }
@@ -179,7 +183,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
     // when connectivity returns, even if it was launched in airplane mode.
     const handleOnline = () => { void initAuth(); };
     window.addEventListener("online", handleOnline);
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+    const subscription = supabase?.auth.onAuthStateChange((event, session) => {
       if (!mounted) return;
       if (event === "SIGNED_OUT") {
         clearPrivateRouteCaches();
@@ -200,13 +204,13 @@ export function UserProvider({ children }: { children: ReactNode }) {
         setUser(session.user);
         void fetchProfile(session.user.id, session.user);
       }
-    });
+    }).data.subscription;
 
     return () => {
       mounted = false;
       window.removeEventListener("online", handleOnline);
       offlineSync.stopAutoSync();
-      subscription.unsubscribe();
+      subscription?.unsubscribe();
     };
   }, [supabase, fetchProfile]);
 
