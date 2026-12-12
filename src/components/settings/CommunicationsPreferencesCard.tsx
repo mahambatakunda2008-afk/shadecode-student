@@ -91,7 +91,7 @@ export function CommunicationsPreferencesCard() {
               type="checkbox"
               className="mt-1 h-5 w-5 shrink-0 accent-[var(--primary)]"
               checked={preferences[option.id]}
-              disabled={loading || !linked || saving !== null}
+              disabled={loading || saving !== null || (!linked && !preferences[option.id])}
               onChange={(event) => void update(option.id, event.target.checked)}
               aria-label={option.title}
             />
