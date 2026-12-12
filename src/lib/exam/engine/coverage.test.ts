@@ -37,6 +37,7 @@ describe("curriculum generator coverage registry", () => {
       expect(entry.outcomeMappings.length, entry.topicKey).toBeGreaterThan(0);
 
       const mappedIds = new Set(entry.generatorIds);
+      const outcomeGeneratorIds = new Set<string>();
       const outcomeKeys = new Set<string>();
       for (const mapping of entry.outcomeMappings) {
         expect(mapping.knowledgeKey.startsWith(`outcome|${entry.topicKey}|`), mapping.knowledgeKey).toBe(true);
@@ -45,8 +46,10 @@ describe("curriculum generator coverage registry", () => {
         expect(mapping.generatorIds.length).toBeGreaterThan(0);
         for (const id of mapping.generatorIds) {
           expect(mappedIds.has(id), `${mapping.knowledgeKey}: ${id}`).toBe(true);
+          outcomeGeneratorIds.add(id);
         }
       }
+      expect([...outcomeGeneratorIds].sort()).toEqual([...mappedIds].sort());
 
       expect(entry.generatorIds.length, entry.topicKey).toBeGreaterThan(0);
       expect(new Set(entry.generatorIds).size, entry.topicKey).toBe(entry.generatorIds.length);
