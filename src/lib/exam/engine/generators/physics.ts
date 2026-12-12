@@ -816,7 +816,7 @@ export const physicsGenerators: QuestionGenerator[] = [
     keywords: ["kinematics", "velocity-time graph", "area", "displacement", "graph", "trapezium"],
     build(rng) {
       const v1 = rng.int(1, 6) * 2;
-      const v2 = rng.int(1, 6) * 2;
+      const v2 = v1 + rng.int(1, 5) * 2;
       const time = rng.int(2, 8);
       const displacement = (v1 + v2) * time / 2;
       return {
