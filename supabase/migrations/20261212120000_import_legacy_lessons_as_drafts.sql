@@ -28,7 +28,7 @@ source_lessons as (
       from jsonb_array_elements(l.blocks) block
       where jsonb_typeof(block) <> 'object'
         or coalesce(block->>'type', '') = ''
-        or jsonb_typeof(block->'content') <> 'string'
+        or coalesce(jsonb_typeof(block->'content'), '') <> 'string'
     )
 ),
 mapped as (
