@@ -59,11 +59,12 @@ const opened = new Promise<void>((resolve) => {
         await new Promise<void>((release) => { releaseDatabaseLock = release; });
         db.close();
         db = null;
-        if (closeRequestId !== null) {
-          worker.postMessage({ id: closeRequestId, result: { closed: true } });
-          closeRequestId = null;
-        }
       });
+      // Acknowledge close only after the lock request has fully settled.
+      if (closeRequestId !== null) {
+        worker.postMessage({ id: closeRequestId, result: { closed: true } });
+        closeRequestId = null;
+      }
     } catch (error) {
       openError = error instanceof Error ? error.message : String(error);
       resolve();
