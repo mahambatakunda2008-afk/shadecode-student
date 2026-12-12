@@ -67,7 +67,7 @@ export default function OfflineWarmup() {
           curriculumResult.failed = 1;
         }
 
-        let publishedLessonResult = { total: 0, eligible: 0, downloaded: 0, alreadyReady: 0, unsupported: 0, failed: 0 };
+        let publishedLessonResult = { lessonRoutes: [] as string[], total: 0, eligible: 0, downloaded: 0, alreadyReady: 0, unsupported: 0, failed: 0 };
         try {
           publishedLessonResult = await provisionPublishedLessons({
             userId,
@@ -104,11 +104,12 @@ export default function OfflineWarmup() {
 
         // Warm each dynamic lesson document in the background. The learner never
         // has to visit a lesson to make its route shell available offline.
-        if (result.lessonRoutes.length > 0 && process.env.NODE_ENV === "production" &&
+        const allLessonRoutes = [...new Set([...result.lessonRoutes, ...publishedLessonResult.lessonRoutes])];
+        if (allLessonRoutes.length > 0 && process.env.NODE_ENV === "production" &&
             "serviceWorker" in navigator && !cancelled) {
           void navigator.serviceWorker.ready
             .then((registration) => {
-              if (!cancelled) registration.active?.postMessage({ type: "WARM_ROUTES", routes: result.lessonRoutes });
+              if (!cancelled) registration.active?.postMessage({ type: "WARM_ROUTES", routes: allLessonRoutes });
             })
             .catch((error) => console.warn("[OfflineProvisioning] Lesson routes will warm on the next launch:", error));
         }
