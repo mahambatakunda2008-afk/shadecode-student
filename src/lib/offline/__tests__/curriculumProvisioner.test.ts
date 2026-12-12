@@ -40,10 +40,15 @@ describe("verified curriculum offline provisioning", () => {
   });
 
   it("rejects incomplete catalogue pagination rather than reporting success", async () => {
-    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({
-      knowledge: [row],
-      page: { offset: 0, limit: 100, total: 2, hasMore: true },
-    }), { status: 200 }));
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        knowledge: [row],
+        page: { offset: 0, limit: 100, total: 2, hasMore: true },
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        knowledge: [],
+        page: { offset: 100, limit: 100, total: 2, hasMore: false },
+      }), { status: 200 }));
     await expect(provisionVerifiedCurriculum({
       userId: "user-1", accessToken: "token", fetcher,
       save: async () => undefined, getExistingIds: async () => new Set(),
