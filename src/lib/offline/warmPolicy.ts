@@ -8,6 +8,18 @@ export const OFFLINE_WARM_VERSION = "11";
 export const WARM_INTERVAL_MS = 12 * 60 * 60 * 1000;
 export const WARM_START_DELAY_MS = 8_000;
 
+export const OFFLINE_PROVISIONING_RETRY_BASE_MS = 30_000;
+export const OFFLINE_PROVISIONING_RETRY_MAX_MS = 15 * 60_000;
+
+/** Bounded exponential backoff for incomplete lesson/curriculum/quiz batches. */
+export function offlineProvisioningRetryDelay(attempt: number): number {
+  const safeAttempt = Number.isFinite(attempt) ? Math.max(0, Math.floor(attempt)) : 0;
+  return Math.min(
+    OFFLINE_PROVISIONING_RETRY_MAX_MS,
+    OFFLINE_PROVISIONING_RETRY_BASE_MS * 2 ** Math.min(safeAttempt, 5),
+  );
+}
+
 export const CORE_OFFLINE_ROUTES: ReadonlyArray<{ href: string; label: string }> = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/learn", label: "Learn" },
