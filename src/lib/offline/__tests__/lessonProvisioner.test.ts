@@ -7,9 +7,10 @@ const lesson = (id: string) => ({
 });
 
 function setup(payload: unknown) {
-  const lessons = (payload as { lessons?: unknown[] }).lessons ?? [];
+  const record = payload && typeof payload === "object" ? payload as Record<string, unknown> : {};
+  const lessons = Array.isArray(record.lessons) ? record.lessons : [];
   const page = { offset: 0, limit: 50, total: lessons.length, hasMore: false };
-  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ ...payload, page }), {
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ ...record, page }), {
     status: 200, headers: { "Content-Type": "application/json" },
   }));
   const isReady = vi.fn(async (id: string) => id === "saved");
