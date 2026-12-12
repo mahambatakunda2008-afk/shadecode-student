@@ -147,6 +147,57 @@ export async function POST(request: NextRequest) {
     return responseError("Asset must match an existing verified curriculum version and subject.", 422);
   }
 
+  const sourceKnowledgeKeys = Array.isArray(body.source_knowledge_keys)
+    ? [...new Set(body.source_knowledge_keys.filter((key): key is string =>
+        typeof key === "string" && key.trim().length > 0
+      ))].slice(0, 100)
+    : [];
+  let verifiedObjectiveKeys: string[] = objectiveKeys;
+  if (Object.prototype.hasOwnProperty.call(body, "source_knowledge_keys")) {
+    if (sourceKnowledgeKeys.length === 0 || sourceKnowledgeKeys.length !== body.source_knowledge_keys.length) {
+      return responseError("Source knowledge keys must be a non-empty list of unique syllabus record keys.", 400);
+    }
+    const { data: workItem, error: workItemError } = await admin
+      .from("curriculum_lesson_work_queue")
+      .select("source_records")
+      .eq("curriculum_version_id", curriculumVersionId)
+      .eq("topic_key", topicKey)
+      .maybeSingle();
+    if (workItemError) {
+      console.error("[library/editor] syllabus source verification failed", workItemError);
+      return responseError("Verified syllabus source records could not be checked. Apply the curriculum work-queue migration first.", 503);
+    }
+    const sourceRecords = Array.isArray(workItem?.source_records)
+      ? workItem.source_records as Array<Record<string, unknown>>
+      : [];
+    const sourceByKey = new Map(sourceRecords
+      .filter((record) => typeof record.knowledge_key === "string")
+      .map((record) => [record.knowledge_key as string, record]));
+    if (!workItem || sourceKnowledgeKeys.some((key) => !sourceByKey.has(key))) {
+      return responseError("Every lesson source key must belong to this exact verified syllabus topic.", 422);
+    }
+    const allowedObjectiveKeys = new Set<string>();
+    const allowedReferences = new Set<string>();
+    for (const key of sourceKnowledgeKeys) {
+      const record = sourceByKey.get(key)!;
+      if (Array.isArray(record.objective_keys)) {
+        for (const objective of record.objective_keys) {
+          if (typeof objective === "string" && objective.trim()) allowedObjectiveKeys.add(objective);
+        }
+      }
+      if (record.provenance && typeof record.provenance === "object" && !Array.isArray(record.provenance)) {
+        const source = record.provenance as Record<string, unknown>;
+        if (typeof source.sourceUrl === "string") allowedReferences.add(source.sourceUrl);
+        if (typeof source.source_reference === "string") allowedReferences.add(source.source_reference);
+      }
+    }
+    const requestedReference = typeof provenance.source_reference === "string" ? provenance.source_reference : "";
+    if (!requestedReference || !allowedReferences.has(requestedReference)) {
+      return responseError("The draft source reference must come from the selected verified syllabus records.", 422);
+    }
+    verifiedObjectiveKeys = [...allowedObjectiveKeys];
+  }
+
   const canonicalContent = JSON.stringify(content);
   const contentHash = createHash("sha256").update(canonicalContent).digest("hex");
   const { data, error } = await admin
@@ -159,9 +210,11 @@ export async function POST(request: NextRequest) {
       title,
       subject_id: subjectId,
       topic_key: topicKey,
-      objective_keys: objectiveKeys,
+      objective_keys: verifiedObjectiveKeys,
       content,
-      provenance,
+      provenance: sourceKnowledgeKeys.length > 0
+        ? { ...provenance, source_knowledge_keys: sourceKnowledgeKeys }
+        : provenance,
       quality_checks: qualityChecks,
       review_status: "draft",
       content_hash: contentHash,
