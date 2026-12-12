@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { downloadManager } from "@/lib/offline/downloadManager";
 import { provisionLearnerLessons } from "@/lib/offline/lessonProvisioner";
 import { provisionLearnerQuizzes } from "@/lib/offline/quizProvisioner";
+import { provisionVerifiedCurriculum } from "@/lib/offline/curriculumProvisioner";
 import { offlineStorage } from "@/lib/offline/storage";
 import { getAcademicExperience, normalizeStudyLevel } from "@/lib/academic/experience";
 import { getExperienceNavGroups } from "@/lib/navigation";
@@ -52,6 +53,13 @@ export default function OfflineWarmup() {
           concurrency: 2,
         });
 
+        const curriculumResult = await provisionVerifiedCurriculum({
+          userId,
+          accessToken: session.access_token,
+          getExistingIds: async (ownerId) => new Set((await offlineStorage.getCurriculumKnowledge(ownerId)).map((item) => item.id)),
+          save: (items, ownerId) => offlineStorage.saveCurriculumKnowledge(items, ownerId),
+        });
+
         const quizResult = await provisionLearnerQuizzes({
           lessonIds: result.lessonRoutes.map((route) => route.slice("/learn/".length)),
           accessToken: session.access_token,
@@ -77,7 +85,7 @@ export default function OfflineWarmup() {
           try {
             window.localStorage.setItem(
               `shadecode:offline-lesson-provision:v1:${userId}`,
-              JSON.stringify({ total: result.total, ready: result.ready, downloaded: result.downloaded, alreadyReady: result.alreadyReady, incomplete: result.incomplete, failed: result.failed, quizzesTotal: quizResult.total, quizzesReady: quizResult.ready, quizzesUnavailable: quizResult.unavailable, quizzesFailed: quizResult.failed, checkedAt: new Date().toISOString() }),
+              JSON.stringify({ total: result.total, ready: result.ready, downloaded: result.downloaded, alreadyReady: result.alreadyReady, incomplete: result.incomplete, failed: result.failed, quizzesTotal: quizResult.total, quizzesReady: quizResult.ready, quizzesUnavailable: quizResult.unavailable, quizzesFailed: quizResult.failed, curriculumTotal: curriculumResult.total, curriculumDownloaded: curriculumResult.downloaded, curriculumAlreadyPresent: curriculumResult.alreadyPresent, curriculumFailed: curriculumResult.failed, checkedAt: new Date().toISOString() }),
             );
           } catch { /* IndexedDB remains the source of truth for lesson content. */ }
         }
