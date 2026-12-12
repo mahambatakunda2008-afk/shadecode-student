@@ -23,6 +23,7 @@ import { useUser } from "@/contexts/UserContext";
 import { ResetOnboarding } from "@/components/settings/ResetOnboarding";
 import { ShadeNetSettingsCard } from "@/components/settings/ShadeNetSettingsCard";
 import { WhatsAppSettingsCard } from "@/components/settings/WhatsAppSettingsCard";
+import { CommunicationsPreferencesCard } from "@/components/settings/CommunicationsPreferencesCard";
 import { LearningModeCard } from "@/components/settings/LearningModeCard";
 import { getAcademicExperience, normalizeStudyLevel } from "@/lib/academic/experience";
 import { resolveUser } from "@/lib/offline/resolveUser";
@@ -278,6 +279,7 @@ export default function Settings() {
 
       <section aria-label="Connected tools" className="mt-4 grid gap-4">
         <WhatsAppSettingsCard />
+        <CommunicationsPreferencesCard />
         <ShadeNetSettingsCard />
       </section>
 
