@@ -93,8 +93,49 @@ export async function GET(req: Request) {
         }
       } while (databaseOffset < identityTotal);
     }
+    // Published teaching assets are separate from curriculum knowledge. Resolve only
+    // verified curriculum versions matching the learner's complete selected identity.
+    const versionIds = new Set<string>();
+    for (const identity of selected) {
+      const { data: versions, error: versionError } = await db.from("curriculum_versions")
+        .select("id")
+        .eq("board_id", identity.boardId)
+        .eq("qualification_id", identity.qualificationId)
+        .eq("syllabus_id", identity.syllabusId)
+        .eq("syllabus_version", identity.syllabusVersion)
+        .eq("subject_id", identity.subjectId)
+        .eq("status", "verified");
+      if (versionError) throw versionError;
+      for (const version of versions ?? []) {
+        if (typeof version.id === "string") versionIds.add(version.id);
+      }
+    }
+
+    const publishedAssets: Array<Record<string, unknown>> = [];
+    for (const versionId of versionIds) {
+      let databaseOffset = 0;
+      let assetTotal = 0;
+      do {
+        const { data, error, count } = await db.from("published_learning_assets")
+          .select("id, curriculum_version_id, asset_key, asset_version, asset_type, title, subject_id, topic_key, objective_keys, content, provenance, quality_checks, published_at, updated_at", { count: "exact" })
+          .eq("curriculum_version_id", versionId)
+          .eq("review_status", "approved")
+          .not("published_at", "is", null)
+          .order("id", { ascending: true })
+          .range(databaseOffset, databaseOffset + 499);
+        if (error) throw error;
+        assetTotal = count ?? 0;
+        for (const row of data ?? []) publishedAssets.push(row as Record<string, unknown>);
+        databaseOffset += data?.length ?? 0;
+        if (!data?.length && databaseOffset < assetTotal) {
+          throw new Error("Published learning asset pagination stopped before the catalogue was complete.");
+        }
+      } while (databaseOffset < assetTotal);
+    }
+    publishedAssets.sort((a, b) => String(a.id).localeCompare(String(b.id)));
+
     all.sort((a, b) => String(a.id).localeCompare(String(b.id)));
-    const knowledge = all.slice(offset, offset + limit);
+    const knowledge = all.slice(offset, offset + limit);\n    const assets = publishedAssets.slice(offset, offset + limit);
     return NextResponse.json({
       identities: selected,
       knowledge,
