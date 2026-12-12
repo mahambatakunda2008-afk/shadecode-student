@@ -18,8 +18,8 @@ Those capabilities remain in SC Student. The shared platform is for outbound del
 
 It fails closed unless:
 1. `SHADECODE_COMMUNICATIONS_API_URL` and `SHADECODE_COMMUNICATIONS_API_KEY` are configured server-side.
-2. The user's WhatsApp identity is linked and active.
-3. The caller confirms persisted consent for the specific message purpose.
+2. The user has an active linked WhatsApp identity.
+3. A persisted consent record exists for WhatsApp and the exact event purpose.
 
 The first permitted event categories are study-session reminders, exam-approaching alerts, and important learning alerts. The client uses stable event-based idempotency keys so retries do not create duplicate queue entries.
 
@@ -34,4 +34,4 @@ Never expose the key through `NEXT_PUBLIC_*`, client components, logs, or source
 
 ## Current boundary
 
-The adapter is an integration seam only. No notification event is wired to it yet, and no message is sent while configuration is absent. Before wiring event producers, implement and test persisted per-channel consent/preferences and quiet-hour/rate policies. SMS must additionally require a verified phone number. Real delivery remains disabled until the central platform has a real provider adapter and Zimbabwe-specific delivery, sender-ID, onboarding, and cost checks are complete.
+The adapter is an integration seam only. No notification event is wired to it yet, and no message is sent while configuration is absent. The consent table is now present, but the user-facing consent controls and authenticated grant/withdraw endpoints are not yet implemented. Add those, plus quiet-hour/rate policies, before wiring event producers. SMS must additionally require a verified phone number. Real delivery remains disabled until the central platform has a real provider adapter and Zimbabwe-specific delivery, sender-ID, onboarding, and cost checks are complete.
