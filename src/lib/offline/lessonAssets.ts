@@ -1,19 +1,19 @@
-/** Collect and persist same-origin media referenced by a downloaded lesson. */
+/** Collect and persist same-origin or CORS-fetchable media referenced by a downloaded lesson. */
 export const LESSON_ASSET_CACHE = "shadecode-lesson-assets-v1";
-const ASSET_PATTERN = /\.(?:avif|gif|jpe?g|png|svg|webp|pdf|woff2?)(?:[?#].*)?$/i;
+const ASSET_PATTERN = /\.(?:avif|gif|jpe?g|png|svg|webp|pdf|woff2?|mp3|mp4|webm|ogg|wav)(?:[?#].*)?$/i;
 
 export function collectLessonAssetUrls(value: unknown, origin: string): string[] {
   const found = new Set<string>();
   const visit = (item: unknown, depth: number) => {
     if (depth > 12 || item == null) return;
     if (typeof item === "string") {
-      // Strip protocol-relative URLs first, or their final slash can look like a local path.
-      const searchable = item.replace(/(^|[\s"'(])\/\/[^\s"'<>()[\]]+/g, "$1 ");
-      const candidates = searchable.match(/(?:https?:\/\/[^\s"'<>()[\]]+|(?<!\/)\/(?!\/)[^\s"'<>()[\]]+)/g) ?? [];
+      const candidates = item.match(/(?:https?:\\/\\/|\\/\\/)[^\\s"'<>()[\\]]+|(?<!\\/)\\/(?!\\/)[^\\s"'<>()[\\]]+/g) ?? [];
       for (const candidate of candidates) {
         try {
           const url = new URL(candidate.replace(/[),.;]+$/, ""), origin);
-          if (url.origin === origin && !url.pathname.startsWith("/api/") && ASSET_PATTERN.test(url.pathname)) found.add(url.href);
+          const isHttp = url.protocol === "https:" || url.protocol === "http:";
+          const isPrivateApi = url.origin === origin && url.pathname.startsWith("/api/");
+          if (isHttp && !isPrivateApi && ASSET_PATTERN.test(url.pathname)) found.add(url.href);
         } catch { /* ignore malformed references */ }
       }
       return;
