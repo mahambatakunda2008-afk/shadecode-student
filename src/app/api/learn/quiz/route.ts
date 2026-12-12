@@ -33,7 +33,68 @@ async function issueQuizAttempt(supabase: ReturnType<typeof getSupabaseAdmin>, u
   });
 }
 function safeParseJSON(raw: string) { const candidates = [extractJSONObject(raw), extractJSONObject(cleanJsonText(raw)), extractJSONObject(raw.replace(/\\/g, ""))].filter((v): v is string => Boolean(v)); for (const candidate of candidates) { try { const parsed = validateQuiz(JSON.parse(candidate)); if (parsed) return parsed; } catch {} } return null; }
-export async function POST(req: Request) { try { const rateLimitCheck = await applyRateLimit(req, aiEndpointLimiter); if (rateLimitCheck) return rateLimitCheck; const token = getBearerToken(req); if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 }); const supabase = getSupabaseAdmin(); const { data: { user }, error } = await supabase.auth.getUser(token); if (error || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 }); const body = await req.json(); const includeAnswerKey = body?.offlinePackage === true; const validation = validateRequestBody(body, learnQuizSchema); if (!validation.success || !validation.data) return NextResponse.json({ error: "Validation failed", details: validation.details?.issues.map((e: any) => ({ field: e.path.join('.'), message: e.message })) }, { status: 400 }); const { lessonId } = validation.data; const { data: lesson, error: lessonErr } = await supabase.from("learn_lessons").select("id, title, subject_id, blocks, difficulty").eq("id", lessonId).eq("user_id", user.id).maybeSingle(); if (lessonErr || !lesson) return NextResponse.json({ error: "Lesson not found" }, { status: 404 }); const { data: subjectRow } = await supabase.from("subjects").select("name").eq("id", lesson.subject_id).eq("user_id", user.id).maybeSingle(); if (!subjectRow?.name) return NextResponse.json({ error: "Lesson subject not found", code: "SUBJECT_NOT_ALLOWED" }, { status: 403 }); const subjectAccess = await resolveLearnerSubject(supabase, user.id, subjectRow.name, lesson.subject_id); if (!subjectAccess.ok) return NextResponse.json({ error: subjectAccess.error, code: "SUBJECT_NOT_ALLOWED" }, { status: subjectAccess.status }); const subject = subjectAccess.subject; const blocks = Array.isArray(lesson.blocks) ? lesson.blocks as { type: string; content: string }[] : []; const content = blocks.filter(b => b && typeof b.content === "string").map(b => `[${String(b.type).toUpperCase()}] ${b.content}`).join("\n\n"); if (!content.trim()) return NextResponse.json({ error: "This lesson has no content to quiz yet." }, { status: 422 }); // Use verified arithmetic for array-memory lessons; generated answer keys can contradict their own hexadecimal working.
+export async function POST(req: Request) { try { const rateLimitCheck = await applyRateLimit(req, aiEndpointLimiter); if (rateLimitCheck) return rateLimitCheck; const token = getBearerToken(req); if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 }); const supabase = getSupabaseAdmin(); const { data: { user }, error } = await supabase.auth.getUser(token); if (error || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 }); const body = await req.json(); const includeAnswerKey = body?.offlinePackage === true; const validation = validateRequestBody(body, learnQuizSchema); if (!validation.success || !validation.data) return NextResponse.json({ error: "Validation failed", details: validation.details?.issues.map((e: any) => ({ field: e.path.join('.'), message: e.message })) }, { status: 400 }); const { lessonId } = validation.data; let lesson: { id: string; title: string; subject_id: string; blocks: unknown; difficulty: string };
+    let subject: string;
+    const { data: savedLesson, error: lessonErr } = await supabase
+      .from("learn_lessons")
+      .select("id, title, subject_id, blocks, difficulty")
+      .eq("id", lessonId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (savedLesson && !lessonErr) {
+      lesson = savedLesson;
+      const { data: subjectRow } = await supabase
+        .from("subjects")
+        .select("name")
+        .eq("id", lesson.subject_id)
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (!subjectRow?.name) return NextResponse.json({ error: "Lesson subject not found", code: "SUBJECT_NOT_ALLOWED" }, { status: 403 });
+      const subjectAccess = await resolveLearnerSubject(supabase, user.id, subjectRow.name, lesson.subject_id);
+      if (!subjectAccess.ok) return NextResponse.json({ error: subjectAccess.error, code: "SUBJECT_NOT_ALLOWED" }, { status: subjectAccess.status });
+      subject = subjectAccess.subject;
+    } else if (includeAnswerKey) {
+      // Published curriculum lessons use shared asset IDs, not learner-owned learn_lessons IDs.
+      // This branch is limited to answer-key packages and never creates a quiz attempt.
+      const { data: asset, error: assetError } = await supabase
+        .from("published_learning_assets")
+        .select("id, title, subject_id, content, asset_type, review_status, published_at")
+        .eq("id", lessonId)
+        .eq("asset_type", "lesson")
+        .eq("review_status", "approved")
+        .not("published_at", "is", null)
+        .maybeSingle();
+      if (assetError || !asset) return NextResponse.json({ error: "Lesson not found" }, { status: 404 });
+      const subjectNames: Record<string, string> = {
+        "computer-science": "Computer Science",
+        mathematics: "Mathematics",
+        physics: "Physics",
+        biology: "Biology",
+        chemistry: "Chemistry",
+      };
+      const requestedSubject = subjectNames[asset.subject_id] ?? asset.subject_id;
+      const subjectAccess = await resolveLearnerSubject(supabase, user.id, requestedSubject);
+      if (!subjectAccess.ok) return NextResponse.json({ error: subjectAccess.error, code: "SUBJECT_NOT_ALLOWED" }, { status: subjectAccess.status });
+      const assetContent = asset.content as unknown;
+      const assetBlocks = Array.isArray(assetContent)
+        ? assetContent
+        : assetContent && typeof assetContent === "object" && !Array.isArray(assetContent) &&
+            Array.isArray((assetContent as { blocks?: unknown }).blocks)
+          ? (assetContent as { blocks: unknown[] }).blocks
+          : [];
+      lesson = {
+        id: asset.id,
+        title: asset.title,
+        subject_id: subjectAccess.subjectId,
+        blocks: assetBlocks,
+        difficulty: "medium",
+      };
+      subject = subjectAccess.subject;
+    } else {
+      return NextResponse.json({ error: "Lesson not found" }, { status: 404 });
+    }
+    const blocks = Array.isArray(lesson.blocks) ? lesson.blocks as { type: string; content: string }[] : []; const content = blocks.filter(b => b && typeof b.content === "string").map(b => `[${String(b.type).toUpperCase()}] ${b.content}`).join("\n\n"); if (!content.trim()) return NextResponse.json({ error: "This lesson has no content to quiz yet." }, { status: 422 }); // Use verified arithmetic for array-memory lessons; generated answer keys can contradict their own hexadecimal working.
     if (isArrayMemoryAddressLesson(subject, String(lesson.title ?? ""), content)) {
       const questions = buildArrayMemoryAddressQuiz(5);
       return includeAnswerKey ? NextResponse.json({ questions }) : issueQuizAttempt(supabase, user.id, lesson.id, questions);
