@@ -46,7 +46,7 @@ export async function queueStudentWhatsAppMessage(
 
   if (
     !input.userId.trim() ||
-    !/^[a-zA-Z0-9._:-]{8,96}$/.test(input.eventId) ||
+    !/^[a-zA-Z0-9._:-]{8,90}$/.test(input.eventId) ||
     !input.message.trim() ||
     input.message.length > MAX_MESSAGE_LENGTH
   ) {
