@@ -16,7 +16,7 @@ vi.mock("../storage", () => ({
     saveLesson: mocks.saveLesson,
   },
 }));
-vi.mock("../lessonAssets", () => ({ cacheLessonAssets: mocks.cacheLessonAssets }));
+vi.mock("../lessonAssets", () => ({ cacheLessonAssets: mocks.cacheLessonAssets, LESSON_ASSET_CACHE: "shadecode-lesson-assets-v1" }));
 vi.mock("../sync", () => ({ offlineSync: { syncAll: mocks.syncAll } }));
 vi.mock("@/lib/observability", () => ({ log: { offlineSyncFailed: mocks.offlineSyncFailed } }));
 
@@ -85,6 +85,32 @@ describe("downloadManager.downloadLesson", () => {
       syncRetryCount: 2,
       syncError: "temporary network failure",
     }));
+  });
+
+  it("does not trust an offline-ready marker when a cached lesson asset was evicted", async () => {
+    mocks.getLesson.mockResolvedValue({
+      ...lesson, ownerUserId: "learner-1", offlineReady: true, offlineContentVersion: 1,
+      assetUrls: ["/images/waves.png"], missingAssetUrls: [],
+    });
+    const match = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("caches", { open: vi.fn().mockResolvedValue({ match }) });
+    try {
+      const { downloadManager } = await import("../downloadManager");
+      await expect(downloadManager.isLessonDownloaded("lesson-1", "learner-1")).resolves.toBe(false);
+      expect(match).toHaveBeenCalledWith("/images/waves.png");
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it("accepts an offline-ready lesson when all recorded assets still exist", async () => {
+    mocks.getLesson.mockResolvedValue({
+      ...lesson, ownerUserId: "learner-1", offlineReady: true, offlineContentVersion: 1,
+      assetUrls: ["/images/waves.png"], missingAssetUrls: [],
+    });
+    vi.stubGlobal("caches", { open: vi.fn().mockResolvedValue({ match: vi.fn().mockResolvedValue(new Response("image")) }) });
+    try {
+      const { downloadManager } = await import("../downloadManager");
+      await expect(downloadManager.isLessonDownloaded("lesson-1", "learner-1")).resolves.toBe(true);
+    } finally { vi.unstubAllGlobals(); }
   });
 
   it("rejects incomplete lesson content rather than marking it ready", async () => {
