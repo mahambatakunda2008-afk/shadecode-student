@@ -279,7 +279,7 @@ export default function Settings() {
 
       <section aria-label="Connected tools" className="mt-4 grid gap-4">
         <WhatsAppSettingsCard />
-        <CommunicationsPreferencesCard />
+        {!offline && <CommunicationsPreferencesCard />}
         <ShadeNetSettingsCard />
       </section>
 
