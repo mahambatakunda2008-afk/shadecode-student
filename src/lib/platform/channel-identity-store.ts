@@ -43,7 +43,25 @@ export async function resolveUserChannelIdentity(channel: ClientChannel, userId:
 }
 
 export async function unlinkUserChannelIdentity(channel: ClientChannel, userId: string): Promise<void> {
-  const { error } = await getServerClient().from("platform_channel_identities").update({ status: "unlinked", updated_at: new Date().toISOString() }).eq("channel", channel).eq("user_id", userId).eq("status", "active");
+  const client = getServerClient();
+  const now = new Date().toISOString();
+
+  // Unlinking a channel also withdraws every purpose-specific outbound consent
+  // for that channel, preventing an old opt-in from silently reactivating later.
+  const { error: consentError } = await client
+    .from("platform_channel_consents")
+    .update({ status: "withdrawn", withdrawn_at: now, updated_at: now })
+    .eq("channel", channel)
+    .eq("user_id", userId)
+    .eq("status", "granted");
+  if (consentError) throw new Error(consentError.message);
+
+  const { error } = await client
+    .from("platform_channel_identities")
+    .update({ status: "unlinked", updated_at: now })
+    .eq("channel", channel)
+    .eq("user_id", userId)
+    .eq("status", "active");
   if (error) throw new Error(error.message);
 }
 
