@@ -8,13 +8,6 @@ type StorageApi = {
   close(): Promise<void>;
 };
 
-async function call<T>(page: import("@playwright/test").Page, action: (api: StorageApi) => Promise<T>): Promise<T> {
-  return page.evaluate(async (source) => {
-    const api = window.__storageTest as StorageApi;
-    return (0, eval)(`(${source})`)(api);
-  }, action.toString());
-}
-
 test("persists records across worker close and page reload", async ({ page }) => {
   await page.goto("/");
   const recordId = `persistence-${Date.now()}`;
