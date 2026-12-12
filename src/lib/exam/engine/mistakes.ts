@@ -355,6 +355,11 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.mass) * n(p.speed) / n(p.radius), "forgot-square-on-speed", "The centripetal force equation contains speed squared: F = mv²/r."],
     [n(p.mass) * n(p.speed) ** 2 * n(p.radius), "multiplied-by-radius", "Radius is in the denominator: F = mv²/r."],
   ],
+  "physics.specific-latent-heat-energy": (p) => [
+    [n(p.mass) * n(p.specificLatentHeat) / 1000, "divided-by-1000", "Use E = mL with mass in kilograms and specific latent heat in J kg⁻¹. Do not divide the result by 1000 unless converting joules to kilojoules."],
+    [n(p.specificLatentHeat), "forgot-mass", "Multiply the specific latent heat by the mass: E = mL."],
+    [n(p.mass) * n(p.specificLatentHeat) * 1000, "multiplied-by-1000", "The specific latent heat is already in J kg⁻¹. No factor of 1000 is needed."],
+  ],
   "physics.specific-heat-capacity-energy": (p) => [
     [n(p.mass) * n(p.specificHeatCapacity), "forgot-temperature-change", "Thermal energy depends on the temperature change as well: E = mcΔT."],
     [n(p.specificHeatCapacity) * n(p.temperatureChange), "forgot-mass", "Include the mass of the object in E = mcΔT."],
