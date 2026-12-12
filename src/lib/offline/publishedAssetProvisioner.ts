@@ -22,6 +22,19 @@ export type PublishedAssetProvisionResult = {
   failed: number;
 };
 
+function displaySubject(subjectId: string): string {
+  const labels: Record<string, string> = {
+    "computer-science": "Computer Science",
+    mathematics: "Mathematics",
+    physics: "Physics",
+    biology: "Biology",
+    chemistry: "Chemistry",
+  };
+  return labels[subjectId] ?? subjectId.replace(/(^|[-_])([a-z])/g, (_, separator: string, letter: string) =>
+    `${separator ? " " : ""}${letter.toUpperCase()}`
+  );
+}
+
 function blocksFromContent(content: unknown): Array<Record<string, unknown>> | null {
   const candidate = Array.isArray(content)
     ? content
@@ -97,7 +110,7 @@ export async function provisionPublishedLessons(options: {
       id: asset.id,
       ownerUserId: options.userId,
       title: asset.title,
-      subject: asset.subject_id,
+      subject: displaySubject(asset.subject_id),
       topic: asset.topic_key ?? undefined,
       description: "Published, reviewed curriculum lesson.",
       difficulty: "medium",
