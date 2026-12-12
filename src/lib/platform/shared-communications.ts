@@ -33,7 +33,7 @@ function communicationsConfig() {
  *
  * This function deliberately fails closed: it sends nothing unless the
  * central service is configured, the user's WhatsApp identity is active,
- * and the caller confirms persisted consent for this message purpose.
+ * and a persisted consent record exists for this exact message purpose.
  */
 export async function queueStudentWhatsAppMessage(
   input: QueueStudentWhatsAppInput,
