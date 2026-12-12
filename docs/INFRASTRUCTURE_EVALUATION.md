@@ -39,12 +39,13 @@ Repository: mahambatakunda2008-afk/shadecode-student, default branch main.
 | Vercel | Existing production and rollback baseline | Keep unchanged during tests |
 | Supabase | PostgreSQL, Auth and existing storage | Retain; do not duplicate |
 | Firebase | FCM/push or a specific mobile service if justified | Evaluate narrowly; not a parallel database/auth migration |
+| Oracle Cloud Infrastructure | Self-managed VM/container host; Always Free ARM capacity where available | Add to shortlist, but signup requires eligible card verification and Always Free capacity is not guaranteed in every home region |
 | AWS / Azure | Future enterprise-scale alternatives | Defer until a concrete requirement warrants the complexity |
 | Docker + Coolify | Portable packaging and eventual self-hosting | Build toward this after a server is available |
 
 ## Why Cloud Run is the first application-hosting pilot
 
-Cloud Run supports deploying an existing Next.js app and standard container images. Google's current region list includes Johannesburg (africa-south1), which is geographically relevant for Zimbabwe. Cloud Run is regional, so the selected region and the locations of connected services must be considered together.
+Cloud Run supports deploying an existing Next.js app and standard container images. Deployment requires a Google Cloud project with billing enabled, so no service should be created until billing access and spending controls are confirmed. Google's current region list includes Johannesburg (africa-south1), which is geographically relevant for Zimbabwe. Cloud Run is regional, so the selected region and the locations of connected services must be considered together.
 
 The Johannesburg region is a strong latency candidate, not a guarantee of lowest end-to-end latency: Supabase, AI providers, file storage and other dependencies may be in different regions. Measure real request paths before deciding.
 
@@ -62,6 +63,12 @@ Important operational note: Cloud Run custom-domain mapping is not available in 
 8. **Secrets:** use each provider's secret manager/environment settings. Never commit production keys or copy secrets into build logs.
 9. **Background processing:** identify which existing jobs need durable queues/workers instead of relying on request lifetimes.
 10. **Backups and restore:** validate an actual restore procedure for database and file data before calling the architecture production-ready.
+
+## Oracle Cloud Infrastructure as a cost/access alternative
+
+OCI Always Free includes limited compute resources, including an Ampere A1 allowance equivalent to up to 2 OCPUs and 12 GB RAM, subject to home-region availability and capacity. Oracle's signup documentation says most users need a mobile phone number and credit/debit card for account verification; prepaid and virtual cards are not accepted. It is therefore a technically attractive self-managed host but not an assumed accessible option until signup succeeds. It also lacks the same managed application experience as Cloud Run, so Shadecode would own OS patching, firewalling, monitoring, backups and deployment operations.
+
+Official references: https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm and https://www.oracle.com/africa/cloud/free/faq/.
 
 ## Pilot sequence
 
