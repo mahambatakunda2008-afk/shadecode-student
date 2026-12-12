@@ -66,7 +66,17 @@ export class OfflineSync {
     }
   }
   async queueMutation<T>(input: Omit<OfflineMutation<T>, "id" | "createdAt" | "attempts" | "ownerId">): Promise<OfflineMutation<T>> { const auth = await this.getCurrentUser(); if (!auth) throw new Error("Cannot queue offline mutation without an authenticated user"); return mutationQueue.enqueue({ ...input, ownerId: auth.user.id }); }
-  private async getCurrentUser() { const supabase = createClient(); const { data: { session } } = await supabase.auth.getSession(); if (!session?.user) return null; return { supabase, user: session.user, session }; }
+  private async getCurrentUser() {
+    // Remote sync is an optional transport. Do not construct a Supabase client
+    // when this deployment is intentionally running in local-only mode.
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!url || !anonKey || (typeof navigator !== "undefined" && !navigator.onLine)) return null;
+    const supabase = createClient();
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.user) return null;
+    return { supabase, user: session.user, session };
+  }
   private async syncExamSubmissions(): Promise<void> { const auth = await this.getCurrentUser(); if (!auth?.session?.access_token) return; const result = await syncQueuedExamSubmissions(auth.user.id, auth.session.access_token); if (result.pending > 0) console.warn("[OfflineSync] Exam submissions remain pending:", result.pending); }
   private async syncPendingGeneratedLessons(options: { manual?: boolean }): Promise<void> {
     try {
