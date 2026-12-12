@@ -5,7 +5,7 @@ Branch: `infra/cloud-run-pilot`
 
 ## Executive finding
 
-The deterministic question engine is a useful offline-capable foundation, but it is **not yet a syllabus-complete assessment bank**. Its current generator registry contains 181 parameterised generators across four subject families plus a junior mathematics set. Biology has no deterministic generator bank.
+The deterministic question engine is a useful offline-capable foundation, but it is **not yet a syllabus-complete assessment bank**. Its current generator registry contains 182 parameterised generators across four subject families plus a junior mathematics set. Biology has no deterministic generator bank.
 
 A generator's topic label or keyword match is not proof that it covers a Cambridge or ZIMSEC syllabus objective. The engine currently resolves topics through token overlap, so this inventory must not be presented as verified syllabus coverage.
 
@@ -15,13 +15,13 @@ Counts were taken from the generator registries on this branch.
 
 | Subject family | Generator count | Registry files | Distinct labels in registry |
 |---|---:|---|---:|
-| Physics | 45 | `physics.ts` | 15 |
+| Physics | 46 | `physics.ts` | 15 |
 | Mathematics (A-Level/general) | 69 | `maths.ts` | 25 |
 | Mathematics (junior) | 18 | `mathsJunior.ts` | 15 |
 | Computer Science | 39 | `computing.ts` | 10 |
 | Chemistry | 10 | `chemistry.ts` | 5 |
 | Biology | 0 | none | 0 |
-| **Total** | **181** | **5 files** | Labels overlap between mathematics sets |
+| **Total** | **182** | **5 files** | Labels overlap between mathematics sets |
 
 The registry is uneven. Physics and Mathematics have broader numerical coverage; Computer Science has algorithm/data-representation and selected hardware/network topics; Chemistry is currently concentrated on quantitative calculations. Biology has no deterministic bank.
 
