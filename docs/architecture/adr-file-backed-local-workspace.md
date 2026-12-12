@@ -1,0 +1,56 @@
+# ADR: File-backed local workspace for Cortex OS
+
+Status: accepted for a staged technical spike; not yet approved for production rollout
+Date: 2026-12-12
+Branch: infra/netlify-staging
+
+## Decision
+
+Evaluate SQLite compiled to WebAssembly and stored in the browser Origin Private File System (OPFS) as the primary structured local workspace for the web/PWA edition of Shadecode Student.
+
+The intended browser-side database is a per-origin private file, for example `cortex.db`, created automatically on first use. SQLite provides relational tables, indexes, constraints and transactions without requiring a hosted database provider for local study workflows.
+
+Run the SQLite engine in a dedicated Web Worker. Do not block the UI thread with database operations. Select and validate an OPFS VFS strategy that works with the actual Netlify response headers and the required browser matrix. Prefer a single coordinated database worker per origin until multi-tab locking has been proven.
+
+## What this does and does not mean
+
+- OPFS is browser-managed private storage. The app can create and manage the database without a file picker or cloud account.
+- OPFS files are not ordinary user-visible files. Users cannot browse to the database file in File Explorer.
+- Export/import must provide a user-controlled backup file. Use an explicit download or file picker flow, with an encrypted portable backup format.
+- If a user wants the database in a normal folder, use a user-initiated File System Access API flow where supported; never assume silent arbitrary filesystem access.
+- Browser storage remains subject to quotas, user clearing and browser/device loss. Request persistent storage where available, report storage health, and encourage backups.
+- The native/desktop editions may use a normal SQLite database file in the app's data directory, with the same repository contract and portable export format.
+
+## Existing system and migration constraints
+
+The current app already has multiple IndexedDB stores, including `shadecode-local-first` (records, operations, metadata and conflicts), plus offline lesson, note, quiz and other stores. Some code still depends on authenticated Supabase identity, including `mutateRecord`.
+
+Do not replace these stores in one step. First inventory every durable data domain and its current source of truth. Build a versioned, idempotent importer that copies existing local records into the new workspace, validates counts and ownership, and retains legacy data until the user has a verified backup and migration success. Never infer remote account ownership from a device ID.
+
+## Technical spike acceptance tests
+
+1. Build and load SQLite WASM in a dedicated worker under the current Next.js and Netlify staging configuration.
+2. Create/open `cortex.db` in OPFS automatically on HTTPS; close and reopen the app and verify records remain.
+3. Test transactions, schema migrations, interrupted writes, quota exhaustion, storage unavailable, and worker restart.
+4. Test the supported browsers actually used by target learners, including current Chromium/Chrome/Edge and Firefox; test Safari where it is in the support target.
+5. Test two tabs and worker lifecycle/locking. If reliable concurrency cannot be guaranteed, enforce one writer and coordinate tabs explicitly.
+6. Verify that the required VFS works without adding COOP/COEP headers that could break third-party assets. If headers are needed, audit the whole app before enabling them.
+7. Demonstrate export, import, encrypted backup/restore and integrity checks.
+8. Demonstrate a full offline study workflow without Supabase credentials, login or AI-provider keys.
+9. Measure bundle size, startup time, memory and query/write latency on low-end devices before deciding to ship it.
+
+## Rollout strategy
+
+- Keep the existing IndexedDB implementation intact during the spike.
+- Add a storage adapter and tests; do not let UI components depend directly on SQLite APIs.
+- If the spike passes, migrate one low-risk domain first, then expand domain by domain.
+- Keep a tested IndexedDB fallback for browsers where OPFS is unavailable or unreliable.
+- Do not dual-write indefinitely. Establish one canonical local store per migrated domain and a safe, resumable migration path.
+- Preserve optional Supabase sync as a separate transport. It is not the local persistence layer.
+- Keep AI provider integration separate from all storage decisions.
+
+## References
+
+- MDN, Origin Private File System: https://developer.mozilla.org/en-US/docs/Web/API/File_System_API/Origin_private_file_system
+- SQLite WASM, Persistent Storage Options: https://sqlite.org/wasm/doc/tip/persistence.md
+- MDN, Storage quotas and eviction criteria: https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria
