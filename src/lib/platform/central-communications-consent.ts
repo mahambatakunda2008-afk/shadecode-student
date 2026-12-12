@@ -11,12 +11,12 @@ export async function syncCentralCommunicationConsent(input: {
   const endpoint = process.env.SHADECODE_COMMUNICATIONS_API_URL?.trim();
   const key = process.env.SHADECODE_COMMUNICATIONS_API_KEY?.trim();
   if (!endpoint || !key) throw new Error("Shared Communications API is not configured.");
-  const consentUrl = endpoint.replace(/\\/messages\\/?$/, "/consents");
+  const consentUrl = endpoint.replace(/\/messages\/?$/, "/consents");
   if (consentUrl === endpoint) throw new Error("Shared Communications URL must target the messages endpoint.");
 
   const response = await fetch(consentUrl, {
     method: "PUT",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    headers: { Authorization: \`Bearer \${key}\`, "Content-Type": "application/json" },
     body: JSON.stringify({
       productId: "sc-student",
       channel: input.channel,
@@ -28,5 +28,5 @@ export async function syncCentralCommunicationConsent(input: {
     cache: "no-store",
     signal: AbortSignal.timeout(8000),
   });
-  if (!response.ok) throw new Error(`Central consent update failed (${response.status}).`);
+  if (!response.ok) throw new Error(\`Central consent update failed (\${response.status}).\`);
 }
