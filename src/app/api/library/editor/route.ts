@@ -71,7 +71,7 @@ export async function GET(request: NextRequest) {
       .select("*")
       .order("subject_id", { ascending: true })
       .order("topic_key", { ascending: true })
-      .limit(250);
+      .limit(2000);
     const subjectId = request.nextUrl.searchParams.get("subject_id");
     const curriculumVersionId = request.nextUrl.searchParams.get("curriculum_version_id");
     if (subjectId) query = query.eq("subject_id", subjectId);
