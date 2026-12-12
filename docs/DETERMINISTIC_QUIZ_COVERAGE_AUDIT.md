@@ -66,26 +66,26 @@ Do not claim full offline assessment coverage until the exact verified syllabus 
 
 A conservative registry now exists at `src/lib/exam/engine/coverage.ts`. It uses exact curriculum identity (`Cambridge International / 9702 / 2025-2027 / physics / topic_key`) and explicit generator IDs. It does not change runtime topic matching or claim objective-level completeness.
 
-The pilot maps 16 verified Physics subtopics and 26 exact learning-outcome knowledge keys to specific generator IDs. Each mapped outcome is now also bound to its exact `curriculum_knowledge.objective_keys` UUID from the verified Cambridge 9702 2025–27 database snapshot. The objective UUIDs are evidence links, not proof that the generator covers every interpretation or question style for that objective. Against the verified database snapshot of 300 Physics learning outcomes across 101 topic keys, these 26 linked outcomes represent 8.7% of outcomes and 15.8% of topic keys with at least one candidate mapping. The remaining 274 outcomes have no explicit mapping in this pilot. These percentages describe registry links only, not mastery, question-bank depth, or exam readiness. These remain **partial** topic mappings. An outcome key is not marked fully covered merely because one question form exists:
+The pilot maps 17 verified Physics subtopics and 30 exact learning-outcome knowledge keys to specific generator IDs. Each mapped outcome is now also bound to its exact `curriculum_knowledge.objective_keys` UUID from the verified Cambridge 9702 2025–27 database snapshot. The objective UUIDs are evidence links, not proof that the generator covers every interpretation or question style for that objective. Against the verified database snapshot of 300 Physics learning outcomes across 101 topic keys, these 30 linked outcomes represent 10.0% of outcomes and 16.8% of topic keys with at least one candidate mapping. The remaining 270 outcomes have no explicit mapping in this pilot. These percentages describe registry links only, not mastery, question-bank depth, or exam readiness. These remain **partial** topic mappings. An outcome key is not marked fully covered merely because one question form exists:
 - 1.4 Scalars and vectors: outcome 3 (perpendicular vector components)
 - 2.1 Equations of motion: outcome 7 (selected constant-acceleration calculations)
 - 3.1 Momentum and Newton's laws: outcome 2 (F = ma)
 - 3.3 Linear momentum and its conservation: outcome 2 (selected inelastic collision calculations)
 - 4.1 Turning effects of forces: outcome 2 (moment of a force)
 - 4.2 Equilibrium of forces: outcome 1 (principle of moments)
-- 4.3 Density and pressure: outcomes 1–2 (basic density and pressure)
+- 4.3 Density and pressure: outcomes 1–2, 4 and 6 (density, pressure, hydrostatic pressure use and upthrust calculation)
 - 5.1 Energy conservation: outcomes 1–7 (work, energy accounting, efficiency and power calculations)
 - 5.2 Gravitational potential and kinetic energy: outcomes 2 and 4 (use of the two energy equations)
 - 6.1 Stress and strain: outcomes 3–4 (Hooke's law and spring constant, using one narrow spring force-extension generator)
 - 6.2 Elastic and plastic behaviour: outcome 4 (elastic potential energy)
 - 7.1 Progressive waves: outcome 5 (wave-speed equation)
-- 9.3 Resistance and resistivity: outcomes 2 and 5 (Ohm's law)
+- 9.3 Resistance and resistivity: outcomes 2, 5 and 6 (Ohm's law and R = ρL/A)
 - 12.2 Centripetal acceleration: outcome 4 (centripetal-force equation)
 - 14.3 Specific heat capacity and specific latent heat: outcome 1 (specific heat capacity)
 - 23.2 Radioactive decay: outcome 4 (half-life calculation)
 
 Mappings that could not be tied to a matching generator form were removed, including the earlier candidates for 3.2, 9.1 and 11.1. The registry now records an explicit `outcomeMappings` entry per supported learning outcome, with only the generator IDs relevant to that outcome. It does not infer support for neighbouring outcomes.
 
-All 16 topic entries remain `partial`. Important gaps include graphical and qualitative explanations, practical methods, vector addition, drag and terminal velocity, full Newton's laws, 2D collision coverage, hydrostatic pressure and upthrust, Young modulus, intensity and CRO methods, resistivity and component I–V curves, centripetal acceleration equations, latent heat, and radioactive decay modelling. This is not complete syllabus coverage.
+All 16 topic entries remain `partial`. Important gaps include graphical and qualitative explanations, practical methods, vector addition, drag and terminal velocity, full Newton's laws, 2D collision coverage, hydrostatic pressure derivation and qualitative upthrust, Young modulus, intensity and CRO methods, resistivity and component I–V curves, centripetal acceleration equations, latent heat, and radioactive decay modelling. This is not complete syllabus coverage.
 
 A unit test verifies exact curriculum identity matching, rejects fuzzy fallback, checks every referenced generator ID exists, validates that every mapping has one or more UUID-shaped objective keys, and requires every mapping to remain explicitly partial. The objective-key IDs were read from verified `learning_outcome` records (`syllabus_id = cambridge-9702`, `syllabus_version = 2025-2027`, `subject_id = physics`). This is an initial reviewed topic-candidate layer, not a syllabus-complete assessment claim.
