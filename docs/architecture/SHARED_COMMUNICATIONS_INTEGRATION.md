@@ -35,3 +35,9 @@ Never expose the key through `NEXT_PUBLIC_*`, client components, logs, or source
 ## Current boundary
 
 The adapter is an integration seam only. No notification event is wired to it yet, and no message is sent while configuration is absent. The consent table is now present, but the user-facing consent controls and authenticated grant/withdraw endpoints are not yet implemented. Add those, plus quiet-hour/rate policies, before wiring event producers. SMS must additionally require a verified phone number. Real delivery remains disabled until the central platform has a real provider adapter and Zimbabwe-specific delivery, sender-ID, onboarding, and cost checks are complete.
+
+## Account consent controls
+
+The account settings card reads and updates the authenticated `/api/account/communication-consents` endpoint. Consent is stored per user, channel, and purpose in `platform_channel_consents`; defaults are off. WhatsApp consent can only be granted while an active WhatsApp identity is linked. SMS grants are rejected until a verified phone identity is available, and email grants require a verified account email. Unlinking a channel withdraws its existing consents.
+
+The consent migration must be applied before deploying these route changes. Until then, keep the new integration disabled.
