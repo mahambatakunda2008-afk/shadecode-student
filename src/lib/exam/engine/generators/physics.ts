@@ -334,6 +334,30 @@ export const physicsGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "physics.microscopic-current",
+    subject: "Physics",
+    topic: "Electric circuits",
+    keywords: ["electricity", "electric current", "microscopic current", "drift velocity", "number density", "charge carriers", "cross-sectional area", "circuits"],
+    build(rng) {
+      const numberDensityCoefficient = rng.int(2, 8);
+      const areaMm2 = rng.int(1, 5) / 10;
+      const driftSpeedMmS = rng.int(1, 9) / 10;
+      const exact = numberDensityCoefficient * areaMm2 * driftSpeedMmS * 1.6;
+      const { rounded, numeric } = sf3(exact, "A");
+      return {
+        question: `A metal wire has a charge-carrier number density of ${numberDensityCoefficient} × 10²⁸ m⁻³, a cross-sectional area of ${areaMm2} mm² and a drift speed of ${driftSpeedMmS} mm s⁻¹. Each charge carrier has charge magnitude 1.60 × 10⁻¹⁹ C. Calculate the current in the wire, to 3 significant figures (A).`,
+        numeric,
+        working: [
+          "Use the microscopic current equation I = Anvq.",
+          `Convert area: A = ${areaMm2} × 10⁻⁶ m²; convert drift speed: v = ${driftSpeedMmS} × 10⁻³ m s⁻¹.`,
+          `I = (${numberDensityCoefficient} × 10²⁸) × (${areaMm2} × 10⁻⁶) × (${driftSpeedMmS} × 10⁻³) × (1.60 × 10⁻¹⁹) = ${rounded} A.`,
+        ],
+        marks: 3,
+        params: { numberDensityCoefficient, areaMm2, driftSpeedMmS, exact },
+      };
+    },
+  },
+  {
     id: "physics.ohms-law",
     subject: "Physics",
     topic: "Electric circuits",
