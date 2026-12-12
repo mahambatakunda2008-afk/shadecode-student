@@ -105,7 +105,7 @@ export default function AdminLearningAssetsPage() {
   };
 
   return (
-    <main style={{ minHeight: "100vh", padding: 20 }}>
+    <div style={{ minHeight: "100vh", padding: 20 }}>
       <div style={{ maxWidth: 1120, margin: "0 auto" }}>
         <header style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "flex-start", flexWrap: "wrap" }}>
           <div>
@@ -156,6 +156,6 @@ export default function AdminLearningAssetsPage() {
           </section>
         </div>
       </div>
-    </main>
+    </div>
   );
 }
