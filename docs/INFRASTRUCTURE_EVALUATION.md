@@ -150,3 +150,24 @@ Dashboard inspection showed two runtime secrets (AMBASSADOR_ADMIN_SECRET and CRO
 The main-site branch uses Next.js, React 19, vinext and the Cloudflare Vite plugin, with Node 26 declared for local tooling. The Cloudflare deployment is therefore a distinct compatibility track. Validate route coverage, form/API behaviour, caching, runtime secrets, observability and rollback before treating it as equivalent to the standard Next.js/Vercel deployment.
 
 Do not redirect the main domain or assume the Worker is a complete backend replacement solely because its production environment is deployed. Confirm all user journeys and external dependencies first.
+
+## Container pilot result (2026-12-12)
+
+A clean pilot branch, `infra/cloud-run-pilot`, was created from the current `main` branch rather than merging the older, heavily divergent `infra/portable-container-host` branch.
+
+The pilot adds a Node.js 24 multi-stage Dockerfile, Next.js standalone output, a non-root runtime, a `/api/ping` health endpoint, and separate GitHub Actions smoke workflows. The workflows build and run the production container on both architectures:
+
+| Check | GitHub Actions run | Result |
+|---|---:|---|
+| ARM64 image build, non-root/secret-boundary checks, container startup and health endpoint | 48954122946 | PASS |
+| x86_64 image build, non-root/secret-boundary checks, container startup and health endpoint | 48954123020 | PASS |
+
+Both workflows completed successfully. The health check exercised the container on port 8080, mapped to the test runner's local port, and confirmed `/api/ping` responded. The security step confirmed the runtime user is non-root and that server secrets were not embedded in the image.
+
+**What this proves:** the current pilot branch can produce runnable production container images for both common CPU architectures and obeys the basic Cloud Run container port contract.
+
+**What it does not yet prove:** full authenticated user journeys, Supabase session refresh, real PDF learning, native image/canvas processing under production workloads, service-worker behaviour on a staging origin, load/concurrency, regional latency, backup/restore, or Cloud Run deployment. These remain release gates.
+
+The two smoke workflows are deliberately restricted to the pilot branch and manual dispatch. They do not publish an image, deploy a service, change DNS, or create billable cloud resources.
+
+**Next technical step:** run deeper integration tests against a safe non-production Supabase project and representative PDF/image fixtures. After those pass, publish an immutable image to a registry. Cloud Run staging remains blocked on verified Google Cloud project access, billing and spending controls. No production migration is approved.
