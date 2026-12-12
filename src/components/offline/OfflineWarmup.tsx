@@ -53,20 +53,32 @@ export default function OfflineWarmup() {
           concurrency: 2,
         });
 
-        const curriculumResult = await provisionVerifiedCurriculum({
-          userId,
-          accessToken: session.access_token,
-          getExistingIds: async (ownerId) => new Set((await offlineStorage.getCurriculumKnowledge(ownerId)).map((item) => item.id)),
-          save: (items, ownerId) => offlineStorage.saveCurriculumKnowledge(items, ownerId),
-        });
+        let curriculumResult = { total: 0, downloaded: 0, alreadyPresent: 0, failed: 0 };
+        try {
+          curriculumResult = await provisionVerifiedCurriculum({
+            userId,
+            accessToken: session.access_token,
+            getExistingIds: async (ownerId) => new Set((await offlineStorage.getCurriculumKnowledge(ownerId)).map((item) => item.id)),
+            save: (items, ownerId) => offlineStorage.saveCurriculumKnowledge(items, ownerId),
+          });
+        } catch (error) {
+          console.warn("[OfflineProvisioning] Verified curriculum pack will retry:", error);
+          curriculumResult.failed = 1;
+        }
 
-        const quizResult = await provisionLearnerQuizzes({
-          lessonIds: result.lessonRoutes.map((route) => route.slice("/learn/".length)),
-          accessToken: session.access_token,
-          isReady: async (lessonId) => Boolean(await offlineStorage.getQuiz(lessonId, userId)),
-          download: (lessonId, quiz) => downloadManager.downloadQuiz(lessonId, quiz, userId),
-          concurrency: 2,
-        });
+        let quizResult = { total: result.lessonRoutes.length, ready: 0, downloaded: 0, alreadyReady: 0, unavailable: 0, failed: 0 };
+        try {
+          quizResult = await provisionLearnerQuizzes({
+            lessonIds: result.lessonRoutes.map((route) => route.slice("/learn/".length)),
+            accessToken: session.access_token,
+            isReady: async (lessonId) => Boolean(await offlineStorage.getQuiz(lessonId, userId)),
+            download: (lessonId, quiz) => downloadManager.downloadQuiz(lessonId, quiz, userId),
+            concurrency: 2,
+          });
+        } catch (error) {
+          console.warn("[OfflineProvisioning] Offline quiz packs will retry:", error);
+          quizResult.failed = quizResult.total;
+        }
 
         // Warm each dynamic lesson document in the background. The learner never
         // has to visit a lesson to make its route shell available offline.
