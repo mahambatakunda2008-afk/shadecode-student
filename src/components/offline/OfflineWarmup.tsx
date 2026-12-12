@@ -38,6 +38,18 @@ export default function OfflineWarmup() {
     if (!userId) return;
     let cancelled = false;
     let running = false;
+    let retryTimer: number | undefined;
+    let retryAttempt = 0;
+
+    const scheduleRetry = () => {
+      if (cancelled || !navigator.onLine || retryTimer !== undefined) return;
+      const delay = Math.min(15 * 60_000, 30_000 * 2 ** Math.min(retryAttempt, 5));
+      retryAttempt += 1;
+      retryTimer = window.setTimeout(() => {
+        retryTimer = undefined;
+        void provision();
+      }, delay);
+    };
 
     const provision = async () => {
       if (cancelled || running || !navigator.onLine) return;
@@ -126,8 +138,12 @@ export default function OfflineWarmup() {
             );
           } catch { /* IndexedDB remains the source of truth for lesson content. */ }
         }
+        const retryableFailures = result.failed + curriculumResult.failed + publishedLessonResult.failed + quizResult.failed;
+        if (retryableFailures > 0) scheduleRetry();
+        else retryAttempt = 0;
       } catch (error) {
         console.warn("[OfflineProvisioning] Lesson catalogue provisioning will retry:", error);
+        scheduleRetry();
       } finally {
         running = false;
       }
@@ -138,6 +154,7 @@ export default function OfflineWarmup() {
     window.addEventListener("online", onOnline);
     return () => {
       cancelled = true;
+      if (retryTimer !== undefined) window.clearTimeout(retryTimer);
       window.removeEventListener("online", onOnline);
     };
   }, [userId, provisioningProfileKey]);
