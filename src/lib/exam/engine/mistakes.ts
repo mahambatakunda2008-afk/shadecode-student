@@ -696,8 +696,8 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.v2) * n(p.time), "used-final-velocity-rectangle", "The velocity changes linearly. Use the average of the initial and final velocities."],
   ],
   "physics.velocity-from-displacement-time-graph": (p) => [
-    [(n(p.s2) - n(p.s1)) / n(p.t2), "used-final-time-instead-of-time-interval", "Gradient uses the change in time, t₂ − t₁, not the final time alone."],
-    [n(p.s2) / n(p.t2), "used-coordinate-ratio", "Velocity is the gradient Δs/Δt. Do not divide one coordinate by the other."],
+    [n(p.velocity) * 2, "doubled-graph-gradient", "Velocity is the gradient Δs/Δt. Do not double the calculated gradient."],
+    [n(p.velocity) / 2, "halved-graph-gradient", "Use the full change in displacement divided by the full change in time; do not halve the gradient."],
   ],
 
 };
