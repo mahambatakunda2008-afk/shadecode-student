@@ -51,13 +51,21 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [isAdmin, setIsAdmin] = useState(false);
-  const supabase = useMemo(() => createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!), []);
+  // Next.js may prerender this client component during a deployment build.
+  // Defer client creation until the public Supabase configuration is present.
+  const supabase = useMemo(() => {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!url || !anonKey) return null;
+    return createBrowserClient(url, anonKey);
+  }, []);
   const isCompLab = pathname === "/comp-lab" || pathname.startsWith("/comp-lab/");
 
   useEffect(() => installLearningEventSync(), []);
   useEffect(() => installTractionSync(), []);
 
   useEffect(() => {
+    if (!supabase) return;
     let cancelled = false;
     const bootstrap = async () => {
       try {
