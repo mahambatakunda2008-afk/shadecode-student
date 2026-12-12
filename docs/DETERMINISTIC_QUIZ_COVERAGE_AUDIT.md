@@ -66,7 +66,7 @@ Do not claim full offline assessment coverage until the exact verified syllabus 
 
 A conservative registry now exists at `src/lib/exam/engine/coverage.ts`. It uses exact curriculum identity (`Cambridge International / 9702 / 2025-2027 / physics / topic_key`) and explicit generator IDs. It does not change runtime topic matching or claim objective-level completeness.
 
-The pilot now maps 16 verified Physics subtopics and 25 exact learning-outcome knowledge keys to the specific generator IDs that assess each mapped outcome. These remain **partial** topic mappings. An outcome key is not marked fully covered merely because one question form exists:
+The pilot maps 16 verified Physics subtopics and 25 exact learning-outcome knowledge keys to specific generator IDs. Each mapped outcome is now also bound to its exact `curriculum_knowledge.objective_keys` UUID from the verified Cambridge 9702 2025–27 database snapshot. The objective UUIDs are evidence links, not proof that the generator covers every interpretation or question style for that objective. These remain **partial** topic mappings. An outcome key is not marked fully covered merely because one question form exists:
 - 1.4 Scalars and vectors: outcome 3 (perpendicular vector components)
 - 2.1 Equations of motion: outcome 7 (selected constant-acceleration calculations)
 - 3.1 Momentum and Newton's laws: outcome 2 (F = ma)
@@ -88,4 +88,4 @@ Mappings that could not be tied to a matching generator form were removed, inclu
 
 All 16 topic entries remain `partial`. Important gaps include graphical and qualitative explanations, practical methods, vector addition, drag and terminal velocity, full Newton's laws, 2D collision coverage, hydrostatic pressure and upthrust, Young modulus, intensity and CRO methods, resistivity and component I–V curves, centripetal acceleration equations, latent heat, and radioactive decay modelling. This is not complete syllabus coverage.
 
-A unit test verifies exact identity matching, rejects fuzzy fallback, checks every referenced generator ID exists, and requires every mapping to remain explicitly partial. This is an initial reviewed topic-candidate layer, not a syllabus-complete assessment claim.
+A unit test verifies exact curriculum identity matching, rejects fuzzy fallback, checks every referenced generator ID exists, validates that every mapping has one or more UUID-shaped objective keys, and requires every mapping to remain explicitly partial. The objective-key IDs were read from verified `learning_outcome` records (`syllabus_id = cambridge-9702`, `syllabus_version = 2025-2027`, `subject_id = physics`). This is an initial reviewed topic-candidate layer, not a syllabus-complete assessment claim.
