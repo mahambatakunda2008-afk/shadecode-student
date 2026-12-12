@@ -63,7 +63,7 @@ export async function GET(req: Request) {
     if (profileError) throw profileError;
     const selected = identities(profile?.curriculum_subjects);
     if (selected.length === 0) {
-      return NextResponse.json({ identities: [], knowledge: [], page: { offset, limit, total: 0, hasMore: false } });
+      return NextResponse.json({ identities: [], knowledge: [], assets: [], page: { offset, limit, total: 0, hasMore: false }, assetPage: { offset, limit, total: 0, hasMore: false } });
     }
 
     // Read only verified material matching the learner's exact board, qualification,
