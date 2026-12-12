@@ -808,4 +808,46 @@ export const physicsGenerators: QuestionGenerator[] = [
   { id: "physics.electrical-resistivity", subject: "Physics", topic: "Electric circuits", keywords: ["resistivity","resistance","conductor","length","cross-sectional area","electricity"], build(rng) {
     const rho = rng.pick([1,1.5,2,2.5]) * 1e-6, length = rng.int(2,10), area = rng.int(2,10) * 1e-6, resistance = rho * length / area, result = sf3(resistance, "ohm");
     return { question: "A wire has resistivity " + rho.toExponential(2) + " Ω m, length " + length + " m and cross-sectional area " + area.toExponential(2) + " m². Calculate its resistance to 3 significant figures (Ω).", numeric: result.numeric, working: ["Use R = ρL/A.", "R = (" + rho.toExponential(2) + " × " + length + ") ÷ " + area.toExponential(2) + " = " + result.rounded + " Ω."], marks: 2, params: { rho, length, area, resistance } }; } },
+
+  {
+    id: "physics.displacement-from-velocity-time-graph",
+    subject: "Physics",
+    topic: "Kinematics",
+    keywords: ["kinematics", "velocity-time graph", "area", "displacement", "graph", "trapezium"],
+    build(rng) {
+      const v1 = rng.int(1, 6) * 2;
+      const v2 = rng.int(1, 6) * 2;
+      const time = rng.int(2, 8);
+      const displacement = (v1 + v2) * time / 2;
+      return {
+        question: "A velocity–time graph is a straight line from " + v1 + " m s⁻¹ at t = 0 s to " + v2 + " m s⁻¹ at t = " + time + " s. Calculate the displacement in this interval (m).",
+        numeric: exactInteger(displacement),
+        working: ["Displacement is the area under a velocity–time graph.", "The area is a trapezium: s = ½(v₁ + v₂)t.", "s = ½(" + v1 + " + " + v2 + ") × " + time + " = " + displacement + " m."],
+        marks: 2,
+        params: { v1, v2, time, displacement },
+      };
+    },
+  },
+  {
+    id: "physics.velocity-from-displacement-time-graph",
+    subject: "Physics",
+    topic: "Kinematics",
+    keywords: ["kinematics", "displacement-time graph", "gradient", "velocity", "graph", "slope"],
+    build(rng) {
+      const velocity = rng.int(2, 8);
+      const t1 = rng.int(1, 4);
+      const interval = rng.int(2, 6);
+      const s1 = rng.int(0, 10);
+      const t2 = t1 + interval;
+      const s2 = s1 + velocity * interval;
+      return {
+        question: "A straight section of a displacement–time graph passes through (" + t1 + " s, " + s1 + " m) and (" + t2 + " s, " + s2 + " m). Calculate the velocity (m s⁻¹).",
+        numeric: exactInteger(velocity),
+        working: ["Velocity is the gradient of a displacement–time graph.", "v = change in displacement ÷ change in time.", "v = (" + s2 + " − " + s1 + ") ÷ (" + t2 + " − " + t1 + ") = " + velocity + " m s⁻¹."],
+        marks: 2,
+        params: { velocity, t1, t2, s1, s2, interval },
+      };
+    },
+  },
+
 ];
