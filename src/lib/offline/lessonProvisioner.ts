@@ -7,6 +7,7 @@ export type ProvisionableLesson = {
 };
 
 export type LessonProvisionResult = {
+  lessonRoutes: string[];
   total: number;
   ready: number;
   downloaded: number;
@@ -66,7 +67,7 @@ export async function provisionLearnerLessons(options: {
   }
 
   const result: LessonProvisionResult = {
-    total: 0, ready: 0, downloaded: 0, alreadyReady: 0, incomplete: 0, failed: 0,
+    lessonRoutes: [], total: 0, ready: 0, downloaded: 0, alreadyReady: 0, incomplete: 0, failed: 0,
   };
   const lessons: ProvisionableLesson[] = [];
 
@@ -86,6 +87,7 @@ export async function provisionLearnerLessons(options: {
   }
 
   result.total = lessons.length;
+  result.lessonRoutes = lessons.map((lesson) => `/learn/${lesson.id}`);
   let cursor = 0;
   const worker = async () => {
     while (cursor < lessons.length) {
