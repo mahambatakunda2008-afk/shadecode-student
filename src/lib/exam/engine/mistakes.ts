@@ -667,6 +667,39 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.sizeMB)*8*n(p.rateMbps), "multiplied-instead-of-divided", "Transmission time is data divided by data rate, not multiplied by it."],
   ],
 
+
+  "physics.derived-absolute-uncertainty": (p) => [
+    [n(p.dx) - n(p.dy), "subtracted-absolute-uncertainties", "For a sum, add the absolute uncertainties. Do not subtract one uncertainty from the other."],
+    [n(p.dx), "used-only-first-uncertainty", "Include the uncertainty from both measured quantities when finding the uncertainty in their sum."],
+  ],
+  "physics.derived-percentage-uncertainty": (p) => [
+    [n(p.dx), "used-only-first-percentage", "For a product, add the percentage uncertainties from both measured quantities."],
+    [Math.abs(n(p.dx) - n(p.dy)), "subtracted-percentage-uncertainties", "For a product, add the percentage uncertainties. Do not subtract them."],
+  ],
+  "physics.hydrostatic-pressure": (p) => [
+    [n(p.density) * n(p.depth), "omitted-gravitational-field-strength", "Hydrostatic pressure depends on density, gravitational field strength and depth: Δp = ρgΔh."],
+    [9.81 * n(p.depth), "omitted-liquid-density", "Include the liquid density in Δp = ρgΔh."],
+    [n(p.density) * 9.81, "omitted-depth", "Pressure increases with depth. Multiply by the vertical depth below the surface."],
+  ],
+  "physics.upthrust": (p) => [
+    [n(p.density) * n(p.volume), "omitted-gravitational-field-strength", "Upthrust is the weight of displaced fluid: F = ρgV."],
+    [9.81 * n(p.volume), "omitted-fluid-density", "Use the density of the displaced fluid as well as its volume and g."],
+    [n(p.density) * 9.81, "omitted-displaced-volume", "The displaced volume is required in F = ρgV."],
+  ],
+  "physics.electrical-resistivity": (p) => [
+    [n(p.rho) * n(p.area) / n(p.length), "inverted-length-area-ratio", "Use R = ρL/A. Length is multiplied and cross-sectional area divides."],
+    [n(p.rho) * n(p.length), "omitted-cross-sectional-area", "Divide ρL by the cross-sectional area to calculate resistance."],
+    [n(p.length) / n(p.area), "omitted-resistivity", "Include the material's resistivity: R = ρL/A."],
+  ],
+  "physics.displacement-from-velocity-time-graph": (p) => [
+    [n(p.v1) * n(p.time), "used-initial-velocity-rectangle", "The velocity changes linearly. Use the trapezium area, not a rectangle at the initial velocity."],
+    [n(p.v2) * n(p.time), "used-final-velocity-rectangle", "The velocity changes linearly. Use the average of the initial and final velocities."],
+  ],
+  "physics.velocity-from-displacement-time-graph": (p) => [
+    [(n(p.s2) - n(p.s1)) / n(p.t2), "used-final-time-instead-of-time-interval", "Gradient uses the change in time, t₂ − t₁, not the final time alone."],
+    [n(p.s2) / n(p.t2), "used-coordinate-ratio", "Velocity is the gradient Δs/Δt. Do not divide one coordinate by the other."],
+  ],
+
 };
 
 export const MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = { ...CORE_MISTAKES, ...JUNIOR_MISTAKES };
