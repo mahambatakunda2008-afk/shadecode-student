@@ -736,6 +736,17 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(exact).toBe(current * time);
     expect(exact).toBe(n(p.charge));
   },
+  "physics.microscopic-current": (p, exact) => {
+    const density = n(p.numberDensityCoefficient) * 1e28;
+    const area = n(p.areaMm2) * 1e-6;
+    const driftSpeed = n(p.driftSpeedMmS) * 1e-3;
+    const expected = density * area * driftSpeed * 1.6e-19;
+    expect(n(p.numberDensityCoefficient)).toBeGreaterThanOrEqual(2);
+    expect(n(p.areaMm2)).toBeGreaterThan(0);
+    expect(n(p.driftSpeedMmS)).toBeGreaterThan(0);
+    near(exact, expected, 1e-10);
+    near(exact, n(p.exact), 1e-10);
+  },
   "physics.ohms-law": (p, exact) => near(exact * n(p.r), n(p.v)),
   "physics.wave-speed": (p, exact) => near(exact / n(p.f), n(p.lambda), 1e-9),
   "physics.pressure": (p, exact) => near(exact * n(p.a), n(p.f)),
