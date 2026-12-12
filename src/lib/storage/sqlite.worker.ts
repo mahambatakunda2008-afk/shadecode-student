@@ -27,6 +27,7 @@ const worker = self as DedicatedWorkerGlobalScope;
 let db: SqliteDb | null = null;
 let pool: Pool | null = null;
 let releaseDatabaseLock: (() => void) | null = null;
+let closeRequestId: number | null = null;
 let openError: string | null = null;
 
 const opened = new Promise<void>((resolve) => {
@@ -58,6 +59,10 @@ const opened = new Promise<void>((resolve) => {
         await new Promise<void>((release) => { releaseDatabaseLock = release; });
         db.close();
         db = null;
+        if (closeRequestId !== null) {
+          worker.postMessage({ id: closeRequestId, result: { closed: true } });
+          closeRequestId = null;
+        }
       });
     } catch (error) {
       openError = error instanceof Error ? error.message : String(error);
@@ -151,8 +156,9 @@ worker.addEventListener("message", (event: MessageEvent<RequestMessage>) => {
           });
           break;
         case "close":
-          reply(message.id, { closed: true });
-          releaseDatabaseLock?.();
+          if (!releaseDatabaseLock) throw new Error("The SQLite database lock cannot be released.");
+          closeRequestId = message.id;
+          releaseDatabaseLock();
           break;
       }
     } catch (error) {
