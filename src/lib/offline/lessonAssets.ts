@@ -26,8 +26,9 @@ export function collectLessonAssetUrls(value: unknown, origin: string): string[]
 }
 
 export async function cacheLessonAssets(value: unknown): Promise<{ cached: string[]; missing: string[] }> {
-  if (typeof window === "undefined" || !("caches" in window) || typeof fetch !== "function") return { cached: [], missing: [] };
+  if (typeof window === "undefined") return { cached: [], missing: [] };
   const urls = collectLessonAssetUrls(value, window.location.origin);
+  if (!("caches" in window) || typeof fetch !== "function") return { cached: [], missing: urls };
   const cached: string[] = [];
   const missing: string[] = [];
   let cache: Cache;
