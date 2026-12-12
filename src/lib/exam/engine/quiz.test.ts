@@ -78,6 +78,20 @@ describe("buildEngineQuiz", () => {
     }
   });
 
+  it("builds deterministic kinematics graph questions", () => {
+    const ids = ["physics.displacement-from-velocity-time-graph", "physics.velocity-from-displacement-time-graph"];
+    for (const id of ids) {
+      const generator = ALL_GENERATORS.find((item) => item.id === id)!;
+      expect(generator, id).toBeDefined();
+      for (let seed = 1; seed <= 100; seed++) {
+        const item = generator.build(createRng(seed * 991));
+        expect(item).toEqual(generator.build(createRng(seed * 991)));
+        expect(Number.isFinite(item.numeric.exact)).toBe(true);
+        expect(item.numeric.tolerance).toBeGreaterThan(0);
+      }
+    }
+  });
+
   it("retains exact generator topics for the 9702 baseline pilot", () => {
     const topics = [
       "Kinematics",
