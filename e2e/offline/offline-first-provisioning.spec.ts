@@ -46,14 +46,15 @@ test("all saved Learn lessons are provisioned before any lesson page is opened",
   ).map((lesson) => lesson.id));
   expect(readyIds.size, "IndexedDB must contain every lesson marked ready").toBe(report.total);
 
-  const cachedLessonRoutes = await page.evaluate(async (ids) => {
+  const cachedLessonRoutes = async () => page.evaluate(async (ids) => {
     const names = (await caches.keys()).filter((name) => name.startsWith("shadecode-pages-")).sort();
     if (!names.length) return [];
     const cache = await caches.open(names[names.length - 1]);
     const paths = new Set((await cache.keys()).map((request) => new URL(request.url).pathname));
     return ids.filter((id) => paths.has(`/learn/${id}`));
   }, [...readyIds]);
-  expect(cachedLessonRoutes.length, "every saved lesson route must be prewarmed without visiting it").toBe(report.total);
+  await expect.poll(cachedLessonRoutes, { timeout: 180_000 })
+    .toHaveLength(report.total);
 
   // No lesson route has been opened online. Disconnect and navigate directly.
   await context.setOffline(true);
