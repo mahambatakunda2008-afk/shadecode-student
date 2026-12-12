@@ -4,7 +4,7 @@ create table if not exists public.platform_channel_consents (
   user_id uuid not null references auth.users(id) on delete cascade,
   channel text not null check (channel in ('whatsapp', 'sms', 'email')),
   purpose text not null check (purpose in ('study_session_reminder', 'exam_approaching', 'important_learning_alert')),
-  status text not null default 'withdrawn' check (status in ('granted', 'withdrawn')),
+  status text not null check (status in ('granted', 'withdrawn')),
   source text not null,
   granted_at timestamptz,
   withdrawn_at timestamptz,
