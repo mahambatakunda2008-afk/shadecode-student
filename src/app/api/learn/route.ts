@@ -139,7 +139,13 @@ export async function GET(req: Request) {
   let auth: AuthContext | null = null;
   try {
     auth = await authenticateRequest(req); if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    const url = new URL(req.url); const subjectId = url.searchParams.get("subjectId") ?? "all"; const lessonId = url.searchParams.get("lessonId"); const { supabase, user } = auth;
+    const url = new URL(req.url); const subjectId = url.searchParams.get("subjectId") ?? "all"; const lessonId = url.searchParams.get("lessonId"); const offlineCatalogue = url.searchParams.get("offlineCatalogue") === "1"; const { supabase, user } = auth;
+    const offsetValue = Number(url.searchParams.get("offset") ?? 0);
+    const limitValue = Number(url.searchParams.get("limit") ?? 50);
+    if (offlineCatalogue && (!Number.isSafeInteger(offsetValue) || offsetValue < 0 ||
+        !Number.isSafeInteger(limitValue) || limitValue < 1 || limitValue > 100)) {
+      return NextResponse.json({ error: "Invalid offline catalogue page." }, { status: 400 });
+    }
     const [{ data: profileData }, { data: subjectRows, error: subjectsError }] = await Promise.all([
       supabase.from("profiles").select("xp, streak, level, subjects").eq("id", user.id).maybeSingle(),
       supabase.from("subjects").select("id, name").eq("user_id", user.id).order("name", { ascending: true }),
@@ -160,10 +166,28 @@ export async function GET(req: Request) {
       if (!lessonData) return NextResponse.json({ error: "Lesson not found." }, { status: 404 });
       const response: LearnDetailResponse = { lesson: toLearnLesson(lessonData as LearnLessonRow, subjectById) }; return NextResponse.json(response);
     }
-    const { data: allLessonData, error: allLessonsError } = await supabase.from("learn_lessons").select("id, subject_id, topic, title, description, difficulty, progress, updated_at, blocks").eq("user_id", user.id).order("updated_at", { ascending: false });
-    if (allLessonsError) return NextResponse.json({ subjects: buildSubjectTabs(subjects, []), lessons: [], summary });
+    let lessonsQuery = supabase.from("learn_lessons")
+      .select("id, subject_id, topic, title, description, difficulty, progress, updated_at, blocks", offlineCatalogue ? { count: "exact" } : undefined)
+      .eq("user_id", user.id)
+      .order("updated_at", { ascending: false });
+    if (offlineCatalogue) lessonsQuery = lessonsQuery.range(offsetValue, offsetValue + limitValue - 1);
+    const { data: allLessonData, error: allLessonsError, count: lessonCount } = await lessonsQuery;
+    if (allLessonsError) return NextResponse.json({ subjects: buildSubjectTabs(subjects, []), lessons: [], summary }, { status: 500 });
     const allLessons = (allLessonData ?? []) as LearnLessonRow[]; const filtered = subjectId === "all" ? allLessons : allLessons.filter(l => l.subject_id === subjectId);
-    const response: LearnListResponse = { subjects: buildSubjectTabs(subjects, allLessons), lessons: filtered.map(l => toLearnLesson(l, subjectById)), summary }; return NextResponse.json(response);
+    const response: LearnListResponse & { page?: { offset: number; limit: number; total: number; hasMore: boolean } } = {
+      subjects: buildSubjectTabs(subjects, allLessons),
+      lessons: filtered.map(l => toLearnLesson(l, subjectById)),
+      summary,
+      ...(offlineCatalogue ? {
+        page: {
+          offset: offsetValue,
+          limit: limitValue,
+          total: lessonCount ?? 0,
+          hasMore: offsetValue + allLessons.length < (lessonCount ?? 0),
+        },
+      } : {}),
+    };
+    return NextResponse.json(response);
   } catch (err: any) {
     log.apiFailure({ route: "/api/learn", method: "GET", error: err.message || String(err), userId: auth?.user?.id }); return NextResponse.json({ error: "Something went wrong" }, { status: 500 });
   }
