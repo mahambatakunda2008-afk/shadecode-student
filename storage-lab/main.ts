@@ -19,7 +19,16 @@ let workspace: SQLiteWorkspace | null = null;
 window.__storageTest = {
   async open() {
     if (!workspace) workspace = new SQLiteWorkspace();
-    return workspace.health();
+    try {
+      return await workspace.health();
+    } catch (error) {
+      // A worker that failed to acquire the lock cannot become healthy later.
+      // Dispose it so the next explicit retry starts a fresh worker.
+      const failed = workspace;
+      workspace = null;
+      await failed.close().catch(() => undefined);
+      throw error;
+    }
   },
   async health() {
     if (!workspace) throw new Error("Workspace has not been opened.");
