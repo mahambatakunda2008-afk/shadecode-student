@@ -37,6 +37,8 @@ export class RateLimiter {
 
 export const aiEndpointLimiter = new RateLimiter({ windowMs: 60_000, maxRequests: 10 });
 export const generalApiLimiter = new RateLimiter({ windowMs: 60_000, maxRequests: 100 });
+// Offline packages are deterministic and must be provisionable in resumable catalog batches.
+export const offlineQuizLimiter = new RateLimiter({ windowMs: 60_000, maxRequests: 300 });
 export const authLimiter = new RateLimiter({ windowMs: 15 * 60_000, maxRequests: 5 });
 
 /** Uses the complete bearer token only as a server-local identifier; never logs or returns it. */
