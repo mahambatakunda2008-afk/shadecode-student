@@ -41,7 +41,7 @@ export async function provisionPublishedLessons(options: {
   userId: string;
   accessToken: string;
   fetcher?: typeof fetch;
-  isReady: (lessonId: string, userId: string) => Promise<boolean>;
+  isReady: (lesson: OfflineLesson, userId: string) => Promise<boolean>;
   download: (lesson: OfflineLesson, userId: string) => Promise<void>;
 }): Promise<PublishedAssetProvisionResult> {
   if (!options.userId || !options.accessToken) {
@@ -114,7 +114,7 @@ export async function provisionPublishedLessons(options: {
     while (cursor < lessons.length) {
       const lesson = lessons[cursor++];
       try {
-        if (await options.isReady(lesson.id, options.userId)) {
+        if (await options.isReady(lesson, options.userId)) {
           result.alreadyReady += 1;
           continue;
         }
