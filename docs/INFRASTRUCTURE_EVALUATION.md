@@ -24,7 +24,8 @@ Repository: mahambatakunda2008-afk/shadecode-student, default branch main.
 - The paper-learning API route explicitly selects the Node.js runtime and declares maxDuration = 90.
 - Offline support is implemented by a hand-maintained public/sw.js registered at the root scope. The worker deliberately does not intercept API calls or writes.
 - Sentry is configured. The package manifest also contains Vercel Analytics and Speed Insights dependencies, which need a portability review.
-- **Main branch:** no root Dockerfile or .dockerignore is present. A separate existing branch, infra/portable-container-host, already contains a Node.js 24 multi-stage Dockerfile, .dockerignore, Next.js standalone output, /api/ping health route, and ARM64/x86-64 container smoke workflows. Both architecture smoke workflows report success (runs 23 and 18). The branch is 71 commits ahead of main and 4 commits behind main as of this assessment, so it must not be merged wholesale without review.
+- **Main branch:** no root Dockerfile or .dockerignore is present. An existing branch, infra/portable-container-host, contains a Node.js 24 multi-stage Dockerfile, .dockerignore, Next.js standalone output, /api/ping health route, and ARM64/x86-64 smoke workflows. Both architecture smoke workflows reported success (runs 23 and 18). However, that branch is 71 commits ahead of main and 4 commits behind main, so it must not be merged wholesale without review.
+- A clean pilot branch, infra/cloud-run-pilot, has now been created from current main. It selectively reuses the container approach, sets the runtime port to 8080 for Cloud Run, and adds fresh x86-64 and ARM64 build-and-smoke workflows. These new runs are pending/in progress; do not call the new pilot verified until both pass.
 - The manual OCI publishing workflow has also been copied onto main, but main does not yet contain the Dockerfile it expects. Do not run that publishing workflow on main until the portable container files are safely integrated and the build is verified.
 - No root Netlify config, Cloudflare Wrangler config, Firebase App Hosting config, or Cloud Build config was found on main.
 
@@ -73,9 +74,9 @@ Important operational note: Cloud Run custom-domain mapping is not available in 
 
 ### Pilot 1: container portability
 
-- Audit infra/portable-container-host first. Reuse its Dockerfile, standalone output, health endpoint and ARM64/x86-64 smoke workflows rather than creating duplicates.
-- Reconcile the branch's 71 commits ahead and 4 commits behind main. Review the full diff and cherry-pick or merge only after confirming that the branch's application code and database migrations are compatible with current main.
-- Confirm the existing successful ARM64 and x86-64 smoke runs are against the intended current source and rerun them after reconciliation.
+- Use infra/cloud-run-pilot as the clean, current-main-based pilot. It carries the selected portable container files without importing the older branch's unrelated commits.
+- Keep infra/portable-container-host as the reference implementation and audit source; do not merge its 71-commit delta wholesale.
+- Confirm the new ARM64 and x86-64 smoke workflows pass against the current main source before publishing any image.
 - Build locally with the repository's locked npm dependencies.
 - Run the production container locally and test health, auth, PDF processing, image processing, service worker and API routes.
 - Use a non-production Supabase project or safe test data. Never point a test deployment at production write paths by default.
