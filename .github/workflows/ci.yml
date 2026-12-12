@@ -2,9 +2,10 @@ name: CI
 
 on:
   push:
-    branches: [main, fix/exam-hub-subject-access, fix/library-subject-access-followup]
+    branches: [main, fix/exam-hub-subject-access, fix/library-subject-access-followup, infra/portable-container-host]
   pull_request:
     branches: [main, fix/exam-hub-subject-access]
+  workflow_dispatch:
 
 jobs:
   profile_privacy_contract:
