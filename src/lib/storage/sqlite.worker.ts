@@ -14,6 +14,10 @@ type RequestMessage =
 
 type SqliteDb = {
   exec(sql: string, options?: { bind?: unknown[]; rowMode?: "object"; resultRows?: unknown[] }): unknown;
+  selectValue(sql: string, bind?: unknown): unknown;
+  selectObject(sql: string, bind?: unknown): Record<string, unknown> | undefined;
+  selectObjects(sql: string, bind?: unknown): Record<string, unknown>[];
+  changes(total?: boolean, sixtyFour?: boolean): number;
   close(): void;
   filename: string;
 };
