@@ -69,6 +69,46 @@ The environment matrix is intentionally incomplete. Audit every route and provid
 - Netlify environment changes require a new deploy before the new values are reflected in deployed functions.
 - Region selection matters: the current Supabase database is in Ireland. Measure round-trip latency from Zimbabwe before choosing a production region or moving the database.
 
+## Verified environment audit (2026-12-12)
+
+This is a source-inspected minimum matrix for the primary application paths, not a claim that every legacy/optional route has been exhaustively audited. CI on this branch completed typecheck, lint, tests and `next build` successfully without deployment secrets, so the build itself does not require production credentials.
+
+### Core application configuration
+
+| Variable | Purpose | Staging rule |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL used by browser and server clients | Required for authenticated/data-backed use. Must point to an isolated staging project before exercising writes. |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public Supabase client key | Required with the URL. Staging project only. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-side privileged operations, including admin APIs and exam outbox | Only add if the relevant server features are tested, and only from the isolated staging project. Never expose with a `NEXT_PUBLIC_` prefix. |
+| `CRON_SECRET` | Bearer authentication for `/api/internal/process-exam-outbox` | Staging-only random secret. Do not run the worker against production data. |
+
+### AI provider configuration (server-side only)
+
+The inspected `src/lib/ai.ts` provider chain supports these optional keys. Missing keys cause the corresponding provider path to be skipped; do not add every provider just to make the site boot.
+
+- `GEMINI_API_KEY_4`, `GEMINI_API_KEY`, `GEMINI_API_KEY_2`, `GEMINI_API_KEY_3`: direct Gemini keys; Gemini is also the image/vision-capable provider in this chain.
+- `GROQ_API_KEY`: Groq text generation.
+- `OPENROUTER_API_KEY`: OpenRouter text fallback.
+- `CLOUDFLARE_API_TOKEN`: Cloudflare Workers AI; `CLOUDFLARE_ACCOUNT_ID` has a source-code fallback, while `CLOUDFLARE_AI_MODEL` and `CLOUDFLARE_AI_FALLBACK_MODEL` are optional overrides.
+- `CAIMEX_API_KEY`: Caimex text provider; optional `CAIMEX_MODEL` and `CAIMEX_FALLBACK_MODELS` overrides. Caimex remains an internal provider in Cortex, not a separate product.
+- `OPENAI_API_KEY`: only used when `ALLOW_PAID_AI=true`; keep paid AI disabled in staging unless explicitly approved. `ALLOW_PAID_AI` defaults to false.
+- `OLLAMA_BASE_URL` and `OLLAMA_MODEL`: optional local inference configuration; normally not applicable to Netlify's hosted functions.
+
+**Vercel dependency found:** the current AI chain contains an optional Vercel AI Gateway call to `https://ai-gateway.vercel.sh`, enabled only when `AI_GATEWAY_API_KEY` is present. Do not configure that key in Netlify. With it absent, the code skips that provider and continues to Gemini/Groq/OpenRouter/Cloudflare/Caimex. This is an existing application dependency to remove or replace in a later portability cleanup; it is not a Netlify build requirement.
+
+### Observability
+
+- `NEXT_PUBLIC_SENTRY_DSN` is optional in the inspected Sentry config; the source currently falls back to a placeholder DSN. Do not assume it is a live project DSN.
+- `SENTRY_AUTH_TOKEN` may be needed only if Sentry source-map upload is enabled in the build environment; verify before adding it.
+
+### Safe first deployment
+
+A secrets-free build is proven by CI. It is acceptable to deploy a private, non-production staging build without environment variables only as a build/runtime smoke test, provided it is kept private and no one treats missing-auth behavior as a valid app test. Do not connect production Supabase. Full application validation waits for isolated staging Supabase URL/anon/service-role credentials and any explicitly selected provider keys.
+
+### Known remaining audit scope
+
+The repository has many API route handlers and integrations. This source inspection confirms the core Supabase, Cortex AI, outbox and Sentry paths above, but does not certify every optional admin, messaging, upload, email, analytics or legacy route. Review those before production parity or cutover.
+
 ## Explicitly out of scope
 
 - Production domain or Cloudflare DNS changes.
