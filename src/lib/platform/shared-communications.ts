@@ -1,4 +1,5 @@
 import "server-only";
+import { createClient } from "@supabase/supabase-js";
 import { resolveUserChannelIdentity } from "@/lib/platform/channel-identity-store";
 
 export type SharedMessageStatus = "accepted" | "queued" | "sending" | "sent" | "delivered" | "read" | "failed" | "unknown";
@@ -13,8 +14,6 @@ export interface QueueStudentWhatsAppInput {
   eventId: string;
   eventType: StudentCommunicationEvent;
   message: string;
-  /** Must come from a persisted, explicit channel-and-purpose consent check. */
-  consentGranted: boolean;
 }
 
 export type QueueStudentWhatsAppResult =
@@ -39,8 +38,6 @@ function communicationsConfig() {
 export async function queueStudentWhatsAppMessage(
   input: QueueStudentWhatsAppInput,
 ): Promise<QueueStudentWhatsAppResult> {
-  if (!input.consentGranted) return { status: "not_consented" };
-
   const config = communicationsConfig();
   if (!config) return { status: "disabled" };
 
@@ -52,6 +49,27 @@ export async function queueStudentWhatsAppMessage(
   ) {
     throw new Error("Invalid SC Student communication request.");
   }
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!supabaseUrl || !serviceRoleKey) {
+    throw new Error("SC Student consent storage is not configured.");
+  }
+
+  const admin = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const { data: consent, error: consentError } = await admin
+    .from("platform_channel_consents")
+    .select("id")
+    .eq("user_id", input.userId)
+    .eq("channel", "whatsapp")
+    .eq("purpose", input.eventType)
+    .eq("status", "granted")
+    .maybeSingle();
+
+  if (consentError) throw new Error(`Unable to verify communication consent: ${consentError.message}`);
+  if (!consent) return { status: "not_consented" };
 
   const identity = await resolveUserChannelIdentity("whatsapp", input.userId);
   if (!identity || identity.status !== "active") return { status: "not_linked" };
