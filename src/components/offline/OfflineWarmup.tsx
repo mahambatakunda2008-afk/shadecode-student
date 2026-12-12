@@ -138,7 +138,9 @@ export default function OfflineWarmup() {
             );
           } catch { /* IndexedDB remains the source of truth for lesson content. */ }
         }
-        const retryableFailures = result.failed + curriculumResult.failed + publishedLessonResult.failed + quizResult.failed;
+        // Incomplete generated lessons may become complete after background generation finishes.
+        // Retry them on bounded backoff instead of waiting for the learner to relaunch the app.
+        const retryableFailures = result.failed + result.incomplete + curriculumResult.failed + publishedLessonResult.failed + quizResult.failed;
         if (retryableFailures > 0) scheduleRetry();
         else retryAttempt = 0;
       } catch (error) {
