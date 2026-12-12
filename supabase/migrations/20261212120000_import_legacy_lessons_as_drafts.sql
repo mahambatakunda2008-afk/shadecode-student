@@ -55,6 +55,7 @@ insert into public.published_learning_assets (
   topic_key,
   objective_keys,
   content,
+  content_hash,
   provenance,
   quality_checks,
   review_status,
@@ -70,6 +71,7 @@ select
   coalesce(nullif(trim(both '-' from regexp_replace(lower(m.source_topic), '[^a-z0-9]+', '-', 'g')), ''), 'untitled-topic'),
   '{}'::text[],
   m.blocks,
+  encode(digest(convert_to(m.blocks::text, 'UTF8'), 'sha256'), 'hex'),
   jsonb_build_object(
     'import_source', 'lesson_library',
     'source_lesson_id', m.source_lesson_id,
