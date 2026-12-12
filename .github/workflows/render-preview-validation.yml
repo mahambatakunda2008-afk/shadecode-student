@@ -20,9 +20,9 @@ permissions:
 
 jobs:
   build-container:
-    name: Build portable application container (no publish or deploy)
+    name: Build and smoke-test portable application container (no publish or deploy)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
     steps:
       - name: Check out source
         uses: actions/checkout@v5
@@ -36,7 +36,27 @@ jobs:
           context: .
           file: ./Dockerfile
           push: false
+          load: true
           tags: shadecode-student:render-preview-validation
           build-args: |
             NEXT_PUBLIC_SUPABASE_URL=${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
             NEXT_PUBLIC_SUPABASE_ANON_KEY=${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+
+      - name: Start container and verify health endpoint
+        run: |
+          docker run --detach --name shadecode-student-smoke             --publish 10000:10000             --env PORT=10000             shadecode-student:render-preview-validation
+          cleanup() {
+            docker logs shadecode-student-smoke || true
+            docker rm --force shadecode-student-smoke || true
+          }
+          trap cleanup EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:10000/api/ping; then
+              echo
+              echo "Container health endpoint responded successfully."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Container did not become healthy within 60 seconds."
+          exit 1
