@@ -48,12 +48,17 @@ class DownloadManager {
         throw new Error("The lesson is incomplete and cannot be marked offline-ready.");
       }
 
+      const [existingLesson, localProgress] = await Promise.all([
+        offlineStorage.getLesson(lessonId, userId),
+        offlineStorage.getProgress(lessonId, userId),
+      ]);
       const size = new TextEncoder().encode(JSON.stringify(lessonData)).byteLength;
       const media = await cacheLessonAssets(lessonData);
       if (media.missing.length > 0) {
         throw new Error(`Offline lesson is incomplete: ${media.missing.length} required media asset(s) could not be saved.`);
       }
       const offlineLesson: OfflineLesson = {
+        ...(existingLesson ?? {}),
         id: lessonId,
         ownerUserId: userId,
         title: data.title,
@@ -65,6 +70,22 @@ class DownloadManager {
         missingAssetUrls: [],
         offlineReady: true,
         offlineContentVersion: 1,
+        // Refreshing lesson content must never roll back locally recorded progress
+        // or erase pending sync/recovery metadata.
+        progress: localProgress?.progress ?? existingLesson?.progress ??
+          (typeof data.progress === "number" ? data.progress : 0),
+        completed: localProgress?.completed ?? existingLesson?.completed ?? data.completed === true,
+        syncStatus: existingLesson?.syncStatus,
+        syncRetryCount: existingLesson?.syncRetryCount,
+        syncRetryAfter: existingLesson?.syncRetryAfter,
+        syncError: existingLesson?.syncError,
+        generationJobId: existingLesson?.generationJobId,
+        generationPrompt: existingLesson?.generationPrompt,
+        generationGoal: existingLesson?.generationGoal,
+        generationLevel: existingLesson?.generationLevel,
+        generationExamBoard: existingLesson?.generationExamBoard,
+        generationVerifiedFallback: existingLesson?.generationVerifiedFallback,
+        lastSyncedAt: existingLesson?.lastSyncedAt,
         downloadedAt: new Date().toISOString(),
         size,
       };
