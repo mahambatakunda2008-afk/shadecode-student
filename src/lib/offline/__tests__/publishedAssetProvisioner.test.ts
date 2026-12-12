@@ -40,6 +40,7 @@ describe("published curriculum lesson provisioning", () => {
       blocks: lesson.content.blocks,
     }), "learner-1");
     expect(result).toEqual({
+      lessonRoutes: [`/learn/${lesson.id}`],
       total: 1, eligible: 1, downloaded: 1, alreadyReady: 0, unsupported: 0, failed: 0,
     });
   });
