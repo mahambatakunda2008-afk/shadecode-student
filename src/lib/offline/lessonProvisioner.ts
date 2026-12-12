@@ -8,6 +8,9 @@ export type ProvisionableLesson = {
 
 export type LessonProvisionResult = {
   lessonRoutes: string[];
+  /** Raw catalogue entries, including incomplete generation checkpoints. */
+  catalogueTotal: number;
+  /** Structurally complete lessons eligible for offline download. */
   total: number;
   ready: number;
   downloaded: number;
@@ -67,7 +70,7 @@ export async function provisionLearnerLessons(options: {
   }
 
   const result: LessonProvisionResult = {
-    lessonRoutes: [], total: 0, ready: 0, downloaded: 0, alreadyReady: 0, incomplete: 0, failed: 0,
+    lessonRoutes: [], catalogueTotal, total: 0, ready: 0, downloaded: 0, alreadyReady: 0, incomplete: 0, failed: 0,
   };
   const lessons: ProvisionableLesson[] = [];
 
