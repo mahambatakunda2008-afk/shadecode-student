@@ -29,6 +29,7 @@ describe("automatic lesson provisioning", () => {
     }));
     expect(mocks.download).toHaveBeenCalledTimes(2);
     expect(result).toMatchObject({ total: 2, ready: 2, downloaded: 2, failed: 0 });
+    expect(result.lessonRoutes).toEqual(["/learn/one", "/learn/two"]);
   });
 
   it("recognises already verified packs and does not redownload them", async () => {
