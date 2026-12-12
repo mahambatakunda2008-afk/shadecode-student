@@ -1,0 +1,93 @@
+import "server-only";
+import { resolveUserChannelIdentity } from "@/lib/platform/channel-identity-store";
+
+export type StudentCommunicationEvent =
+  | "study_session_reminder"
+  | "exam_approaching"
+  | "important_learning_alert";
+
+export interface QueueStudentWhatsAppInput {
+  userId: string;
+  eventId: string;
+  eventType: StudentCommunicationEvent;
+  message: string;
+  /** Must come from a persisted, explicit channel-and-purpose consent check. */
+  consentGranted: boolean;
+}
+
+export type QueueStudentWhatsAppResult =
+  | { status: "disabled" | "not_linked" | "not_consented" }
+  | { status: "queued"; messageId: string; duplicate: boolean };
+
+const MAX_MESSAGE_LENGTH = 1000;
+
+function communicationsConfig() {
+  const url = process.env.SHADECODE_COMMUNICATIONS_API_URL?.trim();
+  const key = process.env.SHADECODE_COMMUNICATIONS_API_KEY?.trim();
+  return url && key ? { url, key } : null;
+}
+
+/**
+ * SC Student's first shared-platform adapter.
+ *
+ * This function deliberately fails closed: it sends nothing unless the
+ * central service is configured, the user's WhatsApp identity is active,
+ * and the caller confirms persisted consent for this message purpose.
+ */
+export async function queueStudentWhatsAppMessage(
+  input: QueueStudentWhatsAppInput,
+): Promise<QueueStudentWhatsAppResult> {
+  if (!input.consentGranted) return { status: "not_consented" };
+
+  const config = communicationsConfig();
+  if (!config) return { status: "disabled" };
+
+  if (
+    !input.userId.trim() ||
+    !/^[a-zA-Z0-9._:-]{8,128}$/.test(input.eventId) ||
+    !input.message.trim() ||
+    input.message.length > MAX_MESSAGE_LENGTH
+  ) {
+    throw new Error("Invalid SC Student communication request.");
+  }
+
+  const identity = await resolveUserChannelIdentity("whatsapp", input.userId);
+  if (!identity || identity.status !== "active") return { status: "not_linked" };
+
+  const response = await fetch(config.url, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${config.key}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      productId: "sc-student",
+      channel: "whatsapp",
+      recipient: identity.externalUserId,
+      body: input.message.trim(),
+      idempotencyKey: `sc-student:${input.eventType}:${input.eventId}`,
+    }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(8000),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Shadecode Communications API rejected the request (${response.status}).`);
+  }
+
+  const result = (await response.json()) as {
+    messageId?: unknown;
+    duplicate?: unknown;
+    status?: unknown;
+  };
+
+  if (typeof result.messageId !== "string" || result.status !== "queued" && result.status !== "sending" && result.status !== "sent") {
+    throw new Error("Shadecode Communications API returned an invalid response.");
+  }
+
+  return {
+    status: "queued",
+    messageId: result.messageId,
+    duplicate: result.duplicate === true,
+  };
+}
