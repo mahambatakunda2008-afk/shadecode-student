@@ -1,6 +1,6 @@
 # Cortex Local-First Architecture
 
-Status: implementation plan for the `infra/netlify-staging` branch  
+Status: implementation plan for the `infra/netlify-staging` branch; file-backed SQLite/OPFS is under a staged technical spike  
 Scope: Shadecode Student / Cortex OS  
 Principle: the learner's device is the primary data plane. Network services are optional capabilities, not prerequisites for core study workflows.
 
@@ -19,9 +19,10 @@ Do not introduce a parallel database or replace these systems without a migratio
 ## Target architecture
 
 ### 1. Local data plane
-- IndexedDB is canonical for structured learner data.
+- The current structured data foundation is IndexedDB. The proposed target is a SQLite database file in OPFS, subject to the technical spike and acceptance tests in [ADR: File-backed local workspace](./adr-file-backed-local-workspace.md). Do not switch the canonical store until the spike proves browser compatibility, worker lifecycle, multi-tab safety, performance and migration correctness.
+- OPFS is browser-private storage, not a user-visible folder. User-controlled backups and exports remain a separate feature.
 - Cache Storage / service worker caches are for app shell and downloadable static assets, not the source of truth for editable student records.
-- localStorage is restricted to tiny bootstrap preferences and non-sensitive pointers. Migrate profile and other durable structured records into IndexedDB.
+- localStorage is restricted to tiny bootstrap preferences and non-sensitive pointers. Migrate profile and other durable structured records into the chosen canonical local database.
 - Use explicit repository APIs. UI components must not write directly to storage engines.
 - Every write must be committed locally before any network request is attempted.
 
@@ -40,7 +41,7 @@ Each record has a stable ID, owner scope, schema version, update timestamp, devi
 
 ### 3. Reliable persistence
 - Save answers and edits incrementally, with debouncing only for high-frequency text input.
-- Use atomic IndexedDB transactions for a record and its corresponding operation-log entry.
+- Use atomic database transactions for a record and its corresponding operation-log entry, regardless of the selected storage engine.
 - Handle quota errors, blocked upgrades, unavailable storage and private-browsing restrictions without losing the in-memory working state.
 - Request persistent storage where supported, but never assume the browser grants it.
 - Expose storage health and estimated usage to the app without alarming users during normal operation.
@@ -68,7 +69,7 @@ AI providers remain separate from learner data persistence. Cortex must continue
 ## Implementation sequence
 
 1. **Audit and baseline:** inventory every durable student-data write/read, identify localStorage, IndexedDB, direct Supabase dependencies and existing migrations. Add tests before changing behavior.
-2. **Storage core:** consolidate access behind typed repositories over the existing IndexedDB databases. Add schema versioning, transaction helpers, quota handling and storage health.
+2. **Storage core:** complete the SQLite/OPFS technical spike. If it passes, consolidate access behind typed repositories and migrate additively from existing IndexedDB databases. If it fails, retain IndexedDB as canonical and improve its repository, transaction, quota and storage-health layers.
 3. **Data coverage:** migrate profile/preferences and remaining durable learning records into canonical local repositories. Preserve existing data through additive migrations.
 4. **Offline correctness:** verify that each core workflow can create, edit, close, reopen and recover data with network disabled and no Supabase configuration.
 5. **Sync isolation:** make sync initialization/provider access lazy. Missing credentials must not throw during app startup, prerender or local-only usage.
