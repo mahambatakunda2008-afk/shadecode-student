@@ -19,11 +19,11 @@ const LESSON_ASSET_CACHE = "shadecode-lesson-assets-v1";
 const OFFLINE_URL = "/offline.html";
 const STATIC_RE = /\.(?:js|css|svg|png|jpg|jpeg|gif|webp|avif|ico|pdf|woff2?)$/i;
 const NETWORK_TIMEOUT_MS = 6_000;
-const MAX_PAGES = 80;
-const MAX_RSC = 120;
+const MAX_PAGES = 160;
+const MAX_RSC = 240;
 const WARM_FRESH_MS = 6 * 60 * 60 * 1000;
-const WARM_ASSET_CONCURRENCY = 4;
-const MAX_WARM_ROUTES = 30;
+const WARM_ASSET_CONCURRENCY = 2;
+const MAX_WARM_ROUTES = 120;
 
 const isPublicEntry = (pathname) => pathname === "/" || pathname === "/auth" || pathname.startsWith("/auth/");
 const normalizePath = (pathname) => (pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname);
