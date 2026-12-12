@@ -421,6 +421,11 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.r1) + n(p.r2), "added-as-series", "That is the series total. For parallel, add the reciprocals."],
     [1 / n(p.r1) + 1 / n(p.r2), "forgot-to-invert", "That is 1/R. Invert it to get R."],
   ],
+  "physics.charge-current-time": (p) => [
+    [n(p.current) / n(p.time), "divided-by-time", "Charge transferred is current multiplied by time: Q = It."],
+    [n(p.time) / n(p.current), "inverted", "Use Q = It. Do not divide time by current."],
+    [n(p.current) + n(p.time), "added", "Current is charge transferred per unit time, so rearrange I = Q/t to Q = It."],
+  ],
   "physics.ohms-law": (p) => [
     [n(p.v) * n(p.r), "multiplied", "Current is V ÷ R."],
     [n(p.r) / n(p.v), "inverted", "I = V/R, not R/V."],
