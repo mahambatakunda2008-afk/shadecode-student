@@ -128,11 +128,12 @@ export default function AdminLearningAssetsPage() {
           source_knowledge_keys: item.knowledge_keys,
           content: [],
           provenance: {
-            source_reference: item.source_records.find((record) =>
-              record.provenance?.sourceUrl || record.provenance?.source_reference
-            )?.provenance?.sourceUrl ??
-              item.source_records.find((record => record.provenance?.source_reference))?.provenance?.source_reference ??
-              "Verified curriculum knowledge records",
+            source_reference: (() => {
+              const source = item.source_records.find((record) =>
+                record.provenance?.sourceUrl || record.provenance?.source_reference
+              );
+              return source?.provenance?.sourceUrl ?? source?.provenance?.source_reference ?? "";
+            })(),
             mapping_status: "exact_verified_topic_key",
             syllabus_id: item.syllabus_id,
             syllabus_version: item.syllabus_version,
