@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CORE_OFFLINE_ROUTES, WARM_INTERVAL_MS, coreRouteHrefs, getOfflineWarmRoutes, shouldWarmRoutes, warmStorageKey, warmSucceeded } from "./warmPolicy";
+import { CORE_OFFLINE_ROUTES, WARM_INTERVAL_MS, coreRouteHrefs, getOfflineWarmRoutes, shouldWarmRoutes, warmStorageKey, warmSucceeded, offlineProvisioningRetryDelay, OFFLINE_PROVISIONING_RETRY_MAX_MS } from "./warmPolicy";
 import { classifyRouteError } from "./classifyError";
 
 const base = { hasServiceWorker: true, online: true, saveData: false, effectiveType: "4g", lastWarmAt: null, now: 1_000_000_000 };
@@ -94,5 +94,20 @@ describe("warmSucceeded", () => {
   });
   it("accepts pages that were already fresh", () => {
     expect(warmSucceeded({ pages: 0, skipped: 13, failed: 0 })).toBe(true);
+  });
+});
+
+describe("offline provisioning retry backoff", () => {
+  it("starts quickly and doubles failed-batch retry delays", () => {
+    expect([0, 1, 2, 3, 4].map(offlineProvisioningRetryDelay)).toEqual([
+      30_000, 60_000, 120_000, 240_000, 480_000,
+    ]);
+  });
+
+  it("caps retries and handles invalid attempt numbers safely", () => {
+    expect(offlineProvisioningRetryDelay(5)).toBe(OFFLINE_PROVISIONING_RETRY_MAX_MS);
+    expect(offlineProvisioningRetryDelay(99)).toBe(OFFLINE_PROVISIONING_RETRY_MAX_MS);
+    expect(offlineProvisioningRetryDelay(-4)).toBe(30_000);
+    expect(offlineProvisioningRetryDelay(Number.NaN)).toBe(30_000);
   });
 });
