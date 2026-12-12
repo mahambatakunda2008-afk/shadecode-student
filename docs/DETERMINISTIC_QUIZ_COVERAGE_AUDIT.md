@@ -61,3 +61,28 @@ These figures describe the current verified database snapshot, not complete syll
 ## Release gate
 
 Do not claim full offline assessment coverage until the exact verified syllabus objectives are mapped, the uncovered list is empty for the advertised curriculum scope, and the generated questions pass subject-expert review. Lesson availability offline and quiz availability offline are separate acceptance criteria.
+
+## First exact-topic mapping pilot: Cambridge 9702 Physics
+
+A conservative registry now exists at `src/lib/exam/engine/coverage.ts`. It uses exact curriculum identity (`Cambridge International / 9702 / 2025-2027 / physics / topic_key`) and explicit generator IDs. It does not change runtime topic matching or claim objective-level completeness.
+
+The first pilot maps 15 verified subtopics to existing generators as **partial**:
+- 1.3 Errors and uncertainties
+- 1.4 Scalars and vectors
+- 2.1 Equations of motion
+- 3.1 Momentum and Newton's laws of motion
+- 3.3 Linear momentum and its conservation
+- 4.1 Turning effects of forces
+- 4.3 Density and pressure
+- 5.1 Energy conservation
+- 5.2 Gravitational potential energy and kinetic energy
+- 6.2 Elastic and plastic behaviour
+- 7.1 Progressive waves
+- 9.3 Resistance and resistivity
+- 12.2 Centripetal acceleration
+- 14.3 Specific heat capacity and specific latent heat
+- 23.2 Radioactive decay
+
+Every entry records generator IDs and a limitation statement. The remaining verified Physics topic keys are unmapped. Even mapped topics remain partial because the current numeric generator formats do not assess every linked syllabus objective or question style. In particular, qualitative explanations, graph interpretation, diagrams, practical reasoning, and missing formula families still need dedicated question types.
+
+A unit test verifies exact identity matching, rejects fuzzy fallback, checks every referenced generator ID exists, and requires every mapping to remain explicitly partial. This is an initial reviewed topic-candidate layer, not a syllabus-complete assessment claim.
