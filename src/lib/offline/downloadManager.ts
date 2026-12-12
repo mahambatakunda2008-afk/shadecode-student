@@ -38,31 +38,36 @@ class DownloadManager {
 
     try {
       if (!userId) throw new Error('An authenticated owner is required to download a lesson');
-      const size = JSON.stringify(lessonData).length;
-      const data = lessonData as any; // eslint-disable-line @typescript-eslint/no-explicit-any
+      if (!lessonData || typeof lessonData !== "object") throw new Error("The lesson package is invalid.");
+      const data = lessonData as Record<string, unknown>;
+      if (typeof data.title !== "string" || typeof data.subject !== "string" ||
+          !Array.isArray(data.blocks) || data.blocks.length === 0 ||
+          !data.blocks.every((block) => Boolean(block) && typeof block === "object" &&
+            typeof (block as Record<string, unknown>).type === "string" &&
+            typeof (block as Record<string, unknown>).content === "string")) {
+        throw new Error("The lesson is incomplete and cannot be marked offline-ready.");
+      }
+
+      const size = new TextEncoder().encode(JSON.stringify(lessonData)).byteLength;
       const media = await cacheLessonAssets(lessonData);
+      if (media.missing.length > 0) {
+        throw new Error(`Offline lesson is incomplete: ${media.missing.length} required media asset(s) could not be saved.`);
+      }
       const offlineLesson: OfflineLesson = {
         id: lessonId,
         ownerUserId: userId,
         title: data.title,
         subject: data.subject,
-        description: data.description,
-        blocks: data.blocks,
-        difficulty: data.difficulty,
+        description: typeof data.description === "string" ? data.description : "",
+        blocks: data.blocks as Array<Record<string, unknown>>,
+        difficulty: typeof data.difficulty === "string" ? data.difficulty : "medium",
         assetUrls: media.cached,
-        missingAssetUrls: media.missing,
+        missingAssetUrls: [],
+        offlineReady: true,
+        offlineContentVersion: 1,
         downloadedAt: new Date().toISOString(),
         size,
       };
-
-      for (let i = 0; i <= 100; i += 10) {
-        await new Promise(resolve => setTimeout(resolve, 50));
-        const progress = this.activeDownloads.get(downloadId);
-        if (progress) {
-          progress.progress = i;
-          onProgress?.(i);
-        }
-      }
 
       await offlineStorage.saveLesson(offlineLesson);
       const progress = this.activeDownloads.get(downloadId);
@@ -244,7 +249,9 @@ class DownloadManager {
 
   async isLessonDownloaded(lessonId: string, userId: string): Promise<boolean> {
     const lesson = await offlineStorage.getLesson(lessonId, userId);
-    return lesson !== null;
+    return lesson?.offlineReady === true &&
+      lesson.offlineContentVersion === 1 &&
+      (lesson.missingAssetUrls?.length ?? 0) === 0;
   }
 
   async areNotesDownloaded(lessonId: string, userId: string): Promise<boolean> {
