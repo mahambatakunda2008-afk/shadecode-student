@@ -7,7 +7,7 @@
 
 ## Executive decision
 
-Keep the current Vercel production deployment untouched while evaluating alternatives. The leading pilot is **Google Cloud Run in Johannesburg (africa-south1) using a standard Node.js container**, with **Cloudflare in front for DNS/CDN/security only after a controlled test**. Evaluate Netlify as the managed Next.js comparison. Keep Supabase as the system of record.
+Keep the current Vercel production deployment untouched while evaluating alternatives. The existing portable-container branch is the starting point for the container pilot; do not create a second Docker implementation. The leading pilot is **Google Cloud Run in Johannesburg (africa-south1) using a standard Node.js container**, with **Cloudflare in front for DNS/CDN/security only after a controlled test**. Evaluate Netlify as the managed Next.js comparison. Keep Supabase as the system of record.
 
 Do not adopt Cloudflare Workers/vinext as the first SC Student migration target. It is worth a separate compatibility experiment, but the existing app uses Node.js-specific dependencies and a custom offline service worker. Do not introduce Firebase as a second database/auth platform without a specific requirement that Supabase cannot meet.
 
@@ -24,7 +24,9 @@ Repository: mahambatakunda2008-afk/shadecode-student, default branch main.
 - The paper-learning API route explicitly selects the Node.js runtime and declares maxDuration = 90.
 - Offline support is implemented by a hand-maintained public/sw.js registered at the root scope. The worker deliberately does not intercept API calls or writes.
 - Sentry is configured. The package manifest also contains Vercel Analytics and Speed Insights dependencies, which need a portability review.
-- No root Dockerfile, .dockerignore, netlify.toml, Cloudflare Wrangler config, Firebase App Hosting config, or Cloud Build config was found in the inspected repository paths.
+- **Main branch:** no root Dockerfile or .dockerignore is present. A separate existing branch, infra/portable-container-host, already contains a Node.js 24 multi-stage Dockerfile, .dockerignore, Next.js standalone output, /api/ping health route, and ARM64/x86-64 container smoke workflows. Both architecture smoke workflows report success (runs 23 and 18). The branch is 71 commits ahead of main and 4 commits behind main as of this assessment, so it must not be merged wholesale without review.
+- The manual OCI publishing workflow has also been copied onto main, but main does not yet contain the Dockerfile it expects. Do not run that publishing workflow on main until the portable container files are safely integrated and the build is verified.
+- No root Netlify config, Cloudflare Wrangler config, Firebase App Hosting config, or Cloud Build config was found on main.
 
 ## Candidate roles
 
@@ -71,7 +73,9 @@ Important operational note: Cloud Run custom-domain mapping is not available in 
 
 ### Pilot 1: container portability
 
-- Add a Dockerfile and .dockerignore only after the app's build-time environment requirements are documented.
+- Audit infra/portable-container-host first. Reuse its Dockerfile, standalone output, health endpoint and ARM64/x86-64 smoke workflows rather than creating duplicates.
+- Reconcile the branch's 71 commits ahead and 4 commits behind main. Review the full diff and cherry-pick or merge only after confirming that the branch's application code and database migrations are compatible with current main.
+- Confirm the existing successful ARM64 and x86-64 smoke runs are against the intended current source and rerun them after reconciliation.
 - Build locally with the repository's locked npm dependencies.
 - Run the production container locally and test health, auth, PDF processing, image processing, service worker and API routes.
 - Use a non-production Supabase project or safe test data. Never point a test deployment at production write paths by default.
