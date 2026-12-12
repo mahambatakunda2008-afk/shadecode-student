@@ -5,6 +5,7 @@ import { useUser } from "@/contexts/UserContext";
 import { createClient } from "@/lib/supabase/client";
 import { downloadManager } from "@/lib/offline/downloadManager";
 import { provisionLearnerLessons } from "@/lib/offline/lessonProvisioner";
+import { provisionLearnerQuizzes } from "@/lib/offline/quizProvisioner";
 import { getAcademicExperience, normalizeStudyLevel } from "@/lib/academic/experience";
 import { getExperienceNavGroups } from "@/lib/navigation";
 import { OFFLINE_WARM_VERSION, WARM_START_DELAY_MS, coreRouteHrefs, getOfflineWarmRoutes, shouldWarmRoutes, warmSucceeded, warmStorageKey } from "@/lib/offline/warmPolicy";
@@ -50,6 +51,14 @@ export default function OfflineWarmup() {
           concurrency: 2,
         });
 
+        const quizResult = await provisionLearnerQuizzes({
+          lessonIds: result.lessonRoutes.map((route) => route.slice("/learn/".length)),
+          accessToken: session.access_token,
+          isReady: async (lessonId) => Boolean(await (await import("@/lib/offline/storage")).offlineStorage.getQuiz(lessonId, userId)),
+          download: (lessonId, quiz) => downloadManager.downloadQuiz(lessonId, quiz, userId),
+          concurrency: 2,
+        });
+
         // Warm each dynamic lesson document in the background. The learner never
         // has to visit a lesson to make its route shell available offline.
         if (result.lessonRoutes.length > 0 && process.env.NODE_ENV === "production" &&
@@ -67,7 +76,7 @@ export default function OfflineWarmup() {
           try {
             window.localStorage.setItem(
               `shadecode:offline-lesson-provision:v1:${userId}`,
-              JSON.stringify({ total: result.total, ready: result.ready, downloaded: result.downloaded, alreadyReady: result.alreadyReady, incomplete: result.incomplete, failed: result.failed, checkedAt: new Date().toISOString() }),
+              JSON.stringify({ total: result.total, ready: result.ready, downloaded: result.downloaded, alreadyReady: result.alreadyReady, incomplete: result.incomplete, failed: result.failed, quizzesTotal: quizResult.total, quizzesReady: quizResult.ready, quizzesUnavailable: quizResult.unavailable, quizzesFailed: quizResult.failed, checkedAt: new Date().toISOString() }),
             );
           } catch { /* IndexedDB remains the source of truth for lesson content. */ }
         }
