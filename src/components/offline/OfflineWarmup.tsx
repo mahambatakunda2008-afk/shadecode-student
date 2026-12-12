@@ -24,6 +24,7 @@ type WarmDone = { type?: string; version?: string; pages?: number; skipped?: num
 export default function OfflineWarmup() {
   const { profile } = useUser();
   const userId = profile?.id;
+  const provisioningProfileKey = JSON.stringify({ studyLevel: profile?.study_level, curriculumSubjects: profile?.curriculum_subjects, subjects: profile?.subjects });
   const routes = useMemo(() => {
     const experience = getAcademicExperience(normalizeStudyLevel(profile?.study_level));
     const navGroups = getExperienceNavGroups(experience, profile?.curriculum_subjects, profile?.subjects);
@@ -139,7 +140,7 @@ export default function OfflineWarmup() {
       cancelled = true;
       window.removeEventListener("online", onOnline);
     };
-  }, [userId]);
+  }, [userId, provisioningProfileKey]);
 
   useEffect(() => {
     if (!userId || process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
