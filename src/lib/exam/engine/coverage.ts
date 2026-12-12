@@ -41,13 +41,13 @@ const PHYSICS_9702: CurriculumGeneratorCoverage[] = [
   { topicKey: "14.3", topicTitle: "Specific heat capacity and specific latent heat", generatorIds: ["physics.specific-heat-capacity-energy"], limitations: ["Specific heat capacity only; latent heat is not covered."] },
   { topicKey: "23.2", topicTitle: "Radioactive decay", generatorIds: ["physics.half-life"], limitations: ["Half-life calculations only; decay equations and nuclear models are not covered."] },
 ].map((entry) => ({
-  board: "Cambridge International",
+  board: "Cambridge International" as const,
   syllabusId: "9702",
   syllabusVersion: "2025-2027",
   subjectId: "physics",
-  subject: "Physics",
-  status: "partial",
-  mappingLevel: "topic_candidate",
+  subject: "Physics" as const,
+  status: "partial" as const,
+  mappingLevel: "topic_candidate" as const,
   ...entry,
 }));
 
