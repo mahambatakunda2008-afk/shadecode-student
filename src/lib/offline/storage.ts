@@ -5,7 +5,7 @@
 import { localFirstStore } from "@/lib/local-first/store";
 
 const DB_NAME = "shadecode-offline";
-const DB_VERSION = 9;
+const DB_VERSION = 10;
 
 export interface OfflineLesson {
   id: string; ownerUserId?: string; title: string; subject: string; subjectId?: string; topic?: string; description?: string;
@@ -23,6 +23,24 @@ export interface OfflineLesson {
   syncRetryCount?: number;
   syncRetryAfter?: number;
   syncError?: string;
+}
+export interface OfflineCurriculumKnowledge {
+  id: string;
+  userId: string;
+  boardId: string;
+  qualificationId: string;
+  level: string;
+  syllabusId: string;
+  syllabusVersion: string;
+  subjectId: string;
+  kind: string;
+  title: string;
+  content: string;
+  topicKey?: string | null;
+  objectiveKeys?: string[];
+  metadata?: Record<string, unknown>;
+  provenance?: Record<string, unknown>;
+  downloadedAt: string;
 }
 export interface OfflineNotes { lessonId: string; userId: string; content: string; downloadedAt: string; lastSyncedAt?: string; }
 export interface OfflineQuiz { lessonId: string; userId: string; questions: Array<{ id: number | string; question: string; options: string[]; correctIndex: number; explanation: string }>; downloadedAt: string; lastSyncedAt?: string; }
@@ -84,6 +102,11 @@ class OfflineStorage {
               cursor.continue();
             };
           }
+        }
+        if (!db.objectStoreNames.contains("curriculumByUser")) {
+          const store = db.createObjectStore("curriculumByUser", { keyPath: "key" });
+          store.createIndex("userId", "userId", { unique: false });
+          store.createIndex("curriculumItemId", "id", { unique: false });
         }
         if (!db.objectStoreNames.contains("notesByUser")) { const store = db.createObjectStore("notesByUser", { keyPath: "key" }); store.createIndex("userId", "userId", { unique: false }); store.createIndex("lessonId", "lessonId", { unique: false }); }
         if (!db.objectStoreNames.contains("quizzesByUser")) { const store = db.createObjectStore("quizzesByUser", { keyPath: "key" }); store.createIndex("userId", "userId", { unique: false }); store.createIndex("lessonId", "lessonId", { unique: false }); }
@@ -174,6 +197,25 @@ class OfflineStorage {
     await this.init();
     const quiz = await this.get<OfflineQuiz & { key: string }>("quizzesByUser", offlineContentKey(userId, lessonId));
     return isOfflineContentOwnedBy(quiz, userId) ? quiz : null;
+  }
+
+  async saveCurriculumKnowledge(items: OfflineCurriculumKnowledge[], userId: string): Promise<void> {
+    if (!userId) throw new Error("Offline curriculum content requires an authenticated user");
+    await this.init();
+    for (const item of items) {
+      if (item.userId !== userId || !item.id || !item.content) continue;
+      await this.put("curriculumByUser", { ...item, key: offlineContentKey(userId, item.id) });
+    }
+  }
+  async getCurriculumKnowledge(userId: string): Promise<OfflineCurriculumKnowledge[]> {
+    if (!userId) return [];
+    await this.init();
+    return new Promise((resolve, reject) => {
+      const request = this.db!.transaction(["curriculumByUser"], "readonly")
+        .objectStore("curriculumByUser").index("userId").getAll(userId);
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => resolve((request.result || []).filter((item: OfflineCurriculumKnowledge) => item.userId === userId));
+    });
   }
 
   /** Compatibility facade: progress now lives in the canonical local-first store. */
