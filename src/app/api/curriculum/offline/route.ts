@@ -135,7 +135,8 @@ export async function GET(req: Request) {
     publishedAssets.sort((a, b) => String(a.id).localeCompare(String(b.id)));
 
     all.sort((a, b) => String(a.id).localeCompare(String(b.id)));
-    const knowledge = all.slice(offset, offset + limit);\n    const assets = publishedAssets.slice(offset, offset + limit);
+    const knowledge = all.slice(offset, offset + limit);
+    const assets = publishedAssets.slice(offset, offset + limit);
     return NextResponse.json({
       identities: selected,
       knowledge,
