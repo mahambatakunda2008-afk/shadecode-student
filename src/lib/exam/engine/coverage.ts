@@ -1,9 +1,9 @@
 import type { EngineSubject } from "./types";
 
 /**
- * Conservative topic-level links from verified Cambridge curriculum topics to
- * existing deterministic generators. These are candidate links, not claims
- * that every learning outcome in a topic is assessed.
+ * Conservative outcome-level candidate links from verified Cambridge curriculum
+ * records to deterministic generators. Only listed outcomes are mapped; each
+ * topic remains partial and is not a claim of full syllabus coverage.
  *
  * Keep status "partial" until individual objective_keys have been reviewed and
  * linked to suitable question types by a subject reviewer.
