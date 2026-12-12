@@ -12,10 +12,10 @@ describe("shouldWarmRoutes", () => {
     expect(shouldWarmRoutes({ ...base, hasServiceWorker: false })).toBe(false);
     expect(shouldWarmRoutes({ ...base, online: false })).toBe(false);
   });
-  it("respects data-saver and 2G connections", () => {
-    expect(shouldWarmRoutes({ ...base, saveData: true })).toBe(false);
-    expect(shouldWarmRoutes({ ...base, effectiveType: "2g" })).toBe(false);
-    expect(shouldWarmRoutes({ ...base, effectiveType: "slow-2g" })).toBe(false);
+  it("still provisions core routes on data-saver and 2G connections", () => {
+    expect(shouldWarmRoutes({ ...base, saveData: true })).toBe(true);
+    expect(shouldWarmRoutes({ ...base, effectiveType: "2g" })).toBe(true);
+    expect(shouldWarmRoutes({ ...base, effectiveType: "slow-2g" })).toBe(true);
     expect(shouldWarmRoutes({ ...base, effectiveType: "3g" })).toBe(true);
     expect(shouldWarmRoutes({ ...base, effectiveType: undefined })).toBe(true);
   });
@@ -87,8 +87,9 @@ describe("classifyRouteError", () => {
 describe("warmSucceeded", () => {
   it("counts a mostly-successful save and retries a mostly-failed one", () => {
     expect(warmSucceeded({ pages: 13, skipped: 0, failed: 0 })).toBe(true);
-    expect(warmSucceeded({ pages: 10, skipped: 2, failed: 3 })).toBe(true);
+    expect(warmSucceeded({ pages: 10, skipped: 2, failed: 3 })).toBe(false);
     expect(warmSucceeded({ pages: 2, skipped: 0, failed: 8 })).toBe(false);
+    expect(warmSucceeded({ pages: 10, skipped: 0, failed: 1 })).toBe(false);
     expect(warmSucceeded({ pages: 0, skipped: 0, failed: 0 })).toBe(false);
   });
   it("accepts pages that were already fresh", () => {
