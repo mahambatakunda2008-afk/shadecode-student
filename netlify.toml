@@ -1,0 +1,11 @@
+# Netlify staging configuration for Shadecode Student.
+# Netlify's current Next.js OpenNext adapter is auto-detected.
+# Do not pin @netlify/plugin-nextjs; Netlify maintains the compatible adapter.
+
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "24"
+  NEXT_TELEMETRY_DISABLED = "1"
