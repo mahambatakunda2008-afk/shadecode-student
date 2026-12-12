@@ -2,6 +2,7 @@ import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import type { ClientChannel, ClientRole } from "@/lib/channels/types";
 import { normalizeChannelExternalId } from "@/lib/platform/channel-identity";
+import { syncCentralCommunicationConsent } from "@/lib/platform/central-communications-consent";
 
 export interface StoredChannelIdentity {
   id: string;
@@ -46,8 +47,37 @@ export async function unlinkUserChannelIdentity(channel: ClientChannel, userId: 
   const client = getServerClient();
   const now = new Date().toISOString();
 
-  // Unlinking a channel also withdraws every purpose-specific outbound consent
-  // for that channel, preventing an old opt-in from silently reactivating later.
+  // Revoke central delivery permissions before changing local link state.
+  const { data: activeConsents, error: consentReadError } = await client
+    .from("platform_channel_consents")
+    .select("purpose")
+    .eq("channel", channel)
+    .eq("user_id", userId)
+    .eq("status", "granted");
+  if (consentReadError) throw new Error(consentReadError.message);
+
+  if ((activeConsents ?? []).length > 0) {
+    const { data: identity, error: identityError } = await client
+      .from("platform_channel_identities")
+      .select("external_user_id")
+      .eq("channel", channel)
+      .eq("user_id", userId)
+      .order("linked_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (identityError) throw new Error(identityError.message);
+    if (!identity?.external_user_id) throw new Error("Cannot revoke central consent without the linked channel identity.");
+
+    for (const consent of activeConsents ?? []) {
+      await syncCentralCommunicationConsent({
+        channel,
+        recipient: identity.external_user_id,
+        purpose: consent.purpose,
+        granted: false,
+      });
+    }
+  }
+
   const { error: consentError } = await client
     .from("platform_channel_consents")
     .update({ status: "withdrawn", withdrawn_at: now, updated_at: now })
