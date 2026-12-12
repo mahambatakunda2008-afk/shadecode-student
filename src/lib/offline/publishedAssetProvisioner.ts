@@ -80,11 +80,11 @@ export async function provisionPublishedLessons(options: {
   }
   if (assets.length !== total) throw new Error("Not all published lesson pages were received.");
 
+  const lessons: OfflineLesson[] = [];
   const result: PublishedAssetProvisionResult = {
-    lessonRoutes: lessons.map((lesson) => `/learn/${lesson.id}`),
+    lessonRoutes: [],
     total, eligible: 0, downloaded: 0, alreadyReady: 0, unsupported: 0, failed: 0,
   };
-  const lessons: OfflineLesson[] = [];
   for (const asset of assets) {
     if (!asset || asset.asset_type !== "lesson") continue;
     const blocks = blocksFromContent(asset.content);
@@ -111,6 +111,7 @@ export async function provisionPublishedLessons(options: {
   }
 
   result.eligible = lessons.length;
+  result.lessonRoutes = lessons.map((lesson) => `/learn/${lesson.id}`);
   let cursor = 0;
   const worker = async () => {
     while (cursor < lessons.length) {
