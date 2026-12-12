@@ -67,7 +67,7 @@ export default function OfflineWarmup() {
           curriculumResult.failed = 1;
         }
 
-        let publishedLessonResult = { lessonRoutes: [] as string[], total: 0, eligible: 0, downloaded: 0, alreadyReady: 0, unsupported: 0, failed: 0 };
+        let publishedLessonResult = { lessonIds: [] as string[], lessonRoutes: [] as string[], total: 0, eligible: 0, downloaded: 0, alreadyReady: 0, unsupported: 0, failed: 0 };
         try {
           publishedLessonResult = await provisionPublishedLessons({
             userId,
@@ -88,10 +88,11 @@ export default function OfflineWarmup() {
           publishedLessonResult.failed = 1;
         }
 
-        let quizResult = { total: result.lessonRoutes.length, ready: 0, downloaded: 0, alreadyReady: 0, unavailable: 0, failed: 0 };
+        const allLessonIds = [...new Set([...result.lessonRoutes.map((route) => route.slice("/learn/".length)), ...publishedLessonResult.lessonIds])];
+        let quizResult = { total: allLessonIds.length, ready: 0, downloaded: 0, alreadyReady: 0, unavailable: 0, failed: 0 };
         try {
           quizResult = await provisionLearnerQuizzes({
-            lessonIds: result.lessonRoutes.map((route) => route.slice("/learn/".length)),
+            lessonIds: allLessonIds,
             accessToken: session.access_token,
             isReady: async (lessonId) => Boolean(await offlineStorage.getQuiz(lessonId, userId)),
             download: (lessonId, quiz) => downloadManager.downloadQuiz(lessonId, quiz, userId),
