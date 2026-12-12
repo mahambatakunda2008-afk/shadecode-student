@@ -426,6 +426,11 @@ const CORE_MISTAKES: Record<string, (p: P, exact: number) => Entry[]> = {
     [n(p.time) / n(p.current), "inverted", "Use Q = It. Do not divide time by current."],
     [n(p.current) + n(p.time), "added", "Current is charge transferred per unit time, so rearrange I = Q/t to Q = It."],
   ],
+  "physics.microscopic-current": (p, exact) => [
+    [exact * 1e6, "area-unit-not-converted", "Convert the cross-sectional area from mm² to m² by multiplying by 10⁻⁶ before using I = Anvq."],
+    [exact * 1e3, "drift-speed-unit-not-converted", "Convert the drift speed from mm s⁻¹ to m s⁻¹ by multiplying by 10⁻³."],
+    [exact / 1.6, "omitted-carrier-charge", "Include the charge magnitude q = 1.60 × 10⁻¹⁹ C for each charge carrier."],
+  ],
   "physics.ohms-law": (p) => [
     [n(p.v) * n(p.r), "multiplied", "Current is V ÷ R."],
     [n(p.r) / n(p.v), "inverted", "I = V/R, not R/V."],
