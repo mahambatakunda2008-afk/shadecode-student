@@ -66,7 +66,7 @@ Do not claim full offline assessment coverage until the exact verified syllabus 
 
 A conservative registry now exists at `src/lib/exam/engine/coverage.ts`. It uses exact curriculum identity (`Cambridge International / 9702 / 2025-2027 / physics / topic_key`) and explicit generator IDs. It does not change runtime topic matching or claim objective-level completeness.
 
-The pilot now maps 16 verified Physics subtopics to exact learning-outcome knowledge keys and the specific generator IDs that assess each mapped outcome. These remain **partial** topic mappings:
+The pilot now maps 16 verified Physics subtopics and 25 exact learning-outcome knowledge keys to the specific generator IDs that assess each mapped outcome. These remain **partial** topic mappings. An outcome key is not marked fully covered merely because one question form exists:
 - 1.4 Scalars and vectors: outcome 3 (perpendicular vector components)
 - 2.1 Equations of motion: outcome 7 (selected constant-acceleration calculations)
 - 3.1 Momentum and Newton's laws: outcome 2 (F = ma)
