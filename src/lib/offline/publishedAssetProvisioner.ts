@@ -13,6 +13,7 @@ type PublishedAsset = {
 };
 
 export type PublishedAssetProvisionResult = {
+  lessonRoutes: string[];
   total: number;
   eligible: number;
   downloaded: number;
@@ -80,6 +81,7 @@ export async function provisionPublishedLessons(options: {
   if (assets.length !== total) throw new Error("Not all published lesson pages were received.");
 
   const result: PublishedAssetProvisionResult = {
+    lessonRoutes: lessons.map((lesson) => `/learn/${lesson.id}`),
     total, eligible: 0, downloaded: 0, alreadyReady: 0, unsupported: 0, failed: 0,
   };
   const lessons: OfflineLesson[] = [];
