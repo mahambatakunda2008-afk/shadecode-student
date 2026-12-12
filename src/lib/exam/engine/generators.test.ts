@@ -1225,6 +1225,15 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(e).toBe(independent);
   },
 
+
+  "physics.derived-absolute-uncertainty": (p,e) => { const independentlyAdded = n(p.dx) + n(p.dy); expect(e).toBe(independentlyAdded); expect(e).toBe(n(p.total)); },
+  "physics.derived-percentage-uncertainty": (p,e) => { const independentlyAdded = n(p.dx) + n(p.dy); expect(e).toBe(independentlyAdded); expect(e).toBe(n(p.total)); },
+  "physics.hydrostatic-pressure": (p,e) => { const independentlyCalculated = n(p.density) * 9.81 * n(p.depth); near(e, independentlyCalculated); near(e, n(p.pressure)); },
+  "physics.upthrust": (p,e) => { const independentlyCalculated = n(p.density) * 9.81 * n(p.volume); near(e, independentlyCalculated); near(e, n(p.force)); },
+  "physics.electrical-resistivity": (p,e) => { const independentlyCalculated = n(p.rho) * n(p.length) / n(p.area); near(e, independentlyCalculated); near(e, n(p.resistance)); },
+  "physics.displacement-from-velocity-time-graph": (p,e) => { const independentlyCalculated = (n(p.v1) + n(p.v2)) * n(p.time) / 2; expect(e).toBe(independentlyCalculated); expect(e).toBe(n(p.displacement)); },
+  "physics.velocity-from-displacement-time-graph": (p,e) => { const independentlyCalculated = (n(p.s2) - n(p.s1)) / (n(p.t2) - n(p.t1)); expect(e).toBe(independentlyCalculated); expect(e).toBe(n(p.velocity)); },
+
 };
 
 describe("generator catalogue", () => {
