@@ -283,7 +283,16 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin) {
+    // Lesson packs may contain CORS-fetchable CDN media. Serve an exact saved
+    // copy first; otherwise leave the request on its normal network path.
+    event.respondWith((async () => {
+      const lessonAssets = await caches.open(LESSON_ASSET_CACHE);
+      const cached = await lessonAssets.match(request);
+      return cached || fetch(request);
+    })());
+    return;
+  }
   if (url.pathname === "/sw.js" || url.pathname.startsWith("/api/") || request.headers.has("authorization")) return;
 
   const isRsc = url.searchParams.has("_rsc") || request.headers.get("RSC") === "1";
