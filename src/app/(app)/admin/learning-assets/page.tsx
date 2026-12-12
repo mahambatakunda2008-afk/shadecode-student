@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 
 type LearningAsset = {
   id: string;
@@ -15,12 +15,12 @@ type LearningAsset = {
   updated_at: string;
 };
 
-const fieldStyle: React.CSSProperties = {
+const fieldStyle: CSSProperties = {
   width: "100%", padding: "10px 12px", borderRadius: 10,
   border: "1px solid var(--card-border)", background: "var(--surface-2)",
   color: "var(--foreground)", fontSize: 13,
 };
-const labelStyle: React.CSSProperties = {
+const labelStyle: CSSProperties = {
   display: "block", fontSize: 12, fontWeight: 600,
   color: "var(--muted-foreground)", marginBottom: 6,
 };
