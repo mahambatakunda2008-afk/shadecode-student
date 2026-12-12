@@ -1,0 +1,163 @@
+/// <reference lib="webworker" />
+import sqlite3InitModule from "@sqlite.org/sqlite-wasm";
+
+type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
+type RecordRow = { id: string; owner_id: string; entity: string; payload_json: string; updated_at: number; schema_version: number };
+type RequestMessage =
+  | { id: number; type: "put"; record: { id: string; ownerId: string; entity: string; payload: JsonValue; updatedAt?: number } }
+  | { id: number; type: "get"; ownerId: string; recordId: string }
+  | { id: number; type: "list"; ownerId: string; entity?: string }
+  | { id: number; type: "delete"; ownerId: string; recordId: string }
+  | { id: number; type: "health" }
+  | { id: number; type: "close" };
+
+type SqliteDb = {
+  exec(sql: string, options?: { bind?: unknown[]; rowMode?: "object"; resultRows?: unknown[] }): unknown;
+  close(): void;
+  filename: string;
+};
+type Pool = { OpfsSAHPoolDb: new (filename: string) => SqliteDb };
+
+const worker = self as DedicatedWorkerGlobalScope;
+let db: SqliteDb | null = null;
+let pool: Pool | null = null;
+let releaseDatabaseLock: (() => void) | null = null;
+let openError: string | null = null;
+
+const opened = new Promise<void>((resolve) => {
+  void (async () => {
+    try {
+      if (!("locks" in navigator) || !navigator.locks) {
+        throw new Error("This browser does not support cross-tab storage locking.");
+      }
+      const initModule = sqlite3InitModule as unknown as () => Promise<any>;
+      const sqlite3 = await initModule();
+      await navigator.locks.request("shadecode-cortex-opfs-database", { mode: "exclusive" }, async () => {
+        const installed = await sqlite3.installOpfsSAHPoolVfs({
+          directory: "shadecode-cortex-sahpool",
+          initialCapacity: 8,
+          preserveOnInitFailure: true,
+        });
+        pool = installed as Pool;
+        db = new pool!.OpfsSAHPoolDb("/cortex.db");
+        db.exec(`
+          PRAGMA foreign_keys = ON;
+          CREATE TABLE IF NOT EXISTS workspace_records (
+            id TEXT PRIMARY KEY NOT NULL,
+            owner_id TEXT NOT NULL,
+            entity TEXT NOT NULL,
+            payload_json TEXT NOT NULL,
+            updated_at INTEGER NOT NULL,
+            schema_version INTEGER NOT NULL DEFAULT 1
+          );
+          CREATE INDEX IF NOT EXISTS idx_workspace_owner_entity
+            ON workspace_records(owner_id, entity);
+          CREATE INDEX IF NOT EXISTS idx_workspace_owner_updated
+            ON workspace_records(owner_id, updated_at);
+          CREATE TABLE IF NOT EXISTS workspace_meta (
+            key TEXT PRIMARY KEY NOT NULL,
+            value TEXT NOT NULL
+          );
+        `);
+        db.exec("PRAGMA user_version = 1");
+        resolve();
+        await new Promise<void>((release) => { releaseDatabaseLock = release; });
+        db.close();
+        db = null;
+      });
+    } catch (error) {
+      openError = error instanceof Error ? error.message : String(error);
+      resolve();
+    }
+  })();
+});
+
+function requireDb(): SqliteDb {
+  if (openError) throw new Error(openError);
+  if (!db) throw new Error("The local SQLite workspace is not open.");
+  return db;
+}
+
+function reply(id: number, result?: unknown, error?: string) {
+  worker.postMessage(error ? { id, error } : { id, result });
+}
+
+worker.addEventListener("message", (event: MessageEvent<RequestMessage>) => {
+  const message = event.data;
+  void opened.then(() => {
+    try {
+      const database = requireDb();
+      switch (message.type) {
+        case "put": {
+          const { record } = message;
+          if (!record.id || !record.ownerId || !record.entity) throw new Error("Record identity is incomplete.");
+          const payload = JSON.stringify(record.payload);
+          database.exec(
+            `INSERT INTO workspace_records (id, owner_id, entity, payload_json, updated_at, schema_version)
+             VALUES (?, ?, ?, ?, ?, 1)
+             ON CONFLICT(id) DO UPDATE SET
+               owner_id = excluded.owner_id,
+               entity = excluded.entity,
+               payload_json = excluded.payload_json,
+               updated_at = excluded.updated_at,
+               schema_version = excluded.schema_version`,
+            { bind: [record.id, record.ownerId, record.entity, payload, record.updatedAt ?? Date.now()] },
+          );
+          reply(message.id, { saved: true });
+          break;
+        }
+        case "get": {
+          const row = database.selectObject(
+            "SELECT id, owner_id, entity, payload_json, updated_at, schema_version FROM workspace_records WHERE id = ? AND owner_id = ?",
+            [message.recordId, message.ownerId],
+          ) as RecordRow | undefined;
+          reply(message.id, row ? {
+            id: row.id, ownerId: row.owner_id, entity: row.entity,
+            payload: JSON.parse(row.payload_json), updatedAt: row.updated_at,
+            schemaVersion: row.schema_version,
+          } : null);
+          break;
+        }
+        case "list": {
+          const rows = (message.entity
+            ? database.selectObjects(
+                "SELECT id, owner_id, entity, payload_json, updated_at, schema_version FROM workspace_records WHERE owner_id = ? AND entity = ? ORDER BY updated_at DESC",
+                [message.ownerId, message.entity],
+              )
+            : database.selectObjects(
+                "SELECT id, owner_id, entity, payload_json, updated_at, schema_version FROM workspace_records WHERE owner_id = ? ORDER BY updated_at DESC",
+                [message.ownerId],
+              )) as RecordRow[];
+          reply(message.id, rows.map((row) => ({
+            id: row.id, ownerId: row.owner_id, entity: row.entity,
+            payload: JSON.parse(row.payload_json), updatedAt: row.updated_at,
+            schemaVersion: row.schema_version,
+          })));
+          break;
+        }
+        case "delete":
+          database.exec("DELETE FROM workspace_records WHERE id = ? AND owner_id = ?", { bind: [message.recordId, message.ownerId] });
+          reply(message.id, { deleted: database.changes() > 0 });
+          break;
+        case "health":
+          reply(message.id, {
+            engine: "sqlite-wasm",
+            vfs: "opfs-sahpool",
+            filename: database.filename,
+            sqliteVersion: database.selectValue("SELECT sqlite_version()"),
+            recordCount: database.selectValue("SELECT COUNT(*) FROM workspace_records"),
+            persistent: true,
+          });
+          break;
+        case "close":
+          reply(message.id, { closed: true });
+          releaseDatabaseLock?.();
+          break;
+      }
+    } catch (error) {
+      reply(message.id, undefined, error instanceof Error ? error.message : String(error));
+    }
+  });
+});
+
+export {};
