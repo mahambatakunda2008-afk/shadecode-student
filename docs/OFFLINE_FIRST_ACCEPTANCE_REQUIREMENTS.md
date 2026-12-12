@@ -1,0 +1,70 @@
+# Offline-first product acceptance requirements
+
+Status: mandatory product requirement, not an optional enhancement
+Date: 2026-12-12
+Applies to: Shadecode Student web/PWA and native clients
+
+## Non-negotiable outcome
+
+After installation and the initial account/curriculum provisioning have completed while connected, a learner must be able to disconnect completely and use the app without first visiting individual pages, lessons, subjects, or features to make them available.
+
+The learner must not have to manually open a page to cache it. Offline readiness is prepared automatically by the app.
+
+**Every published lesson available to that learner's selected curriculum and entitlement must be fully readable offline.** "Fully" includes lesson text, structured blocks, worked examples, diagrams/images, notes, attached learning resources, and lesson-linked quizzes/activities required to complete the lesson. A cached route shell, title, thumbnail, or loading skeleton does not count as an offline lesson.
+
+## Required behaviour
+
+1. **Automatic first-run provisioning**
+   - On first successful sign-in, resolve the learner's curriculum, level, subjects, and permitted lesson catalogue.
+   - Automatically provision the application shell, route code, essential fonts/icons, curriculum index, lesson metadata, and lesson content in the background.
+   - Do not depend on a learner opening routes or tapping each lesson.
+   - Do not silently skip essential provisioning because the connection is slow or data-saver is enabled. Use resumable, low-concurrency batches and show a quiet, truthful readiness state.
+   - Keep the app usable while provisioning; never block the learner behind a full-screen download gate.
+
+2. **Complete lesson availability**
+   - Download all lessons in the learner's assigned/published curriculum catalogue, not only recently viewed or individually selected lessons.
+   - Persist structured lesson content in durable local storage (IndexedDB on web; equivalent durable storage on native).
+   - Download and verify all lesson-linked assets. Store asset checksums/size and lesson-pack version so partial or corrupt packs are not marked ready.
+   - Include notes, examples, diagrams, and lesson-linked quizzes/activities. A lesson is "offline ready" only when every required dependency is present and verified.
+   - Resume interrupted downloads and update changed lessons without destroying valid existing offline copies.
+   - Prioritise text and essential diagrams first; optional large media can be separately identified, but must never be misrepresented as part of a complete lesson pack.
+
+3. **Whole-app offline operation**
+   - The app shell and every core learning/study workflow must launch and navigate offline after provisioning.
+   - Offline reads must come from local stores, not from API calls that happen to succeed in a warm browser session.
+   - Learning, lesson navigation, quizzes, Verify where local question data exists, study plans, tasks, focus, timetable, saved papers, and progress capture must have explicit offline behaviour.
+   - AI/network-only capabilities must degrade gracefully to deterministic/local capabilities. Never make cloud AI or a live session check a prerequisite for reading a downloaded lesson or using locally available learning tools.
+   - Queue learner mutations locally and synchronise idempotently after reconnection. Preserve work across reloads, browser restarts, and temporary authentication/network failures.
+
+4. **Storage, privacy, and account boundaries**
+   - Keep offline data scoped to the correct learner. Account switching/sign-out must not expose another learner's lesson progress or private data.
+   - Do not clear valid lesson packs during ordinary app updates or service-worker version changes.
+   - Detect storage quota failures and report incomplete packs accurately. Never label a partially saved lesson as ready.
+   - Use storage estimates and bounded, resumable batches suitable for low-end devices and metered connections. The product requirement is complete coverage of the learner's assigned lesson catalogue, not an unbounded download of unrelated curricula.
+
+5. **No manual cache-warming dependency**
+   - Route warming may improve navigation speed but is not the source of lesson availability.
+   - Service-worker HTML/RSC caches are supplementary only. Lesson content must be saved as structured local data and be readable without cached HTML/RSC responses.
+   - First-run provisioning must automatically enqueue all assigned lesson packs. A user opening a page must not be a prerequisite.
+
+## Acceptance tests (release blocking)
+
+Run against a clean browser profile/device with empty Cache Storage, IndexedDB, and service-worker state.
+
+1. Install/open the app and sign in while online. Do not manually open any lesson or feature page.
+2. Allow automatic provisioning to complete; verify the app reports all assigned lesson packs ready, with counts and failed items.
+3. Close the app/browser. Disable networking completely.
+4. Reopen the app directly at its normal entry point. It must restore the learner and render the app without network access.
+5. Navigate directly to every assigned subject and lesson from the curriculum index. Open every lesson and verify all text, examples, diagrams, notes, resources, and quizzes render without network requests.
+6. Complete and save a lesson activity/quiz offline; reload and restart the app. Work must remain intact.
+7. Reconnect. Verify queued progress synchronises exactly once and does not overwrite newer local work.
+8. Repeat with a throttled connection, interruption mid-download, storage quota pressure, app update, and account switch.
+9. Capture coverage metrics: assigned lesson count, fully verified offline lesson count, missing/corrupt assets, pending bytes/items, and provisioning failures.
+
+Release gate: **100% of the learner's assigned published lessons must pass the offline content check before the product claims complete offline lesson support.** Any missing lesson or required asset is a failed gate, not a warning.
+
+## Current implementation warning
+
+The existing service worker's route-warming mechanism caches a bounded set of visited/selected route HTML and referenced JavaScript/CSS assets. The current warm policy has a route cap and skips data-saver/2G connections. The lesson download manager can save individual lessons when called, and curriculum packs can be written to local storage. These mechanisms are useful foundations, but they do not by themselves prove automatic, complete lesson-catalogue provisioning or 100% offline lesson availability.
+
+Do not treat passing service-worker, route-warming, or app-shell tests as proof that all lesson content is offline-ready. The clean-profile, no-pages-opened lesson-catalogue test above is mandatory.
