@@ -5,7 +5,7 @@ Branch: `infra/cloud-run-pilot`
 
 ## Executive finding
 
-The deterministic question engine is a useful offline-capable foundation, but it is **not yet a syllabus-complete assessment bank**. Its current generator registry contains 174 parameterised generators across four subject families plus a junior mathematics set. Biology has no deterministic generator bank.
+The deterministic question engine is a useful offline-capable foundation, but it is **not yet a syllabus-complete assessment bank**. Its current generator registry contains 181 parameterised generators across four subject families plus a junior mathematics set. Biology has no deterministic generator bank.
 
 A generator's topic label or keyword match is not proof that it covers a Cambridge or ZIMSEC syllabus objective. The engine currently resolves topics through token overlap, so this inventory must not be presented as verified syllabus coverage.
 
@@ -66,7 +66,7 @@ Do not claim full offline assessment coverage until the exact verified syllabus 
 
 A conservative registry now exists at `src/lib/exam/engine/coverage.ts`. It uses exact curriculum identity (`Cambridge International / 9702 / 2025-2027 / physics / topic_key`) and explicit generator IDs. It does not change runtime topic matching or claim objective-level completeness.
 
-The pilot maps 17 verified Physics subtopics and 33 exact learning-outcome knowledge keys to specific generator IDs. Each mapped outcome is now also bound to its exact `curriculum_knowledge.objective_keys` UUID from the verified Cambridge 9702 2025–27 database snapshot. The objective UUIDs are evidence links, not proof that the generator covers every interpretation or question style for that objective. Against the verified database snapshot of 300 Physics learning outcomes across 101 topic keys, these 33 linked outcomes represent 11.0% of outcomes and 16.8% of topic keys with at least one candidate mapping. The remaining 267 outcomes have no explicit mapping in this pilot. These percentages describe registry links only, not mastery, question-bank depth, or exam readiness. These remain **partial** topic mappings. An outcome key is not marked fully covered merely because one question form exists:
+The pilot maps 17 verified Physics subtopics and 34 exact learning-outcome knowledge keys to specific generator IDs. Each mapped outcome is now also bound to its exact `curriculum_knowledge.objective_keys` UUID from the verified Cambridge 9702 2025–27 database snapshot. The objective UUIDs are evidence links, not proof that the generator covers every interpretation or question style for that objective. Against the verified database snapshot of 300 Physics learning outcomes across 101 topic keys, these 34 linked outcomes represent 11.3% of outcomes and 16.8% of topic keys with at least one candidate mapping. The remaining 266 outcomes have no explicit mapping in this pilot. These percentages describe registry links only, not mastery, question-bank depth, or exam readiness. These remain **partial** topic mappings. An outcome key is not marked fully covered merely because one question form exists:
 - 1.4 Scalars and vectors: outcome 3 (perpendicular vector components)
 - 1.3 Errors and uncertainties: outcome 3 (simple addition of absolute or percentage uncertainties)\n- 2.1 Equations of motion: outcomes 3–5 and 7 (velocity–time area, displacement–time gradient, velocity–time gradient and selected constant-acceleration calculations)
 - 3.1 Momentum and Newton's laws: outcome 2 (F = ma)
@@ -81,7 +81,7 @@ The pilot maps 17 verified Physics subtopics and 33 exact learning-outcome knowl
 - 7.1 Progressive waves: outcome 5 (wave-speed equation)
 - 9.3 Resistance and resistivity: outcomes 2, 5 and 6 (Ohm's law and R = ρL/A)
 - 12.2 Centripetal acceleration: outcome 4 (centripetal-force equation)
-- 14.3 Specific heat capacity and specific latent heat: outcome 1 (specific heat capacity)
+- 14.3 Specific heat capacity and specific latent heat: outcomes 1–2 (specific heat capacity and numerical latent-heat calculations)
 - 23.2 Radioactive decay: outcome 4 (half-life calculation)
 
 Mappings that could not be tied to a matching generator form were removed, including the earlier candidates for 3.2, 9.1 and 11.1. The registry now records an explicit `outcomeMappings` entry per supported learning outcome, with only the generator IDs relevant to that outcome. It does not infer support for neighbouring outcomes.
