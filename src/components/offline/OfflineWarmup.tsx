@@ -11,7 +11,7 @@ import { provisionPublishedLessons } from "@/lib/offline/publishedAssetProvision
 import { offlineStorage } from "@/lib/offline/storage";
 import { getAcademicExperience, normalizeStudyLevel } from "@/lib/academic/experience";
 import { getExperienceNavGroups } from "@/lib/navigation";
-import { OFFLINE_WARM_VERSION, WARM_START_DELAY_MS, coreRouteHrefs, getOfflineWarmRoutes, shouldWarmRoutes, warmSucceeded, warmStorageKey } from "@/lib/offline/warmPolicy";
+import { OFFLINE_WARM_VERSION, WARM_START_DELAY_MS, offlineProvisioningRetryDelay, coreRouteHrefs, getOfflineWarmRoutes, shouldWarmRoutes, warmSucceeded, warmStorageKey } from "@/lib/offline/warmPolicy";
 
 type Connection = { saveData?: boolean; effectiveType?: string };
 type WarmDone = { type?: string; version?: string; pages?: number; skipped?: number; assets?: number; failed?: number };
@@ -43,7 +43,7 @@ export default function OfflineWarmup() {
 
     const scheduleRetry = () => {
       if (cancelled || !navigator.onLine || retryTimer !== undefined) return;
-      const delay = Math.min(15 * 60_000, 30_000 * 2 ** Math.min(retryAttempt, 5));
+      const delay = offlineProvisioningRetryDelay(retryAttempt);
       retryAttempt += 1;
       retryTimer = window.setTimeout(() => {
         retryTimer = undefined;
