@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 import sqlite3InitModule from "@sqlite.org/sqlite-wasm";
+import { SQLITE_WORKSPACE_SCHEMA_SQL, SQLITE_WORKSPACE_SCHEMA_VERSION } from "./sqliteSchema";
 
 type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
 type RecordRow = { id: string; owner_id: string; entity: string; payload_json: string; updated_at: number; schema_version: number };
@@ -41,28 +42,14 @@ const opened = new Promise<void>((resolve) => {
         });
         pool = installed as Pool;
         db = new pool!.OpfsSAHPoolDb("/cortex.db");
-        db.exec(`
-          PRAGMA foreign_keys = ON;
-          CREATE TABLE IF NOT EXISTS workspace_records (
-            id TEXT PRIMARY KEY NOT NULL,
-            owner_id TEXT NOT NULL,
-            entity TEXT NOT NULL,
-            payload_json TEXT NOT NULL,
-            updated_at INTEGER NOT NULL,
-            schema_version INTEGER NOT NULL DEFAULT 1
-          );
-          CREATE INDEX IF NOT EXISTS idx_workspace_owner_entity
-            ON workspace_records(owner_id, entity);
-          CREATE INDEX IF NOT EXISTS idx_workspace_owner_updated
-            ON workspace_records(owner_id, updated_at);
-          CREATE TABLE IF NOT EXISTS workspace_meta (
-            key TEXT PRIMARY KEY NOT NULL,
-            value TEXT NOT NULL
-          );
-        `);
         const currentSchemaVersion = Number(db.selectValue("PRAGMA user_version") ?? 0);
-        if (currentSchemaVersion > 1) throw new Error("The local workspace was created by a newer app version.");
-        if (currentSchemaVersion < 1) db.exec("PRAGMA user_version = 1");
+        if (currentSchemaVersion > SQLITE_WORKSPACE_SCHEMA_VERSION) {
+          throw new Error("The local workspace was created by a newer app version.");
+        }
+        db.exec(SQLITE_WORKSPACE_SCHEMA_SQL);
+        if (currentSchemaVersion < SQLITE_WORKSPACE_SCHEMA_VERSION) {
+          db.exec(`PRAGMA user_version = ${SQLITE_WORKSPACE_SCHEMA_VERSION}`);
+        }
         resolve();
         await new Promise<void>((release) => { releaseDatabaseLock = release; });
         db.close();
