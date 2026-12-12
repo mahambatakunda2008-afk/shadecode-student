@@ -63,8 +63,10 @@ Run against a clean browser profile/device with empty Cache Storage, IndexedDB, 
 
 Release gate: **100% of the learner's assigned published lessons must pass the offline content check before the product claims complete offline lesson support.** Any missing lesson or required asset is a failed gate, not a warning.
 
-## Current implementation warning
+## Current implementation status
 
-The existing service worker's route-warming mechanism caches a bounded set of visited/selected route HTML and referenced JavaScript/CSS assets. The current warm policy has a route cap and skips data-saver/2G connections. The lesson download manager can save individual lessons when called, and curriculum packs can be written to local storage. These mechanisms are useful foundations, but they do not by themselves prove automatic, complete lesson-catalogue provisioning or 100% offline lesson availability.
+The pilot branch now automatically requests `/api/learn?subjectId=all` after sign-in and provisions the learner's saved Learn-library lessons into owner-scoped IndexedDB without opening lesson routes. It retries on the next app launch or reconnection. Lesson packs are only marked `offlineReady` after their structured blocks validate and every detected same-origin required media asset has been saved. Older unverified records are not treated as complete. Asset discovery no longer silently truncates at 80 URLs, and lack of Cache Storage is reported as a missing-asset failure when assets are required.
 
-Do not treat passing service-worker, route-warming, or app-shell tests as proof that all lesson content is offline-ready. The clean-profile, no-pages-opened lesson-catalogue test above is mandatory.
+This is a meaningful first implementation step, **not proof of the full product requirement**. The current `/api/learn` catalogue contains the learner's saved/generated Learn lessons. It does not yet prove that every published lesson in every assigned syllabus, separately stored lesson-library content, lesson quiz package, or every core app route has been provisioned. The current route-warming mechanism remains bounded and is supplementary only. The clean-profile, no-pages-opened catalogue test and full syllabus/quiz coverage remain release-blocking.
+
+Do not treat passing service-worker, route-warming, or app-shell tests as proof that all lesson content is offline-ready.
