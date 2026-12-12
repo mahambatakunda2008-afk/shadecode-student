@@ -316,6 +316,24 @@ export const physicsGenerators: QuestionGenerator[] = [
     },
   },
   {
+    id: "physics.charge-current-time",
+    subject: "Physics",
+    topic: "Electric circuits",
+    keywords: ["electricity", "electric current", "charge", "current", "time", "charge carriers", "circuits"],
+    build(rng) {
+      const current = rng.int(2, 8);
+      const time = rng.int(5, 90);
+      const charge = current * time;
+      return {
+        question: `A steady current of ${current} A flows through a conductor for ${time} s. Calculate the charge transferred (C).`,
+        numeric: { ...exactInteger(charge), unit: "C" },
+        working: ["Use Q = It.", `Q = ${current} × ${time} = ${charge} C.`],
+        marks: 2,
+        params: { current, time, charge },
+      };
+    },
+  },
+  {
     id: "physics.ohms-law",
     subject: "Physics",
     topic: "Electric circuits",
