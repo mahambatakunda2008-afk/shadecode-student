@@ -728,6 +728,14 @@ const INDEPENDENT: Record<string, (p: P, exact: number) => void> = {
     expect(p.direction).toBe(exact > 0 ? "to the right" : exact < 0 ? "to the left" : "at rest");
   },
   "physics.parallel-resistors": (p, exact) => near(1 / exact, 1 / n(p.r1) + 1 / n(p.r2)),
+  "physics.charge-current-time": (p, exact) => {
+    const current = n(p.current);
+    const time = n(p.time);
+    expect(current).toBeGreaterThanOrEqual(2);
+    expect(time).toBeGreaterThanOrEqual(5);
+    expect(exact).toBe(current * time);
+    expect(exact).toBe(n(p.charge));
+  },
   "physics.ohms-law": (p, exact) => near(exact * n(p.r), n(p.v)),
   "physics.wave-speed": (p, exact) => near(exact / n(p.f), n(p.lambda), 1e-9),
   "physics.pressure": (p, exact) => near(exact * n(p.a), n(p.f)),
