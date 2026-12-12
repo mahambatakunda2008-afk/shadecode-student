@@ -422,7 +422,7 @@ export default function LessonDetailPage() {
         const isUnsentLocalLesson = cached?.syncStatus === "local-only" || cached?.syncStatus === "pending" || cached?.syncStatus === "retry-needed";
         // A 404 may be served from the device only when the cached record is
         // explicitly marked as not yet synced. Never resurrect a cloud-deleted lesson.
-        if (cached && (status !== 404 || isUnsentLocalLesson)) {
+        if (cached && (status !== 404 || isUnsentLocalLesson || cached.sourceType === "published-curriculum")) {
           const cachedLesson: Lesson = { ...cached, description: cached.description ?? "", difficulty: cached.difficulty ?? "medium", progress: cached.progress ?? 0, completed: cached.completed ?? false, blocks: (cached.blocks as unknown as LessonBlock[]) ?? [], updated_at: cached.lastSyncedAt };
           setLesson(await applyPendingLocalProgress(cachedLesson, userId));
           return;
