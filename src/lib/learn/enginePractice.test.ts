@@ -6,7 +6,7 @@ describe("engine practice", () => {
     const a = newPracticeQuestion("Physics", "Kinematics", 42)!;
     expect(a).toEqual(newPracticeQuestion("Physics", "Kinematics", 42));
     expect(a.question).not.toMatch(/[\\$]/);
-    expect(a.generator).toMatch(/^physics\\./);
+    expect(a.generator).toMatch(/^physics\./);
   });
 
   it("marks the answer for that seed exactly and shows the working afterwards", () => {
@@ -27,7 +27,7 @@ describe("engine practice", () => {
       const exact = checkPracticeAnswer("Physics", "Kinematics", q.seed, q.generator, "")!;
       expect(exact.correct).toBe(false);
       // suvat-v: forgetting u gives a*t; recover it from the question text.
-      const numbers = q.question.match(/-?\\d+(\\.\\d+)?/g)?.map(Number) ?? [];
+      const numbers = q.question.match(/-?\d+(\.\d+)?/g)?.map(Number) ?? [];
       if (q.generator === "physics.suvat-v") {
         const [u, a, t] = numbers;
         const result = checkPracticeAnswer("Physics", "Kinematics", q.seed, q.generator, String(a * t))!;
