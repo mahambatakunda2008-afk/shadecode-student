@@ -43,7 +43,7 @@ export interface WarmNavGroup {
 /**
  * Warm only destinations exposed by this learner's resolved navigation.
  * Dashboard and Settings are always included; admin, API and malformed paths
- * are deliberately excluded. The worker applies its own 30-route safety cap.
+ * are deliberately excluded. The worker applies its own 1,000-route safety cap.
  */
 export function getOfflineWarmRoutes(groups: ReadonlyArray<WarmNavGroup>): string[] {
   const routes = new Set<string>(["/dashboard", "/settings"]);
