@@ -140,7 +140,9 @@ export async function GET(req: Request) {
     return NextResponse.json({
       identities: selected,
       knowledge,
+      assets,
       page: { offset, limit, total: all.length, hasMore: offset + knowledge.length < all.length },
+      assetPage: { offset, limit, total: publishedAssets.length, hasMore: offset + assets.length < publishedAssets.length },
     });
   } catch (error) {
     console.error("[api/curriculum/offline] provisioning failed:", error);
