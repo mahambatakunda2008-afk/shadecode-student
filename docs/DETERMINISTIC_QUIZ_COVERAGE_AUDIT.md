@@ -66,7 +66,7 @@ Do not claim full offline assessment coverage until the exact verified syllabus 
 
 A conservative registry now exists at `src/lib/exam/engine/coverage.ts`. It uses exact curriculum identity (`Cambridge International / 9702 / 2025-2027 / physics / topic_key`) and explicit generator IDs. It does not change runtime topic matching or claim objective-level completeness.
 
-The pilot maps 16 verified Physics subtopics and 25 exact learning-outcome knowledge keys to specific generator IDs. Each mapped outcome is now also bound to its exact `curriculum_knowledge.objective_keys` UUID from the verified Cambridge 9702 2025–27 database snapshot. The objective UUIDs are evidence links, not proof that the generator covers every interpretation or question style for that objective. Against the verified database snapshot of 300 Physics learning outcomes across 101 topic keys, these 25 linked outcomes represent 8.3% of outcomes and 15.8% of topic keys with at least one candidate mapping. The remaining 275 outcomes have no explicit mapping in this pilot. These percentages describe registry links only, not mastery, question-bank depth, or exam readiness. These remain **partial** topic mappings. An outcome key is not marked fully covered merely because one question form exists:
+The pilot maps 16 verified Physics subtopics and 26 exact learning-outcome knowledge keys to specific generator IDs. Each mapped outcome is now also bound to its exact `curriculum_knowledge.objective_keys` UUID from the verified Cambridge 9702 2025–27 database snapshot. The objective UUIDs are evidence links, not proof that the generator covers every interpretation or question style for that objective. Against the verified database snapshot of 300 Physics learning outcomes across 101 topic keys, these 26 linked outcomes represent 8.7% of outcomes and 15.8% of topic keys with at least one candidate mapping. The remaining 274 outcomes have no explicit mapping in this pilot. These percentages describe registry links only, not mastery, question-bank depth, or exam readiness. These remain **partial** topic mappings. An outcome key is not marked fully covered merely because one question form exists:
 - 1.4 Scalars and vectors: outcome 3 (perpendicular vector components)
 - 2.1 Equations of motion: outcome 7 (selected constant-acceleration calculations)
 - 3.1 Momentum and Newton's laws: outcome 2 (F = ma)
@@ -76,7 +76,7 @@ The pilot maps 16 verified Physics subtopics and 25 exact learning-outcome knowl
 - 4.3 Density and pressure: outcomes 1–2 (basic density and pressure)
 - 5.1 Energy conservation: outcomes 1–7 (work, energy accounting, efficiency and power calculations)
 - 5.2 Gravitational potential and kinetic energy: outcomes 2 and 4 (use of the two energy equations)
-- 6.1 Stress and strain: outcome 4 (spring constant)
+- 6.1 Stress and strain: outcomes 3–4 (Hooke's law and spring constant, using one narrow spring force-extension generator)
 - 6.2 Elastic and plastic behaviour: outcome 4 (elastic potential energy)
 - 7.1 Progressive waves: outcome 5 (wave-speed equation)
 - 9.3 Resistance and resistivity: outcomes 2 and 5 (Ohm's law)
