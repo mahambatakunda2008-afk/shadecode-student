@@ -108,9 +108,11 @@ export class LocalWorkspaceStore {
 
   async close(): Promise<void> {
     const current = this.backend;
+    const pending = this.backendReady;
     this.backend = null;
     this.backendReady = null;
-    if (current) await current.close();
+    const readyBackend = current ?? (pending ? await pending.catch(() => null) : null);
+    if (readyBackend) await readyBackend.close();
   }
 }
 
