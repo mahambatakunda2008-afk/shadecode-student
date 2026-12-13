@@ -1383,7 +1383,13 @@ private fun LearnNativeScreen(
                                                 showPaperReader = true
                                                 val uri = paperUri ?: error("The selected PDF is no longer available.")
                                                 val payload = paperIngestion ?: error("Read the paper first.")
-                                                withContext(Dispatchers.IO) { NativePaperDraftStore.save(context, uri, paperName, payload, paperQuestionCount, result) }
+                                                withContext(Dispatchers.IO) {
+                                                    NativePaperDraftStore.save(
+                                                        context, uri, paperName, payload, paperQuestionCount, result,
+                                                        JSONArray().apply { paperQuestions.forEach { put(it) } },
+                                                        paperSelectedQuestions, paperCorrections, paperPageStart, paperPageEnd,
+                                                    )
+                                                }
                                                 paperMessage = "Self-check session saved. Session ID: " + result.optString("id")
                                             } catch (error: Exception) { paperMessage = error.message ?: "Could not create the self-check." }
                                             finally { paperBusy = false }
@@ -1416,7 +1422,13 @@ private fun LearnNativeScreen(
                                                 }
                                                 paperResult = result
                                                 showPaperReader = true
-                                                withContext(Dispatchers.IO) { NativePaperDraftStore.save(context, uri, paperName, complete, paperQuestionCount, result) }
+                                                withContext(Dispatchers.IO) {
+                                                    NativePaperDraftStore.save(
+                                                        context, uri, paperName, complete, paperQuestionCount, result,
+                                                        JSONArray().apply { paperQuestions.forEach { put(it) } },
+                                                        paperSelectedQuestions, paperCorrections, paperPageStart, paperPageEnd,
+                                                    )
+                                                }
                                                 paperMessage = "Guided session saved. " + result.optString("title", "Learning session") + " is ready."
                                             } catch (error: Exception) { paperMessage = error.message ?: "Could not build the guided lesson." }
                                             finally { paperBusy = false }
