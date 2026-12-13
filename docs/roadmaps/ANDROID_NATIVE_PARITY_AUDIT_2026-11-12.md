@@ -290,3 +290,13 @@ The emulator install-and-launch step was skipped because `RUN_ANDROID_EMULATOR_S
 6. **Release validation remains incomplete.** A signed artifact is build-verified, but emulator launch was skipped and no physical-device installation, upgrade, offline, or UI-parity test has been evidenced.
 
 Do not repeat the corrected A-04 sign-out finding as an active defect unless a new source change reintroduces destructive clearing. Preserve the current credentials-only sign-out behavior while building explicit account-scoped data management.
+
+
+### Additional navigation and external-intent scan
+
+A source scan of the current Android client found no `ACTION_VIEW`, `vercel.app`, or web-route shortcut in `MainActivity.kt`. The removed dashboard shortcuts are not present.
+
+There are still intentional external launches in `NativeExamHub.kt`:
+- Signed paper and mark-scheme URLs are handed to Android's external PDF handler.
+- Official/third-party learning-resource cards launch external websites (Cambridge, ZIMSEC, Zimfundi, PhET, Khan Academy, CK-12 and OpenStax).
+- These are not redirects to Shadecode's retired Vercel routes, but they are not fully in-app/native experiences either. If the product rule is that every learning workflow must remain inside Shadecode, the next implementation slice is an in-app paper reader and native resource ingestion/catalogue. Do not silently relabel these external launches as native parity.
