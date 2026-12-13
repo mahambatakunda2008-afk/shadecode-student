@@ -536,12 +536,7 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                             Text("${saved.title} · ${saved.session} ${saved.year}", style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(String.format(java.util.Locale.ROOT, "%.1f MB · saved for offline use", saved.bytes / (1024.0 * 1024.0)), style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.primary)
                             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = {
-                                    try {
-                                        val uri = NativeOfflinePaperStore.openUri(context, saved)
-                                        context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/pdf").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
-                                    } catch (e: Exception) { error = e.message ?: "Could not open saved paper." }
-                                }) { Text("Open offline") }
+                                Button(onClick = { viewerPaper = saved }) { Text("Open offline") }
                                 OutlinedButton(onClick = { paperPendingDeletion = saved }) { Text("Remove") }
                             }
                             if (saved.kind.lowercase() in listOf("qp", "question_paper", "question-paper")) {
@@ -720,6 +715,14 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
             }
         }
     }
+    viewerPaper?.let { saved ->
+        NativePdfViewerDialog(
+            file = NativeOfflinePaperStore.file(context, saved),
+            title = saved.title,
+            onDismiss = { viewerPaper = null },
+        )
+    }
+
 }
 
  
@@ -779,12 +782,4 @@ private fun ExamCatalogCard(title:String,detail:String,onClick:()->Unit) {
             Text(detail,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    viewerPaper?.let { saved ->
-        NativePdfViewerDialog(
-            file = NativeOfflinePaperStore.file(context, saved),
-            title = saved.title,
-            onDismiss = { viewerPaper = null },
-        )
-    }
-
 }
