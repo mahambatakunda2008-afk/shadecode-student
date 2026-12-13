@@ -7,7 +7,8 @@ import { detectPaperScope } from "@/lib/topicMastery/paperScope";
 import { buildSelfCheckPlan, type OutcomeInput } from "@/lib/learn/paperSelfCheck";
 import { applyRateLimit, aiEndpointLimiter } from "@/lib/rate-limit/limiter";
 import { awardXPBySource } from "@/lib/xp/manager";
-import { applyQuestionCorrections, buildPaperSourceText, extractPdfPages, resolvePaperPageRange, pagesRequiringVisualInspection, renderPdfPagesForVision, selectPaperQuestions, validateQuestionTraceability, type PaperPage, type PaperQuestionCorrection } from "@/lib/learn/paperLearning";
+import { applyQuestionCorrections, buildPaperSourceText, resolvePaperPageRange, pagesRequiringVisualInspection, selectPaperQuestions, validateQuestionTraceability, type PaperPage, type PaperQuestionCorrection } from "@/lib/learn/paperLearning";
+import { validatePaperIngestionPayload } from "@/lib/learn/paperIngestionContract";
 import { extractTopLevelQuestionsFromPages, hasContiguousCambridgeQuestionSequence, matchesDeclaredPaperMarkTotal } from "@/lib/exam/question-extraction";
 import { resolveLearnerSubject } from "@/lib/academic/subjectAccess";
 
@@ -354,13 +355,24 @@ export async function POST(req: Request) {
     auth = await authenticate(req);
     if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const form = await req.formData();
-    const file = form.get("file");
-    if (!(file instanceof File)) return NextResponse.json({ error: "Choose a PDF first." }, { status: 400 });
-    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) return NextResponse.json({ error: "Only PDF question papers are supported in this first version." }, { status: 415 });
-    if (file.size <= 0 || file.size > MAX_FILE_BYTES) return NextResponse.json({ error: "PDF must be smaller than 12 MB." }, { status: 413 });
-
-    const pages = await extractPdfPages(file);
+    // PDF engines run on the client platform: PDF.js in browsers and PDFBox +
+    // PdfRenderer on Android. The Worker receives only validated, serializable
+    // extraction data and never loads native canvas bindings.
+    const contentType = req.headers.get("content-type") ?? "";
+    if (!contentType.toLowerCase().includes("application/json")) {
+      return NextResponse.json({ error: "This version requires client-side PDF extraction. Refresh Shadecode Student and select the paper again; your local draft remains untouched.", code: "CLIENT_PDF_EXTRACTION_REQUIRED" }, { status: 415 });
+    }
+    const requestBody = await req.json() as Record<string, unknown>;
+    const validatedIngestion = validatePaperIngestionPayload(requestBody.ingestion);
+    if (!validatedIngestion.ok) return NextResponse.json({ error: validatedIngestion.error, code: "INVALID_PDF_INGESTION" }, { status: 422 });
+    const ingestion = validatedIngestion.payload;
+    const file = { name: ingestion.source.name, size: ingestion.source.sizeBytes, type: ingestion.source.mimeType };
+    const form = new FormData();
+    for (const key of ["pageStart", "pageEnd", "inspect", "cloudConsent", "questionNumbers", "questionCorrections"]) {
+      const value = requestBody[key];
+      if (typeof value === "string") form.set(key, value);
+    }
+    const pages = ingestion.pages as PaperPage[];
     if (!pages.length) return NextResponse.json({ error: "No pages could be extracted from this PDF." }, { status: 422 });
 
     const rawPageStart = form.get("pageStart");
@@ -474,20 +486,11 @@ export async function POST(req: Request) {
     processingSessionId = session.id;
 
     const requiredVisualPages = pagesRequiringVisualInspection(selectedPages);
-    let visionPages: Awaited<ReturnType<typeof renderPdfPagesForVision>> = [];
-    let visionRenderError = false;
-    if (cloudConsent && requiredVisualPages.length > 0) {
-      try {
-        // Render only pages that contain meaningful visual content or explicit visual references.
-        // Local extraction already supplies searchable text and provenance for every selected page.
-        // This keeps the multimodal request focused while preserving the original page numbers.
-        visionPages = await renderPdfPagesForVision(file, requiredVisualPages);
-        visionRenderError = visionPages.length !== requiredVisualPages.length;
-      } catch (error) {
-        visionRenderError = true;
-        console.error("[learn/paper] visual-page rendering failed:", error);
-      }
-    }
+    const suppliedVisionPages = ingestion.visionPages
+      .filter(page => requiredVisualPages.includes(page.page))
+      .map(({ mimeType, data, label }) => ({ mimeType, data, label }));
+    const visionRenderError = cloudConsent &&
+      requiredVisualPages.some(page => !ingestion.visionPages.some(image => image.page === page));
     let visualAnalysis: VisualAnalysis[] = [];
     let visualAnalysisError = false;
     if (cloudConsent && requiredVisualPages.length > 0 && !visionRenderError) {
@@ -497,7 +500,7 @@ export async function POST(req: Request) {
         subfeature: "inspect_visuals",
         maxChainMs: 25000,
         perProviderMaxMs: 12000,
-        media: visionPages,
+        media: suppliedVisionPages,
         jsonResponse: true,
       });
       const parsedVisuals = visualRaw
