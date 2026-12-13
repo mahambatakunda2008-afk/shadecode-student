@@ -1,5 +1,6 @@
 import Link from "next/link";
 import TitrationWorkbench from "./TitrationWorkbench";
+import PendulumWorkbench from "./PendulumWorkbench";
 import {
   Atom,
   BookOpen,
@@ -145,6 +146,10 @@ export default function VirtualLabHome() {
                     <Link href="#titration-lab" className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-foreground)] hover:opacity-90">
                       Open titration practical <ArrowUpRight size={16} />
                     </Link>
+                  ) : subject.code === "9702" ? (
+                    <Link href="#pendulum-lab" className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-foreground)] hover:opacity-90">
+                      Open pendulum investigation <ArrowUpRight size={16} />
+                    </Link>
                   ) : subject.code === "9618" ? (
                     <Link href="/comp-lab" className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-foreground)] hover:opacity-90">
                       Open Comp Lab <ArrowUpRight size={16} />
@@ -167,6 +172,15 @@ export default function VirtualLabHome() {
             <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--muted-foreground)]">Try the first interactive model. This prototype demonstrates apparatus interaction and a quantitative experiment model; saving, assessment and Cortex review are still being integrated.</p>
           </div>
           <TitrationWorkbench />
+        </section>
+
+        <section id="pendulum-lab" className="mt-8 space-y-3 scroll-mt-24">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-[var(--muted-foreground)]">Physics investigation prototype</p>
+            <h2 className="mt-1 text-2xl font-bold">Physics · Simple pendulum</h2>
+            <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--muted-foreground)]">Change the pendulum length, time complete oscillations and calculate an experimental estimate of gravitational field strength.</p>
+          </div>
+          <PendulumWorkbench />
         </section>
 
         <section className="mt-8 grid gap-4 lg:grid-cols-[1.3fr_1fr]">
