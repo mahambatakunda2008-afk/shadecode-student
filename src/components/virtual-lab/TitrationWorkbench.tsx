@@ -20,7 +20,7 @@ export default function TitrationWorkbench() {
   }), [baseAddedMl]);
 
   const add = (amount: number) => {
-    setBaseAddedMl(current => Math.min(MAX_VOLUME_ML, Math.round((current + amount) * 100) / 100));
+    setBaseAddedMl(current => Math.max(0, Math.min(MAX_VOLUME_ML, Math.round((current + amount) * 100) / 100)));
     setRecordedTitre(null);
   };
   const reset = () => { setBaseAddedMl(0); setRecordedTitre(null); };
