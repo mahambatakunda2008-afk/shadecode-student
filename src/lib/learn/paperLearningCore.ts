@@ -17,6 +17,22 @@ export type PaperPage = {
   };
 };
 
+
+export type PaperQuestion = {
+  questionNumber: string;
+  sourcePageStart: number;
+  sourcePageEnd: number;
+  questionText: string;
+  extractionMethod: string;
+  extractionConfidence: number;
+  marks: number | null;
+};
+
+export type PaperQuestionCorrection = {
+  questionNumber: string;
+  correctedText: string;
+};
+
 export function hasVisualReferenceInText(text: string) {
   return /\b(?:fig(?:ure)?\.?\s*\d|diagram|graph|circuit|schematic|apparatus|table\s+\d|chart|sketch|plot|illustrat(?:ed|ion)|shown\s+(?:below|above)|vector\s+diagram|nuclear\s+chart)\b/i.test(text);
 }
