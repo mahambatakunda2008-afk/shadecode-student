@@ -85,14 +85,16 @@ object NativePaperProcessor {
                     val xObjects = resources?.xObjectNames?.mapNotNull { name ->
                         runCatching { resources.getXObject(name) }.getOrNull()
                     } ?: emptyList()
-                    val imageCount = xObjects.count { it is PDImageXObject }
+                    val xObjectImageCount = xObjects.count { it is PDImageXObject }
                     val formCount = xObjects.count { it is PDFormXObject }
-                    imageCounts += imageCount
                     val vectorScan = runCatching {
                         val parser = PDFStreamParser(document.getPage(index))
                         parser.parse()
                         parser.getTokens().filterIsInstance<Operator>().map { it.name }
                     }
+                    val parsedOperators = vectorScan.getOrNull().orEmpty()
+                    val inlineImageCount = parsedOperators.count { it == "BI" }
+                    imageCounts += xObjectImageCount + inlineImageCount
                     val vectorCount = vectorScan.getOrNull()?.let(::countVectorGraphicOperators) ?: 0
                     vectorGraphicCounts += maxOf(vectorCount, formCount)
                     vectorScanIncomplete += vectorScan.isFailure
