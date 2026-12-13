@@ -41,7 +41,7 @@
   - Use `getLocalLearnerId()` to locate the existing cached learner profile and owner-keyed offline lessons.
   - `offlineStorage.getAllLessons()`, `getProgress()`, and pending lesson-sync lookups are keyed by this legacy local owner ID.
   - The online load path replaces the active owner with the verified session user ID before making authenticated requests.
-- The new Learn draft workflow now reads/writes `learn:last-request` through `localWorkspaceStore`, using the active `workspace:<uuid>` identity. It keeps the old localStorage key as a compatibility/recovery copy and promotes valid legacy drafts without deleting the source.
+- The new Learn draft workflow now reads/writes `learn:last-request` through `localWorkspaceStore`, using the active `workspace:<uuid>` identity. Its localStorage fallback is workspace-scoped. The old unscoped key is read/promoted only when exactly one workspace exists, and is written for rollback compatibility only in that single-workspace case.
 - This draft is the first live app workflow using the workspace repository. Lesson bodies, notes, quiz attempts, and progress have not been migrated to SQLite.
 
 ### Existing data repositories
@@ -59,7 +59,7 @@
 3. Do not merge a guest workspace with a signed-in account automatically.
 4. Do not clear old account-keyed or device-keyed records during sign-out, account switching, or migration.
 5. Do not connect the workspace database to lesson/progress repositories until backup, restore, idempotent migration, cross-workspace isolation, and rollback checks cover those data types.
-6. Keep the Learn draft's legacy localStorage copy until a future versioned migration explicitly retires it.
+6. Keep the Learn draft's workspace-scoped fallback and any eligible single-workspace legacy localStorage copy until a future versioned migration explicitly retires them. Never use the unscoped legacy key to initialize one of multiple workspaces.
 
 ## Next implementation sequence
 
