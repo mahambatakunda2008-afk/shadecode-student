@@ -6,3 +6,4 @@ export * from "./operations";
 export * from "./store";
 export * from "./types";
 export * from "./workspaceIdentity";
+export * from "./workspaceLessonNotes";
