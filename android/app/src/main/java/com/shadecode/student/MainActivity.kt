@@ -91,6 +91,7 @@ import java.util.concurrent.atomic.AtomicReference
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import org.json.JSONArray
 import org.json.JSONObject
 
 // Mirrors the web dark theme tokens (src/app/brand-polish.css, `.dark`) so web and Android read as one product.
@@ -986,6 +987,22 @@ private fun SubjectRow(subject: String) {
     }
 }
 
+private fun buildNativePaperCorrections(
+    questions: List<JSONObject>,
+    corrections: Map<String, String>,
+): JSONArray {
+    val result = JSONArray()
+    questions.forEach { question ->
+        val number = question.optString("questionNumber")
+        val original = question.optString("questionText").trim()
+        val corrected = corrections[number]?.trim().orEmpty()
+        if (number.isNotBlank() && corrected.length >= 3 && corrected != original) {
+            result.put(JSONObject().put("questionNumber", number).put("correctedText", corrected))
+        }
+    }
+    return result
+}
+
 @Composable
 private fun LearnNativeScreen(
     padding: PaddingValues,
@@ -1013,6 +1030,11 @@ private fun LearnNativeScreen(
     var paperName by remember { mutableStateOf("Selected paper.pdf") }
     var paperIngestion by remember { mutableStateOf<JSONObject?>(null) }
     var paperQuestionCount by remember { mutableStateOf(0) }
+    var paperQuestions by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var paperSelectedQuestions by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var paperCorrections by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var paperPageStart by remember { mutableStateOf("") }
+    var paperPageEnd by remember { mutableStateOf("") }
     var paperBusy by remember { mutableStateOf(false) }
     var paperMessage by remember { mutableStateOf<String?>(null) }
     var paperCloudConsent by remember { mutableStateOf(false) }
@@ -1026,6 +1048,11 @@ private fun LearnNativeScreen(
             paperIngestion = null
             paperResult = null
             paperQuestionCount = 0
+            paperQuestions = emptyList()
+            paperSelectedQuestions = emptySet()
+            paperCorrections = emptyMap()
+            paperPageStart = ""
+            paperPageEnd = ""
             paperMessage = "Paper selected. Read it to inspect its questions."
         }
     }
@@ -1041,10 +1068,32 @@ private fun LearnNativeScreen(
                 paperName = draft.optString("displayName", "Selected paper.pdf")
                 paperIngestion = draft.optJSONObject("ingestion")
                 paperQuestionCount = draft.optInt("questionCount", 0)
+                paperQuestions = draft.optJSONArray("questions")?.let { array ->
+                    (0 until array.length()).mapNotNull { array.optJSONObject(it) }
+                } ?: emptyList()
+                paperSelectedQuestions = draft.optJSONArray("selectedQuestions")?.let { array ->
+                    (0 until array.length()).mapNotNull { array.optString(it).takeIf { value -> value.isNotBlank() } }.toSet()
+                } ?: emptySet()
+                paperCorrections = draft.optJSONObject("corrections")?.let { obj ->
+                    obj.keys().asSequence().associateWith { key -> obj.optString(key) }
+                } ?: emptyMap()
+                paperPageStart = draft.optString("pageStart")
+                paperPageEnd = draft.optString("pageEnd")
                 paperResult = draft.optJSONObject("result")
                 showPaperReader = paperResult?.optString("id")?.isNotBlank() == true
                 paperMessage = "Your previous paper and work were restored on this device."
             }
+        }
+    }
+    LaunchedEffect(paperUri, paperIngestion, paperQuestionCount, paperQuestions, paperSelectedQuestions, paperCorrections, paperPageStart, paperPageEnd, paperResult) {
+        val uri = paperUri ?: return@LaunchedEffect
+        val ingestion = paperIngestion ?: return@LaunchedEffect
+        val questionArray = JSONArray().apply { paperQuestions.forEach { put(it) } }
+        withContext(Dispatchers.IO) {
+            NativePaperDraftStore.save(
+                context, uri, paperName, ingestion, paperQuestionCount, paperResult,
+                questionArray, paperSelectedQuestions, paperCorrections, paperPageStart, paperPageEnd,
+            )
         }
     }
     LaunchedEffect(subjects) { if (selectedSubjectId == null || subjects.none { it.id == selectedSubjectId }) selectedSubjectId = subjects.firstOrNull()?.id }
@@ -1210,8 +1259,20 @@ private fun LearnNativeScreen(
                                         withContext(Dispatchers.IO) { NativePaperDraftStore.save(context, uri, paperName, extracted, 0) }
                                         val inspected = withContext(Dispatchers.IO) { api.submitPaperIngestion(session, extracted, inspect = true) }
                                         paperIngestion = extracted
-                                        paperQuestionCount = inspected.optJSONArray("questions")?.length() ?: 0
-                                        withContext(Dispatchers.IO) { NativePaperDraftStore.save(context, uri, paperName, extracted, paperQuestionCount) }
+                                        val extractedQuestions = inspected.optJSONArray("questions") ?: JSONArray()
+                                        paperQuestions = (0 until extractedQuestions.length()).mapNotNull { extractedQuestions.optJSONObject(it) }
+                                        paperQuestionCount = paperQuestions.size
+                                        paperSelectedQuestions = emptySet()
+                                        paperCorrections = paperQuestions.associate { question ->
+                                            question.optString("questionNumber") to question.optString("questionText")
+                                        }
+                                        withContext(Dispatchers.IO) {
+                                            NativePaperDraftStore.save(
+                                                context, uri, paperName, extracted, paperQuestionCount,
+                                                questions = JSONArray().apply { paperQuestions.forEach { put(it) } },
+                                                corrections = paperCorrections,
+                                            )
+                                        }
                                         paperMessage = if (paperQuestionCount > 0) "$paperQuestionCount questions found. Your PDF remains on this device." else "No reliable numbered questions were found. Enable Cortex AI to interpret the selected pages."
                                     } catch (error: Exception) {
                                         paperMessage = error.message ?: "Could not read this PDF."
@@ -1225,6 +1286,70 @@ private fun LearnNativeScreen(
                         }
                         if (paperIngestion != null) {
                             Text("$paperQuestionCount extracted questions", color = ShadePrimary, style = MaterialTheme.typography.labelLarge)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                OutlinedTextField(
+                                    value = paperPageStart,
+                                    onValueChange = { paperPageStart = it.filter(Char::isDigit).take(3) },
+                                    label = { Text("From page") },
+                                    placeholder = { Text("All") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f),
+                                    enabled = !paperBusy,
+                                )
+                                OutlinedTextField(
+                                    value = paperPageEnd,
+                                    onValueChange = { paperPageEnd = it.filter(Char::isDigit).take(3) },
+                                    label = { Text("To page") },
+                                    placeholder = { Text("All") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f),
+                                    enabled = !paperBusy,
+                                )
+                            }
+                            if (paperQuestions.isNotEmpty()) {
+                                Text("Choose questions or leave all unselected to study the full page range.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                paperQuestions.forEach { question ->
+                                    val number = question.optString("questionNumber")
+                                    val original = question.optString("questionText")
+                                    val uncertain = question.optDouble("extractionConfidence", 1.0) < 0.95 ||
+                                        question.optDouble("textQualityScore", 1.0) < 0.95 ||
+                                        (question.optJSONArray("qualityFlags")?.length() ?: 0) > 0
+                                    Card(colors = CardDefaults.cardColors(containerColor = ShadeSurfaceVariant), shape = RoundedCornerShape(14.dp)) {
+                                        Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Checkbox(
+                                                    checked = number in paperSelectedQuestions,
+                                                    onCheckedChange = { checked ->
+                                                        paperSelectedQuestions = if (checked) paperSelectedQuestions + number else paperSelectedQuestions - number
+                                                    },
+                                                    enabled = !paperBusy,
+                                                )
+                                                Column(Modifier.weight(1f)) {
+                                                    Text("Question $number", fontWeight = FontWeight.SemiBold)
+                                                    Text(
+                                                        "Pages " + question.optInt("sourcePageStart") + "–" + question.optInt("sourcePageEnd") +
+                                                            (if (question.optInt("marks") > 0) " · " + question.optInt("marks") + " marks" else ""),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    )
+                                                }
+                                                if (uncertain) Text("Verify wording", color = ShadePrimary, style = MaterialTheme.typography.labelSmall)
+                                            }
+                                            Text(original, style = MaterialTheme.typography.bodySmall)
+                                            if (uncertain) {
+                                                OutlinedTextField(
+                                                    value = paperCorrections[number] ?: original,
+                                                    onValueChange = { value -> paperCorrections = paperCorrections + (number to value) },
+                                                    label = { Text("Verify extracted text") },
+                                                    enabled = !paperBusy,
+                                                    minLines = 2,
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Checkbox(checked = paperCloudConsent, onCheckedChange = { paperCloudConsent = it }, enabled = !paperBusy)
                                 Text("Allow Cortex AI to inspect selected page images and build a guided lesson.", style = MaterialTheme.typography.bodySmall)
@@ -1236,7 +1361,14 @@ private fun LearnNativeScreen(
                                         paperBusy = true
                                         scope.launch {
                                             try {
-                                                val result = withContext(Dispatchers.IO) { api.submitPaperIngestion(session, payload, cloudConsent = false) }
+                                                val result = withContext(Dispatchers.IO) {
+                                                    api.submitPaperIngestion(
+                                                        session, payload, pageStart = paperPageStart, pageEnd = paperPageEnd,
+                                                        cloudConsent = false,
+                                                        questionNumbers = JSONArray().apply { paperSelectedQuestions.forEach { put(it) } },
+                                                        questionCorrections = buildNativePaperCorrections(paperQuestions, paperCorrections),
+                                                    )
+                                                }
                                                 paperResult = result
                                                 showPaperReader = true
                                                 val uri = paperUri ?: error("The selected PDF is no longer available.")
@@ -1258,10 +1390,20 @@ private fun LearnNativeScreen(
                                         scope.launch {
                                             try {
                                                 val base = paperIngestion ?: error("Read the paper first.")
-                                                val visualPages = NativePaperProcessor.pagesRequiringVisualInspection(base)
+                                                val pageCount = base.optJSONObject("source")?.optInt("pageCount") ?: 0
+                                                val start = paperPageStart.toIntOrNull()?.coerceIn(1, pageCount.coerceAtLeast(1)) ?: 1
+                                                val end = paperPageEnd.toIntOrNull()?.coerceIn(start, pageCount.coerceAtLeast(start)) ?: pageCount
+                                                val visualPages = NativePaperProcessor.pagesRequiringVisualInspection(base).filter { it in start..end }.toSet()
                                                 val complete = withContext(Dispatchers.IO) { NativePaperProcessor.extract(context, uri, paperName, visualPages) }
                                                 withContext(Dispatchers.IO) { NativePaperDraftStore.save(context, uri, paperName, complete, paperQuestionCount) }
-                                                val result = withContext(Dispatchers.IO) { api.submitPaperIngestion(session, complete, cloudConsent = true) }
+                                                val result = withContext(Dispatchers.IO) {
+                                                    api.submitPaperIngestion(
+                                                        session, complete, pageStart = paperPageStart, pageEnd = paperPageEnd,
+                                                        cloudConsent = true,
+                                                        questionNumbers = JSONArray().apply { paperSelectedQuestions.forEach { put(it) } },
+                                                        questionCorrections = buildNativePaperCorrections(paperQuestions, paperCorrections),
+                                                    )
+                                                }
                                                 paperResult = result
                                                 showPaperReader = true
                                                 withContext(Dispatchers.IO) { NativePaperDraftStore.save(context, uri, paperName, complete, paperQuestionCount, result) }
