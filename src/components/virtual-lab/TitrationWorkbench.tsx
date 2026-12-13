@@ -18,6 +18,12 @@ export default function TitrationWorkbench() {
   const [attempt, setAttempt] = useState<VirtualLabAttempt | null>(null);
   const attemptRef = useRef<VirtualLabAttempt | null>(null);
   const [saveState, setSaveState] = useState<"loading" | "saved" | "saving" | "error">("loading");
+  const result = useMemo(() => simulateStrongAcidBaseTitration({
+    acidVolumeMl: ACID_VOLUME_ML,
+    acidConcentrationMolDm3: ACID_CONCENTRATION,
+    baseConcentrationMolDm3: UNKNOWN_BASE_CONCENTRATION,
+    baseAddedMl,
+  }), [baseAddedMl]);
 
   useEffect(() => {
     let cancelled = false;
@@ -88,13 +94,6 @@ export default function TitrationWorkbench() {
     }, 250);
     return () => { cancelled = true; window.clearTimeout(timer); };
   }, [attempt, baseAddedMl, recordedTitre, result]);
-  const result = useMemo(() => simulateStrongAcidBaseTitration({
-    acidVolumeMl: ACID_VOLUME_ML,
-    acidConcentrationMolDm3: ACID_CONCENTRATION,
-    baseConcentrationMolDm3: UNKNOWN_BASE_CONCENTRATION,
-    baseAddedMl,
-  }), [baseAddedMl]);
-
   const add = (amount: number) => {
     setBaseAddedMl(current => Math.max(0, Math.min(MAX_VOLUME_ML, Math.round((current + amount) * 100) / 100)));
     setRecordedTitre(null);
