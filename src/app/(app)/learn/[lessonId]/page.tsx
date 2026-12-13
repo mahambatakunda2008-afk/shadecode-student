@@ -19,6 +19,7 @@ import TeacherTutorials from "@/components/learn/TeacherTutorials";
 import { downloadManager } from "@/lib/offline/downloadManager";
 import { offlineStorage } from "@/lib/offline/storage";
 import { localFirstStore } from "@/lib/local-first/store";
+import { readWorkspaceLessonNote, saveWorkspaceLessonNote } from "@/lib/local-first/workspaceLessonNotes";
 import { useAchievementsContext } from "@/contexts/AchievementsContext";
 import { useLessonNarration } from "@/hooks/useLessonNarration";
 import { trackEvent } from "@/lib/traction/client";
@@ -233,20 +234,27 @@ export default function LessonDetailPage() {
       setSavedNotes(deviceSnapshot.content);
       setNotesSavedAt(deviceSnapshot.savedAt);
     }
-    void localFirstStore.get<{ content: string; savedAt: string }>(notesRecordId(currentUser))
-      .then(record => {
+    void Promise.all([
+      localFirstStore.get<{ content: string; savedAt: string }>(notesRecordId(currentUser)),
+      readWorkspaceLessonNote(lessonId),
+    ])
+      .then(([record, workspaceNote]) => {
         if (cancelled) return;
         const indexedDbSnapshot = record?.userId === currentUser && !record.deletedAt &&
           typeof record.payload?.content === "string" && typeof record.payload?.savedAt === "string"
           ? { userId: currentUser, lessonId, content: record.payload.content, savedAt: record.payload.savedAt }
           : null;
-        const candidates = [deviceSnapshot, indexedDbSnapshot].filter((value): value is LessonNotesSnapshot => Boolean(value));
+        const workspaceSnapshot = workspaceNote
+          ? { userId: currentUser, lessonId, content: workspaceNote.content, savedAt: workspaceNote.savedAt }
+          : null;
+        const candidates = [deviceSnapshot, indexedDbSnapshot, workspaceSnapshot].filter((value): value is LessonNotesSnapshot => Boolean(value));
         const restored = candidates.sort((a, b) => Date.parse(b.savedAt) - Date.parse(a.savedAt))[0];
         if (restored) {
           setPersonalNotes(restored.content);
           setSavedNotes(restored.content);
           setNotesSavedAt(restored.savedAt);
           writeLessonNotesSnapshot(currentUser, lessonId, restored.content, restored.savedAt);
+          void saveWorkspaceLessonNote({ lessonId, content: restored.content, savedAt: restored.savedAt });
         }
       })
       .catch(error => console.error("[LessonNotes] Could not restore local notes:", error))
@@ -292,6 +300,7 @@ export default function LessonDetailPage() {
           setSavedNotes(remote.content);
           setNotesSavedAt(remote.savedAt);
           writeLessonNotesSnapshot(currentUser, lessonId, remote.content, remote.savedAt);
+          void saveWorkspaceLessonNote({ lessonId, content: remote.content, savedAt: remote.savedAt });
           await localFirstStore.upsert({
             id: notesRecordId(currentUser), entity: "study_state", entityId: lessonId,
             userId: currentUser, payload: { content: remote.content, savedAt: remote.savedAt },
@@ -309,6 +318,7 @@ export default function LessonDetailPage() {
         setSavedNotes(synced.content);
         setNotesSavedAt(synced.savedAt);
         writeLessonNotesSnapshot(currentUser, lessonId, synced.content, synced.savedAt);
+        void saveWorkspaceLessonNote({ lessonId, content: synced.content, savedAt: synced.savedAt });
       }
       if (!cancelled) setNotesSyncStatus("synced");
     })().catch(error => {
@@ -324,6 +334,7 @@ export default function LessonDetailPage() {
     const content = personalNotes;
     const timeout = window.setTimeout(() => {
       const savedAt = new Date().toISOString();
+      void saveWorkspaceLessonNote({ lessonId, content, savedAt });
       void localFirstStore.upsert({
         id: notesRecordId(currentUser),
         entity: "study_state",
@@ -378,12 +389,14 @@ export default function LessonDetailPage() {
       const pending = pendingNotesRef.current;
       if (!pending.dirty) return;
       pending.dirty = false;
+      const savedAt = new Date().toISOString();
+      void saveWorkspaceLessonNote({ lessonId: pending.lessonId, content: pending.content, savedAt });
       void localFirstStore.upsert({
         id: `lesson-notes:${pending.userId}:${pending.lessonId}`,
         entity: "study_state",
         entityId: pending.lessonId,
         userId: pending.userId,
-        payload: { content: pending.content, savedAt: new Date().toISOString() },
+        payload: { content: pending.content, savedAt },
       }).catch(error => console.error("[LessonNotes] Flush on hide failed:", error));
     };
     const onVisibility = () => { if (document.visibilityState === "hidden") flush(); };
