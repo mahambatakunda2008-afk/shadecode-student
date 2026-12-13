@@ -12,7 +12,8 @@ val releaseKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
 val hasReleaseSigning = listOf(releaseKeystorePath, releaseKeystorePassword, releaseKeyAlias, releaseKeyPassword).all { !it.isNullOrBlank() }
 val ciVersionCode = System.getenv("ANDROID_VERSION_CODE")?.toIntOrNull() ?: 1
 val ciVersionName = System.getenv("ANDROID_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "0.2.0"
-val appBaseUrl = System.getenv("SHADECODE_APP_URL") ?: "https://shadecodestudent.vercel.app"
+// Deliberately no Vercel fallback: the current production host must be explicitly configured for each Android build.
+val appBaseUrl = System.getenv("SHADECODE_APP_URL")?.trim().orEmpty()
 val supabaseUrl = System.getenv("NEXT_PUBLIC_SUPABASE_URL") ?: ""
 val supabaseAnonKey = System.getenv("NEXT_PUBLIC_SUPABASE_ANON_KEY") ?: ""
 

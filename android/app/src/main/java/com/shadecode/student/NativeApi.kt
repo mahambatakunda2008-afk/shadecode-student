@@ -197,7 +197,7 @@ class NativeApi {
             "/api/tasks/$taskId/complete",
             "{}",
             accessToken = session.accessToken,
-            urlBase = BuildConfig.APP_BASE_URL.trimEnd('/'),
+            urlBase = appBaseUrl(),
         )
     }
 
@@ -213,7 +213,7 @@ class NativeApi {
             "/api/focus/complete",
             body.toString(),
             accessToken = session.accessToken,
-            urlBase = BuildConfig.APP_BASE_URL.trimEnd('/'),
+            urlBase = appBaseUrl(),
         )
         return JSONObject(response)
     }
@@ -265,7 +265,7 @@ class NativeApi {
                 "GET",
                 "/api/native/exam-hub/papers/${java.net.URLEncoder.encode(paperId, "UTF-8")}",
                 accessToken = session.accessToken,
-                urlBase = BuildConfig.APP_BASE_URL.trimEnd('/'),
+                urlBase = appBaseUrl(),
             )
         )
         val signedUrl = response.optString("signedUrl")
@@ -340,9 +340,17 @@ class NativeApi {
         return JSONObject(requestApp("POST", "/api/native/exam-sim/mark", body.toString(), session.accessToken))
     }
 
+    /** Return only an explicitly configured HTTPS production host; never fall back to a retired preview. */
+    private fun appBaseUrl(): String {
+        val appBase = BuildConfig.APP_BASE_URL.trim().trimEnd('/')
+        require(appBase.startsWith("https://")) {
+            "Shadecode cloud services are not connected in this Android build. Your locally saved work remains on this device."
+        }
+        return appBase
+    }
+
     private fun requestApp(method: String, path: String, body: String, accessToken: String): String {
-        val appBase = BuildConfig.APP_BASE_URL.trimEnd('/')
-        require(appBase.startsWith("https://")) { "The Shadecode app URL is not configured for secure exam requests." }
+        val appBase = appBaseUrl()
         val connection = (URL(appBase + path).openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = 15_000

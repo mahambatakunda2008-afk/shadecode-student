@@ -436,12 +436,12 @@ private fun StudentShell(session: NativeSession, onSignOut: () -> Unit, sessionS
 
         Scaffold(containerColor = ShadeBackground, bottomBar = {
         if (!showExamHub && !showExamSimulation) NavigationBar(containerColor = ShadeSurface) {
-            NavigationBarItem(selected == 0, { selected = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("Home") })
-            NavigationBarItem(selected == 1, { selected = 1 }, icon = { Icon(Icons.Default.Book, null) }, label = { Text("Learn") })
-            NavigationBarItem(selected == 2, { selected = 2 }, icon = { Icon(Icons.Default.PlayArrow, null) }, label = { Text("Practice") })
-            NavigationBarItem(selected == 3, { selected = 3 }, icon = { Icon(Icons.Default.DocumentScanner, null) }, label = { Text("Extract") })
-            NavigationBarItem(selected == 4, { selected = 4 }, icon = { Icon(Icons.Default.Person, null) }, label = { Text("Profile") })
-            NavigationBarItem(selected == 5, { selected = 5 }, icon = { Icon(Icons.Default.DateRange, null) }, label = { Text("Plan") })
+            NavigationBarItem(selected = selected == 0, onClick = { selected = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("Home") }, alwaysShowLabel = false)
+            NavigationBarItem(selected = selected == 1, onClick = { selected = 1 }, icon = { Icon(Icons.Default.Book, null) }, label = { Text("Learn") }, alwaysShowLabel = false)
+            NavigationBarItem(selected = selected == 2, onClick = { selected = 2 }, icon = { Icon(Icons.Default.PlayArrow, null) }, label = { Text("Practice") }, alwaysShowLabel = false)
+            NavigationBarItem(selected = selected == 3, onClick = { selected = 3 }, icon = { Icon(Icons.Default.DocumentScanner, null) }, label = { Text("Extract") }, alwaysShowLabel = false)
+            NavigationBarItem(selected = selected == 4, onClick = { selected = 4 }, icon = { Icon(Icons.Default.Person, null) }, label = { Text("Profile") }, alwaysShowLabel = false)
+            NavigationBarItem(selected = selected == 5, onClick = { selected = 5 }, icon = { Icon(Icons.Default.DateRange, null) }, label = { Text("Plan") }, alwaysShowLabel = false)
         }
     }) { padding ->
         if (showExamHub) {
@@ -795,7 +795,6 @@ private fun DashboardScreen(padding: PaddingValues, session: NativeSession, api:
         item { NativeCortexInsightsCard(session) }
         item { NativeExamHubEntryCard(subjects, onOpenExamHub) }
         item { NativeExamSimulationEntryCard(subjects, onOpenExamSimulation) }
-        item { MoreShadecodeToolsCard(context) }
         item { Text("My subjects", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
         if (subjects.isEmpty()) item { Text("No subjects selected yet. Complete onboarding to start learning.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         else items(subjects) { SubjectRow(it.name) }
@@ -926,51 +925,6 @@ private fun DashboardScreen(padding: PaddingValues, session: NativeSession, api:
                     taskMessage?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
-        }
-    }
-}
-
-private data class NativeToolLink(val title: String, val path: String, val description: String)
-
-@Composable
-private fun MoreShadecodeToolsCard(context: Context) {
-    val links = listOf(
-        NativeToolLink("Exam Hub", "/exam-hub", "Past papers and exam resources"),
-        NativeToolLink("Exam Simulation", "/exam-sim", "Timed exam practice"),
-        NativeToolLink("Math Checker", "/math-checker", "Work through maths problems"),
-        NativeToolLink("Code Lab", "/code-lab", "Programming practice"),
-        NativeToolLink("Projects", "/projects", "Build and explore projects"),
-        NativeToolLink("Careers", "/careers", "Explore study and career paths"),
-        NativeToolLink("Focus", "/focus", "Open the full focus workspace"),
-        NativeToolLink("Achievements", "/achievements", "Review milestones and progress"),
-        NativeToolLink("Insights", "/insights", "Explore learning analytics"),
-        NativeToolLink("Curriculum", "/curriculum", "Browse curriculum resources"),
-    )
-    var message by remember { mutableStateOf<String?>(null) }
-    Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = RoundedCornerShape(22.dp)) {
-        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("More Shadecode tools", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text("These modules open in your browser for now. Native versions are being built in stages, and your signed-in web session may need to be restored there.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-            links.chunked(2).forEach { pair ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    pair.forEach { link ->
-                        OutlinedButton(
-                            onClick = {
-                                val target = Uri.parse(BuildConfig.APP_BASE_URL.trimEnd('/') + link.path)
-                                try {
-                                    context.startActivity(Intent(Intent.ACTION_VIEW, target).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                                    message = null
-                                } catch (_: Exception) {
-                                    message = "Could not open ${link.title}. Check that a browser is installed."
-                                }
-                            },
-                            modifier = Modifier.weight(1f),
-                        ) { Text(link.title, maxLines = 1) }
-                    }
-                    if (pair.size == 1) Spacer(Modifier.weight(1f))
-                }
-            }
-            message?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         }
     }
 }
