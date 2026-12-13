@@ -1022,6 +1022,7 @@ private fun LearnNativeScreen(
             runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             paperUri = uri
             paperName = uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.endsWith(".pdf", true) } ?: "Selected paper.pdf"
+            NativePaperDraftStore.clear(context)
             paperIngestion = null
             paperResult = null
             paperQuestionCount = 0
@@ -1032,6 +1033,18 @@ private fun LearnNativeScreen(
     DisposableEffect(cortex) { onDispose { cortex.close() } }
     LaunchedEffect(Unit) {
         localAvailable = withContext(Dispatchers.IO) { cortex.warmLocalModel() }
+        val draft = withContext(Dispatchers.IO) { NativePaperDraftStore.read(context) }
+        if (draft != null) {
+            val restoredUri = runCatching { Uri.parse(draft.optString("uri")) }.getOrNull()
+            if (restoredUri != null) {
+                paperUri = restoredUri
+                paperName = draft.optString("displayName", "Selected paper.pdf")
+                paperIngestion = draft.optJSONObject("ingestion")
+                paperQuestionCount = draft.optInt("questionCount", 0)
+                paperResult = draft.optJSONObject("result")
+                paperMessage = "Your previous paper and work were restored on this device."
+            }
+        }
     }
     LaunchedEffect(subjects) { if (selectedSubjectId == null || subjects.none { it.id == selectedSubjectId }) selectedSubjectId = subjects.firstOrNull()?.id }
     LaunchedEffect(selectedSubjectId) {
@@ -1189,9 +1202,11 @@ private fun LearnNativeScreen(
                                 scope.launch {
                                     try {
                                         val extracted = withContext(Dispatchers.IO) { NativePaperProcessor.extract(context, uri, paperName) }
+                                        withContext(Dispatchers.IO) { NativePaperDraftStore.save(context, uri, paperName, extracted, 0) }
                                         val inspected = withContext(Dispatchers.IO) { api.submitPaperIngestion(session, extracted, inspect = true) }
                                         paperIngestion = extracted
                                         paperQuestionCount = inspected.optJSONArray("questions")?.length() ?: 0
+                                        withContext(Dispatchers.IO) { NativePaperDraftStore.save(context, uri, paperName, extracted, paperQuestionCount) }
                                         paperMessage = if (paperQuestionCount > 0) "$paperQuestionCount questions found. Your PDF remains on this device." else "No reliable numbered questions were found. Enable Cortex AI to interpret the selected pages."
                                     } catch (error: Exception) {
                                         paperMessage = error.message ?: "Could not read this PDF."
@@ -1218,6 +1233,9 @@ private fun LearnNativeScreen(
                                             try {
                                                 val result = withContext(Dispatchers.IO) { api.submitPaperIngestion(session, payload, cloudConsent = false) }
                                                 paperResult = result
+                                                val uri = paperUri ?: error("The selected PDF is no longer available.")
+                                                val payload = paperIngestion ?: error("Read the paper first.")
+                                                withContext(Dispatchers.IO) { NativePaperDraftStore.save(context, uri, paperName, payload, paperQuestionCount, result) }
                                                 paperMessage = "Self-check session saved. Session ID: " + result.optString("id")
                                             } catch (error: Exception) { paperMessage = error.message ?: "Could not create the self-check." }
                                             finally { paperBusy = false }
@@ -1243,8 +1261,10 @@ private fun LearnNativeScreen(
                                                     }
                                                 }
                                                 val complete = withContext(Dispatchers.IO) { NativePaperProcessor.extract(context, uri, paperName, visualPages) }
+                                                withContext(Dispatchers.IO) { NativePaperDraftStore.save(context, uri, paperName, complete, paperQuestionCount) }
                                                 val result = withContext(Dispatchers.IO) { api.submitPaperIngestion(session, complete, cloudConsent = true) }
                                                 paperResult = result
+                                                withContext(Dispatchers.IO) { NativePaperDraftStore.save(context, uri, paperName, complete, paperQuestionCount, result) }
                                                 paperMessage = "Guided session saved. " + result.optString("title", "Learning session") + " is ready."
                                             } catch (error: Exception) { paperMessage = error.message ?: "Could not build the guided lesson." }
                                             finally { paperBusy = false }
