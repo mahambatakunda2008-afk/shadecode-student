@@ -141,7 +141,11 @@ export default function VirtualLabHome() {
                       <span key={example} className="rounded-lg border border-[var(--card-border)] bg-[var(--surface-2)] px-2.5 py-1.5 text-xs text-[var(--foreground)]">{example}</span>
                     ))}
                   </div>
-                  {subject.code === "9618" ? (
+                  {subject.code === "9701" ? (
+                    <Link href="#titration-lab" className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-foreground)] hover:opacity-90">
+                      Open titration practical <ArrowUpRight size={16} />
+                    </Link>
+                  ) : subject.code === "9618" ? (
                     <Link href="/comp-lab" className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-foreground)] hover:opacity-90">
                       Open Comp Lab <ArrowUpRight size={16} />
                     </Link>
@@ -156,7 +160,7 @@ export default function VirtualLabHome() {
           })}
         </div>
 
-        <section className="mt-8 space-y-3">
+        <section id="titration-lab" className="mt-8 space-y-3 scroll-mt-24">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-[var(--muted-foreground)]">First activity prototype</p>
             <h2 className="mt-1 text-2xl font-bold">Chemistry · Titration</h2>
