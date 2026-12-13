@@ -96,6 +96,8 @@ dependencies {
     implementation("com.google.mlkit:genai-prompt:1.0.0-beta4")
     // Bundled Latin text-recognition model: image OCR runs on-device after installation.
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    // Native PDF text extraction. Rendering remains on Android PdfRenderer.
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     ksp("androidx.room:room-compiler:2.7.0")
     testImplementation("junit:junit:4.13.2")
     debugImplementation("androidx.compose.ui:ui-tooling")
