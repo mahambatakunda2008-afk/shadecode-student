@@ -1,0 +1,55 @@
+import { localWorkspaceStore, type LocalWorkspaceStore } from "./workspaceStore";
+
+export interface WorkspaceLessonNote {
+  lessonId: string;
+  content: string;
+  savedAt: string;
+}
+
+type NoteStore = Pick<LocalWorkspaceStore, "get" | "put">;
+
+export const lessonNoteRecordId = (lessonId: string) => `lesson-notes:${lessonId}`;
+
+function isWorkspaceLessonNote(value: unknown, lessonId: string): value is WorkspaceLessonNote {
+  if (!value || typeof value !== "object") return false;
+  const note = value as Record<string, unknown>;
+  return note.lessonId === lessonId
+    && typeof note.content === "string"
+    && typeof note.savedAt === "string"
+    && Number.isFinite(Date.parse(note.savedAt));
+}
+
+/** Reads a note from the active local workspace, independent of account sign-in. */
+export async function readWorkspaceLessonNote(
+  lessonId: string,
+  store: NoteStore = localWorkspaceStore,
+): Promise<WorkspaceLessonNote | null> {
+  if (!lessonId.trim()) return null;
+  try {
+    const record = await store.get<WorkspaceLessonNote>(lessonNoteRecordId(lessonId));
+    if (!record || record.entity !== "lesson-note" || !isWorkspaceLessonNote(record.payload, lessonId)) return null;
+    return record.payload;
+  } catch {
+    // OPFS may be unavailable or busy. Existing local recovery stores remain intact.
+    return null;
+  }
+}
+
+/** Writes only to the currently selected workspace; never queues remote sync. */
+export async function saveWorkspaceLessonNote(
+  note: WorkspaceLessonNote,
+  store: NoteStore = localWorkspaceStore,
+): Promise<boolean> {
+  if (!note.lessonId.trim() || typeof note.content !== "string" ||
+      !Number.isFinite(Date.parse(note.savedAt))) return false;
+  try {
+    await store.put({
+      id: lessonNoteRecordId(note.lessonId),
+      entity: "lesson-note",
+      payload: note,
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
