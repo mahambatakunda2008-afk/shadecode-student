@@ -7,7 +7,7 @@ import { detectPaperScope } from "@/lib/topicMastery/paperScope";
 import { buildSelfCheckPlan, type OutcomeInput } from "@/lib/learn/paperSelfCheck";
 import { applyRateLimit, aiEndpointLimiter } from "@/lib/rate-limit/limiter";
 import { awardXPBySource } from "@/lib/xp/manager";
-import { applyQuestionCorrections, buildPaperSourceText, resolvePaperPageRange, pagesRequiringVisualInspection, selectPaperQuestions, validateQuestionTraceability, type PaperPage, type PaperQuestionCorrection } from "@/lib/learn/paperLearning";
+import { applyQuestionCorrections, buildPaperSourceText, resolvePaperPageRange, pagesRequiringVisualInspection, selectPaperQuestions, validateQuestionTraceability, type PaperPage, type PaperQuestionCorrection } from "@/lib/learn/paperLearningCore";
 import { validatePaperIngestionPayload } from "@/lib/learn/paperIngestionContract";
 import { extractTopLevelQuestionsFromPages, hasContiguousCambridgeQuestionSequence, matchesDeclaredPaperMarkTotal } from "@/lib/exam/question-extraction";
 import { resolveLearnerSubject } from "@/lib/academic/subjectAccess";
@@ -16,7 +16,6 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 export const maxDuration = 90;
 
-const MAX_FILE_BYTES = 12 * 1024 * 1024;
 const MAX_PAGES = 40;
 
 type AuthContext = { supabase: SupabaseClient; user: User };
