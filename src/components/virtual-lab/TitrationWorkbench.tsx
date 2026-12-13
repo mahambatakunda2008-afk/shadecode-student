@@ -194,7 +194,9 @@ export default function TitrationWorkbench() {
           {recordedTitre !== null && (
             <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm" aria-live="polite">
               <p className="font-semibold">Titre recorded: {recordedTitre.toFixed(2)} mL</p>
-              <p className="mt-1 text-xs leading-5 text-[var(--muted-foreground)]">Use the mean of concordant titres in a real practical. This single simulated reading is not a substitute for repeated measurements.</p>
+              <p className="mt-2 text-xs text-[var(--muted-foreground)]">For a 1:1 reaction, CₐVₐ = CᵦVᵦ.</p>
+              <p className="mt-1 text-lg font-bold tabular-nums">Calculated NaOH concentration: {(ACID_CONCENTRATION * ACID_VOLUME_ML / recordedTitre).toFixed(4)} mol dm⁻³</p>
+              <p className="mt-1 text-xs leading-5 text-[var(--muted-foreground)]">This uses your recorded titre and the known acid concentration. Repeat the titration and use concordant readings for a more reliable mean in a full practical.</p>
             </div>
           )}
         </div>
