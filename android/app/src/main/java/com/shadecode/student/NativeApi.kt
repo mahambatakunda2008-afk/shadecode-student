@@ -367,8 +367,8 @@ class NativeApi {
         require(appBase.startsWith("https://")) { "The Shadecode app URL is not configured for secure exam requests." }
         val connection = (URL(appBase + path).openConnection() as HttpURLConnection).apply {
             requestMethod = method
-            connectTimeout = 15_000
-            readTimeout = 50_000
+            connectTimeout = 20_000
+            readTimeout = 100_000
             setRequestProperty("Content-Type", "application/json")
             setRequestProperty("Accept", "application/json")
             setRequestProperty("Authorization", "Bearer $accessToken")
