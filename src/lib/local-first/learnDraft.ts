@@ -2,6 +2,7 @@ import { localWorkspaceStore, type LocalWorkspaceStore, type LocalWorkspaceRecor
 import type { WorkspaceJson } from "../storage/sqliteWorkspace";
 
 export type LearnDraftMode = "guided" | "standard" | "challenge";
+export type LearnDraftInput = { subject: string; topic: string; mode: LearnDraftMode };
 export type LearnDraft = {
   subject: string;
   topic: string;
@@ -73,7 +74,7 @@ export async function readLearnDraft(
 }
 
 export async function saveLearnDraft(
-  input: Omit<LearnDraft, "updatedAt">,
+  input: LearnDraftInput,
   store: DraftStore = localWorkspaceStore,
   storage: DraftStorage | null = browserStorage(),
 ): Promise<"workspace" | "fallback"> {
