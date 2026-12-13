@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check, FileText, Loader2, Upload, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { extractPaperInBrowser } from "@/lib/learn/browserPaperProcessor";
 
 type Question = {
   questionNumber: string;
@@ -126,12 +127,13 @@ export default function PaperStudyLauncher({ standalone = false }: { standalone?
     setBusy(true);
     setError(null);
     try {
-      const form = new FormData();
-      form.set("file", file);
-      if (pageStart.trim()) form.set("pageStart", pageStart.trim());
-      if (pageEnd.trim()) form.set("pageEnd", pageEnd.trim());
-      form.set("inspect", "1");
-      const response = await fetch("/api/learn/paper", { method: "POST", body: form, cache: "no-store" });
+      const ingestion = await extractPaperInBrowser(file, false);
+      const response = await fetch("/api/learn/paper", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ingestion, pageStart, pageEnd, inspect: "1" }),
+        cache: "no-store",
+      });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "Couldn't inspect the paper.");
       const nextQuestions = Array.isArray(data.questions) ? data.questions as Question[] : [];
@@ -151,20 +153,26 @@ export default function PaperStudyLauncher({ standalone = false }: { standalone?
     setBusy(true);
     setError(null);
     try {
-      const form = new FormData();
-      form.set("file", file);
-      if (pageStart.trim()) form.set("pageStart", pageStart.trim());
-      if (pageEnd.trim()) form.set("pageEnd", pageEnd.trim());
-      if (cloudConsent) form.set("cloudConsent", "1");
-      if (selectedQuestions.length) form.set("questionNumbers", JSON.stringify(selectedQuestions));
+      const ingestion = await extractPaperInBrowser(file, cloudConsent);
       const questionCorrections = Object.entries(corrections)
         .filter(([number, text]) => {
           const original = questions.find(question => question.questionNumber === number)?.questionText ?? "";
           return text.trim() && text.trim() !== original.trim();
         })
         .map(([questionNumber, correctedText]) => ({ questionNumber, correctedText: correctedText.trim() }));
-      if (questionCorrections.length) form.set("questionCorrections", JSON.stringify(questionCorrections));
-      const response = await fetch("/api/learn/paper", { method: "POST", body: form, cache: "no-store" });
+      const response = await fetch("/api/learn/paper", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ingestion,
+          pageStart,
+          pageEnd,
+          cloudConsent: cloudConsent ? "1" : "0",
+          questionNumbers: selectedQuestions.length ? JSON.stringify(selectedQuestions) : "",
+          questionCorrections: questionCorrections.length ? JSON.stringify(questionCorrections) : "",
+        }),
+        cache: "no-store",
+      });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !data.id) throw new Error(data.error || "Couldn't process the paper.");
       await clearPaperStudyDraft().catch(() => undefined);
@@ -287,7 +295,7 @@ export default function PaperStudyLauncher({ standalone = false }: { standalone?
 
           <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--card-border)] bg-[var(--surface)] p-3">
             <input type="checkbox" checked={cloudConsent} onChange={event => setCloudConsent(event.target.checked)} className="mt-1 h-4 w-4 accent-[var(--primary)]" />
-            <span className="text-xs leading-5"><span className="font-bold">Allow Cortex AI to work with the local extraction and inspect the PDF pages.</span> Shadecode first extracts searchable text, question boundaries and page provenance on the server. With consent, Cortex AI receives that local extraction together with rendered page images to verify notation, figures and context, then builds the guided lesson. The AI does not replace the local extraction.</span>
+            <span className="text-xs leading-5"><span className="font-bold">Allow Cortex AI to work with the local extraction and inspect the PDF pages.</span> The original PDF stays on this device. Shadecode receives extracted text and page provenance; with consent, selected rendered page images are also sent to Cortex AI to verify notation, figures and context before the guided lesson is built.</span>
           </label>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
             <p className="text-[11px] text-[var(--muted-foreground)]">{cloudConsent ? (selectedQuestions.length ? `Cortex AI will teach ${selectedQuestions.length} selected question${selectedQuestions.length === 1 ? "" : "s"} with page context.` : "Cortex AI will build a guided lesson from the selected pages.") : "Local extraction only. No PDF is sent to an AI provider; visual and mathematical transcription may need manual verification."}</p>
