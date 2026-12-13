@@ -8,6 +8,7 @@ import {
   type PaperIngestionPage,
   type PaperIngestionVisionPage,
 } from "./paperIngestionContract";
+import { pagesRequiringVisualInspection } from "./paperLearningCore";
 
 let workerConfigured = false;
 function configureWorker() {
@@ -87,7 +88,6 @@ export async function extractPaperInBrowser(file: File, includeVisuals = true): 
   try {
     if (pdf.numPages < 1 || pdf.numPages > PAPER_INGESTION_LIMITS.maxPages) throw new Error("Process up to 40 pages at a time.");
     const pages: PaperIngestionPage[] = [];
-    const requiredVisualPages: number[] = [];
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
       const page = await pdf.getPage(pageNumber);
       const content = await page.getTextContent();
@@ -109,11 +109,11 @@ export async function extractPaperInBrowser(file: File, includeVisuals = true): 
         visual: { width: Math.round(viewport.width), height: Math.round(viewport.height), imageCount, vectorGraphicCount, hasVisualContent },
       };
       pages.push(pageRecord);
-      if (!text.trim() || hasVisualContent) requiredVisualPages.push(pageNumber);
       page.cleanup();
     }
     const visionPages: PaperIngestionVisionPage[] = [];
     let totalVisionBytes = 0;
+    const requiredVisualPages = pagesRequiringVisualInspection(pages);
     for (const pageNumber of (includeVisuals ? requiredVisualPages : [])) {
       const page = await pdf.getPage(pageNumber);
       const rendered = await canvasPage(page);
