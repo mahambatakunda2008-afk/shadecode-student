@@ -2,7 +2,6 @@ package com.shadecode.student
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import com.google.android.gms.tasks.Tasks
@@ -15,6 +14,10 @@ import org.apache.pdfbox.text.PDFTextStripper
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.io.ByteArrayInputStream
+import android.os.ParcelFileDescriptor
 import java.security.MessageDigest
 import java.util.Base64
 import java.util.Locale
@@ -39,16 +42,28 @@ object NativePaperProcessor {
         visualPageNumbers: Set<Int> = emptySet(),
     ): JSONObject {
         val resolver = context.contentResolver
-        val size = resolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
-        require(size in 1..MAX_FILE_BYTES) { "PDF must be smaller than 12 MB." }
+        val pdfBytes = resolver.openInputStream(uri).use { input ->
+            requireNotNull(input) { "The selected PDF could not be opened." }
+            val output = ByteArrayOutputStream()
+            val buffer = ByteArray(16 * 1024)
+            var total = 0
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                total += read
+                require(total <= MAX_FILE_BYTES) { "PDF must be smaller than 12 MB." }
+                output.write(buffer, 0, read)
+            }
+            output.toByteArray()
+        }
+        val size = pdfBytes.size.toLong()
+        require(size in 1..MAX_FILE_BYTES) { "The selected PDF is empty." }
         PDFBoxResourceLoader.init(context.applicationContext)
 
         val pageRows = JSONArray()
         val warnings = JSONArray()
         val textByPage = mutableListOf<String>()
-        resolver.openInputStream(uri).use { input ->
-            requireNotNull(input) { "The selected PDF could not be opened." }
-            PDDocument.load(input).use { document ->
+        PDDocument.load(ByteArrayInputStream(pdfBytes)).use { document ->
                 val count = document.numberOfPages
                 require(count in 1..MAX_PAGES) { "This paper has $count pages. Process up to $MAX_PAGES pages at a time." }
                 for (index in 0 until count) {
@@ -65,8 +80,10 @@ object NativePaperProcessor {
 
         val renderedVision = JSONArray()
         var visionBytes = 0
-        resolver.openFileDescriptor(uri, "r").use { descriptor ->
-            requireNotNull(descriptor) { "The selected PDF could not be opened for rendering." }
+        val renderFile = File.createTempFile("shadecode-paper-", ".pdf", context.cacheDir)
+        try {
+            FileOutputStream(renderFile).use { it.write(pdfBytes) }
+            val descriptor = ParcelFileDescriptor.open(renderFile, ParcelFileDescriptor.MODE_READ_ONLY)
             PdfRenderer(descriptor).use { renderer ->
                 require(renderer.pageCount in 1..MAX_PAGES) { "This paper exceeds the $MAX_PAGES page limit." }
                 val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
@@ -139,6 +156,8 @@ object NativePaperProcessor {
                     recognizer.close()
                 }
             }
+        } finally {
+            renderFile.delete()
         }
 
         return JSONObject()
