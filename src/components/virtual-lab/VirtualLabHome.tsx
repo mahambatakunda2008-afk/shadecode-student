@@ -155,7 +155,7 @@ export default function VirtualLabHome() {
           })}
         </div>
 
-        <section className="mt-8 grid gap-4 lg:grid-cols-[1.3fr_1fr]">
+        <section className="mt-8 space-y-3">\n          <div>\n            <p className="text-xs font-bold uppercase tracking-[0.18em] text-[var(--muted-foreground)]">First activity prototype</p>\n            <h2 className="mt-1 text-2xl font-bold">Chemistry · Titration</h2>\n            <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--muted-foreground)]">Try the first interactive model. This prototype demonstrates apparatus interaction and a quantitative experiment model; saving, assessment and Cortex review are still being integrated.</p>\n          </div>\n          <TitrationWorkbench />\n        </section>\n\n        <section className="mt-8 grid gap-4 lg:grid-cols-[1.3fr_1fr]">
           <div className="rounded-2xl border border-[var(--card-border)] bg-[var(--surface)] p-5 sm:p-6">
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--muted-foreground)]">How an activity works</p>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
