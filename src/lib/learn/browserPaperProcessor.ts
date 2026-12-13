@@ -1,6 +1,5 @@
 "use client";
 
-import * as pdfjs from "pdfjs-dist/build/pdf.mjs";
 import {
   PAPER_INGESTION_LIMITS,
   PAPER_INGESTION_SCHEMA_VERSION,
@@ -11,7 +10,7 @@ import {
 import { pagesRequiringVisualInspection } from "./paperLearningCore";
 
 let workerConfigured = false;
-function configureWorker() {
+function configureWorker(pdfjs: any) {
   if (workerConfigured) return;
   pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
   workerConfigured = true;
@@ -81,7 +80,9 @@ function canvasPage(page: any): Promise<{ data: string; width: number; height: n
 export async function extractPaperInBrowser(file: File, includeVisuals = true): Promise<PaperIngestionPayload> {
   if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) throw new Error("Choose a PDF question paper.");
   if (file.size < 1 || file.size > PAPER_INGESTION_LIMITS.maxFileBytes) throw new Error("PDF must be smaller than 12 MB.");
-  configureWorker();
+  if (typeof window === "undefined") throw new Error("PDF processing is available in the browser app.");
+  const pdfjs = await import("pdfjs-dist/build/pdf.mjs");
+  configureWorker(pdfjs);
   const data = new Uint8Array(await file.arrayBuffer());
   const loadingTask = pdfjs.getDocument({ data, isEvalSupported: false });
   const pdf = await loadingTask.promise;
