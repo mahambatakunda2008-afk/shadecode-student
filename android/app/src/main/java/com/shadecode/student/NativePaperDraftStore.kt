@@ -5,6 +5,8 @@ import android.net.Uri
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /** Durable app-private recovery for an in-progress native paper workflow. */
 object NativePaperDraftStore {
@@ -23,8 +25,12 @@ object NativePaperDraftStore {
             stream.write(payload.toString().toByteArray(Charsets.UTF_8))
             stream.fd.sync()
         }
-        if (target.exists() && !target.delete()) throw IllegalStateException("Could not replace the saved paper draft.")
-        if (!temporary.renameTo(target)) throw IllegalStateException("Could not save the paper draft.")
+        try {
+            Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        } catch (error: Exception) {
+            temporary.delete()
+            throw IllegalStateException("Could not safely replace the saved paper draft.", error)
+        }
     }
 
     fun read(context: Context): JSONObject? {
