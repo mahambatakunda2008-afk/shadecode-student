@@ -340,6 +340,28 @@ class NativeApi {
         return JSONObject(requestApp("POST", "/api/native/exam-sim/mark", body.toString(), session.accessToken))
     }
 
+    /** Send the same versioned PDF ingestion payload used by the web client. */
+    fun submitPaperIngestion(
+        session: NativeSession,
+        ingestion: JSONObject,
+        pageStart: String = "",
+        pageEnd: String = "",
+        cloudConsent: Boolean = false,
+        questionNumbers: JSONArray = JSONArray(),
+        questionCorrections: JSONArray = JSONArray(),
+        inspect: Boolean = false,
+    ): JSONObject {
+        val body = JSONObject()
+            .put("ingestion", ingestion)
+            .put("pageStart", pageStart)
+            .put("pageEnd", pageEnd)
+            .put("cloudConsent", if (cloudConsent) "1" else "0")
+            .put("questionNumbers", questionNumbers.toString())
+            .put("questionCorrections", questionCorrections.toString())
+            .put("inspect", if (inspect) "1" else "0")
+        return JSONObject(requestApp("POST", "/api/learn/paper", body.toString(), session.accessToken))
+    }
+
     private fun requestApp(method: String, path: String, body: String, accessToken: String): String {
         val appBase = BuildConfig.APP_BASE_URL.trimEnd('/')
         require(appBase.startsWith("https://")) { "The Shadecode app URL is not configured for secure exam requests." }
