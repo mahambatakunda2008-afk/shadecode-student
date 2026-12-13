@@ -13,7 +13,7 @@ import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import com.tom_roush.pdfbox.pdmodel.graphics.form.PDFormXObject
 import com.tom_roush.pdfbox.pdfparser.PDFStreamParser
-import org.apache.pdfbox.contentstream.operator.Operator
+import com.tom_roush.pdfbox.contentstream.operator.Operator
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import org.json.JSONArray
 import org.json.JSONObject
