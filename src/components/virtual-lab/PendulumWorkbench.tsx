@@ -7,11 +7,14 @@ import { getLocalLearnerId } from "@/lib/local-first/identity";
 import { createVirtualLabAttempt, type VirtualLabAttempt } from "@/lib/virtual-lab/attempts";
 import { listVirtualLabAttempts, saveVirtualLabAttempt } from "@/lib/virtual-lab/persistence";
 
+type PendulumReading = { lengthM: number; oscillations: number; timeSeconds: number; periodSquared: number; gravityMs2: number };
+
 export default function PendulumWorkbench() {
   const [lengthM, setLengthM] = useState(0.75);
   const [oscillations, setOscillations] = useState(20);
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [elapsedSeconds, setElapsedSeconds] = useState<number | null>(null);
+  const [readings, setReadings] = useState<PendulumReading[]>([]);
   const [attempt, setAttempt] = useState<VirtualLabAttempt | null>(null);
   const attemptRef = useRef<VirtualLabAttempt | null>(null);
   const [saveState, setSaveState] = useState<"loading" | "saved" | "saving" | "error">("loading");
@@ -37,6 +40,7 @@ export default function PendulumWorkbench() {
         if (typeof saved?.lengthM === "number" && saved.lengthM >= 0.1 && saved.lengthM <= 1.5) setLengthM(saved.lengthM);
         if (typeof saved?.oscillations === "number" && Number.isInteger(saved.oscillations) && saved.oscillations >= 5 && saved.oscillations <= 50) setOscillations(saved.oscillations);
         if (typeof saved?.elapsedSeconds === "number" && saved.elapsedSeconds > 0) setElapsedSeconds(saved.elapsedSeconds);
+        if (Array.isArray(saved?.readings)) setReadings(saved.readings.filter((item): item is PendulumReading => !!item && typeof item === "object" && typeof (item as PendulumReading).lengthM === "number" && typeof (item as PendulumReading).oscillations === "number" && typeof (item as PendulumReading).timeSeconds === "number" && typeof (item as PendulumReading).periodSquared === "number" && typeof (item as PendulumReading).gravityMs2 === "number"));
         setSaveState("saved");
       } catch { if (!cancelled) setSaveState("error"); }
     }
@@ -55,7 +59,7 @@ export default function PendulumWorkbench() {
         id: "pendulum-current-state", kind: "simulation_result", evidenceType: "simulated_activity",
         createdAt: current.evidence.find(item => item.id === "pendulum-current-state")?.createdAt ?? now,
         updatedAt: now,
-        payload: { lengthM, oscillations, elapsedSeconds, calculatedGravityMs2: calculatedG, model: "ideal-simple-pendulum-small-angle-v1" },
+        payload: { lengthM, oscillations, elapsedSeconds, readings, calculatedGravityMs2: calculatedG, model: "ideal-simple-pendulum-small-angle-v1" },
       }],
     };
     setSaveState("saving");
@@ -65,9 +69,14 @@ export default function PendulumWorkbench() {
       }).catch(() => { if (!cancelled) setSaveState("error"); });
     }, 250);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [attempt, lengthM, oscillations, elapsedSeconds, calculatedG]);
+  }, [attempt, lengthM, oscillations, elapsedSeconds, readings, calculatedG]);
 
   const reset = () => { setStartedAt(null); setElapsedSeconds(null); };
+  const recordReading = () => {
+    if (elapsedSeconds === null || calculatedG === null) return;
+    const period = elapsedSeconds / oscillations;
+    setReadings(current => [...current, { lengthM, oscillations, timeSeconds: elapsedSeconds, periodSquared: period ** 2, gravityMs2: calculatedG }]);
+  };
   return (
     <section className="overflow-hidden rounded-2xl border border-[var(--card-border)] bg-[var(--surface)]">
       <header className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--card-border)] p-4 sm:p-5">
@@ -120,6 +129,23 @@ export default function PendulumWorkbench() {
               <p className="text-sm font-semibold">Your calculated gravitational field strength</p>
               <p className="mt-2 text-3xl font-bold tabular-nums">{calculatedG.toFixed(2)} m s⁻²</p>
               <p className="mt-2 text-xs leading-5 text-[var(--muted-foreground)]">T = t / N, then g = 4π²L / T². Compare your estimate with the model reference value of 9.81 m s⁻². Human reaction time and swing amplitude introduce uncertainty.</p>
+            </div>
+          )}
+          {calculatedG !== null && (
+            <div className="rounded-xl border border-[var(--card-border)] p-4">
+              <p className="text-sm font-semibold">Your calculated gravitational field strength</p>
+              <p className="mt-2 text-3xl font-bold tabular-nums">{calculatedG.toFixed(2)} m s⁻²</p>
+              <p className="mt-2 text-xs leading-5 text-[var(--muted-foreground)]">T = t / N, then g = 4π²L / T². Compare your estimate with 9.81 m s⁻². Reaction time and swing amplitude introduce uncertainty.</p>
+              <button type="button" onClick={recordReading} className="mt-3 min-h-10 w-full rounded-lg bg-[var(--primary)] px-3 text-sm font-semibold text-[var(--primary-foreground)]">Record this reading</button>
+            </div>
+          )}
+          {readings.length > 0 && (
+            <div className="overflow-hidden rounded-xl border border-[var(--card-border)]">
+              <div className="border-b border-[var(--card-border)] p-3"><p className="text-sm font-semibold">Investigation data</p><p className="mt-1 text-xs text-[var(--muted-foreground)]">Readings are saved locally. Change the length and repeat.</p></div>
+              <div className="overflow-x-auto"><table className="w-full text-left text-xs">
+                <thead className="bg-[var(--surface-2)] text-[var(--muted-foreground)]"><tr><th className="p-2">L (m)</th><th className="p-2">t (s)</th><th className="p-2">T² (s²)</th><th className="p-2">g (m s⁻²)</th></tr></thead>
+                <tbody>{readings.map((reading, index) => <tr key={index} className="border-t border-[var(--card-border)]"><td className="p-2 tabular-nums">{reading.lengthM.toFixed(2)}</td><td className="p-2 tabular-nums">{reading.timeSeconds.toFixed(2)}</td><td className="p-2 tabular-nums">{reading.periodSquared.toFixed(3)}</td><td className="p-2 tabular-nums">{reading.gravityMs2.toFixed(2)}</td></tr>)}</tbody>
+              </table></div>
             </div>
           )}
           <div className="rounded-xl border border-[var(--card-border)] p-4">
