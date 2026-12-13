@@ -1017,6 +1017,7 @@ private fun LearnNativeScreen(
     var paperMessage by remember { mutableStateOf<String?>(null) }
     var paperCloudConsent by remember { mutableStateOf(false) }
     var paperResult by remember { mutableStateOf<JSONObject?>(null) }
+    var showPaperReader by remember { mutableStateOf(false) }
     val paperPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -1064,6 +1065,10 @@ private fun LearnNativeScreen(
     }
     if (activeLesson != null) {
         NativeLessonReader(context, session, activeLesson!!, database, api) { activeLesson = null }; return
+    }
+    if (showPaperReader && paperResult != null && paperResult!!.optString("id").isNotBlank()) {
+        NativePaperLearningReader(context, session, paperResult!!.optString("id"), paperResult!!, api) { showPaperReader = false }
+        return
     }
     LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Spacer(Modifier.height(18.dp)); Text("Learn", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold); Text("Your actual courses and lessons, cached for offline study.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -1233,6 +1238,7 @@ private fun LearnNativeScreen(
                                             try {
                                                 val result = withContext(Dispatchers.IO) { api.submitPaperIngestion(session, payload, cloudConsent = false) }
                                                 paperResult = result
+                                                showPaperReader = true
                                                 val uri = paperUri ?: error("The selected PDF is no longer available.")
                                                 val payload = paperIngestion ?: error("Read the paper first.")
                                                 withContext(Dispatchers.IO) { NativePaperDraftStore.save(context, uri, paperName, payload, paperQuestionCount, result) }
@@ -1264,6 +1270,7 @@ private fun LearnNativeScreen(
                                                 withContext(Dispatchers.IO) { NativePaperDraftStore.save(context, uri, paperName, complete, paperQuestionCount) }
                                                 val result = withContext(Dispatchers.IO) { api.submitPaperIngestion(session, complete, cloudConsent = true) }
                                                 paperResult = result
+                                                showPaperReader = true
                                                 withContext(Dispatchers.IO) { NativePaperDraftStore.save(context, uri, paperName, complete, paperQuestionCount, result) }
                                                 paperMessage = "Guided session saved. " + result.optString("title", "Learning session") + " is ready."
                                             } catch (error: Exception) { paperMessage = error.message ?: "Could not build the guided lesson." }
