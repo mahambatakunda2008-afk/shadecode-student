@@ -1043,6 +1043,7 @@ private fun LearnNativeScreen(
     val paperPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            NativePaperDraftStore.clear(context)
             paperUri = uri
             paperName = uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.endsWith(".pdf", true) } ?: "Selected paper.pdf"
             paperIngestion = null
@@ -1276,7 +1277,12 @@ private fun LearnNativeScreen(
                                 scope.launch {
                                     try {
                                         val extracted = withContext(Dispatchers.IO) { NativePaperProcessor.extract(context, uri, paperName) }
-                                        withContext(Dispatchers.IO) { NativePaperDraftStore.save(context, uri, paperName, extracted, 0) }
+                                        withContext(Dispatchers.IO) {
+                                            NativePaperDraftStore.save(
+                                                context, uri, paperName, extracted, 0,
+                                                pageStart = paperPageStart, pageEnd = paperPageEnd,
+                                            )
+                                        }
                                         val inspected = withContext(Dispatchers.IO) {
                                             api.submitPaperIngestion(
                                                 session, extracted, pageStart = paperPageStart, pageEnd = paperPageEnd, inspect = true,
