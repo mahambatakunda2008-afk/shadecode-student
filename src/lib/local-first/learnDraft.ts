@@ -2,13 +2,14 @@ import { localWorkspaceStore, type LocalWorkspaceStore, type LocalWorkspaceRecor
 import type { WorkspaceJson } from "../storage/sqliteWorkspace";
 
 export type LearnDraftMode = "guided" | "standard" | "challenge";
-export interface LearnDraft {
+export type LearnDraft = {
   subject: string;
   topic: string;
   mode: LearnDraftMode;
-  updatedAt?: number;
-}
-type LearnDraftJson = LearnDraft & WorkspaceJson;
+  updatedAt: number;
+  [key: string]: WorkspaceJson;
+};
+type LearnDraftJson = LearnDraft;
 type DraftStore = Pick<LocalWorkspaceStore, "get" | "put">;
 interface DraftStorage {
   getItem(key: string): string | null;
@@ -23,12 +24,23 @@ function browserStorage(): DraftStorage | null {
   try { return window.localStorage; } catch { return null; }
 }
 
-function isLearnDraft(value: unknown): value is LearnDraft {
+type DraftShape = { subject: string; topic: string; mode: LearnDraftMode; updatedAt?: number };
+
+function isLearnDraft(value: unknown): value is DraftShape {
   if (!value || typeof value !== "object") return false;
   const draft = value as Record<string, unknown>;
   return typeof draft.subject === "string"
     && typeof draft.topic === "string"
     && (draft.mode === "guided" || draft.mode === "standard" || draft.mode === "challenge");
+}
+
+function normalizeLearnDraft(value: DraftShape): LearnDraft {
+  return {
+    subject: value.subject,
+    topic: value.topic,
+    mode: value.mode,
+    updatedAt: typeof value.updatedAt === "number" ? value.updatedAt : Date.now(),
+  };
 }
 
 export async function readLearnDraft(
@@ -37,7 +49,7 @@ export async function readLearnDraft(
 ): Promise<LearnDraft | null> {
   try {
     const record = await store.get<LearnDraftJson>(LEARN_DRAFT_ID);
-    if (record && record.entity === "learn-draft" && isLearnDraft(record.payload)) return record.payload;
+    if (record && record.entity === "learn-draft" && isLearnDraft(record.payload)) return normalizeLearnDraft(record.payload);
   } catch {
     // OPFS can be unavailable or busy. The compatibility copy remains readable.
   }
@@ -47,12 +59,12 @@ export async function readLearnDraft(
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
     if (!isLearnDraft(parsed)) return null;
-    const draft = parsed;
+    const draft = normalizeLearnDraft(parsed);
     // Additive, idempotent promotion. Keep the legacy copy for rollback/recovery.
     void store.put({
       id: LEARN_DRAFT_ID,
       entity: "learn-draft",
-      payload: { ...draft, updatedAt: draft.updatedAt ?? Date.now() },
+      payload: draft,
     } satisfies LocalWorkspaceRecord<LearnDraftJson>).catch(() => undefined);
     return draft;
   } catch {
