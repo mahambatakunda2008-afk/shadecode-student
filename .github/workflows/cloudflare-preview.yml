@@ -1,0 +1,43 @@
+name: Cloudflare Workers preview build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save @opennextjs/cloudflare wrangler
+      - run: npm run cloudflare:build
+      - name: Report Worker bundle size
+        run: |
+          if [ -f .open-next/worker.js ]; then
+            du -h .open-next/worker.js
+          else
+            echo "OpenNext worker output was not generated" >&2
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shadecode-student-cloudflare-preview
+          path: .open-next/
+          if-no-files-found: error
+          retention-days: 3
