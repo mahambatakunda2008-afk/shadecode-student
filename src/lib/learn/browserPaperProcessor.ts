@@ -8,6 +8,7 @@ import {
   type PaperIngestionVisionPage,
 } from "./paperIngestionContract";
 import { pagesRequiringVisualInspection } from "./paperLearningCore";
+import { countPdfVectorGraphicOperations } from "./paperVisualDetection";
 
 let workerConfigured = false;
 function configureWorker(pdfjs: any) {
@@ -101,15 +102,8 @@ export async function extractPaperInBrowser(file: File, includeVisuals = true): 
         const operatorList = await page.getOperatorList();
         const ops = pdfjs.OPS as Record<string, number>;
         const imageOps = new Set([ops.paintImageMaskXObject, ops.paintImageMaskXObjectRepeat, ops.paintImageXObject, ops.paintInlineImageXObject].filter(Number.isFinite));
-        const vectorOps = new Set([
-          ops.constructPath, ops.stroke, ops.closeStroke, ops.fill, ops.eoFill,
-          ops.fillStroke, ops.eoFillStroke, ops.closeFillStroke, ops.closeEOFillStroke,
-          ops.shadingFill,
-        ].filter(Number.isFinite));
-        operatorList.fnArray.forEach((op: number) => {
-          if (imageOps.has(op)) imageCount += 1;
-          if (vectorOps.has(op)) vectorGraphicCount += 1;
-        });
+        operatorList.fnArray.forEach((op: number) => { if (imageOps.has(op)) imageCount += 1; });
+        vectorGraphicCount = countPdfVectorGraphicOperations(operatorList.fnArray, ops);
       } catch {
         // If the operator list cannot be inspected, conservatively require the
         // original page image instead of silently treating it as text-only.
