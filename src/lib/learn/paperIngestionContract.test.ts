@@ -52,6 +52,32 @@ describe("versioned PDF ingestion contract", () => {
     expect(validatePaperIngestionPayload(payload)).toMatchObject({ ok: false });
   });
 
+
+  it("requires every original page in order with no gaps", () => {
+    const payload = validPayload();
+    payload.pages[0].pageNumber = 2;
+    payload.pages[1].pageNumber = 1;
+    expect(validatePaperIngestionPayload(payload)).toMatchObject({ ok: false });
+  });
+
+  it("rejects invalid page geometry and negative visual counts", () => {
+    const badGeometry = validPayload();
+    badGeometry.pages[0].visual.width = 0;
+    expect(validatePaperIngestionPayload(badGeometry)).toMatchObject({ ok: false });
+    const badCount = validPayload();
+    badCount.pages[0].visual.vectorGraphicCount = -1;
+    expect(validatePaperIngestionPayload(badCount)).toMatchObject({ ok: false });
+  });
+
+  it("rejects duplicate rendered page evidence and malformed base64", () => {
+    const duplicate = validPayload();
+    duplicate.visionPages.push({ page: 1, mimeType: "image/jpeg", data: "AQID", label: "PDF page 1 duplicate" });
+    expect(validatePaperIngestionPayload(duplicate)).toMatchObject({ ok: false });
+    const malformed = validPayload();
+    malformed.visionPages.push({ page: 1, mimeType: "image/jpeg", data: "not-base64!", label: "PDF page 1" });
+    expect(validatePaperIngestionPayload(malformed)).toMatchObject({ ok: false });
+  });
+
   it("rejects unsupported schema and extraction engines", () => {
     const wrongVersion = validPayload();
     Object.assign(wrongVersion, { schemaVersion: 2 });
