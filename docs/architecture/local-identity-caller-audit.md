@@ -63,15 +63,23 @@
 
 ## Next implementation sequence
 
-1. Introduce a typed local identity resolver with distinct `deviceId`, `workspaceId`, `learnerProfileId`, and optional verified `accountId` fields. Keep existing APIs as compatibility shims.
-2. Remove the ambiguous `getLocalLearnerId()` contract from new code; retain it only for legacy IndexedDB reads until those records are migrated.
-3. Make one small learner-data repository workspace-aware, with a versioned record envelope and owner checks, then test guest create/read/update/reload and two-workspace isolation.
-4. Add export/import and interrupted-migration recovery before moving existing lesson, note, quiz, task, subject, or progress data.
-5. Translate workspace-owned operations to account-owned sync only after authentication. Server authorization continues to use verified Supabase credentials.
+1. Keep the typed resolver additive while legacy callers continue to use their compatibility APIs.
+2. Make one small learner-data repository workspace-aware, with a versioned record envelope and owner checks, then test guest create/read/update/reload and two-workspace isolation.
+3. Add export/import and interrupted-migration recovery before moving existing lesson, note, quiz, task, subject, or progress data.
+4. Translate workspace-owned operations to account-owned sync only after authentication. Server authorization continues to use verified Supabase credentials.
+
+## Typed identity resolver (staging)
+
+- `src/lib/local-first/identityContext.ts` exposes `resolveLocalIdentity()` and returns four separate fields: `deviceId`, `workspaceId`, `learnerProfileId`, and `accountId`.
+- Device ID is read from the existing IndexedDB metadata through `localFirstStore.deviceId()`; if unavailable, the resolver returns `null` instead of fabricating a replacement.
+- Workspace ID comes from the local workspace registry. Learner profile ID is an optional local pointer. Account ID is only the remembered account hint, not proof of authentication.
+- `rememberActiveLearnerProfile()` stores or clears only the learner-profile pointer. It does not alter workspace data or account identity.
+- The resolver is exported from the local-first package. Legacy `getLocalLearnerId()` remains unchanged for existing callers.
 
 ## Verification status
 
-- Workspace identity unit tests and the SQLite/OPFS Chromium persistence/isolation/lock tests have passed in prior CI runs.
-- Learn draft persistence has been added with unit tests; its CI run is pending at the time of this audit.
+- Workspace identity unit tests and the SQLite/OPFS Chromium persistence/isolation/lock tests passed in CI run `49140437984`.
+- The complete Learn draft workspace-isolation change passed typecheck, lint, unit tests, build, and real-browser SQLite/OPFS tests in that run.
+- The typed identity resolver and its tests have been committed; their CI runs `49156087333` and `49156090661` were queued at the time of this update.
 - Existing IndexedDB records and account ownership have not been migrated or deleted.
-- The browser app has not yet been verified against this new Learn draft integration on Netlify or native Android.
+- The browser app has not yet been verified against this Learn draft integration on Netlify or native Android.
