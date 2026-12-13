@@ -26,7 +26,7 @@ object NativePaperDraftStore {
         pageStart: String = "",
         pageEnd: String = "",
     ) {
-        val selected = JSONArray().apply { selectedQuestions.forEach(::put) }
+        val selected = JSONArray().apply { selectedQuestions.forEach { put(it) } }
         val corrected = JSONObject().apply { corrections.forEach { (number, text) -> put(number, text) } }
         val payload = JSONObject()
             .put("uri", uri.toString())
