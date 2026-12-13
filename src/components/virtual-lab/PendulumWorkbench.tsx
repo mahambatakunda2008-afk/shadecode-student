@@ -87,7 +87,7 @@ export default function PendulumWorkbench() {
               <circle cx="130" cy="31" r="5" fill="currentColor"/>
               <path d={`M130 31 L${130 + Math.sin(0.24) * (70 + lengthM * 65)} ${31 + Math.cos(0.24) * (70 + lengthM * 65)}`} stroke="#0ea5e9" strokeWidth="2.5"/>
               <circle cx={130 + Math.sin(0.24) * (70 + lengthM * 65)} cy={31 + Math.cos(0.24) * (70 + lengthM * 65)} r="13" fill="#0ea5e9" stroke="#0284c7" strokeWidth="2"/>
-              <path d="M130 31 V${31 + 70 + lengthM * 65}" stroke="currentColor" strokeDasharray="4 5" opacity=".25"/>
+              <path d={`M130 31 V${31 + 70 + lengthM * 65}`} stroke="currentColor" strokeDasharray="4 5" opacity=".25"/>
               <text x="145" y="120" fill="currentColor" fontSize="11">L = {lengthM.toFixed(2)} m</text>
             </svg>
           </div>
