@@ -15,6 +15,7 @@ const MAX_VOLUME_ML = 50;
 export default function TitrationWorkbench() {
   const [baseAddedMl, setBaseAddedMl] = useState(0);
   const [recordedTitre, setRecordedTitre] = useState<number | null>(null);
+  const [recordedTitres, setRecordedTitres] = useState<number[]>([]);
   const [attempt, setAttempt] = useState<VirtualLabAttempt | null>(null);
   const attemptRef = useRef<VirtualLabAttempt | null>(null);
   const [saveState, setSaveState] = useState<"loading" | "saved" | "saving" | "error">("loading");
@@ -45,11 +46,13 @@ export default function TitrationWorkbench() {
         const stateEvidence = restored.evidence.find(item => item.id === "titration-current-state");
         const savedVolume = Number(stateEvidence?.payload.baseAddedMl ?? 0);
         const savedTitre = stateEvidence?.payload.recordedTitre;
+        const savedTitres = stateEvidence?.payload.recordedTitres;
         if (cancelled) return;
         attemptRef.current = restored;
         setAttempt(restored);
         setBaseAddedMl(Number.isFinite(savedVolume) ? Math.max(0, Math.min(MAX_VOLUME_ML, savedVolume)) : 0);
         setRecordedTitre(typeof savedTitre === "number" && Number.isFinite(savedTitre) ? savedTitre : null);
+        setRecordedTitres(Array.isArray(savedTitres) ? savedTitres.filter((value): value is number => typeof value === "number" && Number.isFinite(value) && value > 0) : (typeof savedTitre === "number" && Number.isFinite(savedTitre) ? [savedTitre] : []));
         setSaveState("saved");
       } catch {
         if (!cancelled) setSaveState("error");
@@ -82,6 +85,7 @@ export default function TitrationWorkbench() {
           excess: result.excess,
           equivalenceVolumeMl: result.equivalenceVolumeMl,
           recordedTitre,
+          recordedTitres,
           model: "strong-acid-strong-base-1-to-1-v1",
         },
       }],
@@ -93,12 +97,19 @@ export default function TitrationWorkbench() {
       }).catch(() => { if (!cancelled) setSaveState("error"); });
     }, 250);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [attempt, baseAddedMl, recordedTitre, result]);
+  }, [attempt, baseAddedMl, recordedTitre, recordedTitres, result]);
   const add = (amount: number) => {
     setBaseAddedMl(current => Math.max(0, Math.min(MAX_VOLUME_ML, Math.round((current + amount) * 100) / 100)));
     setRecordedTitre(null);
   };
   const reset = () => { setBaseAddedMl(0); setRecordedTitre(null); };
+  const recordTitre = () => {
+    if (!result.endpointReached || recordedTitre !== null) return;
+    const titre = Math.round(baseAddedMl * 100) / 100;
+    setRecordedTitre(titre);
+    setRecordedTitres(current => [...current, titre]);
+  };
+  const startNewTrial = () => { setBaseAddedMl(0); setRecordedTitre(null); };
   const liquidHeight = Math.max(4, 100 - (baseAddedMl / MAX_VOLUME_ML) * 88);
   const flaskColour = result.indicator === "pink" ? "#ec4899" : result.indicator === "faint_pink" ? "#f9a8d4" : "#dbeafe";
 
@@ -188,9 +199,17 @@ export default function TitrationWorkbench() {
               <dt>Indicator</dt><dd className="text-right text-[var(--foreground)]">Phenolphthalein</dd>
             </dl>
           </div>
-          <button type="button" onClick={() => setRecordedTitre(baseAddedMl)} disabled={!result.endpointReached || recordedTitre !== null} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-foreground)] disabled:cursor-not-allowed disabled:opacity-40">
+          <button type="button" onClick={recordTitre} disabled={!result.endpointReached || recordedTitre !== null} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-foreground)] disabled:cursor-not-allowed disabled:opacity-40">
             <CheckCircle2 size={16} /> Record endpoint titre
           </button>
+          {recordedTitres.length > 0 && (
+            <div className="rounded-xl border border-[var(--card-border)] p-3">
+              <p className="text-sm font-semibold">Recorded titres</p>
+              <ol className="mt-2 space-y-1 text-xs text-[var(--muted-foreground)]">{recordedTitres.map((titre, index) => <li key={index} className="flex justify-between"><span>Trial {index + 1}</span><span className="font-semibold tabular-nums text-[var(--foreground)]">{titre.toFixed(2)} mL</span></li>)}</ol>
+              <p className="mt-2 border-t border-[var(--card-border)] pt-2 text-sm font-semibold">Mean of all recorded titres: {(recordedTitres.reduce((sum, titre) => sum + titre, 0) / recordedTitres.length).toFixed(2)} mL</p>
+              <p className="mt-1 text-[11px] leading-5 text-[var(--muted-foreground)]">Review concordance before reporting a final mean. This displayed mean includes every recorded trial.</p>
+            </div>
+          )}
           {recordedTitre !== null && (
             <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm" aria-live="polite">
               <p className="font-semibold">Titre recorded: {recordedTitre.toFixed(2)} mL</p>
