@@ -2,6 +2,9 @@ name: Cloudflare Workers preview build
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - infra/cloudflare-workers-preview
 
 permissions:
   contents: read
