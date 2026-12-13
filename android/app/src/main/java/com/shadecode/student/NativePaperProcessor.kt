@@ -82,8 +82,10 @@ object NativePaperProcessor {
                     val embedded = stripper.getText(document).trim()
                     textByPage += embedded
                     val resources = document.getPage(index).resources
-                    val xObjects = resources?.xObjectNames?.mapNotNull { name ->
-                        runCatching { resources.getXObject(name) }.getOrNull()
+                    val xObjects = resources?.let { pageResources ->
+                        pageResources.xObjectNames.mapNotNull { name ->
+                            runCatching { pageResources.getXObject(name) }.getOrNull()
+                        }
                     } ?: emptyList()
                     val xObjectImageCount = xObjects.count { it is PDImageXObject }
                     val formCount = xObjects.count { it is PDFormXObject }
