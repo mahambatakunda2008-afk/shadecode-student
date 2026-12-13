@@ -362,6 +362,32 @@ class NativeApi {
         return JSONObject(requestApp("POST", "/api/learn/paper", body.toString(), session.accessToken))
     }
 
+    fun submitPaperAttempt(
+        session: NativeSession,
+        sessionId: String,
+        blockId: String,
+        action: String,
+        response: String = "",
+        clientActionId: String? = null,
+    ): JSONObject {
+        require(sessionId.matches(Regex("[0-9a-fA-F-]{36}"))) { "Invalid paper session." }
+        require(blockId.isNotBlank() && blockId.length <= 80) { "Invalid checkpoint." }
+        require(action in setOf("submit", "hint", "reveal")) { "Unsupported checkpoint action." }
+        val body = JSONObject()
+            .put("blockId", blockId)
+            .put("action", action)
+            .put("response", response.take(6000))
+        if (!clientActionId.isNullOrBlank()) body.put("clientActionId", clientActionId)
+        return JSONObject(
+            requestApp(
+                "POST",
+                "/api/learn/paper/${java.net.URLEncoder.encode(sessionId, "UTF-8")}/attempt",
+                body.toString(),
+                session.accessToken,
+            ),
+        )
+    }
+
     private fun requestApp(method: String, path: String, body: String, accessToken: String): String {
         val appBase = BuildConfig.APP_BASE_URL.trimEnd('/')
         require(appBase.startsWith("https://")) { "The Shadecode app URL is not configured for secure exam requests." }
