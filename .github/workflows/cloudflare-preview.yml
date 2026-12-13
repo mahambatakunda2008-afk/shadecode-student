@@ -33,7 +33,7 @@ jobs:
       - name: Report Worker bundle size
         run: |
           if [ -f .open-next/worker.js ]; then
-            du -h .open-next/worker.js
+            du -sh .open-next
           else
             echo "OpenNext worker output was not generated" >&2
             exit 1
@@ -44,4 +44,4 @@ jobs:
           path: .open-next/
           if-no-files-found: error
           retention-days: 3
-        include-hidden-files: true
+          include-hidden-files: true
