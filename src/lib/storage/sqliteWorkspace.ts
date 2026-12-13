@@ -60,6 +60,10 @@ export class SQLiteWorkspace {
     });
     this.worker.addEventListener("error", (event) => {
       const error = new Error(event.message || "SQLite worker failed.");
+      // A crashed worker cannot service a later close request. Mark it closed
+      // and terminate immediately so repository initialization can recover.
+      this.closed = true;
+      this.worker.terminate();
       for (const pending of this.pending.values()) pending.reject(error);
       this.pending.clear();
     });
