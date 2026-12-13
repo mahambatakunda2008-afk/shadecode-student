@@ -90,6 +90,7 @@ export async function extractPaperInBrowser(file: File, includeVisuals = true): 
   try {
     if (pdf.numPages < 1 || pdf.numPages > PAPER_INGESTION_LIMITS.maxPages) throw new Error("Process up to 40 pages at a time.");
     const pages: PaperIngestionPage[] = [];
+    const extractionWarnings: string[] = [];
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
       const page = await pdf.getPage(pageNumber);
       const content = await page.getTextContent();
@@ -108,6 +109,7 @@ export async function extractPaperInBrowser(file: File, includeVisuals = true): 
         // If the operator list cannot be inspected, conservatively require the
         // original page image instead of silently treating it as text-only.
         visualScanIncomplete = true;
+        extractionWarnings.push(`Page ${pageNumber}: PDF graphics could not be fully classified; the original page image is required for inspection.`);
       }
       const hasVisualContent = imageCount > 0 || vectorGraphicCount > 0 || visualScanIncomplete || hasVisualReference(text);
       const pageRecord: PaperIngestionPage = {
@@ -138,14 +140,7 @@ export async function extractPaperInBrowser(file: File, includeVisuals = true): 
       source: { name: file.name.slice(0, 255), mimeType: "application/pdf", sizeBytes: file.size, pageCount: pdf.numPages },
       pages,
       visionPages,
-      extraction: {
-        engine: "pdfjs-browser",
-        warnings: pages.some(page => page.visual.hasVisualContent) && pages.length > 0
-          ? (pages.some(page => page.visual.imageCount === 0 && page.visual.vectorGraphicCount === 0 && page.visual.hasVisualContent && !hasVisualReference(page.text))
-              ? ["At least one page required conservative visual inspection because its PDF graphics could not be fully classified."]
-              : [])
-          : [],
-      },
+      extraction: { engine: "pdfjs-browser", warnings: extractionWarnings },
     };
   } finally {
     await loadingTask.destroy();
