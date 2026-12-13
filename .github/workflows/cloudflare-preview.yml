@@ -38,7 +38,7 @@ jobs:
           for attempt in $(seq 1 45); do
             if curl --fail --silent http://127.0.0.1:8787/api/ping > /tmp/shadecode-ping.json; then
               cat /tmp/shadecode-ping.json
-              exit 0
+              break
             fi
             if ! kill -0 "$WORKER_PID" 2>/dev/null; then
               cat /tmp/shadecode-worker.log
@@ -46,9 +46,19 @@ jobs:
             fi
             sleep 2
           done
-          cat /tmp/shadecode-worker.log
-          echo "Worker did not become healthy within 90 seconds" >&2
-          exit 1
+          if [ ! -s /tmp/shadecode-ping.json ]; then
+            cat /tmp/shadecode-worker.log
+            echo "Worker did not become healthy within 90 seconds" >&2
+            exit 1
+          fi
+          echo "Checking native PDF canvas compatibility..."
+          PDF_STATUS=$(curl --silent --output /tmp/shadecode-pdf-probe.json --write-out "%{http_code}" http://127.0.0.1:8787/api/cloudflare-runtime/pdf)
+          cat /tmp/shadecode-pdf-probe.json
+          if [ "$PDF_STATUS" != "200" ]; then
+            cat /tmp/shadecode-worker.log
+            echo "Native PDF canvas is not compatible with the Cloudflare Worker runtime (HTTP $PDF_STATUS)." >&2
+            exit 1
+          fi
       - name: Report Worker bundle size
         run: |
           if [ -f .open-next/worker.js ]; then
