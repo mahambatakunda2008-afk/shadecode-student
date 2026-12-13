@@ -216,6 +216,7 @@ export default function TitrationWorkbench() {
               <p className="mt-2 text-xs text-[var(--muted-foreground)]">For a 1:1 reaction, CₐVₐ = CᵦVᵦ.</p>
               <p className="mt-1 text-lg font-bold tabular-nums">Calculated NaOH concentration: {(ACID_CONCENTRATION * ACID_VOLUME_ML / recordedTitre).toFixed(4)} mol dm⁻³</p>
               <p className="mt-1 text-xs leading-5 text-[var(--muted-foreground)]">This uses your recorded titre and the known acid concentration. Repeat the titration and use concordant readings for a more reliable mean in a full practical.</p>
+              <button type="button" onClick={startNewTrial} className="mt-3 inline-flex min-h-10 w-full items-center justify-center rounded-lg border border-[var(--card-border)] px-3 text-xs font-semibold hover:bg-[var(--surface-2)]">Start next trial</button>
             </div>
           )}
         </div>
