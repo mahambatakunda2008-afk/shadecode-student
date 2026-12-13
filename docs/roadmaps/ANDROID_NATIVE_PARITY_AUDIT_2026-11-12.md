@@ -300,3 +300,17 @@ There are still intentional external launches in `NativeExamHub.kt`:
 - Signed paper and mark-scheme URLs are handed to Android's external PDF handler.
 - Official/third-party learning-resource cards launch external websites (Cambridge, ZIMSEC, Zimfundi, PhET, Khan Academy, CK-12 and OpenStax).
 - These are not redirects to Shadecode's retired Vercel routes, but they are not fully in-app/native experiences either. If the product rule is that every learning workflow must remain inside Shadecode, the next implementation slice is an in-app paper reader and native resource ingestion/catalogue. Do not silently relabel these external launches as native parity.
+
+
+### Native reader implementation — 2026-12-13
+
+Implemented on main:
+- Added `NativePdfViewer.kt`, a Compose full-screen PDF reader using Android's `PdfRenderer`. Pages render inside Shadecode; the app no longer hands saved exam PDFs to an external PDF application.
+- Updated Exam Hub paper opening so an existing saved paper opens directly in the native reader. If the paper is not saved yet, the app obtains its signed URL, downloads and validates it into the account-scoped private paper library, then opens that local copy in the native reader. This makes the first open available offline afterwards.
+- Updated the timed-attempt paper and matching mark-scheme actions to use the same native open path.
+- Removed the external learning-resource launch cards from this native surface. The app now explains that those sources require a native, subject-aware integration; it does not silently send the learner to a browser.
+
+Validation status at this commit:
+- Android workflow was triggered for commit `7e809e7247319cf020c28610e554640d72f1e248`, but was still pending in the GitHub Actions queue at the time of this note. Compilation and runtime behavior are therefore not yet verified.
+- No emulator or physical-device test has yet exercised multi-page rendering, large PDFs, rotation, process recreation, or low-memory behavior.
+- Native PDF reading is a focused improvement, not completion of mobile feature parity. External resources remain unavailable in this native build until first-party native integrations are implemented.
