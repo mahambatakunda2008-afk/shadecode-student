@@ -1,0 +1,132 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { RotateCcw, Plus, Minus, FlaskConical, CheckCircle2 } from "lucide-react";
+import { simulateStrongAcidBaseTitration } from "@/lib/virtual-lab/simulations/titration";
+
+const ACID_VOLUME_ML = 25;
+const ACID_CONCENTRATION = 0.1;
+const UNKNOWN_BASE_CONCENTRATION = 0.1;
+const MAX_VOLUME_ML = 50;
+
+export default function TitrationWorkbench() {
+  const [baseAddedMl, setBaseAddedMl] = useState(0);
+  const [recordedTitre, setRecordedTitre] = useState<number | null>(null);
+  const result = useMemo(() => simulateStrongAcidBaseTitration({
+    acidVolumeMl: ACID_VOLUME_ML,
+    acidConcentrationMolDm3: ACID_CONCENTRATION,
+    baseConcentrationMolDm3: UNKNOWN_BASE_CONCENTRATION,
+    baseAddedMl,
+  }), [baseAddedMl]);
+
+  const add = (amount: number) => {
+    setBaseAddedMl(current => Math.min(MAX_VOLUME_ML, Math.round((current + amount) * 100) / 100));
+    setRecordedTitre(null);
+  };
+  const reset = () => { setBaseAddedMl(0); setRecordedTitre(null); };
+  const liquidHeight = Math.max(4, 100 - (baseAddedMl / MAX_VOLUME_ML) * 88);
+  const flaskColour = result.indicator === "pink" ? "#ec4899" : result.indicator === "faint_pink" ? "#f9a8d4" : "#dbeafe";
+
+  return (
+    <section className="overflow-hidden rounded-2xl border border-[var(--card-border)] bg-[var(--surface)]">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--card-border)] p-4 sm:p-5">
+        <div>
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.15em] text-[var(--primary)]"><FlaskConical size={15} /> First interactive practical</div>
+          <h3 className="mt-2 text-xl font-bold">Acid-base titration</h3>
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--muted-foreground)]">Add sodium hydroxide from the burette to hydrochloric acid in the flask. Find the first persistent pale-pink endpoint using phenolphthalein.</p>
+        </div>
+        <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300">Simulation prototype</span>
+      </div>
+
+      <div className="grid gap-5 p-4 sm:p-5 lg:grid-cols-[1fr_0.9fr]">
+        <div className="rounded-xl border border-[var(--card-border)] bg-[var(--surface-2)] p-4">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-semibold">Apparatus</p>
+            <p className="text-xs text-[var(--muted-foreground)]">Schematic view</p>
+          </div>
+          <div className="mt-4 flex min-h-64 items-end justify-center gap-8 sm:gap-14">
+            <div className="flex h-60 flex-col items-center">
+              <div className="mb-2 text-center text-[11px] font-semibold text-[var(--muted-foreground)]">Burette</div>
+              <div className="relative h-44 w-12 rounded-b-md border-2 border-slate-400/80 bg-[var(--surface)]">
+                <div className="absolute inset-x-1 top-1 rounded-b-sm bg-sky-400/50 transition-all" style={{ height: `${liquidHeight}%` }} />
+                <div className="absolute inset-y-0 left-1/2 border-l border-dashed border-slate-500/70" />
+                {Array.from({ length: 9 }, (_, index) => <span key={index} className="absolute left-0 h-px w-3 bg-slate-500" style={{ top: `${12 + index * 10}%` }} />)}
+              </div>
+              <div className="h-3 w-1 bg-slate-400" />
+              <div className="h-3 w-7 rounded-b bg-slate-400" />
+              <span className="mt-2 text-[10px] text-[var(--muted-foreground)]">NaOH</span>
+            </div>
+            <div className="mb-2 flex flex-col items-center">
+              <div className="mb-2 text-center text-[11px] font-semibold text-[var(--muted-foreground)]">Conical flask</div>
+              <div className="relative h-36 w-32">
+                <div className="absolute left-[42px] top-0 h-12 w-12 border-x-2 border-slate-400/80 bg-[var(--surface)]" />
+                <div className="absolute bottom-0 left-1 right-1 h-28 overflow-hidden rounded-b-[2.4rem] border-2 border-slate-400/80 bg-[var(--surface)]" style={{ clipPath: "polygon(32% 0,68% 0,100% 100%,0 100%)" }}>
+                  <div className="absolute inset-x-0 bottom-0 h-[62%] transition-colors" style={{ backgroundColor: flaskColour, opacity: 0.9 }} />
+                </div>
+                <div className="absolute bottom-3 left-0 right-0 text-center text-[10px] font-semibold text-slate-700">HCl + indicator</div>
+              </div>
+              <span className="mt-2 text-[10px] text-[var(--muted-foreground)]">25.00 mL acid</span>
+            </div>
+          </div>
+          <div className="mt-3 rounded-lg border border-[var(--card-border)] bg-[var(--surface)] px-3 py-2 text-xs leading-5 text-[var(--muted-foreground)]">
+            The apparatus drawing is schematic and not to scale. The model calculates solution chemistry independently of the illustration.
+          </div>
+        </div>
+
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="rounded-xl border border-[var(--card-border)] p-3">
+              <p className="text-[11px] text-[var(--muted-foreground)]">Volume of NaOH added</p>
+              <p className="mt-1 text-2xl font-bold tabular-nums">{baseAddedMl.toFixed(2)} <span className="text-sm font-medium">mL</span></p>
+            </div>
+            <div className="rounded-xl border border-[var(--card-border)] p-3">
+              <p className="text-[11px] text-[var(--muted-foreground)]">Calculated pH</p>
+              <p className="mt-1 text-2xl font-bold tabular-nums">{result.pH.toFixed(2)}</p>
+            </div>
+          </div>
+          <div className="rounded-xl border border-[var(--card-border)] p-3">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-semibold">Indicator observation</p>
+              <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${result.endpointReached ? "bg-pink-500/15 text-pink-700 dark:text-pink-300" : "bg-slate-500/10 text-[var(--muted-foreground)]"}`}>
+                {result.indicator === "colourless" ? "Colourless" : result.indicator === "faint_pink" ? "Faint pink" : "Pink"}
+              </span>
+            </div>
+            <p className="mt-2 text-xs leading-5 text-[var(--muted-foreground)]" aria-live="polite">
+              {result.indicator === "colourless" ? "The solution remains colourless. Continue adding the alkali carefully." : result.indicator === "faint_pink" ? "A faint pink colour has appeared. This is the first endpoint region. Add alkali dropwise and observe whether the colour persists." : "The solution is pink. You have passed the phenolphthalein endpoint region."}
+            </p>
+          </div>
+          <div>
+            <p className="mb-2 text-xs font-semibold text-[var(--muted-foreground)]">Add sodium hydroxide</p>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => add(1)} disabled={baseAddedMl >= MAX_VOLUME_ML} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--card-border)] px-3 text-sm font-semibold hover:bg-[var(--surface-2)] disabled:opacity-40"><Plus size={15} /> 1.00 mL</button>
+              <button type="button" onClick={() => add(0.05)} disabled={baseAddedMl >= MAX_VOLUME_ML} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--card-border)] px-3 text-sm font-semibold hover:bg-[var(--surface-2)] disabled:opacity-40"><Plus size={15} /> 0.05 mL drop</button>
+              <button type="button" onClick={() => add(-1)} disabled={baseAddedMl <= 0} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--card-border)] px-3 text-sm font-semibold hover:bg-[var(--surface-2)] disabled:opacity-40"><Minus size={15} /> Undo 1.00 mL</button>
+              <button type="button" onClick={reset} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--card-border)] px-3 text-sm font-semibold hover:bg-[var(--surface-2)]"><RotateCcw size={15} /> Reset</button>
+            </div>
+          </div>
+          <div className="rounded-xl border border-[var(--card-border)] p-3">
+            <p className="text-xs font-semibold">Experimental conditions</p>
+            <dl className="mt-2 grid grid-cols-2 gap-y-1 text-xs text-[var(--muted-foreground)]">
+              <dt>Acid in flask</dt><dd className="text-right text-[var(--foreground)]">25.00 mL HCl</dd>
+              <dt>Known acid concentration</dt><dd className="text-right text-[var(--foreground)]">0.100 mol dm⁻³</dd>
+              <dt>Alkali in burette</dt><dd className="text-right text-[var(--foreground)]">NaOH, unknown</dd>
+              <dt>Indicator</dt><dd className="text-right text-[var(--foreground)]">Phenolphthalein</dd>
+            </dl>
+          </div>
+          <button type="button" onClick={() => setRecordedTitre(baseAddedMl)} disabled={!result.endpointReached || recordedTitre !== null} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-foreground)] disabled:cursor-not-allowed disabled:opacity-40">
+            <CheckCircle2 size={16} /> Record endpoint titre
+          </button>
+          {recordedTitre !== null && (
+            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm" aria-live="polite">
+              <p className="font-semibold">Titre recorded: {recordedTitre.toFixed(2)} mL</p>
+              <p className="mt-1 text-xs leading-5 text-[var(--muted-foreground)]">Use the mean of concordant titres in a real practical. This single simulated reading is not a substitute for repeated measurements.</p>
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="border-t border-[var(--card-border)] bg-[var(--surface-2)] px-4 py-3 text-xs leading-5 text-[var(--muted-foreground)]">
+        Model: strong monoprotic acid + strong monobasic base, 1:1 stoichiometry, ideal dilute solutions and 25 °C. Indicator transition is approximated as pH 8.2–10.0. Heat effects, activity coefficients, endpoint overshoot and glassware uncertainty are not modelled. This is a learning simulation, not a record of physical practical competence.
+      </div>
+    </section>
+  );
+}
