@@ -77,7 +77,7 @@ function canvasPage(page: any): Promise<{ data: string; width: number; height: n
 }
 
 /** Extract text and render original page images in the browser, without server canvas bindings. */
-export async function extractPaperInBrowser(file: File): Promise<PaperIngestionPayload> {
+export async function extractPaperInBrowser(file: File, includeVisuals = true): Promise<PaperIngestionPayload> {
   if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) throw new Error("Choose a PDF question paper.");
   if (file.size < 1 || file.size > PAPER_INGESTION_LIMITS.maxFileBytes) throw new Error("PDF must be smaller than 12 MB.");
   configureWorker();
@@ -114,7 +114,7 @@ export async function extractPaperInBrowser(file: File): Promise<PaperIngestionP
     }
     const visionPages: PaperIngestionVisionPage[] = [];
     let totalVisionBytes = 0;
-    for (const pageNumber of requiredVisualPages) {
+    for (const pageNumber of (includeVisuals ? requiredVisualPages : [])) {
       const page = await pdf.getPage(pageNumber);
       const rendered = await canvasPage(page);
       const estimatedBytes = Math.floor(rendered.data.length * 3 / 4);
