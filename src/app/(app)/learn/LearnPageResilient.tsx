@@ -22,10 +22,10 @@ import { normalizeSubjectKey } from "@/lib/academic/subjectContract";
 import { getLearningMode, setLearningMode, type LearningMode } from "@/lib/learningMode";
 import { normalizeGeneratedLessonTitle } from "@/lib/cortex/lessonQuality";
 import { getLocalLearnerId } from "@/lib/local-first/identity";
+import { readLearnDraft, saveLearnDraft } from "@/lib/local-first/learnDraft";
 
 const LOCAL_TIMEOUT = 2_500;
 const LOAD_TIMEOUT = 8_000;
-const LAST_REQUEST_KEY = "shadecode:learn:last-request";
 type ApiResponse = { subjects?: LearnSubject[]; lessons?: LearnLesson[]; summary?: LearnSummary; error?: string; id?: string };
 type Mode = "guided" | "standard" | "challenge";
 type LessonJob = GenerationJob<LessonGenerationInput>;
@@ -114,14 +114,14 @@ export default function LearnPageResilient() {
       if (qTopic) setTopic(qTopic);
       return;
     }
-    try {
-      const raw = localStorage.getItem(LAST_REQUEST_KEY);
-      if (!raw) return;
-      const saved = JSON.parse(raw) as { subject?: string; topic?: string; mode?: Mode };
+    let cancelled = false;
+    void readLearnDraft().then((saved) => {
+      if (cancelled || !saved) return;
       if (saved.subject) setSubject(saved.subject);
       if (saved.topic) setTopic(saved.topic);
       if (saved.mode === "guided" || saved.mode === "standard" || saved.mode === "challenge") setMode(saved.mode);
-    } catch {}
+    }).catch(() => undefined);
+    return () => { cancelled = true; };
   }, [params]);
 
   useEffect(() => {
@@ -250,7 +250,7 @@ export default function LearnPageResilient() {
     if (request.length > MAX_TOPIC_CHARS) { setError(topicTooLongMessage(request.length)); return; }
     if (!subject || !request || ["queued", "warming", "generating", "partial"].includes(generationJob?.status ?? "")) return;
     setError(null);
-    localStorage.setItem(LAST_REQUEST_KEY, JSON.stringify({ subject, topic: request, mode }));
+    void saveLearnDraft({ subject, topic: request, mode });
     const modeInstruction = mode === "guided"
       ? "Teach from first principles, define terms, show each step, and include checks for understanding."
       : mode === "challenge"
