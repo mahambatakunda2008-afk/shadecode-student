@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { RotateCcw, Plus, Minus, FlaskConical, CheckCircle2 } from "lucide-react";
 import { simulateStrongAcidBaseTitration } from "@/lib/virtual-lab/simulations/titration";
 import { getLocalLearnerId } from "@/lib/local-first/identity";
@@ -16,6 +16,7 @@ export default function TitrationWorkbench() {
   const [baseAddedMl, setBaseAddedMl] = useState(0);
   const [recordedTitre, setRecordedTitre] = useState<number | null>(null);
   const [attempt, setAttempt] = useState<VirtualLabAttempt | null>(null);
+  const attemptRef = useRef<VirtualLabAttempt | null>(null);
   const [saveState, setSaveState] = useState<"loading" | "saved" | "saving" | "error">("loading");
 
   useEffect(() => {
@@ -39,6 +40,7 @@ export default function TitrationWorkbench() {
         const savedVolume = Number(stateEvidence?.payload.baseAddedMl ?? 0);
         const savedTitre = stateEvidence?.payload.recordedTitre;
         if (cancelled) return;
+        attemptRef.current = restored;
         setAttempt(restored);
         setBaseAddedMl(Number.isFinite(savedVolume) ? Math.max(0, Math.min(MAX_VOLUME_ML, savedVolume)) : 0);
         setRecordedTitre(typeof savedTitre === "number" && Number.isFinite(savedTitre) ? savedTitre : null);
@@ -54,17 +56,18 @@ export default function TitrationWorkbench() {
   useEffect(() => {
     if (!attempt) return;
     let cancelled = false;
+    const currentAttempt = attemptRef.current ?? attempt;
     const now = new Date().toISOString();
-    const existingEvidence = attempt.evidence.filter(item => item.id !== "titration-current-state");
+    const existingEvidence = currentAttempt.evidence.filter(item => item.id !== "titration-current-state");
     const nextAttempt: VirtualLabAttempt = {
-      ...attempt,
-      revision: attempt.revision + 1,
+      ...currentAttempt,
+      revision: currentAttempt.revision + 1,
       updatedAt: now,
       evidence: [...existingEvidence, {
         id: "titration-current-state",
         kind: "simulation_result",
         evidenceType: "simulated_activity",
-        createdAt: attempt.evidence.find(item => item.id === "titration-current-state")?.createdAt ?? now,
+        createdAt: currentAttempt.evidence.find(item => item.id === "titration-current-state")?.createdAt ?? now,
         updatedAt: now,
         payload: {
           baseAddedMl,
@@ -79,8 +82,8 @@ export default function TitrationWorkbench() {
     };
     setSaveState("saving");
     const timer = window.setTimeout(() => {
-      void saveVirtualLabAttempt(attempt.ownerId, nextAttempt).then(() => {
-        if (!cancelled) { setAttempt(nextAttempt); setSaveState("saved"); }
+      void saveVirtualLabAttempt(currentAttempt.ownerId, nextAttempt).then(() => {
+        if (!cancelled) { attemptRef.current = nextAttempt; setSaveState("saved"); }
       }).catch(() => { if (!cancelled) setSaveState("error"); });
     }, 250);
     return () => { cancelled = true; window.clearTimeout(timer); };
