@@ -83,7 +83,6 @@ object NativePaperProcessor {
                     imageCounts += imageCount
                 }
             }
-        }
 
         val renderedVision = JSONArray()
         var visionBytes = 0
