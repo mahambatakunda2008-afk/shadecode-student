@@ -3,7 +3,6 @@ export interface TitrationModelInput {
   acidConcentrationMolDm3: number;
   baseConcentrationMolDm3: number;
   baseAddedMl: number;
-  temperatureC?: number;
 }
 
 export interface TitrationModelResult {
@@ -25,13 +24,12 @@ export function simulateStrongAcidBaseTitration(input: TitrationModelInput): Tit
     acidConcentrationMolDm3,
     baseConcentrationMolDm3,
     baseAddedMl,
-    temperatureC = 25,
   } = input;
 
-  const values = [acidVolumeMl, acidConcentrationMolDm3, baseConcentrationMolDm3, baseAddedMl, temperatureC];
+  const values = [acidVolumeMl, acidConcentrationMolDm3, baseConcentrationMolDm3, baseAddedMl];
   if (values.some(value => !Number.isFinite(value)) ||
       acidVolumeMl <= 0 || acidConcentrationMolDm3 <= 0 ||
-      baseConcentrationMolDm3 <= 0 || baseAddedMl < 0 || temperatureC < 0 || temperatureC > 100) {
+      baseConcentrationMolDm3 <= 0 || baseAddedMl < 0) {
     throw new Error("Titration inputs must be finite, physically valid values.");
   }
 
@@ -40,7 +38,7 @@ export function simulateStrongAcidBaseTitration(input: TitrationModelInput): Tit
   const totalVolumeL = (acidVolumeMl + baseAddedMl) / 1000;
   const equivalenceVolumeMl = acidMoles / baseConcentrationMolDm3 * 1000;
   const difference = acidMoles - baseMoles;
-  const neutralPH = 7; // The reference model is specified at 25 °C.
+  const neutralPH = 7; // Ideal strong acid/base equivalence at the fixed 25 °C reference condition.
 
   let pH: number;
   let excess: TitrationModelResult["excess"];
