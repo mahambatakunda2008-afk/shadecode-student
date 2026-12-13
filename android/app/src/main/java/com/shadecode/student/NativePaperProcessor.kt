@@ -92,6 +92,7 @@ object NativePaperProcessor {
             val descriptor = ParcelFileDescriptor.open(renderFile, ParcelFileDescriptor.MODE_READ_ONLY)
             PdfRenderer(descriptor).use { renderer ->
                 require(renderer.pageCount in 1..MAX_PAGES) { "This paper exceeds the $MAX_PAGES page limit." }
+                require(renderer.pageCount == textByPage.size) { "The PDF text and rendered page counts do not match. Try a different copy." }
                 val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
                 try {
                     for (index in 0 until renderer.pageCount) {
