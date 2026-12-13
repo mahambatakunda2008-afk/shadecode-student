@@ -1,7 +1,5 @@
 package com.shadecode.student
 
-import android.content.Intent
-import android.net.Uri
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -65,7 +63,27 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
     var showStarterPackPrompt by remember(session.userId) { mutableStateOf(false) }
     var starterPackBusy by remember(session.userId) { mutableStateOf(false) }
     val attemptPrefs = remember(session.userId) { context.getSharedPreferences("past_paper_attempts_v1", android.content.Context.MODE_PRIVATE) }
+    var viewerPaper by remember(session.userId) { mutableStateOf<NativeOfflinePaperStore.SavedPaper?>(null) }
     fun load(block:suspend ()->Unit) { loading=true; error=null; scope.launch { try { block() } catch(e:Exception) { error=e.message ?: "Could not load papers." } finally { loading=false } } }
+    suspend fun openNativePaper(paper: NativeExamPaper, subjectName: String, boardName: String) {
+        openingPaperId = paper.id
+        error = null
+        try {
+            val saved = withContext(Dispatchers.IO) {
+                NativeOfflinePaperStore.find(context, session.userId, paper.id)
+                    ?: run {
+                        val signedUrl = api.createSignedExamPaperUrl(session, paper.id)
+                        NativeOfflinePaperStore.download(context, session.userId, paper, subjectName, boardName, signedUrl)
+                    }
+            }
+            offlinePapers = withContext(Dispatchers.IO) { NativeOfflinePaperStore.list(context, session.userId) }
+            viewerPaper = saved
+        } catch (e: Exception) {
+            error = e.message ?: "Could not open this paper. Check your connection and try again."
+        } finally {
+            openingPaperId = null
+        }
+    }
     fun beginAttempt(paper: NativeExamPaper) {
         activeAttempt = paper
         val key = "${session.userId}:${paper.id}"
@@ -407,27 +425,19 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                             Text("Open the PDF, then return here to write your answers. Notes save automatically on this device.", style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
                             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                                 Button(onClick = {
-                                    val cached = NativeOfflinePaperStore.find(context, session.userId, active.id)
-                                    if (cached != null) {
-                                        try { val uri = NativeOfflinePaperStore.openUri(context, cached); context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/pdf").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                                        catch (e: Exception) { error = e.message ?: "Could not open saved paper." }
-                                    } else scope.launch {
-                                        openingPaperId = active.id
-                                        try { val url = withContext(Dispatchers.IO) { api.createSignedExamPaperUrl(session, active.id) }; context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                                        catch (e: Exception) { error = e.message ?: "Could not open paper. Download it first for offline use." }
-                                        finally { openingPaperId = null }
+                                    scope.launch {
+                                        val activeSyllabus = syllabus
+                                        if (activeSyllabus == null) error = "Select the paper's subject again before opening it."
+                                        else openNativePaper(active, activeSyllabus.subject, activeSyllabus.board)
                                     }
                                 }) { Text("Open question paper") }
                                 if (matchingMarkSchemeId != null) OutlinedButton(onClick = {
-                                    val cached = NativeOfflinePaperStore.find(context, session.userId, matchingMarkSchemeId)
-                                    if (cached != null) {
-                                        try { val uri = NativeOfflinePaperStore.openUri(context, cached); context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/pdf").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                                        catch (e: Exception) { error = e.message ?: "Could not open saved mark scheme." }
-                                    } else if (matchingMarkScheme != null) scope.launch {
-                                        try { val url = withContext(Dispatchers.IO) { api.createSignedExamPaperUrl(session, matchingMarkScheme.id) }; context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                                        catch (e: Exception) { error = e.message ?: "Could not open mark scheme." }
+                                    val markScheme = matchingMarkScheme
+                                    val activeSyllabus = syllabus
+                                    if (markScheme != null && activeSyllabus != null) {
+                                        scope.launch { openNativePaper(markScheme, activeSyllabus.subject, activeSyllabus.board) }
                                     } else {
-                                        error = "This mark scheme is not available offline. Connect to the internet to download it."
+                                        error = "This mark scheme is not available for the selected paper."
                                     }
                                 }) { Text("Mark scheme") }
                             }
@@ -679,24 +689,7 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                                 }
                             },
                             onOpen = {
-                                val cached = NativeOfflinePaperStore.find(context, session.userId, paper.id)
-                                if (cached != null) {
-                                    try {
-                                        val uri = NativeOfflinePaperStore.openUri(context, cached)
-                                        context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/pdf").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
-                                    } catch (e: Exception) { error = e.message ?: "Could not open saved paper." }
-                                } else {
-                                    scope.launch {
-                                        openingPaperId = paper.id
-                                        error = null
-                                        try {
-                                            val url = withContext(Dispatchers.IO) { api.createSignedExamPaperUrl(session, paper.id) }
-                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                                        } catch (e: Exception) {
-                                            error = e.message ?: "Could not open this paper. Check your connection and try again."
-                                        } finally { openingPaperId = null }
-                                    }
-                                }
+                                scope.launch { openNativePaper(paper, syllabus!!.subject, syllabus!!.board) }
                             },
                             onDownload = {
                                 scope.launch {
@@ -722,18 +715,9 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
 
             item {
                 Spacer(Modifier.height(12.dp))
-                Text("More learning resources", style=MaterialTheme.typography.headlineSmall, fontWeight=FontWeight.Bold)
-                Text("Extra sources from the web. Availability, syllabus alignment and reuse rights differ by provider, so check each source before relying on it for an exam.", color=MaterialTheme.colorScheme.onSurfaceVariant, style=MaterialTheme.typography.bodySmall)
+                Text("Resource integrations", style=MaterialTheme.typography.headlineSmall, fontWeight=FontWeight.Bold)
+                Text("External resource links are intentionally not launched from this native client. Official and third-party sources will be brought into a native, subject-aware resource library with source attribution and availability checks.", color=MaterialTheme.colorScheme.onSurfaceVariant, style=MaterialTheme.typography.bodySmall)
             }
-            item { ExternalLearningResourceCard("Cambridge International Resource Centre", "Official syllabus pages, selected past papers, specimen papers, examiner reports and published resources.", "https://www.cambridgeinternational.org/resource-centre/") { url -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
-            item { ExternalLearningResourceCard("ZIMSEC syllabuses", "Official Zimbabwe syllabuses across many subjects and levels.", "https://www5.zimsec.co.zw/syllabi/") { url -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
-            item { ExternalLearningResourceCard("ZIMSEC specimen papers", "Official specimen papers for Grade 7, O Level and A Level.", "https://www5.zimsec.co.zw/specimen-papers/") { url -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
-            item { ExternalLearningResourceCard("ZIMSEC past-paper downloads", "Official published exam paper downloads. Check the individual item and subject before using.", "https://www5.zimsec.co.zw/download-category/o-level/") { url -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
-            item { ExternalLearningResourceCard("Zimfundi", "Zimbabwe-focused O Level and A Level notes, syllabus topics, past papers and marking schemes. Third-party source, not the exam board.", "https://zimfundi.co.zw/") { url -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
-            item { ExternalLearningResourceCard("PhET interactive simulations", "Free interactive mathematics and science simulations, useful for practical understanding and virtual experiments.", "https://phet.colorado.edu/") { url -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
-            item { ExternalLearningResourceCard("Khan Academy", "Free lessons, practice questions and videos across maths, science, humanities and other subjects.", "https://www.khanacademy.org/") { url -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
-            item { ExternalLearningResourceCard("CK-12", "Free digital textbooks, adaptive practice and interactive STEM learning resources.", "https://www.ck12.org/") { url -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
-            item { ExternalLearningResourceCard("OpenStax", "Free, peer-reviewed textbooks in many subjects. Some content is licensed CC BY-NC-SA, so commercial reuse requires care.", "https://openstax.org/subjects") { url -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
         }
     }
 }
@@ -795,4 +779,12 @@ private fun ExamCatalogCard(title:String,detail:String,onClick:()->Unit) {
             Text(detail,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+    viewerPaper?.let { saved ->
+        NativePdfViewerDialog(
+            file = NativeOfflinePaperStore.file(context, saved),
+            title = saved.title,
+            onDismiss = { viewerPaper = null },
+        )
+    }
+
 }
