@@ -1043,6 +1043,7 @@ private fun LearnNativeScreen(
                 paperIngestion = draft.optJSONObject("ingestion")
                 paperQuestionCount = draft.optInt("questionCount", 0)
                 paperResult = draft.optJSONObject("result")
+                showPaperReader = paperResult?.optString("id")?.isNotBlank() == true
                 paperMessage = "Your previous paper and work were restored on this device."
             }
         }
@@ -1258,14 +1259,7 @@ private fun LearnNativeScreen(
                                         scope.launch {
                                             try {
                                                 val base = paperIngestion ?: error("Read the paper first.")
-                                                val pageRows = base.getJSONArray("pages")
-                                                val visualPages = buildSet {
-                                                    for (index in 0 until pageRows.length()) {
-                                                        val row = pageRows.getJSONObject(index)
-                                                        val visual = row.optJSONObject("visual")
-                                                        if (row.optString("text").isBlank() || visual?.optBoolean("hasVisualContent") == true) add(row.optInt("pageNumber"))
-                                                    }
-                                                }
+                                                val visualPages = NativePaperProcessor.pagesRequiringVisualInspection(base)
                                                 val complete = withContext(Dispatchers.IO) { NativePaperProcessor.extract(context, uri, paperName, visualPages) }
                                                 withContext(Dispatchers.IO) { NativePaperDraftStore.save(context, uri, paperName, complete, paperQuestionCount) }
                                                 val result = withContext(Dispatchers.IO) { api.submitPaperIngestion(session, complete, cloudConsent = true) }
