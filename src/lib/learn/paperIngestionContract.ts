@@ -55,35 +55,48 @@ export function validatePaperIngestionPayload(value: unknown):
   }
   if (!Array.isArray(input.pages) || input.pages.length !== source.pageCount) return { ok: false, error: "The PDF page extraction is incomplete. Your original file has not been changed." };
   let totalText = 0;
-  const pageNumbers = new Set<number>();
-  for (const raw of input.pages) {
+  for (let pageIndex = 0; pageIndex < input.pages.length; pageIndex += 1) {
+    const raw = input.pages[pageIndex];
     if (!raw || typeof raw !== "object") return { ok: false, error: "A PDF page record is invalid." };
     const page = raw as Record<string, unknown>;
     const visual = page.visual as Record<string, unknown> | undefined;
-    if (!Number.isInteger(page.pageNumber) || Number(page.pageNumber) < 1 || Number(page.pageNumber) > Number(source.pageCount) ||
-        pageNumbers.has(Number(page.pageNumber)) || typeof page.text !== "string" ||
+    if (page.pageNumber !== pageIndex + 1 || typeof page.text !== "string" ||
         page.text.length > PAPER_INGESTION_LIMITS.maxTextCharsPerPage ||
         typeof page.textHash !== "string" || !/^[a-f0-9]{64}$/i.test(page.textHash) ||
-        !visual || !["width", "height", "imageCount", "vectorGraphicCount"].every(key => typeof visual[key] === "number" && Number.isFinite(visual[key])) ||
-        typeof visual.hasVisualContent !== "boolean") return { ok: false, error: "A PDF page failed extraction validation." };
-    pageNumbers.add(Number(page.pageNumber));
+        !visual ||
+        !Number.isInteger(visual.width) || Number(visual.width) < 1 || Number(visual.width) > PAPER_INGESTION_LIMITS.maxImageDimension ||
+        !Number.isInteger(visual.height) || Number(visual.height) < 1 || Number(visual.height) > PAPER_INGESTION_LIMITS.maxImageDimension ||
+        !Number.isInteger(visual.imageCount) || Number(visual.imageCount) < 0 ||
+        !Number.isInteger(visual.vectorGraphicCount) || Number(visual.vectorGraphicCount) < 0 ||
+        typeof visual.hasVisualContent !== "boolean" ||
+        ((Number(visual.imageCount) > 0 || Number(visual.vectorGraphicCount) > 0) && visual.hasVisualContent !== true)) {
+      return { ok: false, error: "A PDF page failed extraction validation." };
+    }
     totalText += page.text.length;
   }
   if (totalText > PAPER_INGESTION_LIMITS.maxTotalTextChars) return { ok: false, error: "The extracted PDF text exceeds the supported size." };
   if (!Array.isArray(input.visionPages)) return { ok: false, error: "PDF visual evidence is missing." };
   let visionBytes = 0;
+  const renderedPageNumbers = new Set<number>();
   for (const raw of input.visionPages) {
     if (!raw || typeof raw !== "object") return { ok: false, error: "A rendered PDF page is invalid." };
     const page = raw as Record<string, unknown>;
-    if (!Number.isInteger(page.page) || !pageNumbers.has(Number(page.page)) || page.mimeType !== "image/jpeg" ||
-        typeof page.data !== "string" || !/^[A-Za-z0-9+/]+={0,2}$/.test(page.data) ||
-        typeof page.label !== "string" || page.label.length > 100) return { ok: false, error: "A rendered PDF page failed validation." };
-    visionBytes += Math.floor(page.data.length * 3 / 4);
+    if (!Number.isInteger(page.page) || Number(page.page) < 1 || Number(page.page) > Number(source.pageCount) ||
+        renderedPageNumbers.has(Number(page.page)) || page.mimeType !== "image/jpeg" ||
+        typeof page.data !== "string" || page.data.length % 4 !== 0 ||
+        !/^[A-Za-z0-9+/]+={0,2}$/.test(page.data) ||
+        typeof page.label !== "string" || !page.label.trim() || page.label.length > 100) {
+      return { ok: false, error: "A rendered PDF page failed validation." };
+    }
+    renderedPageNumbers.add(Number(page.page));
+    const padding = page.data.endsWith("==") ? 2 : page.data.endsWith("=") ? 1 : 0;
+    visionBytes += Math.max(0, page.data.length / 4 * 3 - padding);
   }
   if (visionBytes > PAPER_INGESTION_LIMITS.maxVisionBytes) return { ok: false, error: "Rendered PDF pages exceed the visual-inspection size limit. Select fewer pages." };
   const extraction = input.extraction as Record<string, unknown> | undefined;
   if (!extraction || !["pdfjs-browser", "pdfbox-android"].includes(String(extraction.engine)) ||
-      !Array.isArray(extraction.warnings) || extraction.warnings.some(item => typeof item !== "string")) {
+      !Array.isArray(extraction.warnings) || extraction.warnings.length > PAPER_INGESTION_LIMITS.maxPages ||
+      extraction.warnings.some(item => typeof item !== "string" || item.length > 300)) {
     return { ok: false, error: "PDF extraction metadata is invalid." };
   }
   return { ok: true, payload: input as PaperIngestionPayload };
