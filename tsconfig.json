@@ -45,5 +45,5 @@
     ".next/dev/types/**/*.ts"
   ],
 
-  "exclude": ["node_modules", "shadecode-student"]
+  "exclude": ["node_modules", "shadecode-student", "open-next.config.ts"]
 }
