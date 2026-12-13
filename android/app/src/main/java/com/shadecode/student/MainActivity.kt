@@ -435,14 +435,7 @@ private fun StudentShell(session: NativeSession, onSignOut: () -> Unit, sessionS
     }
 
         Scaffold(containerColor = ShadeBackground, bottomBar = {
-        if (!showExamHub && !showExamSimulation) NavigationBar(containerColor = ShadeSurface) {
-            NavigationBarItem(selected = selected == 0, onClick = { selected = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("Home") }, alwaysShowLabel = false)
-            NavigationBarItem(selected = selected == 1, onClick = { selected = 1 }, icon = { Icon(Icons.Default.Book, null) }, label = { Text("Learn") }, alwaysShowLabel = false)
-            NavigationBarItem(selected = selected == 2, onClick = { selected = 2 }, icon = { Icon(Icons.Default.PlayArrow, null) }, label = { Text("Practice") }, alwaysShowLabel = false)
-            NavigationBarItem(selected = selected == 3, onClick = { selected = 3 }, icon = { Icon(Icons.Default.DocumentScanner, null) }, label = { Text("Extract") }, alwaysShowLabel = false)
-            NavigationBarItem(selected = selected == 4, onClick = { selected = 4 }, icon = { Icon(Icons.Default.Person, null) }, label = { Text("Profile") }, alwaysShowLabel = false)
-            NavigationBarItem(selected = selected == 5, onClick = { selected = 5 }, icon = { Icon(Icons.Default.DateRange, null) }, label = { Text("Plan") }, alwaysShowLabel = false)
-        }
+        if (!showExamHub && !showExamSimulation) StudentBottomNavigation(selected) { selected = it }
     }) { padding ->
         if (showExamHub) {
             NativeExamHubScreen(padding, session, api, subjects, onBack = { showExamHub = false })
