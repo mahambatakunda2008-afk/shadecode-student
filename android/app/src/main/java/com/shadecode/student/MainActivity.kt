@@ -91,6 +91,7 @@ import java.util.concurrent.atomic.AtomicReference
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import org.json.JSONObject
 
 // Mirrors the web dark theme tokens (src/app/brand-polish.css, `.dark`) so web and Android read as one product.
 // Keep in sync: src/lib/brand/androidTheme.test.ts fails if these drift from the web values.
@@ -1008,6 +1009,25 @@ private fun LearnNativeScreen(
     var retryLessonSync by remember { mutableStateOf<NativeLessonEntity?>(null) }
     var retryingLessonSync by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    var paperUri by remember { mutableStateOf<Uri?>(null) }
+    var paperName by remember { mutableStateOf("Selected paper.pdf") }
+    var paperIngestion by remember { mutableStateOf<JSONObject?>(null) }
+    var paperQuestionCount by remember { mutableStateOf(0) }
+    var paperBusy by remember { mutableStateOf(false) }
+    var paperMessage by remember { mutableStateOf<String?>(null) }
+    var paperCloudConsent by remember { mutableStateOf(false) }
+    var paperResult by remember { mutableStateOf<JSONObject?>(null) }
+    val paperPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            paperUri = uri
+            paperName = uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.endsWith(".pdf", true) } ?: "Selected paper.pdf"
+            paperIngestion = null
+            paperResult = null
+            paperQuestionCount = 0
+            paperMessage = "Paper selected. Read it to inspect its questions."
+        }
+    }
 
     DisposableEffect(cortex) { onDispose { cortex.close() } }
     LaunchedEffect(Unit) {
@@ -1145,6 +1165,110 @@ private fun LearnNativeScreen(
                                 enabled = !retryingLessonSync,
                             ) {
                                 Text(if (retryingLessonSync) "Queueing cloud sync…" else "Retry cloud sync")
+                            }
+                        }
+                    }
+                }
+            }
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = RoundedCornerShape(20.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Study from a paper", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("Extract paper text on this device, inspect question boundaries, and send only the extracted evidence needed for a learning session.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(onClick = { paperPicker.launch(arrayOf("application/pdf")) }, enabled = !paperBusy, modifier = Modifier.fillMaxWidth()) {
+                            Icon(Icons.Default.DocumentScanner, null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(paperName, maxLines = 1)
+                        }
+                        Button(
+                            onClick = {
+                                val uri = paperUri ?: return@Button
+                                paperBusy = true
+                                paperMessage = null
+                                paperResult = null
+                                scope.launch {
+                                    try {
+                                        val extracted = withContext(Dispatchers.IO) { NativePaperProcessor.extract(context, uri, paperName) }
+                                        val inspected = withContext(Dispatchers.IO) { api.submitPaperIngestion(session, extracted, inspect = true) }
+                                        paperIngestion = extracted
+                                        paperQuestionCount = inspected.optJSONArray("questions")?.length() ?: 0
+                                        paperMessage = if (paperQuestionCount > 0) "$paperQuestionCount questions found. Your PDF remains on this device." else "No reliable numbered questions were found. Enable Cortex AI to interpret the selected pages."
+                                    } catch (error: Exception) {
+                                        paperMessage = error.message ?: "Could not read this PDF."
+                                    } finally { paperBusy = false }
+                                }
+                            },
+                            enabled = paperUri != null && !paperBusy,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            if (paperBusy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Read paper")
+                        }
+                        if (paperIngestion != null) {
+                            Text("$paperQuestionCount extracted questions", color = ShadePrimary, style = MaterialTheme.typography.labelLarge)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(checked = paperCloudConsent, onCheckedChange = { paperCloudConsent = it }, enabled = !paperBusy)
+                                Text("Allow Cortex AI to inspect selected page images and build a guided lesson.", style = MaterialTheme.typography.bodySmall)
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                OutlinedButton(
+                                    onClick = {
+                                        val payload = paperIngestion ?: return@OutlinedButton
+                                        paperBusy = true
+                                        scope.launch {
+                                            try {
+                                                val result = withContext(Dispatchers.IO) { api.submitPaperIngestion(session, payload, cloudConsent = false) }
+                                                paperResult = result
+                                                paperMessage = "Self-check session saved. Session ID: " + result.optString("id")
+                                            } catch (error: Exception) { paperMessage = error.message ?: "Could not create the self-check." }
+                                            finally { paperBusy = false }
+                                        }
+                                    },
+                                    enabled = !paperBusy && paperQuestionCount > 0,
+                                    modifier = Modifier.weight(1f),
+                                ) { Text("Create self-check") }
+                                Button(
+                                    onClick = {
+                                        val uri = paperUri ?: return@Button
+                                        if (!paperCloudConsent) return@Button
+                                        paperBusy = true
+                                        scope.launch {
+                                            try {
+                                                val base = paperIngestion ?: error("Read the paper first.")
+                                                val pageRows = base.getJSONArray("pages")
+                                                val visualPages = buildSet {
+                                                    for (index in 0 until pageRows.length()) {
+                                                        val row = pageRows.getJSONObject(index)
+                                                        val visual = row.optJSONObject("visual")
+                                                        if (row.optString("text").isBlank() || visual?.optBoolean("hasVisualContent") == true) add(row.optInt("pageNumber"))
+                                                    }
+                                                }
+                                                val complete = withContext(Dispatchers.IO) { NativePaperProcessor.extract(context, uri, paperName, visualPages) }
+                                                val result = withContext(Dispatchers.IO) { api.submitPaperIngestion(session, complete, cloudConsent = true) }
+                                                paperResult = result
+                                                paperMessage = "Guided session saved. " + result.optString("title", "Learning session") + " is ready."
+                                            } catch (error: Exception) { paperMessage = error.message ?: "Could not build the guided lesson." }
+                                            finally { paperBusy = false }
+                                        }
+                                    },
+                                    enabled = !paperBusy && paperCloudConsent,
+                                    modifier = Modifier.weight(1f),
+                                ) { Text("Build lesson") }
+                            }
+                        }
+                        if (paperMessage != null) Text(paperMessage!!, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        paperResult?.let { result ->
+                            Text(result.optString("title"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(result.optString("overview"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                            val blocks = result.optJSONArray("blocks")
+                            if (blocks != null) {
+                                for (index in 0 until minOf(blocks.length(), 12)) {
+                                    val block = blocks.optJSONObject(index) ?: continue
+                                    Text(block.optString("title").ifBlank { block.optString("type").replaceFirstChar { it.uppercase() } }, fontWeight = FontWeight.SemiBold)
+                                    Text(block.optString("content"), style = MaterialTheme.typography.bodySmall)
+                                    block.optJSONObject("interaction")?.optString("prompt")?.takeIf { it.isNotBlank() }?.let {
+                                        Text(it, color = ShadePrimary, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
                             }
                         }
                     }
