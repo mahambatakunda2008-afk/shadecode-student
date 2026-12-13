@@ -11,6 +11,7 @@ export const PAPER_INGESTION_LIMITS = {
   maxTotalTextChars: 1_200_000,
   maxVisionBytes: 14 * 1024 * 1024,
   maxImageDimension: 1800,
+  maxPageDimension: 100_000,
 } as const;
 
 export type PaperIngestionPage = {
@@ -64,8 +65,8 @@ export function validatePaperIngestionPayload(value: unknown):
         page.text.length > PAPER_INGESTION_LIMITS.maxTextCharsPerPage ||
         typeof page.textHash !== "string" || !/^[a-f0-9]{64}$/i.test(page.textHash) ||
         !visual ||
-        !Number.isInteger(visual.width) || Number(visual.width) < 1 || Number(visual.width) > PAPER_INGESTION_LIMITS.maxImageDimension ||
-        !Number.isInteger(visual.height) || Number(visual.height) < 1 || Number(visual.height) > PAPER_INGESTION_LIMITS.maxImageDimension ||
+        !Number.isInteger(visual.width) || Number(visual.width) < 1 || Number(visual.width) > PAPER_INGESTION_LIMITS.maxPageDimension ||
+        !Number.isInteger(visual.height) || Number(visual.height) < 1 || Number(visual.height) > PAPER_INGESTION_LIMITS.maxPageDimension ||
         !Number.isInteger(visual.imageCount) || Number(visual.imageCount) < 0 ||
         !Number.isInteger(visual.vectorGraphicCount) || Number(visual.vectorGraphicCount) < 0 ||
         typeof visual.hasVisualContent !== "boolean" ||
