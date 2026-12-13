@@ -435,7 +435,7 @@ private fun StudentShell(session: NativeSession, onSignOut: () -> Unit, sessionS
     }
 
         Scaffold(containerColor = ShadeBackground, bottomBar = {
-        if (!showExamHub && !showExamSimulation) StudentBottomNavigation(selected) { selected = it }
+        if (!showExamHub && !showExamSimulation) StudentBottomNavigation(selected = selected, onSelect = { selected = it })
     }) { padding ->
         if (showExamHub) {
             NativeExamHubScreen(padding, session, api, subjects, onBack = { showExamHub = false })
