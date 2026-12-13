@@ -96,13 +96,26 @@ export async function extractPaperInBrowser(file: File, includeVisuals = true): 
       const viewport = page.getViewport({ scale: 1 });
       let imageCount = 0;
       let vectorGraphicCount = 0;
+      let visualScanIncomplete = false;
       try {
         const operatorList = await page.getOperatorList();
         const ops = pdfjs.OPS as Record<string, number>;
         const imageOps = new Set([ops.paintImageMaskXObject, ops.paintImageMaskXObjectRepeat, ops.paintImageXObject, ops.paintInlineImageXObject].filter(Number.isFinite));
-        operatorList.fnArray.forEach((op: number) => { if (imageOps.has(op)) imageCount += 1; });
-      } catch { /* Text and explicit visual references remain available. */ }
-      const hasVisualContent = imageCount > 0 || hasVisualReference(text);
+        const vectorOps = new Set([
+          ops.constructPath, ops.stroke, ops.closeStroke, ops.fill, ops.eoFill,
+          ops.fillStroke, ops.eoFillStroke, ops.closeFillStroke, ops.closeEOFillStroke,
+          ops.shadingFill,
+        ].filter(Number.isFinite));
+        operatorList.fnArray.forEach((op: number) => {
+          if (imageOps.has(op)) imageCount += 1;
+          if (vectorOps.has(op)) vectorGraphicCount += 1;
+        });
+      } catch {
+        // If the operator list cannot be inspected, conservatively require the
+        // original page image instead of silently treating it as text-only.
+        visualScanIncomplete = true;
+      }
+      const hasVisualContent = imageCount > 0 || vectorGraphicCount > 0 || visualScanIncomplete || hasVisualReference(text);
       const pageRecord: PaperIngestionPage = {
         pageNumber,
         text: text.slice(0, PAPER_INGESTION_LIMITS.maxTextCharsPerPage),
@@ -131,7 +144,14 @@ export async function extractPaperInBrowser(file: File, includeVisuals = true): 
       source: { name: file.name.slice(0, 255), mimeType: "application/pdf", sizeBytes: file.size, pageCount: pdf.numPages },
       pages,
       visionPages,
-      extraction: { engine: "pdfjs-browser", warnings: [] },
+      extraction: {
+        engine: "pdfjs-browser",
+        warnings: pages.some(page => page.visual.hasVisualContent) && pages.length > 0
+          ? (pages.some(page => page.visual.imageCount === 0 && page.visual.vectorGraphicCount === 0 && page.visual.hasVisualContent && !hasVisualReference(page.text))
+              ? ["At least one page required conservative visual inspection because its PDF graphics could not be fully classified."]
+              : [])
+          : [],
+      },
     };
   } finally {
     await loadingTask.destroy();
