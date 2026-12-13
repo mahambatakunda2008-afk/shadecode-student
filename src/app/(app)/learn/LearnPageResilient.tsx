@@ -125,6 +125,14 @@ export default function LearnPageResilient() {
   }, [params]);
 
   useEffect(() => {
+    if (!subject && !topic.trim()) return;
+    const timer = window.setTimeout(() => {
+      void saveLearnDraft({ subject, topic, mode });
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [subject, topic, mode]);
+
+  useEffect(() => {
     let cancelled = false;
     const boot = async () => {
       // Render the device workspace first. Session restoration is a background
