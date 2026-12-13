@@ -1,0 +1,75 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { LocalWorkspaceStore, type LocalWorkspaceBackend } from "./workspaceStore";
+import type { WorkspaceJson, WorkspaceRecord } from "../storage/sqliteWorkspace";
+
+class MemoryBackend implements LocalWorkspaceBackend {
+  rows = new Map<string, WorkspaceRecord>();
+  closed = false;
+  async health() { return { persistent: true }; }
+  async put<T extends WorkspaceJson>(record: Omit<WorkspaceRecord<T>, "schemaVersion"> & { schemaVersion?: number }) {
+    const existing = this.rows.get(record.id);
+    if (existing && existing.ownerId !== record.ownerId) throw new Error("Refusing cross-workspace overwrite");
+    this.rows.set(record.id, { ...record, schemaVersion: 1 });
+  }
+  async get<T extends WorkspaceJson>(ownerId: string, id: string) {
+    const row = this.rows.get(id);
+    return row?.ownerId === ownerId ? row as WorkspaceRecord<T> : null;
+  }
+  async list<T extends WorkspaceJson>(ownerId: string, entity?: string) {
+    return [...this.rows.values()].filter(row => row.ownerId === ownerId && (!entity || row.entity === entity)) as WorkspaceRecord<T>[];
+  }
+  async delete(ownerId: string, id: string) {
+    const row = this.rows.get(id);
+    if (!row || row.ownerId !== ownerId) return false;
+    return this.rows.delete(id);
+  }
+  async close() { this.closed = true; }
+}
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("LocalWorkspaceStore", () => {
+  it("writes records under the active workspace, never an account ID", async () => {
+    const backend = new MemoryBackend();
+    const store = new LocalWorkspaceStore({
+      resolveWorkspaceId: () => "workspace:learner-a",
+      createBackend: () => backend,
+    });
+    await store.put({ id: "notes:1", entity: "notes", payload: { text: "Saved offline" } });
+    expect(await store.get("notes:1")).toMatchObject({
+      ownerId: "workspace:learner-a",
+      entity: "notes",
+      payload: { text: "Saved offline" },
+    });
+  });
+
+  it("does not expose another workspace's records", async () => {
+    const backend = new MemoryBackend();
+    const learnerA = new LocalWorkspaceStore({ resolveWorkspaceId: () => "workspace:a", createBackend: () => backend });
+    const learnerB = new LocalWorkspaceStore({ resolveWorkspaceId: () => "workspace:b", createBackend: () => backend });
+    await learnerA.put({ id: "same-id", entity: "notes", payload: "A" });
+    expect(await learnerB.get("same-id")).toBeNull();
+    expect(await learnerB.list()).toEqual([]);
+    expect(await learnerB.delete("same-id")).toBe(false);
+  });
+
+  it("rejects missing or non-workspace identity before opening storage", async () => {
+    const createBackend = vi.fn(() => new MemoryBackend());
+    const store = new LocalWorkspaceStore({ resolveWorkspaceId: () => "account-user-123", createBackend });
+    await expect(store.put({ id: "x", entity: "notes", payload: null })).rejects.toThrow(/workspace/i);
+    expect(createBackend).not.toHaveBeenCalled();
+  });
+
+  it("closes and recreates a failed backend on a later attempt", async () => {
+    const broken = new MemoryBackend();
+    broken.health = async () => { throw new Error("OPFS unavailable"); };
+    const healthy = new MemoryBackend();
+    const createBackend = vi.fn().mockReturnValueOnce(broken).mockReturnValueOnce(healthy);
+    const store = new LocalWorkspaceStore({ resolveWorkspaceId: () => "workspace:a", createBackend });
+    await expect(store.list()).rejects.toThrow("OPFS unavailable");
+    expect(broken.closed).toBe(true);
+    await store.put({ id: "ok", entity: "notes", payload: null });
+    expect(await store.get("ok")).not.toBeNull();
+    expect(createBackend).toHaveBeenCalledTimes(2);
+  });
+});
