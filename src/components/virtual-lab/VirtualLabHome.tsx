@@ -30,7 +30,7 @@ const subjects = [
     accent: "from-sky-500/15 to-blue-500/5",
     border: "border-sky-500/20",
     examples: ["Simple pendulum", "Electric circuits", "Waves and optics"],
-    state: "In development",
+    state: "Prototype available",
     detail: "Change variables, take measurements, investigate relationships and analyse data.",
   },
   {
