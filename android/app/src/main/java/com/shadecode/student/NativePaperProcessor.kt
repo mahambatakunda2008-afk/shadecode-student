@@ -192,11 +192,11 @@ object NativePaperProcessor {
         val pages = ingestion.optJSONArray("pages") ?: return emptySet()
         val result = linkedSetOf<Int>()
         val mathFormatting = Regex(
-            """\\b(?:cm|mm|km|m|s|kg|N|Pa|J|W|V|A)\\s*[-+]?\\d{1,2}\\b|\\b\\d+(?:\\.\\d+)?\\s*[×x]\\s*10\\s*\\^?\\s*[-+]?\\d+""",
+            """\b(?:cm|mm|km|m|s|kg|N|Pa|J|W|V|A)\s*[-+]?\d{1,2}\b|\b\d+(?:\.\d+)?\s*[×x]\s*10\s*\^?\s*[-+]?\d+""",
             RegexOption.IGNORE_CASE,
         )
         val visualReference = Regex(
-            """\\b(?:fig(?:ure)?\\.?\\s*\\d|diagram|graph|circuit|schematic|apparatus|table\\s+\\d|chart|sketch|plot|illustrat(?:ed|ion)|shown\\s+(?:below|above)|vector\\s+diagram|nuclear\\s+chart)\\b""",
+            """\b(?:fig(?:ure)?\.?\s*\d|diagram|graph|circuit|schematic|apparatus|table\s+\d|chart|sketch|plot|illustrat(?:ed|ion)|shown\s+(?:below|above)|vector\s+diagram|nuclear\s+chart)\b""",
             RegexOption.IGNORE_CASE,
         )
         for (index in 0 until pages.length()) {
@@ -216,7 +216,7 @@ object NativePaperProcessor {
                 previous = glyph
                 if (run >= 8) { repeated = true; break }
             }
-            val qualityWarning = text.contains('\\uFFFD') || privateGlyph ||
+            val qualityWarning = text.contains('\uFFFD') || privateGlyph ||
                 Regex("[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]").containsMatchIn(text) ||
                 mathFormatting.containsMatchIn(text) || repeated
             if (pageNumber > 0 && (
