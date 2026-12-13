@@ -362,6 +362,12 @@ class NativeApi {
         return JSONObject(requestApp("POST", "/api/learn/paper", body.toString(), session.accessToken))
     }
 
+    fun loadPaperSession(session: NativeSession, sessionId: String): JSONObject {
+        require(sessionId.matches(Regex("[0-9a-fA-F-]{36}"))) { "Invalid paper session." }
+        val query = java.net.URLEncoder.encode(sessionId, "UTF-8")
+        return JSONObject(requestApp("GET", "/api/learn/paper?id=$query", null, session.accessToken))
+    }
+
     fun submitPaperAttempt(
         session: NativeSession,
         sessionId: String,
@@ -388,7 +394,7 @@ class NativeApi {
         )
     }
 
-    private fun requestApp(method: String, path: String, body: String, accessToken: String): String {
+    private fun requestApp(method: String, path: String, body: String?, accessToken: String): String {
         val appBase = BuildConfig.APP_BASE_URL.trimEnd('/')
         require(appBase.startsWith("https://")) { "The Shadecode app URL is not configured for secure exam requests." }
         val connection = (URL(appBase + path).openConnection() as HttpURLConnection).apply {
@@ -398,10 +404,10 @@ class NativeApi {
             setRequestProperty("Content-Type", "application/json")
             setRequestProperty("Accept", "application/json")
             setRequestProperty("Authorization", "Bearer $accessToken")
-            doOutput = true
+            doOutput = body != null
         }
         try {
-            connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            if (body != null) connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
