@@ -32,6 +32,6 @@ describe("simulateStrongAcidBaseTitration", () => {
 
   it("rejects invalid experimental conditions", () => {
     expect(() => simulateStrongAcidBaseTitration({ ...base, baseAddedMl: -1 })).toThrow();
-    expect(() => simulateStrongAcidBaseTitration({ ...base, acidVolumeMl: 0 })).toThrow();
+    expect(() => simulateStrongAcidBaseTitration({ ...base, acidVolumeMl: 0, baseAddedMl: 0 })).toThrow();
   });
 });
