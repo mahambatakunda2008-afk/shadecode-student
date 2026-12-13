@@ -10,6 +10,7 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import org.apache.pdfbox.pdmodel.PDDocument
+import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject
 import org.apache.pdfbox.text.PDFTextStripper
 import org.json.JSONArray
 import org.json.JSONObject
@@ -63,6 +64,7 @@ object NativePaperProcessor {
         val pageRows = JSONArray()
         val warnings = JSONArray()
         val textByPage = mutableListOf<String>()
+        val imageCounts = mutableListOf<Int>()
         PDDocument.load(ByteArrayInputStream(pdfBytes)).use { document ->
                 val count = document.numberOfPages
                 require(count in 1..MAX_PAGES) { "This paper has $count pages. Process up to $MAX_PAGES pages at a time." }
@@ -74,6 +76,11 @@ object NativePaperProcessor {
                     }
                     val embedded = stripper.getText(document).trim()
                     textByPage += embedded
+                    val resources = document.getPage(index).resources
+                    val imageCount = resources?.xObjectNames?.count { name ->
+                        runCatching { resources.getXObject(name) is PDImageXObject }.getOrDefault(false)
+                    } ?: 0
+                    imageCounts += imageCount
                 }
             }
         }
@@ -134,7 +141,8 @@ object NativePaperProcessor {
                                 "\\b(fig(?:ure)?\\.?\\s*\\d|diagram|graph|circuit|schematic|apparatus|table\\s+\\d|chart|sketch|plot|illustrat(?:ed|ion)|shown\\s+(?:below|above)|vector\\s+diagram)\\b",
                                 RegexOption.IGNORE_CASE,
                             ).containsMatchIn(normalized)
-                            val pageHasVisual = hasNoEmbeddedText || visualReference || pageNumber in visualPageNumbers
+                            val imageCount = imageCounts.getOrElse(index) { 0 }
+                            val pageHasVisual = imageCount > 0 || hasNoEmbeddedText || visualReference || pageNumber in visualPageNumbers
                             pageRows.put(
                                 JSONObject()
                                     .put("pageNumber", pageNumber)
@@ -145,7 +153,7 @@ object NativePaperProcessor {
                                         JSONObject()
                                             .put("width", page.width)
                                             .put("height", page.height)
-                                            .put("imageCount", 0)
+                                            .put("imageCount", imageCount)
                                             .put("vectorGraphicCount", 0)
                                             .put("hasVisualContent", pageHasVisual),
                                     ),
