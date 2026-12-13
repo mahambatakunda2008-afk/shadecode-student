@@ -11,6 +11,9 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
+import com.tom_roush.pdfbox.pdmodel.graphics.form.PDFormXObject
+import com.tom_roush.pdfbox.pdfparser.PDFStreamParser
+import org.apache.pdfbox.contentstream.operator.Operator
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import org.json.JSONArray
 import org.json.JSONObject
@@ -65,6 +68,8 @@ object NativePaperProcessor {
         val warnings = JSONArray()
         val textByPage = mutableListOf<String>()
         val imageCounts = mutableListOf<Int>()
+        val vectorGraphicCounts = mutableListOf<Int>()
+        val vectorScanIncomplete = mutableListOf<Boolean>()
         PDDocument.load(ByteArrayInputStream(pdfBytes)).use { document ->
                 val count = document.numberOfPages
                 require(count in 1..MAX_PAGES) { "This paper has $count pages. Process up to $MAX_PAGES pages at a time." }
@@ -77,10 +82,23 @@ object NativePaperProcessor {
                     val embedded = stripper.getText(document).trim()
                     textByPage += embedded
                     val resources = document.getPage(index).resources
-                    val imageCount = resources?.xObjectNames?.count { name ->
-                        runCatching { resources.getXObject(name) is PDImageXObject }.getOrDefault(false)
-                    } ?: 0
+                    val xObjects = resources?.xObjectNames?.mapNotNull { name ->
+                        runCatching { resources.getXObject(name) }.getOrNull()
+                    } ?: emptyList()
+                    val imageCount = xObjects.count { it is PDImageXObject }
+                    val formCount = xObjects.count { it is PDFormXObject }
                     imageCounts += imageCount
+                    val vectorScan = runCatching {
+                        val parser = PDFStreamParser(document.getPage(index))
+                        parser.parse()
+                        parser.getTokens().filterIsInstance<Operator>().map { it.name }
+                    }
+                    val vectorCount = vectorScan.getOrNull()?.let(::countVectorGraphicOperators) ?: 0
+                    vectorGraphicCounts += maxOf(vectorCount, formCount)
+                    vectorScanIncomplete += vectorScan.isFailure
+                    if (vectorScan.isFailure) {
+                        warnings.put("Page ${index + 1}: vector graphics could not be classified; the original page image will be required for inspection.")
+                    }
                 }
             }
 
@@ -142,7 +160,10 @@ object NativePaperProcessor {
                                 RegexOption.IGNORE_CASE,
                             ).containsMatchIn(normalized)
                             val imageCount = imageCounts.getOrElse(index) { 0 }
-                            val pageHasVisual = imageCount > 0 || hasNoEmbeddedText || visualReference || pageNumber in visualPageNumbers
+                            val vectorGraphicCount = vectorGraphicCounts.getOrElse(index) { 0 }
+                            val pageHasVisual = imageCount > 0 || vectorGraphicCount > 0 ||
+                                vectorScanIncomplete.getOrElse(index) { true } ||
+                                hasNoEmbeddedText || visualReference || pageNumber in visualPageNumbers
                             pageRows.put(
                                 JSONObject()
                                     .put("pageNumber", pageNumber)
@@ -154,7 +175,7 @@ object NativePaperProcessor {
                                             .put("width", page.width)
                                             .put("height", page.height)
                                             .put("imageCount", imageCount)
-                                            .put("vectorGraphicCount", 0)
+                                            .put("vectorGraphicCount", vectorGraphicCount)
                                             .put("hasVisualContent", pageHasVisual),
                                     ),
                             )
@@ -229,6 +250,11 @@ object NativePaperProcessor {
             ) result += pageNumber
         }
         return result
+    }
+
+    internal fun countVectorGraphicOperators(operatorNames: Iterable<String>): Int {
+        val paintOperators = setOf("S", "s", "f", "F", "f*", "B", "B*", "b", "b*", "sh")
+        return operatorNames.count { it in paintOperators }.coerceAtMost(10_000)
     }
 
     private fun sha256(value: String): String =
