@@ -54,10 +54,10 @@ describe("versioned PDF ingestion contract", () => {
 
   it("rejects unsupported schema and extraction engines", () => {
     const wrongVersion = validPayload();
-    wrongVersion.schemaVersion = 2 as typeof PAPER_INGESTION_SCHEMA_VERSION;
+    Object.assign(wrongVersion, { schemaVersion: 2 });
     expect(validatePaperIngestionPayload(wrongVersion)).toMatchObject({ ok: false });
     const wrongEngine = validPayload();
-    wrongEngine.extraction.engine = "server-canvas" as "pdfjs-browser";
+    Object.assign(wrongEngine.extraction, { engine: "server-canvas" });
     expect(validatePaperIngestionPayload(wrongEngine)).toMatchObject({ ok: false });
   });
 });
