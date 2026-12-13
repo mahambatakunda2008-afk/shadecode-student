@@ -1247,6 +1247,26 @@ private fun LearnNativeScreen(
                             Spacer(Modifier.width(8.dp))
                             Text(paperName, maxLines = 1)
                         }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                OutlinedTextField(
+                                    value = paperPageStart,
+                                    onValueChange = { paperPageStart = it.filter(Char::isDigit).take(3) },
+                                    label = { Text("From page") },
+                                    placeholder = { Text("All") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f),
+                                    enabled = !paperBusy && paperIngestion == null,
+                                )
+                                OutlinedTextField(
+                                    value = paperPageEnd,
+                                    onValueChange = { paperPageEnd = it.filter(Char::isDigit).take(3) },
+                                    label = { Text("To page") },
+                                    placeholder = { Text("All") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f),
+                                    enabled = !paperBusy && paperIngestion == null,
+                                )
+                            }
                         Button(
                             onClick = {
                                 val uri = paperUri ?: return@Button
@@ -1257,7 +1277,11 @@ private fun LearnNativeScreen(
                                     try {
                                         val extracted = withContext(Dispatchers.IO) { NativePaperProcessor.extract(context, uri, paperName) }
                                         withContext(Dispatchers.IO) { NativePaperDraftStore.save(context, uri, paperName, extracted, 0) }
-                                        val inspected = withContext(Dispatchers.IO) { api.submitPaperIngestion(session, extracted, inspect = true) }
+                                        val inspected = withContext(Dispatchers.IO) {
+                                            api.submitPaperIngestion(
+                                                session, extracted, pageStart = paperPageStart, pageEnd = paperPageEnd, inspect = true,
+                                            )
+                                        }
                                         paperIngestion = extracted
                                         val extractedQuestions = inspected.optJSONArray("questions") ?: JSONArray()
                                         paperQuestions = (0 until extractedQuestions.length()).mapNotNull { extractedQuestions.optJSONObject(it) }
@@ -1286,26 +1310,6 @@ private fun LearnNativeScreen(
                         }
                         if (paperIngestion != null) {
                             Text("$paperQuestionCount extracted questions", color = ShadePrimary, style = MaterialTheme.typography.labelLarge)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                OutlinedTextField(
-                                    value = paperPageStart,
-                                    onValueChange = { paperPageStart = it.filter(Char::isDigit).take(3) },
-                                    label = { Text("From page") },
-                                    placeholder = { Text("All") },
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f),
-                                    enabled = !paperBusy,
-                                )
-                                OutlinedTextField(
-                                    value = paperPageEnd,
-                                    onValueChange = { paperPageEnd = it.filter(Char::isDigit).take(3) },
-                                    label = { Text("To page") },
-                                    placeholder = { Text("All") },
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f),
-                                    enabled = !paperBusy,
-                                )
-                            }
                             if (paperQuestions.isNotEmpty()) {
                                 Text("Choose questions or leave all unselected to study the full page range.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 paperQuestions.forEach { question ->
