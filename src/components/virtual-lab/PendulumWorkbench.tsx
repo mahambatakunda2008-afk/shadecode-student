@@ -128,13 +128,6 @@ export default function PendulumWorkbench() {
             <div className="rounded-xl border border-[var(--card-border)] p-4">
               <p className="text-sm font-semibold">Your calculated gravitational field strength</p>
               <p className="mt-2 text-3xl font-bold tabular-nums">{calculatedG.toFixed(2)} m s⁻²</p>
-              <p className="mt-2 text-xs leading-5 text-[var(--muted-foreground)]">T = t / N, then g = 4π²L / T². Compare your estimate with the model reference value of 9.81 m s⁻². Human reaction time and swing amplitude introduce uncertainty.</p>
-            </div>
-          )}
-          {calculatedG !== null && (
-            <div className="rounded-xl border border-[var(--card-border)] p-4">
-              <p className="text-sm font-semibold">Your calculated gravitational field strength</p>
-              <p className="mt-2 text-3xl font-bold tabular-nums">{calculatedG.toFixed(2)} m s⁻²</p>
               <p className="mt-2 text-xs leading-5 text-[var(--muted-foreground)]">T = t / N, then g = 4π²L / T². Compare your estimate with 9.81 m s⁻². Reaction time and swing amplitude introduce uncertainty.</p>
               <button type="button" onClick={recordReading} className="mt-3 min-h-10 w-full rounded-lg bg-[var(--primary)] px-3 text-sm font-semibold text-[var(--primary-foreground)]">Record this reading</button>
             </div>
