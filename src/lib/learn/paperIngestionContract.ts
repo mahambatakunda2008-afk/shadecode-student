@@ -64,7 +64,7 @@ export function validatePaperIngestionPayload(value: unknown):
         pageNumbers.has(Number(page.pageNumber)) || typeof page.text !== "string" ||
         page.text.length > PAPER_INGESTION_LIMITS.maxTextCharsPerPage ||
         typeof page.textHash !== "string" || !/^[a-f0-9]{64}$/i.test(page.textHash) ||
-        !visual || !["width", "height", "imageCount", "vectorGraphicCount"].every(key => Number.isFinite(visual[key])) ||
+        !visual || !["width", "height", "imageCount", "vectorGraphicCount"].every(key => typeof visual[key] === "number" && Number.isFinite(visual[key])) ||
         typeof visual.hasVisualContent !== "boolean") return { ok: false, error: "A PDF page failed extraction validation." };
     pageNumbers.add(Number(page.pageNumber));
     totalText += page.text.length;
