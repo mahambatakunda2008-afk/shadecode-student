@@ -261,3 +261,32 @@ This audit is based on repository source inspection on 2026-11-12. It does **not
 - That offline sync is conflict-safe or server-idempotent.
 
 These require CI evidence, API/database contract inspection, and real-device testing.
+
+
+## 6. Revalidation against main — 2026-12-13
+
+This revalidation supersedes stale implementation details in the earlier findings where the current source differs. It is a source inspection, not a device-test claim.
+
+### Corrected findings
+
+- **A-04 — Sign-out data deletion: corrected / no longer an active finding.** Current `NativeStore.clearSession()` removes only access token, refresh token, user ID, and email. It does not clear cached profiles, cached tasks, cached timetable, or account-scoped DataStore pending operations. Keep this behavior. A destructive account-data wipe must remain a separate, explicit operation.
+- **A-03 — Room queue ownership: partially improved.** Current `NativePendingSyncEntity` includes nullable `accountId` and an `operationId`; `NativeSyncDao.pendingForAccount` filters by account ID and the worker processes only the active account's rows. The app still has two queue implementations (DataStore and Room), and legacy Room rows with a null owner are not eligible for account-scoped processing. Do not describe the current Room queue as having no ownership field.
+- **A-08 — Room schema: update required.** Current `NativeDatabase` is schema version 6, with migrations 1→2 through 5→6. Schema export is still disabled. The earlier reference to version 2 and four entities is stale.
+- **A-12 — Test coverage: update required.** The current test tree inspected during this revalidation includes `NativeSubjectMatcherTest.kt`; the CI workflow runs `:app:testDebugUnitTest`. This confirms unit tests run, but does not establish coverage for offline queues, Room migrations, auth lifecycle, exam recovery, or Cortex routing.
+
+### Current build evidence
+
+Commit `dda6cff4445fe7b5ffa17773fd971deb9d8a089f` completed Android workflow run 2599 successfully. The workflow passed project validation, Android unit tests, debug APK build, ARMv7/arm64/x86_64 native-runtime packaging checks, signed release APK/AAB builds, signature verification, and package metadata checks. The workflow generated debug APK, signed release APK, Play Store AAB, and checksum artifacts.
+
+The emulator install-and-launch step was skipped because `RUN_ANDROID_EMULATOR_SMOKE_TEST` was not enabled. Therefore, this run does **not** prove a successful launch or usability on a physical Android device. The workflow did not publish a tagged GitHub Release because the run was a push to main, not an `android-v*` tag.
+
+### Still-active priorities confirmed by current source
+
+1. **Feature parity remains incomplete.** The app is native Kotlin/Compose, but the shell still exposes six bottom destinations and the native feature surface is materially smaller than the web application. Removing browser shortcuts is not a substitute for implementing the missing native workflows.
+2. **MainActivity remains a large coupled UI container.** Extract the shell and feature destinations incrementally without a wholesale rewrite.
+3. **Sync guarantees remain inconsistent.** DataStore and Room queues are still separate; the server-side idempotency contract and conflict handling need verification before claiming reliable at-least-once delivery.
+4. **Focus recovery remains incomplete.** The timer is held in Compose state and completion failures are not durably queued in the inspected flow.
+5. **Session security remains incomplete.** Current token persistence is Preferences DataStore; a Keystore-backed protection and serialized refresh lifecycle still need implementation and tests.
+6. **Release validation remains incomplete.** A signed artifact is build-verified, but emulator launch was skipped and no physical-device installation, upgrade, offline, or UI-parity test has been evidenced.
+
+Do not repeat the corrected A-04 sign-out finding as an active defect unless a new source change reintroduces destructive clearing. Preserve the current credentials-only sign-out behavior while building explicit account-scoped data management.
