@@ -8,10 +8,7 @@ import { withSentryConfig } from "@sentry/nextjs";
  * remain under normal Next.js/network handling.
  */
 const nextConfig = {
-  serverExternalPackages: ["@napi-rs/canvas", "pdfjs-dist"],
-  outputFileTracingIncludes: {
-    "/api/learn/paper": ["./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs"],
-  },
+  serverExternalPackages: ["@napi-rs/canvas"],
   turbopack: { root: process.cwd() },
   experimental: {
     optimizePackageImports: ["lucide-react", "@supabase/supabase-js"],
