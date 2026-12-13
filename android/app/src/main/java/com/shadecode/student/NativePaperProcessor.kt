@@ -187,6 +187,49 @@ object NativePaperProcessor {
             )
     }
 
+    /** Mirrors the web quality/visual selector so both clients send the same source evidence. */
+    fun pagesRequiringVisualInspection(ingestion: JSONObject): Set<Int> {
+        val pages = ingestion.optJSONArray("pages") ?: return emptySet()
+        val result = linkedSetOf<Int>()
+        val mathFormatting = Regex(
+            """\\b(?:cm|mm|km|m|s|kg|N|Pa|J|W|V|A)\\s*[-+]?\\d{1,2}\\b|\\b\\d+(?:\\.\\d+)?\\s*[×x]\\s*10\\s*\\^?\\s*[-+]?\\d+""",
+            RegexOption.IGNORE_CASE,
+        )
+        val visualReference = Regex(
+            """\\b(?:fig(?:ure)?\\.?\\s*\\d|diagram|graph|circuit|schematic|apparatus|table\\s+\\d|chart|sketch|plot|illustrat(?:ed|ion)|shown\\s+(?:below|above)|vector\\s+diagram|nuclear\\s+chart)\\b""",
+            RegexOption.IGNORE_CASE,
+        )
+        for (index in 0 until pages.length()) {
+            val page = pages.optJSONObject(index) ?: continue
+            val pageNumber = page.optInt("pageNumber")
+            val text = page.optString("text")
+            val visual = page.optJSONObject("visual")
+            val privateGlyph = text.codePoints().toArray().any { code ->
+                code in 0xE000..0xF8FF || code in 0xF0000..0xFFFFD || code in 0x100000..0x10FFFD
+            }
+            var repeated = false
+            var previous: Char? = null
+            var run = 0
+            for (glyph in text) {
+                if (glyph.isWhitespace()) { previous = null; run = 0; continue }
+                run = if (glyph == previous) run + 1 else 1
+                previous = glyph
+                if (run >= 8) { repeated = true; break }
+            }
+            val qualityWarning = text.contains('\\uFFFD') || privateGlyph ||
+                Regex("[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]").containsMatchIn(text) ||
+                mathFormatting.containsMatchIn(text) || repeated
+            if (pageNumber > 0 && (
+                    text.isBlank() ||
+                    visual?.optBoolean("hasVisualContent") == true ||
+                    visualReference.containsMatchIn(text) ||
+                    qualityWarning
+                )
+            ) result += pageNumber
+        }
+        return result
+    }
+
     private fun sha256(value: String): String =
         MessageDigest.getInstance("SHA-256")
             .digest(value.toByteArray(Charsets.UTF_8))
