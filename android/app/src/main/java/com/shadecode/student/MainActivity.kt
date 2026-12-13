@@ -1023,7 +1023,6 @@ private fun LearnNativeScreen(
             runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             paperUri = uri
             paperName = uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.endsWith(".pdf", true) } ?: "Selected paper.pdf"
-            NativePaperDraftStore.clear(context)
             paperIngestion = null
             paperResult = null
             paperQuestionCount = 0
