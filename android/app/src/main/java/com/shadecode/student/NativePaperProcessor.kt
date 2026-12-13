@@ -1,0 +1,168 @@
+package com.shadecode.student
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.pdf.PdfRenderer
+import android.net.Uri
+import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import org.apache.pdfbox.pdmodel.PDDocument
+import org.apache.pdfbox.text.PDFTextStripper
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.security.MessageDigest
+import java.util.Base64
+import java.util.Locale
+import java.util.concurrent.TimeUnit
+import kotlin.math.min
+
+/**
+ * Native Android implementation of the shared paper-ingestion contract.
+ * PDFBox extracts embedded text; Android PdfRenderer renders original pages;
+ * ML Kit OCR supplements pages with no embedded text. No WebView or server canvas.
+ */
+object NativePaperProcessor {
+    private const val MAX_FILE_BYTES = 12L * 1024L * 1024L
+    private const val MAX_PAGES = 40
+    private const val MAX_VISION_BYTES = 14 * 1024 * 1024
+    private const val MAX_RENDER_EDGE = 1500
+
+    fun extract(
+        context: Context,
+        uri: Uri,
+        displayName: String,
+        visualPageNumbers: Set<Int> = emptySet(),
+    ): JSONObject {
+        val resolver = context.contentResolver
+        val size = resolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
+        require(size in 1..MAX_FILE_BYTES) { "PDF must be smaller than 12 MB." }
+        PDFBoxResourceLoader.init(context.applicationContext)
+
+        val pageRows = JSONArray()
+        val warnings = JSONArray()
+        val textByPage = mutableListOf<String>()
+        resolver.openInputStream(uri).use { input ->
+            requireNotNull(input) { "The selected PDF could not be opened." }
+            PDDocument.load(input).use { document ->
+                val count = document.numberOfPages
+                require(count in 1..MAX_PAGES) { "This paper has $count pages. Process up to $MAX_PAGES pages at a time." }
+                for (index in 0 until count) {
+                    val stripper = PDFTextStripper().apply {
+                        startPage = index + 1
+                        endPage = index + 1
+                        sortByPosition = true
+                    }
+                    val embedded = stripper.getText(document).trim()
+                    textByPage += embedded
+                }
+            }
+        }
+
+        val renderedVision = JSONArray()
+        var visionBytes = 0
+        resolver.openFileDescriptor(uri, "r").use { descriptor ->
+            requireNotNull(descriptor) { "The selected PDF could not be opened for rendering." }
+            PdfRenderer(descriptor).use { renderer ->
+                require(renderer.pageCount in 1..MAX_PAGES) { "This paper exceeds the $MAX_PAGES page limit." }
+                val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                try {
+                    for (index in 0 until renderer.pageCount) {
+                        val pageNumber = index + 1
+                        renderer.openPage(index).use { page ->
+                            val rawText = textByPage[index]
+                            var text = rawText
+                            val hasNoEmbeddedText = rawText.isBlank()
+                            var bitmapForOcr: Bitmap? = null
+                            if (hasNoEmbeddedText || pageNumber in visualPageNumbers) {
+                                val scale = min(1.0, MAX_RENDER_EDGE.toDouble() / maxOf(page.width, page.height).toDouble())
+                                val width = (page.width * scale).toInt().coerceAtLeast(1)
+                                val height = (page.height * scale).toInt().coerceAtLeast(1)
+                                bitmapForOcr = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                                page.render(bitmapForOcr, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                                if (hasNoEmbeddedText) {
+                                    val ocr = Tasks.await(
+                                        recognizer.process(InputImage.fromBitmap(bitmapForOcr, 0)),
+                                        30,
+                                        TimeUnit.SECONDS,
+                                    )
+                                    text = ocr.text.trim()
+                                    if (text.isBlank()) warnings.put("Page $pageNumber contains no extractable text; visual inspection is required.")
+                                }
+                                if (pageNumber in visualPageNumbers) {
+                                    val output = ByteArrayOutputStream()
+                                    bitmapForOcr.compress(Bitmap.CompressFormat.JPEG, 76, output)
+                                    val bytes = output.toByteArray()
+                                    visionBytes += bytes.size
+                                    require(visionBytes <= MAX_VISION_BYTES) {
+                                        "Rendered pages exceed the visual-inspection size limit. Select fewer pages."
+                                    }
+                                    renderedVision.put(
+                                        JSONObject()
+                                            .put("page", pageNumber)
+                                            .put("mimeType", "image/jpeg")
+                                            .put("data", Base64.getEncoder().encodeToString(bytes))
+                                            .put("label", "PDF page $pageNumber"),
+                                    )
+                                }
+                                bitmapForOcr?.recycle()
+                            }
+
+                            val normalized = text.trim()
+                            val visualReference = Regex(
+                                "\\b(fig(?:ure)?\\.?\\s*\\d|diagram|graph|circuit|schematic|apparatus|table\\s+\\d|chart|sketch|plot|illustrat(?:ed|ion)|shown\\s+(?:below|above)|vector\\s+diagram)\\b",
+                                RegexOption.IGNORE_CASE,
+                            ).containsMatchIn(normalized)
+                            val pageHasVisual = hasNoEmbeddedText || visualReference || pageNumber in visualPageNumbers
+                            pageRows.put(
+                                JSONObject()
+                                    .put("pageNumber", pageNumber)
+                                    .put("text", normalized.take(80_000))
+                                    .put("textHash", sha256(normalized))
+                                    .put(
+                                        "visual",
+                                        JSONObject()
+                                            .put("width", page.width)
+                                            .put("height", page.height)
+                                            .put("imageCount", 0)
+                                            .put("vectorGraphicCount", 0)
+                                            .put("hasVisualContent", pageHasVisual),
+                                    ),
+                            )
+                        }
+                    }
+                } finally {
+                    recognizer.close()
+                }
+            }
+        }
+
+        return JSONObject()
+            .put("schemaVersion", 1)
+            .put(
+                "source",
+                JSONObject()
+                    .put("name", displayName.take(255))
+                    .put("mimeType", "application/pdf")
+                    .put("sizeBytes", size)
+                    .put("pageCount", pageRows.length()),
+            )
+            .put("pages", pageRows)
+            .put("visionPages", renderedVision)
+            .put(
+                "extraction",
+                JSONObject()
+                    .put("engine", "pdfbox-android")
+                    .put("warnings", warnings),
+            )
+    }
+
+    private fun sha256(value: String): String =
+        MessageDigest.getInstance("SHA-256")
+            .digest(value.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(Locale.ROOT, it) }
+}
