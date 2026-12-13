@@ -21,3 +21,21 @@ export function countPdfVectorGraphicOperations(
   ].filter((value): value is number => Number.isFinite(value)));
   return operators.reduce((count, operator) => count + (vectorOperations.has(operator) ? 1 : 0), 0);
 }
+
+/** Count inline and XObject image paint operations in a PDF.js operator list. */
+export function countPdfImageOperations(
+  operators: number[],
+  ops: Record<string, number>,
+): number {
+  const imageOperations = new Set([
+    ops.paintImageMaskXObject,
+    ops.paintImageMaskXObjectGroup,
+    ops.paintImageMaskXObjectRepeat,
+    ops.paintImageXObject,
+    ops.paintImageXObjectRepeat,
+    ops.paintInlineImageXObject,
+    ops.paintInlineImageXObjectGroup,
+    ops.paintSolidColorImageMask,
+  ].filter((value): value is number => Number.isFinite(value)));
+  return operators.reduce((count, operator) => count + (imageOperations.has(operator) ? 1 : 0), 0);
+}
