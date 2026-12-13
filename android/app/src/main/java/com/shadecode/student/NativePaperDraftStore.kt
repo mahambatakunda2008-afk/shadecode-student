@@ -2,6 +2,7 @@ package com.shadecode.student
 
 import android.content.Context
 import android.net.Uri
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -12,12 +13,31 @@ import java.nio.file.StandardCopyOption
 object NativePaperDraftStore {
     private const val FILE_NAME = "shadecode-paper-study-draft.json"
 
-    fun save(context: Context, uri: Uri, displayName: String, ingestion: JSONObject, questionCount: Int, result: JSONObject? = null) {
+    fun save(
+        context: Context,
+        uri: Uri,
+        displayName: String,
+        ingestion: JSONObject,
+        questionCount: Int,
+        result: JSONObject? = null,
+        questions: JSONArray = JSONArray(),
+        selectedQuestions: Set<String> = emptySet(),
+        corrections: Map<String, String> = emptyMap(),
+        pageStart: String = "",
+        pageEnd: String = "",
+    ) {
+        val selected = JSONArray().apply { selectedQuestions.forEach(::put) }
+        val corrected = JSONObject().apply { corrections.forEach { (number, text) -> put(number, text) } }
         val payload = JSONObject()
             .put("uri", uri.toString())
             .put("displayName", displayName)
             .put("ingestion", ingestion)
             .put("questionCount", questionCount)
+            .put("questions", questions)
+            .put("selectedQuestions", selected)
+            .put("corrections", corrected)
+            .put("pageStart", pageStart)
+            .put("pageEnd", pageEnd)
         if (result != null) payload.put("result", result)
         val target = File(context.filesDir, FILE_NAME)
         val temporary = File(context.filesDir, "$FILE_NAME.tmp")
