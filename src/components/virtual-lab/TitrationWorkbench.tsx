@@ -1,8 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { RotateCcw, Plus, Minus, FlaskConical, CheckCircle2 } from "lucide-react";
 import { simulateStrongAcidBaseTitration } from "@/lib/virtual-lab/simulations/titration";
+import { getLocalLearnerId } from "@/lib/local-first/identity";
+import { createVirtualLabAttempt, type VirtualLabAttempt } from "@/lib/virtual-lab/attempts";
+import { listVirtualLabAttempts, saveVirtualLabAttempt } from "@/lib/virtual-lab/persistence";
 
 const ACID_VOLUME_ML = 25;
 const ACID_CONCENTRATION = 0.1;
@@ -12,6 +15,76 @@ const MAX_VOLUME_ML = 50;
 export default function TitrationWorkbench() {
   const [baseAddedMl, setBaseAddedMl] = useState(0);
   const [recordedTitre, setRecordedTitre] = useState<number | null>(null);
+  const [attempt, setAttempt] = useState<VirtualLabAttempt | null>(null);
+  const [saveState, setSaveState] = useState<"loading" | "saved" | "saving" | "error">("loading");
+
+  useEffect(() => {
+    let cancelled = false;
+    async function restore() {
+      const ownerId = getLocalLearnerId();
+      if (!ownerId) { setSaveState("error"); return; }
+      try {
+        const attempts = await listVirtualLabAttempts(ownerId);
+        const existing = attempts
+          .filter(item => item.activityId === "chemistry.titration.hcl-naoh" && item.activityVersion === 1 && (item.status === "in_progress" || item.status === "paused"))
+          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+        const restored = existing ?? createVirtualLabAttempt({
+          id: typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `titration-${Date.now()}`,
+          ownerId,
+          activityId: "chemistry.titration.hcl-naoh",
+          activityVersion: 1,
+          mode: "guided",
+        });
+        const stateEvidence = restored.evidence.find(item => item.id === "titration-current-state");
+        const savedVolume = Number(stateEvidence?.payload.baseAddedMl ?? 0);
+        const savedTitre = stateEvidence?.payload.recordedTitre;
+        if (cancelled) return;
+        setAttempt(restored);
+        setBaseAddedMl(Number.isFinite(savedVolume) ? Math.max(0, Math.min(MAX_VOLUME_ML, savedVolume)) : 0);
+        setRecordedTitre(typeof savedTitre === "number" && Number.isFinite(savedTitre) ? savedTitre : null);
+        setSaveState("saved");
+      } catch {
+        if (!cancelled) setSaveState("error");
+      }
+    }
+    void restore();
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    if (!attempt) return;
+    let cancelled = false;
+    const now = new Date().toISOString();
+    const existingEvidence = attempt.evidence.filter(item => item.id !== "titration-current-state");
+    const nextAttempt: VirtualLabAttempt = {
+      ...attempt,
+      revision: attempt.revision + 1,
+      updatedAt: now,
+      evidence: [...existingEvidence, {
+        id: "titration-current-state",
+        kind: "simulation_result",
+        evidenceType: "simulated_activity",
+        createdAt: attempt.evidence.find(item => item.id === "titration-current-state")?.createdAt ?? now,
+        updatedAt: now,
+        payload: {
+          baseAddedMl,
+          pH: result.pH,
+          indicator: result.indicator,
+          excess: result.excess,
+          equivalenceVolumeMl: result.equivalenceVolumeMl,
+          recordedTitre,
+          model: "strong-acid-strong-base-1-to-1-v1",
+        },
+      }],
+    };
+    setSaveState("saving");
+    const timer = window.setTimeout(() => {
+      void saveVirtualLabAttempt(attempt.ownerId, nextAttempt).then(() => {
+        if (!cancelled) { setAttempt(nextAttempt); setSaveState("saved"); }
+      }).catch(() => { if (!cancelled) setSaveState("error"); });
+    }, 250);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [attempt, baseAddedMl, recordedTitre, result]);
   const result = useMemo(() => simulateStrongAcidBaseTitration({
     acidVolumeMl: ACID_VOLUME_ML,
     acidConcentrationMolDm3: ACID_CONCENTRATION,
@@ -35,7 +108,7 @@ export default function TitrationWorkbench() {
           <h3 className="mt-2 text-xl font-bold">Acid-base titration</h3>
           <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--muted-foreground)]">Add sodium hydroxide from the burette to hydrochloric acid in the flask. Find the first persistent pale-pink endpoint using phenolphthalein.</p>
         </div>
-        <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300">Simulation prototype</span>
+        <div className="flex flex-wrap items-center gap-2"><span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300">Simulation prototype</span><span className="rounded-full border border-[var(--card-border)] bg-[var(--surface-2)] px-2.5 py-1 text-[11px] text-[var(--muted-foreground)]" aria-live="polite">{saveState === "loading" ? "Restoring work…" : saveState === "saving" ? "Saving locally…" : saveState === "saved" ? "Saved on this device" : "Local save unavailable"}</span></div>
       </div>
 
       <div className="grid gap-5 p-4 sm:p-5 lg:grid-cols-[1fr_0.9fr]">
