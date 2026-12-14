@@ -309,20 +309,12 @@ private fun StudentShell(session: NativeSession, onSignOut: () -> Unit, sessionS
     val api = remember { NativeApi() }; val database = remember(session.userId) { NativeDatabase.get(sessionStore.context(), session.userId) }
     var profile by remember { mutableStateOf<NativeProfile?>(null) }; var subjects by remember { mutableStateOf<List<NativeSubjectEntity>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }; var error by remember { mutableStateOf<String?>(null) }; var selected by remember { mutableStateOf(0) }
-    var showExamHub by remember { mutableStateOf(false) }
-    var showExamSimulation by remember { mutableStateOf(false) }
-    var showVirtualLab by remember { mutableStateOf(false) }
     var focusDuration by remember { mutableStateOf(25 * 60) }
     var focusRemaining by remember { mutableStateOf(25 * 60) }
     var focusRunning by remember { mutableStateOf(false) }
     var focusCompletionHandled by remember { mutableStateOf(false) }
     var focusStatus by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-
-    // Nested native workspaces consume system Back before the activity can exit.
-    BackHandler(enabled = showExamHub || showExamSimulation || showVirtualLab) {
-        when { showVirtualLab -> showVirtualLab = false; showExamSimulation -> showExamSimulation = false; else -> showExamHub = false }
-    }
 
     // Re-enqueue durable work on app restart. This closes the small crash window
     // between persisting a queued operation and scheduling WorkManager.
