@@ -324,6 +324,26 @@ class NativeApi {
         }
     }
 
+    /** Run a tiny authenticated Gemini connectivity check without exposing provider credentials. */
+    fun testGeminiConnection(session: NativeSession): NativeGeminiDiagnostic {
+        require(session.accessToken.isNotBlank()) { "Sign in before testing the AI connection." }
+        val response = JSONObject(
+            request(
+                "POST",
+                "/functions/v1/cortex-gemini-probe",
+                JSONObject().toString(),
+                accessToken = session.accessToken,
+            )
+        )
+        return NativeGeminiDiagnostic(
+            status = response.optString("status", "unknown"),
+            provider = response.optString("provider", "gemini"),
+            model = response.optString("model").takeIf { it.isNotBlank() },
+            latencyMs = response.optLong("latencyMs").takeIf { it > 0 },
+            reason = response.optString("reason").takeIf { it.isNotBlank() },
+        )
+    }
+
     private fun sessionFromAuthResponse(response: String, fallbackEmail: String): NativeSession {
         val json = JSONObject(response)
         val user = json.optJSONObject("user") ?: error("Supabase did not return a user.")
@@ -397,6 +417,14 @@ class NativeApi {
         } finally { connection.disconnect() }
     }
 }
+
+data class NativeGeminiDiagnostic(
+    val status: String,
+    val provider: String,
+    val model: String?,
+    val latencyMs: Long?,
+    val reason: String?,
+)
 
 data class NativeTask(val id: String, val subjectId: String, val title: String, val description: String, val dueDate: String?, val completed: Boolean)
 
