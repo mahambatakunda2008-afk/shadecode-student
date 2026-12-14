@@ -168,6 +168,41 @@ class LocalFirstDB {
   }
 
   async getRecords(userId: string): Promise<LocalRecord[]> { return this.transaction<LocalRecord[]>(STORES.records, "readonly", (store, resolve, reject) => { const request = store.index("userId").getAll(userId); request.onsuccess = () => resolve(request.result ?? []); request.onerror = () => reject(request.error); }); }
+  async countRecordsByEntity(userId: string): Promise<Record<string, number>> {
+    return this.transaction<Record<string, number>>(STORES.records, "readonly", (store, resolve, reject) => {
+      const counts: Record<string, number> = {};
+      const request = store.index("userId").openCursor(userId);
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (!cursor) { resolve(counts); return; }
+        const record = cursor.value as LocalRecord;
+        counts[record.entity] = (counts[record.entity] ?? 0) + 1;
+        cursor.continue();
+      };
+      request.onerror = () => reject(request.error);
+    });
+  }
+  async countOperations(userId: string, pendingOnly = false): Promise<number> {
+    return this.transaction<number>(STORES.operations, "readonly", (store, resolve, reject) => {
+      let count = 0;
+      const request = store.index("userId").openCursor(userId);
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (!cursor) { resolve(count); return; }
+        const operation = cursor.value as LocalOperation;
+        if (operation?.kind && (!pendingOnly || !operation.syncedAt)) count += 1;
+        cursor.continue();
+      };
+      request.onerror = () => reject(request.error);
+    });
+  }
+  async countConflicts(userId: string): Promise<number> {
+    return this.transaction<number>(STORES.conflicts, "readonly", (store, resolve, reject) => {
+      const request = store.index("userId").count(userId);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  }
   async putOperation(operation: LocalOperation): Promise<void> { await this.transaction<void>(STORES.operations, "readwrite", (store, resolve, reject) => { const request = store.put(operation); request.onsuccess = () => resolve(); request.onerror = () => reject(request.error); }); }
   async getOperations(userId: string): Promise<LocalOperation[]> { return this.transaction<LocalOperation[]>(STORES.operations, "readonly", (store, resolve, reject) => { const request = store.index("userId").getAll(userId); request.onsuccess = () => resolve((request.result ?? []).filter((operation) => operation?.kind)); request.onerror = () => reject(request.error); }); }
   async getPendingOperations(userId: string): Promise<LocalOperation[]> { return (await this.getOperations(userId)).filter((operation) => !operation.syncedAt); }
