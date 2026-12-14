@@ -29,6 +29,7 @@ type WorkerRequest =
   | { type: "get"; ownerId: string; recordId: string }
   | { type: "list"; ownerId: string; entity?: string }
   | { type: "delete"; ownerId: string; recordId: string }
+  | { type: "import"; ownerId: string; records: Array<{ id: string; entity: string; payload: WorkspaceJson; updatedAt: number; schemaVersion: number }> }
   | { type: "health" }
   | { type: "close" };
 
@@ -93,6 +94,24 @@ export class SQLiteWorkspace {
   async delete(ownerId: string, recordId: string): Promise<boolean> {
     const result = await this.request<{ deleted: boolean }>({ type: "delete", ownerId, recordId });
     return result.deleted;
+  }
+
+  async importRecords(
+    ownerId: string,
+    records: Array<Omit<WorkspaceRecord, "ownerId">>,
+  ): Promise<number> {
+    const result = await this.request<{ imported: number }>({
+      type: "import",
+      ownerId,
+      records: records.map((record) => ({
+        id: record.id,
+        entity: record.entity,
+        payload: record.payload,
+        updatedAt: record.updatedAt,
+        schemaVersion: record.schemaVersion,
+      })),
+    });
+    return result.imported;
   }
 
   health(): Promise<SQLiteWorkspaceHealth> {
