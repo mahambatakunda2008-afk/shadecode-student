@@ -102,7 +102,7 @@ export default function CortexReviewPanel({ activityId, activityVersion, ready }
       {analysis && (
         <div className="mt-4 space-y-3 border-t border-[var(--card-border)] pt-3">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">Latest review · {analysis.overall.replaceAll("_", " ")}</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">Saved review · {analysis.overall.replaceAll("_", " ")}</p>
             <p className="mt-1 text-sm leading-6">{analysis.summary}</p>
           </div>
           {analysis.findings.map(finding => (
@@ -127,9 +127,9 @@ export default function CortexReviewPanel({ activityId, activityVersion, ready }
         className="mt-4 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-[var(--primary)] px-3 text-sm font-semibold text-[var(--primary-foreground)] disabled:cursor-not-allowed disabled:opacity-50"
       >
         <RefreshCw size={15} className={state === "analysing" ? "animate-spin" : ""} />
-        {state === "analysing" ? "Cortex is reviewing…" : analysis ? "Review updated evidence" : "Review with Cortex"}
+        {state === "analysing" ? "Cortex is reviewing…" : analysis ? "Review latest evidence" : "Review with Cortex"}
       </button>
-      <p className="mt-2 text-[10px] leading-4 text-[var(--muted-foreground)]">Your evidence remains the source of truth. Reviews are stored as separate records and can be regenerated.</p>
+      <p className="mt-2 text-[10px] leading-4 text-[var(--muted-foreground)]">Your evidence remains the source of truth. A saved review may not include edits made after it was generated. Reviews are stored separately and can be regenerated.</p>
     </section>
   );
 }
