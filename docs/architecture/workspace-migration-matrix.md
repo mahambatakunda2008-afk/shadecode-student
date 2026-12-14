@@ -45,7 +45,7 @@ A domain is eligible for a migration prototype only when all are true:
 
 ## Immediate implementation order
 
-1. A read-only owner-scoped inventory helper now counts lessons, notes, quizzes, legacy progress, tasks, subjects, local-first records, operations, pending operations, and conflicts without returning payloads or mutating data. Its caller must supply the intended source owner; it does not authenticate that owner. Next, add a dry-run report for the remaining source domains. Do not copy yet.
+1. A read-only owner-scoped inventory helper counts lessons, notes, quizzes, legacy progress, tasks, subjects, local-first records, operations, pending operations, and conflicts without returning payloads or mutating data. Its caller must supply the intended source owner; it does not authenticate that owner. A count-only dry-run planner now classifies owner-mapping blocks, sync-state blocks, count mismatches, and count matches that still require payload comparison. It never authorizes migration. Do not copy yet.
 2. Extend workspace backup to include the approved legacy data and operation metadata only after a format/version decision. Keep the current .scbackup format backwards compatible.
 3. Add a per-domain import ledger and dry-run report with source count, destination count, skipped/conflicting count, and a hash or field-level comparison.
 4. Pilot one low-risk, user-confirmed domain. Keep source rows unchanged and allow rollback by switching back to the old repository.
