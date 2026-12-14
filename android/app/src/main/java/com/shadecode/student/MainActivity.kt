@@ -2097,7 +2097,7 @@ private fun SnapExtractScreen(padding: PaddingValues, session: NativeSession, su
 }
 
 
-private fun isRetryableSyncFailure(error: Throwable): Boolean {
+internal fun isRetryableSyncFailure(error: Throwable): Boolean {
     if (error is IOException || error is SocketTimeoutException) return true
     val message = error.message.orEmpty()
     return Regex("Request failed \\((429|5[0-9]{2})\\)").containsMatchIn(message) ||
