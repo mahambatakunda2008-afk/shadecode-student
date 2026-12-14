@@ -49,7 +49,7 @@ export function validatePaperIngestionPayload(value: unknown):
   const input = value as Record<string, unknown>;
   if (input.schemaVersion !== PAPER_INGESTION_SCHEMA_VERSION) return { ok: false, error: "This PDF extraction version is not supported. Update Shadecode Student and retry." };
   const source = input.source as Record<string, unknown> | undefined;
-  if (!source || typeof source.name !== "string" || source.mimeType !== "application/pdf" ||
+  if (!source || typeof source.name !== "string" || source.name.length < 1 || source.name.length > 255 || source.mimeType !== "application/pdf" ||
       !Number.isInteger(source.sizeBytes) || Number(source.sizeBytes) < 1 || Number(source.sizeBytes) > PAPER_INGESTION_LIMITS.maxFileBytes ||
       !Number.isInteger(source.pageCount) || Number(source.pageCount) < 1 || Number(source.pageCount) > PAPER_INGESTION_LIMITS.maxPages) {
     return { ok: false, error: "The PDF source metadata is invalid or exceeds the supported limits." };
@@ -84,8 +84,8 @@ export function validatePaperIngestionPayload(value: unknown):
     const page = raw as Record<string, unknown>;
     if (!Number.isInteger(page.page) || Number(page.page) < 1 || Number(page.page) > Number(source.pageCount) ||
         renderedPageNumbers.has(Number(page.page)) || page.mimeType !== "image/jpeg" ||
-        typeof page.data !== "string" || page.data.length % 4 !== 0 ||
-        !/^[A-Za-z0-9+/]+={0,2}$/.test(page.data) ||
+        typeof page.data !== "string" || page.data.length < 4 || page.data.length % 4 !== 0 ||
+        !page.data.startsWith("/9j/") || !/^[A-Za-z0-9+/]+={0,2}$/.test(page.data) ||
         typeof page.label !== "string" || !page.label.trim() || page.label.length > 100) {
       return { ok: false, error: "A rendered PDF page failed validation." };
     }
