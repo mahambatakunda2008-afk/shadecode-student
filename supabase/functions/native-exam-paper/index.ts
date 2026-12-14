@@ -10,6 +10,9 @@ const SUBJECT_ALIASES: Record<string, string> = {
   "information and communication technology": "ICT",
   english: "English Language",
   business: "Business Studies",
+  discovery: "My World and Discovery",
+  programming: "Programming / Coding",
+  communication: "Communication Skills",
 };
 
 function normalizeSubjectKey(value: unknown): string {
