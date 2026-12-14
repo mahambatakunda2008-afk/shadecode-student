@@ -1256,7 +1256,7 @@ private fun LearnNativeScreen(
                                     placeholder = { Text("All") },
                                     singleLine = true,
                                     modifier = Modifier.weight(1f),
-                                    enabled = !paperBusy && paperIngestion == null,
+                                    enabled = !paperBusy,
                                 )
                                 OutlinedTextField(
                                     value = paperPageEnd,
@@ -1265,7 +1265,7 @@ private fun LearnNativeScreen(
                                     placeholder = { Text("All") },
                                     singleLine = true,
                                     modifier = Modifier.weight(1f),
-                                    enabled = !paperBusy && paperIngestion == null,
+                                    enabled = !paperBusy,
                                 )
                             }
                         Button(
