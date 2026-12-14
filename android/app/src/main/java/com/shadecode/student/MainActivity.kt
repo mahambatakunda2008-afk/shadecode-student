@@ -302,6 +302,7 @@ private fun StudentShell(session: NativeSession, onSignOut: () -> Unit, sessionS
     var profile by remember { mutableStateOf<NativeProfile?>(null) }; var subjects by remember { mutableStateOf<List<NativeSubjectEntity>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }; var error by remember { mutableStateOf<String?>(null) }; var selected by remember { mutableStateOf(0) }
     var focusDuration by remember { mutableStateOf(25 * 60) }
+    var focusSessionId by remember(session.userId) { mutableStateOf(UUID.randomUUID().toString()) }
     var focusRemaining by remember { mutableStateOf(25 * 60) }
     var focusRunning by remember { mutableStateOf(false) }
     var focusCompletionHandled by remember { mutableStateOf(false) }
@@ -336,7 +337,7 @@ private fun StudentShell(session: NativeSession, onSignOut: () -> Unit, sessionS
             scope.launch {
                 try {
                     val result = withContext(Dispatchers.IO) {
-                        api.completeFocusSession(session, minutes, minutes.toString() + " min", earnedXp)
+                        api.completeFocusSession(session, focusSessionId, minutes, minutes.toString() + " min", earnedXp)
                     }
                     focusStatus = if (result.optBoolean("persisted", false)) "Session saved. XP awarded: " + result.optInt("xpAwarded", earnedXp) else "Session finished. Sync is pending."
                 } catch (_: Exception) {
@@ -413,12 +414,14 @@ private fun StudentShell(session: NativeSession, onSignOut: () -> Unit, sessionS
                 focusStatus = null
                 focusDuration = seconds
                 focusRemaining = seconds
+                focusSessionId = UUID.randomUUID().toString()
             },
             onFocusToggle = {
                 if (focusRemaining == 0) {
                     focusRemaining = focusDuration
                     focusCompletionHandled = false
                     focusStatus = null
+                    focusSessionId = UUID.randomUUID().toString()
                 }
                 focusRunning = !focusRunning
             },
@@ -427,6 +430,7 @@ private fun StudentShell(session: NativeSession, onSignOut: () -> Unit, sessionS
                 focusCompletionHandled = false
                 focusStatus = null
                 focusRemaining = focusDuration
+                focusSessionId = UUID.randomUUID().toString()
             },
             onProfileSaved = { updated ->
                 scope.launch {
