@@ -58,7 +58,7 @@ async function resolveVerifiedSyllabusId(supabase: ReturnType<typeof createClien
   // an explicit session therefore cannot pass its exact identity check.
   if (identity.examSession) return undefined;
   const { data: versions, error: versionError } = await supabase.from("curriculum_versions")
-    .select("id,status,effective_from,effective_to")
+    .select("id,status,effective_from,effective_to,paper_component")
     .eq("board_id", identity.boardId)
     .eq("qualification_id", identity.qualificationId)
     .eq("syllabus_id", identity.syllabusId)
@@ -69,14 +69,15 @@ async function resolveVerifiedSyllabusId(supabase: ReturnType<typeof createClien
   const versionIds = (versions ?? []).filter((row) =>
     row.status === "verified" &&
     (!row.effective_from || today >= row.effective_from) &&
-    (!row.effective_to || today <= row.effective_to)
+    (!row.effective_to || today <= row.effective_to) &&
+    (!identity.paperOrComponentId || row.paper_component === identity.paperOrComponentId)
   ).map((row) => row.id);
   if (!versionIds.length) return undefined;
 
   const [objectives, coverage, knowledge] = await Promise.all([
     supabase.from("curriculum_objectives").select("id,status,education_level,paper_component").in("curriculum_version_id", versionIds),
     supabase.from("curriculum_coverage_checks").select("dimension,status").in("curriculum_version_id", versionIds),
-    supabase.from("curriculum_knowledge").select("kind,status,provenance,board_id,qualification_id,level,syllabus_id,syllabus_version,subject_id")
+    supabase.from("curriculum_knowledge").select("kind,status,provenance,board_id,qualification_id,level,syllabus_id,syllabus_version,subject_id,paper_component_id")
       .eq("board_id", identity.boardId).eq("qualification_id", identity.qualificationId)
       .eq("level", identity.level).eq("syllabus_id", identity.syllabusId)
       .eq("syllabus_version", identity.syllabusVersion).eq("subject_id", identity.subjectId),
