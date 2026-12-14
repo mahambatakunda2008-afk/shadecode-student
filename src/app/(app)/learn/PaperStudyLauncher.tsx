@@ -153,7 +153,7 @@ export default function PaperStudyLauncher({ standalone = false }: { standalone?
     setBusy(true);
     setError(null);
     try {
-      const ingestion = await extractPaperInBrowser(file, cloudConsent);
+      const ingestion = await extractPaperInBrowser(file, cloudConsent, { start: pageStart, end: pageEnd });
       const questionCorrections = Object.entries(corrections)
         .filter(([number, text]) => {
           const original = questions.find(question => question.questionNumber === number)?.questionText ?? "";
