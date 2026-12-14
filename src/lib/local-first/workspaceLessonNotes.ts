@@ -1,4 +1,4 @@
-import { localWorkspaceStore, type LocalWorkspaceStore } from "./workspaceStore";
+import { localWorkspaceStore } from "./workspaceStore";
 import type { WorkspaceJson } from "../storage/sqliteWorkspace";
 
 export interface WorkspaceLessonNote extends Record<string, WorkspaceJson> {
@@ -7,7 +7,10 @@ export interface WorkspaceLessonNote extends Record<string, WorkspaceJson> {
   savedAt: string;
 }
 
-export type NoteStore = Pick<LocalWorkspaceStore, "get" | "put">;
+export type NoteStore = {
+  get(recordId: string): Promise<{ entity: string; payload: unknown } | null>;
+  put(record: { id: string; entity: string; payload: WorkspaceJson }): Promise<void>;
+};
 
 export const lessonNoteRecordId = (lessonId: string) => `lesson-notes:${lessonId}`;
 
