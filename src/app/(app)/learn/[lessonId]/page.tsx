@@ -20,6 +20,7 @@ import { downloadManager } from "@/lib/offline/downloadManager";
 import { offlineStorage } from "@/lib/offline/storage";
 import { localFirstStore } from "@/lib/local-first/store";
 import { readWorkspaceLessonNote, saveWorkspaceLessonNote } from "@/lib/local-first/workspaceLessonNotes";
+import { readWorkspaceLessonProgress, saveWorkspaceLessonProgress } from "@/lib/local-first/workspaceLessonProgress";
 import { useAchievementsContext } from "@/contexts/AchievementsContext";
 import { useLessonNarration } from "@/hooks/useLessonNarration";
 import { trackEvent } from "@/lib/traction/client";
@@ -406,15 +407,26 @@ export default function LessonDetailPage() {
   }, []);
 
   const applyPendingLocalProgress = async (base: Lesson, userId: string): Promise<Lesson> => {
-    if (!userId) return base;
-    const [progress, operations] = await Promise.all([
-      offlineStorage.getProgress(base.id, userId),
-      localFirstStore.listPendingOperations(userId),
-    ]);
-    const hasPending = operations.some(operation => operation.entity === "progress" && operation.entityId === base.id);
-    return hasPending && progress
-      ? { ...base, progress: progress.progress, completed: progress.completed }
-      : base;
+    const workspaceProgress = await readWorkspaceLessonProgress(base.id);
+    let pendingAccountProgress = null;
+    if (userId) {
+      const [accountProgress, operations] = await Promise.all([
+        offlineStorage.getProgress(base.id, userId),
+        localFirstStore.listPendingOperations(userId),
+      ]);
+      const hasPending = operations.some(operation => operation.entity === "progress" && operation.entityId === base.id);
+      if (hasPending && accountProgress) pendingAccountProgress = accountProgress;
+    }
+    const candidates = [workspaceProgress, pendingAccountProgress].filter(Boolean) as Array<{
+      progress: number; completed: boolean; lastUpdated: string;
+    }>;
+    const newest = candidates.sort((a, b) => Date.parse(b.lastUpdated) - Date.parse(a.lastUpdated))[0];
+    if (!newest) return base;
+    return {
+      ...base,
+      progress: Math.max(base.progress ?? 0, newest.progress),
+      completed: Boolean(base.completed || newest.completed),
+    };
   };
 
   const loadLesson = async (token: string, userId: string) => {
@@ -571,51 +583,61 @@ export default function LessonDetailPage() {
   }
 
   async function markComplete() {
-    if (!lesson || !currentUser || completing || lesson.completed) return;
+    if (!lesson || completing || lesson.completed) return;
     setCompleting(true);
     const completedAt = new Date().toISOString();
     try {
-      // The local-first operation is the durable record of the student's action.
-      await offlineStorage.saveProgress({
-        lessonId: lesson.id,
-        userId: currentUser,
-        completed: true,
-        progress: 100,
-        lastUpdated: completedAt,
-        synced: false,
-      });
       const completedLesson = { ...lesson, progress: 100, completed: true, updated_at: completedAt };
+      const workspaceSaved = await saveWorkspaceLessonProgress({
+        lessonId: lesson.id,
+        progress: 100,
+        completed: true,
+        lastUpdated: completedAt,
+      });
+      if (!workspaceSaved && !currentUser) {
+        console.error("[Lesson] Could not persist completion in the local workspace.");
+        return;
+      }
+      // Keep the account-owned recovery and sync queue as an additive second copy.
+      if (currentUser) {
+        await offlineStorage.saveProgress({
+          lessonId: lesson.id,
+          userId: currentUser,
+          completed: true,
+          progress: 100,
+          lastUpdated: completedAt,
+          synced: false,
+        });
+      }
       setLesson(completedLesson);
       void trackEvent("lesson_completed", { lessonId: lesson.id, source: "lesson" });
-      // Canonical, idempotent learning event. The local completion above remains
-      // authoritative on this device; only an account identity is eligible for
-      // the cross-device event ledger and its retryable outbox.
-      if (getLocalLearnerId() === currentUser && !currentUser.startsWith("device:")) {
+      if (currentUser && getLocalLearnerId() === currentUser && !currentUser.startsWith("device:")) {
         void lessonCompletedEvent(lesson.id, lesson.subject, lesson.title);
       }
-      await offlineStorage.saveLesson({
-        ...completedLesson,
-        ownerUserId: currentUser,
-        downloadedAt: new Date().toISOString(),
-        lastSyncedAt: lesson.updated_at ?? completedAt,
-        size: JSON.stringify(completedLesson).length,
-      });
+      if (currentUser) {
+        await offlineStorage.saveLesson({
+          ...completedLesson,
+          ownerUserId: currentUser,
+          downloadedAt: new Date().toISOString(),
+          lastSyncedAt: lesson.updated_at ?? completedAt,
+          size: JSON.stringify(completedLesson).length,
+        });
+      }
 
       setCompletionSynced(false);
-      if (navigator.onLine && accessToken) {
-        const r = await fetch("/api/learn", {
+      if (currentUser && navigator.onLine && accessToken) {
+        const response = await fetch("/api/learn", {
           method: "PATCH",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
           body: JSON.stringify({ lessonId: lesson.id, progress: 100 }),
         });
-        if (!r.ok) throw new Error("Cloud acknowledgement is pending");
+        if (!response.ok) throw new Error("Cloud acknowledgement is pending");
         await localFirstStore.acknowledgeProgress(currentUser, lesson.id);
         setCompletionSynced(true);
         setShowToast(true);
         checkNewAchievements();
       } else {
         setShowToast(true);
-        // Progress remains queued locally and will be sent through /api/sync on reconnect.
       }
       setTimeout(() => setShowToast(false), 3500);
     } catch (error) {
