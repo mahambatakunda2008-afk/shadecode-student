@@ -116,7 +116,7 @@ export function downloadWorkspaceBackup(backup: EncryptedWorkspaceBackup): void 
   anchor.href = url;
   anchor.download = `shadecode-workspace-backup-${new Date().toISOString().slice(0, 10)}.scbackup`;
   anchor.click();
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export function parseEncryptedWorkspaceBackup(text: string): EncryptedWorkspaceBackup {
