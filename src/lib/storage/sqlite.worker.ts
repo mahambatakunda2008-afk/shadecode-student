@@ -9,6 +9,7 @@ type RequestMessage =
   | { id: number; type: "get"; ownerId: string; recordId: string }
   | { id: number; type: "list"; ownerId: string; entity?: string }
   | { id: number; type: "delete"; ownerId: string; recordId: string }
+  | { id: number; type: "import"; ownerId: string; records: Array<{ id: string; entity: string; payload: JsonValue; updatedAt: number; schemaVersion: number }> }
   | { id: number; type: "health" }
   | { id: number; type: "close" };
 
@@ -146,6 +147,42 @@ worker.addEventListener("message", (event: MessageEvent<RequestMessage>) => {
           database.exec("DELETE FROM workspace_records WHERE id = ? AND owner_id = ?", { bind: [message.recordId, message.ownerId] });
           reply(message.id, { deleted: database.changes() > 0 });
           break;
+        case "import": {
+          if (!message.ownerId || !Array.isArray(message.records) || message.records.length > 50000) {
+            throw new Error("Workspace backup exceeds the supported record limit.");
+          }
+          const existingCount = Number(database.selectValue(
+            "SELECT COUNT(*) FROM workspace_records WHERE owner_id = ?",
+            [message.ownerId],
+          ) ?? 0);
+          if (existingCount !== 0) {
+            throw new Error("Restore requires a new, empty workspace. Existing learner data was not changed.");
+          }
+          const ids = new Set<string>();
+          for (const record of message.records) {
+            if (!record.id || record.id.length > 512 || !record.entity || record.entity.length > 128 ||
+                !Number.isFinite(record.updatedAt) || record.updatedAt < 0 || record.schemaVersion !== 1 ||
+                ids.has(record.id)) {
+              throw new Error("Workspace backup contains an invalid or duplicate record.");
+            }
+            ids.add(record.id);
+          }
+          database.exec("BEGIN IMMEDIATE");
+          try {
+            for (const record of message.records) {
+              database.exec(
+                "INSERT INTO workspace_records (id, owner_id, entity, payload_json, updated_at, schema_version) VALUES (?, ?, ?, ?, ?, ?)",
+                { bind: [record.id, message.ownerId, record.entity, JSON.stringify(record.payload), record.updatedAt, record.schemaVersion] },
+              );
+            }
+            database.exec("COMMIT");
+          } catch (error) {
+            try { database.exec("ROLLBACK"); } catch {}
+            throw error;
+          }
+          reply(message.id, { imported: message.records.length });
+          break;
+        }
         case "health":
           reply(message.id, {
             engine: "sqlite-wasm",
