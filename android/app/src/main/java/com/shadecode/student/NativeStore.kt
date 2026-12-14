@@ -252,6 +252,30 @@ class NativeStore(private val context: Context) {
         }
     }
 
+    /** Offline Virtual Lab notebook, isolated by learner account or local device identity. */
+    suspend fun saveLabNotebook(accountId: String, entries: List<NativeLabNotebookEntry>) {
+        val encoded = JSONArray()
+        entries.forEach { entry ->
+            encoded.put(JSONObject().put("id", entry.id).put("activity", entry.activity)
+                .put("summary", entry.summary).put("detail", entry.detail).put("createdAt", entry.createdAt))
+        }
+        context.nativeStore.edit { it[stringPreferencesKey("lab_notebook_$accountId")] = encoded.toString() }
+    }
+
+    suspend fun readLabNotebook(accountId: String): List<NativeLabNotebookEntry> {
+        val encoded = context.nativeStore.data.first()[stringPreferencesKey("lab_notebook_$accountId")] ?: return emptyList()
+        return runCatching {
+            val rows = JSONArray(encoded)
+            buildList {
+                for (index in 0 until rows.length()) {
+                    val row = rows.getJSONObject(index)
+                    add(NativeLabNotebookEntry(row.getString("id"), row.optString("activity"),
+                        row.optString("summary"), row.optString("detail"), row.optLong("createdAt")))
+                }
+            }.sortedByDescending { it.createdAt }
+        }.getOrDefault(emptyList())
+    }
+
     /**
      * Sign out by removing credentials only. Cached academic data and queued
      * offline operations are deliberately retained under their account IDs.
