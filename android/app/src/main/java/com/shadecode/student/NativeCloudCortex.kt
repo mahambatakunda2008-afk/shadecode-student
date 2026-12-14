@@ -13,7 +13,7 @@ import java.util.UUID
  * the web client.
  */
 class NativeCloudCortex(
-    private val baseUrl: String = "https://shadecodestudent.vercel.app",
+    private val baseUrl: String = BuildConfig.APP_BASE_URL,
 ) {
     fun generateLesson(
         session: NativeSession,
@@ -22,8 +22,11 @@ class NativeCloudCortex(
         topic: String,
         level: String,
     ): NativeLessonEntity? {
+        val configuredBaseUrl = baseUrl.trim().trimEnd('/')
+        if (!configuredBaseUrl.startsWith("https://")) return null
+
         val generationId = UUID.randomUUID().toString()
-        val connection = (URL("${baseUrl.trimEnd('/')}/api/learn/generate").openConnection() as HttpURLConnection).apply {
+        val connection = (URL("$configuredBaseUrl/api/learn/generate").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 6000
             readTimeout = 55000
