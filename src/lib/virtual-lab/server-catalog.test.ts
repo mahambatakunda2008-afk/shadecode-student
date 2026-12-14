@@ -1,9 +1,29 @@
 import { describe, expect, it } from "vitest";
+import { canDiscoverVirtualLabActivity, validateVirtualLabActivity } from "./contracts";
 import { resolvePublishedVirtualLabActivity } from "./server-catalog";
 
-describe("trusted Virtual Lab server catalogue", () => {
-  it("fails closed for activities that have not passed publication review", () => {
-    expect(resolvePublishedVirtualLabActivity("biology-osmosis", 1)).toBeNull();
-    expect(resolvePublishedVirtualLabActivity("cambridge-9700-practical-practice-2028-2030", 1)).toBeNull();
+describe("published Virtual Lab activity catalogue", () => {
+  it.each([
+    ["biology.osmosis.potato-cylinders", 1],
+    ["chemistry.titration.hcl-naoh", 1],
+    ["physics.simple-pendulum", 1],
+  ])("serves a valid reviewed activity: %s v%s", (id, version) => {
+    const activity = resolvePublishedVirtualLabActivity(id, version);
+    expect(activity).not.toBeNull();
+    expect(validateVirtualLabActivity(activity)).toEqual([]);
+    expect(canDiscoverVirtualLabActivity(activity)).toBe(true);
+  });
+
+  it("does not resolve unknown activities or unreviewed versions", () => {
+    expect(resolvePublishedVirtualLabActivity("biology.unknown", 1)).toBeNull();
+    expect(resolvePublishedVirtualLabActivity("biology.osmosis.potato-cylinders", 2)).toBeNull();
+    expect(resolvePublishedVirtualLabActivity("chemistry.titration.hcl-naoh", 0)).toBeNull();
+  });
+
+  it("marks model-based experiments as simulations, not physical competence", () => {
+    const titration = resolvePublishedVirtualLabActivity("chemistry.titration.hcl-naoh", 1);
+    const pendulum = resolvePublishedVirtualLabActivity("physics.simple-pendulum", 1);
+    expect(titration?.simulation?.limitations.join(" ")).toContain("not physical practical evidence");
+    expect(pendulum?.simulation?.limitations.join(" ")).toContain("not sensor data");
   });
 });
