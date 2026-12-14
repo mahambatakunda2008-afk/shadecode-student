@@ -1,18 +1,25 @@
 import { describe, expect, it, vi } from "vitest";
-import { readWorkspaceLessonNote, saveWorkspaceLessonNote, type WorkspaceLessonNote } from "./workspaceLessonNotes";
+import { readWorkspaceLessonNote, saveWorkspaceLessonNote, type NoteStore, type WorkspaceLessonNote } from "./workspaceLessonNotes";
+import type { WorkspaceJson, WorkspaceRecord } from "../storage/sqliteWorkspace";
+import type { LocalWorkspaceRecord } from "./workspaceStore";
 
 function memoryStore() {
-  const records = new Map<string, { entity: string; payload: unknown }>();
-  return {
-    records,
-    get: vi.fn(async (id: string) => {
-      const record = records.get(id);
-      return record ? { id, ownerId: "workspace:test", ...record, updatedAt: 1, schemaVersion: 1 } : null;
-    }),
-    put: vi.fn(async (record: { id: string; entity: string; payload: unknown }) => {
-      records.set(record.id, { entity: record.entity, payload: record.payload });
-    }),
-  };
+  const records = new Map<string, { entity: string; payload: WorkspaceJson }>();
+  const get = vi.fn(async <T extends WorkspaceJson>(id: string): Promise<WorkspaceRecord<T> | null> => {
+    const record = records.get(id);
+    return record ? {
+      id,
+      ownerId: "workspace:test",
+      entity: record.entity,
+      payload: record.payload as T,
+      updatedAt: 1,
+      schemaVersion: 1,
+    } : null;
+  });
+  const put = vi.fn(async <T extends WorkspaceJson>(record: LocalWorkspaceRecord<T>): Promise<void> => {
+    records.set(record.id, { entity: record.entity, payload: record.payload });
+  });
+  return { records, get, put } satisfies NoteStore & { records: typeof records };
 }
 
 describe("workspace lesson notes", () => {
@@ -42,11 +49,18 @@ describe("workspace lesson notes", () => {
   });
 
   it("returns false instead of throwing when the workspace database is unavailable", async () => {
-    const store = { get: vi.fn(async () => { throw new Error("OPFS unavailable"); }), put: vi.fn(async () => { throw new Error("OPFS unavailable"); }) };
-    expect(await readWorkspaceLessonNote("lesson-123", store)).toBeNull();
+    const unavailableStore = {
+      get: vi.fn(async <T extends WorkspaceJson>(_id: string): Promise<WorkspaceRecord<T> | null> => {
+        throw new Error("OPFS unavailable");
+      }),
+      put: vi.fn(async <T extends WorkspaceJson>(_record: LocalWorkspaceRecord<T>): Promise<void> => {
+        throw new Error("OPFS unavailable");
+      }),
+    };
+    expect(await readWorkspaceLessonNote("lesson-123", unavailableStore)).toBeNull();
     expect(await saveWorkspaceLessonNote({
       lessonId: "lesson-123", content: "keep this", savedAt: "2026-12-13T18:00:00.000Z",
-    }, store)).toBe(false);
+    }, unavailableStore)).toBe(false);
   });
 
   it("rejects invalid timestamps", async () => {
