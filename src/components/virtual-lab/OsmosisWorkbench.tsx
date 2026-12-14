@@ -19,7 +19,7 @@ export default function OsmosisWorkbench() {
   const [saveState, setSaveState] = useState<SaveState>("loading");
   const estimate = estimateIsotonicConcentration(readings);
   let preview: OsmosisReading | null = null;
-  if (finalMass.trim() !== "") {
+  if (concentration.trim() !== "" && initialMass.trim() !== "" && finalMass.trim() !== "") {
     try {
       preview = calculateOsmosisReading({
         concentrationMolDm3: Number(concentration),
