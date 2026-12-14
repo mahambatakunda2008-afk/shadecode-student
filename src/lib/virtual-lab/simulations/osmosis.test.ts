@@ -21,6 +21,14 @@ describe("estimateIsotonicConcentration", () => {
     expect(estimate?.method).toBe("linear-interpolation");
     expect(estimate?.concentrationMolDm3).toBeCloseTo(0.3);
   });
+  it("uses the mean percentage change for repeat measurements at a concentration", () => {
+    const repeated = [
+      calculateOsmosisReading({ concentrationMolDm3: 0.2, initialMassG: 2, finalMassG: 2.2 }),
+      calculateOsmosisReading({ concentrationMolDm3: 0.2, initialMassG: 2, finalMassG: 2.0 }),
+      calculateOsmosisReading({ concentrationMolDm3: 0.4, initialMassG: 2, finalMassG: 1.8 }),
+    ];
+    expect(estimateIsotonicConcentration(repeated)?.concentrationMolDm3).toBeCloseTo(0.3);
+  });
   it("returns null when readings do not cross zero", () => {
     const readings = [
       calculateOsmosisReading({ concentrationMolDm3: 0.1, initialMassG: 2, finalMassG: 2.1 }),
