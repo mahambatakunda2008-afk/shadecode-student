@@ -82,13 +82,13 @@ function presentationGuidance(subject:string,topic:string){
 }
 Deno.serve(async(request:Request)=>{
  if(request.method==="OPTIONS")return new Response("ok",{headers:corsHeaders});if(request.method!=="POST")return json({error:"Method not allowed."},405);
- const token=request.headers.get("authorization")?.match(/^Bearer\\s+(.+)$/i)?.[1]?.trim();if(!token)return json({error:"Unauthorized"},401);
+ const token=request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();if(!token)return json({error:"Unauthorized"},401);
  const url=Deno.env.get("SUPABASE_URL"),serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");if(!url||!serviceKey)return json({error:"Runtime authentication is not configured."},503);
  const supabase=createClient(url,serviceKey,{auth:{autoRefreshToken:false,persistSession:false}});const {data:{user},error}=await supabase.auth.getUser(token);if(error||!user)return json({error:"Unauthorized"},401);
  const body=await request.json().catch(()=>null) as Record<string,unknown>|null;const id=clean(body?.id,50),subjectId=clean(body?.subjectId,50),subject=clean(body?.subject,120),requestedTopic=clean(body?.topic,300),level=clean(body?.level,80)||"student",prompt=clean(body?.prompt,800)||"Teach "+requestedTopic+" clearly and practically.";
  if(!UUID_RE.test(id)||!UUID_RE.test(subjectId)||!subject||!requestedTopic)return json({error:"invalid_lesson_request"},400);
  const {data:allowed,error:limitError}=await supabase.rpc("consume_native_ai_generation_slot",{p_user_id:user.id});if(limitError){console.error("[native-learn-generate] rate-limit check failed",limitError.message);return json({error:"generation_temporarily_unavailable"},503);}if(allowed!==true)return json({error:"rate_limited",retryAfterSeconds:60},429);
- const intent=/\\b(compare|contrast|difference between|versus|vs\\.?)\\b/i.test(prompt)?"comparison":/\\b(practice|questions?|quiz me|test me|exercises?)\\b/i.test(prompt)?"practice":/\\b(revise|revision|recap|review)\\b/i.test(prompt)?"revision":/\\b(confused|struggling|do not understand|from the basics)\\b/i.test(prompt)?"remedial":"teach";
+ const intent=/\b(compare|contrast|difference between|versus|vs\.?)\\b/i.test(prompt)?"comparison":/\b(practice|questions?|quiz me|test me|exercises?)\\b/i.test(prompt)?"practice":/\b(revise|revision|recap|review)\\b/i.test(prompt)?"revision":/\b(confused|struggling|do not understand|from the basics)\\b/i.test(prompt)?"remedial":"teach";
  let curriculum:{context:string;topic:string;verified:boolean};try{curriculum=await resolveCurriculum(supabase,user.id,subject,requestedTopic);}catch(e){const reason=e instanceof Error?e.message:"curriculum_unavailable";console.error("[native-learn-generate] curriculum gate",reason);return json({error:"verified_curriculum_unavailable",reason},503);}
  const topic=curriculum.topic;
  const basePrompt=`You are Cortex, the teaching engine inside Shadecode Student, a personal academic operating system. Build a precise, student-facing learning session.
