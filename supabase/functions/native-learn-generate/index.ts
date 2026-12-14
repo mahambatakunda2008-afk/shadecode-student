@@ -68,8 +68,6 @@ function parseLesson(raw: string): { title: string; blocks: Array<Record<string,
   }
 }
 
-const requestWindows = new Map<string, number[]>();
-
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
@@ -84,12 +82,6 @@ Deno.serve(async (request: Request) => {
   const { data: { user }, error } = await supabase.auth.getUser(token);
   if (error || !user) return json({ error: "Unauthorized" }, 401);
 
-  const now = Date.now();
-  const recent = (requestWindows.get(user.id) ?? []).filter((stamp) => now - stamp < 60_000);
-  if (recent.length >= 4) return json({ error: "rate_limited", retryAfterSeconds: Math.ceil((60_000 - (now - recent[0])) / 1000) }, 429);
-  recent.push(now);
-  requestWindows.set(user.id, recent);
-
   const body = await request.json().catch(() => null) as Record<string, unknown> | null;
   const id = typeof body?.id === "string" ? body.id : "";
   const subjectId = typeof body?.subjectId === "string" ? body.subjectId : "";
@@ -99,6 +91,13 @@ Deno.serve(async (request: Request) => {
   if (!UUID_RE.test(id) || !UUID_RE.test(subjectId) || !subject || !topic) {
     return json({ error: "invalid_lesson_request" }, 400);
   }
+
+  const { data: allowed, error: limitError } = await supabase.rpc("consume_native_ai_generation_slot", { p_user_id: user.id });
+  if (limitError) {
+    console.error("[native-learn-generate] rate-limit check failed", limitError.message);
+    return json({ error: "generation_temporarily_unavailable" }, 503);
+  }
+  if (allowed !== true) return json({ error: "rate_limited", retryAfterSeconds: 60 }, 429);
 
   const prompt = `You are Cortex, the teaching engine inside Shadecode Student, a personal academic operating system. Create a rigorous, student-facing lesson.
 
