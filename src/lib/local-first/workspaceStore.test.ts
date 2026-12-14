@@ -7,21 +7,17 @@ class MemoryBackend implements LocalWorkspaceBackend {
   closed = false;
   async health() { return { persistent: true }; }
   async put<T extends WorkspaceJson>(record: Omit<WorkspaceRecord<T>, "schemaVersion"> & { schemaVersion?: number }) {
-    const existing = this.rows.get(record.id);
-    if (existing && existing.ownerId !== record.ownerId) throw new Error("Refusing cross-workspace overwrite");
-    this.rows.set(record.id, { ...record, schemaVersion: 1 });
+    this.rows.set(`${record.ownerId}:${record.id}`, { ...record, schemaVersion: 1 });
   }
   async get<T extends WorkspaceJson>(ownerId: string, id: string) {
-    const row = this.rows.get(id);
-    return row?.ownerId === ownerId ? row as WorkspaceRecord<T> : null;
+    const row = this.rows.get(`${ownerId}:${id}`);
+    return row ? row as WorkspaceRecord<T> : null;
   }
   async list<T extends WorkspaceJson>(ownerId: string, entity?: string) {
     return [...this.rows.values()].filter(row => row.ownerId === ownerId && (!entity || row.entity === entity)) as WorkspaceRecord<T>[];
   }
   async delete(ownerId: string, id: string) {
-    const row = this.rows.get(id);
-    if (!row || row.ownerId !== ownerId) return false;
-    return this.rows.delete(id);
+    return this.rows.delete(`${ownerId}:${id}`);
   }
   async importRecords(ownerId: string, records: Array<Omit<WorkspaceRecord, "ownerId">>) {
     if ([...this.rows.values()].some((row) => row.ownerId === ownerId)) {
@@ -34,7 +30,7 @@ class MemoryBackend implements LocalWorkspaceBackend {
       }
       ids.add(record.id);
     }
-    for (const record of records) this.rows.set(record.id, { ...record, ownerId });
+    for (const record of records) this.rows.set(`${ownerId}:${record.id}`, { ...record, ownerId });
     return records.length;
   }
   async close() { this.closed = true; }
@@ -62,9 +58,13 @@ describe("LocalWorkspaceStore", () => {
     const learnerA = new LocalWorkspaceStore({ resolveWorkspaceId: () => "workspace:a", createBackend: () => backend });
     const learnerB = new LocalWorkspaceStore({ resolveWorkspaceId: () => "workspace:b", createBackend: () => backend });
     await learnerA.put({ id: "same-id", entity: "notes", payload: "A" });
-    expect(await learnerB.get("same-id")).toBeNull();
-    expect(await learnerB.list()).toEqual([]);
-    expect(await learnerB.delete("same-id")).toBe(false);
+    await learnerB.put({ id: "same-id", entity: "notes", payload: "B" });
+    expect(await learnerA.get("same-id")).toMatchObject({ payload: "A" });
+    expect(await learnerB.get("same-id")).toMatchObject({ payload: "B" });
+    expect(await learnerA.list()).toHaveLength(1);
+    expect(await learnerB.list()).toHaveLength(1);
+    expect(await learnerA.delete("same-id")).toBe(true);
+    expect(await learnerB.get("same-id")).toMatchObject({ payload: "B" });
   });
 
   it("rejects missing or non-workspace identity before opening storage", async () => {
