@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Plus, RotateCcw } from "lucide-react";
+import ExperimentScatterPlot from "./ExperimentScatterPlot";
 import { calculateOsmosisReading, estimateIsotonicConcentration, type OsmosisReading } from "@/lib/virtual-lab/simulations/osmosis";
 import { getLocalLearnerId } from "@/lib/local-first/identity";
 import { createVirtualLabAttempt, type VirtualLabAttempt } from "@/lib/virtual-lab/attempts";
@@ -110,12 +111,6 @@ export default function OsmosisWorkbench() {
     setFinalMass("");
   };
   const points = readings.map(reading => ({ x: reading.concentrationMolDm3, y: reading.percentageChange }));
-  const minX = points.length ? Math.min(...points.map(point => point.x)) : 0;
-  const maxX = points.length ? Math.max(...points.map(point => point.x)) : 1;
-  const minY = Math.min(0, ...points.map(point => point.y));
-  const maxY = Math.max(0, ...points.map(point => point.y));
-  const plotX = (value: number) => 34 + ((value - minX) / Math.max(0.001, maxX - minX)) * 292;
-  const plotY = (value: number) => 142 - ((value - minY) / Math.max(1, maxY - minY)) * 112;
 
   return (
     <section className="overflow-hidden rounded-2xl border border-[var(--card-border)] bg-[var(--surface)]">
@@ -168,17 +163,13 @@ export default function OsmosisWorkbench() {
               <p className="text-sm font-semibold">Percentage mass change</p>
               <span className="text-[11px] text-[var(--muted-foreground)]">Your measurements</span>
             </div>
-            {readings.length === 0 ? (
-              <div className="mt-4 rounded-lg bg-[var(--surface-2)] p-6 text-center text-xs text-[var(--muted-foreground)]">Record a measurement to build your graph.</div>
-            ) : (
-              <svg viewBox="0 0 360 175" role="img" aria-label="Graph of percentage mass change against sucrose concentration" className="mt-3 w-full">
-                <path d="M34 10 V142 H340" fill="none" stroke="currentColor" opacity=".45" />
-                <path d={"M34 " + plotY(0) + " H340"} fill="none" stroke="currentColor" strokeDasharray="4 4" opacity=".45" />
-                {points.map((point, index) => <circle key={index} cx={plotX(point.x)} cy={plotY(point.y)} r="4.5" fill="#0ea5e9" />)}
-                <text x="185" y="169" textAnchor="middle" fontSize="10" fill="currentColor">Concentration (mol dm⁻³)</text>
-                <text x="10" y="78" transform="rotate(-90 10 78)" textAnchor="middle" fontSize="10" fill="currentColor">% mass change</text>
-              </svg>
-            )}
+            <ExperimentScatterPlot
+              points={points}
+              xLabel="Concentration (mol dm⁻³)"
+              yLabel="% mass change"
+              referenceY={0}
+              ariaLabel="Graph of percentage mass change against sucrose concentration"
+            />
             <p className="mt-2 text-xs leading-5 text-[var(--muted-foreground)]">Positive values indicate mass gain; negative values indicate mass loss. The isotonic point is where percentage mass change is approximately zero.</p>
           </div>
 
