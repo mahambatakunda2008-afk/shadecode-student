@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   readWorkspaceLessonProgress,
   saveWorkspaceLessonProgress,
@@ -18,6 +18,8 @@ function memoryStore() {
     }),
   };
 }
+
+afterEach(() => vi.unstubAllGlobals());
 
 const validProgress: WorkspaceLessonProgress = {
   lessonId: "lesson-123",
@@ -69,5 +71,27 @@ describe("workspace lesson progress", () => {
     const completed = { ...validProgress, progress: 100, completed: true, quizScore: 92 };
     expect(await saveWorkspaceLessonProgress(completed, store)).toBe(true);
     expect(await readWorkspaceLessonProgress("lesson-123", store)).toEqual(completed);
+  });
+
+  it("uses a workspace-scoped localStorage recovery copy when OPFS is unavailable", async () => {
+    const values = new Map<string, string>([
+      ["shadecode:local-workspaces:v1", JSON.stringify([{
+        id: "workspace:learner-a", label: "Learner A", createdAt: 1, updatedAt: 1,
+      }])],
+      ["shadecode:active-workspace-id", "workspace:learner-a"],
+    ]);
+    const localStorage = {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+      removeItem: (key: string) => values.delete(key),
+    };
+    vi.stubGlobal("window", { localStorage });
+    const unavailableStore = {
+      get: vi.fn(async () => { throw new Error("OPFS unavailable"); }),
+      put: vi.fn(async () => { throw new Error("OPFS unavailable"); }),
+    };
+    expect(await saveWorkspaceLessonProgress(validProgress, unavailableStore)).toBe(true);
+    expect(values.get("shadecode:workspace:lesson-progress:workspace:learner-a:lesson-123")).toBeTruthy();
+    expect(await readWorkspaceLessonProgress("lesson-123", unavailableStore)).toEqual(validProgress);
   });
 });
