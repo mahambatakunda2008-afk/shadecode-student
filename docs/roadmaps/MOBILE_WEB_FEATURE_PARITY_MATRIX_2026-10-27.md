@@ -313,3 +313,6 @@ Build the native Exam Simulation around existing indexed paper records rather th
 - [x] Exam Hub and Exam Simulation consume Android system Back to return to the native student workspace instead of exiting the activity.
 - [x] The native lesson reader consumes system Back to return to the lesson list.
 - [ ] Verify nested dialog/reader/back-stack behavior on Android 9 and a current Android release; emulator/physical-device acceptance remains pending.
+
+- [x] Applied the same hashed account boundary to Snap & Extract JSON artifacts, copied source images, and visual crops. The store instance is bound to the authenticated learner.
+- [ ] Verify account A/B switching against saved extracts and source images on a device; the prior unscoped extract folder remains untouched and is not auto-assigned to an account.
