@@ -37,7 +37,7 @@ function qualityFailures(lesson:{title:string;blocks:Array<Record<string,unknown
  const topicTerms=norm(topic).split(" ").filter(t=>t.length>3);if(topicTerms.length&&lesson.blocks.filter(b=>topicTerms.some(t=>String(b.content).toLowerCase().includes(t))).length<Math.max(2,Math.ceil(lesson.blocks.length*.25)))failures.push("topic_drift");
  if(!norm(lesson.title).includes(topicTerms[0]??""))failures.push("title_topic_drift");
  if(lesson.blocks.some(b=>normalizeType(String(b.type))==="checkpoint"&&/\b(the answer is|correct answer is|solution:)/i.test(String(b.content)))&&intent!=="practice")failures.push("checkpoint_answer_leak");
- if(lesson.blocks.some(b=>normalizeType(String(b.type))!=="diagram"&&String(b.content).trim().length<50))failures.push("thin_block");
+ if(lesson.blocks.some(b=>!["diagram","formula","code"].includes(normalizeType(String(b.type)))&&String(b.content).trim().length<50))failures.push("thin_block");
  const diagram=requiredDiagram(subject,topic);if(intent==="teach"&&diagram&&!lesson.blocks.some(b=>normalizeType(String(b.type))==="diagram"&&b.content===diagram))failures.push("missing_relevant_diagram");
  if(/math|physics|chemistry|economics/i.test(subject)&&/formula|equation|calculate|law|gradient|force|energy|momentum|probability|trigonometry|algebra/i.test(topic)&&!has("formula")&&!/formula|equation|substitut|calculation/.test(text))failures.push("missing_formula_or_method");
  return [...new Set(failures)];
@@ -104,14 +104,14 @@ TEACHING CONTRACT:
 - Return valid JSON only, no markdown fences. Shape: {"title":"specific title","blocks":[{"type":"objective|map|prior|concept|definition|structure|mechanism|formula|example|comparison|checkpoint|misconception|application|exam|mistake|synthesis|curiosity|summary|practice|next|tip|diagram","title":"heading","content":"substantive content"}]}`;
  const generated=await callGemini(basePrompt,{maxOutputTokens:5600,temperature:0.2,timeoutMs:6500,maxElapsedMs:22000,jsonResponse:true});
  if(!generated.ok)return json({error:"lesson_generation_failed",reason:generated.reason},generated.reason==="not_configured"?503:502);
- let lesson=parseLesson(generated.text);let failures=lesson?qualityFailures(lesson,subject,topic,intent):["invalid_json_or_structure"];
+ let lesson=parseLesson(generated.text);let finalModel=generated.model;let failures=lesson?qualityFailures(lesson,subject,topic,intent):["invalid_json_or_structure"];
  if(!lesson||failures.length){
   const repairPrompt=basePrompt+"\n\nREPAIR REQUIRED. Your previous output failed these checks: "+failures.join(", ")+". Return a complete corrected JSON lesson, preserving correctness and curriculum scope. Do not explain the repair.";
   const repaired=await callGemini(repairPrompt,{maxOutputTokens:5600,temperature:0.15,timeoutMs:6500,maxElapsedMs:12000,jsonResponse:true});
-  if(repaired.ok){const candidate=parseLesson(repaired.text);if(candidate){const nextFailures=qualityFailures(candidate,subject,topic,intent);if(!nextFailures.length)lesson=candidate;else failures=nextFailures;}}
+  if(repaired.ok){const candidate=parseLesson(repaired.text);if(candidate){const nextFailures=qualityFailures(candidate,subject,topic,intent);if(!nextFailures.length){lesson=candidate;failures=[];finalModel=repaired.model;}else failures=nextFailures;}}
  }
  if(!lesson||failures.length)return json({error:"lesson_quality_gate_rejected",reason:failures},502);
  const required=requiredDiagram(subject,topic);if(intent==="teach"&&required&&!lesson.blocks.some(b=>b.type==="diagram"&&b.content===required)){const index=Math.min(3,lesson.blocks.length);lesson.blocks.splice(index,0,{type:"diagram",title:"Diagram",content:required});}
  const titleNorm=norm(lesson.title);if(!titleNorm.includes(norm(topic).split(" ")[0]??""))lesson.title=(topic+": "+lesson.title).slice(0,255);
- return json({id,subjectId,topic,title:lesson.title,description:"A Cortex lesson on "+topic,difficulty:"medium",blocks:lesson.blocks,provider:"gemini",model:generated.model,curriculumStatus:curriculum.verified?"verified":"general"});
+ return json({id,subjectId,topic,title:lesson.title,description:"A Cortex lesson on "+topic,difficulty:"medium",blocks:lesson.blocks,provider:"gemini",model:finalModel,curriculumStatus:curriculum.verified?"verified":"general"});
 });
