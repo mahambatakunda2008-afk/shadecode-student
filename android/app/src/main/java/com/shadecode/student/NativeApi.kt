@@ -202,18 +202,20 @@ class NativeApi {
     }
 
     /** Persist a completed native focus session through the same server route used by the web app. */
-    fun completeFocusSession(session: NativeSession, durationMinutes: Int, mode: String, xpEarned: Int): JSONObject {
+    fun completeFocusSession(session: NativeSession, sessionId: String, durationMinutes: Int, mode: String, xpEarned: Int): JSONObject {
+        require(sessionId.matches(Regex("[0-9a-fA-F-]{36}"))) { "A valid focus session ID is required." }
         require(durationMinutes in 1..120) { "Focus duration must be between 1 and 120 minutes." }
         val body = JSONObject()
+            .put("sessionId", sessionId)
             .put("durationMinutes", durationMinutes)
+            .put("durationSeconds", durationMinutes * 60)
             .put("mode", mode.take(40))
             .put("xpEarned", xpEarned.coerceIn(0, 200))
         val response = request(
             "POST",
-            "/api/focus/complete",
+            "/functions/v1/native-focus-complete",
             body.toString(),
             accessToken = session.accessToken,
-            urlBase = appBaseUrl(),
         )
         return JSONObject(response)
     }
