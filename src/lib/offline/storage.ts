@@ -60,38 +60,21 @@ export interface OfflineMigrationInventory {
   localFirstEntities: Record<string, number>;
 }
 
-export function summarizeOfflineMigrationInventory(input: {
-  lessons: unknown[];
-  notes: unknown[];
-  quizzes: unknown[];
-  offlineProgress: unknown[];
-  tasks: unknown[];
-  subjects: unknown[];
-  records: Array<{ entity: string }>;
-  operations: unknown[];
-  pendingOperations: unknown[];
-  conflicts: unknown[];
+export function createOfflineMigrationInventory(input: {
+  lessons: number;
+  notes: number;
+  quizzes: number;
+  offlineProgress: number;
+  tasks: number;
+  subjects: number;
+  localFirstRecords: number;
+  localFirstOperations: number;
+  pendingOperations: number;
+  conflicts: number;
+  localFirstEntities: Record<string, number>;
 }): OfflineMigrationInventory {
-  const localFirstEntities: Record<string, number> = {};
-  for (const record of input.records) {
-    localFirstEntities[record.entity] = (localFirstEntities[record.entity] ?? 0) + 1;
-  }
-  return {
-    generatedAt: Date.now(),
-    counts: {
-      lessons: input.lessons.length,
-      notes: input.notes.length,
-      quizzes: input.quizzes.length,
-      offlineProgress: input.offlineProgress.length,
-      tasks: input.tasks.length,
-      subjects: input.subjects.length,
-      localFirstRecords: input.records.length,
-      localFirstOperations: input.operations.length,
-      pendingOperations: input.pendingOperations.length,
-      conflicts: input.conflicts.length,
-    },
-    localFirstEntities,
-  };
+  const { localFirstEntities, ...counts } = input;
+  return { generatedAt: Date.now(), counts, localFirstEntities };
 }
 
 class OfflineStorage {
@@ -247,23 +230,28 @@ class OfflineStorage {
     if (!userId) throw new Error("A source owner ID is required for migration inventory.");
     await this.init();
     const [
-      lessons, notes, quizzes, offlineProgress, tasks, subjects,
-      records, operations, pendingOperations, conflicts,
+      lessons, notes, quizzes, offlineProgress, tasks, subjects, localFirst,
     ] = await Promise.all([
-      this.getAllLessons(userId),
-      this.getNotesForUser(userId),
-      this.getQuizzesForUser(userId),
-      this.getAllByUser<OfflineProgress>(PROGRESS_STORE, userId).then((rows) => rows.filter((row) => row.userId === userId)),
-      this.getTasksForUser(userId),
-      this.getSubjectsForUser(userId),
-      localFirstStore.list(userId),
-      localFirstStore.listOperations(userId),
-      localFirstStore.listPendingOperations(userId),
-      localFirstStore.listConflicts(userId),
+      this.countByUser("lessonsByUser", userId),
+      this.countByUser("notesByUser", userId),
+      this.countByUser("quizzesByUser", userId),
+      this.countByUser(PROGRESS_STORE, userId),
+      this.countByUser("tasksByUser", userId),
+      this.countByUser("subjectsByUser", userId),
+      localFirstStore.getMigrationCounts(userId),
     ]);
-    return summarizeOfflineMigrationInventory({
-      lessons, notes, quizzes, offlineProgress, tasks, subjects,
-      records, operations, pendingOperations, conflicts,
+    return createOfflineMigrationInventory({
+      lessons,
+      notes,
+      quizzes,
+      offlineProgress,
+      tasks,
+      subjects,
+      localFirstRecords: localFirst.records,
+      localFirstOperations: localFirst.operations,
+      pendingOperations: localFirst.pendingOperations,
+      conflicts: localFirst.conflicts,
+      localFirstEntities: localFirst.entities,
     });
   }
 
@@ -328,6 +316,14 @@ class OfflineStorage {
         .objectStore(storeName).index("userId").getAll(userId);
       request.onerror = () => reject(request.error);
       request.onsuccess = () => resolve(request.result || []);
+    });
+  }
+  private async countByUser(storeName: string, userId: string): Promise<number> {
+    return new Promise((resolve, reject) => {
+      const request = this.db!.transaction([storeName], "readonly")
+        .objectStore(storeName).index("userId").count(userId);
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => resolve(request.result);
     });
   }
   private async delete(storeName: string, key: IDBValidKey): Promise<void> {
