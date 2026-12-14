@@ -35,9 +35,9 @@ function workspaceFallbackRecords(workspaceId: string): Array<{
   }> = [];
   const learnKey = `shadecode:learn:last-request:${workspaceId}`;
   const prefixes = [
-    { prefix: `shadecode:workspace:lesson-progress:${workspaceId}:`, entity: "lesson-progress", id: (value: string) => `lesson-progress:${value}` },
-    { prefix: `shadecode:workspace:quiz-checkpoint:v1:${workspaceId}:`, entity: "quiz-attempt-checkpoint", id: (value: string) => `quiz-attempt-checkpoint:${value}` },
-    { prefix: `shadecode:workspace:quiz-result:v1:${workspaceId}:`, entity: "quiz-attempt-result", id: (value: string) => `quiz-attempt-result:${value}` },
+    { prefix: `shadecode:workspace:lesson-progress:${workspaceId}:`, entity: "lesson-progress", decode: false, id: (value: string) => `lesson-progress:${value}` },
+    { prefix: `shadecode:workspace:quiz-checkpoint:v1:${workspaceId}:`, entity: "quiz-attempt-checkpoint", decode: true, id: (value: string) => `quiz-attempt-checkpoint:${value}` },
+    { prefix: `shadecode:workspace:quiz-result:v1:${workspaceId}:`, entity: "quiz-attempt-result", decode: true, id: (value: string) => `quiz-attempt-result:${value}` },
   ];
   const add = (key: string, id: string, entity: string) => {
     try {
@@ -68,8 +68,10 @@ function workspaceFallbackRecords(workspaceId: string): Array<{
         if (!key.startsWith(item.prefix)) continue;
         const encodedId = key.slice(item.prefix.length);
         if (!encodedId) continue;
-        let domainId: string;
-        try { domainId = decodeURIComponent(encodedId); } catch { continue; }
+        let domainId = encodedId;
+        if (item.decode) {
+          try { domainId = decodeURIComponent(encodedId); } catch { continue; }
+        }
         add(key, item.id(domainId), item.entity);
       }
     }
