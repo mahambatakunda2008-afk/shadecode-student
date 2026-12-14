@@ -229,13 +229,13 @@ class OfflineStorage {
   async getNotesForUser(userId: string): Promise<OfflineNotes[]> {
     if (!userId) return [];
     await this.init();
-    return this.getAllByUser<OfflineNotes>("notesByUser", userId);
+    return (await this.getAllByUser<OfflineNotes>("notesByUser", userId)).filter((notes) => isOfflineContentOwnedBy(notes, userId));
   }
 
   async getQuizzesForUser(userId: string): Promise<OfflineQuiz[]> {
     if (!userId) return [];
     await this.init();
-    return this.getAllByUser<OfflineQuiz>("quizzesByUser", userId);
+    return (await this.getAllByUser<OfflineQuiz>("quizzesByUser", userId)).filter((quiz) => isOfflineContentOwnedBy(quiz, userId));
   }
 
   /**
@@ -297,14 +297,14 @@ class OfflineStorage {
   async getTask(id: string): Promise<OfflineTask | null> { return null; }
   async getTaskForUser(id: string, userId: string): Promise<OfflineTask | null> { if (!id || !userId) return null; await this.init(); const task = await this.get<OfflineTask & { key: string }>("tasksByUser", offlineContentKey(userId, id)); return task?.userId === userId ? task : null; }
   async getAllTasks(): Promise<OfflineTask[]> { return []; }
-  async getTasksForUser(userId: string): Promise<OfflineTask[]> { if (!userId) return []; await this.init(); return new Promise((resolve, reject) => { const request = this.db!.transaction(["tasksByUser"], "readonly").objectStore("tasksByUser").index("userId").getAll(userId); request.onerror = () => reject(request.error); request.onsuccess = () => resolve(request.result || []); }); }
+  async getTasksForUser(userId: string): Promise<OfflineTask[]> { if (!userId) return []; await this.init(); return new Promise((resolve, reject) => { const request = this.db!.transaction(["tasksByUser"], "readonly").objectStore("tasksByUser").index("userId").getAll(userId); request.onerror = () => reject(request.error); request.onsuccess = () => resolve((request.result || []).filter((task: OfflineTask) => task.userId === userId)); }); }
   async getUnsyncedTasks(): Promise<OfflineTask[]> { return []; }
   async markTaskSynced(taskId: string, userId: string): Promise<void> { const task = await this.getTaskForUser(taskId, userId); if (task) { task.synced = true; task.lastSyncedAt = new Date().toISOString(); await this.saveTask(task); } }
   async deleteTask(taskId: string, userId: string): Promise<void> { if (!userId) return; await this.init(); return this.delete("tasksByUser", offlineContentKey(userId, taskId)); }
   async saveSubject(subject: OfflineSubject): Promise<void> { if (!subject.userId) throw new Error("Offline subjects require an authenticated owner"); await this.init(); return this.put("subjectsByUser", { ...subject, key: offlineContentKey(subject.userId, subject.id) }); }
   async getSubject(id: string): Promise<OfflineSubject | null> { return null; }
   async getSubjectForUser(id: string, userId: string): Promise<OfflineSubject | null> { if (!id || !userId) return null; await this.init(); const subject = await this.get<OfflineSubject & { key: string }>("subjectsByUser", offlineContentKey(userId, id)); return subject?.userId === userId ? subject : null; }
-  async getSubjectsForUser(userId: string): Promise<OfflineSubject[]> { if (!userId) return []; await this.init(); return new Promise((resolve, reject) => { const request = this.db!.transaction(["subjectsByUser"], "readonly").objectStore("subjectsByUser").index("userId").getAll(userId); request.onerror = () => reject(request.error); request.onsuccess = () => resolve(request.result || []); }); }
+  async getSubjectsForUser(userId: string): Promise<OfflineSubject[]> { if (!userId) return []; await this.init(); return new Promise((resolve, reject) => { const request = this.db!.transaction(["subjectsByUser"], "readonly").objectStore("subjectsByUser").index("userId").getAll(userId); request.onerror = () => reject(request.error); request.onsuccess = () => resolve((request.result || []).filter((subject: OfflineSubject) => subject.userId === userId)); }); }
   async getUnsyncedSubjects(): Promise<OfflineSubject[]> { return []; }
   async markSubjectSynced(subjectId: string, userId: string): Promise<void> { const subject = await this.getSubjectForUser(subjectId, userId); if (subject) { subject.synced = true; subject.lastSyncedAt = new Date().toISOString(); await this.saveSubject(subject); } }
   async deleteSubject(subjectId: string, userId: string): Promise<void> { if (!userId) return; await this.init(); return this.delete("subjectsByUser", offlineContentKey(userId, subjectId)); }
