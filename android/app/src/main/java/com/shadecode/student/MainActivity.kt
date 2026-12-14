@@ -423,9 +423,6 @@ private fun StudentShell(session: NativeSession, onSignOut: () -> Unit, sessionS
             database = database,
             sessionStore = sessionStore,
             onSelectDestination = { selected = it },
-            onOpenExamHub = { showExamHub = true },
-            onOpenExamSimulation = { showExamSimulation = true },
-            onOpenVirtualLab = { showVirtualLab = true },
             onFocusDurationSelected = { seconds ->
                 focusRunning = false
                 focusCompletionHandled = false
@@ -466,8 +463,6 @@ private fun StudentShell(session: NativeSession, onSignOut: () -> Unit, sessionS
                 scope.launch { withContext(Dispatchers.IO) { sessionStore.clearSession() }; onSignOut() }
             },
         )
-    }
-}
 }
 
 @Composable
