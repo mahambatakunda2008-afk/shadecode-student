@@ -344,6 +344,7 @@ private fun StudentShell(session: NativeSession, onSignOut: () -> Unit, sessionS
     var loading by remember { mutableStateOf(true) }; var error by remember { mutableStateOf<String?>(null) }; var selected by remember { mutableStateOf(0) }
     var showExamHub by remember { mutableStateOf(false) }
     var showExamSimulation by remember { mutableStateOf(false) }
+    var showVirtualLab by remember { mutableStateOf(false) }
     var focusDuration by remember { mutableStateOf(25 * 60) }
     var focusRemaining by remember { mutableStateOf(25 * 60) }
     var focusRunning by remember { mutableStateOf(false) }
@@ -352,8 +353,8 @@ private fun StudentShell(session: NativeSession, onSignOut: () -> Unit, sessionS
     val scope = rememberCoroutineScope()
 
     // Nested native workspaces consume system Back before the activity can exit.
-    BackHandler(enabled = showExamHub || showExamSimulation) {
-        if (showExamSimulation) showExamSimulation = false else showExamHub = false
+    BackHandler(enabled = showExamHub || showExamSimulation || showVirtualLab) {
+        when { showVirtualLab -> showVirtualLab = false; showExamSimulation -> showExamSimulation = false; else -> showExamHub = false }
     }
 
     // Re-enqueue durable work on app restart. This closes the small crash window
@@ -441,14 +442,16 @@ private fun StudentShell(session: NativeSession, onSignOut: () -> Unit, sessionS
     }
 
         Scaffold(containerColor = ShadeBackground, bottomBar = {
-        if (!showExamHub && !showExamSimulation) StudentBottomNavigation(selected = selected, onSelect = { selected = it })
+        if (!showExamHub && !showExamSimulation && !showVirtualLab) StudentBottomNavigation(selected = selected, onSelect = { selected = it })
     }) { padding ->
-        if (showExamHub) {
+        if (showVirtualLab) {
+            NativeVirtualLabScreen(padding, onBack = { showVirtualLab = false })
+        } else if (showExamHub) {
             NativeExamHubScreen(padding, session, api, subjects, onBack = { showExamHub = false })
         } else if (showExamSimulation) {
             NativeExamSimulationScreen(padding, session, api, subjects, onBack = { showExamSimulation = false }, onBrowsePastPapers = { showExamSimulation = false; showExamHub = true })
         } else when (selected) {
-            0 -> DashboardScreen(padding, session, api, profile, subjects, loading, error, onOpenExamHub = { showExamHub = true }, onOpenExamSimulation = { showExamSimulation = true })
+            0 -> DashboardScreen(padding, session, api, profile, subjects, loading, error, onOpenExamHub = { showExamHub = true }, onOpenExamSimulation = { showExamSimulation = true }, onOpenVirtualLab = { showVirtualLab = true })
             5 -> NativeTimetableScreen(padding, session, api, subjects)
             1 -> LearnNativeScreen(padding, session, profile, subjects, database, api, sessionStore)
             2 -> NativePracticeScreen(
@@ -743,7 +746,7 @@ private fun NativeTimetableScreen(
 }
 
 @Composable
-private fun DashboardScreen(padding: PaddingValues, session: NativeSession, api: NativeApi, profile: NativeProfile?, subjects: List<NativeSubjectEntity>, loading: Boolean, error: String?, onOpenExamHub: () -> Unit, onOpenExamSimulation: () -> Unit) {
+private fun DashboardScreen(padding: PaddingValues, session: NativeSession, api: NativeApi, profile: NativeProfile?, subjects: List<NativeSubjectEntity>, loading: Boolean, error: String?, onOpenExamHub: () -> Unit, onOpenExamSimulation: () -> Unit, onOpenVirtualLab: () -> Unit) {
     var tasks by remember { mutableStateOf<List<NativeTask>>(emptyList()) }
     var taskTitle by remember { mutableStateOf("") }
     var taskDescription by remember { mutableStateOf("") }
@@ -794,6 +797,7 @@ private fun DashboardScreen(padding: PaddingValues, session: NativeSession, api:
         item { NativeCortexInsightsCard(session) }
         item { NativeExamHubEntryCard(subjects, onOpenExamHub) }
         item { NativeExamSimulationEntryCard(subjects, onOpenExamSimulation) }
+        item { NativeVirtualLabEntryCard(onOpenVirtualLab) }
         item { Text("My subjects", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
         if (subjects.isEmpty()) item { Text("No subjects selected yet. Complete onboarding to start learning.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         else items(subjects) { SubjectRow(it.name) }
