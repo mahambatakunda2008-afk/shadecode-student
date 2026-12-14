@@ -81,3 +81,16 @@ export function setActiveWorkspaceId(workspaceId: string): void {
   }
   store.setItem(ACTIVE_WORKSPACE_KEY, workspaceId);
 }
+
+export function updateLocalWorkspaceLabel(workspaceId: string, label: string): void {
+  const store = storage();
+  if (!store) throw new Error("Local workspace storage is unavailable.");
+  const normalizedLabel = label.trim().slice(0, 80);
+  if (!normalizedLabel) throw new Error("Workspace label cannot be empty.");
+  const workspaces = readRegistry(store);
+  const index = workspaces.findIndex((workspace) => workspace.id === workspaceId);
+  if (index < 0) throw new Error("The local workspace does not exist on this device.");
+  const updated = [...workspaces];
+  updated[index] = { ...updated[index], label: normalizedLabel, updatedAt: Date.now() };
+  writeRegistry(store, updated);
+}
