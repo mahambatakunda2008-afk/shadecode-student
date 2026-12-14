@@ -36,14 +36,30 @@ The web application is a dynamic Next.js application with a substantial App Rout
 - The README currently describes Vercel as the deployment platform.
 - `src/app/layout.tsx` imports Vercel Analytics and Speed Insights, and its canonical metadata URLs point at `shadecodestudent.vercel.app`.
 
-### 3. Scheduled and automated work
+### 3. Native API endpoint inventory
+
+The native client uses these application-server routes in addition to direct Supabase REST/Auth:
+
+| Native operation | Current Next.js route | Migration requirement |
+|---|---|---|
+| Lesson generation | \`POST /api/learn/generate\` | Preserve provider chain, curriculum grounding, learner evidence, quality gates and recoverable saves |
+| Mark / Help (Verify) | \`POST /api/cortex/verify\` | Preserve JWT auth, visual evidence consent, image limits, structured validation and provider fallback |
+| Task completion | \`PUT /api/tasks/[id]/complete\` | Preserve ownership checks and XP/progress side effects |
+| Focus completion | \`POST /api/focus/complete\` | Preserve validation, session recording and XP side effects |
+| Exam paper signed URL | \`GET /api/native/exam-hub/papers/[id]\` | Preserve authorization and signed storage URL behavior |
+| Exam Sim generation | \`POST /api/native/exam-sim/generate\` | Preserve subject access, question quality and server-side AI credentials |
+| Exam Sim marking | \`POST /api/native/exam-sim/mark\` | Preserve attempt identity, marking, persistence and Cortex/outbox events |
+
+This inventory means native Vercel dependence is broader than the two AI adapters. The exact route implementations must be migrated and tested before the current app origin can be switched away from the existing deployment.
+
+### 4. Scheduled and automated work
 
 - `.github/workflows/process-exam-outbox.yml` runs every 15 minutes and calls `https://shadecodestudent.vercel.app/api/internal/process-exam-outbox`.
 - That route validates `CRON_SECRET`, claims durable jobs through Supabase RPC, updates Cortex exam memory, projects topic mastery, records analytics, invalidates recommendations and completes or releases the job lease.
 - Other GitHub Actions workflows run CI, Android builds, curriculum checks and Cortex automation. GitHub Actions is a CI/automation runner, not a replacement web host, and should remain where useful.
 - `.github/workflows/publish-portable-image.yml` is a manual OCI image publishing workflow to GHCR. GHCR is an artifact registry, not a required application host.
 
-### 4. Hosting configuration visibility
+### 5. Hosting configuration visibility
 
 The recursive tracked-file tree contains no root `vercel.json`, `netlify.toml`, `render.yaml` or `wrangler.toml` deployment configuration. The repository does contain `worker/index.js`, but its comments and implementation identify it as service-worker code for browser push notifications, not a Cloudflare deployment worker.
 
@@ -137,12 +153,12 @@ The current audit does not authorize choosing B automatically. Native parity is 
 |---|---|
 | Confirm native Android is not a WebView wrapper | Verified |
 | Identify direct Supabase native data path | Verified in source |
-| Identify native Vercel API dependencies | Two adapters found; one confirmed active in MainActivity, the other call sites still to trace |
+| Identify native Vercel API dependencies | Seven route families confirmed; native app-origin references removed from the two hardcoded AI adapters |
 | Identify scheduled Vercel-dependent job | Verified |
 | Identify Vercel analytics and canonical metadata | Verified |
 | Identify all external consumers and all provider references | Not yet exhaustive |
 | Select final Edge Function/Worker split | Pending implementation design |
-| Migrate native generation and Verify | Not started |
+| Remove hardcoded Vercel origin from native generation and Verify adapters | Committed; awaiting CI verification |\n| Migrate native server routes (generation, Verify, tasks, focus, papers, Exam Sim) | Not started |
 | Migrate exam outbox processor | Not started |
 | Remove Vercel deployment | Not authorized; blocked by dependencies |
 | Confirm official-site Cloudflare configuration in this repository | Not present in tracked root configuration |
