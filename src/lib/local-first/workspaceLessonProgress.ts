@@ -92,8 +92,12 @@ export async function saveWorkspaceLessonProgress(
 }
 
 function fallbackKey(lessonId: string): string | null {
-  const workspaceId = getActiveWorkspaceId();
-  return workspaceId ? `shadecode:workspace:lesson-progress:${workspaceId}:${lessonId}` : null;
+  try {
+    const workspaceId = getActiveWorkspaceId();
+    return workspaceId ? `shadecode:workspace:lesson-progress:${workspaceId}:${lessonId}` : null;
+  } catch {
+    return null;
+  }
 }
 
 function readFallbackProgress(lessonId: string): WorkspaceLessonProgress | null {
