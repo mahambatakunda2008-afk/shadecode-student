@@ -2,6 +2,8 @@ package com.shadecode.student
 
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /**
  * Owns the native destination switch and the app-level scaffold.
