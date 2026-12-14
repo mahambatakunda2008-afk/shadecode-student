@@ -3,8 +3,9 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const root = process.cwd();
-const kotlinPath = "android/app/src/main/java/com/shadecode/student/MainActivity.kt";
-const hasAndroid = existsSync(path.join(root, kotlinPath));
+const kotlinPath = "android/app/src/main/java/com/shadecode/student/StudentTheme.kt";
+const mainActivityPath = "android/app/src/main/java/com/shadecode/student/MainActivity.kt";
+const hasAndroid = existsSync(path.join(root, kotlinPath)) && existsSync(path.join(root, mainActivityPath));
 const read = (rel: string) => readFileSync(path.join(root, rel), "utf8");
 
 /** Android constant -> web dark token it must mirror (src/app/brand-polish.css, `.dark`). */
@@ -47,7 +48,7 @@ describe.skipIf(!hasAndroid)("Android theme mirrors the web dark theme", () => {
   });
 
   it("the theme sets a complete colour scheme and no screen hard-codes the retired cyan palette", () => {
-    expect(kotlin).toContain("colorScheme = ShadeColorScheme");
+    expect(read(mainActivityPath)).toContain("colorScheme = ShadeColorScheme");
     for (const rel of ["MainActivity.kt", "NativeLessonReader.kt"]) {
       const text = read(`android/app/src/main/java/com/shadecode/student/${rel}`);
       for (const legacy of ["22D3EE", "0891B2", "FF06111C", "FF0B1E2D", "FF102B3C"]) expect(text, `${rel} has ${legacy}`).not.toContain(legacy);
