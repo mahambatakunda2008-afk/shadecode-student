@@ -32,6 +32,28 @@ export class LocalFirstStore {
   async listOperations(userId: string): Promise<LocalOperation[]> { return localFirstDB.getOperations(userId); }
   async listPendingOperations(userId: string): Promise<LocalOperation[]> { return localFirstDB.getPendingOperations(userId); }
   async listConflicts(userId: string): Promise<LocalConflict[]> { return localFirstDB.getConflicts(userId); }
+  async getMigrationCounts(userId: string): Promise<{
+    records: number;
+    entities: Record<string, number>;
+    operations: number;
+    pendingOperations: number;
+    conflicts: number;
+  }> {
+    if (!userId) throw new Error("Migration inventory requires an explicit source owner.");
+    const [entities, operations, pendingOperations, conflicts] = await Promise.all([
+      localFirstDB.countRecordsByEntity(userId),
+      localFirstDB.countOperations(userId),
+      localFirstDB.countOperations(userId, true),
+      localFirstDB.countConflicts(userId),
+    ]);
+    return {
+      records: Object.values(entities).reduce((total, count) => total + count, 0),
+      entities,
+      operations,
+      pendingOperations,
+      conflicts,
+    };
+  }
   async recordConflict(conflict: LocalConflict): Promise<void> { if (!conflict.userId) throw new Error("Conflict requires an authenticated user"); if (conflict.winner.userId !== conflict.userId || conflict.loser.userId !== conflict.userId) throw new Error("Conflict operations must belong to the authenticated user"); await localFirstDB.putConflict(conflict); }
   async acknowledgeOperation(id: string): Promise<void> { await localFirstDB.markOperationSynced(id); }
   async acknowledgeEntityOperations(userId: string, entity: LocalEntity, entityId: string, throughLamport?: number): Promise<void> { const pending = await localFirstDB.getPendingOperations(userId); for (const operation of pending) { if (operation.entity !== entity || operation.entityId !== entityId) continue; if (throughLamport !== undefined && operation.lamport > throughLamport) continue; await localFirstDB.markOperationSynced(operation.id); } }
