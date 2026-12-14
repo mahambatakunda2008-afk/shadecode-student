@@ -240,10 +240,11 @@ class OfflineStorage {
 
   /**
    * Read-only, owner-scoped inventory for planning a legacy migration.
+   * The caller must supply the intended source owner; this method does not authenticate it.
    * It returns counts only: no records are copied, rewritten, or deleted.
    */
   async getMigrationInventory(userId: string): Promise<OfflineMigrationInventory> {
-    if (!userId) throw new Error("A verified local data owner is required for migration inventory.");
+    if (!userId) throw new Error("A source owner ID is required for migration inventory.");
     await this.init();
     const [
       lessons, notes, quizzes, offlineProgress, tasks, subjects,
@@ -252,7 +253,7 @@ class OfflineStorage {
       this.getAllLessons(userId),
       this.getNotesForUser(userId),
       this.getQuizzesForUser(userId),
-      this.getAllByUser<OfflineProgress>(PROGRESS_STORE, userId),
+      this.getAllByUser<OfflineProgress>(PROGRESS_STORE, userId).then((rows) => rows.filter((row) => row.userId === userId)),
       this.getTasksForUser(userId),
       this.getSubjectsForUser(userId),
       localFirstStore.list(userId),
