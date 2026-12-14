@@ -22,8 +22,8 @@ The web application is a dynamic Next.js application with a substantial App Rout
 - `android/README.md` identifies Android as a Kotlin/Jetpack Compose native client, not a WebView wrapper.
 - The native client uses Supabase Auth/REST, Room, DataStore, WorkManager and native Cortex components.
 - `NativeApi.kt` sets its base URL from `BuildConfig.SUPABASE_URL` and performs direct Supabase Auth/REST/RPC operations.
-- `NativeCloudCortex.kt` defaults to `https://shadecodestudent.vercel.app` and posts to `/api/learn/generate`.
-- `NativeVerifyApi.kt` defaults to the same Vercel origin and posts multipart requests to `/api/cortex/verify`.
+- `NativeCloudCortex.kt` and `NativeVerifyApi.kt` now read `BuildConfig.APP_BASE_URL`; neither contains a hardcoded Vercel fallback. Their respective routes remain on the configured Next.js app origin until migrated.
+- The Android build receives `SHADECODE_APP_URL` through the `android.yml` workflow. Its current configured value has not been inspected and must not be assumed to have changed from Vercel.
 - `MainActivity.kt` constructs `NativeVerifyApi`; the adapter is therefore part of the native application path.
 - The Android README explicitly says native feature parity is incomplete. Removing the web deployment does not itself complete native parity.
 
@@ -38,7 +38,7 @@ The web application is a dynamic Next.js application with a substantial App Rout
 
 ### 3. Native API endpoint inventory
 
-The native client uses these application-server routes in addition to direct Supabase REST/Auth:
+The native client uses these application-server routes in addition to direct Supabase REST/Auth. The two AI adapters now use the configured app origin, not a hardcoded Vercel default:
 
 | Native operation | Current Next.js route | Migration requirement |
 |---|---|---|
@@ -61,7 +61,7 @@ This inventory means native Vercel dependence is broader than the two AI adapter
 
 ### 5. Hosting configuration visibility
 
-The recursive tracked-file tree contains no root `vercel.json`, `netlify.toml`, `render.yaml` or `wrangler.toml` deployment configuration. The repository does contain `worker/index.js`, but its comments and implementation identify it as service-worker code for browser push notifications, not a Cloudflare deployment worker.
+The Supabase project `shadecode-student` is active and healthy, but currently has **zero deployed Edge Functions**. There is no existing function endpoint to switch native traffic to. The recursive tracked-file tree contains no root `vercel.json`, `netlify.toml`, `render.yaml` or `wrangler.toml` deployment configuration. The repository does contain `worker/index.js`, but its comments and implementation identify it as service-worker code for browser push notifications, not a Cloudflare deployment worker.
 
 This means the official-site Cloudflare deployment configuration is not established by this Student repository alone. It may live in a separate website/worker repository or in the Cloudflare dashboard.
 
@@ -158,7 +158,10 @@ The current audit does not authorize choosing B automatically. Native parity is 
 | Identify Vercel analytics and canonical metadata | Verified |
 | Identify all external consumers and all provider references | Not yet exhaustive |
 | Select final Edge Function/Worker split | Pending implementation design |
-| Remove hardcoded Vercel origin from native generation and Verify adapters | Committed; awaiting CI verification |\n| Migrate native server routes (generation, Verify, tasks, focus, papers, Exam Sim) | Not started |
+| Remove hardcoded Vercel origin from native generation and Verify adapters | Committed; adapters now use `BuildConfig.APP_BASE_URL` |
+| Supabase Edge Function inventory | Checked; zero functions deployed |
+| Latest CI on adapter commit | Typecheck and lint passed; 8 assertions in `androidTheme.test.ts` failed because the test read `MainActivity.kt` instead of `StudentTheme.kt` |
+| Android workflow on adapter commit | Cancelled before jobs were exposed; no build result |\n| Migrate native server routes (generation, Verify, tasks, focus, papers, Exam Sim) | Not started; no production endpoint switched |
 | Migrate exam outbox processor | Not started |
 | Remove Vercel deployment | Not authorized; blocked by dependencies |
 | Confirm official-site Cloudflare configuration in this repository | Not present in tracked root configuration |
