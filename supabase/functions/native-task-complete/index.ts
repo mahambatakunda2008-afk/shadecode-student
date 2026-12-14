@@ -31,21 +31,89 @@ function canonicalEventId(userId: string, source: string, sourceEventId: string,
   return `le_${toHex(hashLane(input, 14695981039346656037n))}${toHex(hashLane(`shadecode:event:${input}`, 1099511628211n))}`;
 }
 
-function normalizeIdentity(value: unknown): { syllabusId?: string } | null {
+type CurriculumIdentity = {
+  boardId: string; qualificationId: string; level: string; subjectId: string;
+  syllabusId: string; syllabusVersion: string;
+};
+
+function normalizeIdentity(value: unknown): CurriculumIdentity | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const row = value as Record<string, unknown>;
-  const required = ["boardId", "qualificationId", "level", "subjectId"];
+  const required = ["boardId", "qualificationId", "level", "subjectId", "syllabusId", "syllabusVersion"];
   if (required.some((key) => typeof row[key] !== "string" || !(row[key] as string).trim())) return null;
   return {
-    syllabusId: typeof row.syllabusId === "string" && row.syllabusId.trim() ? row.syllabusId.trim() : undefined,
+    boardId: (row.boardId as string).trim(),
+    qualificationId: (row.qualificationId as string).trim(),
+    level: (row.level as string).trim(),
+    subjectId: (row.subjectId as string).trim(),
+    syllabusId: (row.syllabusId as string).trim(),
+    syllabusVersion: (row.syllabusVersion as string).trim(),
   };
+}
+
+async function resolveVerifiedSyllabusId(supabase: ReturnType<typeof createClient>, identity: CurriculumIdentity): Promise<string | undefined> {
+  const { data: versions, error: versionError } = await supabase.from("curriculum_versions")
+    .select("id,status,effective_from,effective_to")
+    .eq("board_id", identity.boardId)
+    .eq("qualification_id", identity.qualificationId)
+    .eq("syllabus_id", identity.syllabusId)
+    .eq("syllabus_version", identity.syllabusVersion)
+    .eq("subject_id", identity.subjectId);
+  if (versionError) throw versionError;
+  const today = new Date().toISOString().slice(0, 10);
+  const versionIds = (versions ?? []).filter((row) =>
+    row.status === "verified" &&
+    (!row.effective_from || today >= row.effective_from) &&
+    (!row.effective_to || today <= row.effective_to)
+  ).map((row) => row.id);
+  if (!versionIds.length) return undefined;
+
+  const [objectives, coverage, knowledge] = await Promise.all([
+    supabase.from("curriculum_objectives").select("id,status,education_level").in("curriculum_version_id", versionIds),
+    supabase.from("curriculum_coverage_checks").select("dimension,status").in("curriculum_version_id", versionIds),
+    supabase.from("curriculum_knowledge").select("kind,status,provenance,board_id,qualification_id,level,syllabus_id,syllabus_version,subject_id")
+      .eq("board_id", identity.boardId).eq("qualification_id", identity.qualificationId)
+      .eq("level", identity.level).eq("syllabus_id", identity.syllabusId)
+      .eq("syllabus_version", identity.syllabusVersion).eq("subject_id", identity.subjectId),
+  ]);
+  if (objectives.error) throw objectives.error;
+  if (coverage.error) throw coverage.error;
+  if (knowledge.error) throw knowledge.error;
+
+  const hasVerifiedObjective = (objectives.data ?? []).some((row) =>
+    row.status === "verified" && !(identity.level === "as_level" && row.education_level === "a_level")
+  );
+  if (!hasVerifiedObjective) return undefined;
+
+  const requiredDimensions = [
+    "identity", "source", "document", "structure", "scope", "objectives", "content_scope",
+    "competencies", "skills", "prerequisites", "progression", "assessment_objectives",
+    "assessment_structure", "paper_components", "assessment_weightings", "examination_format",
+    "practical_requirements", "project_requirements", "coursework_requirements", "terminology",
+    "constraints", "guidance", "resources", "change_history", "provenance",
+  ];
+  const coverageByDimension = new Map((coverage.data ?? []).map((row) => [row.dimension, row.status]));
+  if (requiredDimensions.some((dimension) => {
+    const status = coverageByDimension.get(dimension);
+    return status !== "verified" && status !== "not_applicable";
+  })) return undefined;
+
+  const requiredKinds = ["topic", "content_scope", "assessment_requirement", "paper_component", "skill", "terminology"];
+  const verifiedKinds = new Set((knowledge.data ?? []).filter((row) =>
+    row.status === "verified" &&
+    row.provenance && typeof row.provenance === "object" &&
+    (row.provenance as Record<string, unknown>).mappingStatus === "verified"
+  ).map((row) => row.kind));
+  if (requiredKinds.some((kind) => !verifiedKinds.has(kind))) return undefined;
+
+  return identity.syllabusId;
 }
 
 Deno.serve(async (request: Request) => {
   if (request.method !== "PUT") return json({ error: "Method not allowed." }, 405);
 
   const authorization = request.headers.get("authorization") ?? "";
-  const token = authorization.match(/^Bearer\\s+(.+)$/i)?.[1]?.trim();
+  const token = authorization.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
   if (!token) return json({ error: "Unauthorized" }, 401);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -78,16 +146,19 @@ Deno.serve(async (request: Request) => {
     }
     if (!updatedTask) return json({ error: "Task not found or unauthorized to update." }, 404);
 
-    // Match the existing server emitter: use a syllabus ID only when the
-    // learner has exactly one valid curriculum identity.
     const { data: profile, error: profileError } = await supabase
       .from("profiles").select("curriculum_subjects").eq("id", user.id).maybeSingle();
 
     if (!profileError) {
       const identities = Array.isArray(profile?.curriculum_subjects)
-        ? profile.curriculum_subjects.map(normalizeIdentity).filter((item): item is { syllabusId?: string } => item !== null)
+        ? profile.curriculum_subjects.map(normalizeIdentity).filter((item): item is CurriculumIdentity => item !== null)
         : [];
-      const syllabusId = identities.length === 1 ? identities[0].syllabusId : undefined;
+      const syllabusId = identities.length === 1
+        ? await resolveVerifiedSyllabusId(supabase, identities[0]).catch((error) => {
+            console.error("[native-task-complete] curriculum resolution failed:", error);
+            return undefined;
+          })
+        : undefined;
       const sourceEventId = `task-complete:${updatedTask.id}`;
       const event = {
         eventId: canonicalEventId(user.id, "tasks", sourceEventId, syllabusId),
