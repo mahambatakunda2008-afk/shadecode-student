@@ -14,7 +14,7 @@ class NativeDatabaseIsolationTest {
         assertEquals(first, second)
         assertTrue(first.startsWith("shadecode_student_"))
         assertTrue(first.endsWith(".db"))
-        assertEquals(NativeDatabase.accountStorageKey("learner-a"), NativeDatabase.accountStorageKey("learner-a"))
+        assertTrue(NativeDatabase.accountStorageKey("learner-a").matches(Regex("[a-f0-9]{64}")))
     }
 
     @Test fun differentAccountsReceiveDifferentDatabaseFiles() {
