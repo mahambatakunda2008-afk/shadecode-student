@@ -62,7 +62,7 @@ const activity: VirtualLabActivity = {
   offline: { supported: true, assetIds: [] },
   assessment: {
     supportedModes: ["guided", "independent", "assessment"],
-    evidenceTypes: ["simulated_activity", "automated_check", "learner_self_assessment"],
+    evidenceTypes: ["simulated_activity", "learner_recorded_measurement", "automated_check", "learner_self_assessment"],
     selfAssessmentAllowed: true,
     teacherReviewRequired: false,
   },
