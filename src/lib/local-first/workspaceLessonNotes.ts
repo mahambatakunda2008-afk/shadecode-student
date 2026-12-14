@@ -30,7 +30,7 @@ export async function readWorkspaceLessonNote(
 ): Promise<WorkspaceLessonNote | null> {
   if (!lessonId.trim()) return null;
   try {
-    const record = await store.get<WorkspaceLessonNote>(lessonNoteRecordId(lessonId));
+    const record = await store.get(lessonNoteRecordId(lessonId));
     if (!record || record.entity !== "lesson-note" || !isWorkspaceLessonNote(record.payload, lessonId)) return null;
     return record.payload;
   } catch {
