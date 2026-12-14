@@ -37,6 +37,7 @@ export function WorkspaceBackupCard() {
     setError("");
     setStatus("");
     try {
+      if (file.size > 100 * 1024 * 1024) throw new Error("This backup file is larger than the supported 100 MB limit.");
       const result = await restoreWorkspaceBackupText(await file.text(), passphrase);
       setStatus(`Restored ${result.imported} records into “${result.label}”. Reloading the study space…`);
       window.setTimeout(() => window.location.reload(), 700);
