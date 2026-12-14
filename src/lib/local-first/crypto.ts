@@ -133,7 +133,7 @@ function isWorkspaceBackupDocument(value: unknown): value is WorkspaceBackupDocu
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const candidate = value as Record<string, unknown>;
   if (candidate.format !== "shadecode-workspace" || candidate.version !== 1 ||
-      !Number.isFinite(candidate.exportedAt) || typeof candidate.workspaceLabel !== "string" ||
+      (typeof candidate.exportedAt !== "number" || !Number.isFinite(candidate.exportedAt)) || typeof candidate.workspaceLabel !== "string" ||
       !Array.isArray(candidate.records) || candidate.records.length > 50000) return false;
   const ids = new Set<string>();
   for (const item of candidate.records) {
@@ -141,7 +141,7 @@ function isWorkspaceBackupDocument(value: unknown): value is WorkspaceBackupDocu
     const record = item as Record<string, unknown>;
     if (typeof record.id !== "string" || !record.id.trim() || record.id.length > 512 ||
         typeof record.entity !== "string" || !record.entity.trim() || record.entity.length > 128 ||
-        !Number.isFinite(record.updatedAt) || Number(record.updatedAt) < 0 ||
+        typeof record.updatedAt !== "number" || !Number.isFinite(record.updatedAt) || record.updatedAt < 0 ||
         record.schemaVersion !== 1 || !("payload" in record) || ids.has(record.id)) return false;
     ids.add(record.id);
   }
