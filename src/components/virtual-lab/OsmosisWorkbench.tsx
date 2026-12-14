@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Plus, RotateCcw } from "lucide-react";
 import ExperimentScatterPlot from "./ExperimentScatterPlot";
+import CortexReviewPanel from "./CortexReviewPanel";
 import { calculateOsmosisReading, estimateIsotonicConcentration, type OsmosisReading } from "@/lib/virtual-lab/simulations/osmosis";
 import { getLocalLearnerId } from "@/lib/local-first/identity";
 import { createVirtualLabAttempt, type VirtualLabAttempt } from "@/lib/virtual-lab/attempts";
@@ -205,6 +206,9 @@ export default function OsmosisWorkbench() {
       <footer className="border-t border-[var(--card-border)] bg-[var(--surface-2)] px-4 py-3 text-xs leading-5 text-[var(--muted-foreground)]">
         This is a measurement-analysis workbench, not a live biological simulation. The graph and isotonic estimate use only the measurements you enter. Biological variation, cylinder geometry, temperature, immersion time and measurement uncertainty affect results.
       </footer>
+      <div className="border-t border-[var(--card-border)] p-4 sm:p-5">
+        <CortexReviewPanel activityId="biology.osmosis.potato-cylinders" activityVersion={1} ready={saveState === "saved"} />
+      </div>
     </section>
   );
 }
