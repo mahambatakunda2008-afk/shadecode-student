@@ -172,7 +172,7 @@ object NativePaperProcessor {
                                 JSONObject()
                                     .put("pageNumber", pageNumber)
                                     .put("text", normalized.take(80_000))
-                                    .put("textHash", sha256(normalized))
+                                    .put("textHash", sha256(normalized.take(80_000)))
                                     .put(
                                         "visual",
                                         JSONObject()
