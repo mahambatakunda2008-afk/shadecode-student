@@ -9,6 +9,7 @@ declare global {
       get(ownerId: string, id: string): Promise<unknown>;
       list(ownerId: string, entity?: string): Promise<unknown>;
       delete(ownerId: string, id: string): Promise<boolean>;
+      importRecords(ownerId: string, records: Array<{ id: string; entity: string; payload: WorkspaceJson; updatedAt: number; schemaVersion: number }>): Promise<number>;
       close(): Promise<void>;
     };
   }
@@ -49,6 +50,10 @@ window.__storageTest = {
   async delete(ownerId, id) {
     if (!workspace) throw new Error("Workspace has not been opened.");
     return workspace.delete(ownerId, id);
+  },
+  async importRecords(ownerId, records) {
+    if (!workspace) throw new Error("Workspace has not been opened.");
+    return workspace.importRecords(ownerId, records);
   },
   async close() {
     if (!workspace) return;
