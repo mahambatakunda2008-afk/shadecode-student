@@ -1281,7 +1281,7 @@ private fun ProfileNativeScreen(
 private fun SnapExtractScreen(padding: PaddingValues, session: NativeSession, subjects: List<NativeSubjectEntity>) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val extractStore = remember { NativeExtractStore(context) }
+    val extractStore = remember(session.userId) { NativeExtractStore(context, session.userId) }
     val offlineRubricStore = remember { NativeOfflineRubricStore(context) }
     val verifyApi = remember { NativeVerifyApi() }
     val localModelManager = remember { NativeLocalModelManager(context) }
