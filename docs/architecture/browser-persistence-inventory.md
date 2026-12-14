@@ -2,13 +2,13 @@
 
 - Date: 2026-12-13
 - Branch: `infra/netlify-staging`
-- Status: Audit complete; implementation migration not started
+- Status: Inventory complete; additive workspace mirrors and encrypted backup implemented; legacy IndexedDB migration not started
 
 ## Executive finding
 
 Shadecode Student does not currently have one browser database. It has at least three independent IndexedDB databases, localStorage identity/device keys, Cache Storage/service-worker assets, and the experimental SQLite/OPFS prototype. Replacing one database would not make the product local-first and could silently strand or lose student data.
 
-The safe path is a storage facade and repository-by-repository migration. Existing IndexedDB databases remain authoritative until each domain has an idempotent import, parity checks, backup/restore, and browser acceptance tests.
+The safe path remains a storage facade and repository-by-repository migration. Additive workspace-owned copies now exist for the Learn draft, lesson notes, lesson progress, and quiz checkpoints/results. Existing IndexedDB databases and account-owned sync remain in place until each domain has an idempotent import, parity checks, backup/restore, and browser acceptance tests.
 
 ## Inventory
 
@@ -58,7 +58,7 @@ The helper functions write and read records by bare ID. The shown record shape h
 
 Sources: `src/lib/storage/sqlite.worker.ts`, `sqliteWorkspace.ts`, `sqliteSchema.ts`.
 
-The prototype has a versioned generic `workspace_records` table and `workspace_meta`. It is not wired into production repositories. Real-browser persistence and owner-scope tests passed in CI. The lock contention recovery test exposed that a worker which fails its initial lock acquisition must be disposed and recreated for a later retry. The harness now exercises that recovery path; its new CI result is still pending.
+The prototype has a versioned generic `workspace_records` table and `workspace_meta`. Schema version 2 uses `(owner_id, id)` as its primary key and transactionally migrates the version-one table. It is used by additive workspace mirrors for the Learn draft, notes, lesson progress, and quiz checkpoints/results, but it has not replaced their existing account/device repositories. Chromium/OPFS persistence, same-ID cross-workspace isolation, transactional import/rollback, and lock recovery passed in CI run `49276631796`.
 
 ## Required identity model
 
@@ -79,7 +79,7 @@ Local reads and writes are scoped by workspace. Cloud sync is separately authori
 4. Add a local-only guest write path to repositories, not a broad fallback that guesses the current user.
 5. Migrate one domain at a time, beginning with a small low-risk record type. Use idempotent copy, source/destination counts, hashes or field-level comparisons, and rollback.
 6. Keep offline lesson content and large paper/assets on an appropriate blob/cache storage path; SQLite should index metadata and transactional learner state, not automatically absorb large binary assets.
-7. Add export/import backup and restore for workspace records, operation history, and required attachments. Local export must work without a cloud provider.
+7. Workspace record export/import is implemented as an encrypted `.scbackup` file. It includes workspace-scoped localStorage recovery copies for Learn drafts, lesson progress, and quiz checkpoints/results, but not legacy IndexedDB stores, account/cloud records, operation history, or downloaded binary attachments. Expand backup coverage before retiring any legacy store.
 8. After parity tests, use SQLite/OPFS where supported and retain IndexedDB as a tested fallback. Native clients can use a normal SQLite file in app-private storage.
 9. Only remove legacy stores after every supported client has verified backup, migration, rollback, and recovery.
 
@@ -90,10 +90,10 @@ Local reads and writes are scoped by workspace. Cloud sync is separately authori
 - Reload, browser restart, app update, and worker crash do not silently lose acknowledged writes.
 - Lock contention shows a recoverable state; retry creates a fresh worker after the other tab releases the lock.
 - Quota exhaustion and OPFS unavailability fall back safely without data loss.
-- Import/export round-trips all required records and operation history; interrupted imports are idempotent.
+- Workspace backup/import round-trips SQLite workspace records and recognized workspace-scoped localStorage recovery copies; SQLite batch import is atomic and rejects non-empty destinations. Legacy IndexedDB, operation-history, and attachment export remain unimplemented.
 - Sign-out preserves local data; account switching never silently changes local ownership.
 - Server sync always verifies account authorization independently of local IDs.
 
 ## Current safety boundary
 
-No production repository is connected to SQLite yet. No existing IndexedDB store has been deleted, rewritten, or bulk-migrated. Do not treat the prototype's passing persistence test as proof that the whole application is provider-independent.
+SQLite is used only by additive workspace mirrors; legacy repositories and account-owned sync remain authoritative for their existing paths. No legacy IndexedDB store has been deleted, rewritten, or bulk-migrated. The backup does not yet cover legacy IndexedDB, operation history, or downloaded assets. Do not treat the passing Chromium tests as proof that the whole application is provider-independent.
