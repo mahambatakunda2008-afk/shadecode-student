@@ -1,6 +1,6 @@
 # ADR: File-backed local workspace for Cortex OS
 
-Status: staged prototype implemented; browser runtime validation and production integration remain blocked on test evidence
+Status: staged prototype, encrypted backup, and transactional restore implemented; browser validation is in CI; production integration remains blocked on broader recovery and offline-workflow evidence
 Date: 2026-12-12
 Branch: infra/netlify-staging
 
@@ -16,7 +16,7 @@ Use the official `@sqlite.org/sqlite-wasm` package as the first implementation c
 
 - OPFS is browser-managed private storage. The app can create and manage the database without a file picker or cloud account.
 - OPFS files are not ordinary user-visible files. Users cannot browse to the database file in File Explorer.
-- Export/import must provide a user-controlled backup file. Use an explicit download or file picker flow, with an encrypted portable backup format.
+- Export/import uses a user-controlled `.scbackup` file. The staging implementation encrypts workspace records with AES-256-GCM using a PBKDF2-SHA-256 passphrase-derived key, a random salt and IV, and a 100 MB file limit. The passphrase is never stored.
 - If a user wants the database in a normal folder, use a user-initiated File System Access API flow where supported; never assume silent arbitrary filesystem access.
 - Browser storage remains subject to quotas, user clearing and browser/device loss. Request persistent storage where available, report storage health, and encourage backups.
 - The native/desktop editions may use a normal SQLite database file in the app's data directory, with the same repository contract and portable export format.
@@ -35,7 +35,7 @@ Do not replace these stores in one step. First inventory every durable data doma
 4. Test the supported browsers actually used by target learners, including current Chromium/Chrome/Edge and Firefox; test Safari where it is in the support target.
 5. Test two tabs and worker lifecycle/locking. The prototype enforces one active writer with Web Locks and rejects a second tab; verify lock release on normal close, tab close and worker crash.
 6. Prototype `opfs-sahpool` without changing global response headers. Verify worker bundling and WASM asset loading in Next.js/Netlify. Only test other VFS modes if required; any COOP/COEP change requires a full third-party asset and auth compatibility audit.
-7. Demonstrate export, import, encrypted backup/restore and integrity checks.
+7. Encrypted workspace backup and restore are implemented on staging. CI covers encryption/decryption, wrong-passphrase and tamper rejection, validation, atomic SQLite batch import, non-empty destination rejection, rollback, and post-restore content verification. Browser E2E completion is still pending.
 8. Demonstrate a full offline study workflow without Supabase credentials, login or AI-provider keys. The current SQLite adapter is intentionally not connected to production repositories, so this remains unverified.
 9. Measure bundle size, startup time, memory and query/write latency on low-end devices before deciding to ship it.
 
@@ -48,6 +48,16 @@ Do not replace these stores in one step. First inventory every durable data doma
 - Do not dual-write indefinitely. Establish one canonical local store per migrated domain and a safe, resumable migration path.
 - Preserve optional Supabase sync as a separate transport. It is not the local persistence layer.
 - Keep AI provider integration separate from all storage decisions.
+
+## Portable workspace backup implementation (staging)
+
+- `src/lib/local-first/workspaceBackup.ts` exports the active workspace to an encrypted `.scbackup` file and restores a selected file into a newly-created workspace.
+- `src/lib/local-first/crypto.ts` defines the versioned envelope: AES-GCM, PBKDF2-SHA-256 with 250,000 iterations, a 16-byte random salt, and a 12-byte random IV. A minimum 12-character passphrase is required. The plaintext backup is capped at 100 MB and 50,000 records.
+- The backup contains only records already stored in the active SQLite workspace. It does not silently claim to include legacy IndexedDB stores, account/cloud records, or files cached elsewhere.
+- Restore validates the envelope and each record, creates a separate workspace, and uses one SQLite transaction for the full record batch. The database refuses to import into a non-empty owner. Any insert failure rolls back the entire batch.
+- The restored workspace is activated only after record-count and per-record content verification. On failure, the previously active workspace remains selected. No existing workspace records are overwritten or deleted.
+- Settings exposes the backup controls. The passphrase is required for both export and restore; it is not recoverable by Shadecode.
+- The native/desktop backup workflow is not yet implemented or verified. The current implementation is browser/PWA-oriented.
 
 ## References
 
