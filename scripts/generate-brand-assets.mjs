@@ -119,8 +119,11 @@ if (existsSync(androidRes)) {
   write(join(androidRes, "drawable", "ic_launcher_foreground.xml"), foreground);
   write(join(androidRes, "drawable", "ic_launcher_monochrome.xml"), monochrome);
   write(join(androidRes, "drawable", "ic_launcher_background.xml"), background);
-  // minSdk is 26, so adaptive icons are always available; keep every ic_launcher variant identical so no stale logo can resurface.
-  for (const dir of ["mipmap", "mipmap-anydpi", "mipmap-anydpi-v26"]) write(join(androidRes, dir, "ic_launcher.xml"), adaptive);
+  // Adaptive icons belong in the API-26-qualified mipmap directory only.
+  // Keep roundIcon explicit so launchers resolving android:roundIcon get the same layered artwork.
+  const adaptiveDir = join(androidRes, "mipmap-anydpi-v26");
+  write(join(adaptiveDir, "ic_launcher.xml"), adaptive);
+  write(join(adaptiveDir, "ic_launcher_round.xml"), adaptive);
 }
 
 
