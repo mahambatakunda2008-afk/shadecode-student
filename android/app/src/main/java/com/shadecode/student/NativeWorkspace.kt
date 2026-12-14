@@ -4,6 +4,8 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 object NativeWorkspaceIdentity {
     private const val PREFIX = "workspace:"
@@ -42,20 +44,28 @@ class NativeWorkspaceRepository(
 ) {
     suspend fun allWorkspaces(): List<NativeWorkspaceSummary> = store.readLocalWorkspaces()
 
-    suspend fun getOrCreateActiveWorkspace(): NativeWorkspaceSummary {
+    suspend fun getOrCreateActiveWorkspace(): NativeWorkspaceSummary = creationMutex.withLock {
         val registry = store.readLocalWorkspaces()
         val activeId = store.readActiveWorkspaceId()
         val active = registry.firstOrNull { it.workspaceId == activeId }
         if (active != null) {
             ensureWorkspaceDatabase(active)
-            return active
+            active
+        } else {
+            createWorkspaceInternal("Learner workspace", activate = true)
         }
-        return createWorkspace("Learner workspace", activate = true)
     }
 
     suspend fun createWorkspace(
         label: String = "Learner workspace",
         activate: Boolean = true,
+    ): NativeWorkspaceSummary = creationMutex.withLock {
+        createWorkspaceInternal(label, activate)
+    }
+
+    private suspend fun createWorkspaceInternal(
+        label: String,
+        activate: Boolean,
     ): NativeWorkspaceSummary {
         val now = System.currentTimeMillis()
         val workspace = NativeWorkspaceSummary(
@@ -163,6 +173,7 @@ class NativeWorkspaceRepository(
         }.getOrDefault(false)
 
     companion object {
+        private val creationMutex = Mutex()
         const val MAX_RECORD_JSON_CHARS = 10 * 1024 * 1024
     }
 }
