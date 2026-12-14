@@ -20,6 +20,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -121,9 +122,9 @@ internal fun NativeTasksScreen(
                         Text("Subject", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                         subjects.forEach { subject ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Checkbox(
-                                    checked = selectedSubjectId == subject.id,
-                                    onCheckedChange = { if (it) selectedSubjectId = subject.id },
+                                RadioButton(
+                                    selected = selectedSubjectId == subject.id,
+                                    onClick = { selectedSubjectId = subject.id },
                                 )
                                 Text(subject.name)
                             }
@@ -153,6 +154,7 @@ internal fun NativeTasksScreen(
                                             localId, selectedSubjectId, cleanTitle, description.trim(), null, false,
                                         )
                                         val updatedTasks = tasks + localTask
+                                        tasks = updatedTasks
                                         withContext(Dispatchers.IO) {
                                             store.saveTasks(session.userId, updatedTasks)
                                             store.enqueuePendingOperation(
@@ -169,8 +171,9 @@ internal fun NativeTasksScreen(
                                         message = "Saved on this device. Sync is queued for when your connection returns."
                                         localTask
                                     }
-                                    tasks = (tasks + created).distinctBy { it.id }.sortedBy { it.dueDate.orEmpty() }
-                                    withContext(Dispatchers.IO) { store.saveTasks(session.userId, tasks) }
+                                    val updatedTasks = (tasks + created).distinctBy { it.id }.sortedBy { it.dueDate.orEmpty() }
+                                    tasks = updatedTasks
+                                    withContext(Dispatchers.IO) { store.saveTasks(session.userId, updatedTasks) }
                                     if (!created.id.startsWith("local-task-")) message = "Task saved and synced."
                                     title = ""
                                     description = ""
@@ -226,16 +229,17 @@ internal fun NativeTasksScreen(
                         checked = task.completed,
                         onCheckedChange = { checked ->
                             if (checked && !task.completed) {
-                                tasks = tasks.map { if (it.id == task.id) it.copy(completed = true) else it }
+                                val completedTasks = tasks.map { if (it.id == task.id) it.copy(completed = true) else it }
+                                tasks = completedTasks
                                 scope.launch {
                                     try {
                                         withContext(Dispatchers.IO) { api.completeTask(session, task.id) }
-                                        withContext(Dispatchers.IO) { store.saveTasks(session.userId, tasks) }
+                                        withContext(Dispatchers.IO) { store.saveTasks(session.userId, completedTasks) }
                                         message = "Task completed and synced."
                                     } catch (error: Exception) {
                                         if (isRetryableSyncFailure(error)) {
                                             withContext(Dispatchers.IO) {
-                                                store.saveTasks(session.userId, tasks)
+                                                store.saveTasks(session.userId, completedTasks)
                                                 store.enqueuePendingOperation(
                                                     session.userId,
                                                     "task_complete",
@@ -245,8 +249,9 @@ internal fun NativeTasksScreen(
                                             NativeSyncWorker.schedule(context)
                                             message = "Completion saved on this device. Sync is queued."
                                         } else {
-                                            tasks = tasks.map { if (it.id == task.id) it.copy(completed = false) else it }
-                                            withContext(Dispatchers.IO) { store.saveTasks(session.userId, tasks) }
+                                            val revertedTasks = tasks.map { if (it.id == task.id) it.copy(completed = false) else it }
+                                            tasks = revertedTasks
+                                            withContext(Dispatchers.IO) { store.saveTasks(session.userId, revertedTasks) }
                                             message = "Could not complete this task. Your task remains unchanged."
                                         }
                                     }
