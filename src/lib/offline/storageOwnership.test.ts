@@ -4,7 +4,7 @@ import {
   isOfflineLessonOwnedBy,
   offlineContentKey,
   offlineLessonKey,
-  summarizeOfflineMigrationInventory,
+  createOfflineMigrationInventory,
 } from "./storage";
 
 describe("offline data ownership boundaries", () => {
@@ -27,18 +27,19 @@ describe("offline data ownership boundaries", () => {
     expect(isOfflineContentOwnedBy(content, undefined)).toBe(false);
   });
 
-  it("summarizes only owner-scoped migration inventory without exposing payloads", () => {
-    const inventory = summarizeOfflineMigrationInventory({
-      lessons: [{ id: "lesson-1" }],
-      notes: [{ lessonId: "lesson-1", content: "private note" }],
-      quizzes: [{ lessonId: "lesson-1", questions: [] }],
-      offlineProgress: [],
-      tasks: [{ id: "task-1" }],
-      subjects: [{ id: "subject-1" }],
-      records: [{ entity: "progress" }, { entity: "study_state" }, { entity: "progress" }],
-      operations: [{ id: "op-1" }, { id: "op-2" }],
-      pendingOperations: [{ id: "op-2" }],
-      conflicts: [],
+  it("returns count-only owner-scoped migration inventory", () => {
+    const inventory = createOfflineMigrationInventory({
+      lessons: 1,
+      notes: 1,
+      quizzes: 1,
+      offlineProgress: 0,
+      tasks: 1,
+      subjects: 1,
+      localFirstRecords: 3,
+      localFirstOperations: 2,
+      pendingOperations: 1,
+      conflicts: 0,
+      localFirstEntities: { progress: 2, study_state: 1 },
     });
     expect(inventory.counts).toMatchObject({
       lessons: 1,
@@ -53,7 +54,7 @@ describe("offline data ownership boundaries", () => {
       conflicts: 0,
     });
     expect(inventory.localFirstEntities).toEqual({ progress: 2, study_state: 1 });
-    expect(JSON.stringify(inventory)).not.toContain("private note");
+    expect(JSON.stringify(inventory)).not.toContain("payload");
   });
 
   it("uses distinct storage keys for different owners of the same lesson", () => {
