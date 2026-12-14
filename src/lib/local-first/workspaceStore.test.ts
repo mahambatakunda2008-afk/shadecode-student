@@ -23,6 +23,20 @@ class MemoryBackend implements LocalWorkspaceBackend {
     if (!row || row.ownerId !== ownerId) return false;
     return this.rows.delete(id);
   }
+  async importRecords(ownerId: string, records: Array<Omit<WorkspaceRecord, "ownerId">>) {
+    if ([...this.rows.values()].some((row) => row.ownerId === ownerId)) {
+      throw new Error("Restore destination must be empty.");
+    }
+    const ids = new Set<string>();
+    for (const record of records) {
+      if (!record.id || !record.entity || ids.has(record.id) || record.schemaVersion !== 1) {
+        throw new Error("Invalid import record.");
+      }
+      ids.add(record.id);
+    }
+    for (const record of records) this.rows.set(record.id, { ...record, ownerId });
+    return records.length;
+  }
   async close() { this.closed = true; }
 }
 
@@ -58,6 +72,44 @@ describe("LocalWorkspaceStore", () => {
     const store = new LocalWorkspaceStore({ resolveWorkspaceId: () => "account-user-123", createBackend });
     await expect(store.put({ id: "x", entity: "notes", payload: null })).rejects.toThrow(/workspace/i);
     expect(createBackend).not.toHaveBeenCalled();
+  });
+
+  it("imports a validated backup atomically under the active workspace owner", async () => {
+    const backend = new MemoryBackend();
+    const store = new LocalWorkspaceStore({
+      resolveWorkspaceId: () => "workspace:restored",
+      createBackend: () => backend,
+    });
+    const imported = await store.importRecords([{
+      id: "lesson-note:1",
+      entity: "lesson-note",
+      payload: { content: "Recovered" },
+      updatedAt: 123,
+      schemaVersion: 1,
+    }]);
+    expect(imported).toBe(1);
+    expect(await store.get("lesson-note:1")).toMatchObject({
+      ownerId: "workspace:restored",
+      payload: { content: "Recovered" },
+    });
+  });
+
+  it("refuses to import into a non-empty workspace without changing it", async () => {
+    const backend = new MemoryBackend();
+    const store = new LocalWorkspaceStore({
+      resolveWorkspaceId: () => "workspace:existing",
+      createBackend: () => backend,
+    });
+    await store.put({ id: "existing", entity: "lesson-note", payload: { content: "Keep me" } });
+    await expect(store.importRecords([{
+      id: "incoming",
+      entity: "lesson-note",
+      payload: { content: "Do not overwrite" },
+      updatedAt: 456,
+      schemaVersion: 1,
+    }])).rejects.toThrow(/empty/i);
+    expect(await store.list()).toHaveLength(1);
+    expect(await store.get("existing")).toMatchObject({ payload: { content: "Keep me" } });
   });
 
   it("closes and recreates a failed backend on a later attempt", async () => {
