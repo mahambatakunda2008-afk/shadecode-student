@@ -61,7 +61,7 @@ This inventory means native Vercel dependence is broader than the two AI adapter
 
 ### 5. Hosting configuration visibility
 
-The Supabase project `shadecode-student` is active and healthy. It now has one deployed Edge Function, `native-exam-paper` (version 2, `verify_jwt=true`). There were no Edge Functions before this migration. The recursive tracked-file tree contains no root `vercel.json`, `netlify.toml`, `render.yaml` or `wrangler.toml` deployment configuration. The repository does contain `worker/index.js`, but its comments and implementation identify it as service-worker code for browser push notifications, not a Cloudflare deployment worker.
+The Supabase project `shadecode-student` is active and healthy. It now has two deployed Edge Functions: `native-exam-paper` (version 2) and `native-focus-complete` (version 1); both use `verify_jwt=true`. There were no Edge Functions before this migration. The recursive tracked-file tree contains no root `vercel.json`, `netlify.toml`, `render.yaml` or `wrangler.toml` deployment configuration. The repository does contain `worker/index.js`, but its comments and implementation identify it as service-worker code for browser push notifications, not a Cloudflare deployment worker.
 
 This means the official-site Cloudflare deployment configuration is not established by this Student repository alone. It may live in a separate website/worker repository or in the Cloudflare dashboard.
 
@@ -160,9 +160,10 @@ The current audit does not authorize choosing B automatically. Native parity is 
 | Select final Edge Function/Worker split | Pending implementation design |
 | Remove hardcoded Vercel origin from native generation and Verify adapters | Committed; adapters now use `BuildConfig.APP_BASE_URL` |
 | Migrate native past-paper signed URL endpoint | Source committed; Supabase Edge Function v2 active with `verify_jwt=true`; full authenticated request test still pending |
-| Supabase Edge Function inventory | `native-exam-paper` deployed (version 2, JWT verification enabled) |
+| Migrate native focus completion endpoint | Source committed; Edge Function v1 active; focus session RLS confirmed; guarded `increment_profile_xp` migration applied; full authenticated request test still pending |
+| Supabase Edge Function inventory | `native-exam-paper` v2 and `native-focus-complete` v1 deployed; JWT verification enabled on both |
 | CI on adapter commit | Typecheck and lint passed; 8 stale Android theme assertions failed. Test now reads `StudentTheme.kt`; the corrected CI run is still in progress |
-| Android workflow on adapter commit | Cancelled before jobs were exposed; no build result |\n| Migrate native server routes (generation, Verify, tasks, focus, papers, Exam Sim) | Paper signed-URL route migrated in source and deployed; remaining six route families still use the app backend |
+| Android workflow on adapter commit | Cancelled before jobs were exposed; no build result |\n| Migrate native server routes (generation, Verify, tasks, focus, papers, Exam Sim) | Paper signed-URL and focus completion migrated in source and deployed; remaining five route families still use the app backend |
 | Migrate exam outbox processor | Not started |
 | Remove Vercel deployment | Not authorized; blocked by dependencies |
 | Confirm official-site Cloudflare configuration in this repository | Not present in tracked root configuration |
