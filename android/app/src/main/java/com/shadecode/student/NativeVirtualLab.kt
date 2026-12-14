@@ -66,7 +66,7 @@ internal fun NativeVirtualLabScreen(
     LaunchedEffect(repository) {
         val session = withContext(Dispatchers.IO) { store.readSession() }
         accountId = session?.userId?.takeIf { it.isNotBlank() }
-        val workspace = withContext(Dispatchers.IO) { repository.getOrCreateActiveWorkspace() }
+        val workspace = withContext(Dispatchers.IO) { repository.getOrCreateActiveWorkspace(accountId) }
         workspaceId = workspace.workspaceId
         readings = withContext(Dispatchers.IO) { repository.readVirtualLabNotebook(workspaceId) }
         // Keep earlier account-scoped notebook entries visible but read-only.
