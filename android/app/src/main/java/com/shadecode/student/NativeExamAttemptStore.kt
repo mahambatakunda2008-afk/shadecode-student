@@ -23,7 +23,7 @@ object NativeExamAttemptStore {
     /** Imports the matching account's old snapshot, deleting it only after Room commits it. */
     suspend fun read(context: Context, userId: String): SavedAttempt? {
         if (userId.isBlank()) return null
-        val dao = NativeDatabase.get(context).examAttempts()
+        val dao = NativeDatabase.get(context, userId).examAttempts()
         dao.get(userId)?.let { return it.toSavedAttempt() }
         val prefs = legacyPrefs(context)
         val raw = prefs.getString(legacyKey(userId), null) ?: return null
@@ -53,7 +53,7 @@ object NativeExamAttemptStore {
         taking: Boolean, deadlineMillis: Long, submissionPending: Boolean = false,
     ) {
         if (userId.isBlank()) return
-        val dao = NativeDatabase.get(context).examAttempts()
+        val dao = NativeDatabase.get(context, userId).examAttempts()
         val previous = dao.get(userId)
         dao.save(
             NativeExamAttemptEntity(
@@ -70,7 +70,7 @@ object NativeExamAttemptStore {
 
     suspend fun clear(context: Context, userId: String) {
         if (userId.isBlank()) return
-        NativeDatabase.get(context).examAttempts().clear(userId)
+        NativeDatabase.get(context, userId).examAttempts().clear(userId)
         legacyPrefs(context).edit().remove(legacyKey(userId)).commit()
     }
 }
