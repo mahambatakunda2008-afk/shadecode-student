@@ -34,6 +34,28 @@ class NativeStore(private val context: Context) {
         context.nativeStore.edit { it[activeWorkspaceId] = workspaceId }
     }
 
+
+    suspend fun readWorkspaceIdForAccount(accountId: String): String? {
+        require(accountId.isNotBlank()) { "An account ID is required for its local workspace mapping." }
+        val key = stringPreferencesKey("workspace_for_account_${accountStorageKey(accountId)}")
+        return context.nativeStore.data.first()[key]?.takeIf(NativeWorkspaceIdentity::isValid)
+    }
+
+    suspend fun saveWorkspaceIdForAccount(accountId: String, workspaceId: String) {
+        require(accountId.isNotBlank()) { "An account ID is required for its local workspace mapping." }
+        require(NativeWorkspaceIdentity.isValid(workspaceId)) { "Invalid local workspace ID." }
+        val key = stringPreferencesKey("workspace_for_account_${accountStorageKey(accountId)}")
+        context.nativeStore.edit { it[key] = workspaceId }
+    }
+
+    private fun accountStorageKey(accountId: String): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(accountId.toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { byte ->
+            (byte.toInt() and 0xff).toString(16).padStart(2, '0')
+        }
+    }
+
     suspend fun readLocalWorkspaces(): List<NativeWorkspaceSummary> {
         val encoded = context.nativeStore.data.first()[localWorkspaces] ?: return emptyList()
         return runCatching {
