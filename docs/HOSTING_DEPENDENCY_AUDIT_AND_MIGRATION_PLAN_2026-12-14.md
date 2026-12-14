@@ -182,3 +182,14 @@ The Vercel project environment inventory was inspected by variable name only; se
 The connected Supabase management tools currently expose Edge Function deployment and inspection, but no production Edge Function secret-setting operation. Do not read/decrypt provider secrets just to move them. Before a portable runtime can serve production AI requests, the required provider credentials must be added securely to Supabase Edge Function Secrets (or another approved server-side secret store), and a non-secret configuration check plus authenticated end-to-end test must pass.
 
 **Current migration gate:** portable runtime extraction and secret provisioning are not yet complete. Exam Sim generation, Exam Sim marking, Learn, Verify and scheduled exam-outbox processing remain on their existing server paths. No native traffic has been switched to an unverified AI endpoint.
+
+
+## Exam outbox portability implementation (2026-12-14)
+
+- Added `supabase/functions/process-exam-outbox/index.ts` and deployed Supabase Edge Function `process-exam-outbox` (version 1, ACTIVE).
+- The function is a server-side worker. It uses the Supabase-injected service-role credential and requires a constant-time-equivalent shared-secret header check (`x-cron-secret`) before doing any work. Platform JWT verification is disabled because the worker authenticates the scheduled caller with its own shared secret; this is not a public unauthenticated job.
+- The worker preserves the existing database sequence: claim up to 10 jobs with `claim_exam_completion_outbox`; persist the durable `exam.completed` Cortex event; record exam score memory; project each topic mastery result; record completion analytics; invalidate recommendation cache; and finish the claim-token lease. Failed jobs are returned to pending through the existing retry/backoff RPC.
+- The old Next.js worker and existing scheduled workflow remain untouched. No job processing traffic has been redirected yet.
+- A separate manual GitHub Actions workflow, `.github/workflows/process-exam-outbox-supabase.yml`, is added as the first controlled invocation path. It uses the existing repository secret `CRON_SECRET` and calls the Supabase function.
+- **Cutover gate:** Set the Supabase Edge Function secret `CRON_SECRET` to the same value as the GitHub repository secret `CRON_SECRET` in Supabase Dashboard → Edge Functions → Secrets. Then run the manual workflow and verify a successful response and database effects. Only after that should the scheduled workflow be redirected from Vercel to Supabase.
+- The Supabase deployment is confirmed ACTIVE. A real authenticated/secret-backed processing run has not yet been performed because the secret has not been provisioned through the connected tools. No production outbox jobs have been claimed by the new function as part of this deployment.
