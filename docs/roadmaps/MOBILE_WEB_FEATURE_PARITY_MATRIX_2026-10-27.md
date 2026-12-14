@@ -295,3 +295,14 @@ Build the native Exam Simulation around existing indexed paper records rather th
 - The confirmation explains that the paper is removed from this device and can be downloaded again when connected. It does not delete any server-side source paper.
 - Source commit: `7722a5435091efa009fbe264d11859b9e3034880`.
 - **Build investigation:** Android workflow `40745178820` failed during the environment's **Validate Android project** step while installing Android NDK `27.0.12077973`, with `java.util.zip.ZipException: Archive is not a ZIP archive`. This occurred before the app compile step, so it does not establish a Kotlin source failure. CI for the responsive filter change passed (`40745178085`), but Android compilation must pass on a fresh run before the recent UI changes are considered build-verified. No physical-device test is claimed.
+
+
+## Execution update: native local-data isolation
+
+- [x] Changed the Room database from one shared device-wide file to a deterministic per-account database file, keyed by a SHA-256 digest of the authenticated learner ID.
+- [x] Updated the student shell and WorkManager sync worker to open the active learner's database only.
+- [x] Added unit tests for stable file naming, distinct accounts, no raw account-ID disclosure in filenames, and rejection of blank account IDs.
+- [x] Kept sign-out non-destructive: cached data and queued work remain private to the account rather than being wiped.
+- [ ] Android CI must pass for the exact commit before calling the change build-verified.
+- [ ] Test account A sign-out/account B sign-in and the reverse on a device or emulator; verify subjects, lessons, progress, and exam attempts never cross account boundaries.
+- [ ] The legacy shared database is deliberately not auto-imported because its subject/lesson rows have no owner field. It remains untouched on disk; any future migration needs a trustworthy ownership record rather than guessing.
