@@ -191,13 +191,14 @@ class NativeApi {
         )
     }
 
+    /** Complete a task directly through Supabase; the function also records its canonical Cortex event. */
     fun completeTask(session: NativeSession, taskId: String) {
+        require(taskId.matches(Regex("[0-9a-fA-F-]{36}"))) { "A valid task ID is required." }
         request(
             "PUT",
-            "/api/tasks/$taskId/complete",
+            "/functions/v1/native-task-complete?taskId=${java.net.URLEncoder.encode(taskId, "UTF-8")}",
             "{}",
             accessToken = session.accessToken,
-            urlBase = appBaseUrl(),
         )
     }
 
