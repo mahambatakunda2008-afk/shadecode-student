@@ -15,12 +15,12 @@ const SUBJECT_ALIASES: Record<string, string> = {
 function normalizeSubjectKey(value: unknown): string {
   if (typeof value !== "string") return "";
   return value.trim().toLowerCase().replace(/&/g, "and")
-    .replace(/[^\\p{L}\\p{N}]+/gu, " ").replace(/\\s+/g, " ").trim();
+    .replace(/[^\p{L}\p{N}]+/gu, " ").replace(/\s+/g, " ").trim();
 }
 
 function canonicalizeSubjectName(value: string): string {
   const key = normalizeSubjectKey(value);
-  return SUBJECT_ALIASES[key] ?? value.trim().replace(/\\s+/g, " ");
+  return SUBJECT_ALIASES[key] ?? value.trim().replace(/\s+/g, " ");
 }
 
 function uniqueCanonical(values: unknown): string[] {
@@ -49,7 +49,7 @@ Deno.serve(async (request: Request) => {
   if (request.method !== "GET") return json({ error: "Method not allowed." }, 405);
 
   const authorization = request.headers.get("authorization") ?? "";
-  const token = authorization.match(/^Bearer\\s+(.+)$/i)?.[1]?.trim();
+  const token = authorization.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
   if (!token) return json({ error: "Unauthorized" }, 401);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
