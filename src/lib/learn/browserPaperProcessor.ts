@@ -7,7 +7,7 @@ import {
   type PaperIngestionPage,
   type PaperIngestionVisionPage,
 } from "./paperIngestionContract";
-import { pagesRequiringVisualInspection } from "./paperLearningCore";
+import { pagesRequiringVisualInspection, resolvePaperPageRange } from "./paperLearningCore";
 import { countPdfImageOperations, countPdfVectorGraphicOperations } from "./paperVisualDetection";
 
 let workerConfigured = false;
@@ -78,7 +78,11 @@ function canvasPage(page: any): Promise<{ data: string; width: number; height: n
 }
 
 /** Extract text and render original page images in the browser, without server canvas bindings. */
-export async function extractPaperInBrowser(file: File, includeVisuals = true): Promise<PaperIngestionPayload> {
+export async function extractPaperInBrowser(
+  file: File,
+  includeVisuals = true,
+  pageRange?: { start?: string; end?: string },
+): Promise<PaperIngestionPayload> {
   if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) throw new Error("Choose a PDF question paper.");
   if (file.size < 1 || file.size > PAPER_INGESTION_LIMITS.maxFileBytes) throw new Error("PDF must be smaller than 12 MB.");
   if (typeof window === "undefined") throw new Error("PDF processing is available in the browser app.");
@@ -122,7 +126,9 @@ export async function extractPaperInBrowser(file: File, includeVisuals = true): 
     }
     const visionPages: PaperIngestionVisionPage[] = [];
     let totalVisionBytes = 0;
-    const requiredVisualPages = pagesRequiringVisualInspection(pages);
+    const range = resolvePaperPageRange(pageRange?.start ?? null, pageRange?.end ?? null, pages.length);
+    const requiredVisualPages = pagesRequiringVisualInspection(pages)
+      .filter(pageNumber => pageNumber >= range.start && pageNumber <= range.end);
     for (const pageNumber of (includeVisuals ? requiredVisualPages : [])) {
       const page = await pdf.getPage(pageNumber);
       const rendered = await canvasPage(page);
