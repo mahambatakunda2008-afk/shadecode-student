@@ -99,7 +99,7 @@ for (const [file, text] of Object.entries(outputs)) write(file, text);
 // Skipped when the android/ project is absent (e.g. a web-only checkout).
 const androidRes = join(root, "android", "app", "src", "main", "res");
 if (existsSync(androidRes)) {
-  const S = 0.115; // glyph ~61dp tall inside the 108dp adaptive canvas (66dp safe zone)
+  const S = 0.10; // glyph ~53dp tall, with more breathing room inside the 108dp adaptive canvas
   const tx = f(54 - C.x * S);
   const ty = f(54 - C.y * S);
   const g = geo.gradients[0];
