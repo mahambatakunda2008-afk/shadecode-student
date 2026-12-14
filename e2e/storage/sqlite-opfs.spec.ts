@@ -124,7 +124,7 @@ test("restores a workspace atomically and refuses to overwrite a non-empty owner
   }, { ownerId });
   expect(imported).toBe(2);
 
-  const records = await page.evaluate(async ({ ownerId }) => window.__storageTest!.list(ownerId), { ownerId }) as unknown as unknown as Array<{ id: string; ownerId: string; entity: string; payload: { title: string; score: number } }>;
+  const records = await page.evaluate(async ({ ownerId }) => window.__storageTest!.list(ownerId), { ownerId }) as unknown as Array<{ id: string; ownerId: string; entity: string; payload: { title: string; score: number } }>;
   expect(records).toHaveLength(2);
   expect(records.map((record) => record.id).sort()).toEqual(["lesson-note:one", "lesson-progress:one"]);
 
@@ -138,7 +138,7 @@ test("restores a workspace atomically and refuses to overwrite a non-empty owner
     },
   ]), { ownerId })).rejects.toThrow(/new, empty workspace/i);
 
-  const unchanged = await page.evaluate(async ({ ownerId }) => window.__storageTest!.list(ownerId), { ownerId }) as Array<{ id: string; ownerId: string; entity: string; payload: { title: string; score: number } }>;
+  const unchanged = await page.evaluate(async ({ ownerId }) => window.__storageTest!.list(ownerId), { ownerId }) as unknown as Array<{ id: string; ownerId: string; entity: string; payload: { title: string; score: number } }>;
   expect(unchanged).toHaveLength(2);
   expect(unchanged.some((record) => JSON.stringify(record.payload).includes("Must not overwrite"))).toBe(false);
   await page.evaluate(async () => window.__storageTest!.close());
