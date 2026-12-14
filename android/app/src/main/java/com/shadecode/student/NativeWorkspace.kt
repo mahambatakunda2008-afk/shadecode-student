@@ -129,20 +129,18 @@ class NativeWorkspaceRepository(
         }
     }
 
-    private fun ensureWorkspaceDatabase(workspace: NativeWorkspaceSummary) {
+    private suspend fun ensureWorkspaceDatabase(workspace: NativeWorkspaceSummary) {
         val dao = NativeDatabase.getForWorkspace(context, workspace.workspaceId).workspaces()
         // Workspace metadata is duplicated in the registry for device-level discovery.
         // The database row is a local integrity marker, not an account association.
-        kotlinx.coroutines.runBlocking {
-            dao.insertWorkspace(
-                NativeWorkspaceEntity(
-                    workspaceId = workspace.workspaceId,
-                    label = workspace.label,
-                    createdAt = workspace.createdAt,
-                    updatedAt = workspace.updatedAt,
-                ),
-            )
-        }
+        dao.insertWorkspace(
+            NativeWorkspaceEntity(
+                workspaceId = workspace.workspaceId,
+                label = workspace.label,
+                createdAt = workspace.createdAt,
+                updatedAt = workspace.updatedAt,
+            ),
+        )
     }
 
     private fun NativeWorkspaceRecordEntity.toRecord() = NativeWorkspaceRecord(
