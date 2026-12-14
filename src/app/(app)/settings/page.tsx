@@ -27,6 +27,7 @@ import { LearningModeCard } from "@/components/settings/LearningModeCard";
 import { getAcademicExperience, normalizeStudyLevel } from "@/lib/academic/experience";
 import { resolveUser } from "@/lib/offline/resolveUser";
 import { ShadecodeFeatureIcon } from "@/components/brand/ShadecodeFeatureIcon";
+import { WorkspaceBackupCard } from "@/components/settings/WorkspaceBackupCard";
 
 export default function Settings() {
   const [username, setUsername] = useState("");
@@ -276,6 +277,8 @@ export default function Settings() {
 
       <section aria-label="Learning mode" className="mt-4"><LearningModeCard /></section>
 
+      <section aria-label="Local data backup" className="mt-4"><WorkspaceBackupCard /></section>
+
       <section aria-label="Connected tools" className="mt-4 grid gap-4">
         <WhatsAppSettingsCard />
         <ShadeNetSettingsCard />
@@ -293,7 +296,7 @@ export default function Settings() {
       </section>
 
       <footer className="mt-6 flex flex-col gap-3 border-t border-[var(--card-border)] pt-5 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-[var(--muted-foreground)]">Your learning data and saved work stay connected to your account.</p>
+        <p className="text-sm text-[var(--muted-foreground)]">Workspace-backed learning data stays on this device. Account sync remains a separate, optional layer where supported.</p>
         <button type="button" onClick={() => void handleSignOut()} disabled={signingOut} className="ssc-button ssc-button-danger self-start">
           <LogOut size={18} aria-hidden="true" />
           {signingOut ? "Signing out…" : "Sign out"}
