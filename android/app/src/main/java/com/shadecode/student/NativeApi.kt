@@ -263,9 +263,8 @@ class NativeApi {
         val response = JSONObject(
             request(
                 "GET",
-                "/api/native/exam-hub/papers/${java.net.URLEncoder.encode(paperId, "UTF-8")}",
+                "/functions/v1/native-exam-paper?paperId=${java.net.URLEncoder.encode(paperId, "UTF-8")}",
                 accessToken = session.accessToken,
-                urlBase = appBaseUrl(),
             )
         )
         val signedUrl = response.optString("signedUrl")
