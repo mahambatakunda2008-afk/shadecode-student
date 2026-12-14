@@ -306,3 +306,10 @@ Build the native Exam Simulation around existing indexed paper records rather th
 - [ ] Android CI must pass for the exact commit before calling the change build-verified.
 - [ ] Test account A sign-out/account B sign-in and the reverse on a device or emulator; verify subjects, lessons, progress, and exam attempts never cross account boundaries.
 - [ ] The legacy shared database is deliberately not auto-imported because its subject/lesson rows have no owner field. It remains untouched on disk; any future migration needs a trustworthy ownership record rather than guessing.
+
+
+### Native system-back handling
+
+- [x] Exam Hub and Exam Simulation consume Android system Back to return to the native student workspace instead of exiting the activity.
+- [x] The native lesson reader consumes system Back to return to the lesson list.
+- [ ] Verify nested dialog/reader/back-stack behavior on Android 9 and a current Android release; emulator/physical-device acceptance remains pending.
