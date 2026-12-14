@@ -1,6 +1,6 @@
 # ADR: File-backed local workspace for Cortex OS
 
-Status: staged prototype, encrypted backup, and transactional restore implemented; browser validation is in CI; production integration remains blocked on broader recovery and offline-workflow evidence
+Status: staged prototype, encrypted backup, and transactional restore implemented; Chromium CI verification passed; production integration remains blocked on broader recovery and offline-workflow evidence
 Date: 2026-12-12
 Branch: infra/netlify-staging
 
@@ -35,7 +35,7 @@ Do not replace these stores in one step. First inventory every durable data doma
 4. Test the supported browsers actually used by target learners, including current Chromium/Chrome/Edge and Firefox; test Safari where it is in the support target.
 5. Test two tabs and worker lifecycle/locking. The prototype enforces one active writer with Web Locks and rejects a second tab; verify lock release on normal close, tab close and worker crash.
 6. Prototype `opfs-sahpool` without changing global response headers. Verify worker bundling and WASM asset loading in Next.js/Netlify. Only test other VFS modes if required; any COOP/COEP change requires a full third-party asset and auth compatibility audit.
-7. Encrypted workspace backup and restore are implemented on staging. CI covers encryption/decryption, wrong-passphrase and tamper rejection, validation, atomic SQLite batch import, non-empty destination rejection, rollback, and post-restore content verification. Browser E2E completion is still pending.
+7. Encrypted workspace backup and restore are implemented on staging. Full CI run `49276631796` passed typecheck, lint, unit tests, build, and Chromium/OPFS browser tests. Coverage includes encryption/decryption, wrong-passphrase and tamper rejection, validation, owner-composite record keys, atomic SQLite batch import, non-empty destination rejection, rollback, and post-restore content verification.
 8. Demonstrate a full offline study workflow without Supabase credentials, login or AI-provider keys. The current SQLite adapter is intentionally not connected to production repositories, so this remains unverified.
 9. Measure bundle size, startup time, memory and query/write latency on low-end devices before deciding to ship it.
 
