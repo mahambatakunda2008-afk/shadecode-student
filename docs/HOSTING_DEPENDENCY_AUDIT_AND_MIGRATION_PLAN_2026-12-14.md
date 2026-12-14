@@ -165,7 +165,7 @@ The current audit does not authorize choosing B automatically. Native parity is 
 | Supabase Edge Function inventory | `native-exam-paper` v2, `native-focus-complete` v1 and `native-task-complete` v4 deployed; JWT verification enabled on all |
 | CI on latest migration audit commit | Typecheck, lint, tests and production build passed; Android App build passed |
 | Android workflow on latest migration audit commit | Build completed successfully |\n| Migrate native server routes (generation, Verify, tasks, focus, papers, Exam Sim) | Task completion, focus completion and paper signed-URL migrated in source and deployed; four AI/Exam Sim route families still use the app backend |
-| Migrate exam outbox processor | Not started |
+| Migrate exam outbox processor | Portable Supabase Edge Function deployed (v2); controlled invocation pending shared-secret provisioning and verification |
 | Remove Vercel deployment | Not authorized; blocked by dependencies |
 | Confirm official-site Cloudflare configuration in this repository | Not present in tracked root configuration |
 
@@ -186,8 +186,8 @@ The connected Supabase management tools currently expose Edge Function deploymen
 
 ## Exam outbox portability implementation (2026-12-14)
 
-- Added `supabase/functions/process-exam-outbox/index.ts` and deployed Supabase Edge Function `process-exam-outbox` (version 1, ACTIVE).
-- The function is a server-side worker. It uses the Supabase-injected service-role credential and requires a constant-time-equivalent shared-secret header check (`x-cron-secret`) before doing any work. Platform JWT verification is disabled because the worker authenticates the scheduled caller with its own shared secret; this is not a public unauthenticated job.
+- Added `supabase/functions/process-exam-outbox/index.ts` and deployed Supabase Edge Function `process-exam-outbox` (version 2, ACTIVE).
+- The function is a server-side worker. It uses the Supabase-injected service-role credential and requires a SHA-256 digest comparison with a constant-time byte comparison for the shared-secret header (`x-cron-secret`) before doing any work. Platform JWT verification is disabled because the worker authenticates the scheduled caller with its own shared secret; this is not a public unauthenticated job.
 - The worker preserves the existing database sequence: claim up to 10 jobs with `claim_exam_completion_outbox`; persist the durable `exam.completed` Cortex event; record exam score memory; project each topic mastery result; record completion analytics; invalidate recommendation cache; and finish the claim-token lease. Failed jobs are returned to pending through the existing retry/backoff RPC.
 - The old Next.js worker and existing scheduled workflow remain untouched. No job processing traffic has been redirected yet.
 - A separate manual GitHub Actions workflow, `.github/workflows/process-exam-outbox-supabase.yml`, is added as the first controlled invocation path. It uses the existing repository secret `CRON_SECRET` and calls the Supabase function.
