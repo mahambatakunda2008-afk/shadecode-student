@@ -338,7 +338,7 @@ private fun LoginScreen(onSignedIn: (NativeSession) -> Unit, sessionStore: Nativ
 @Composable
 private fun StudentShell(session: NativeSession, onSignOut: () -> Unit, sessionStore: NativeStore) {
     val appContext = LocalContext.current
-    val api = remember { NativeApi() }; val database = remember { NativeDatabase.get(sessionStore.context()) }
+    val api = remember { NativeApi() }; val database = remember(session.userId) { NativeDatabase.get(sessionStore.context(), session.userId) }
     var profile by remember { mutableStateOf<NativeProfile?>(null) }; var subjects by remember { mutableStateOf<List<NativeSubjectEntity>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }; var error by remember { mutableStateOf<String?>(null) }; var selected by remember { mutableStateOf(0) }
     var showExamHub by remember { mutableStateOf(false) }
