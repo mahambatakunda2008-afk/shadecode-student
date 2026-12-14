@@ -77,8 +77,8 @@ export default function OsmosisWorkbench() {
       updatedAt: now,
       evidence: [...current.evidence.filter(item => item.id !== "osmosis-current-state"), {
         id: "osmosis-current-state",
-        kind: "simulation_result",
-        evidenceType: "simulated_activity",
+        kind: "data_table",
+        evidenceType: "learner_recorded_measurement",
         createdAt: current.evidence.find(item => item.id === "osmosis-current-state")?.createdAt ?? now,
         updatedAt: now,
         payload: {
