@@ -1,16 +1,13 @@
-import { localWorkspaceStore } from "./workspaceStore";
+import { localWorkspaceStore, type LocalWorkspaceStore } from "./workspaceStore";
 import type { WorkspaceJson } from "../storage/sqliteWorkspace";
 
-export interface WorkspaceLessonNote {
+export interface WorkspaceLessonNote extends Record<string, WorkspaceJson> {
   lessonId: string;
   content: string;
   savedAt: string;
 }
 
-type NoteStore = {
-  get(recordId: string): Promise<{ entity: string; payload: unknown } | null>;
-  put(record: { id: string; entity: string; payload: WorkspaceJson }): Promise<void>;
-};
+export type NoteStore = Pick<LocalWorkspaceStore, "get" | "put">;
 
 export const lessonNoteRecordId = (lessonId: string) => `lesson-notes:${lessonId}`;
 
@@ -30,7 +27,7 @@ export async function readWorkspaceLessonNote(
 ): Promise<WorkspaceLessonNote | null> {
   if (!lessonId.trim()) return null;
   try {
-    const record = await store.get(lessonNoteRecordId(lessonId));
+    const record = await store.get<WorkspaceLessonNote>(lessonNoteRecordId(lessonId));
     if (!record || record.entity !== "lesson-note" || !isWorkspaceLessonNote(record.payload, lessonId)) return null;
     return record.payload;
   } catch {
@@ -50,7 +47,7 @@ export async function saveWorkspaceLessonNote(
     await store.put({
       id: lessonNoteRecordId(note.lessonId),
       entity: "lesson-note",
-      payload: { lessonId: note.lessonId, content: note.content, savedAt: note.savedAt },
+      payload: note,
     });
     return true;
   } catch {
