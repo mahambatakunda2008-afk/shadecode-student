@@ -3,6 +3,7 @@ package com.shadecode.student
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -128,7 +129,7 @@ internal fun NativeVirtualLabScreen(
 }
 
 @Composable
-private fun LabCard(title: String, description: String, content: @Composable Column.() -> Unit) {
+private fun LabCard(title: String, description: String, content: @Composable ColumnScope.() -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(18.dp)) {
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -143,5 +144,17 @@ private fun ResultLine(label: String, value: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, fontWeight = FontWeight.Bold)
+    }
+}
+
+
+@Composable
+internal fun NativeVirtualLabEntryCard(onOpen: () -> Unit) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(18.dp)) {
+        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Virtual Lab", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("Run interactive Physics, Biology and Chemistry investigations. Models work on this device without a network connection.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Button(onClick = onOpen, modifier = Modifier.fillMaxWidth()) { Text("Open Virtual Lab") }
+        }
     }
 }
