@@ -9,6 +9,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -349,6 +350,11 @@ private fun StudentShell(session: NativeSession, onSignOut: () -> Unit, sessionS
     var focusCompletionHandled by remember { mutableStateOf(false) }
     var focusStatus by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+
+    // Nested native workspaces consume system Back before the activity can exit.
+    BackHandler(enabled = showExamHub || showExamSimulation) {
+        if (showExamSimulation) showExamSimulation = false else showExamHub = false
+    }
 
     // Re-enqueue durable work on app restart. This closes the small crash window
     // between persisting a queued operation and scheduling WorkManager.
