@@ -418,14 +418,14 @@ export default function LessonDetailPage() {
       if (hasPending && accountProgress) pendingAccountProgress = accountProgress;
     }
     const candidates = [workspaceProgress, pendingAccountProgress].filter(Boolean) as Array<{
-      progress: number; completed: boolean; lastUpdated: string;
+      progress: number; completed: boolean;
     }>;
-    const newest = candidates.sort((a, b) => Date.parse(b.lastUpdated) - Date.parse(a.lastUpdated))[0];
-    if (!newest) return base;
+    if (!candidates.length) return base;
     return {
       ...base,
-      progress: Math.max(base.progress ?? 0, newest.progress),
-      completed: Boolean(base.completed || newest.completed),
+      // Progress is monotonic: a stale copy must never roll back stronger work.
+      progress: Math.max(base.progress ?? 0, ...candidates.map(candidate => candidate.progress)),
+      completed: Boolean(base.completed || candidates.some(candidate => candidate.completed)),
     };
   };
 
