@@ -70,7 +70,7 @@ const evidenceKinds: VirtualLabEvidenceKind[] = [
   "drawing", "written_response", "simulation_result", "report", "file_reference",
 ];
 const evidenceTypes: VirtualLabEvidenceType[] = [
-  "simulated_activity", "written_practical_knowledge", "learner_self_assessment",
+  "simulated_activity", "learner_recorded_measurement", "written_practical_knowledge", "learner_self_assessment",
   "automated_check", "teacher_review", "verified_physical_hands_on",
 ];
 
