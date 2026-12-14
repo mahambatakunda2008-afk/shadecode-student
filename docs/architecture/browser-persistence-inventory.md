@@ -94,6 +94,10 @@ Local reads and writes are scoped by workspace. Cloud sync is separately authori
 - Sign-out preserves local data; account switching never silently changes local ownership.
 - Server sync always verifies account authorization independently of local IDs.
 
+## Domain-by-domain migration plan
+
+See [workspace-migration-matrix.md](./workspace-migration-matrix.md) for the source-to-workspace disposition, per-domain migration gates, and the non-destructive implementation order.
+
 ## Current safety boundary
 
 SQLite is used only by additive workspace mirrors; legacy repositories and account-owned sync remain authoritative for their existing paths. No legacy IndexedDB store has been deleted, rewritten, or bulk-migrated. The backup does not yet cover legacy IndexedDB, operation history, or downloaded assets. Do not treat the passing Chromium tests as proof that the whole application is provider-independent.
