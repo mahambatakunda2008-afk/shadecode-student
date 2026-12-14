@@ -98,6 +98,8 @@ dependencies {
     implementation("com.google.mlkit:text-recognition:16.0.1")
     // Native PDF text extraction. Rendering remains on Android PdfRenderer.
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
+    // PDFBox Android's optional JPX decoder is needed for JPEG 2000 images in source PDFs.
+    implementation("io.github.michaldvorak-gemalto:jp2-android:1.0.5")
     ksp("androidx.room:room-compiler:2.7.0")
     testImplementation("junit:junit:4.13.2")
     debugImplementation("androidx.compose.ui:ui-tooling")
