@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { RotateCcw, Plus, Minus, FlaskConical, CheckCircle2 } from "lucide-react";
+import CortexReviewPanel from "./CortexReviewPanel";
 import { simulateStrongAcidBaseTitration } from "@/lib/virtual-lab/simulations/titration";
 import { getLocalLearnerId } from "@/lib/local-first/identity";
 import { createVirtualLabAttempt, type VirtualLabAttempt } from "@/lib/virtual-lab/attempts";
@@ -223,6 +224,9 @@ export default function TitrationWorkbench() {
       </div>
       <div className="border-t border-[var(--card-border)] bg-[var(--surface-2)] px-4 py-3 text-xs leading-5 text-[var(--muted-foreground)]">
         Model: strong monoprotic acid + strong monobasic base, 1:1 stoichiometry, ideal dilute solutions and 25 °C. Indicator transition is approximated as pH 8.2–10.0. Heat effects, activity coefficients, endpoint overshoot and glassware uncertainty are not modelled. This is a learning simulation, not a record of physical practical competence.
+      </div>
+      <div className="border-t border-[var(--card-border)] p-4 sm:p-5">
+        <CortexReviewPanel activityId="chemistry.titration.hcl-naoh" activityVersion={1} ready={saveState === "saved"} />
       </div>
     </section>
   );
