@@ -681,7 +681,7 @@ private fun NativeTimetableScreen(
 }
 
 @Composable
-private fun DashboardScreen(padding: PaddingValues, session: NativeSession, api: NativeApi, profile: NativeProfile?, subjects: List<NativeSubjectEntity>, loading: Boolean, error: String?, onOpenExamHub: () -> Unit, onOpenExamSimulation: () -> Unit, onOpenVirtualLab: () -> Unit) {
+private fun DashboardScreen(padding: PaddingValues, session: NativeSession, api: NativeApi, profile: NativeProfile?, subjects: List<NativeSubjectEntity>, loading: Boolean, error: String?, onOpenExamHub: () -> Unit, onOpenExamSimulation: () -> Unit, onOpenVirtualLab: () -> Unit, onOpenTasks: () -> Unit) {
     var tasks by remember { mutableStateOf<List<NativeTask>>(emptyList()) }
     var taskTitle by remember { mutableStateOf("") }
     var taskDescription by remember { mutableStateOf("") }
@@ -742,6 +742,7 @@ private fun DashboardScreen(padding: PaddingValues, session: NativeSession, api:
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("My tasks", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text("Keep the next small step visible. Tasks are shared with your Shadecode account.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedButton(onClick = onOpenTasks, modifier = Modifier.fillMaxWidth()) { Text("Open full task list") }
                     Text("Subject", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                     if (subjects.isEmpty()) {
                         Text("Add subjects in Profile before creating subject tasks.", color = MaterialTheme.colorScheme.onSurfaceVariant)
