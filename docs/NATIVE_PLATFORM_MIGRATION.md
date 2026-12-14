@@ -72,6 +72,23 @@ The following native files exist on `main`. Their presence does not by itself es
 | extract | `NativeExtractStore.kt` | Native storage foundation; native capture/processing parity audit required |
 | offline | `NativeSyncWorker.kt`, `NativeOfflineMarker.kt`, `NativeStore.kt` | Native foundations; end-to-end offline audit required |
 
+## Current Android navigation audit
+
+The current Compose destination host exposes six top-level destinations:
+
+| Native destination | Implemented screen entry point | Web areas that still need explicit parity mapping |
+|---|---|---|
+| Home | `DashboardScreen` | Dashboard, discovery, projects, careers, support, overview |
+| Learn | `LearnNativeScreen` | Lessons, quizzes, lesson history, paper sessions, tutorials, courses, curriculum, baseline |
+| Practice | `NativePracticeScreen` | Practice, focus, tasks, study plans, revision, study library, assessments, analytics |
+| Extract | `SnapExtractScreen` | Verify/Cortex Verify, resources, OCR, Math Checker, Math Cortex, feedback |
+| Profile | `ProfileNativeScreen` | Settings, achievements, leaderboard, insights history, account and data controls |
+| Plan | `NativeTimetableScreen` | Timetable, study plan, WhatsApp, StudySpace, collaboration |
+
+Additional native destinations currently reachable from the dashboard are Exam Hub (`NativeExamHubScreen`), Exam Simulation (`NativeExamSimulationScreen`), and Virtual Lab (`NativeVirtualLabScreen`). These are real native entry points, but the full web workflows behind each area still require parity testing.
+
+**Important gap:** the six-tab shell is not the complete product information architecture. The route register above includes many areas that are not yet represented as dedicated native destinations. They must be added to native navigation or deliberately consolidated into clear native workflows without losing functionality.
+
 ## Web route migration register
 
 Web page routes discovered in `src/app`: **90**. Each route below must be classified as a student feature, shared flow, admin/teacher workflow, public/support page, or obsolete route, then mapped to a native destination or explicitly retired with an approved replacement.
