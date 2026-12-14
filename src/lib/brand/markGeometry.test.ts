@@ -77,7 +77,7 @@ describe("icon declarations agree with the manifest and files on disk", () => {
 describe("Android launcher icon uses the canonical mark", () => {
   const res = "android/app/src/main/res";
   const hasAndroid = existsSync(path.join(root, res));
-  const adaptiveFiles = ["mipmap/ic_launcher.xml", "mipmap-anydpi/ic_launcher.xml", "mipmap-anydpi-v26/ic_launcher.xml"];
+  const adaptiveFiles = ["mipmap-anydpi-v26/ic_launcher.xml", "mipmap-anydpi-v26/ic_launcher_round.xml"];
   // Legacy artwork that used to live in the Android project (old sharp three-band mark, old circle logo, old gradient).
   const LEGACY_ANDROID = ["M29.64,36.84", "M29.64,42.48", "M54,12A42,42", "#C135FF", "#00E5FF"];
 
