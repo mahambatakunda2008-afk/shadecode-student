@@ -16,6 +16,7 @@ class NativeStore(private val context: Context) {
     private val userId = stringPreferencesKey("user_id")
     private val email = stringPreferencesKey("email")
     private val activeWorkspaceId = stringPreferencesKey("active_workspace_id")
+    private val localWorkspaces = stringPreferencesKey("local_workspaces")
     // Profile snapshots are account-scoped. The legacy unscoped key is migrated
     // only when its embedded profile ID matches the requested account.
     private fun cachedProfile(accountId: String) =
@@ -32,6 +33,43 @@ class NativeStore(private val context: Context) {
         require(NativeWorkspaceIdentity.isValid(workspaceId)) { "Invalid local workspace ID." }
         context.nativeStore.edit { it[activeWorkspaceId] = workspaceId }
     }
+
+    suspend fun readLocalWorkspaces(): List<NativeWorkspaceSummary> {
+        val encoded = context.nativeStore.data.first()[localWorkspaces] ?: return emptyList()
+        return runCatching {
+            val rows = JSONArray(encoded)
+            buildList {
+                for (index in 0 until rows.length()) {
+                    val row = rows.optJSONObject(index) ?: continue
+                    val id = row.optString("workspaceId")
+                    if (!NativeWorkspaceIdentity.isValid(id)) continue
+                    add(
+                        NativeWorkspaceSummary(
+                            workspaceId = id,
+                            label = NativeWorkspaceIdentity.normalizeLabel(row.optString("label")),
+                            createdAt = row.optLong("createdAt"),
+                            updatedAt = row.optLong("updatedAt"),
+                        ),
+                    )
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    suspend fun saveLocalWorkspaces(workspaces: List<NativeWorkspaceSummary>) {
+        val encoded = JSONArray()
+        workspaces.filter { NativeWorkspaceIdentity.isValid(it.workspaceId) }.forEach { workspace ->
+            encoded.put(
+                JSONObject()
+                    .put("workspaceId", workspace.workspaceId)
+                    .put("label", NativeWorkspaceIdentity.normalizeLabel(workspace.label))
+                    .put("createdAt", workspace.createdAt)
+                    .put("updatedAt", workspace.updatedAt),
+            )
+        }
+        context.nativeStore.edit { it[localWorkspaces] = encoded.toString() }
+    }
+
 
     suspend fun saveSession(session: NativeSession) {
         context.nativeStore.edit { prefs ->
