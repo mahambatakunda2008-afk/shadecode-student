@@ -4,11 +4,12 @@ This is a **native Android client**, implemented with Kotlin and Jetpack Compose
 
 ## Product architecture
 
-- **Web:** Next.js app at https://shadecodestudent.vercel.app
+- **Web:** Dynamic Next.js app; the current public deployment remains Vercel while its runtime is migrated. Cloudflare is the target for the official Shadecode website.
 - **Android:** native Compose screens, Supabase Auth/REST, Room local database, DataStore session/profile cache, WorkManager sync, and native Cortex runtime components.
 - **Offline:** after a learner has signed in and their subjects/lessons have synced at least once, cached subjects, cached lesson content, local lesson progress, supported on-device Cortex flows, image-to-text extraction, and explicitly downloaded past-paper PDFs can remain available without a connection. New accounts still need internet for initial authentication. Cloud AI, remote updates, the remote paper catalogue and downloading new papers require connectivity.
 - **Snap & Extract:** the native app includes an image picker, a memory-conscious source preview, and bundled on-device Latin OCR. Extracted text is editable and can be copied/shared; raw OCR and edited text can be saved to a private app-local library (up to 20 recent extracts, with a per-text size limit). The library can be searched offline by title or text content. Deleting an extract removes its local text record. Source images are not copied into that library, and saved source URIs may no longer be readable later. Spacing cleanup and phrase redaction operate on a text copy. It does not yet interpret graphs/diagrams, translate offline, process audio/video, or redact original image pixels. OCR must be reviewed before exam use.
 - **Package:** `com.shadecode.student`
+- **Native cloud routing:** the past-paper signed-download operation calls the JWT-protected Supabase Edge Function `native-exam-paper` directly. Lesson generation, Cortex Verify, task completion, focus completion and Exam Sim still use the configured `SHADECODE_APP_URL` backend until their individual migrations are complete.
 
 Offline does **not** mean every web feature is already implemented in the Android client. The native app currently has a smaller feature surface than the web app. Native feature parity, robust conflict resolution, and an iOS SwiftUI client remain explicit work items. The Android client now has an opt-in first-visit starter-pack flow for papers already available through the authorized catalogue; this is not a claim that complete papers are bundled with the APK or that redistribution rights are granted. Downloaded past papers are saved privately on-device and can be reopened offline; no real board paper is bundled until redistribution permission/licensing is documented.
 
