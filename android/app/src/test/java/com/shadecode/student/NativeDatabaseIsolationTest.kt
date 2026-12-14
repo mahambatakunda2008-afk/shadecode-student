@@ -1,0 +1,39 @@
+package com.shadecode.student
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class NativeDatabaseIsolationTest {
+    @Test fun databaseFileIsStableForTheSameAccount() {
+        val first = NativeDatabase.databaseName("learner-a")
+        val second = NativeDatabase.databaseName("learner-a")
+
+        assertEquals(first, second)
+        assertTrue(first.startsWith("shadecode_student_"))
+        assertTrue(first.endsWith(".db"))
+    }
+
+    @Test fun differentAccountsReceiveDifferentDatabaseFiles() {
+        val first = NativeDatabase.databaseName("learner-a")
+        val second = NativeDatabase.databaseName("learner-b")
+
+        assertNotEquals(first, second)
+    }
+
+    @Test fun databaseFileNameDoesNotExposeAccountIdentifier() {
+        val accountId = "private-user-id-12345"
+        val name = NativeDatabase.databaseName(accountId)
+
+        assertFalse(name.contains(accountId))
+        assertFalse(name.contains("private-user-id"))
+    }
+
+    @Test fun blankAccountCannotOpenSharedLocalDatabase() {
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            NativeDatabase.databaseName(" ")
+        }
+    }
+}
