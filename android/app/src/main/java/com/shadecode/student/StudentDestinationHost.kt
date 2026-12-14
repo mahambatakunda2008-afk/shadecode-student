@@ -33,10 +33,12 @@ internal fun StudentDestinationHost(
     var showExamHub by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showExamSimulation by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showVirtualLab by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var showTasks by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
 
-    androidx.activity.compose.BackHandler(enabled = showExamHub || showExamSimulation || showVirtualLab) {
+    androidx.activity.compose.BackHandler(enabled = showExamHub || showExamSimulation || showVirtualLab || showTasks) {
         when {
             showVirtualLab -> showVirtualLab = false
+            showTasks -> showTasks = false
             showExamSimulation -> showExamSimulation = false
             else -> showExamHub = false
         }
@@ -45,13 +47,14 @@ internal fun StudentDestinationHost(
     Scaffold(
         containerColor = ShadeBackground,
         bottomBar = {
-            if (!showExamHub && !showExamSimulation && !showVirtualLab) {
+            if (!showExamHub && !showExamSimulation && !showVirtualLab && !showTasks) {
                 StudentBottomNavigation(selected = selected, onSelect = onSelectDestination)
             }
         },
     ) { padding ->
         when {
             showVirtualLab -> NativeVirtualLabScreen(padding, onBack = { showVirtualLab = false })
+            showTasks -> NativeTasksScreen(padding, session, api, subjects)
             showExamHub -> NativeExamHubScreen(padding, session, api, subjects, onBack = { showExamHub = false })
             showExamSimulation -> NativeExamSimulationScreen(
                 padding, session, api, subjects,
@@ -64,6 +67,7 @@ internal fun StudentDestinationHost(
                     onOpenExamHub = { showExamHub = true },
                     onOpenExamSimulation = { showExamSimulation = true },
                     onOpenVirtualLab = { showVirtualLab = true },
+                    onOpenTasks = { showTasks = true },
                 )
                 5 -> NativeTimetableScreen(padding, session, api, subjects)
                 1 -> LearnNativeScreen(padding, session, profile, subjects, database, api, sessionStore)
