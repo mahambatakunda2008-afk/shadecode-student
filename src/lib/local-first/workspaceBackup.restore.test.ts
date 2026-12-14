@@ -87,6 +87,17 @@ describe("workspace backup restore orchestration", () => {
     expect(mocks.workspaces.find((item) => item.id === "workspace:original")?.label).toBe("Original");
   });
 
+  it("does not activate a workspace whose restored contents fail verification", async () => {
+    const encrypted = await encryptWorkspaceBackup(document, "correct horse battery staple");
+    mocks.importRecords.mockImplementationOnce(async (records) => {
+      mocks.records = records.map((record) => ({ ...record, payload: { corrupted: true } }));
+      return records.length;
+    });
+    await expect(restoreWorkspaceBackup(encrypted, "correct horse battery staple"))
+      .rejects.toThrow(/verification failed/i);
+    expect(mocks.activeId).toBe("workspace:original");
+  });
+
   it("keeps the original workspace selected when import fails", async () => {
     const encrypted = await encryptWorkspaceBackup(document, "correct horse battery staple");
     mocks.importRecords.mockRejectedValueOnce(new Error("OPFS transaction failed"));
