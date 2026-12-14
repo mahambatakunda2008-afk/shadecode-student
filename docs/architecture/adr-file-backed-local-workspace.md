@@ -53,7 +53,8 @@ Do not replace these stores in one step. First inventory every durable data doma
 
 - `src/lib/local-first/workspaceBackup.ts` exports the active workspace to an encrypted `.scbackup` file and restores a selected file into a newly-created workspace.
 - `src/lib/local-first/crypto.ts` defines the versioned envelope: AES-GCM, PBKDF2-SHA-256 with 250,000 iterations, a 16-byte random salt, and a 12-byte random IV. A minimum 12-character passphrase is required. The plaintext backup is capped at 100 MB and 50,000 records.
-- The backup contains only records already stored in the active SQLite workspace. It does not silently claim to include legacy IndexedDB stores, account/cloud records, or files cached elsewhere.
+- The backup contains records in the active SQLite workspace plus recognized workspace-scoped localStorage recovery copies for Learn drafts, lesson progress, and quiz checkpoints/results. If a fallback copy is newer than its SQLite record, the newer copy is exported. It does not include legacy IndexedDB stores, account/cloud records, or files cached elsewhere.
+- SQLite schema version 2 uses a composite `(owner_id, id)` primary key. The version-one migration copies existing rows transactionally before replacing the old table, so identical domain record IDs can safely exist in different learner workspaces.
 - Restore validates the envelope and each record, creates a separate workspace, and uses one SQLite transaction for the full record batch. The database refuses to import into a non-empty owner. Any insert failure rolls back the entire batch.
 - The restored workspace is activated only after record-count and per-record content verification. On failure, the previously active workspace remains selected. No existing workspace records are overwritten or deleted.
 - Settings exposes the backup controls. The passphrase is required for both export and restore; it is not recoverable by Shadecode.
