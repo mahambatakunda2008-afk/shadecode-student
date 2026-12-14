@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   activeId: "workspace:original",
@@ -43,8 +43,8 @@ vi.mock("./workspaceIdentity", () => ({
   },
 }));
 
-import { encryptWorkspaceBackup, type WorkspaceBackupDocument } from "./crypto";
-import { restoreWorkspaceBackup } from "./workspaceBackup";
+import { decryptWorkspaceBackup, encryptWorkspaceBackup, type WorkspaceBackupDocument } from "./crypto";
+import { createActiveWorkspaceBackup, restoreWorkspaceBackup } from "./workspaceBackup";
 
 const document: WorkspaceBackupDocument = {
   format: "shadecode-workspace",
@@ -72,6 +72,44 @@ describe("workspace backup restore orchestration", () => {
       return records.length;
     });
     vi.clearAllMocks();
+  });
+
+  it("exports workspace-scoped browser recovery records and prefers newer fallback data", async () => {
+    mocks.records = [{
+      id: "lesson-progress:lesson-1",
+      entity: "lesson-progress",
+      payload: { lessonId: "lesson-1", progress: 20, completed: false, lastUpdated: "2026-12-13T08:00:00.000Z" },
+      updatedAt: 100,
+      schemaVersion: 1,
+    }];
+    const values = new Map<string, string>([
+      ["shadecode:learn:last-request:workspace:original", JSON.stringify({
+        subject: "Physics", topic: "Waves", mode: "standard", updatedAt: 200,
+      })],
+      ["shadecode:workspace:lesson-progress:workspace:original:lesson-1", JSON.stringify({
+        lessonId: "lesson-1", progress: 70, completed: false, lastUpdated: "2026-12-14T08:00:00.000Z",
+      })],
+      ["shadecode:workspace:quiz-checkpoint:v1:workspace:original:lesson-1", JSON.stringify({
+        attemptId: "attempt-1", lessonId: "lesson-1", questions: [], answers: [], current: 0,
+        selected: null, confirmed: false, updatedAt: "2026-12-14T08:01:00.000Z",
+      })],
+    ]);
+    const localStorage = {
+      getItem: (key: string) => values.get(key) ?? null,
+      key: (index: number) => [...values.keys()][index] ?? null,
+      get length() { return values.size; },
+    };
+    vi.stubGlobal("window", { localStorage });
+
+    const encrypted = await createActiveWorkspaceBackup("correct horse battery staple");
+    const restoredDocument = await decryptWorkspaceBackup(encrypted, "correct horse battery staple");
+    expect(restoredDocument.records.map((record) => record.id).sort()).toEqual([
+      "learn:last-request",
+      "lesson-progress:lesson-1",
+      "quiz-attempt-checkpoint:lesson-1",
+    ]);
+    const progress = restoredDocument.records.find((record) => record.id === "lesson-progress:lesson-1");
+    expect(progress?.payload).toMatchObject({ progress: 70 });
   });
 
   it("restores into a new workspace and switches only after verification", async () => {
