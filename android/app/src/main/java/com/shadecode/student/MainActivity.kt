@@ -450,7 +450,7 @@ private fun StudentShell(session: NativeSession, onSignOut: () -> Unit, sessionS
 }
 
 @Composable
-private fun NativeTimetableScreen(
+internal fun NativeTimetableScreen(
     padding: PaddingValues,
     session: NativeSession,
     api: NativeApi,
@@ -681,7 +681,7 @@ private fun NativeTimetableScreen(
 }
 
 @Composable
-private fun DashboardScreen(padding: PaddingValues, session: NativeSession, api: NativeApi, profile: NativeProfile?, subjects: List<NativeSubjectEntity>, loading: Boolean, error: String?, onOpenExamHub: () -> Unit, onOpenExamSimulation: () -> Unit, onOpenVirtualLab: () -> Unit, onOpenTasks: () -> Unit) {
+internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api: NativeApi, profile: NativeProfile?, subjects: List<NativeSubjectEntity>, loading: Boolean, error: String?, onOpenExamHub: () -> Unit, onOpenExamSimulation: () -> Unit, onOpenVirtualLab: () -> Unit, onOpenTasks: () -> Unit) {
     var tasks by remember { mutableStateOf<List<NativeTask>>(emptyList()) }
     var taskTitle by remember { mutableStateOf("") }
     var taskDescription by remember { mutableStateOf("") }
@@ -879,7 +879,7 @@ private fun SubjectRow(subject: String) {
 }
 
 @Composable
-private fun LearnNativeScreen(
+internal fun LearnNativeScreen(
     padding: PaddingValues,
     session: NativeSession,
     profile: NativeProfile?,
@@ -1065,7 +1065,7 @@ private fun NativeLessonRow(lesson: NativeLessonEntity, onOpen: () -> Unit) {
 }
 
 @Composable
-private fun ProfileNativeScreen(
+internal fun ProfileNativeScreen(
     padding: PaddingValues,
     session: NativeSession,
     profile: NativeProfile?,
@@ -1218,7 +1218,7 @@ private fun ProfileNativeScreen(
 
 
 @Composable
-private fun SnapExtractScreen(padding: PaddingValues, session: NativeSession, subjects: List<NativeSubjectEntity>) {
+internal fun SnapExtractScreen(padding: PaddingValues, session: NativeSession, subjects: List<NativeSubjectEntity>) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val extractStore = remember(session.userId) { NativeExtractStore(context, session.userId) }
