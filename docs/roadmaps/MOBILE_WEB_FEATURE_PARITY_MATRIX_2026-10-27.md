@@ -316,3 +316,12 @@ Build the native Exam Simulation around existing indexed paper records rather th
 
 - [x] Applied the same hashed account boundary to Snap & Extract JSON artifacts, copied source images, and visual crops. The store instance is bound to the authenticated learner.
 - [ ] Verify account A/B switching against saved extracts and source images on a device; the prior unscoped extract folder remains untouched and is not auto-assigned to an account.
+
+
+## Source audit: current native screen coverage (2026-12-14)
+
+The current Compose client has these native surfaces in source: Dashboard (learner subjects, Cortex Insights, tasks, Exam Hub and Exam Simulation entry points), Learn and lesson reader, Practice and focus timer, Snap & Extract with embedded Verify Mark/Help flows, Profile/subject editor, timetable, Exam Hub with downloaded-paper library and native PDF reader, and Exam Simulation with local attempt recovery. The six persistent bottom destinations are Home, Learn, Practice, Extract, Profile and Plan; Exam Hub and Exam Simulation are native nested workspaces.
+
+A source scan of the authenticated web route tree shows further parity work still missing from the native UI: dedicated Code Lab, Virtual Lab, COMP Lab, analytics/history, achievements, leaderboard/challenges, careers, Project Studio, study plan/revision, StudySpace, discovery, WhatsApp, support/feedback and full settings/privacy surfaces. Some underlying API/runtime helpers exist, but that does not count as a native user-facing implementation. Keep these rows Partial until native workflows are built and exercised. No WebView or ACTION_VIEW browser-navigation path was found in the inspected Android shell, Exam Hub, Exam Simulation or lesson reader; the only ACTION_SEND use in the inspected shell is the explicit share-extracted-text action.
+
+Next implementation slices should prioritize the highest-use learner workflows and be delivered end-to-end (native UI, shared API/data contract, account-scoped persistence, offline semantics, tests), rather than adding placeholder navigation destinations.
