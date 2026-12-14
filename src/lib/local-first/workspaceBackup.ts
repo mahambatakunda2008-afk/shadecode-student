@@ -99,7 +99,17 @@ export async function restoreWorkspaceBackup(
       throw new Error("Restore verification failed. The original workspace has not been changed.");
     }
     const restoredRecords = await localWorkspaceStore.list();
-    if (restoredRecords.length !== document.records.length) {
+    const restoredById = new Map(restoredRecords.map((record) => [record.id, record]));
+    const verified = restoredRecords.length === document.records.length
+      && document.records.every((expected) => {
+        const actual = restoredById.get(expected.id);
+        return Boolean(actual
+          && actual.entity === expected.entity
+          && actual.updatedAt === expected.updatedAt
+          && actual.schemaVersion === expected.schemaVersion
+          && JSON.stringify(actual.payload) === JSON.stringify(expected.payload));
+      });
+    if (!verified) {
       throw new Error("Restore verification failed. The original workspace has not been changed.");
     }
     const label = document.workspaceLabel.trim().slice(0, 80) || "Restored learner workspace";
