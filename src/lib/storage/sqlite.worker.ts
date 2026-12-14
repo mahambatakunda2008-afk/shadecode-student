@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 import sqlite3InitModule from "@sqlite.org/sqlite-wasm";
-import { SQLITE_WORKSPACE_SCHEMA_SQL, SQLITE_WORKSPACE_SCHEMA_VERSION } from "./sqliteSchema";
+import { SQLITE_WORKSPACE_SCHEMA_SQL, SQLITE_WORKSPACE_SCHEMA_VERSION, SQLITE_WORKSPACE_V1_TO_V2_MIGRATION } from "./sqliteSchema";
 
 type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
 type RecordRow = { id: string; owner_id: string; entity: string; payload_json: string; updated_at: number; schema_version: number };
@@ -52,9 +52,22 @@ const opened = new Promise<void>((resolve) => {
         if (currentSchemaVersion > SQLITE_WORKSPACE_SCHEMA_VERSION) {
           throw new Error("The local workspace was created by a newer app version.");
         }
+        const hasRecordsTable = db.selectValue(
+          "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'workspace_records'",
+        ) !== undefined;
+        if (currentSchemaVersion === 1 || (currentSchemaVersion === 0 && hasRecordsTable)) {
+          db.exec("BEGIN IMMEDIATE");
+          try {
+            for (const statement of SQLITE_WORKSPACE_V1_TO_V2_MIGRATION) db.exec(statement);
+            db.exec("COMMIT");
+          } catch (error) {
+            try { db.exec("ROLLBACK"); } catch {}
+            throw error;
+          }
+        }
         db.exec(SQLITE_WORKSPACE_SCHEMA_SQL);
         if (currentSchemaVersion < SQLITE_WORKSPACE_SCHEMA_VERSION) {
-          db.exec(`PRAGMA user_version = ${SQLITE_WORKSPACE_SCHEMA_VERSION}`);
+          db.exec("PRAGMA user_version = " + SQLITE_WORKSPACE_SCHEMA_VERSION);
         }
         resolve();
         await new Promise<void>((release) => { releaseDatabaseLock = release; });
@@ -96,18 +109,13 @@ worker.addEventListener("message", (event: MessageEvent<RequestMessage>) => {
           database.exec(
             `INSERT INTO workspace_records (id, owner_id, entity, payload_json, updated_at, schema_version)
              VALUES (?, ?, ?, ?, ?, 1)
-             ON CONFLICT(id) DO UPDATE SET
+             ON CONFLICT(owner_id, id) DO UPDATE SET
                entity = excluded.entity,
                payload_json = excluded.payload_json,
                updated_at = excluded.updated_at,
-               schema_version = excluded.schema_version
-             WHERE workspace_records.owner_id = excluded.owner_id`,
+               schema_version = excluded.schema_version`,
             { bind: [record.id, record.ownerId, record.entity, payload, record.updatedAt ?? Date.now()] },
           );
-          if (database.changes() === 0) {
-            const owner = database.selectValue("SELECT owner_id FROM workspace_records WHERE id = ?", [record.id]);
-            if (owner !== undefined && owner !== record.ownerId) throw new Error("Refusing to overwrite a record owned by another local workspace.");
-          }
           reply(message.id, { saved: true });
           break;
         }
