@@ -137,7 +137,7 @@ The current audit does not authorize choosing B automatically. Native parity is 
 |---|---|
 | Confirm native Android is not a WebView wrapper | Verified |
 | Identify direct Supabase native data path | Verified in source |
-| Identify native Vercel API dependencies | Two confirmed adapters |
+| Identify native Vercel API dependencies | Two adapters found; one confirmed active in MainActivity, the other call sites still to trace |
 | Identify scheduled Vercel-dependent job | Verified |
 | Identify Vercel analytics and canonical metadata | Verified |
 | Identify all external consumers and all provider references | Not yet exhaustive |
