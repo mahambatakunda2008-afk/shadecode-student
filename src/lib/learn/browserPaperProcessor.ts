@@ -115,10 +115,11 @@ export async function extractPaperInBrowser(
         extractionWarnings.push(`Page ${pageNumber}: PDF graphics could not be fully classified; the original page image is required for inspection.`);
       }
       const hasVisualContent = imageCount > 0 || vectorGraphicCount > 0 || visualScanIncomplete || hasVisualReference(text);
+      const boundedText = text.slice(0, PAPER_INGESTION_LIMITS.maxTextCharsPerPage);
       const pageRecord: PaperIngestionPage = {
         pageNumber,
-        text: text.slice(0, PAPER_INGESTION_LIMITS.maxTextCharsPerPage),
-        textHash: await sha256(text),
+        text: boundedText,
+        textHash: await sha256(boundedText),
         visual: { width: Math.round(viewport.width), height: Math.round(viewport.height), imageCount, vectorGraphicCount, hasVisualContent },
       };
       pages.push(pageRecord);
