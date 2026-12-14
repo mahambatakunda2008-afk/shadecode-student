@@ -86,10 +86,10 @@ internal fun NativeVirtualLabScreen(
     val legacyVisible = legacyReadings.filter { it.activity == activity }
 
     fun saveReading(summary: String, detail: String) {
+        if (workspaceId.isBlank()) return
         val entry = NativeLabNotebookEntry(UUID.randomUUID().toString(), activity, summary, detail, System.currentTimeMillis())
         val updated = (listOf(entry) + readings).take(250)
         readings = updated
-        if (workspaceId.isBlank()) return
         scope.launch(Dispatchers.IO) { repository.saveVirtualLabNotebook(workspaceId, updated) }
     }
 
