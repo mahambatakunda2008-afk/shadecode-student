@@ -163,10 +163,22 @@ The current audit does not authorize choosing B automatically. Native parity is 
 | Migrate native focus completion endpoint | Source committed; Edge Function v1 active; focus session RLS confirmed; guarded `increment_profile_xp` migration applied; full authenticated request test still pending |
 | Migrate native task completion | Source committed; `native-task-complete` v4 deployed with `verify_jwt=true`; Android client now calls Supabase directly. Canonical event IDs preserve the existing curriculum-resolution rules. Authenticated request test pending |
 | Supabase Edge Function inventory | `native-exam-paper` v2, `native-focus-complete` v1 and `native-task-complete` v4 deployed; JWT verification enabled on all |
-| CI on adapter commit | Typecheck and lint passed; 8 stale Android theme assertions failed. Test now reads `StudentTheme.kt`; the corrected CI run is still in progress |
-| Android workflow on adapter commit | Cancelled before jobs were exposed; no build result |\n| Migrate native server routes (generation, Verify, tasks, focus, papers, Exam Sim) | Task completion, focus completion and paper signed-URL migrated in source and deployed; four AI/Exam Sim route families still use the app backend |
+| CI on latest migration audit commit | Typecheck, lint, tests and production build passed; Android App build passed |
+| Android workflow on latest migration audit commit | Build completed successfully |\n| Migrate native server routes (generation, Verify, tasks, focus, papers, Exam Sim) | Task completion, focus completion and paper signed-URL migrated in source and deployed; four AI/Exam Sim route families still use the app backend |
 | Migrate exam outbox processor | Not started |
 | Remove Vercel deployment | Not authorized; blocked by dependencies |
 | Confirm official-site Cloudflare configuration in this repository | Not present in tracked root configuration |
 
 **Bottom line:** Cloudflare can be our only hosting platform for public web presence, while Supabase remains our essential backend service. Vercel, Netlify and Render are not permanent requirements. The safe route is to migrate the small set of native Vercel dependencies first, then handle the much larger web/PWA runtime deliberately.
+
+## Portable Cortex AI runtime: implementation findings (2026-12-14)
+
+The shared AI execution path is not just a provider HTTP call. The current `src/lib/ai.ts` runtime owns provider ordering, per-provider hard timeouts, retry-after handling, circuit breakers, Gemini/Groq hedging, chain-budget sharing, multimodal routing, curriculum grounding and non-blocking usage telemetry. Cortex calls it through `src/lib/cortex/runtime/execution.ts`. Exam Sim generation and marking both enter through this shared Cortex boundary.
+
+The shared runtime currently imports Next.js alias-based modules and reads Node-style `process.env`. Curriculum grounding and AI usage tracking each create privileged Supabase clients using the server-side service-role credential. This means a safe Edge Function migration needs a portable runtime boundary and explicit server-side environment injection; simply copying the two Exam Sim route handlers would not work and would risk dropping safeguards.
+
+The Vercel project environment inventory was inspected by variable name only; secret values were not decrypted or copied. Existing provider variable names include `CAIMEX_API_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY` and numbered Gemini keys, `OPENROUTER_API_KEY`, `CLOUDFLARE_API_TOKEN`, and `OPENAI_API_KEY`. The inventory did not show `AI_GATEWAY_API_KEY`. Optional model/account settings may use code defaults. Presence in Vercel does not mean a credential is configured in Supabase.
+
+The connected Supabase management tools currently expose Edge Function deployment and inspection, but no production Edge Function secret-setting operation. Do not read/decrypt provider secrets just to move them. Before a portable runtime can serve production AI requests, the required provider credentials must be added securely to Supabase Edge Function Secrets (or another approved server-side secret store), and a non-secret configuration check plus authenticated end-to-end test must pass.
+
+**Current migration gate:** portable runtime extraction and secret provisioning are not yet complete. Exam Sim generation, Exam Sim marking, Learn, Verify and scheduled exam-outbox processing remain on their existing server paths. No native traffic has been switched to an unverified AI endpoint.
