@@ -321,20 +321,17 @@ export async function saveQuizAttemptCheckpoint(
     primaryError = error;
   }
 
-  // Keep a small browser-storage recovery copy as a second durable lane. This
-  // prevents an IndexedDB/local-first transaction failure from discarding an
-  // otherwise server-issued quiz attempt or a newly selected answer.
+  let browserSaved = false;
   try {
     if (typeof window !== "undefined") {
       window.localStorage.setItem(browserCheckpointId(userId, checkpoint.lessonId), JSON.stringify(durableCheckpoint));
-      return;
+      browserSaved = true;
     }
-  } catch (fallbackError) {
-    if (primaryError) throw fallbackError;
-    return;
+  } catch {
+    // The workspace repository is an independent recovery lane.
   }
-
-  if (primaryError) throw primaryError;
+  const workspaceSaved = await saveWorkspaceCheckpoint(durableCheckpoint);
+  if (primaryError && !browserSaved && !workspaceSaved) throw primaryError;
 }
 
 export async function getQuizAttemptCheckpoint(
@@ -342,6 +339,13 @@ export async function getQuizAttemptCheckpoint(
   lessonId: string,
 ): Promise<QuizAttemptCheckpoint | null> {
   if (!userId || !lessonId) return null;
+
+  const workspaceCheckpoint = await readWorkspaceCheckpoint(lessonId);
+  if (workspaceCheckpoint) return workspaceCheckpoint;
+  // Legacy account/device checkpoints are eligible for promotion only while
+  // there is at most one workspace. Never seed one learner workspace from
+  // another workspace's account-scoped history on a shared device.
+  if (!hasSingleWorkspace()) return null;
 
   let indexedDbCheckpoint: QuizAttemptCheckpoint | null = null;
   try {
@@ -366,18 +370,23 @@ export async function getQuizAttemptCheckpoint(
     // A blocked or unavailable browser store must not crash quiz restoration.
   }
 
-  if (!indexedDbCheckpoint) return browserCheckpoint;
-  if (!browserCheckpoint) return indexedDbCheckpoint;
-
-  // A fallback write can be newer than an older IndexedDB record when an
-  // IndexedDB transaction fails. Always restore the freshest valid copy.
-  const indexedDbTime = Date.parse(indexedDbCheckpoint.updatedAt) || 0;
-  const browserTime = Date.parse(browserCheckpoint.updatedAt) || 0;
-  return browserTime > indexedDbTime ? browserCheckpoint : indexedDbCheckpoint;
+  let legacyCheckpoint: QuizAttemptCheckpoint | null = null;
+  if (!indexedDbCheckpoint) legacyCheckpoint = browserCheckpoint;
+  else if (!browserCheckpoint) legacyCheckpoint = indexedDbCheckpoint;
+  else {
+    // A fallback write can be newer than an older IndexedDB record.
+    const indexedDbTime = Date.parse(indexedDbCheckpoint.updatedAt) || 0;
+    const browserTime = Date.parse(browserCheckpoint.updatedAt) || 0;
+    legacyCheckpoint = browserTime > indexedDbTime ? browserCheckpoint : indexedDbCheckpoint;
+  }
+  if (legacyCheckpoint) await saveWorkspaceCheckpoint(legacyCheckpoint);
+  return legacyCheckpoint;
 }
 
 export async function clearQuizAttemptCheckpoint(userId: string, lessonId: string): Promise<void> {
   if (!userId || !lessonId) return;
+  await clearWorkspaceCheckpoint(lessonId);
+  if (!hasSingleWorkspace()) return;
   let primaryError: unknown = null;
   try {
     await localFirstStore.remove({
@@ -438,23 +447,21 @@ export async function saveQuizAttemptResult(
       userId,
       payload: durableResult,
     });
-    return;
   } catch (error) {
     primaryError = error;
   }
 
-  // Match the active checkpoint's browser-storage recovery lane so a local
-  // result can still be archived when IndexedDB is unavailable.
+  let browserSaved = false;
   try {
     if (typeof window !== "undefined") {
       window.localStorage.setItem(browserResultId(userId, result.attemptId), JSON.stringify(durableResult));
-      return;
+      browserSaved = true;
     }
-  } catch (fallbackError) {
-    if (primaryError) throw fallbackError;
-    return;
+  } catch {
+    // The workspace repository is an independent recovery lane.
   }
-  if (primaryError) throw primaryError;
+  const workspaceSaved = await saveWorkspaceResult(durableResult);
+  if (primaryError && !browserSaved && !workspaceSaved) throw primaryError;
 }
 
 
@@ -463,6 +470,8 @@ export async function getQuizAttemptResults(
   lessonId: string,
 ): Promise<SavedQuizAttemptResult[]> {
   if (!userId || !lessonId) return [];
+  const workspaceResults = await readWorkspaceResults(lessonId);
+  if (workspaceResults.length || !hasSingleWorkspace()) return workspaceResults;
   const byAttempt = new Map<string, SavedQuizAttemptResult>();
 
   try {
@@ -513,7 +522,10 @@ export async function getQuizAttemptResults(
     // Storage may be disabled by the browser.
   }
 
-  return [...byAttempt.values()].sort(
+  const legacyResults = [...byAttempt.values()].sort(
     (a, b) => Date.parse(b.completedAt) - Date.parse(a.completedAt),
   );
+  // Promote old account/device history only in a single-workspace installation.
+  for (const result of legacyResults) await saveWorkspaceResult(result);
+  return legacyResults;
 }
