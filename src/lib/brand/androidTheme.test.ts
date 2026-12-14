@@ -35,7 +35,7 @@ describe.skipIf(!hasAndroid)("Android theme mirrors the web dark theme", () => {
 
   for (const [constant, token] of Object.entries(MAPPING)) {
     it(`${constant} matches web ${token}`, () => {
-      const match = kotlin.match(new RegExp(`private val ${constant} = Color\\(0xFF([0-9A-Fa-f]{6})\\)`));
+      const match = kotlin.match(new RegExp(`(?:private|internal) val ${constant} = Color\\(0xFF([0-9A-Fa-f]{6})\\)`));
       expect(match, `${constant} not found in ${kotlinPath}`).not.toBeNull();
       expect(tokens[token], `${token} not found in the web .dark block`).toBeDefined();
       expect(`#${match![1].toUpperCase()}`).toBe(tokens[token]);
