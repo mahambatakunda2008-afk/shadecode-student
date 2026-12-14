@@ -174,7 +174,7 @@ export default function VirtualLabHome() {
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-[var(--muted-foreground)]">First activity prototype</p>
             <h2 className="mt-1 text-2xl font-bold">Chemistry · Titration</h2>
-            <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--muted-foreground)]">Try the first interactive model. This prototype demonstrates apparatus interaction and a quantitative experiment model; saving, assessment and Cortex review are still being integrated.</p>
+            <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--muted-foreground)]">Explore the interactive model and save your investigation on this device. Signed-in learners can request an evidence-based Cortex review when online. Simulated readings are not proof of physical practical competence.</p>
           </div>
           <TitrationWorkbench />
         </section>
