@@ -47,7 +47,7 @@ internal fun NativeVirtualLabScreen(
     BackHandler(onBack = onBack)
     val period = 2.0 * PI * sqrt((lengthCm / 100.0) / 9.81)
     val totalTime = period * cycles
-    val percentageChange = if (initialMass == 0.0) 0.0 else (finalMass - initialMass) / initialMass * 100.0
+    val percentageChange = if (initialMass == 0f) 0f else (finalMass - initialMass) / initialMass * 100f
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp),
@@ -92,9 +92,9 @@ internal fun NativeVirtualLabScreen(
                         Text("External solution concentration: %.2f mol dm⁻³".format(concentration), fontWeight = FontWeight.SemiBold)
                         Slider(value = concentration, onValueChange = { concentration = it }, valueRange = 0f..1f)
                         Text("Initial mass: %.2f g".format(initialMass), fontWeight = FontWeight.SemiBold)
-                        Slider(value = initialMass.toFloat(), onValueChange = { initialMass = it.toDouble(); if (finalMass == 0.0) finalMass = it.toDouble() }, valueRange = 1f..10f)
+                        Slider(value = initialMass, onValueChange = { initialMass = it; if (finalMass == 0f) finalMass = it }, valueRange = 1f..10f)
                         Text("Final mass: %.2f g".format(finalMass), fontWeight = FontWeight.SemiBold)
-                        Slider(value = finalMass.toFloat(), onValueChange = { finalMass = it.toDouble() }, valueRange = 0.5f..15f)
+                        Slider(value = finalMass, onValueChange = { finalMass = it }, valueRange = 0.5f..15f)
                         ResultLine("Change in mass", "%+.2f g".format(finalMass - initialMass))
                         ResultLine("Percentage change", "%+.1f%%".format(percentageChange))
                         Text(if (percentageChange > 0) "The tissue gained mass. Water entered the cells by osmosis." else if (percentageChange < 0) "The tissue lost mass. Water moved out of the cells by osmosis." else "There was no net change in mass.")
