@@ -165,7 +165,7 @@ The current audit does not authorize choosing B automatically. Native parity is 
 | Supabase Edge Function inventory | `native-exam-paper` v2, `native-focus-complete` v1 and `native-task-complete` v4 deployed; JWT verification enabled on all |
 | CI on latest migration audit commit | Typecheck, lint, tests and production build passed; Android App build passed |
 | Android workflow on latest migration audit commit | Build completed successfully |\n| Migrate native server routes (generation, Verify, tasks, focus, papers, Exam Sim) | Task completion, focus completion and paper signed-URL migrated in source and deployed; four AI/Exam Sim route families still use the app backend |
-| Migrate exam outbox processor | Portable Supabase Edge Function deployed (v2); controlled invocation pending shared-secret provisioning and verification |
+| Migrate exam outbox processor | Portable Supabase Edge Function `process-exam-outbox` v3 ACTIVE; Supabase GitHub Actions workflow now runs every 15 minutes and supports manual dispatch; first successful invocation still pending verification |
 | Remove Vercel deployment | Not authorized; blocked by dependencies |
 | Confirm official-site Cloudflare configuration in this repository | Not present in tracked root configuration |
 
@@ -191,5 +191,14 @@ The connected Supabase management tools currently expose Edge Function deploymen
 - The worker preserves the existing database sequence: claim up to 10 jobs with `claim_exam_completion_outbox`; persist the durable `exam.completed` Cortex event; record exam score memory; project each topic mastery result; record completion analytics; invalidate recommendation cache; and finish the claim-token lease. Failed jobs are returned to pending through the existing retry/backoff RPC.
 - The old Next.js worker and existing scheduled workflow remain untouched. No job processing traffic has been redirected yet.
 - A separate manual GitHub Actions workflow, `.github/workflows/process-exam-outbox-supabase.yml`, is added as the first controlled invocation path. It uses the existing repository secret `CRON_SECRET` and calls the Supabase function.
-- **Cutover gate:** Set the Supabase Edge Function secret `CRON_SECRET` to the same value as the GitHub repository secret `CRON_SECRET` in Supabase Dashboard → Edge Functions → Secrets. Then run the manual workflow and verify a successful response and database effects. Only after that should the scheduled workflow be redirected from Vercel to Supabase.
-- The Supabase deployment is confirmed ACTIVE. A real authenticated/secret-backed processing run has not yet been performed because the secret has not been provisioned through the connected tools. No production outbox jobs have been claimed by the new function as part of this deployment.
+- The user confirmed that the Supabase `CRON_SECRET` has now been configured. The new workflow has been changed from manual-only to `workflow_dispatch` plus a 15-minute schedule. The existing Vercel schedule remains untouched as a fallback until the first successful Supabase run is verified.
+- Supabase deployment is ACTIVE (version 3 after the project secret update). A real secret-backed processing run has not yet been observed. The existing outbox row is already `completed`, but that predates verification of the new worker; it is not evidence that this function processed it.
+
+
+## Cortex AI portability readiness endpoint (2026-12-14)
+
+- Added and deployed `supabase/functions/cortex-ai-health/index.ts` as Supabase Edge Function `cortex-ai-health` (version 1, ACTIVE, `verify_jwt=true`).
+- The endpoint requires an authenticated Supabase user and reports only boolean provider-secret presence and Gemini key-slot count. It never returns secret values.
+- Provider readiness covers Gemini (including numbered key slots), Groq, OpenRouter, Cloudflare Workers AI, Caimex, and optional paid OpenAI. Vercel AI Gateway is deliberately excluded from the portable runtime.
+- This is a readiness probe only. It does not generate content, change native routing, or claim that provider secrets are configured. It explicitly reports that portable circuit breakers, curriculum grounding and AI usage telemetry are not yet migrated.
+- The portable AI migration still needs a shared Deno-compatible provider runtime, curriculum grounding/data-access adapter, telemetry adapter, and route-specific migrations for Learn, Verify, Exam Sim generation and marking. Existing Vercel routes remain unchanged until those replacements pass authenticated tests.
