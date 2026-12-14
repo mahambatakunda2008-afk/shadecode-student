@@ -8,6 +8,7 @@ export type VirtualLabPublicationStatus = "draft" | "review" | "published" | "re
 export type SimulationFidelity = "conceptual" | "quantitative" | "procedural";
 export type VirtualLabEvidenceType =
   | "simulated_activity"
+  | "learner_recorded_measurement"
   | "written_practical_knowledge"
   | "learner_self_assessment"
   | "automated_check"
@@ -197,7 +198,7 @@ export function validateVirtualLabActivity(value: unknown): VirtualLabValidation
     if (!Array.isArray(assessment.supportedModes) || assessment.supportedModes.length === 0 || assessment.supportedModes.some(mode => !["guided", "independent", "assessment"].includes(String(mode)))) {
       issues.push({ path: "assessment.supportedModes", message: "At least one valid learning mode is required." });
     }
-    if (!stringArray(assessment.evidenceTypes) || assessment.evidenceTypes.some(type => !["simulated_activity", "written_practical_knowledge", "learner_self_assessment", "automated_check", "teacher_review", "verified_physical_hands_on"].includes(type))) {
+    if (!stringArray(assessment.evidenceTypes) || assessment.evidenceTypes.some(type => !["simulated_activity", "learner_recorded_measurement", "written_practical_knowledge", "learner_self_assessment", "automated_check", "teacher_review", "verified_physical_hands_on"].includes(type))) {
       issues.push({ path: "assessment.evidenceTypes", message: "Evidence types must use the explicit Virtual Lab evidence vocabulary." });
     }
     if (typeof assessment.selfAssessmentAllowed !== "boolean") issues.push({ path: "assessment.selfAssessmentAllowed", message: "Must be explicit." });
