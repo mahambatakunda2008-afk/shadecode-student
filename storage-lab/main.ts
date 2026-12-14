@@ -7,7 +7,7 @@ declare global {
       health(): Promise<unknown>;
       put(record: { id: string; ownerId: string; entity: string; payload: WorkspaceJson }): Promise<void>;
       get(ownerId: string, id: string): Promise<unknown>;
-      list(ownerId: string, entity?: string): Promise<unknown>;
+      list(ownerId: string, entity?: string): Promise<Array<{ id: string; ownerId: string; entity: string; payload: WorkspaceJson; updatedAt: number; schemaVersion: number }>>;
       delete(ownerId: string, id: string): Promise<boolean>;
       importRecords(ownerId: string, records: Array<{ id: string; entity: string; payload: WorkspaceJson; updatedAt: number; schemaVersion: number }>): Promise<number>;
       close(): Promise<void>;
