@@ -9,7 +9,7 @@ data class NativeVerifyVisualEvidence(val label: String, val annotation: String,
 
 /** Authenticated adapter for the shared web Cortex Verify endpoint. */
 class NativeVerifyApi(
-    private val baseUrl: String = "https://shadecodestudent.vercel.app",
+    private val baseUrl: String = BuildConfig.APP_BASE_URL,
 ) {
     fun submit(
         session: NativeSession,
@@ -26,8 +26,13 @@ class NativeVerifyApi(
         require(question.isNotBlank() || studentAnswer.isNotBlank() || visualEvidence.isNotEmpty()) { "Add a question, extracted working or visual evidence first." }
         if (mode == "help") require(helpLevel in setOf("hint", "method", "solution")) { "Choose a valid help level." }
 
+        val configuredBaseUrl = baseUrl.trim().trimEnd('/')
+        require(configuredBaseUrl.startsWith("https://")) {
+            "Shadecode cloud verification is not configured in this build. Your saved work remains on this device."
+        }
+
         val boundary = "ShadecodeVerify-${UUID.randomUUID()}"
-        val connection = (URL("${baseUrl.trimEnd('/')}/api/cortex/verify").openConnection() as HttpURLConnection).apply {
+        val connection = (URL("$configuredBaseUrl/api/cortex/verify").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 15_000
             readTimeout = 65_000
