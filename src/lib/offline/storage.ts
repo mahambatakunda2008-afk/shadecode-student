@@ -43,6 +43,57 @@ export const offlineLessonKey = (userId: string, lessonId: string) => `${userId}
 const PROGRESS_STORE = "progressByUser";
 const progressKey = (userId: string, lessonId: string) => `${userId}:${lessonId}`;
 
+export interface OfflineMigrationInventory {
+  generatedAt: number;
+  counts: {
+    lessons: number;
+    notes: number;
+    quizzes: number;
+    offlineProgress: number;
+    tasks: number;
+    subjects: number;
+    localFirstRecords: number;
+    localFirstOperations: number;
+    pendingOperations: number;
+    conflicts: number;
+  };
+  localFirstEntities: Record<string, number>;
+}
+
+export function summarizeOfflineMigrationInventory(input: {
+  lessons: unknown[];
+  notes: unknown[];
+  quizzes: unknown[];
+  offlineProgress: unknown[];
+  tasks: unknown[];
+  subjects: unknown[];
+  records: Array<{ entity: string }>;
+  operations: unknown[];
+  pendingOperations: unknown[];
+  conflicts: unknown[];
+}): OfflineMigrationInventory {
+  const localFirstEntities: Record<string, number> = {};
+  for (const record of input.records) {
+    localFirstEntities[record.entity] = (localFirstEntities[record.entity] ?? 0) + 1;
+  }
+  return {
+    generatedAt: Date.now(),
+    counts: {
+      lessons: input.lessons.length,
+      notes: input.notes.length,
+      quizzes: input.quizzes.length,
+      offlineProgress: input.offlineProgress.length,
+      tasks: input.tasks.length,
+      subjects: input.subjects.length,
+      localFirstRecords: input.records.length,
+      localFirstOperations: input.operations.length,
+      pendingOperations: input.pendingOperations.length,
+      conflicts: input.conflicts.length,
+    },
+    localFirstEntities,
+  };
+}
+
 class OfflineStorage {
   private db: IDBDatabase | null = null;
   private initPromise: Promise<void> | null = null;
@@ -175,6 +226,46 @@ class OfflineStorage {
     return isOfflineContentOwnedBy(quiz, userId) ? quiz : null;
   }
 
+  async getNotesForUser(userId: string): Promise<OfflineNotes[]> {
+    if (!userId) return [];
+    await this.init();
+    return this.getAllByUser<OfflineNotes>("notesByUser", userId);
+  }
+
+  async getQuizzesForUser(userId: string): Promise<OfflineQuiz[]> {
+    if (!userId) return [];
+    await this.init();
+    return this.getAllByUser<OfflineQuiz>("quizzesByUser", userId);
+  }
+
+  /**
+   * Read-only, owner-scoped inventory for planning a legacy migration.
+   * It returns counts only: no records are copied, rewritten, or deleted.
+   */
+  async getMigrationInventory(userId: string): Promise<OfflineMigrationInventory> {
+    if (!userId) throw new Error("A verified local data owner is required for migration inventory.");
+    await this.init();
+    const [
+      lessons, notes, quizzes, offlineProgress, tasks, subjects,
+      records, operations, pendingOperations, conflicts,
+    ] = await Promise.all([
+      this.getAllLessons(userId),
+      this.getNotesForUser(userId),
+      this.getQuizzesForUser(userId),
+      this.getAllByUser<OfflineProgress>(PROGRESS_STORE, userId),
+      this.getTasksForUser(userId),
+      this.getSubjectsForUser(userId),
+      localFirstStore.list(userId),
+      localFirstStore.listOperations(userId),
+      localFirstStore.listPendingOperations(userId),
+      localFirstStore.listConflicts(userId),
+    ]);
+    return summarizeOfflineMigrationInventory({
+      lessons, notes, quizzes, offlineProgress, tasks, subjects,
+      records, operations, pendingOperations, conflicts,
+    });
+  }
+
   /** Compatibility facade: progress now lives in the canonical local-first store. */
   async saveProgress(progress: OfflineProgress): Promise<void> {
     if (!progress.userId) throw new Error("Offline progress requires an authenticated user");
@@ -230,6 +321,14 @@ class OfflineStorage {
   }
   private async get<T>(storeName: string, key: IDBValidKey): Promise<T | null> { return new Promise((resolve, reject) => { const request = this.db!.transaction([storeName], "readonly").objectStore(storeName).get(key); request.onerror = () => reject(request.error); request.onsuccess = () => resolve(request.result || null); }); }
   private async getAll<T>(storeName: string): Promise<T[]> { return new Promise((resolve, reject) => { const request = this.db!.transaction([storeName], "readonly").objectStore(storeName).getAll(); request.onerror = () => reject(request.error); request.onsuccess = () => resolve(request.result || []); }); }
+  private async getAllByUser<T>(storeName: string, userId: string): Promise<T[]> {
+    return new Promise((resolve, reject) => {
+      const request = this.db!.transaction([storeName], "readonly")
+        .objectStore(storeName).index("userId").getAll(userId);
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => resolve(request.result || []);
+    });
+  }
   private async delete(storeName: string, key: IDBValidKey): Promise<void> {
     return new Promise((resolve, reject) => {
       const transaction = this.db!.transaction([storeName], "readwrite");
