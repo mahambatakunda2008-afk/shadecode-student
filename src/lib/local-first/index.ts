@@ -8,3 +8,4 @@ export * from "./types";
 export * from "./workspaceIdentity";
 export * from "./workspaceLessonNotes";
 export * from "./workspaceLessonProgress";
+export * from "./workspaceBackup";
