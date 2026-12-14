@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { parseEncryptedWorkspaceBackup } from "./workspaceBackup";
 
 const envelope = {
@@ -30,8 +30,15 @@ describe("portable workspace backup file parser", () => {
   });
 
   it("rejects oversized files and unreasonable record counts", () => {
-    expect(() => parseEncryptedWorkspaceBackup(" ".repeat(100 * 1024 * 1024 + 1)))
-      .toThrow(/100 MB limit/i);
+    const FakeTextEncoder = class {
+      encode() { return { byteLength: 100 * 1024 * 1024 + 1 } as Uint8Array; }
+    };
+    vi.stubGlobal("TextEncoder", FakeTextEncoder as unknown as typeof TextEncoder);
+    try {
+      expect(() => parseEncryptedWorkspaceBackup("oversized")).toThrow(/100 MB limit/i);
+    } finally {
+      vi.unstubAllGlobals();
+    }
     expect(() => parseEncryptedWorkspaceBackup(JSON.stringify({ ...envelope, recordCount: 50001 })))
       .toThrow(/not a supported Shadecode workspace backup/i);
   });
