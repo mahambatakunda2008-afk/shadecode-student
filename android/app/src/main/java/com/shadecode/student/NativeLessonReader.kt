@@ -1,6 +1,7 @@
 package com.shadecode.student
 
 import android.content.Context
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -96,6 +97,7 @@ fun NativeLessonReader(
     onBack: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    BackHandler(onBack = onBack)
     val blocks = remember(lesson.blocksJson) { parseNativeLessonBlocks(lesson.blocksJson) }
     var current by remember { mutableStateOf(0) }
     var progress by remember { mutableStateOf(lesson.progress.coerceIn(0f, 1f)) }
