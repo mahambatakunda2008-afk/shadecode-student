@@ -1,4 +1,5 @@
 import { localWorkspaceStore } from "./workspaceStore";
+import { getActiveWorkspaceId } from "./workspaceIdentity";
 import type { WorkspaceJson } from "../storage/sqliteWorkspace";
 
 export interface WorkspaceLessonProgress {
@@ -38,13 +39,28 @@ export async function readWorkspaceLessonProgress(
   store: ProgressStore = localWorkspaceStore,
 ): Promise<WorkspaceLessonProgress | null> {
   if (!lessonId.trim()) return null;
+  let databaseProgress: WorkspaceLessonProgress | null = null;
   try {
     const record = await store.get(lessonProgressRecordId(lessonId));
-    if (!record || record.entity !== "lesson-progress" || !isWorkspaceLessonProgress(record.payload, lessonId)) return null;
-    return record.payload;
+    if (record?.entity === "lesson-progress" && isWorkspaceLessonProgress(record.payload, lessonId)) {
+      databaseProgress = record.payload;
+    }
   } catch {
-    return null;
+    // The workspace database may be unavailable or temporarily locked.
   }
+  const fallbackProgress = readFallbackProgress(lessonId);
+  if (!databaseProgress) return fallbackProgress;
+  if (!fallbackProgress) return databaseProgress;
+  return {
+    ...databaseProgress,
+    progress: Math.max(databaseProgress.progress, fallbackProgress.progress),
+    completed: databaseProgress.completed || fallbackProgress.completed,
+    lastUpdated: Date.parse(databaseProgress.lastUpdated) >= Date.parse(fallbackProgress.lastUpdated)
+      ? databaseProgress.lastUpdated : fallbackProgress.lastUpdated,
+    ...(Date.parse(databaseProgress.lastUpdated) >= Date.parse(fallbackProgress.lastUpdated)
+      ? (databaseProgress.quizScore === undefined ? {} : { quizScore: databaseProgress.quizScore })
+      : (fallbackProgress.quizScore === undefined ? {} : { quizScore: fallbackProgress.quizScore })),
+  };
 }
 
 /** Writes progress only to the active local workspace. */
@@ -53,18 +69,51 @@ export async function saveWorkspaceLessonProgress(
   store: ProgressStore = localWorkspaceStore,
 ): Promise<boolean> {
   if (!isWorkspaceLessonProgress(progress, progress.lessonId)) return false;
+  const payload = {
+    lessonId: progress.lessonId,
+    progress: progress.progress,
+    completed: progress.completed,
+    lastUpdated: progress.lastUpdated,
+    ...(progress.quizScore === undefined ? {} : { quizScore: progress.quizScore }),
+  };
+  let databaseSaved = false;
   try {
     await store.put({
       id: lessonProgressRecordId(progress.lessonId),
       entity: "lesson-progress",
-      payload: {
-        lessonId: progress.lessonId,
-        progress: progress.progress,
-        completed: progress.completed,
-        lastUpdated: progress.lastUpdated,
-        ...(progress.quizScore === undefined ? {} : { quizScore: progress.quizScore }),
-      },
+      payload,
     });
+    databaseSaved = true;
+  } catch {
+    // Continue to the workspace-scoped localStorage recovery lane.
+  }
+  const fallbackSaved = writeFallbackProgress(progress);
+  return databaseSaved || fallbackSaved;
+}
+
+function fallbackKey(lessonId: string): string | null {
+  const workspaceId = getActiveWorkspaceId();
+  return workspaceId ? `shadecode:workspace:lesson-progress:${workspaceId}:${lessonId}` : null;
+}
+
+function readFallbackProgress(lessonId: string): WorkspaceLessonProgress | null {
+  if (typeof window === "undefined") return null;
+  const key = fallbackKey(lessonId);
+  if (!key) return null;
+  try {
+    const value: unknown = JSON.parse(window.localStorage.getItem(key) ?? "null");
+    return isWorkspaceLessonProgress(value, lessonId) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeFallbackProgress(progress: WorkspaceLessonProgress): boolean {
+  if (typeof window === "undefined") return false;
+  const key = fallbackKey(progress.lessonId);
+  if (!key) return false;
+  try {
+    window.localStorage.setItem(key, JSON.stringify(progress));
     return true;
   } catch {
     return false;
