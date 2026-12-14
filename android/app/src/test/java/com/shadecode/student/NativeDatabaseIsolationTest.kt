@@ -14,6 +14,7 @@ class NativeDatabaseIsolationTest {
         assertEquals(first, second)
         assertTrue(first.startsWith("shadecode_student_"))
         assertTrue(first.endsWith(".db"))
+        assertEquals(NativeDatabase.accountStorageKey("learner-a"), NativeDatabase.accountStorageKey("learner-a"))
     }
 
     @Test fun differentAccountsReceiveDifferentDatabaseFiles() {
@@ -21,6 +22,10 @@ class NativeDatabaseIsolationTest {
         val second = NativeDatabase.databaseName("learner-b")
 
         assertNotEquals(first, second)
+        assertNotEquals(
+            NativeDatabase.accountStorageKey("learner-a"),
+            NativeDatabase.accountStorageKey("learner-b"),
+        )
     }
 
     @Test fun databaseFileNameDoesNotExposeAccountIdentifier() {
@@ -29,6 +34,7 @@ class NativeDatabaseIsolationTest {
 
         assertFalse(name.contains(accountId))
         assertFalse(name.contains("private-user-id"))
+        assertFalse(NativeDatabase.accountStorageKey(accountId).contains(accountId))
     }
 
     @Test fun blankAccountCannotOpenSharedLocalDatabase() {
