@@ -275,3 +275,11 @@ data class NativePendingOperation(
     val payload: String,
     val createdAt: Long,
 )
+
+data class NativeLabNotebookEntry(
+    val id: String,
+    val activity: String,
+    val summary: String,
+    val detail: String,
+    val createdAt: Long,
+)
