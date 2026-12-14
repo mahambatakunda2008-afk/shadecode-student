@@ -152,9 +152,9 @@ internal fun NativeTasksScreen(
                                         val localTask = NativeTask(
                                             localId, selectedSubjectId, cleanTitle, description.trim(), null, false,
                                         )
+                                        val updatedTasks = tasks + localTask
                                         withContext(Dispatchers.IO) {
-                                            val updated = tasks + localTask
-                                            store.saveTasks(session.userId, updated)
+                                            store.saveTasks(session.userId, updatedTasks)
                                             store.enqueuePendingOperation(
                                                 session.userId,
                                                 "task_create",
