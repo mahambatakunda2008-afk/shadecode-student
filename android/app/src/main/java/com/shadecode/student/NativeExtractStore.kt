@@ -49,8 +49,11 @@ data class NativeExtractArtifact(
     val updatedAt: Long,
 )
 
-class NativeExtractStore(context: Context) {
-    private val directory = File(context.applicationContext.filesDir, "snap_extract_artifacts")
+class NativeExtractStore(context: Context, userId: String) {
+    private val directory = File(
+        File(context.applicationContext.filesDir, "snap_extract_artifacts"),
+        NativeDatabase.accountStorageKey(userId),
+    )
     private val maxArtifacts = 20
     private val maxTextChars = 120_000
     private val maxImageBytes = 8 * 1024 * 1024
