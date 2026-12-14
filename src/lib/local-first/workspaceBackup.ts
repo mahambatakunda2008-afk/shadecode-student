@@ -7,6 +7,7 @@ import {
   type WorkspaceBackupDocument,
 } from "./crypto";
 import { localWorkspaceStore } from "./workspaceStore";
+import type { WorkspaceJson } from "../storage/sqliteWorkspace";
 import {
   createLocalWorkspace,
   getActiveWorkspaceId,
@@ -17,24 +18,90 @@ import {
 
 const MAX_BACKUP_TEXT_BYTES = 100 * 1024 * 1024;
 
+function workspaceFallbackRecords(workspaceId: string): Array<{
+  id: string;
+  entity: string;
+  payload: WorkspaceJson;
+  updatedAt: number;
+  schemaVersion: number;
+}> {
+  if (typeof window === "undefined") return [];
+  const records: Array<{
+    id: string;
+    entity: string;
+    payload: WorkspaceJson;
+    updatedAt: number;
+    schemaVersion: number;
+  }> = [];
+  const learnKey = `shadecode:learn:last-request:${workspaceId}`;
+  const prefixes = [
+    { prefix: `shadecode:workspace:lesson-progress:${workspaceId}:`, entity: "lesson-progress", id: (value: string) => `lesson-progress:${value}` },
+    { prefix: `shadecode:workspace:quiz-checkpoint:v1:${workspaceId}:`, entity: "quiz-attempt-checkpoint", id: (value: string) => `quiz-attempt-checkpoint:${value}` },
+    { prefix: `shadecode:workspace:quiz-result:v1:${workspaceId}:`, entity: "quiz-attempt-result", id: (value: string) => `quiz-attempt-result:${value}` },
+  ];
+  const add = (key: string, id: string, entity: string) => {
+    try {
+      const raw = window.localStorage.getItem(key);
+      if (!raw) return;
+      const payload: unknown = JSON.parse(raw);
+      if (payload === undefined) return;
+      const value = payload && typeof payload === "object" ? payload as Record<string, unknown> : {};
+      const updatedAt = typeof value.updatedAt === "number" && Number.isFinite(value.updatedAt)
+        ? value.updatedAt
+        : typeof value.lastUpdated === "string" && Number.isFinite(Date.parse(value.lastUpdated))
+          ? Date.parse(value.lastUpdated)
+          : typeof value.savedAt === "string" && Number.isFinite(Date.parse(value.savedAt))
+            ? Date.parse(value.savedAt)
+            : typeof value.completedAt === "string" && Number.isFinite(Date.parse(value.completedAt))
+              ? Date.parse(value.completedAt) : 0;
+      records.push({ id, entity, payload: payload as WorkspaceJson, updatedAt, schemaVersion: 1 });
+    } catch {
+      // Ignore malformed or inaccessible recovery entries; the SQLite copy remains authoritative.
+    }
+  };
+  try {
+    add(learnKey, "learn:last-request", "learn-draft");
+    for (let index = 0; index < window.localStorage.length; index += 1) {
+      const key = window.localStorage.key(index);
+      if (!key) continue;
+      for (const item of prefixes) {
+        if (!key.startsWith(item.prefix)) continue;
+        const encodedId = key.slice(item.prefix.length);
+        if (!encodedId) continue;
+        let domainId: string;
+        try { domainId = decodeURIComponent(encodedId); } catch { continue; }
+        add(key, item.id(domainId), item.entity);
+      }
+    }
+  } catch {
+    return records;
+  }
+  return records;
+}
+
 export async function createActiveWorkspaceBackup(passphrase: string): Promise<EncryptedWorkspaceBackup> {
   const workspaceId = getActiveWorkspaceId();
   if (!workspaceId) throw new Error("Select a local workspace before creating a backup.");
   const workspace = listLocalWorkspaces().find((item) => item.id === workspaceId);
   if (!workspace) throw new Error("The active local workspace could not be identified.");
   const records = await localWorkspaceStore.list();
+  const byId = new Map(records.map((record) => [record.id, {
+    id: record.id,
+    entity: record.entity,
+    payload: record.payload,
+    updatedAt: record.updatedAt,
+    schemaVersion: record.schemaVersion,
+  }]));
+  for (const fallback of workspaceFallbackRecords(workspaceId)) {
+    const existing = byId.get(fallback.id);
+    if (!existing || fallback.updatedAt > existing.updatedAt) byId.set(fallback.id, fallback);
+  }
   const document: WorkspaceBackupDocument = {
     format: "shadecode-workspace",
     version: 1,
     exportedAt: Date.now(),
     workspaceLabel: workspace.label,
-    records: records.map((record) => ({
-      id: record.id,
-      entity: record.entity,
-      payload: record.payload,
-      updatedAt: record.updatedAt,
-      schemaVersion: record.schemaVersion,
-    })),
+    records: [...byId.values()],
   };
   return encryptWorkspaceBackup(document, passphrase);
 }
