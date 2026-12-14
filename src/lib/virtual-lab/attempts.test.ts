@@ -69,6 +69,16 @@ describe("Virtual Lab attempts", () => {
     expect(validateVirtualLabAttempt(invalid).some(issue => issue.path === "evidence[1].id")).toBe(true);
   });
 
+  it("accepts learner-recorded measurements as distinct from simulated evidence", () => {
+    const attempt = base();
+    const evidence = {
+      id: "measurements-1", kind: "data_table", evidenceType: "learner_recorded_measurement",
+      createdAt: "2026-11-29T10:00:00.000Z", updatedAt: "2026-11-29T10:00:00.000Z",
+      payload: { concentrationMolDm3: 0.2, percentageChange: 5 },
+    };
+    expect(validateVirtualLabAttempt({ ...attempt, evidence: [evidence] })).toEqual([]);
+  });
+
   it("keeps student ownership explicit", () => {
     expect(validateVirtualLabAttempt({ ...base(), ownerId: "" }).some(issue => issue.path === "ownerId")).toBe(true);
   });
