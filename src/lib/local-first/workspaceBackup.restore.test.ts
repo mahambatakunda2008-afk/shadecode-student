@@ -89,7 +89,7 @@ describe("workspace backup restore orchestration", () => {
 
   it("does not activate a workspace whose restored contents fail verification", async () => {
     const encrypted = await encryptWorkspaceBackup(document, "correct horse battery staple");
-    mocks.importRecords.mockImplementationOnce(async (records) => {
+    mocks.importRecords.mockImplementationOnce(async (records: Array<{ id: string; entity: string; payload: unknown; updatedAt: number; schemaVersion: number }>) => {
       mocks.records = records.map((record) => ({ ...record, payload: { corrupted: true } }));
       return records.length;
     });
