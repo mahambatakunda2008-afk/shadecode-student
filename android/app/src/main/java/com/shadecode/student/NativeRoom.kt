@@ -210,21 +210,38 @@ abstract class NativeDatabase : RoomDatabase() {
             }
         }
 
-        @Volatile private var instance: NativeDatabase? = null
+        private val instances = java.util.concurrent.ConcurrentHashMap<String, NativeDatabase>()
         @Volatile private var applicationContext: Context? = null
 
-        fun get(context: Context): NativeDatabase = instance ?: synchronized(this) {
-            applicationContext = context.applicationContext
-            instance ?: Room.databaseBuilder(
-                context.applicationContext,
-                NativeDatabase::class.java,
-                "shadecode_student.db",
-            )
-                // Version 1 already contains subjects, lesson_progress and pending_sync.
-                // Add the lesson cache without wiping offline progress or queued work.
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
-                .build()
-                .also { instance = it }
+        /**
+         * Subjects and lessons are stored in tables without an account column.
+         * A database file per authenticated learner therefore provides the
+         * isolation boundary without risking cross-account cache disclosure.
+         * The legacy shared database is left untouched rather than guessing
+         * which learner owns its historical rows.
+         */
+        internal fun databaseName(accountId: String): String {
+            require(accountId.isNotBlank()) { "A learner account is required for local storage." }
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(accountId.toByteArray(Charsets.UTF_8))
+            val suffix = digest.joinToString("") { byte ->
+                (byte.toInt() and 0xff).toString(16).padStart(2, '0')
+            }
+            return "shadecode_student_$suffix.db"
+        }
+
+        fun get(context: Context, accountId: String): NativeDatabase {
+            require(accountId.isNotBlank()) { "A learner account is required for local storage." }
+            val app = context.applicationContext
+            applicationContext = app
+            val name = databaseName(accountId)
+            return instances.computeIfAbsent(name) {
+                Room.databaseBuilder(app, NativeDatabase::class.java, name)
+                    // Version 1 already contains subjects, lesson_progress and pending_sync.
+                    // Add the lesson cache without wiping offline progress or queued work.
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                    .build()
+            }
         }
 
         fun appContext(): Context = requireNotNull(applicationContext) { "Native database has not been initialized." }
