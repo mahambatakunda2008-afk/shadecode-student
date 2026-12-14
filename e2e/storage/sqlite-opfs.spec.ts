@@ -5,6 +5,8 @@ type StorageApi = {
   put(record: { id: string; ownerId: string; entity: string; payload: { title: string; score: number } }): Promise<void>;
   get(ownerId: string, id: string): Promise<{ id: string; ownerId: string; payload: { title: string; score: number } } | null>;
   delete(ownerId: string, id: string): Promise<boolean>;
+  importRecords(ownerId: string, records: Array<{ id: string; entity: string; payload: { title: string; score: number }; updatedAt: number; schemaVersion: number }>): Promise<number>;
+  list(ownerId: string, entity?: string): Promise<Array<{ id: string; ownerId: string; entity: string; payload: { title: string; score: number } }>>;
   close(): Promise<void>;
 };
 
@@ -90,4 +92,81 @@ test("enforces one active database worker and releases the lock on close", async
 
   await second.evaluate(async () => window.__storageTest!.close());
   await context.close();
+});
+
+
+test("restores a workspace atomically and refuses to overwrite a non-empty owner", async ({ page }) => {
+  await page.goto("/");
+  const ownerId = `restore-owner-${Date.now()}`;
+  await page.evaluate(async () => window.__storageTest!.open());
+
+  const imported = await page.evaluate(async ({ ownerId }) => {
+    return window.__storageTest!.importRecords(ownerId, [
+      {
+        id: "lesson-note:one",
+        entity: "lesson-note",
+        payload: { title: "Recovered note", score: 1 },
+        updatedAt: 100,
+        schemaVersion: 1,
+      },
+      {
+        id: "lesson-progress:one",
+        entity: "lesson-progress",
+        payload: { title: "Recovered progress", score: 80 },
+        updatedAt: 200,
+        schemaVersion: 1,
+      },
+    ]);
+  }, { ownerId });
+  expect(imported).toBe(2);
+
+  const records = await page.evaluate(async ({ ownerId }) => window.__storageTest!.list(ownerId), { ownerId });
+  expect(records).toHaveLength(2);
+  expect(records.map((record) => record.id).sort()).toEqual(["lesson-note:one", "lesson-progress:one"]);
+
+  await expect(page.evaluate(async ({ ownerId }) => window.__storageTest!.importRecords(ownerId, [
+    {
+      id: "replacement",
+      entity: "lesson-note",
+      payload: { title: "Must not overwrite", score: 999 },
+      updatedAt: 300,
+      schemaVersion: 1,
+    },
+  ]), { ownerId })).rejects.toThrow(/new, empty workspace/i);
+
+  const unchanged = await page.evaluate(async ({ ownerId }) => window.__storageTest!.list(ownerId), { ownerId });
+  expect(unchanged).toHaveLength(2);
+  expect(unchanged.some((record) => record.payload.title === "Must not overwrite")).toBe(false);
+  await page.evaluate(async () => window.__storageTest!.close());
+});
+
+test("rolls back every imported record when a batch insert fails", async ({ page }) => {
+  await page.goto("/");
+  const ownerId = `rollback-owner-${Date.now()}`;
+  await page.evaluate(async () => window.__storageTest!.open());
+
+  await expect(page.evaluate(async ({ ownerId }) => {
+    const circular: Record<string, unknown> = {};
+    circular.self = circular;
+    return window.__storageTest!.importRecords(ownerId, [
+      {
+        id: "first-record",
+        entity: "lesson-note",
+        payload: { title: "First", score: 1 },
+        updatedAt: 100,
+        schemaVersion: 1,
+      },
+      {
+        id: "circular-record",
+        entity: "lesson-note",
+        payload: circular as unknown as { title: string; score: number },
+        updatedAt: 200,
+        schemaVersion: 1,
+      },
+    ]);
+  }, { ownerId })).rejects.toThrow();
+
+  const records = await page.evaluate(async ({ ownerId }) => window.__storageTest!.list(ownerId), { ownerId });
+  expect(records).toHaveLength(0);
+  await page.evaluate(async () => window.__storageTest!.close());
 });
