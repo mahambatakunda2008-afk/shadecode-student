@@ -15,6 +15,7 @@ class NativeStore(private val context: Context) {
     private val refreshToken = stringPreferencesKey("refresh_token")
     private val userId = stringPreferencesKey("user_id")
     private val email = stringPreferencesKey("email")
+    private val activeWorkspaceId = stringPreferencesKey("active_workspace_id")
     // Profile snapshots are account-scoped. The legacy unscoped key is migrated
     // only when its embedded profile ID matches the requested account.
     private fun cachedProfile(accountId: String) =
@@ -22,6 +23,15 @@ class NativeStore(private val context: Context) {
     private val legacyCachedProfile = stringPreferencesKey("cached_profile")
 
     fun context(): Context = context
+
+    /** Local workspace selection never doubles as an authenticated account ID. */
+    suspend fun readActiveWorkspaceId(): String? =
+        context.nativeStore.data.first()[activeWorkspaceId]?.takeIf(NativeWorkspaceIdentity::isValid)
+
+    suspend fun saveActiveWorkspaceId(workspaceId: String) {
+        require(NativeWorkspaceIdentity.isValid(workspaceId)) { "Invalid local workspace ID." }
+        context.nativeStore.edit { it[activeWorkspaceId] = workspaceId }
+    }
 
     suspend fun saveSession(session: NativeSession) {
         context.nativeStore.edit { prefs ->
