@@ -72,8 +72,8 @@ describe("versioned PDF ingestion contract", () => {
   it("rejects duplicate rendered page evidence and malformed base64", () => {
     const duplicate = validPayload();
     duplicate.visionPages.push(
-      { page: 1, mimeType: "image/jpeg", data: "AQID", label: "PDF page 1 first render" },
-      { page: 1, mimeType: "image/jpeg", data: "BAUG", label: "PDF page 1 duplicate render" },
+      { page: 1, mimeType: "image/jpeg", data: "/9j/", label: "PDF page 1 first render" },
+      { page: 1, mimeType: "image/jpeg", data: "/9j/", label: "PDF page 1 duplicate render" },
     );
     expect(validatePaperIngestionPayload(duplicate)).toMatchObject({ ok: false });
     const malformed = validPayload();
