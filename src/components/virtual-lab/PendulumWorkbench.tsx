@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Play, Square, RotateCcw, Timer } from "lucide-react";
+import ExperimentScatterPlot from "./ExperimentScatterPlot";
 import { calculatePendulumGravity, simulateSimplePendulum } from "@/lib/virtual-lab/simulations/pendulum";
 import { getLocalLearnerId } from "@/lib/local-first/identity";
 import { createVirtualLabAttempt, type VirtualLabAttempt } from "@/lib/virtual-lab/attempts";
@@ -139,6 +140,19 @@ export default function PendulumWorkbench() {
                 <thead className="bg-[var(--surface-2)] text-[var(--muted-foreground)]"><tr><th className="p-2">L (m)</th><th className="p-2">t (s)</th><th className="p-2">T² (s²)</th><th className="p-2">g (m s⁻²)</th></tr></thead>
                 <tbody>{readings.map((reading, index) => <tr key={index} className="border-t border-[var(--card-border)]"><td className="p-2 tabular-nums">{reading.lengthM.toFixed(2)}</td><td className="p-2 tabular-nums">{reading.timeSeconds.toFixed(2)}</td><td className="p-2 tabular-nums">{reading.periodSquared.toFixed(3)}</td><td className="p-2 tabular-nums">{reading.gravityMs2.toFixed(2)}</td></tr>)}</tbody>
               </table></div>
+            </div>
+          )}
+          {readings.length > 0 && (
+            <div className="rounded-xl border border-[var(--card-border)] p-4">
+              <p className="text-sm font-semibold">Period-squared relationship</p>
+              <p className="mt-1 text-xs leading-5 text-[var(--muted-foreground)]">Plot T² against length. The simple-pendulum model predicts a straight-line relationship through the origin.</p>
+              <ExperimentScatterPlot
+                points={readings.map(reading => ({ x: reading.lengthM, y: reading.periodSquared }))}
+                xLabel="Length, L (m)"
+                yLabel="Period², T² (s²)"
+                connectPoints
+                ariaLabel="Graph of period squared against pendulum length"
+              />
             </div>
           )}
           <div className="rounded-xl border border-[var(--card-border)] p-4">
