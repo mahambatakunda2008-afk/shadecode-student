@@ -8,139 +8,110 @@ const corsHeaders = {
   "cache-control": "no-store",
   "content-type": "application/json; charset=utf-8",
 };
-
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: corsHeaders });
 }
-
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const BLOCK_TYPES = new Set([
-  "diagram", "objective", "map", "prior", "concept", "definition", "structure",
-  "mechanism", "formula", "example", "comparison", "checkpoint", "misconception",
-  "application", "exam", "mistake", "synthesis", "curiosity", "summary", "practice",
-  "next", "tip",
-]);
-const DIAGRAMS = new Set([
-  "coordinate-plane", "wave-shape", "force-pairs", "root-bracket", "unit-circle",
-  "binary-place-values", "particle-model", "cell-structure", "flowchart", "series-circuit",
-]);
-
-function parseLesson(raw: string): { title: string; blocks: Array<Record<string, unknown>> } | null {
-  const cleaned = raw.replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/i, "").trim();
-  const start = cleaned.indexOf("{");
-  if (start < 0) return null;
-  let depth = 0, inString = false, escaped = false, end = -1;
-  for (let i = start; i < cleaned.length; i++) {
-    const ch = cleaned[i];
-    if (inString) {
-      if (escaped) escaped = false;
-      else if (ch === "\\") escaped = true;
-      else if (ch === '"') inString = false;
-    } else if (ch === '"') inString = true;
-    else if (ch === "{") depth++;
-    else if (ch === "}" && --depth === 0) { end = i + 1; break; }
-  }
-  if (end < 0) return null;
-  try {
-    const value = JSON.parse(cleaned.slice(start, end));
-    if (typeof value.title !== "string" || !value.title.trim() || !Array.isArray(value.blocks)) return null;
-    if (value.blocks.length < 8 || value.blocks.length > 36) return null;
-    const blocks: Array<Record<string, unknown>> = [];
-    for (const rawBlock of value.blocks) {
-      if (!rawBlock || typeof rawBlock !== "object") return null;
-      const block = rawBlock as Record<string, unknown>;
-      const type = typeof block.type === "string" ? block.type.trim().toLowerCase() : "";
-      const content = typeof block.content === "string" ? block.content.trim() : "";
-      if (!BLOCK_TYPES.has(type) || !content) return null;
-      if (type === "diagram" ? !DIAGRAMS.has(content) : content.length < 30) return null;
-      blocks.push({
-        type,
-        content,
-        ...(typeof block.title === "string" ? { title: block.title.trim().slice(0, 180) } : {}),
-        ...(typeof block.formula === "string" ? { formula: block.formula.slice(0, 2000) } : {}),
-        ...(Array.isArray(block.options) ? { options: block.options.slice(0, 8) } : {}),
-        ...(typeof block.answer === "string" ? { answer: block.answer.slice(0, 2000) } : {}),
-      });
-    }
-    return { title: value.title.trim().slice(0, 255), blocks };
-  } catch {
-    return null;
-  }
+const BLOCK_TYPES = new Set(["diagram","objective","map","prior","concept","definition","structure","mechanism","formula","example","comparison","checkpoint","misconception","application","exam","mistake","synthesis","curiosity","summary","practice","next","tip"]);
+const DIAGRAMS = new Set(["coordinate-plane","wave-shape","force-pairs","root-bracket","unit-circle","binary-place-values","particle-model","cell-structure","flowchart","series-circuit"]);
+const ALIASES: Record<string,string> = { maths:"mathematics", math:"mathematics", computing:"computer science", computers:"computer science", cs:"computer science", programming:"computer science" };
+const norm=(s:string)=>s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
+function clean(value:unknown,max:number){return typeof value==="string"?value.trim().slice(0,max):"";}
+function normalizeType(value:string){const k=value.toLowerCase().replace(/[-_]+/g," ").replace(/\s+/g," ").trim();const map:Record<string,string>={"learning objective":"objective","worked example":"example","worked-example":"example","thinking checkpoint":"checkpoint","self check":"checkpoint","key takeaways":"summary","recap":"summary","questions":"practice","past paper":"exam"};return map[k]??k;}
+function parseLesson(raw:string):{title:string;blocks:Array<Record<string,unknown>>}|null{
+ const cleaned=raw.replace(/^\s*```(?:json)?\s*/i,"").replace(/\s*```\s*$/i,"").trim();const start=cleaned.indexOf("{");if(start<0)return null;
+ let depth=0,inString=false,escaped=false,end=-1;for(let i=start;i<cleaned.length;i++){const ch=cleaned[i];if(inString){if(escaped)escaped=false;else if(ch==="\\\\")escaped=true;else if(ch==='"')inString=false;}else if(ch==='"')inString=true;else if(ch==="{")depth++;else if(ch==="}"&&--depth===0){end=i+1;break;}}
+ if(end<0)return null;try{const v=JSON.parse(cleaned.slice(start,end));if(typeof v.title!=="string"||!v.title.trim()||!Array.isArray(v.blocks)||v.blocks.length<8||v.blocks.length>36)return null;
+ const blocks:Array<Record<string,unknown>>=[];for(const rawBlock of v.blocks){if(!rawBlock||typeof rawBlock!=="object")return null;const b=rawBlock as Record<string,unknown>;const type=normalizeType(typeof b.type==="string"?b.type:"");const content=typeof b.content==="string"?b.content.trim():"";if(!BLOCK_TYPES.has(type)||!content)return null;if(type==="diagram"?!DIAGRAMS.has(content):content.length<30)return null;
+ blocks.push({type,content,...(typeof b.title==="string"?{title:b.title.trim().slice(0,180)}:{}),...(typeof b.formula==="string"?{formula:b.formula.slice(0,2000)}:{}),...(Array.isArray(b.options)?{options:b.options.slice(0,8)}:{}),...(typeof b.answer==="string"?{answer:b.answer.slice(0,2000)}:{})});}
+ return {title:v.title.trim().slice(0,255),blocks};}catch{return null;}
 }
-
-Deno.serve(async (request: Request) => {
-  if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
-
-  const token = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
-  if (!token) return json({ error: "Unauthorized" }, 401);
-
-  const url = Deno.env.get("SUPABASE_URL");
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!url || !serviceKey) return json({ error: "Runtime authentication is not configured." }, 503);
-  const supabase = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
-  const { data: { user }, error } = await supabase.auth.getUser(token);
-  if (error || !user) return json({ error: "Unauthorized" }, 401);
-
-  const body = await request.json().catch(() => null) as Record<string, unknown> | null;
-  const id = typeof body?.id === "string" ? body.id : "";
-  const subjectId = typeof body?.subjectId === "string" ? body.subjectId : "";
-  const subject = typeof body?.subject === "string" ? body.subject.trim().slice(0, 120) : "";
-  const topic = typeof body?.topic === "string" ? body.topic.trim().slice(0, 300) : "";
-  const level = typeof body?.level === "string" ? body.level.trim().slice(0, 80) : "student";
-  if (!UUID_RE.test(id) || !UUID_RE.test(subjectId) || !subject || !topic) {
-    return json({ error: "invalid_lesson_request" }, 400);
-  }
-
-  const { data: allowed, error: limitError } = await supabase.rpc("consume_native_ai_generation_slot", { p_user_id: user.id });
-  if (limitError) {
-    console.error("[native-learn-generate] rate-limit check failed", limitError.message);
-    return json({ error: "generation_temporarily_unavailable" }, 503);
-  }
-  if (allowed !== true) return json({ error: "rate_limited", retryAfterSeconds: 60 }, 429);
-
-  const prompt = `You are Cortex, the teaching engine inside Shadecode Student, a personal academic operating system. Create a rigorous, student-facing lesson.
-
-LEARNER
-Subject: ${subject}
-Topic: ${topic}
-Study level: ${level || "student"}
-
-TEACHING REQUIREMENTS
-- Teach understanding, not memorisation. Build connected concepts and explain why each step works.
-- Use worked examples with reasoning, checkpoints that require thought, common misconceptions, practical applications and a concise synthesis.
-- Use 8-14 purposeful blocks for a focused topic. Do not pad content.
-- Do not invent exam-board syllabus requirements, paper references, mark allocations or examiner claims. No verified curriculum source was supplied, so teach the topic as general academic material.
-- For mathematics, show clear step-by-step working and use single-dollar LaTeX delimiters for expressions. Avoid ASCII slash fractions and caret powers in student-facing explanations.
-- When a visual materially helps, use a diagram block whose content is exactly one of: coordinate-plane, wave-shape, force-pairs, root-bracket, unit-circle, binary-place-values, particle-model, cell-structure, flowchart, series-circuit. Otherwise omit diagram blocks.
-- Return valid JSON only. No Markdown fences or commentary.
-
-JSON SHAPE
-{"title":"specific lesson title","blocks":[{"type":"objective|map|prior|concept|definition|structure|mechanism|formula|example|comparison|checkpoint|misconception|application|exam|mistake|synthesis|curiosity|summary|practice|next|tip|diagram","title":"short heading","content":"substantive teaching content"}]}`;
-
-  const generated = await callGemini(prompt, {
-    maxOutputTokens: 4200,
-    temperature: 0.25,
-    timeoutMs: 6500,
-    maxElapsedMs: 22000,
-  });
-  if (!generated.ok) {
-    const status = generated.reason === "not_configured" ? 503 : 502;
-    return json({ error: "lesson_generation_failed", reason: generated.reason }, status);
-  }
-
-  const lesson = parseLesson(generated.text);
-  if (!lesson) return json({ error: "lesson_quality_gate_rejected", reason: "invalid_lesson_structure" }, 502);
-
-  return json({
-    id,
-    subjectId,
-    topic,
-    title: lesson.title,
-    description: `A Cortex lesson on ${topic}`,
-    difficulty: "medium",
-    blocks: lesson.blocks,
-    provider: "gemini",
-    model: generated.model,
-  });
+function requiredDiagram(subject:string,topic:string){const t=norm(topic),s=norm(subject);return /coordinate geometry|gradient|straight line equation/.test(t)?"coordinate-plane":/\bwaves?\b|amplitude|wavelength/.test(t)?"wave-shape":/newton s laws|newton s third law|action reaction/.test(t)?"force-pairs":/numerical solution|bisection|root bracketing/.test(t)?"root-bracket":/trigonometric identities|trigonometry/.test(t)?"unit-circle":/binary number systems|binary conversion/.test(t)?"binary-place-values":/biology/.test(s)&&/cell|organelles|plant cell|animal cell/.test(t)?"cell-structure":/chemistry/.test(s)&&/particle theory|states of matter|particle model|diffusion/.test(t)?"particle-model":/computer science/.test(s)&&/algorithm|flowchart|selection|iteration|pseudocode/.test(t)?"flowchart":/physics/.test(s)&&/series circuit|electric circuit|circuit diagrams|ohm s law|resistance in series|current electricity/.test(t)?"series-circuit":null;}
+function qualityFailures(lesson:{title:string;blocks:Array<Record<string,unknown>>},subject:string,topic:string,intent:string){
+ const types=lesson.blocks.map(b=>normalizeType(String(b.type)));const has=(...wanted:string[])=>wanted.some(t=>types.includes(t));const text=lesson.blocks.map(b=>String(b.content)).join(" ").toLowerCase();const failures:string[]=[];
+ if(!has("objective")||!has("concept","definition")||!has("example")||!has("checkpoint")||!has("summary"))failures.push("missing_core_structure");
+ if(intent==="teach"&&!has("practice","exam"))failures.push("missing_practice");
+ if(intent==="remedial"&&!has("misconception","mistake"))failures.push("missing_remedial_correction");
+ if(intent==="comparison"&&!has("comparison")&&!/whereas|both|compared with|similarit|difference/.test(text))failures.push("missing_comparison");
+ if(intent==="practice"&&types.filter(t=>t==="practice"||t==="exam").length<2)failures.push("insufficient_practice");
+ const topicTerms=norm(topic).split(" ").filter(t=>t.length>3);if(topicTerms.length&&lesson.blocks.filter(b=>topicTerms.some(t=>String(b.content).toLowerCase().includes(t))).length<Math.max(2,Math.ceil(lesson.blocks.length*.25)))failures.push("topic_drift");
+ if(!norm(lesson.title).includes(topicTerms[0]??""))failures.push("title_topic_drift");
+ if(lesson.blocks.some(b=>normalizeType(String(b.type))==="checkpoint"&&/\b(the answer is|correct answer is|solution:)/i.test(String(b.content)))&&intent!=="practice")failures.push("checkpoint_answer_leak");
+ if(lesson.blocks.some(b=>normalizeType(String(b.type))!=="diagram"&&String(b.content).trim().length<50))failures.push("thin_block");
+ const diagram=requiredDiagram(subject,topic);if(intent==="teach"&&diagram&&!lesson.blocks.some(b=>normalizeType(String(b.type))==="diagram"&&b.content===diagram))failures.push("missing_relevant_diagram");
+ if(/math|physics|chemistry|economics/i.test(subject)&&/formula|equation|calculate|law|gradient|force|energy|momentum|probability|trigonometry|algebra/i.test(topic)&&!has("formula")&&!/formula|equation|substitut|calculation/.test(text))failures.push("missing_formula_or_method");
+ return [...new Set(failures)];
+}
+async function resolveCurriculum(supabase:any,userId:string,subject:string,topic:string){
+ const {data:profile,error:profileError}=await supabase.from("profiles").select("curriculum_subjects").eq("id",userId).maybeSingle();
+ if(profileError)throw new Error("curriculum_profile_unavailable");
+ const identities=Array.isArray(profile?.curriculum_subjects)?profile.curriculum_subjects.filter((x:any)=>x&&typeof x==="object"&&!Array.isArray(x)):[];if(!identities.length)return {context:"",topic,verified:false};
+ const key=(v:string)=>ALIASES[norm(v)]??norm(v);
+ const matches=identities.filter((x:any)=>{const id=clean(x.subjectId,100),name=clean(x.subjectName,100);return key(id)===key(subject)||key(name)===key(subject);});
+ if(matches.length!==1)throw new Error("curriculum_subject_selection_ambiguous");
+ const identity=matches[0];for(const k of ["boardId","qualificationId","level","subjectId"])if(typeof identity[k]!=="string"||!identity[k].trim())throw new Error("curriculum_identity_incomplete");
+ const {data:versions,error:versionsError}=await supabase.from("curriculum_versions").select("id,syllabus_id,syllabus_version,effective_from").eq("board_id",identity.boardId).eq("qualification_id",identity.qualificationId).eq("subject_id",identity.subjectId).eq("status","verified");
+ if(versionsError)throw new Error("verified_curriculum_unavailable");if(!versions?.length)return {context:"",topic,verified:false};
+ const hasStored=Boolean(identity.syllabusId||identity.syllabusVersion);
+ const chosen=hasStored?versions.find((v:any)=>v.syllabus_id===identity.syllabusId&&v.syllabus_version===identity.syllabusVersion):[...versions].sort((a:any,b:any)=>String(b.effective_from??"").localeCompare(String(a.effective_from??"")))[0];
+ if(!chosen)throw new Error("requested_syllabus_not_verified");
+ const [objRes,knowRes]=await Promise.all([
+  supabase.from("curriculum_objectives").select("objective_key,title,description,status,education_level").eq("curriculum_version_id",chosen.id),
+  supabase.from("curriculum_knowledge").select("id,kind,knowledge_key,title,content,topic_key,parent_id,objective_keys,metadata,status,provenance").eq("curriculum_version_id",chosen.id),
+ ]);
+ if(objRes.error||knowRes.error)throw new Error("verified_curriculum_data_unavailable");
+ const objectives=(objRes.data??[]).filter((x:any)=>x.status==="verified").slice(0,120);
+ const knowledge=(knowRes.data??[]).filter((x:any)=>x.status==="verified"&&x.provenance?.mappingStatus==="verified");
+ const q=norm(topic);const score=(x:any)=>{const title=norm(x.title??"");const body=norm(x.content??"");return (title===q?100:title.includes(q)?70:q.includes(title)&&title.length>4?50:0)+(body.includes(q)?25:0)+q.split(" ").filter(t=>t.length>2&&(title.includes(t)||body.includes(t))).length*5;};
+ const ranked=knowledge.map((x:any)=>({x,score:score(x)})).filter((x:any)=>x.score>0).sort((a:any,b:any)=>b.score-a.score).slice(0,18).map((x:any)=>x.x);
+ const objectiveText=objectives.map((x:any)=>"- "+(x.objective_key?x.objective_key+": ":"")+(x.description??x.title??"")).join("\n");
+ const knowledgeText=ranked.map((x:any)=>"- "+x.kind+": "+(x.knowledge_key?"["+x.knowledge_key+"] ":"")+x.title+" | "+String(x.content??"").slice(0,650)).join("\n");
+ const resolvedTopic=ranked[0]?.title&&score(ranked[0])>=70?ranked[0].title:topic;
+ const context="VERIFIED CURRICULUM SCOPE (authoritative; only items below are verified):\nBoard: "+identity.boardId+"; qualification: "+identity.qualificationId+"; level: "+identity.level+"; syllabus: "+chosen.syllabus_id+" "+chosen.syllabus_version+"\nOBJECTIVES:\n"+(objectiveText||"- No verified objective rows available.")+"\nMATCHED VERIFIED KNOWLEDGE:\n"+(knowledgeText||"- No verified knowledge matched this topic. Teach as enrichment, not as required syllabus content.")+"\nRules: objectives constrain scope. Do not invent syllabus requirements, assessment claims, paper references or mark allocations. Clearly label content outside these records as enrichment.";
+ return {context,topic:resolvedTopic,verified:true};
+}
+function presentationGuidance(subject:string,topic:string){
+ const s=norm(subject);const out=["Universal: concise, structured teaching units; explain why, not just what; show intermediate reasoning; distinguish fact from uncertainty; no fabricated sources, statistics, syllabus requirements or examiner claims; include useful practice, misconceptions and a next step."];
+ if(/mathematics|maths|math/.test(s))out.push("Mathematics: state definitions, conditions and restrictions; show logically ordered steps, representative worked problems and result checks.");
+ if(/physics/.test(s))out.push("Physics: define quantities and symbols, give SI units, explain physical meaning and assumptions; calculations show substitution, units and reasonableness checks.");
+ if(/computer science|computing/.test(s))out.push("Computer Science: precise terminology; use pseudocode, trace tables, test data and boundary cases when relevant; explain algorithm correctness and debugging.");
+ if(/chemistry/.test(s))out.push("Chemistry: balance equations, preserve formulae/charges/state symbols; explain particle-level reasoning, observations, calculations and practical safety where relevant.");
+ if(/biology/.test(s))out.push("Biology: accurate terminology, causal process sequences, structure-function links and labelled diagram guidance where useful.");
+ if(/geography/.test(s)&&/case stud|named example/.test(norm(topic)))out.push("Geography case studies: location/context, causes, impacts, management, outcomes and evidence. Never invent statistics or named places; mark unsupported details VERIFY BEFORE MEMORISING.");
+ return out.join("\n- ");
+}
+Deno.serve(async(request:Request)=>{
+ if(request.method==="OPTIONS")return new Response("ok",{headers:corsHeaders});if(request.method!=="POST")return json({error:"Method not allowed."},405);
+ const token=request.headers.get("authorization")?.match(/^Bearer\\s+(.+)$/i)?.[1]?.trim();if(!token)return json({error:"Unauthorized"},401);
+ const url=Deno.env.get("SUPABASE_URL"),serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");if(!url||!serviceKey)return json({error:"Runtime authentication is not configured."},503);
+ const supabase=createClient(url,serviceKey,{auth:{autoRefreshToken:false,persistSession:false}});const {data:{user},error}=await supabase.auth.getUser(token);if(error||!user)return json({error:"Unauthorized"},401);
+ const body=await request.json().catch(()=>null) as Record<string,unknown>|null;const id=clean(body?.id,50),subjectId=clean(body?.subjectId,50),subject=clean(body?.subject,120),requestedTopic=clean(body?.topic,300),level=clean(body?.level,80)||"student",prompt=clean(body?.prompt,800)||"Teach "+requestedTopic+" clearly and practically.";
+ if(!UUID_RE.test(id)||!UUID_RE.test(subjectId)||!subject||!requestedTopic)return json({error:"invalid_lesson_request"},400);
+ const {data:allowed,error:limitError}=await supabase.rpc("consume_native_ai_generation_slot",{p_user_id:user.id});if(limitError){console.error("[native-learn-generate] rate-limit check failed",limitError.message);return json({error:"generation_temporarily_unavailable"},503);}if(allowed!==true)return json({error:"rate_limited",retryAfterSeconds:60},429);
+ const intent=/\\b(compare|contrast|difference between|versus|vs\\.?)\\b/i.test(prompt)?"comparison":/\\b(practice|questions?|quiz me|test me|exercises?)\\b/i.test(prompt)?"practice":/\\b(revise|revision|recap|review)\\b/i.test(prompt)?"revision":/\\b(confused|struggling|do not understand|from the basics)\\b/i.test(prompt)?"remedial":"teach";
+ let curriculum:{context:string;topic:string;verified:boolean};try{curriculum=await resolveCurriculum(supabase,user.id,subject,requestedTopic);}catch(e){const reason=e instanceof Error?e.message:"curriculum_unavailable";console.error("[native-learn-generate] curriculum gate",reason);return json({error:"verified_curriculum_unavailable",reason},503);}
+ const topic=curriculum.topic;
+ const basePrompt=`You are Cortex, the teaching engine inside Shadecode Student, a personal academic operating system. Build a precise, student-facing learning session.
+LEARNER: Subject ${subject}; topic ${topic}; level ${level}; intent ${intent}.
+REQUEST: ${prompt}
+TEACHING CONTRACT:
+- Follow the learner's intent. Teach: build concepts in dependency order. Remedial: identify misconception, rebuild prerequisites, correct reasoning. Revision: concise high-yield recall and transfer. Practice: minimal method teaching then graduated questions. Comparison: define both, compare meaningful distinctions.
+- Explain why each step works. Include objective, concept, worked example with reasoning, independent checkpoint that does not reveal its answer, common misconception/correction, practice and concise synthesis.
+- ${presentationGuidance(subject,topic)}
+- ${curriculum.context||"No verified curriculum identity is configured. Teach as general academic material only; make no syllabus-alignment claims."}
+- 8-14 substantive blocks, no padding. No wall-of-text paragraphs. For mathematics, show step-by-step working and use single-dollar LaTeX delimiters.
+- When a relevant visual materially helps, use a diagram block with content exactly one of: ${[...DIAGRAMS].join(", ")}. Otherwise omit it.
+- Return valid JSON only, no markdown fences. Shape: {"title":"specific title","blocks":[{"type":"objective|map|prior|concept|definition|structure|mechanism|formula|example|comparison|checkpoint|misconception|application|exam|mistake|synthesis|curiosity|summary|practice|next|tip|diagram","title":"heading","content":"substantive content"}]}`;
+ const generated=await callGemini(basePrompt,{maxOutputTokens:5600,temperature:0.2,timeoutMs:6500,maxElapsedMs:22000,jsonResponse:true});
+ if(!generated.ok)return json({error:"lesson_generation_failed",reason:generated.reason},generated.reason==="not_configured"?503:502);
+ let lesson=parseLesson(generated.text);let failures=lesson?qualityFailures(lesson,subject,topic,intent):["invalid_json_or_structure"];
+ if(!lesson||failures.length){
+  const repairPrompt=basePrompt+"\n\nREPAIR REQUIRED. Your previous output failed these checks: "+failures.join(", ")+". Return a complete corrected JSON lesson, preserving correctness and curriculum scope. Do not explain the repair.";
+  const repaired=await callGemini(repairPrompt,{maxOutputTokens:5600,temperature:0.15,timeoutMs:6500,maxElapsedMs:12000,jsonResponse:true});
+  if(repaired.ok){const candidate=parseLesson(repaired.text);if(candidate){const nextFailures=qualityFailures(candidate,subject,topic,intent);if(!nextFailures.length)lesson=candidate;else failures=nextFailures;}}
+ }
+ if(!lesson||failures.length)return json({error:"lesson_quality_gate_rejected",reason:failures},502);
+ const required=requiredDiagram(subject,topic);if(intent==="teach"&&required&&!lesson.blocks.some(b=>b.type==="diagram"&&b.content===required)){const index=Math.min(3,lesson.blocks.length);lesson.blocks.splice(index,0,{type:"diagram",title:"Diagram",content:required});}
+ const titleNorm=norm(lesson.title);if(!titleNorm.includes(norm(topic).split(" ")[0]??""))lesson.title=(topic+": "+lesson.title).slice(0,255);
+ return json({id,subjectId,topic,title:lesson.title,description:"A Cortex lesson on "+topic,difficulty:"medium",blocks:lesson.blocks,provider:"gemini",model:generated.model,curriculumStatus:curriculum.verified?"verified":"general"});
 });
