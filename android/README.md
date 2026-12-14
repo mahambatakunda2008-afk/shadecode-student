@@ -12,6 +12,12 @@ This is a **native Android client**, implemented with Kotlin and Jetpack Compose
 
 Offline does **not** mean every web feature is already implemented in the Android client. The native app currently has a smaller feature surface than the web app. Native feature parity, robust conflict resolution, and an iOS SwiftUI client remain explicit work items. The Android client now has an opt-in first-visit starter-pack flow for papers already available through the authorized catalogue; this is not a claim that complete papers are bundled with the APK or that redistribution rights are granted. Downloaded past papers are saved privately on-device and can be reopened offline; no real board paper is bundled until redistribution permission/licensing is documented.
 
+## Native local workspace
+
+A guest-capable local workspace foundation is being added independently of authenticated account storage. It uses a workspace-specific Room database, and the native Virtual Lab notebook now writes to that workspace. Earlier account-scoped notebook entries remain visible as a separate read-only legacy section; they are not silently merged or deleted.
+
+See [the native local workspace foundation](../docs/architecture/NATIVE_LOCAL_WORKSPACE_FOUNDATION.md) for migration boundaries and remaining backup work. Native workspace export/import is not yet available, so local-only workspace data is not a substitute for a backup.
+
 ## Build locally
 
 Prerequisites:
