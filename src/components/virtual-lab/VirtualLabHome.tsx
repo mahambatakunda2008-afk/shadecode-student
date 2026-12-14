@@ -1,6 +1,7 @@
 import Link from "next/link";
 import TitrationWorkbench from "./TitrationWorkbench";
 import PendulumWorkbench from "./PendulumWorkbench";
+import OsmosisWorkbench from "./OsmosisWorkbench";
 import {
   Atom,
   BookOpen,
@@ -40,7 +41,7 @@ const subjects = [
     accent: "from-lime-500/15 to-green-500/5",
     border: "border-lime-500/20",
     examples: ["Osmosis", "Enzyme investigations", "Microscopy"],
-    state: "Foundations exist",
+    state: "Prototype available",
     detail: "Explore biological investigations, observations, drawings, measurements and graphs.",
   },
   {
@@ -150,6 +151,10 @@ export default function VirtualLabHome() {
                     <Link href="#pendulum-lab" className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-foreground)] hover:opacity-90">
                       Open pendulum investigation <ArrowUpRight size={16} />
                     </Link>
+                  ) : subject.code === "9700" ? (
+                    <Link href="#osmosis-lab" className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-foreground)] hover:opacity-90">
+                      Open osmosis practical <ArrowUpRight size={16} />
+                    </Link>
                   ) : subject.code === "9618" ? (
                     <Link href="/comp-lab" className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-foreground)] hover:opacity-90">
                       Open Comp Lab <ArrowUpRight size={16} />
@@ -181,6 +186,15 @@ export default function VirtualLabHome() {
             <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--muted-foreground)]">Change the pendulum length, time complete oscillations and calculate an experimental estimate of gravitational field strength.</p>
           </div>
           <PendulumWorkbench />
+        </section>
+
+        <section id="osmosis-lab" className="mt-8 space-y-3 scroll-mt-24">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-[var(--muted-foreground)]">Biology investigation prototype</p>
+            <h2 className="mt-1 text-2xl font-bold">Biology · Osmosis in potato cylinders</h2>
+            <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--muted-foreground)]">Enter measured masses from a practical, compare concentrations and estimate the isotonic point.</p>
+          </div>
+          <OsmosisWorkbench />
         </section>
 
         <section className="mt-8 grid gap-4 lg:grid-cols-[1.3fr_1fr]">
