@@ -220,15 +220,17 @@ abstract class NativeDatabase : RoomDatabase() {
          * The legacy shared database is left untouched rather than guessing
          * which learner owns its historical rows.
          */
-        internal fun databaseName(accountId: String): String {
+        internal fun accountStorageKey(accountId: String): String {
             require(accountId.isNotBlank()) { "A learner account is required for local storage." }
             val digest = java.security.MessageDigest.getInstance("SHA-256")
                 .digest(accountId.toByteArray(Charsets.UTF_8))
-            val suffix = digest.joinToString("") { byte ->
+            return digest.joinToString("") { byte ->
                 (byte.toInt() and 0xff).toString(16).padStart(2, '0')
             }
-            return "shadecode_student_$suffix.db"
         }
+
+        internal fun databaseName(accountId: String): String =
+            "shadecode_student_${accountStorageKey(accountId)}.db"
 
         fun get(context: Context, accountId: String): NativeDatabase {
             require(accountId.isNotBlank()) { "A learner account is required for local storage." }
