@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Play, Square, RotateCcw, Timer } from "lucide-react";
 import ExperimentScatterPlot from "./ExperimentScatterPlot";
+import CortexReviewPanel from "./CortexReviewPanel";
 import { calculatePendulumGravity, simulateSimplePendulum } from "@/lib/virtual-lab/simulations/pendulum";
 import { getLocalLearnerId } from "@/lib/local-first/identity";
 import { createVirtualLabAttempt, type VirtualLabAttempt } from "@/lib/virtual-lab/attempts";
@@ -160,6 +161,9 @@ export default function PendulumWorkbench() {
             <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-5 text-[var(--muted-foreground)]"><li>Small angular displacement.</li><li>Light, inextensible string and a point-mass bob.</li><li>Negligible air resistance and pivot friction.</li><li>Uniform gravitational field, reference g = 9.81 m s⁻².</li></ul>
           </div>
         </div>
+      </div>
+      <div className="border-t border-[var(--card-border)] p-4 sm:p-5">
+        <CortexReviewPanel activityId="physics.simple-pendulum" activityVersion={1} ready={saveState === "saved"} />
       </div>
     </section>
   );
