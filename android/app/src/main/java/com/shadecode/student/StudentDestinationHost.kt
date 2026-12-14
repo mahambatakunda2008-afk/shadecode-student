@@ -1,6 +1,5 @@
 package com.shadecode.student
 
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 
@@ -11,7 +10,6 @@ import androidx.compose.runtime.Composable
  */
 @Composable
 internal fun StudentDestinationHost(
-    paddingValues: PaddingValues,
     selected: Int,
     session: NativeSession,
     api: NativeApi,
@@ -26,9 +24,6 @@ internal fun StudentDestinationHost(
     database: NativeDatabase,
     sessionStore: NativeStore,
     onSelectDestination: (Int) -> Unit,
-    onOpenExamHub: () -> Unit,
-    onOpenExamSimulation: () -> Unit,
-    onOpenVirtualLab: () -> Unit,
     onFocusDurationSelected: (Int) -> Unit,
     onFocusToggle: () -> Unit,
     onFocusReset: () -> Unit,
