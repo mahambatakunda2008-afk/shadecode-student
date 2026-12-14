@@ -44,15 +44,20 @@ class NativeWorkspaceRepository(
 ) {
     suspend fun allWorkspaces(): List<NativeWorkspaceSummary> = store.readLocalWorkspaces()
 
-    suspend fun getOrCreateActiveWorkspace(): NativeWorkspaceSummary = creationMutex.withLock {
+    suspend fun getOrCreateActiveWorkspace(accountId: String? = null): NativeWorkspaceSummary = creationMutex.withLock {
         val registry = store.readLocalWorkspaces()
-        val activeId = store.readActiveWorkspaceId()
+        val ownerAccountId = accountId?.takeIf { it.isNotBlank() }
+        val activeId = if (ownerAccountId == null) {
+            store.readActiveWorkspaceId()
+        } else {
+            store.readWorkspaceIdForAccount(ownerAccountId)
+        }
         val active = registry.firstOrNull { it.workspaceId == activeId }
         if (active != null) {
             ensureWorkspaceDatabase(active)
             active
         } else {
-            createWorkspaceInternal("Learner workspace", activate = true)
+            createWorkspaceInternal("Learner workspace", activate = ownerAccountId == null, accountId = ownerAccountId)
         }
     }
 
@@ -60,12 +65,13 @@ class NativeWorkspaceRepository(
         label: String = "Learner workspace",
         activate: Boolean = true,
     ): NativeWorkspaceSummary = creationMutex.withLock {
-        createWorkspaceInternal(label, activate)
+        createWorkspaceInternal(label, activate, accountId = null)
     }
 
     private suspend fun createWorkspaceInternal(
         label: String,
         activate: Boolean,
+        accountId: String?,
     ): NativeWorkspaceSummary {
         val now = System.currentTimeMillis()
         val workspace = NativeWorkspaceSummary(
@@ -77,16 +83,19 @@ class NativeWorkspaceRepository(
         ensureWorkspaceDatabase(workspace)
         val registry = store.readLocalWorkspaces()
         store.saveLocalWorkspaces(registry + workspace)
-        if (activate) store.saveActiveWorkspaceId(workspace.workspaceId)
+        if (accountId != null) store.saveWorkspaceIdForAccount(accountId, workspace.workspaceId)
+        else if (activate) store.saveActiveWorkspaceId(workspace.workspaceId)
         return workspace
     }
 
-    suspend fun activateWorkspace(workspaceId: String) {
+    suspend fun activateWorkspace(workspaceId: String, accountId: String? = null) {
         require(NativeWorkspaceIdentity.isValid(workspaceId)) { "Invalid local workspace ID." }
         require(store.readLocalWorkspaces().any { it.workspaceId == workspaceId }) {
             "Workspace does not exist on this device."
         }
-        store.saveActiveWorkspaceId(workspaceId)
+        val ownerAccountId = accountId?.takeIf { it.isNotBlank() }
+        if (ownerAccountId == null) store.saveActiveWorkspaceId(workspaceId)
+        else store.saveWorkspaceIdForAccount(ownerAccountId, workspaceId)
     }
 
     suspend fun put(
