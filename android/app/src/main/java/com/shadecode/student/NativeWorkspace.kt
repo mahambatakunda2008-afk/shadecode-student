@@ -132,6 +132,53 @@ class NativeWorkspaceRepository(
         return NativeDatabase.getForWorkspace(context, workspaceId).workspaces().recordCount(workspaceId)
     }
 
+
+    suspend fun readVirtualLabNotebook(workspaceId: String): List<NativeLabNotebookEntry> {
+        val saved = get(workspaceId, VIRTUAL_LAB_NOTEBOOK_RECORD_ID) ?: return emptyList()
+        return runCatching {
+            val rows = JSONArray(saved.payloadJson)
+            buildList {
+                for (index in 0 until rows.length()) {
+                    val row = rows.optJSONObject(index) ?: continue
+                    val id = row.optString("id")
+                    if (id.isBlank()) continue
+                    add(
+                        NativeLabNotebookEntry(
+                            id = id,
+                            activity = row.optString("activity"),
+                            summary = row.optString("summary"),
+                            detail = row.optString("detail"),
+                            createdAt = row.optLong("createdAt"),
+                        ),
+                    )
+                }
+            }.sortedByDescending { it.createdAt }
+        }.getOrDefault(emptyList())
+    }
+
+    suspend fun saveVirtualLabNotebook(
+        workspaceId: String,
+        entries: List<NativeLabNotebookEntry>,
+    ) {
+        val encoded = JSONArray()
+        entries.sortedByDescending { it.createdAt }.take(250).forEach { entry ->
+            encoded.put(
+                JSONObject()
+                    .put("id", entry.id)
+                    .put("activity", entry.activity)
+                    .put("summary", entry.summary)
+                    .put("detail", entry.detail)
+                    .put("createdAt", entry.createdAt),
+            )
+        }
+        put(
+            workspaceId = workspaceId,
+            recordId = VIRTUAL_LAB_NOTEBOOK_RECORD_ID,
+            entity = "virtual-lab-notebook",
+            payloadJson = encoded.toString(),
+        )
+    }
+
     private suspend fun requireWorkspaceRegistered(workspaceId: String) {
         require(NativeWorkspaceIdentity.isValid(workspaceId)) { "Invalid local workspace ID." }
         require(store.readLocalWorkspaces().any { it.workspaceId == workspaceId }) {
@@ -174,6 +221,7 @@ class NativeWorkspaceRepository(
 
     companion object {
         private val creationMutex = Mutex()
+        const val VIRTUAL_LAB_NOTEBOOK_RECORD_ID = "virtual-lab-notebook"
         const val MAX_RECORD_JSON_CHARS = 10 * 1024 * 1024
     }
 }
