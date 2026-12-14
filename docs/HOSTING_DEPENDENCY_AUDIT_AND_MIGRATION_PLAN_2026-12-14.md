@@ -1,0 +1,150 @@
+# Hosting Dependency Audit and Migration Plan
+
+**Date:** 2026-12-14  
+**Scope:** `main` branch repository review  
+**Decision:** Cloudflare for the official Shadecode website; no permanent dependency on Vercel, Netlify, or Render for Shadecode Student. Preserve essential backend capabilities and data services.
+
+## Executive finding
+
+We can remove the *hosting-provider dependency*, but we cannot safely remove the backend. The native Android client is real Kotlin/Jetpack Compose and does not embed the Next.js website in a WebView. It currently uses Supabase directly for core account/data operations, while at least two native capabilities still call the deployed Next.js API:
+
+- Cloud Cortex lesson generation: `NativeCloudCortex` -> `/api/learn/generate`.
+- Cortex Verify: `NativeVerifyApi` -> `/api/cortex/verify`.
+
+The web application is a dynamic Next.js application with a substantial App Router API surface. It is not currently a static website that can simply be copied to Cloudflare Pages. Its API handlers include authentication, AI provider routing, curriculum grounding, rate limiting, server-side Supabase access, and other application logic.
+
+**No production deployment, DNS record, hosting project, or database has been deleted or changed as part of this audit.**
+
+## Confirmed repository findings
+
+### 1. Native Android architecture
+
+- `android/README.md` identifies Android as a Kotlin/Jetpack Compose native client, not a WebView wrapper.
+- The native client uses Supabase Auth/REST, Room, DataStore, WorkManager and native Cortex components.
+- `NativeApi.kt` sets its base URL from `BuildConfig.SUPABASE_URL` and performs direct Supabase Auth/REST/RPC operations.
+- `NativeCloudCortex.kt` defaults to `https://shadecodestudent.vercel.app` and posts to `/api/learn/generate`.
+- `NativeVerifyApi.kt` defaults to the same Vercel origin and posts multipart requests to `/api/cortex/verify`.
+- `MainActivity.kt` constructs `NativeVerifyApi`; the adapter is therefore part of the native application path.
+- The Android README explicitly says native feature parity is incomplete. Removing the web deployment does not itself complete native parity.
+
+### 2. Next.js backend and web runtime
+
+- Root `package.json` uses Next.js build/start scripts and includes server-side dependencies.
+- The repository contains a large `src/app/api/**` route surface.
+- `/api/learn/generate` uses Node crypto, Next request/cookie APIs, Supabase SSR/service clients, Cortex runtime execution, curriculum grounding, learner evidence, quality checks and rate limiting.
+- `/api/cortex/verify` uses Supabase authentication/context, shared Cortex provider routing, Gemini/OpenAI fallback, image processing and structured output validation.
+- The README currently describes Vercel as the deployment platform.
+- `src/app/layout.tsx` imports Vercel Analytics and Speed Insights, and its canonical metadata URLs point at `shadecodestudent.vercel.app`.
+
+### 3. Scheduled and automated work
+
+- `.github/workflows/process-exam-outbox.yml` runs every 15 minutes and calls `https://shadecodestudent.vercel.app/api/internal/process-exam-outbox`.
+- That route validates `CRON_SECRET`, claims durable jobs through Supabase RPC, updates Cortex exam memory, projects topic mastery, records analytics, invalidates recommendations and completes or releases the job lease.
+- Other GitHub Actions workflows run CI, Android builds, curriculum checks and Cortex automation. GitHub Actions is a CI/automation runner, not a replacement web host, and should remain where useful.
+- `.github/workflows/publish-portable-image.yml` is a manual OCI image publishing workflow to GHCR. GHCR is an artifact registry, not a required application host.
+
+### 4. Hosting configuration visibility
+
+The recursive tracked-file tree contains no root `vercel.json`, `netlify.toml`, `render.yaml` or `wrangler.toml` deployment configuration. The repository does contain `worker/index.js`, but its comments and implementation identify it as service-worker code for browser push notifications, not a Cloudflare deployment worker.
+
+This means the official-site Cloudflare deployment configuration is not established by this Student repository alone. It may live in a separate website/worker repository or in the Cloudflare dashboard.
+
+## Target architecture
+
+| Responsibility | Target |
+|---|---|
+| Official Shadecode website | Cloudflare Pages/Workers and Cloudflare DNS |
+| Android application | Native Android; no web-hosting dependency for navigation or core UI |
+| Desktop application | Native desktop distribution when its implementation is ready |
+| Authentication, database, RLS, durable learner records | Supabase |
+| Native cloud lesson generation | Cloudflare Worker or Supabase Edge Function |
+| Native Cortex Verify | Cloudflare Worker or Supabase Edge Function |
+| Exam completion outbox processing | Supabase Edge Function + Supabase Cron, or a secured GitHub Actions invocation of a Supabase Edge Function |
+| Source control and CI | GitHub |
+| Native release artifacts | GitHub Releases / approved distribution channel |
+| Optional AI providers | Server-side only; never expose provider secrets in native clients |
+
+The default preference should be **Supabase Edge Functions for database-adjacent authenticated jobs** and **Cloudflare Workers for public edge/API workloads where Cloudflare is already the chosen platform**. Choose per workload, not by adding another hosting platform.
+
+## Migration sequence
+
+### Phase 0: Freeze destructive changes
+
+- Do not delete Vercel, Netlify or Render projects yet.
+- Do not remove old deployment URLs until all consumers have been migrated.
+- Do not remove Next.js API handlers merely because native code is being migrated.
+- Keep existing production data, Supabase policies, migrations and secrets intact.
+
+### Phase 1: Complete dependency inventory
+
+- Search the full tracked source tree for Vercel, Netlify and Render domains, SDKs, analytics, environment variables, workflow URLs and deployment assumptions.
+- Classify each reference as: runtime-critical, build-only, telemetry-only, documentation, stale URL or deployment configuration.
+- Identify every API endpoint actually called by the native client and by any external client.
+- Identify which web-only routes remain required while the web/PWA experience is supported.
+- Record all scheduled jobs, webhooks, file storage and release-download paths.
+
+### Phase 2: Move native API dependencies
+
+1. Extract the lesson-generation business logic into a provider-neutral server module.
+2. Expose it through a Cloudflare Worker or Supabase Edge Function with Supabase JWT validation.
+3. Preserve curriculum grounding, learner evidence, quality gates, rate limits, provider fallback, logging and recoverable local-save behavior.
+4. Move Cortex Verify with its multipart image limits, consent handling, authorization, structured output checks and provider fallback.
+5. Change Android adapters to use explicit build configuration for the new API origin; do not hardcode a Vercel domain.
+6. Add contract tests and native integration tests before switching production traffic.
+7. Keep the old Next.js endpoints temporarily for the web client until the web migration/retirement decision is complete.
+
+### Phase 3: Move background processing
+
+- Port exam outbox processing without weakening the claim-token lease, idempotency or retry semantics.
+- Prefer a Supabase Edge Function invoked by Supabase Cron if the required extensions and project configuration support it.
+- Alternatively, have GitHub Actions call the secured Edge Function directly.
+- Verify all completion, failure, retry and duplicate-delivery cases before disabling the Vercel route.
+- Keep curriculum and other GitHub Actions automation that already talks directly to Supabase.
+
+### Phase 4: Remove platform-specific residue
+
+- Remove Vercel Analytics and Speed Insights only after deciding on replacement telemetry or explicitly choosing no client analytics.
+- Replace Vercel canonical metadata and public links with the official domain when it is configured and verified.
+- Update README, deployment docs, release notes and workflow URLs.
+- Remove unused provider SDKs and configuration only after a full import/reference scan and successful build.
+- Remove Vercel/Netlify/Render deployment hooks and projects only after traffic, logs, scheduled jobs and external consumers are confirmed migrated.
+
+### Phase 5: Decide the fate of the web/PWA app
+
+There are two valid paths:
+
+**A. Keep the web/PWA experience:** deploy the dynamic Next.js application on Cloudflare Workers using a compatible Next.js adapter (for example, OpenNext for Cloudflare), then test every server route and runtime constraint. Cloudflare Pages static hosting alone is not sufficient for the current dynamic app.
+
+**B. Retire the web/PWA product experience:** only after native parity and a deliberate user migration. Keep the official Shadecode website on Cloudflare and retain the Next.js code in source control until all required functionality and data workflows are accounted for.
+
+The current audit does not authorize choosing B automatically. Native parity is still incomplete.
+
+## Acceptance criteria before Vercel can be retired
+
+- No native runtime request depends on a Vercel URL.
+- Native lesson generation works with authentication, quality checks, learner context, provider fallback and local recovery.
+- Native Verify works for text and consented visual evidence.
+- Exam completion outbox jobs process and retry correctly without Vercel.
+- All critical web/PWA flows either run on the replacement runtime or have been deliberately retired after user migration.
+- CI, Android builds, database contract tests and end-to-end tests pass.
+- Canonical URLs, downloads, deep links, authentication redirects and email links use verified destinations.
+- Production logs confirm no meaningful traffic remains on the old deployment.
+- Rollback instructions and a tested recovery path exist.
+
+## Current status
+
+| Work item | Status |
+|---|---|
+| Confirm native Android is not a WebView wrapper | Verified |
+| Identify direct Supabase native data path | Verified in source |
+| Identify native Vercel API dependencies | Two confirmed adapters |
+| Identify scheduled Vercel-dependent job | Verified |
+| Identify Vercel analytics and canonical metadata | Verified |
+| Identify all external consumers and all provider references | Not yet exhaustive |
+| Select final Edge Function/Worker split | Pending implementation design |
+| Migrate native generation and Verify | Not started |
+| Migrate exam outbox processor | Not started |
+| Remove Vercel deployment | Not authorized; blocked by dependencies |
+| Confirm official-site Cloudflare configuration in this repository | Not present in tracked root configuration |
+
+**Bottom line:** Cloudflare can be our only hosting platform for public web presence, while Supabase remains our essential backend service. Vercel, Netlify and Render are not permanent requirements. The safe route is to migrate the small set of native Vercel dependencies first, then handle the much larger web/PWA runtime deliberately.
