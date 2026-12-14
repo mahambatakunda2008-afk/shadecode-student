@@ -8,6 +8,7 @@ export interface LocalWorkspaceBackend {
   get<T extends WorkspaceJson>(ownerId: string, recordId: string): Promise<WorkspaceRecord<T> | null>;
   list<T extends WorkspaceJson>(ownerId: string, entity?: string): Promise<WorkspaceRecord<T>[]>;
   delete(ownerId: string, recordId: string): Promise<boolean>;
+  importRecords?(ownerId: string, records: Array<Omit<WorkspaceRecord, "ownerId">>): Promise<number>;
   health(): Promise<unknown>;
   close(): Promise<void>;
 }
@@ -104,6 +105,14 @@ export class LocalWorkspaceStore {
     const ownerId = this.activeOwner();
     if (!recordId.trim()) return false;
     return (await this.database()).delete(ownerId, recordId);
+  }
+
+  async importRecords(records: Array<Omit<WorkspaceRecord, "ownerId">>): Promise<number> {
+    const ownerId = this.activeOwner();
+    if (!Array.isArray(records)) throw new Error("Workspace restore records are invalid.");
+    const database = await this.database();
+    if (!database.importRecords) throw new Error("This local workspace backend does not support transactional restore.");
+    return database.importRecords(ownerId, records);
   }
 
   async close(): Promise<void> {
