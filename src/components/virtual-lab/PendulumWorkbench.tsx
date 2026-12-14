@@ -120,7 +120,7 @@ export default function PendulumWorkbench() {
             <p className="mt-1 text-xs leading-5 text-[var(--muted-foreground)]">Start timing as the bob passes a reference point. Stop after the selected number of complete oscillations. This stopwatch measures your interaction time.</p>
             <div className="mt-4 flex flex-wrap gap-2">
               <button type="button" disabled={startedAt !== null} onClick={() => { setElapsedSeconds(null); setStartedAt(Date.now()); }} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-foreground)] disabled:opacity-50"><Play size={15}/> Start</button>
-              <button type="button" disabled={startedAt === null} onClick={() => { setElapsedSeconds((Date.now() - startedAt) / 1000); setStartedAt(null); }} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--card-border)] px-4 text-sm font-semibold disabled:opacity-50"><Square size={14}/> Stop</button>
+              <button type="button" disabled={startedAt === null} onClick={() => { const startTime = startedAt; if (startTime === null) return; setElapsedSeconds((Date.now() - startTime) / 1000); setStartedAt(null); }} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--card-border)] px-4 text-sm font-semibold disabled:opacity-50"><Square size={14}/> Stop</button>
               <button type="button" onClick={reset} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--card-border)] px-4 text-sm font-semibold"><RotateCcw size={14}/> Reset timing</button>
             </div>
           </div>
