@@ -44,36 +44,40 @@ test("persists records across worker close and page reload", async ({ page }) =>
   });
 });
 
-test("prevents cross-owner reads and writes", async ({ page }) => {
+test("isolates identical record IDs across different workspace owners", async ({ page }) => {
   await page.goto("/");
   const recordId = `owner-scope-${Date.now()}`;
   await page.evaluate(async () => window.__storageTest!.open());
+
   await page.evaluate(async ({ recordId }) => {
     await window.__storageTest!.put({
       id: recordId,
       ownerId: "owner-a",
       entity: "scope-check",
-      payload: { title: "private", score: 1 },
+      payload: { title: "private to A", score: 1 },
     });
-  }, { recordId });
-
-  const crossOwnerRead = await page.evaluate(async ({ recordId }) =>
-    window.__storageTest!.get("owner-b", recordId), { recordId });
-  expect(crossOwnerRead).toBeNull();
-
-  await expect(page.evaluate(async ({ recordId }) => {
     await window.__storageTest!.put({
       id: recordId,
       ownerId: "owner-b",
       entity: "scope-check",
-      payload: { title: "overwrite attempt", score: 999 },
+      payload: { title: "private to B", score: 2 },
     });
-  }, { recordId })).rejects.toThrow(/another local workspace/i);
+  }, { recordId });
+
+  const ownerA = await page.evaluate(async ({ recordId }) =>
+    window.__storageTest!.get("owner-a", recordId), { recordId });
+  const ownerB = await page.evaluate(async ({ recordId }) =>
+    window.__storageTest!.get("owner-b", recordId), { recordId });
+  expect(ownerA).toMatchObject({ ownerId: "owner-a", payload: { title: "private to A", score: 1 } });
+  expect(ownerB).toMatchObject({ ownerId: "owner-b", payload: { title: "private to B", score: 2 } });
 
   await page.evaluate(async ({ recordId }) => {
     await window.__storageTest!.delete("owner-a", recordId);
-    await window.__storageTest!.close();
   }, { recordId });
+  const ownerBAfterDelete = await page.evaluate(async ({ recordId }) =>
+    window.__storageTest!.get("owner-b", recordId), { recordId });
+  expect(ownerBAfterDelete).toMatchObject({ ownerId: "owner-b", payload: { title: "private to B", score: 2 } });
+  await page.evaluate(async () => window.__storageTest!.close());
 });
 
 test("enforces one active database worker and releases the lock on close", async ({ browser }) => {
