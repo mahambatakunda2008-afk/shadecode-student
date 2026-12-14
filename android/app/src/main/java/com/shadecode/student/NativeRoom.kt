@@ -3,6 +3,7 @@ package com.shadecode.student
 import android.content.Context
 import androidx.room.Database
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -66,6 +67,58 @@ data class NativePendingSyncEntity(
     @androidx.room.ColumnInfo(defaultValue = "''") val operationId: String = UUID.randomUUID().toString(),
 )
 
+@Entity(tableName = "native_workspaces")
+data class NativeWorkspaceEntity(
+    @PrimaryKey val workspaceId: String,
+    val label: String,
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis(),
+)
+
+@Entity(
+    tableName = "native_workspace_records",
+    primaryKeys = ["workspaceId", "recordId"],
+    indices = [
+        Index(value = ["workspaceId", "entity"]),
+        Index(value = ["workspaceId", "updatedAt"]),
+    ],
+)
+data class NativeWorkspaceRecordEntity(
+    val workspaceId: String,
+    val recordId: String,
+    val entity: String,
+    val payloadJson: String,
+    val updatedAt: Long = System.currentTimeMillis(),
+    val schemaVersion: Int = 1,
+)
+
+@androidx.room.Dao
+interface NativeWorkspaceDao {
+    @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.IGNORE)
+    suspend fun insertWorkspace(workspace: NativeWorkspaceEntity): Long
+
+    @androidx.room.Query("SELECT * FROM native_workspaces WHERE workspaceId = :workspaceId LIMIT 1")
+    suspend fun getWorkspace(workspaceId: String): NativeWorkspaceEntity?
+
+    @androidx.room.Query("SELECT * FROM native_workspaces ORDER BY updatedAt DESC")
+    suspend fun allWorkspaces(): List<NativeWorkspaceEntity>
+
+    @androidx.room.Update
+    suspend fun updateWorkspace(workspace: NativeWorkspaceEntity)
+
+    @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun putRecord(record: NativeWorkspaceRecordEntity)
+
+    @androidx.room.Query("SELECT * FROM native_workspace_records WHERE workspaceId = :workspaceId AND recordId = :recordId LIMIT 1")
+    suspend fun getRecord(workspaceId: String, recordId: String): NativeWorkspaceRecordEntity?
+
+    @androidx.room.Query("SELECT * FROM native_workspace_records WHERE workspaceId = :workspaceId ORDER BY updatedAt DESC")
+    suspend fun records(workspaceId: String): List<NativeWorkspaceRecordEntity>
+
+    @androidx.room.Query("SELECT COUNT(*) FROM native_workspace_records WHERE workspaceId = :workspaceId")
+    suspend fun recordCount(workspaceId: String): Int
+}
+
 @androidx.room.Dao
 interface NativeSubjectDao {
     @androidx.room.Query("SELECT * FROM subjects ORDER BY name COLLATE NOCASE")
@@ -117,8 +170,8 @@ interface NativeExamAttemptDao {
 }
 
 @Database(
-    entities = [NativeSubjectEntity::class, NativeLessonEntity::class, NativeLessonProgressEntity::class, NativePendingSyncEntity::class, NativeExamAttemptEntity::class],
-    version = 6,
+    entities = [NativeSubjectEntity::class, NativeLessonEntity::class, NativeLessonProgressEntity::class, NativePendingSyncEntity::class, NativeExamAttemptEntity::class, NativeWorkspaceEntity::class, NativeWorkspaceRecordEntity::class],
+    version = 7,
     exportSchema = false,
 )
 abstract class NativeDatabase : RoomDatabase() {
@@ -127,6 +180,7 @@ abstract class NativeDatabase : RoomDatabase() {
     abstract fun progress(): NativeProgressDao
     abstract fun sync(): NativeSyncDao
     abstract fun examAttempts(): NativeExamAttemptDao
+    abstract fun workspaces(): NativeWorkspaceDao
 
     companion object {
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -210,6 +264,33 @@ abstract class NativeDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS native_workspaces (
+                        workspaceId TEXT NOT NULL,
+                        label TEXT NOT NULL,
+                        createdAt INTEGER NOT NULL,
+                        updatedAt INTEGER NOT NULL,
+                        PRIMARY KEY(workspaceId)
+                    )
+                """.trimIndent())
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS native_workspace_records (
+                        workspaceId TEXT NOT NULL,
+                        recordId TEXT NOT NULL,
+                        entity TEXT NOT NULL,
+                        payloadJson TEXT NOT NULL,
+                        updatedAt INTEGER NOT NULL,
+                        schemaVersion INTEGER NOT NULL,
+                        PRIMARY KEY(workspaceId, recordId)
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_native_workspace_records_workspaceId_entity ON native_workspace_records(workspaceId, entity)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_native_workspace_records_workspaceId_updatedAt ON native_workspace_records(workspaceId, updatedAt)")
+            }
+        }
+
         private val instances = java.util.concurrent.ConcurrentHashMap<String, NativeDatabase>()
         @Volatile private var applicationContext: Context? = null
 
@@ -232,18 +313,31 @@ abstract class NativeDatabase : RoomDatabase() {
         internal fun databaseName(accountId: String): String =
             "shadecode_student_${accountStorageKey(accountId)}.db"
 
+        internal fun workspaceDatabaseName(workspaceId: String): String {
+            require(NativeWorkspaceIdentity.isValid(workspaceId)) { "A valid local workspace is required." }
+            return "shadecode_workspace_${accountStorageKey(workspaceId)}.db"
+        }
+
+        private fun openDatabase(app: Context, name: String): NativeDatabase =
+            instances.computeIfAbsent(name) {
+                Room.databaseBuilder(app, NativeDatabase::class.java, name)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                    .build()
+            }
+
+        fun getForWorkspace(context: Context, workspaceId: String): NativeDatabase {
+            require(NativeWorkspaceIdentity.isValid(workspaceId)) { "A valid local workspace is required." }
+            val app = context.applicationContext
+            applicationContext = app
+            return openDatabase(app, workspaceDatabaseName(workspaceId))
+        }
+
         fun get(context: Context, accountId: String): NativeDatabase {
             require(accountId.isNotBlank()) { "A learner account is required for local storage." }
             val app = context.applicationContext
             applicationContext = app
             val name = databaseName(accountId)
-            return instances.computeIfAbsent(name) {
-                Room.databaseBuilder(app, NativeDatabase::class.java, name)
-                    // Version 1 already contains subjects, lesson_progress and pending_sync.
-                    // Add the lesson cache without wiping offline progress or queued work.
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
-                    .build()
-            }
+            return openDatabase(app, name)
         }
 
         fun appContext(): Context = requireNotNull(applicationContext) { "Native database has not been initialized." }
