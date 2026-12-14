@@ -10,11 +10,11 @@ The native app now distinguishes:
 - **Local workspace:** an opaque `workspace:<uuid>` partition created without sign-in or network access.
 - **Authenticated account:** the verified remote account from the session provider.
 
-A workspace ID is never an account ID, and a local workspace does not prove remote ownership. Signing in or out does not automatically merge, relabel, or delete workspace data.
+A workspace ID is never an account ID, and a local workspace does not prove remote ownership. Guest and signed-in workspaces are selected separately. Each authenticated account has a local mapping to its own workspace, while signed-out use returns to the guest workspace. Signing in or out does not automatically merge, relabel, or delete workspace data.
 
 ## Storage layout
 
-- DataStore keeps the active workspace ID and a small registry of local workspace summaries.
+- DataStore keeps the guest active workspace ID, a small registry of local workspace summaries, and hashed account-to-workspace mappings. A signed-in account gets its own local workspace; a guest workspace is not silently reused after sign-in, and switching accounts selects a different workspace.
 - Each workspace receives its own Room database file. The filename is derived from a SHA-256 digest of the workspace ID, not from the raw ID.
 - Room schema version 7 adds workspace metadata and workspace-scoped JSON records with composite key `(workspaceId, recordId)`.
 - Account-scoped Room databases retain their existing naming and data. The new workspace database path is separate.
