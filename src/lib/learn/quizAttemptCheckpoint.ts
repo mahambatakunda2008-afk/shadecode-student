@@ -1,4 +1,7 @@
 import { localFirstStore } from "@/lib/local-first/store";
+import { localWorkspaceStore } from "@/lib/local-first/workspaceStore";
+import { getActiveWorkspaceId, listLocalWorkspaces } from "@/lib/local-first/workspaceIdentity";
+import type { WorkspaceJson } from "@/lib/storage/sqliteWorkspace";
 
 export interface SafeQuizQuestion {
   id: number | string;
@@ -25,6 +28,217 @@ const checkpointId = (userId: string, lessonId: string) =>
   `quiz_attempt_checkpoint:${userId}:${lessonId}`;
 const browserCheckpointId = (userId: string, lessonId: string) =>
   `shadecode:learn:quiz-checkpoint:v1:${encodeURIComponent(userId)}:${encodeURIComponent(lessonId)}`;
+
+const workspaceCheckpointId = (lessonId: string) => `quiz-attempt-checkpoint:${lessonId}`;
+const workspaceResultId = (attemptId: string) => `quiz-attempt-result:${attemptId}`;
+
+function hasSingleWorkspace(): boolean {
+  try {
+    return listLocalWorkspaces().length <= 1;
+  } catch {
+    return false;
+  }
+}
+
+function workspaceCheckpointBrowserKey(lessonId: string): string | null {
+  try {
+    const workspaceId = getActiveWorkspaceId();
+    return workspaceId
+      ? `shadecode:workspace:quiz-checkpoint:v1:${workspaceId}:${encodeURIComponent(lessonId)}`
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function workspaceResultBrowserPrefix(): string | null {
+  try {
+    const workspaceId = getActiveWorkspaceId();
+    return workspaceId ? `shadecode:workspace:quiz-result:v1:${workspaceId}:` : null;
+  } catch {
+    return null;
+  }
+}
+
+function checkpointPayload(checkpoint: QuizAttemptCheckpoint): WorkspaceJson {
+  return {
+    attemptId: checkpoint.attemptId,
+    lessonId: checkpoint.lessonId,
+    questions: checkpoint.questions.map((question) => ({
+      id: question.id,
+      question: question.question,
+      options: [...question.options],
+      explanation: question.explanation,
+      ...(question.correctIndex === undefined ? {} : { correctIndex: question.correctIndex }),
+    })),
+    answers: [...checkpoint.answers],
+    current: checkpoint.current,
+    selected: checkpoint.selected,
+    confirmed: checkpoint.confirmed,
+    ...(checkpoint.offlinePractice === undefined ? {} : { offlinePractice: checkpoint.offlinePractice }),
+    ...(checkpoint.completedOffline === undefined ? {} : { completedOffline: checkpoint.completedOffline }),
+    updatedAt: checkpoint.updatedAt,
+  };
+}
+
+function resultPayload(result: SavedQuizAttemptResult & { savedAt?: string }): WorkspaceJson {
+  return {
+    attemptId: result.attemptId,
+    lessonId: result.lessonId,
+    questions: result.questions.map((question) => ({
+      id: question.id,
+      question: question.question,
+      options: [...question.options],
+      explanation: question.explanation,
+      ...(question.correctIndex === undefined ? {} : { correctIndex: question.correctIndex }),
+    })),
+    answers: [...result.answers],
+    correct: result.correct,
+    total: result.total,
+    percentage: result.percentage,
+    offlinePractice: result.offlinePractice,
+    completedAt: result.completedAt,
+    ...(result.savedAt ? { savedAt: result.savedAt } : {}),
+  };
+}
+
+async function saveWorkspaceCheckpoint(checkpoint: QuizAttemptCheckpoint): Promise<boolean> {
+  const key = workspaceCheckpointBrowserKey(checkpoint.lessonId);
+  let databaseSaved = false;
+  try {
+    await localWorkspaceStore.put({
+      id: workspaceCheckpointId(checkpoint.lessonId),
+      entity: "quiz-attempt-checkpoint",
+      payload: checkpointPayload(checkpoint),
+    });
+    databaseSaved = true;
+  } catch {
+    // Continue to the workspace-scoped browser recovery copy.
+  }
+  let fallbackSaved = false;
+  try {
+    if (typeof window !== "undefined" && key) {
+      window.localStorage.setItem(key, JSON.stringify(checkpoint));
+      fallbackSaved = true;
+    }
+  } catch {
+    // OPFS and browser storage are independent recovery lanes.
+  }
+  return databaseSaved || fallbackSaved;
+}
+
+async function readWorkspaceCheckpoint(lessonId: string): Promise<QuizAttemptCheckpoint | null> {
+  const key = workspaceCheckpointBrowserKey(lessonId);
+  let databaseCheckpoint: QuizAttemptCheckpoint | null = null;
+  try {
+    const record = await localWorkspaceStore.get<WorkspaceJson>(workspaceCheckpointId(lessonId));
+    if (record?.entity === "quiz-attempt-checkpoint") {
+      databaseCheckpoint = validateCheckpoint(record.payload, lessonId);
+    }
+  } catch {
+    // Try the workspace-scoped browser copy.
+  }
+  let fallbackCheckpoint: QuizAttemptCheckpoint | null = null;
+  try {
+    if (typeof window !== "undefined" && key) {
+      const raw = window.localStorage.getItem(key);
+      if (raw) fallbackCheckpoint = validateCheckpoint(JSON.parse(raw), lessonId);
+    }
+  } catch {
+    // Ignore an unavailable or malformed fallback.
+  }
+  if (!databaseCheckpoint) return fallbackCheckpoint;
+  if (!fallbackCheckpoint) return databaseCheckpoint;
+  return (Date.parse(fallbackCheckpoint.updatedAt) || 0) > (Date.parse(databaseCheckpoint.updatedAt) || 0)
+    ? fallbackCheckpoint : databaseCheckpoint;
+}
+
+async function clearWorkspaceCheckpoint(lessonId: string): Promise<void> {
+  try {
+    await localWorkspaceStore.delete(workspaceCheckpointId(lessonId));
+  } catch {
+    // Keep going to clear the browser recovery copy.
+  }
+  const key = workspaceCheckpointBrowserKey(lessonId);
+  try {
+    if (typeof window !== "undefined" && key) window.localStorage.removeItem(key);
+  } catch {
+    // Browser storage may be disabled.
+  }
+}
+
+function validateSavedResult(value: unknown, lessonId: string): SavedQuizAttemptResult | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const candidate = value as SavedQuizAttemptResult;
+  const questions = sanitizeQuizQuestions(candidate.questions);
+  if (candidate.lessonId !== lessonId || typeof candidate.attemptId !== "string" ||
+      !questions.length || questions.length !== candidate.total ||
+      !Array.isArray(candidate.answers) || candidate.answers.length !== candidate.total ||
+      candidate.answers.some((answer) => !Number.isInteger(answer) || answer < 0 || answer > 3) ||
+      !Number.isInteger(candidate.correct) || candidate.correct < 0 || candidate.correct > candidate.total ||
+      !Number.isFinite(candidate.percentage) || candidate.percentage < 0 || candidate.percentage > 100 ||
+      typeof candidate.completedAt !== "string") return null;
+  return { ...candidate, questions };
+}
+
+async function saveWorkspaceResult(result: SavedQuizAttemptResult & { savedAt?: string }): Promise<boolean> {
+  let databaseSaved = false;
+  try {
+    await localWorkspaceStore.put({
+      id: workspaceResultId(result.attemptId),
+      entity: "quiz-attempt-result",
+      payload: resultPayload(result),
+    });
+    databaseSaved = true;
+  } catch {
+    // Continue to the workspace-scoped browser recovery copy.
+  }
+  let fallbackSaved = false;
+  const prefix = workspaceResultBrowserPrefix();
+  try {
+    if (typeof window !== "undefined" && prefix) {
+      window.localStorage.setItem(`${prefix}${encodeURIComponent(result.attemptId)}`, JSON.stringify(result));
+      fallbackSaved = true;
+    }
+  } catch {
+    // Browser storage may be unavailable.
+  }
+  return databaseSaved || fallbackSaved;
+}
+
+async function readWorkspaceResults(lessonId: string): Promise<SavedQuizAttemptResult[]> {
+  const byAttempt = new Map<string, SavedQuizAttemptResult>();
+  try {
+    const records = await localWorkspaceStore.list<WorkspaceJson>("quiz-attempt-result");
+    for (const record of records) {
+      if (record.entity !== "quiz-attempt-result") continue;
+      const result = validateSavedResult(record.payload, lessonId);
+      if (result) byAttempt.set(result.attemptId, result);
+    }
+  } catch {
+    // Continue with the workspace-scoped browser copy.
+  }
+  const prefix = workspaceResultBrowserPrefix();
+  try {
+    if (typeof window !== "undefined" && prefix) {
+      for (let index = 0; index < window.localStorage.length; index += 1) {
+        const key = window.localStorage.key(index);
+        if (!key?.startsWith(prefix)) continue;
+        const raw = window.localStorage.getItem(key);
+        if (!raw) continue;
+        try {
+          const result = validateSavedResult(JSON.parse(raw), lessonId);
+          if (result) byAttempt.set(result.attemptId, result);
+        } catch {
+          // Ignore malformed workspace recovery entries.
+        }
+      }
+    }
+  } catch {
+    // Browser storage may be disabled.
+  }
+  return [...byAttempt.values()].sort((a, b) => Date.parse(b.completedAt) - Date.parse(a.completedAt));
+}
 
 export function sanitizeQuizQuestions(value: unknown): SafeQuizQuestion[] {
   if (!Array.isArray(value)) return [];
