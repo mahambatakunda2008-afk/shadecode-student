@@ -7,13 +7,12 @@ import java.net.URL
 import java.util.UUID
 
 /**
- * Remote Cortex adapter. The Android client does not choose a cloud model.
- * /api/learn/generate owns the provider chain, quality gates and curriculum
- * grounding, so the native app benefits from the same multi-provider system as
- * the web client.
+ * Native-first Cortex lesson generation. Requests go directly to the authenticated
+ * Supabase Edge Function, never through a hosted Next.js deployment URL.
  */
 class NativeCloudCortex(
-    private val baseUrl: String = BuildConfig.APP_BASE_URL,
+    private val supabaseUrl: String = BuildConfig.SUPABASE_URL,
+    private val anonKey: String = BuildConfig.SUPABASE_ANON_KEY,
 ) {
     fun generateLesson(
         session: NativeSession,
@@ -22,16 +21,17 @@ class NativeCloudCortex(
         topic: String,
         level: String,
     ): NativeLessonEntity? {
-        val configuredBaseUrl = baseUrl.trim().trimEnd('/')
-        if (!configuredBaseUrl.startsWith("https://")) return null
+        val configuredSupabaseUrl = supabaseUrl.trim().trimEnd('/')
+        if (!configuredSupabaseUrl.startsWith("https://") || anonKey.isBlank()) return null
 
         val generationId = UUID.randomUUID().toString()
-        val connection = (URL("$configuredBaseUrl/api/learn/generate").openConnection() as HttpURLConnection).apply {
+        val connection = (URL("$configuredSupabaseUrl/functions/v1/native-learn-generate").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 6000
             readTimeout = 55000
             doOutput = true
             setRequestProperty("Authorization", "Bearer ${session.accessToken}")
+            setRequestProperty("apikey", anonKey)
             setRequestProperty("Content-Type", "application/json")
             setRequestProperty("Accept", "application/json")
         }
@@ -39,6 +39,7 @@ class NativeCloudCortex(
         return try {
             val request = JSONObject()
                 .put("id", generationId)
+                .put("subjectId", subjectId)
                 .put("subject", subject)
                 .put("topic", topic)
                 .put("level", level.ifBlank { "student" })
