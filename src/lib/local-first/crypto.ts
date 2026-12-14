@@ -159,6 +159,9 @@ export async function encryptWorkspaceBackup(
   const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES));
   const key = await deriveKey(passphrase, salt);
   const plaintext = new TextEncoder().encode(JSON.stringify(document));
+  if (plaintext.byteLength > 100 * 1024 * 1024) {
+    throw new Error("This workspace is larger than the supported 100 MB backup limit.");
+  }
   const ciphertext = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv: toArrayBuffer(iv) },
     key,
