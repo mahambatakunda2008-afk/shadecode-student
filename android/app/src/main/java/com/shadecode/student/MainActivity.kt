@@ -408,77 +408,66 @@ private fun StudentShell(session: NativeSession, onSignOut: () -> Unit, sessionS
         return
     }
 
-        Scaffold(containerColor = ShadeBackground, bottomBar = {
-        if (!showExamHub && !showExamSimulation && !showVirtualLab) StudentBottomNavigation(selected = selected, onSelect = { selected = it })
-    }) { padding ->
-        if (showVirtualLab) {
-            NativeVirtualLabScreen(padding, onBack = { showVirtualLab = false })
-        } else if (showExamHub) {
-            NativeExamHubScreen(padding, session, api, subjects, onBack = { showExamHub = false })
-        } else if (showExamSimulation) {
-            NativeExamSimulationScreen(padding, session, api, subjects, onBack = { showExamSimulation = false }, onBrowsePastPapers = { showExamSimulation = false; showExamHub = true })
-        } else when (selected) {
-            0 -> DashboardScreen(padding, session, api, profile, subjects, loading, error, onOpenExamHub = { showExamHub = true }, onOpenExamSimulation = { showExamSimulation = true }, onOpenVirtualLab = { showVirtualLab = true })
-            5 -> NativeTimetableScreen(padding, session, api, subjects)
-            1 -> LearnNativeScreen(padding, session, profile, subjects, database, api, sessionStore)
-            2 -> NativePracticeScreen(
-                padding = padding,
-                subjects = subjects,
-                database = database,
-                focusDuration = focusDuration,
-                focusRemaining = focusRemaining,
-                focusRunning = focusRunning,
-                onFocusDurationSelected = { seconds ->
-                    focusRunning = false
-                    focusCompletionHandled = false
-                    focusStatus = null
-                    focusDuration = seconds
-                    focusRemaining = seconds
-                },
-                onFocusToggle = {
-                    if (focusRemaining == 0) {
-                        focusRemaining = focusDuration
-                        focusCompletionHandled = false
-                        focusStatus = null
-                    }
-                    focusRunning = !focusRunning
-                },
-                onFocusReset = {
-                    focusRunning = false
-                    focusCompletionHandled = false
-                    focusStatus = null
+        StudentDestinationHost(
+            selected = selected,
+            session = session,
+            api = api,
+            profile = profile,
+            subjects = subjects,
+            loading = loading,
+            error = error,
+            focusDuration = focusDuration,
+            focusRemaining = focusRemaining,
+            focusRunning = focusRunning,
+            focusStatus = focusStatus,
+            database = database,
+            sessionStore = sessionStore,
+            onSelectDestination = { selected = it },
+            onOpenExamHub = { showExamHub = true },
+            onOpenExamSimulation = { showExamSimulation = true },
+            onOpenVirtualLab = { showVirtualLab = true },
+            onFocusDurationSelected = { seconds ->
+                focusRunning = false
+                focusCompletionHandled = false
+                focusStatus = null
+                focusDuration = seconds
+                focusRemaining = seconds
+            },
+            onFocusToggle = {
+                if (focusRemaining == 0) {
                     focusRemaining = focusDuration
-                },
-                focusStatus = focusStatus,
-            )
-            3 -> SnapExtractScreen(padding, session, subjects)
-            else -> ProfileNativeScreen(
-                padding = padding,
-                session = session,
-                profile = profile,
-                api = api,
-                sessionStore = sessionStore,
-                onProfileSaved = { updated ->
-                    scope.launch {
-                        profile = updated
-                        try {
-                            val remoteSubjects = withContext(Dispatchers.IO) { api.loadSubjects(session, updated) }
-                            withContext(Dispatchers.IO) {
-                                database.subjects().clear()
-                                if (remoteSubjects.isNotEmpty()) database.subjects().replaceAll(remoteSubjects)
-                            }
-                            subjects = withContext(Dispatchers.IO) { database.subjects().all() }
-                        } catch (e: Exception) {
-                            error = "Profile saved. Subject list will refresh when you're online."
+                    focusCompletionHandled = false
+                    focusStatus = null
+                }
+                focusRunning = !focusRunning
+            },
+            onFocusReset = {
+                focusRunning = false
+                focusCompletionHandled = false
+                focusStatus = null
+                focusRemaining = focusDuration
+            },
+            onProfileSaved = { updated ->
+                scope.launch {
+                    profile = updated
+                    try {
+                        val remoteSubjects = withContext(Dispatchers.IO) { api.loadSubjects(session, updated) }
+                        withContext(Dispatchers.IO) {
+                            database.subjects().clear()
+                            if (remoteSubjects.isNotEmpty()) database.subjects().replaceAll(remoteSubjects)
                         }
+                        subjects = withContext(Dispatchers.IO) { database.subjects().all() }
+                    } catch (e: Exception) {
+                        error = "Profile saved. Subject list will refresh when you're online."
                     }
-                },
-                onSignOut = {
-                    scope.launch { withContext(Dispatchers.IO) { sessionStore.clearSession() }; onSignOut() }
-                },
-            )
-        }
+                }
+            },
+            onSignOut = {
+                scope.launch { withContext(Dispatchers.IO) { sessionStore.clearSession() }; onSignOut() }
+            },
+        )
     }
+}
 }
 
 @Composable
