@@ -53,17 +53,27 @@ internal fun NativeVirtualLabScreen(
     var acidVolume by remember { mutableStateOf(25f) }
     var acidConcentration by remember { mutableStateOf(0.1f) }
     var titre by remember { mutableStateOf(24.8f) }
-    var accountId by remember { mutableStateOf("device-local") }
+    var accountId by remember { mutableStateOf<String?>(null) }
+    var workspaceId by remember { mutableStateOf("") }
     var readings by remember { mutableStateOf<List<NativeLabNotebookEntry>>(emptyList()) }
+    var legacyReadings by remember { mutableStateOf<List<NativeLabNotebookEntry>>(emptyList()) }
     val context = LocalContext.current
     val store = remember(context) { NativeStore(context) }
+    val repository = remember(context, store) { NativeWorkspaceRepository(context, store) }
     val scope = rememberCoroutineScope()
 
     BackHandler(onBack = onBack)
-    LaunchedEffect(store) {
+    LaunchedEffect(repository) {
         val session = withContext(Dispatchers.IO) { store.readSession() }
-        accountId = session?.userId?.takeIf { it.isNotBlank() } ?: "device-local"
-        readings = withContext(Dispatchers.IO) { store.readLabNotebook(accountId) }
+        accountId = session?.userId?.takeIf { it.isNotBlank() }
+        val workspace = withContext(Dispatchers.IO) { repository.getOrCreateActiveWorkspace() }
+        workspaceId = workspace.workspaceId
+        readings = withContext(Dispatchers.IO) { repository.readVirtualLabNotebook(workspaceId) }
+        // Keep earlier account-scoped notebook entries visible but read-only.
+        // They are never silently copied into a local workspace.
+        legacyReadings = accountId?.let { owner ->
+            withContext(Dispatchers.IO) { store.readLabNotebook(owner) }
+        }.orEmpty()
     }
 
     val period = 2.0 * PI * sqrt((lengthCm / 100.0) / 9.81)
@@ -73,12 +83,14 @@ internal fun NativeVirtualLabScreen(
     val percentage = if (initialMass == 0f) 0f else (finalMass - initialMass) / initialMass * 100f
     val baseConcentration = if (titre > 0f) acidConcentration * acidVolume / titre else 0f
     val visible = readings.filter { it.activity == activity }
+    val legacyVisible = legacyReadings.filter { it.activity == activity }
 
     fun saveReading(summary: String, detail: String) {
         val entry = NativeLabNotebookEntry(UUID.randomUUID().toString(), activity, summary, detail, System.currentTimeMillis())
         val updated = (listOf(entry) + readings).take(250)
         readings = updated
-        scope.launch(Dispatchers.IO) { store.saveLabNotebook(accountId, updated) }
+        if (workspaceId.isBlank()) return
+        scope.launch(Dispatchers.IO) { repository.saveVirtualLabNotebook(workspaceId, updated) }
     }
 
     LazyColumn(
@@ -165,8 +177,10 @@ internal fun NativeVirtualLabScreen(
             }
         }
         item {
-            LabCard("Notebook · " + activity, "Measurements are saved locally and restored when you return, including without internet.") {
-                if (visible.isEmpty()) {
+            LabCard("Notebook · " + activity, "Measurements are saved in this local workspace and restored when you return, including without internet.") {
+                if (workspaceId.isBlank()) {
+                    Text("Preparing your local notebook…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else if (visible.isEmpty()) {
                     Text("No measurements saved for this practical yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     Text(visible.size.toString() + " saved measurement(s)", fontWeight = FontWeight.SemiBold)
@@ -177,6 +191,21 @@ internal fun NativeVirtualLabScreen(
                             Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(entry.createdAt)), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                         }
                         if (index != visible.lastIndex) androidx.compose.material3.HorizontalDivider()
+                    }
+                }
+            }
+        }
+        if (legacyVisible.isNotEmpty()) {
+            item {
+                LabCard("Previous account notebook · " + activity, "Earlier entries are preserved in the account-scoped store. They are read-only here and have not been merged into this workspace.") {
+                    Text(legacyVisible.size.toString() + " earlier measurement(s)", fontWeight = FontWeight.SemiBold)
+                    legacyVisible.forEachIndexed { index, entry ->
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text((index + 1).toString() + ". " + entry.summary, fontWeight = FontWeight.SemiBold)
+                            Text(entry.detail, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                            Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(entry.createdAt)), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                        }
+                        if (index != legacyVisible.lastIndex) androidx.compose.material3.HorizontalDivider()
                     }
                 }
             }
