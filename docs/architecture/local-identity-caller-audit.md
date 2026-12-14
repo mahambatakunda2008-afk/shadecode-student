@@ -51,7 +51,8 @@
 - Lesson completion is now also written through `workspaceLessonProgress.ts` under the active workspace. Its payload is validated and mirrored to a workspace-scoped localStorage recovery key if OPFS is unavailable. Restore merges local workspace and pending account progress monotonically so stale copies cannot reduce the recorded percentage. Existing account-owned progress and sync remain in place.
 - Quiz attempt checkpoints and completed results are now mirrored through `quizAttemptCheckpoint.ts` into the active workspace, with workspace-scoped localStorage recovery. Legacy account/device quiz history is promoted only when there is at most one workspace; multiple workspaces do not import unowned legacy attempts.
 - `educationProfile.ts`, `subjects.ts`, `tasks.ts`, and `lesson-cache.ts` are account/legacy-owner keyed and still require `userId`.
-- `backup.ts` still uses account/user ID in the remote backup path. The separate `workspaceBackup.ts` exports only active-workspace SQLite records to an encrypted `.scbackup` file and restores into a new workspace. It does not include legacy IndexedDB or cloud/account records.
+- `backup.ts` still uses account/user ID in the remote backup path. The separate `workspaceBackup.ts` exports active-workspace SQLite records plus recognized workspace-scoped localStorage recovery copies to an encrypted `.scbackup` file and restores into a new workspace. It does not include legacy IndexedDB or cloud/account records.
+- SQLite schema version 2 uses a composite `(owner_id, id)` primary key so identical record IDs can coexist in different workspaces. The version-one table is copied transactionally during upgrade.
 - `offline/sync.ts` checks connectivity and Supabase configuration, then requires a verified session before remote sync. Local workspace IDs must never be substituted for account IDs in this path.
 
 ## Safety boundaries
