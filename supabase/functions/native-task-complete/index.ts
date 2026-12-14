@@ -33,7 +33,7 @@ function canonicalEventId(userId: string, source: string, sourceEventId: string,
 
 type CurriculumIdentity = {
   boardId: string; qualificationId: string; level: string; subjectId: string;
-  syllabusId: string; syllabusVersion: string;
+  syllabusId: string; syllabusVersion: string; paperOrComponentId?: string; examSession?: string;
 };
 
 function normalizeIdentity(value: unknown): CurriculumIdentity | null {
@@ -48,10 +48,15 @@ function normalizeIdentity(value: unknown): CurriculumIdentity | null {
     subjectId: (row.subjectId as string).trim(),
     syllabusId: (row.syllabusId as string).trim(),
     syllabusVersion: (row.syllabusVersion as string).trim(),
+    paperOrComponentId: typeof row.paperOrComponentId === "string" && row.paperOrComponentId.trim() ? row.paperOrComponentId.trim() : undefined,
+    examSession: typeof row.examSession === "string" && row.examSession.trim() ? row.examSession.trim() : undefined,
   };
 }
 
 async function resolveVerifiedSyllabusId(supabase: ReturnType<typeof createClient>, identity: CurriculumIdentity): Promise<string | undefined> {
+  // The live curriculum resolver's version records do not carry examSession;
+  // an explicit session therefore cannot pass its exact identity check.
+  if (identity.examSession) return undefined;
   const { data: versions, error: versionError } = await supabase.from("curriculum_versions")
     .select("id,status,effective_from,effective_to")
     .eq("board_id", identity.boardId)
@@ -69,7 +74,7 @@ async function resolveVerifiedSyllabusId(supabase: ReturnType<typeof createClien
   if (!versionIds.length) return undefined;
 
   const [objectives, coverage, knowledge] = await Promise.all([
-    supabase.from("curriculum_objectives").select("id,status,education_level").in("curriculum_version_id", versionIds),
+    supabase.from("curriculum_objectives").select("id,status,education_level,paper_component").in("curriculum_version_id", versionIds),
     supabase.from("curriculum_coverage_checks").select("dimension,status").in("curriculum_version_id", versionIds),
     supabase.from("curriculum_knowledge").select("kind,status,provenance,board_id,qualification_id,level,syllabus_id,syllabus_version,subject_id")
       .eq("board_id", identity.boardId).eq("qualification_id", identity.qualificationId)
@@ -81,7 +86,9 @@ async function resolveVerifiedSyllabusId(supabase: ReturnType<typeof createClien
   if (knowledge.error) throw knowledge.error;
 
   const hasVerifiedObjective = (objectives.data ?? []).some((row) =>
-    row.status === "verified" && !(identity.level === "as_level" && row.education_level === "a_level")
+    row.status === "verified" &&
+    !(identity.level === "as_level" && row.education_level === "a_level") &&
+    (!identity.paperOrComponentId || (typeof row.paper_component === "string" ? row.paper_component : identity.paperOrComponentId) === identity.paperOrComponentId)
   );
   if (!hasVerifiedObjective) return undefined;
 
@@ -102,7 +109,8 @@ async function resolveVerifiedSyllabusId(supabase: ReturnType<typeof createClien
   const verifiedKinds = new Set((knowledge.data ?? []).filter((row) =>
     row.status === "verified" &&
     row.provenance && typeof row.provenance === "object" &&
-    (row.provenance as Record<string, unknown>).mappingStatus === "verified"
+    (row.provenance as Record<string, unknown>).mappingStatus === "verified" &&
+    (!identity.paperOrComponentId || row.paper_component_id === identity.paperOrComponentId)
   ).map((row) => row.kind));
   if (requiredKinds.some((kind) => !verifiedKinds.has(kind))) return undefined;
 
