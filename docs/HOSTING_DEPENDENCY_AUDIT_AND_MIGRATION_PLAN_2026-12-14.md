@@ -13,7 +13,7 @@ We can remove the *hosting-provider dependency*, but we cannot safely remove the
 
 The web application is a dynamic Next.js application with a substantial App Router API surface. It is not currently a static website that can simply be copied to Cloudflare Pages. Its API handlers include authentication, AI provider routing, curriculum grounding, rate limiting, server-side Supabase access, and other application logic.
 
-**No existing hosting project, DNS record, or database has been deleted or modified. One new, JWT-protected Supabase Edge Function (`native-exam-paper`) has been deployed for the first native route migration; existing app traffic has not been globally switched.**
+**No existing hosting project, DNS record, or database has been deleted. Three JWT-protected Supabase Edge Functions (`native-exam-paper`, `native-focus-complete`, and `native-task-complete`) now cover three native route families. Existing web traffic has not been globally switched.**
 
 ## Confirmed repository findings
 
@@ -21,7 +21,7 @@ The web application is a dynamic Next.js application with a substantial App Rout
 
 - `android/README.md` identifies Android as a Kotlin/Jetpack Compose native client, not a WebView wrapper.
 - The native client uses Supabase Auth/REST, Room, DataStore, WorkManager and native Cortex components.
-- `NativeApi.kt` sets its base URL from `BuildConfig.SUPABASE_URL` and performs direct Supabase Auth/REST/RPC operations.
+- `NativeApi.kt` sets its base URL from `BuildConfig.SUPABASE_URL` and performs direct Supabase Auth/REST/RPC operations. Task completion, focus completion and past-paper signed URLs now call Supabase Edge Functions directly.
 - `NativeCloudCortex.kt` and `NativeVerifyApi.kt` now read `BuildConfig.APP_BASE_URL`; neither contains a hardcoded Vercel fallback. Their respective routes remain on the configured Next.js app origin until migrated.
 - The Android build receives `SHADECODE_APP_URL` through the `android.yml` workflow. Its current configured value has not been inspected and must not be assumed to have changed from Vercel.
 - `MainActivity.kt` constructs `NativeVerifyApi`; the adapter is therefore part of the native application path.
@@ -61,7 +61,7 @@ This inventory means native Vercel dependence is broader than the two AI adapter
 
 ### 5. Hosting configuration visibility
 
-The Supabase project `shadecode-student` is active and healthy. It now has two deployed Edge Functions: `native-exam-paper` (version 2) and `native-focus-complete` (version 1); both use `verify_jwt=true`. There were no Edge Functions before this migration. The recursive tracked-file tree contains no root `vercel.json`, `netlify.toml`, `render.yaml` or `wrangler.toml` deployment configuration. The repository does contain `worker/index.js`, but its comments and implementation identify it as service-worker code for browser push notifications, not a Cloudflare deployment worker.
+The Supabase project `shadecode-student` is active and healthy. It now has three deployed Edge Functions: `native-exam-paper` (version 2), `native-focus-complete` (version 1), and `native-task-complete` (version 1); all use `verify_jwt=true`. The recursive tracked-file tree contains no root `vercel.json`, `netlify.toml`, `render.yaml` or `wrangler.toml` deployment configuration. The repository does contain `worker/index.js`, but its comments and implementation identify it as service-worker code for browser push notifications, not a Cloudflare deployment worker.
 
 This means the official-site Cloudflare deployment configuration is not established by this Student repository alone. It may live in a separate website/worker repository or in the Cloudflare dashboard.
 
@@ -153,7 +153,7 @@ The current audit does not authorize choosing B automatically. Native parity is 
 |---|---|
 | Confirm native Android is not a WebView wrapper | Verified |
 | Identify direct Supabase native data path | Verified in source |
-| Identify native Vercel API dependencies | Seven route families confirmed; native app-origin references removed from the two hardcoded AI adapters |
+| Identify native Vercel API dependencies | Seven route families confirmed; three now call Supabase directly and the two AI adapters no longer hardcode Vercel |
 | Identify scheduled Vercel-dependent job | Verified |
 | Identify Vercel analytics and canonical metadata | Verified |
 | Identify all external consumers and all provider references | Not yet exhaustive |
@@ -161,9 +161,10 @@ The current audit does not authorize choosing B automatically. Native parity is 
 | Remove hardcoded Vercel origin from native generation and Verify adapters | Committed; adapters now use `BuildConfig.APP_BASE_URL` |
 | Migrate native past-paper signed URL endpoint | Source committed; Supabase Edge Function v2 active with `verify_jwt=true`; full authenticated request test still pending |
 | Migrate native focus completion endpoint | Source committed; Edge Function v1 active; focus session RLS confirmed; guarded `increment_profile_xp` migration applied; full authenticated request test still pending |
-| Supabase Edge Function inventory | `native-exam-paper` v2 and `native-focus-complete` v1 deployed; JWT verification enabled on both |
+| Migrate native task completion | Source committed; `native-task-complete` v1 deployed with `verify_jwt=true`; Android client now calls Supabase directly. Authenticated request test pending |
+| Supabase Edge Function inventory | `native-exam-paper` v2, `native-focus-complete` v1 and `native-task-complete` v1 deployed; JWT verification enabled on all |
 | CI on adapter commit | Typecheck and lint passed; 8 stale Android theme assertions failed. Test now reads `StudentTheme.kt`; the corrected CI run is still in progress |
-| Android workflow on adapter commit | Cancelled before jobs were exposed; no build result |\n| Migrate native server routes (generation, Verify, tasks, focus, papers, Exam Sim) | Paper signed-URL and focus completion migrated in source and deployed; remaining five route families still use the app backend |
+| Android workflow on adapter commit | Cancelled before jobs were exposed; no build result |\n| Migrate native server routes (generation, Verify, tasks, focus, papers, Exam Sim) | Task completion, focus completion and paper signed-URL migrated in source and deployed; four AI/Exam Sim route families still use the app backend |
 | Migrate exam outbox processor | Not started |
 | Remove Vercel deployment | Not authorized; blocked by dependencies |
 | Confirm official-site Cloudflare configuration in this repository | Not present in tracked root configuration |
