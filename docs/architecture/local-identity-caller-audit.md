@@ -42,12 +42,13 @@
   - `offlineStorage.getAllLessons()`, `getProgress()`, and pending lesson-sync lookups are keyed by this legacy local owner ID.
   - The online load path replaces the active owner with the verified session user ID before making authenticated requests.
 - The new Learn draft workflow now reads/writes `learn:last-request` through `localWorkspaceStore`, using the active `workspace:<uuid>` identity. Its localStorage fallback is workspace-scoped. The old unscoped key is read/promoted only when exactly one workspace exists, and is written for rollback compatibility only in that single-workspace case.
-- This draft is the first live app workflow using the workspace repository. Lesson bodies, notes, quiz attempts, and progress have not been migrated to SQLite.
+- This draft remains the first workspace-owned Learn selection record. Lesson notes are now mirrored into the active workspace by `workspaceLessonNotes.ts`; the lesson page still keeps its existing device/account recovery and cloud-sync paths. The workspace copy is additive, not a migration.
 
 ### Existing data repositories
 
 - `LocalFirstStore` and `LocalFirstDB` still require a non-empty `userId` for mutations, progress, hydration, and conflict ownership. Records, operations, and conflicts are keyed by that owner field.
 - `offlineStorage` has separate owner-keyed stores for lessons, notes, quizzes, progress, tasks, and subjects. Its legacy owner field is named `userId` or `ownerUserId`, not workspace ID.
+- Lesson completion is now also written through `workspaceLessonProgress.ts` under the active workspace. Its payload is validated and mirrored to a workspace-scoped localStorage recovery key if OPFS is unavailable. Restore merges local workspace and pending account progress monotonically so stale copies cannot reduce the recorded percentage. Existing account-owned progress and sync remain in place.
 - `educationProfile.ts`, `subjects.ts`, `tasks.ts`, and `lesson-cache.ts` are account/legacy-owner keyed and still require `userId`.
 - `backup.ts` uses account/user ID in the remote backup path. It is not yet a portable workspace backup.
 - `offline/sync.ts` checks connectivity and Supabase configuration, then requires a verified session before remote sync. Local workspace IDs must never be substituted for account IDs in this path.
@@ -58,13 +59,13 @@
 2. Do not treat a device ID, workspace ID, cached profile, or synthetic app-shell user as proof of account ownership.
 3. Do not merge a guest workspace with a signed-in account automatically.
 4. Do not clear old account-keyed or device-keyed records during sign-out, account switching, or migration.
-5. Do not connect the workspace database to lesson/progress repositories until backup, restore, idempotent migration, cross-workspace isolation, and rollback checks cover those data types.
+5. Do not make workspace storage the sole copy of lesson/progress data, retire existing repositories, or migrate existing records until portable backup, restore, idempotent migration, cross-workspace isolation, and rollback checks cover those data types.
 6. Keep the Learn draft's workspace-scoped fallback and any eligible single-workspace legacy localStorage copy until a future versioned migration explicitly retires them. Never use the unscoped legacy key to initialize one of multiple workspaces.
 
 ## Next implementation sequence
 
 1. Keep the typed resolver additive while legacy callers continue to use their compatibility APIs.
-2. Make one small learner-data repository workspace-aware, with a versioned record envelope and owner checks, then test guest create/read/update/reload and two-workspace isolation.
+2. Extend the additive workspace mirrors to quiz checkpoints/results, then test guest create/read/update/reload and two-workspace isolation. Keep existing account-owned records and sync contracts intact.
 3. Add export/import and interrupted-migration recovery before moving existing lesson, note, quiz, task, subject, or progress data.
 4. Translate workspace-owned operations to account-owned sync only after authentication. Server authorization continues to use verified Supabase credentials.
 
@@ -82,4 +83,8 @@
 - The complete Learn draft workspace-isolation change passed typecheck, lint, unit tests, build, and real-browser SQLite/OPFS tests in that run.
 - The typed identity resolver and its tests have been committed; their CI runs `49156087333` and `49156090661` were queued at the time of this update.
 - Existing IndexedDB records and account ownership have not been migrated or deleted.
-- The browser app has not yet been verified against this Learn draft integration on Netlify or native Android.
+- Notes integration passed typecheck, lint, unit tests, build, and Chromium SQLite/OPFS tests in CI run `49248322161`.
+- The workspace lesson-progress repository and initial tests passed the full pipeline in CI run `49248397529`; the Learn-page completion integration passed the full pipeline in run `49248492036` and the monotonic-merge update passed typecheck, lint, unit tests, build, and Chromium/OPFS tests in run `49248573024`.
+- Workspace progress also has a localStorage recovery lane keyed by the active workspace. The additional fallback and validation tests are running in CI runs `49248724760`, `49248741800`, and `49248758040`.
+- These are additive workspace copies, not a migration. Existing account/device-owned records have not been deleted or reassigned. Portable backup/restore is still a prerequisite before making the workspace database the sole source of truth.
+- The browser app has not yet been verified against these integrations on Netlify or native Android.
