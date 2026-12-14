@@ -25,7 +25,18 @@ export function calculateOsmosisReading(input: OsmosisReadingInput): OsmosisRead
 /** Estimate the isotonic concentration by linear interpolation around 0% mass change. */
 export function estimateIsotonicConcentration(readings: OsmosisReading[]): IsotonicEstimate | null {
   if (readings.length < 2) return null;
-  const sorted = [...readings].sort((a, b) => a.concentrationMolDm3 - b.concentrationMolDm3);
+  const grouped = new Map<number, OsmosisReading[]>();
+  for (const reading of readings) {
+    const group = grouped.get(reading.concentrationMolDm3) ?? [];
+    group.push(reading);
+    grouped.set(reading.concentrationMolDm3, group);
+  }
+  const sorted = [...grouped.entries()].map(([concentrationMolDm3, group]) => ({
+    ...group[0],
+    concentrationMolDm3,
+    massChangeG: group.reduce((sum, item) => sum + item.massChangeG, 0) / group.length,
+    percentageChange: group.reduce((sum, item) => sum + item.percentageChange, 0) / group.length,
+  })).sort((a, b) => a.concentrationMolDm3 - b.concentrationMolDm3);
   for (const reading of sorted) {
     if (Math.abs(reading.percentageChange) < 1e-10) return {
       concentrationMolDm3: reading.concentrationMolDm3, method: "exact-zero",
