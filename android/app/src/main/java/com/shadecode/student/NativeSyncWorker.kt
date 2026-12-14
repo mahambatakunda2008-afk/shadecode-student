@@ -20,8 +20,8 @@ class NativeSyncWorker(
 ) : CoroutineWorker(appContext, workerParams) {
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val store = NativeStore(applicationContext)
-        val database = NativeDatabase.get(applicationContext)
         var session = store.readSession() ?: return@withContext Result.success()
+        val database = NativeDatabase.get(applicationContext, session.userId)
         val api = NativeApi()
 
         // Re-read the durable queue after each operation. Creating a queued task can
