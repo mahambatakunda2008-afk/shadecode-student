@@ -59,3 +59,10 @@ See [the subject-personalization and Android release register](../docs/roadmaps/
 Important release rule: a commit or a successful build is not proof of a production release. Match the build artifact's workflow `head_sha` to the exact source commit. Confirm signing before calling an APK production-ready. Real-device smoke testing and Google Play publication must be reported separately and only after they occur.
 
 The mobile release checklist covers startup, authentication/profile, navigation, offline Snap & Extract, saved-extract search, persistence, supported Android versions/ABIs, and the status of signing credentials. Subject selection and profile personalization must be aligned with the web client; a web-only change does not automatically ship in the native app.
+
+
+## Learner-account storage isolation
+
+The native Room database is opened with a separate, deterministic SHA-256-derived filename for each authenticated learner account. This isolates subject and lesson tables, which do not carry an account column, as well as account-owned progress and queued database sync rows. The account ID is never embedded in the filename. The previous shared database file is intentionally left untouched and is not opened by the account-scoped client: its unowned subject/lesson rows cannot safely be attributed to a learner after the fact. DataStore session credentials, cached profiles, and pending native operations remain separately account-keyed. Signing out does not delete a learner's private local data.
+
+This is a source-level privacy hardening change. Android CI and account-switch runtime tests must pass before it is considered verified.
