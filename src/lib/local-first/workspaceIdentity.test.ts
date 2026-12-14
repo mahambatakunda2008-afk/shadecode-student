@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createLocalWorkspace, getActiveWorkspaceId, listLocalWorkspaces, setActiveWorkspaceId } from "./workspaceIdentity";
+import { createLocalWorkspace, getActiveWorkspaceId, listLocalWorkspaces, setActiveWorkspaceId, updateLocalWorkspaceLabel } from "./workspaceIdentity";
 
 function installStorage() {
   const values = new Map<string, string>();
@@ -44,6 +44,14 @@ describe("independent local workspace identity", () => {
     expect(() => setActiveWorkspaceId("workspace:unknown")).toThrow(/does not exist/i);
     expect(getActiveWorkspaceId()).toBe(second.id);
     expect(first.id).not.toBe(second.id);
+  });
+
+  it("updates a restored workspace label without changing its identity", () => {
+    installStorage();
+    const workspace = createLocalWorkspace("Restore in progress");
+    updateLocalWorkspaceLabel(workspace.id, "Recovered learner");
+    expect(listLocalWorkspaces()).toMatchObject([{ id: workspace.id, label: "Recovered learner" }]);
+    expect(getActiveWorkspaceId()).toBe(workspace.id);
   });
 
   it("does not reuse a remote account key as the local workspace ID", () => {
