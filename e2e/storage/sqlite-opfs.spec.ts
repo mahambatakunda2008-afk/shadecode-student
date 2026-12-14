@@ -124,7 +124,7 @@ test("restores a workspace atomically and refuses to overwrite a non-empty owner
   }, { ownerId });
   expect(imported).toBe(2);
 
-  const records = await page.evaluate(async ({ ownerId }) => window.__storageTest!.list(ownerId), { ownerId }) as unknown as Array<{ id: string; ownerId: string; entity: string; payload: { title: string; score: number } }>;
+  const records = await page.evaluate(async ({ ownerId }) => window.__storageTest!.list(ownerId), { ownerId }) as unknown as unknown as Array<{ id: string; ownerId: string; entity: string; payload: { title: string; score: number } }>;
   expect(records).toHaveLength(2);
   expect(records.map((record) => record.id).sort()).toEqual(["lesson-note:one", "lesson-progress:one"]);
 
