@@ -72,7 +72,7 @@ internal fun NativeTasksScreen(
         try {
             val latest = withContext(Dispatchers.IO) { api.loadTasks(session) }
             tasks = latest
-            scheduleTaskReminders(context, latest)
+            scheduleTaskReminders(context, latest, deadlineNotificationsEnabled, session.userId)
             withContext(Dispatchers.IO) { store.saveTasks(session.userId, latest) }
             message = null
         } catch (_: Exception) {
