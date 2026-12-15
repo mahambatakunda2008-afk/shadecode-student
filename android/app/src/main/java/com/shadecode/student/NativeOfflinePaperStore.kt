@@ -80,6 +80,7 @@ object NativeOfflinePaperStore {
 
     fun find(context: Context, userId: String, paperId: String): SavedPaper? =
         list(context, userId).firstOrNull { it.id == paperId }
+            ?.takeIf { file(context, it, verifyIntegrity = true) != null }
 
     /**
      * Imports the build-time pack manifest. The APK can contain only papers with documented
