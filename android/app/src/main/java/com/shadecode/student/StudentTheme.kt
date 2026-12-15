@@ -18,6 +18,7 @@ internal val ShadeForeground = Color(0xFFEDF1F8)
 internal val ShadeMuted = Color(0xFFA0ABC0)
 internal val ShadeOutline = Color(0xFF283346)
 internal val ShadeDanger = Color(0xFFFB7185)
+internal val ShadeSuccess = Color(0xFF34D399)
 
 internal val ShadeColorScheme = androidx.compose.material3.darkColorScheme(
     primary = ShadePrimary,
