@@ -76,7 +76,15 @@ android {
     }
 
     buildTypes {
-        debug { applicationIdSuffix = ".debug"; versionNameSuffix = "-debug" }
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+            // Debug receives push only when its separately registered Firebase app is configured.
+            buildConfigField("String", "FIREBASE_API_KEY", buildConfigString(System.getenv("FIREBASE_DEBUG_API_KEY") ?: ""))
+            buildConfigField("String", "FIREBASE_APPLICATION_ID", buildConfigString(System.getenv("FIREBASE_DEBUG_APPLICATION_ID") ?: ""))
+            buildConfigField("String", "FIREBASE_PROJECT_ID", buildConfigString(System.getenv("FIREBASE_DEBUG_PROJECT_ID") ?: ""))
+            buildConfigField("String", "FIREBASE_MESSAGING_SENDER_ID", buildConfigString(System.getenv("FIREBASE_DEBUG_MESSAGING_SENDER_ID") ?: ""))
+        }
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
