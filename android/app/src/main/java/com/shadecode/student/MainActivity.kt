@@ -1,5 +1,6 @@
 package com.shadecode.student
 
+import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -8,6 +9,8 @@ import android.graphics.BitmapFactory
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -50,6 +53,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.core.content.ContextCompat
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -86,14 +90,23 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 
 class MainActivity : ComponentActivity() {
+    private var notificationDestination by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { ShadecodeStudentNative(applicationContext) }
+        notificationDestination = intent.getStringExtra(NativeNotifications.KEY_DESTINATION)
+        setContent { ShadecodeStudentNative(applicationContext, notificationDestination) }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        notificationDestination = intent.getStringExtra(NativeNotifications.KEY_DESTINATION)
     }
 }
 
 @Composable
-private fun ShadecodeStudentNative(context: Context) {
+private fun ShadecodeStudentNative(context: Context, initialDestination: String?) {
     MaterialTheme(colorScheme = ShadeColorScheme, typography = ShadeTypography, shapes = ShadeShapes) {
         Surface(Modifier.fillMaxSize(), color = ShadeBackground) {
             val store = remember { NativeStore(context) }
@@ -107,7 +120,7 @@ private fun ShadecodeStudentNative(context: Context) {
             when {
                 restoring -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 session == null -> LoginScreen({ session = it }, store)
-                else -> StudentShell(session!!, { session = null }, store)
+                else -> StudentShell(session!!, { session = null }, store, initialDestination)
             }
         }
     }
@@ -296,11 +309,11 @@ private fun LoginScreen(onSignedIn: (NativeSession) -> Unit, sessionStore: Nativ
 }
 
 @Composable
-private fun StudentShell(session: NativeSession, onSignOut: () -> Unit, sessionStore: NativeStore) {
+private fun StudentShell(session: NativeSession, onSignOut: () -> Unit, sessionStore: NativeStore, initialDestination: String?) {
     val appContext = LocalContext.current
     val api = remember { NativeApi() }; val database = remember(session.userId) { NativeDatabase.get(sessionStore.context(), session.userId) }
     var profile by remember { mutableStateOf<NativeProfile?>(null) }; var subjects by remember { mutableStateOf<List<NativeSubjectEntity>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }; var error by remember { mutableStateOf<String?>(null) }; var selected by remember { mutableStateOf(0) }
+    var loading by remember { mutableStateOf(true) }; var error by remember { mutableStateOf<String?>(null) }; var selected by remember(initialDestination) { mutableStateOf(initialDestination.toNativeDestinationIndex()) }
     var focusDuration by remember { mutableStateOf(25 * 60) }
     var focusSessionId by remember(session.userId) { mutableStateOf(UUID.randomUUID().toString()) }
     var focusRemaining by remember { mutableStateOf(25 * 60) }
@@ -1118,6 +1131,11 @@ internal fun ProfileNativeScreen(
     onSignOut: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var notificationsEnabled by remember { mutableStateOf(NativeNotifications.notificationsAllowed(context)) }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        notificationsEnabled = granted && NativeNotifications.notificationsAllowed(context)
+    }
     var displayName by remember(profile?.id, profile?.displayName) { mutableStateOf(profile?.displayName.orEmpty()) }
     var studyLevel by remember(profile?.id, profile?.studyLevel) { mutableStateOf(profile?.studyLevel ?: "upper-secondary") }
     var selectedCodes by remember(profile?.id, profile?.subjects) {
@@ -1245,6 +1263,40 @@ internal fun ProfileNativeScreen(
             ) { Text("Add subject") }
             if (failure != null) Text(failure!!, color = MaterialTheme.colorScheme.error)
             if (message != null) Text(message!!, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(
+                Modifier.fillMaxWidth().background(ShadeSurface, MaterialTheme.shapes.medium).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("Notifications", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(
+                    if (notificationsEnabled) "Notifications are enabled on this device."
+                    else "Enable reminders for study sessions, task deadlines and exam practice. You control each category in Android settings.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Button(
+                    onClick = {
+                        if (Build.VERSION.SDK_INT >= 33 &&
+                            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                        ) {
+                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            context.startActivity(
+                                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(if (notificationsEnabled) "Manage notification settings" else "Enable notifications")
+                }
+                Text(
+                    "Categories: Study reminders · Tasks and deadlines · Exam sessions · Announcements · Shadecode updates",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
             Column(
                 Modifier.fillMaxWidth().background(ShadeSurface, MaterialTheme.shapes.medium).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -2238,4 +2290,14 @@ internal fun isRetryableSyncFailure(error: Throwable): Boolean {
         message.contains("timed out", ignoreCase = true) ||
         message.contains("unable to resolve host", ignoreCase = true) ||
         message.contains("failed to connect", ignoreCase = true)
+}
+
+
+private fun String?.toNativeDestinationIndex(): Int = when (this?.lowercase()) {
+    "learn", "lesson" -> 1
+    "practice", "focus" -> 2
+    "extract", "verify" -> 3
+    "profile", "settings" -> 4
+    "plan", "timetable", "study-plan" -> 5
+    else -> 0
 }
