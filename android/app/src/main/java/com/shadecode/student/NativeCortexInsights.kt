@@ -33,8 +33,56 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 private data class NativeCortexInsight(val id: String, val text: String, val createdAt: String)
+private data class NativeCortexPracticeActivity(
+    val id: String,
+    val subject: String,
+    val board: String,
+    val level: String,
+    val year: Int,
+    val paperNumber: Int,
+    val durationMinutes: Int,
+    val createdAt: String,
+)
 
 private class NativeCortexInsightsApi {
+    fun loadPracticeActivity(session: NativeSession): List<NativeCortexPracticeActivity> {
+        val base = BuildConfig.SUPABASE_URL.trimEnd('/')
+        val url = URL("$base/rest/v1/learner_brain_events?select=id,subject,metadata,created_at&user_id=eq.${session.userId}&event_type=eq.past_paper_completed&order=created_at.desc&limit=6")
+        val connection = (url.openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 6_000
+            readTimeout = 8_000
+            setRequestProperty("apikey", BuildConfig.SUPABASE_ANON_KEY)
+            setRequestProperty("Authorization", "Bearer ${session.accessToken}")
+            setRequestProperty("Accept", "application/json")
+        }
+        try {
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) throw IllegalStateException("Past-paper activity could not load ($code).")
+            val rows = JSONArray(response)
+            return buildList {
+                for (i in 0 until rows.length()) {
+                    val row = rows.optJSONObject(i) ?: continue
+                    val metadata = row.optJSONObject("metadata") ?: JSONObject()
+                    add(NativeCortexPracticeActivity(
+                        id = row.optString("id"),
+                        subject = row.optString("subject"),
+                        board = metadata.optString("board"),
+                        level = metadata.optString("level"),
+                        year = metadata.optInt("year"),
+                        paperNumber = metadata.optInt("paper_number"),
+                        durationMinutes = metadata.optInt("duration_seconds") / 60,
+                        createdAt = row.optString("created_at"),
+                    ))
+                }
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     fun load(session: NativeSession): List<NativeCortexInsight> {
         val base = BuildConfig.SUPABASE_URL.trimEnd('/')
         require(base.isNotBlank() && BuildConfig.SUPABASE_ANON_KEY.isNotBlank()) {
@@ -79,6 +127,7 @@ fun NativeCortexInsightsCard(session: NativeSession) {
     val api = remember { NativeCortexInsightsApi() }
     val scope = rememberCoroutineScope()
     var insights by remember(session.userId) { mutableStateOf<List<NativeCortexInsight>>(emptyList()) }
+    var practice by remember(session.userId) { mutableStateOf<List<NativeCortexPracticeActivity>>(emptyList()) }
     var loading by remember(session.userId) { mutableStateOf(true) }
     var error by remember(session.userId) { mutableStateOf<String?>(null) }
 
@@ -86,7 +135,11 @@ fun NativeCortexInsightsCard(session: NativeSession) {
         scope.launch {
             loading = true
             try {
-                insights = withContext(Dispatchers.IO) { api.load(session) }
+                val loaded = withContext(Dispatchers.IO) {
+                    api.load(session) to api.loadPracticeActivity(session)
+                }
+                insights = loaded.first
+                practice = loaded.second
                 error = null
             } catch (e: Exception) {
                 error = e.message ?: "Cortex insights are temporarily unavailable."
@@ -141,6 +194,27 @@ fun NativeCortexInsightsCard(session: NativeSession) {
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
+                            }
+                        }
+                    }
+                }
+            }
+            if (practice.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Recent past-paper practice", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("Activity informs study planning. It is not a mark, grade or mastery estimate.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    practice.take(3).forEach { item ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        ) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(item.subject + " · " + item.board, fontWeight = FontWeight.SemiBold)
+                                Text(item.level + " · Paper " + item.paperNumber + " · " + item.year + " · " + item.durationMinutes + " min", style = MaterialTheme.typography.bodySmall)
+                                Text(item.createdAt.replace("T", " ").take(16), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
