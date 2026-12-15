@@ -28,6 +28,8 @@ Do not treat local WorkManager reminders as a substitute for remote push.
 - Added a remote-delivery activation gate. The scheduled worker leaves queued notifications untouched until Firebase credentials are configured and an operator explicitly enables delivery.
 - Scheduled the dispatcher every minute with `pg_cron` and `pg_net`. The schedule and a manual invocation were verified; the manual invocation returned successfully with an empty queue.
 - Connected the exam-completion outbox processor to create an idempotent `exam_result` notification after the result has been durably processed. The notification trigger automatically queues its push.
+- Added and applied event-driven producers for generated lessons becoming ready, completed focus sessions (10+ minutes), achievement unlocks, new Cortex insights, newly created active study plans, and completed lesson quizzes. Each producer uses a stable deduplication key, a relevant in-app destination, and the canonical notification outbox.
+- Added preference routing for the new `study_session`, `study_plan_ready`, and `lesson_progress` notification types. They respect the existing study-reminder and lesson-ready category controls.
 - The sender remains inactive until `FCM_SERVICE_ACCOUNT_JSON` is configured. Android token registration remains dormant until Firebase build configuration is supplied. No Firebase secrets or JSON config are committed.
 
 ## Target architecture
@@ -131,9 +133,11 @@ credentials to Android. Do not log raw FCM tokens.
 - [x] Durable push outbox, trigger, retry handling and scheduled dispatcher deployed.
 - [x] Activation gate prevents unconfigured push from consuming queued notifications.
 - [x] Exam-result producer connected to notification creation.
+- [x] Lesson-ready, quiz-completion, focus-session, achievement, Cortex-insight and study-plan event producers connected.
 - [ ] `FCM_SERVICE_ACCOUNT_JSON` configured as a protected Supabase Edge Function secret.
 - [ ] Enable `push_delivery_settings.enabled` only after Firebase and sender credentials are verified.
-- [ ] Remaining notification producers connected as their event sources are implemented.
+- [ ] Scheduled, behaviour-aware re-engagement nudges (resume a partially completed lesson, revisit a weak topic, or start a planned study session) with learner-local quiet hours and frequency caps.
+- [ ] Task deadlines and school announcements require durable due-date/announcement event sources before they can be safely automated.
 - [ ] Foreground, background, terminated, denied-permission and token-rotation
       behavior tested on a real Android device.
 - [ ] Existing local reminders continue to work if FCM is unavailable.
