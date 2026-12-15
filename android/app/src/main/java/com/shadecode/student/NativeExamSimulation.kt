@@ -241,7 +241,7 @@ fun NativeExamSimulationScreen(
                 }
                 report = response.optJSONObject("report") ?: throw IllegalStateException("The marking service returned no report.")
                 submissionPending = false
-                status = "Marking report received and safely recorded."
+                status = "Marking report received. This report is feedback only; no mastery record was changed."
             } catch (e: Exception) {
                 // Keep the same ID and exact answers. A retry replays the server result
                 // if the first request completed but its response was lost.
