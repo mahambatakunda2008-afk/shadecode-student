@@ -1,5 +1,5 @@
 import type { NumericSpec } from "./numeric.ts";
-import type { Rng } from "./rng.ts";
+export interface Rng { next():number; int(min:number,max:number):number; pick<T>(items:readonly T[]):T; shuffle<T>(items:readonly T[]):T[]; }
 
 export type EngineSubject = "Mathematics" | "Physics" | "Chemistry" | "Computer Science";
 
