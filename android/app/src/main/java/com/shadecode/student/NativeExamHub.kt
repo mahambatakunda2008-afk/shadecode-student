@@ -348,14 +348,28 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
         )
     }
     Column(Modifier.fillMaxSize().padding(padding).padding(horizontal=16.dp, vertical=12.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceBetween) {
-            Column(Modifier.weight(1f)) { Text("Exam Hub",style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold); Text("Past-paper catalog",color=MaterialTheme.colorScheme.onSurfaceVariant) }
-            OutlinedButton(onClick=onBack) { Text("Back") }
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = ShadeSurfaceVariant),
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("SHADECODE  /  EXAM LIBRARY", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Text("Past Papers", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    Text("Your papers. Your pace. Ready offline.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                OutlinedButton(onClick = onBack, shape = RoundedCornerShape(14.dp)) { Text("Close") }
+            }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(14.dp))
         if (activeAttempt == null) {
-            Text("Timed attempt length", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("SESSION LENGTH", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(30, 60, 90, 120).forEach { minutes ->
                     FilterChip(
                         selected = attemptDurationMinutes == minutes,
@@ -364,7 +378,7 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                     )
                 }
             }
-            Text("New attempts use this duration. Existing attempts keep their saved timer.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Choose a duration for new attempts. Existing sessions keep their saved timer.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(4.dp))
         }
         if(loading) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -740,15 +754,15 @@ private fun NativeExamPaperCard(
     onStartAttempt: () -> Unit,
     onDownloadBundle: () -> Unit,
 ) {
-    Card(Modifier.fillMaxWidth(), shape=RoundedCornerShape(14.dp), colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.padding(14.dp), verticalArrangement=Arrangement.spacedBy(7.dp)) {
+    Card(Modifier.fillMaxWidth(), shape=RoundedCornerShape(20.dp), colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)) {
+        Column(Modifier.padding(18.dp), verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Text(title, fontWeight=FontWeight.SemiBold)
             Text(detail, style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                Button(onClick=onOpen, enabled=!isBusy && !isOpening && !isDownloading) {
+                Button(onClick=onOpen, enabled=!isBusy && !isOpening && !isDownloading, shape = RoundedCornerShape(14.dp), modifier = Modifier.weight(1f)) {
                     Text(when { isOpening -> "Opening…"; isSaved -> "Open offline"; else -> "Open paper" })
                 }
-                OutlinedButton(onClick=onDownload, enabled=!isBusy && !isSaved && !isDownloading && !isOpening) {
+                OutlinedButton(onClick=onDownload, enabled=!isBusy && !isSaved && !isDownloading && !isOpening, shape = RoundedCornerShape(14.dp), modifier = Modifier.weight(1f)) {
                     Text(when { isDownloading -> "Downloading…"; isSaved -> "Saved offline"; else -> "Download for offline" })
                 }
             }
