@@ -324,6 +324,26 @@ class NativeApi {
         }
     }
 
+    fun recordPastPaperActivity(session: NativeSession, paperId: String, eventId: String, durationSeconds: Int): Boolean {
+        require(paperId.isNotBlank() && eventId.isNotBlank()) { "Paper activity identifiers are missing." }
+        val response = JSONObject(
+            request(
+                "POST",
+                "/functions/v1/native-past-paper-activity",
+                JSONObject()
+                    .put("paperId", paperId)
+                    .put("eventId", eventId)
+                    .put("durationSeconds", durationSeconds.coerceIn(0, 14_400))
+                    .toString(),
+                accessToken = session.accessToken,
+                connectTimeoutMs = 6_000,
+                readTimeoutMs = 8_000,
+            )
+        )
+        if (!response.optBoolean("persisted")) throw IllegalStateException("Practice activity was not confirmed by Cortex.")
+        return response.optBoolean("duplicate")
+    }
+
     /** Run a tiny authenticated Gemini connectivity check without exposing provider credentials. */
     fun testGeminiConnection(session: NativeSession): NativeGeminiDiagnostic {
         require(session.accessToken.isNotBlank()) { "Sign in before testing the AI connection." }
