@@ -1,0 +1,168 @@
+package com.shadecode.student
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import androidx.work.Data
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.Worker
+import androidx.work.WorkerParameters
+import java.util.concurrent.TimeUnit
+
+/**
+ * Native notification infrastructure.
+ *
+ * Reminders are scheduled with WorkManager (battery-aware and inexact by design).
+ * The OS owns per-channel controls, so learners can silence a category without
+ * losing every other kind of notification.
+ */
+internal object NativeNotifications {
+    const val CHANNEL_STUDY = "study_reminders"
+    const val CHANNEL_TASKS = "task_deadlines"
+    const val CHANNEL_EXAMS = "exam_sessions"
+    const val CHANNEL_ANNOUNCEMENTS = "announcements"
+    const val CHANNEL_SYSTEM = "system_updates"
+
+    const val KEY_ID = "notification_id"
+    const val KEY_TITLE = "notification_title"
+    const val KEY_BODY = "notification_body"
+    const val KEY_CHANNEL = "notification_channel"
+    const val KEY_DESTINATION = "notification_destination"
+
+    fun createChannels(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = context.getSystemService(NotificationManager::class.java)
+        val channels = listOf(
+            NotificationChannel(CHANNEL_STUDY, "Study reminders", NotificationManager.IMPORTANCE_DEFAULT)
+                .apply { description = "Planned study sessions and gentle learning reminders." },
+            NotificationChannel(CHANNEL_TASKS, "Tasks and deadlines", NotificationManager.IMPORTANCE_HIGH)
+                .apply { description = "Reminders for assignments and tasks you choose to track." },
+            NotificationChannel(CHANNEL_EXAMS, "Exam sessions", NotificationManager.IMPORTANCE_HIGH)
+                .apply { description = "Exam simulation and scheduled assessment reminders." },
+            NotificationChannel(CHANNEL_ANNOUNCEMENTS, "Announcements", NotificationManager.IMPORTANCE_DEFAULT)
+                .apply { description = "Relevant school, class and learning-space announcements." },
+            NotificationChannel(CHANNEL_SYSTEM, "Shadecode updates", NotificationManager.IMPORTANCE_LOW)
+                .apply { description = "Important account, sync and app status information." },
+        )
+        manager.createNotificationChannels(channels)
+    }
+
+    fun notificationsAllowed(context: Context): Boolean {
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
+        return Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+    }
+
+    fun scheduleReminder(
+        context: Context,
+        id: String,
+        title: String,
+        body: String,
+        triggerAtMillis: Long,
+        channel: String = CHANNEL_STUDY,
+        destination: String = "home",
+    ) {
+        require(id.isNotBlank()) { "Reminder ID cannot be blank." }
+        require(title.isNotBlank()) { "Reminder title cannot be blank." }
+        require(channel in setOf(CHANNEL_STUDY, CHANNEL_TASKS, CHANNEL_EXAMS, CHANNEL_ANNOUNCEMENTS, CHANNEL_SYSTEM)) {
+            "Unsupported notification channel."
+        }
+        val delay = (triggerAtMillis - System.currentTimeMillis()).coerceAtLeast(0L)
+        val input = Data.Builder()
+            .putString(KEY_ID, id)
+            .putString(KEY_TITLE, title.take(100))
+            .putString(KEY_BODY, body.take(500))
+            .putString(KEY_CHANNEL, channel)
+            .putString(KEY_DESTINATION, destination.take(80))
+            .build()
+        val request = OneTimeWorkRequestBuilder<NativeReminderWorker>()
+            .setInitialDelay(delay, TimeUnit.MILLISECONDS)
+            .setInputData(input)
+            .build()
+        WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
+            "shadecode-reminder-$id",
+            ExistingWorkPolicy.REPLACE,
+            request,
+        )
+    }
+
+    fun cancelReminder(context: Context, id: String) {
+        if (id.isBlank()) return
+        WorkManager.getInstance(context.applicationContext)
+            .cancelUniqueWork("shadecode-reminder-$id")
+    }
+
+    internal fun deliver(context: Context, data: Data): Boolean {
+        if (!notificationsAllowed(context)) return false
+        val id = data.getString(KEY_ID).orEmpty()
+        val title = data.getString(KEY_TITLE).orEmpty()
+        val body = data.getString(KEY_BODY).orEmpty()
+        val channel = data.getString(KEY_CHANNEL) ?: CHANNEL_STUDY
+        val destination = data.getString(KEY_DESTINATION) ?: "home"
+        if (id.isBlank() || title.isBlank()) return false
+
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(KEY_DESTINATION, destination)
+            putExtra(KEY_ID, id)
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            id.hashCode(),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = NotificationCompat.Builder(context, channel)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setCategory(
+                when (channel) {
+                    CHANNEL_TASKS -> NotificationCompat.CATEGORY_REMINDER
+                    CHANNEL_EXAMS -> NotificationCompat.CATEGORY_EVENT
+                    CHANNEL_ANNOUNCEMENTS -> NotificationCompat.CATEGORY_SOCIAL
+                    else -> NotificationCompat.CATEGORY_RECOMMENDATION
+                }
+            )
+            .setPriority(
+                if (channel == CHANNEL_TASKS || channel == CHANNEL_EXAMS) NotificationCompat.PRIORITY_HIGH
+                else NotificationCompat.PRIORITY_DEFAULT
+            )
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .build()
+        return try {
+            NotificationManagerCompat.from(context).notify(id.hashCode(), notification)
+            true
+        } catch (_: SecurityException) {
+            false
+        }
+    }
+}
+
+internal class NativeReminderWorker(
+    context: Context,
+    parameters: WorkerParameters,
+) : Worker(context, parameters) {
+    override fun doWork(): Result {
+        return if (NativeNotifications.deliver(applicationContext, inputData)) {
+            Result.success()
+        } else {
+            // Permission denial is not a transient delivery failure. Do not retry
+            // in the background or repeatedly wake the device.
+            Result.success()
+        }
+    }
+}
