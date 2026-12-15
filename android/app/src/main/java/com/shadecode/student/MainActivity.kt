@@ -81,6 +81,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
+import java.util.Calendar
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
@@ -1296,6 +1297,50 @@ internal fun ProfileNativeScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                 )
+                OutlinedButton(
+                    onClick = {
+                        val calendar = Calendar.getInstance()
+                        android.app.DatePickerDialog(
+                            context,
+                            { _, year, month, day ->
+                                calendar.set(Calendar.YEAR, year)
+                                calendar.set(Calendar.MONTH, month)
+                                calendar.set(Calendar.DAY_OF_MONTH, day)
+                                android.app.TimePickerDialog(
+                                    context,
+                                    { _, hour, minute ->
+                                        calendar.set(Calendar.HOUR_OF_DAY, hour)
+                                        calendar.set(Calendar.MINUTE, minute)
+                                        calendar.set(Calendar.SECOND, 0)
+                                        calendar.set(Calendar.MILLISECOND, 0)
+                                        if (calendar.timeInMillis <= System.currentTimeMillis()) {
+                                            message = "Choose a future time for your reminder."
+                                        } else {
+                                            NativeNotifications.scheduleReminder(
+                                                context = context,
+                                                id = "study-" + UUID.randomUUID().toString(),
+                                                title = "Study session",
+                                                body = "Your planned study time starts now.",
+                                                triggerAtMillis = calendar.timeInMillis,
+                                                channel = NativeNotifications.CHANNEL_STUDY,
+                                                destination = "plan",
+                                            )
+                                            message = "Study reminder scheduled on this device."
+                                        }
+                                    },
+                                    calendar.get(Calendar.HOUR_OF_DAY),
+                                    calendar.get(Calendar.MINUTE),
+                                    true,
+                                ).show()
+                            },
+                            calendar.get(Calendar.YEAR),
+                            calendar.get(Calendar.MONTH),
+                            calendar.get(Calendar.DAY_OF_MONTH),
+                        ).show()
+                    },
+                    enabled = notificationsEnabled,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Schedule a study reminder") }
             }
             Column(
                 Modifier.fillMaxWidth().background(ShadeSurface, MaterialTheme.shapes.medium).padding(16.dp),
