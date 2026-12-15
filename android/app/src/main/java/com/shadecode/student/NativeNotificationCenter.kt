@@ -223,11 +223,11 @@ internal fun NativeNotificationCenterScreen(
 internal fun preferencesForType(type: String, preferences: NativeNotificationPreferences): Boolean {
     if (!preferences.enabled) return false
     return when (type) {
-        "study_reminder" -> preferences.studyReminders
+        "study_reminder", "study_session", "study_plan_ready" -> preferences.studyReminders
         "streak" -> preferences.streaks
         "achievement" -> preferences.achievements
         "cortex_insight" -> preferences.cortexInsights
-        "lesson_ready" -> preferences.lessonReady
+        "lesson_ready", "lesson_progress" -> preferences.lessonReady
         "exam_ready" -> preferences.examReady
         "exam_result" -> preferences.examResults
         "deadline" -> preferences.deadlines
@@ -238,11 +238,11 @@ internal fun preferencesForType(type: String, preferences: NativeNotificationPre
 }
 
 private fun notificationTypeLabel(type: String): String = when (type) {
-    "study_reminder" -> "Study reminders"
+    "study_reminder", "study_session", "study_plan_ready" -> "Study and learning"
     "streak" -> "Streaks"
     "achievement" -> "Achievements"
     "cortex_insight" -> "Cortex insights"
-    "lesson_ready" -> "Lessons"
+    "lesson_ready", "lesson_progress" -> "Lessons"
     "exam_ready" -> "Exams"
     "exam_result" -> "Results"
     "deadline" -> "Deadlines"
@@ -263,7 +263,7 @@ private fun nativeDestinationIndexForHref(href: String): Int {
         path.startsWith("/learn") || path.startsWith("/courses") || path.startsWith("/tutorials") -> 1
         path.startsWith("/practice") || path.startsWith("/focus") || path.startsWith("/exam") || path.startsWith("/past-papers") -> 2
         path.startsWith("/verify") || path.startsWith("/extract") -> 3
-        path.startsWith("/profile") || path.startsWith("/settings") -> 4
+        path.startsWith("/profile") || path.startsWith("/settings") || path.startsWith("/achievements") || path.startsWith("/insights") -> 4
         path.startsWith("/plan") || path.startsWith("/timetable") || path.startsWith("/study-plan") -> 5
         else -> 0
     }
