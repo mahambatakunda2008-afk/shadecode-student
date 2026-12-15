@@ -756,9 +756,11 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             subjects.forEach { subject ->
-                                OutlinedButton(onClick = { selectedTaskSubjectId = subject.id }) {
-                                    Text(if (selectedTaskSubjectId == subject.id) "✓ " + subject.name else subject.name, maxLines = 1)
-                                }
+                                FilterChip(
+                                    selected = selectedTaskSubjectId == subject.id,
+                                    onClick = { selectedTaskSubjectId = subject.id },
+                                    label = { Text(subject.name, maxLines = 1) },
+                                )
                             }
                         }
                     }
@@ -824,7 +826,7 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
                     ) { Text("Add task") }
                     if (tasksLoading) Text("Loading tasks…", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (tasks.isEmpty() && !tasksLoading) Text("No tasks yet. Add one small next step above.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    tasks.forEach { task ->
+                    tasks.take(3).forEach { task ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(
                                 checked = task.completed,
@@ -864,6 +866,13 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
                                 if (task.dueDate != null) Text("Due " + task.dueDate.take(10), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                             }
                         }
+                    }
+                    if (tasks.size > 3) {
+                        Text(
+                            "Showing 3 of ${tasks.size} tasks. Open the full list to see everything.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                     taskMessage?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
