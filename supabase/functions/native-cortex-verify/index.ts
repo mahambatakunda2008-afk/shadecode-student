@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.103.3";
-import { callGemini, type GeminiMediaPart } from "../_shared/gemini.ts";
+import { callGemini, type GeminiMediaPart } from "./_shared/gemini.ts";
 const corsHeaders = {"access-control-allow-origin":"*","access-control-allow-headers":"authorization, apikey, content-type","access-control-allow-methods":"POST, OPTIONS","cache-control":"no-store","content-type":"application/json; charset=utf-8"};
 const MAX_IMAGE_BYTES=4*1024*1024, MAX_TOTAL_IMAGE_BYTES=8*1024*1024, HELP_LEVELS=new Set(["hint","method","solution"]);
 function json(body:unknown,status=200){return new Response(JSON.stringify(body),{status,headers:corsHeaders});}
