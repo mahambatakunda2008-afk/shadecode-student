@@ -181,7 +181,6 @@ internal fun NativeNotificationCenterScreen(
                                         }
                                         item.href?.let { href -> onNavigate(nativeDestinationIndexForHref(href)) }
                                     }
-                                    if (item.href != null) onBack()
                                 }
                                 .padding(horizontal = 12.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.Top,
