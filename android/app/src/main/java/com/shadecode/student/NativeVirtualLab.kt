@@ -55,6 +55,7 @@ internal fun NativeVirtualLabScreen(
     var titre by remember { mutableStateOf(24.8f) }
     var accountId by remember { mutableStateOf("device-local") }
     var readings by remember { mutableStateOf<List<NativeLabNotebookEntry>>(emptyList()) }
+    var showNotebook by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val store = remember(context) { NativeStore(context) }
     val scope = rememberCoroutineScope()
@@ -171,29 +172,38 @@ internal fun NativeVirtualLabScreen(
             }
         }
         item {
-            LabCard("Notebook · " + activity, "Measurements are saved locally and restored when you return, including without internet.") {
-                if (visible.isEmpty()) {
-                    Text("No measurements saved for this practical yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    Text(visible.size.toString() + " saved measurement(s)", fontWeight = FontWeight.SemiBold)
-                    visible.forEachIndexed { index, entry ->
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text((index + 1).toString() + ". " + entry.summary, fontWeight = FontWeight.SemiBold)
-                            Text(entry.detail, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                            Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(entry.createdAt)), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+            OutlinedButton(
+                onClick = { showNotebook = !showNotebook },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text((if (showNotebook) "Hide" else "Open") + " notebook · " + visible.size + " saved")
+            }
+        }
+        if (showNotebook) {
+            item {
+                LabCard("Notebook · " + activity, "Saved locally and available without internet.") {
+                    if (visible.isEmpty()) {
+                        Text("No measurements saved for this practical yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        visible.forEachIndexed { index, entry ->
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text((index + 1).toString() + ". " + entry.summary, fontWeight = FontWeight.SemiBold)
+                                Text(entry.detail, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(entry.createdAt)), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                            }
+                            if (index != visible.lastIndex) androidx.compose.material3.HorizontalDivider()
                         }
-                        if (index != visible.lastIndex) androidx.compose.material3.HorizontalDivider()
                     }
                 }
             }
         }
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant), shape = MaterialTheme.shapes.medium) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Practical integrity", fontWeight = FontWeight.Bold)
-                    Text("The notebook preserves what you enter. It does not certify physical practical competence. Use real apparatus, follow teacher instructions and record actual observations.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                }
-            }
+            Text(
+                "Notebook entries preserve your records, not proof of physical practical competence.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
         }
     }
 }
