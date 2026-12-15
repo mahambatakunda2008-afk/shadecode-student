@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -30,7 +29,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
@@ -163,13 +161,13 @@ fun NativeLessonReader(
             Spacer(Modifier.height(4.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("${(progress * 100).toInt()}% complete", style = MaterialTheme.typography.labelMedium)
-                if (saved) Text("Saved", style = MaterialTheme.typography.labelMedium, color = Color(0xFF34D399))
+                if (saved) Text("Saved", style = MaterialTheme.typography.labelMedium, color = ShadeSuccess)
             }
         }
 
         if (blocks.isEmpty()) {
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(18.dp)) {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = MaterialTheme.shapes.large) {
                     Text(
                         "This lesson has no readable content yet. Open it on the web client to regenerate the lesson content.",
                         modifier = Modifier.padding(20.dp),
@@ -213,7 +211,7 @@ fun NativeLessonReader(
 @Composable
 private fun NativeLessonBlockCard(number: Int, block: NativeLessonBlock, active: Boolean) {
     val surface = if (active) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface
-    Card(colors = CardDefaults.cardColors(containerColor = surface), shape = RoundedCornerShape(18.dp)) {
+    Card(colors = CardDefaults.cardColors(containerColor = surface), shape = MaterialTheme.shapes.large) {
         Column(Modifier.fillMaxWidth().padding(18.dp)) {
             Text(
                 block.type.replace('_', ' ').replaceFirstChar { it.uppercase() },
@@ -235,7 +233,7 @@ private fun NativeLessonBlockCard(number: Int, block: NativeLessonBlock, active:
                     block.formula,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.background, RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.background, MaterialTheme.shapes.small)
                         .padding(14.dp),
                     fontWeight = FontWeight.SemiBold,
                 )
