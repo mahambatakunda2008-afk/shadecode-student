@@ -593,7 +593,7 @@ data class NativeNotificationPreferences(
     val system: Boolean = true,
 )
 
-private fun isSafeNativeNotificationHref(href: String): Boolean {
+internal fun isSafeNativeNotificationHref(href: String): Boolean {
     if (!href.startsWith("/") || href.startsWith("//") || href.contains("://")) return false
     if (href.contains("\\") || href.split("/").any { it == ".." }) return false
     return true
