@@ -1,4 +1,4 @@
-export type NotificationType = 'study_reminder' | 'streak' | 'achievement' | 'lesson_ready' | 'exam_ready' | 'exam_result' | 'deadline' | 'system' | 'cortex_insight' | 'announcement';
+export type NotificationType = 'study_reminder' | 'study_session' | 'study_plan_ready' | 'lesson_progress' | 'streak' | 'achievement' | 'lesson_ready' | 'exam_ready' | 'exam_result' | 'deadline' | 'system' | 'cortex_insight' | 'announcement';
 export type NotificationPriority = 'low' | 'normal' | 'high' | 'urgent';
 
 export interface AppNotification {
@@ -42,7 +42,10 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
 export function isNotificationEnabled(type: NotificationType, preferences: NotificationPreferences) {
   if (!preferences.inApp) return false;
   switch (type) {
-    case 'study_reminder': return preferences.studyReminders;
+    case 'study_reminder':
+    case 'study_session':
+    case 'study_plan_ready': return preferences.studyReminders;
+    case 'lesson_progress': return preferences.lessonReady;
     case 'streak': return preferences.streaks;
     case 'achievement': return preferences.achievements;
     case 'lesson_ready': return preferences.lessonReady;
