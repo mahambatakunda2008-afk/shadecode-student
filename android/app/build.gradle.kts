@@ -12,8 +12,6 @@ val releaseKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
 val hasReleaseSigning = listOf(releaseKeystorePath, releaseKeystorePassword, releaseKeyAlias, releaseKeyPassword).all { !it.isNullOrBlank() }
 val ciVersionCode = System.getenv("ANDROID_VERSION_CODE")?.toIntOrNull() ?: 1
 val ciVersionName = System.getenv("ANDROID_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "0.2.0"
-// Deliberately no Vercel fallback: the current production host must be explicitly configured for each Android build.
-val appBaseUrl = System.getenv("SHADECODE_APP_URL")?.trim().orEmpty()
 val supabaseUrl = System.getenv("NEXT_PUBLIC_SUPABASE_URL") ?: ""
 val supabaseAnonKey = System.getenv("NEXT_PUBLIC_SUPABASE_ANON_KEY") ?: ""
 
@@ -35,7 +33,6 @@ android {
         versionName = ciVersionName
         buildConfigField("String", "SUPABASE_URL", "\"${supabaseUrl.replace("\"", "\\\"")}\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"${supabaseAnonKey.replace("\"", "\\\"")}\"")
-        buildConfigField("String", "APP_BASE_URL", "\"${appBaseUrl.trimEnd('/')}\"")
         // Include 32-bit ARM for older but still supported Android devices such as itel A56.
         ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64") }
         externalNativeBuild {
