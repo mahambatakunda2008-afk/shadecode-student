@@ -1496,7 +1496,7 @@ internal fun SnapExtractScreen(padding: PaddingValues, session: NativeSession, s
             Text("Snipping Tool-inspired capture, local OCR and text cleanup.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = RoundedCornerShape(20.dp)) {
+            Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = MaterialTheme.shapes.large) {
                 Column(Modifier.fillMaxWidth().padding(18.dp)) {
                     Text("1. Import an image", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
@@ -1594,7 +1594,7 @@ internal fun SnapExtractScreen(padding: PaddingValues, session: NativeSession, s
                             }
                         }
                         visualRegions.forEach { region ->
-                            Column(Modifier.fillMaxWidth().background(ShadeSurfaceVariant, RoundedCornerShape(12.dp)).padding(10.dp)) {
+                            Column(Modifier.fillMaxWidth().background(ShadeSurfaceVariant, MaterialTheme.shapes.small).padding(10.dp)) {
                                 val cropPreview = visualCropPreviews[region.id]
                                 if (cropPreview != null) {
                                     Image(bitmap=cropPreview, contentDescription=region.label, modifier=Modifier.fillMaxWidth().height(170.dp), contentScale=ContentScale.Fit)
@@ -1647,7 +1647,7 @@ internal fun SnapExtractScreen(padding: PaddingValues, session: NativeSession, s
             }
         }
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = RoundedCornerShape(20.dp)) {
+            Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = MaterialTheme.shapes.large) {
                 Column(Modifier.fillMaxWidth().padding(18.dp)) {
                     Text("2. Review and edit", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(6.dp))
@@ -1729,24 +1729,46 @@ internal fun SnapExtractScreen(padding: PaddingValues, session: NativeSession, s
             }
         }
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = RoundedCornerShape(20.dp)) {
+            Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = MaterialTheme.shapes.large) {
                 Column(Modifier.fillMaxWidth().padding(18.dp)) {
                     Text("3. Use in Cortex Verify", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text("Your reviewed extraction becomes the working submitted to Cortex. Choose a mode and subject.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { verifyMode = "check"; verifyResult = null; cloudVerifyConsent = false; localHelpResult = null }, modifier = Modifier.weight(1f)) {
-                            Text(if (verifyMode == "check") "✓ Mark Mode" else "Mark Mode")
-                        }
-                        OutlinedButton(onClick = { verifyMode = "help"; verifyResult = null; cloudVerifyConsent = false; localHelpResult = null }, modifier = Modifier.weight(1f)) {
-                            Text(if (verifyMode == "help") "✓ Help Mode" else "Help Mode")
+                    androidx.compose.material3.SingleChoiceSegmentedButtonRow(
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        listOf("check" to "Mark Mode", "help" to "Help Mode").forEachIndexed { index, option ->
+                            androidx.compose.material3.SegmentedButton(
+                                selected = verifyMode == option.first,
+                                onClick = {
+                                    verifyMode = option.first
+                                    verifyResult = null
+                                    cloudVerifyConsent = false
+                                    localHelpResult = null
+                                },
+                                shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(
+                                    index = index,
+                                    count = 2,
+                                ),
+                            ) { Text(option.second, maxLines = 1) }
                         }
                     }
                     Spacer(Modifier.height(8.dp))
                     Text("Subject", fontWeight = FontWeight.SemiBold)
-                    subjects.forEach { subject ->
-                        TextButton(onClick = { verifySubjectId = subject.id; cloudVerifyConsent = false; localHelpResult = null }, modifier = Modifier.fillMaxWidth()) {
-                            Text((if (verifySubjectId == subject.id) "● " else "○ ") + subject.name)
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        subjects.forEach { subject ->
+                            FilterChip(
+                                selected = verifySubjectId == subject.id,
+                                onClick = {
+                                    verifySubjectId = subject.id
+                                    cloudVerifyConsent = false
+                                    localHelpResult = null
+                                },
+                                label = { Text(subject.name, maxLines = 1) },
+                            )
                         }
                     }
                     OutlinedTextField(
@@ -1830,11 +1852,23 @@ internal fun SnapExtractScreen(padding: PaddingValues, session: NativeSession, s
                     }
                     if (verifyMode == "help") {
                         Text("Help level", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf("hint", "method", "solution").forEach { level ->
-                                OutlinedButton(onClick = { helpLevel = level; verifyResult = null; cloudVerifyConsent = false; localHelpResult = null }, modifier = Modifier.weight(1f)) {
-                                    Text(if (helpLevel == level) "✓ " + level.replaceFirstChar { it.uppercase() } else level.replaceFirstChar { it.uppercase() })
-                                }
+                        androidx.compose.material3.SingleChoiceSegmentedButtonRow(
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            listOf("hint", "method", "solution").forEachIndexed { index, level ->
+                                androidx.compose.material3.SegmentedButton(
+                                    selected = helpLevel == level,
+                                    onClick = {
+                                        helpLevel = level
+                                        verifyResult = null
+                                        cloudVerifyConsent = false
+                                        localHelpResult = null
+                                    },
+                                    shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(
+                                        index = index,
+                                        count = 3,
+                                    ),
+                                ) { Text(level.replaceFirstChar { it.uppercase() }, maxLines = 1) }
                             }
                         }
                         Spacer(Modifier.height(8.dp))
@@ -2062,7 +2096,7 @@ internal fun SnapExtractScreen(padding: PaddingValues, session: NativeSession, s
             }
         }
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = RoundedCornerShape(20.dp)) {
+            Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = MaterialTheme.shapes.large) {
                 Column(Modifier.fillMaxWidth().padding(18.dp)) {
                     Text("Saved extracts on this device", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(6.dp))
@@ -2143,7 +2177,7 @@ internal fun SnapExtractScreen(padding: PaddingValues, session: NativeSession, s
             }
         }
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = RoundedCornerShape(20.dp)) {
+            Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = MaterialTheme.shapes.large) {
                 Column(Modifier.fillMaxWidth().padding(18.dp)) {
                     Text("3. Redact text before sharing", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text("Enter exact names or phrases separated by commas. This creates a redacted text copy only; it does not erase pixels or redact the original image.", color = MaterialTheme.colorScheme.onSurfaceVariant)
