@@ -106,10 +106,14 @@ Deno.serve(async (req: Request) => {
   });
   const { data: notification, error: notificationError } = await admin
     .from("app_notifications")
-    .select("id,user_id,type")
+    .select("id,user_id,type,read_at,expires_at")
     .eq("id", notificationId)
     .maybeSingle();
   if (notificationError || !notification) return respond(404, { error: "Notification not found." });
+  if (notification.read_at) return respond(200, { success: true, sent: 0, skipped: "already_read" });
+  if (notification.expires_at && new Date(notification.expires_at).getTime() <= Date.now()) {
+    return respond(200, { success: true, sent: 0, skipped: "expired" });
+  }
 
   const [{ data: preferences }, { data: devices, error: devicesError }] = await Promise.all([
     admin.from("notification_preferences").select("*").eq("user_id", notification.user_id).maybeSingle(),
