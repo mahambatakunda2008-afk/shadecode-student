@@ -126,6 +126,12 @@ internal object NativeNotifications {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        val actionLabel = when (destination) {
+            "tasks" -> "Open tasks"
+            "focus", "study-session" -> "Resume study"
+            "past-papers", "exam", "exam-sim" -> "Continue practice"
+            else -> "Open Shadecode"
+        }
         val notification = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_stat_shadecode)
             .setContentTitle(title)
@@ -145,6 +151,7 @@ internal object NativeNotifications {
             )
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
+            .addAction(0, actionLabel, pendingIntent)
             .build()
         return try {
             NotificationManagerCompat.from(context).notify(id.hashCode(), notification)
