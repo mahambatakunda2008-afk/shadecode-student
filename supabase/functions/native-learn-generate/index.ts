@@ -93,20 +93,6 @@ async function callOpenAICompatible(provider:"groq"|"openrouter",prompt:string,o
  }catch(error){return {ok:false,reason:error instanceof Error&&error.name==="AbortError"?"provider_timeout":"provider_network_error"};}
  finally{clearTimeout(timer);}
 }
-async function callCaimex(prompt:string,options:{maxOutputTokens:number;timeoutMs:number}):Promise<FallbackResult>{
- const key=Deno.env.get("CAIMEX_API_KEY");if(!key?.trim())return {ok:false,reason:"not_configured"};
- const model=Deno.env.get("CAIMEX_MODEL")?.trim()||"caimex/auto";
- const fallbackModels=(Deno.env.get("CAIMEX_FALLBACK_MODELS")||"").split(",").map(x=>x.trim()).filter(Boolean);
- const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),options.timeoutMs);
- try{
-  const response=await fetch("https://api.caimex.ai/v1/chat/completions",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+key},body:JSON.stringify({model,messages:[{role:"user",content:prompt}],max_tokens:options.maxOutputTokens,...(fallbackModels.length?{fallback_models:fallbackModels}:{})}),signal:controller.signal});
-  if(!response.ok)return {ok:false,reason:response.status===401||response.status===403?"credential_rejected":response.status===429?"provider_rate_limited":response.status>=500?"provider_temporarily_unavailable":"provider_request_failed"};
-  const payload=await response.json() as any;const content=payload?.choices?.[0]?.message?.content;
-  const text=typeof content==="string"?content:Array.isArray(content)?content.map((part:any)=>typeof part?.text==="string"?part.text:"").filter(Boolean).join("\\n"):"";
-  return text.trim()?{ok:true,text:text.trim(),model:"caimex:"+model}:{ok:false,reason:"empty_provider_response"};
- }catch(error){return {ok:false,reason:error instanceof Error&&error.name==="AbortError"?"provider_timeout":"provider_network_error"};}
- finally{clearTimeout(timer);}
-}
 async function generateWithFallback(prompt:string,options:{maxOutputTokens:number;jsonResponse:boolean}){
  const primary=await callGemini(prompt,{maxOutputTokens:options.maxOutputTokens,temperature:0.2,timeoutMs:5000,maxElapsedMs:9000,jsonResponse:options.jsonResponse});
  if(primary.ok)return primary;
@@ -116,9 +102,6 @@ async function generateWithFallback(prompt:string,options:{maxOutputTokens:numbe
   if(result.ok)return {ok:true,text:result.text,model:result.model,latencyMs:0};
   failures.push(provider+":"+result.reason);
  }
- const caimex=await callCaimex(prompt,{maxOutputTokens:options.maxOutputTokens,timeoutMs:5000});
- if(caimex.ok)return {ok:true,text:caimex.text,model:caimex.model,latencyMs:0};
- failures.push("caimex:"+caimex.reason);
  return {ok:false as const,reason:"provider_chain_exhausted:"+failures.join(",")};
 }
 
