@@ -9,9 +9,7 @@ Remote push is a separate capability. It is required for server-originated
 announcements, exam results, lesson-ready events and other notifications while
 the app is backgrounded or closed.
 
-No Firebase project configuration is currently present in the repository:
-- no Firebase project identifiers or client configuration supplied to the Android build
-- no FCM device-token registration endpoint
+Firebase project identifiers have not yet been supplied to the Android build. Remote push therefore remains dormant until the matching Firebase apps and service-account credentials are configured.
 
 Do not treat local WorkManager reminders as a substitute for remote push.
 
@@ -23,6 +21,10 @@ Do not treat local WorkManager reminders as a substitute for remote push.
 - Added Firebase Messaging SDK, an optional programmatic Firebase initializer, a native messaging service, and authenticated token registration on sign-in/token refresh.
 - Added canonical-notification fetch on data-message receipt. The client ignores push title/body payloads, fetches the stored notification by ID, applies the learner's global/category preferences, and opens the relevant native destination.
 - Added and deployed `send-push-notification`, an internal-only FCM HTTP v1 sender. It accepts only a notification ID, reads the recipient and preferences from Supabase, sends a data-only payload, and removes unregistered tokens.
+- Added a durable `push_delivery_outbox`. An insert trigger queues each new in-app notification exactly once; atomic claims, leases, exponential retries and a dead-letter state protect delivery from worker overlap and transient failures.
+- Added and deployed `dispatch-push-outbox`, protected by a random credential stored in Supabase Vault. Only its SHA-256 hash is stored in a service-role-only table.
+- Scheduled the dispatcher every minute with `pg_cron` and `pg_net`. The schedule and a manual invocation were verified; the manual invocation returned successfully with an empty queue.
+- Connected the exam-completion outbox processor to create an idempotent `exam_result` notification after the result has been durably processed. The notification trigger automatically queues its push.
 - The sender remains inactive until `FCM_SERVICE_ACCOUNT_JSON` is configured. Android token registration remains dormant until Firebase build configuration is supplied. No Firebase secrets or JSON config are committed.
 
 ## Target architecture
@@ -33,8 +35,7 @@ Do not treat local WorkManager reminders as a substitute for remote push.
    Supabase access token. Never accept a client-supplied user ID as authority.
 3. Supabase stores one token per app installation/device, associated with the
    authenticated learner. Token rotation updates the existing installation.
-4. A server-side notification producer inserts the in-app notification and
-   dispatches a push through FCM HTTP v1.
+4. A server-side notification producer inserts the in-app notification. A database trigger places its ID in the durable push outbox; the scheduled dispatcher claims it and invokes FCM HTTP v1.
 5. The push payload contains only a notification ID and a validated internal
    destination. The app loads the canonical notification from Supabase and
    routes into the relevant native screen.
@@ -122,10 +123,12 @@ credentials to Android. Do not log raw FCM tokens.
 - [x] Firebase Messaging SDK and native service added (awaiting configuration).
 - [x] Authenticated token registration and token-refresh handling added.
 - [x] Logout revocation wired through the native session store.
-- [ ] Supabase token table and RLS verified.
+- [x] Supabase token table and RLS verified.
 - [x] FCM HTTP v1 sender deployed with internal service-role authorization.
+- [x] Durable push outbox, trigger, retry handling and scheduled dispatcher deployed.
+- [x] Exam-result producer connected to notification creation.
 - [ ] `FCM_SERVICE_ACCOUNT_JSON` configured as a protected Supabase Edge Function secret.
-- [ ] Notification producers connected to the sender.
+- [ ] Remaining notification producers connected as their event sources are implemented.
 - [ ] Foreground, background, terminated, denied-permission and token-rotation
       behavior tested on a real Android device.
 - [ ] Existing local reminders continue to work if FCM is unavailable.
