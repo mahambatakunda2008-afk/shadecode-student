@@ -381,8 +381,9 @@ class NativeApi {
         return NativeSession(json.getString("access_token"), json.optString("refresh_token"), user.getString("id"), user.optString("email", fallbackEmail))
     }
 
-    fun generateNativeExam(session: NativeSession, subject: String, count: Int, difficulty: String): JSONObject {
+    fun generateNativeExam(session: NativeSession, subject: String, subjectId: String?, count: Int, difficulty: String): JSONObject {
         val body = JSONObject().put("subject", subject).put("questionCount", count).put("difficulty", difficulty)
+        if (!subjectId.isNullOrBlank()) body.put("subjectId", subjectId)
         return JSONObject(request(
             "POST", "/functions/v1/native-exam-sim/generate", body.toString(),
             accessToken = session.accessToken, readTimeoutMs = 60_000,
