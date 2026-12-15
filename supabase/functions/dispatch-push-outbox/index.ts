@@ -5,30 +5,25 @@ const corsHeaders = { "Content-Type": "application/json", "Cache-Control": "no-s
 function json(status: number, body: Record<string, unknown>) {
   return new Response(JSON.stringify(body), { status, headers: corsHeaders });
 }
-async function constantTimeEqual(left: string, right: string): Promise<boolean> {
-  const encoder = new TextEncoder();
-  const [a, b] = await Promise.all([
-    crypto.subtle.digest("SHA-256", encoder.encode(left)),
-    crypto.subtle.digest("SHA-256", encoder.encode(right)),
-  ]);
-  const aa = new Uint8Array(a), bb = new Uint8Array(b);
-  let diff = 0;
-  for (let i = 0; i < aa.length; i++) diff |= aa[i] ^ bb[i];
-  return diff === 0;
+async function sha256Hex(value: string): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
+  return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json(405, { error: "Method not allowed." });
-  const expected = Deno.env.get("PUSH_DISPATCH_SECRET") || Deno.env.get("CRON_SECRET");
-  const supplied = req.headers.get("x-push-dispatch-secret") || req.headers.get("x-cron-secret") || "";
-  if (!expected || !(await constantTimeEqual(supplied, expected))) {
-    return json(401, { error: "Unauthorized." });
-  }
+  const supplied = req.headers.get("x-push-dispatch-secret") || "";
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !serviceKey) return json(503, { error: "Push dispatcher is not configured." });
 
   const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data: authRecord, error: authError } = await admin
+    .from("push_dispatch_auth").select("secret_hash").eq("id", true).maybeSingle();
+  if (authError || !authRecord?.secret_hash || !supplied ||
+      (await sha256Hex(supplied)) !== authRecord.secret_hash) {
+    return json(401, { error: "Unauthorized." });
+  }
   const { data: jobs, error: claimError } = await admin.rpc("claim_push_delivery_outbox", { p_limit: 25 });
   if (claimError) {
     console.error("[push-dispatch] claim failed:", claimError.message);
