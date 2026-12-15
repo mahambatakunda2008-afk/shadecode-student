@@ -108,9 +108,10 @@ async function generateWithFallback(prompt:string,options:{maxOutputTokens:numbe
 function topicSimilarity(a:string,b:string){const left=new Set(norm(a).split(" ").filter(x=>x.length>2));const right=new Set(norm(b).split(" ").filter(x=>x.length>2));if(!left.size||!right.size)return 0;const overlap=[...left].filter(x=>right.has(x)).length;return overlap/Math.max(left.size,right.size);}
 async function loadLearnerEvidence(supabase:any,userId:string,subject:string,targetTopic:string){
  const since=new Date(Date.now()-90*24*60*60*1000).toISOString();
- const [masteryRes,eventRes]=await Promise.all([
+ const [masteryRes,eventRes,paperActivityRes]=await Promise.all([
   supabase.from("topic_mastery").select("topic,mastery_score,last_score,attempts,last_attempted,trend,retention,uncertainty,prerequisite_health").eq("user_id",userId).ilike("subject",subject).order("last_attempted",{ascending:false}).limit(80),
-  supabase.from("learner_brain_events").select("topic,outcome,created_at").eq("user_id",userId).ilike("subject",subject).gte("created_at",since).order("created_at",{ascending:false}).limit(120)
+  supabase.from("learner_brain_events").select("topic,outcome,created_at,event_type").eq("user_id",userId).ilike("subject",subject).neq("event_type","past_paper_completed").gte("created_at",since).order("created_at",{ascending:false}).limit(120),
+  supabase.from("learner_brain_events").select("created_at,metadata").eq("user_id",userId).ilike("subject",subject).eq("event_type","past_paper_completed").gte("created_at",since).order("created_at",{ascending:false}).limit(40)
  ]);
  const grouped=new Map<string,{topic:string;scores:number[];attempts:number;last:string;mistakes:number;successes:number;mastery?:number;trend?:number;retention?:number;uncertainty?:number;prerequisiteHealth?:number}>();
  for(const row of (masteryRes.error?[]:masteryRes.data??[])){const label=clean(row.topic,120);if(!label)continue;const key=norm(label);const x=grouped.get(key)??{topic:label,scores:[],attempts:0,last:"",mistakes:0,successes:0};x.attempts=Math.max(x.attempts,Number(row.attempts)||0);if(Number.isFinite(Number(row.mastery_score)))x.mastery=Math.max(0,Math.min(100,Number(row.mastery_score)));if(Number.isFinite(Number(row.trend)))x.trend=Number(row.trend);if(Number.isFinite(Number(row.retention)))x.retention=Number(row.retention);if(Number.isFinite(Number(row.uncertainty)))x.uncertainty=Number(row.uncertainty);if(Number.isFinite(Number(row.prerequisite_health)))x.prerequisiteHealth=Number(row.prerequisite_health);x.last=String(row.last_attempted??"");if(Number.isFinite(Number(row.last_score)))x.scores.push(Math.max(0,Math.min(100,Number(row.last_score))));grouped.set(key,x);}
@@ -118,9 +119,20 @@ async function loadLearnerEvidence(supabase:any,userId:string,subject:string,tar
  const records=[...grouped.values()].filter(x=>x.attempts>0||x.mastery!==undefined).map(x=>({...x,mastery:x.mastery??(x.scores.length?Math.round(x.scores.reduce((a,b)=>a+b,0)/x.scores.length):undefined)}));
  const ranked=records.map(x=>({x,similarity:topicSimilarity(x.topic,targetTopic)})).sort((a,b)=>b.similarity-a.similarity||((a.x.mastery??50)-(b.x.mastery??50)));
  const relevant=ranked.filter(x=>x.similarity>=0.25).slice(0,4),weak=ranked.filter(x=>x.similarity<0.25&&(x.x.mastery??100)<65).slice(0,3),stale=records.filter(x=>x.last&&Date.now()-Date.parse(x.last)>21*86400000&&(x.mastery??100)<80).slice(0,2);
- const selected=[...new Map([...relevant,...weak,...stale].map(x=>[norm(x.x.topic),x])).values()].slice(0,8);if(!selected.length)return "";
+ const selected=[...new Map([...relevant,...weak,...stale].map(x=>[norm(x.x.topic),x])).values()].slice(0,8);
  const compact=selected.map(({x,similarity})=>({topic:x.topic,masteryEstimate:x.mastery??null,attempts:x.attempts,recentScores:x.scores.slice(-6),trend:x.trend??null,retention:x.retention??null,uncertainty:x.uncertainty??null,prerequisiteHealth:x.prerequisiteHealth??null,mistakes:x.mistakes,successes:x.successes,lastPracticedAt:x.last||null,relevanceToRequestedTopic:Math.round(similarity*100)}));
- return ["PRIVATE LEARNER EVIDENCE (derived from this authenticated learner's saved progress; advisory only):",JSON.stringify(compact),"Adapt sequence: address directly related weak prerequisites first; for low mastery or high uncertainty/error, slow down and use prerequisite explanation plus guided worked example; for improving performance, increase challenge gradually; for stale topics, use brief retrieval before new material. Estimates are uncertain, not proof of mastery. Never reveal this diagnostic summary. Never change correctness, verified curriculum scope, marking, grades or access decisions. If evidence is sparse, teach normally."].join("\n");
+ const paperRows=paperActivityRes.error?[]:paperActivityRes.data??[];
+ const paperActivity=paperRows.length?{
+  completedUnmarkedPapers:paperRows.length,
+  mostRecentAt:String(paperRows[0]?.created_at??""),
+  recentSessions:paperRows.slice(0,6).map((row:any)=>({board:clean(row.metadata?.board,60),level:clean(row.metadata?.level,30),year:Number(row.metadata?.year)||null,paperNumber:Number(row.metadata?.paper_number)||null,durationMinutes:Math.round((Number(row.metadata?.duration_seconds)||0)/60)}))
+ }:null;
+ if(!compact.length&&!paperActivity)return "";
+ const sections=["PRIVATE LEARNER EVIDENCE (derived from this authenticated learner's saved progress; advisory only):"];
+ if(compact.length)sections.push(JSON.stringify(compact));
+ if(paperActivity)sections.push("UNMARKED PAST-PAPER PRACTICE ACTIVITY (activity evidence only, NOT a score or mastery measure):",JSON.stringify(paperActivity),"Use this only to avoid repeatedly recommending the same full-paper practice and to help plan balanced study. Never infer correctness, ability, topic mastery, exam grade or completion quality from an unmarked paper. Ask the learner to review against a verified mark scheme or submit structured answers before scoring.");
+ sections.push("Adapt sequence: address directly related weak prerequisites first; for low mastery or high uncertainty/error, slow down and use prerequisite explanation plus guided worked example; for improving performance, increase challenge gradually; for stale topics, use brief retrieval before new material. Estimates are uncertain, not proof of mastery. Never reveal this diagnostic summary. Never change correctness, verified curriculum scope, marking, grades or access decisions. If evidence is sparse, teach normally.");
+ return sections.join("\\n");
 }
 
 function presentationGuidance(subject:string,topic:string){
