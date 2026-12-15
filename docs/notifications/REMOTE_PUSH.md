@@ -20,9 +20,11 @@ Do not treat local WorkManager reminders as a substitute for remote push.
 - Deployed `register-push-device` with JWT verification enabled. It authenticates the caller, derives the user ID from the verified session, and supports token registration/rotation and device unregistration. Raw tokens are not returned or logged.
 - Added Firebase Messaging SDK, an optional programmatic Firebase initializer, a native messaging service, and authenticated token registration on sign-in/token refresh.
 - Added canonical-notification fetch on data-message receipt. The client ignores push title/body payloads, fetches the stored notification by ID, applies the learner's global/category preferences, and opens the relevant native destination.
-- Added and deployed `send-push-notification`, an internal-only FCM HTTP v1 sender. It accepts only a notification ID, reads the recipient and preferences from Supabase, sends a data-only payload, and removes unregistered tokens.
+- Added and deployed `send-push-notification`, an internal-only FCM HTTP v1 sender. It accepts only a notification ID, reads the recipient and preferences from Supabase, skips notifications already read or expired before delivery, sends a data-only payload, and removes unregistered tokens.
 - Added a durable `push_delivery_outbox`. An insert trigger queues each new in-app notification exactly once; atomic claims, leases, exponential retries and a dead-letter state protect delivery from worker overlap and transient failures.
 - Added and deployed `dispatch-push-outbox`, protected by a random credential stored in Supabase Vault. Only its SHA-256 hash is stored in a service-role-only table.
+- Corrected the exam-result producer to associate notifications with the claimed job's authenticated `user_id` rather than an undefined variable.
+- Corrected the Firebase messaging service callback lifecycle: Firebase service callbacks are not broadcast receivers and cannot call `goAsync()`; the callbacks now perform their bounded IO work on an IO dispatcher.
 - Added a remote-delivery activation gate. The scheduled worker leaves queued notifications untouched until Firebase credentials are configured and an operator explicitly enables delivery.
 - Scheduled the dispatcher every minute with `pg_cron` and `pg_net`. The schedule and a manual invocation were verified; the manual invocation returned successfully with an empty queue.
 - Connected the exam-completion outbox processor to create an idempotent `exam_result` notification after the result has been durably processed. The notification trigger automatically queues its push.
@@ -125,7 +127,7 @@ credentials to Android. Do not log raw FCM tokens.
 - [x] Authenticated token registration and token-refresh handling added.
 - [x] Logout revocation wired through the native session store.
 - [x] Supabase token table and RLS verified.
-- [x] FCM HTTP v1 sender deployed with internal service-role authorization.
+- [x] FCM HTTP v1 sender deployed with internal service-role authorization and stale-notification suppression.
 - [x] Durable push outbox, trigger, retry handling and scheduled dispatcher deployed.
 - [x] Activation gate prevents unconfigured push from consuming queued notifications.
 - [x] Exam-result producer connected to notification creation.
