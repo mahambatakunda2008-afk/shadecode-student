@@ -346,7 +346,7 @@ private fun scheduleTaskReminders(context: Context, tasks: List<NativeTask>, ena
                     body = task.title + " is due today.",
                     triggerAtMillis = trigger,
                     channel = NativeNotifications.CHANNEL_TASKS,
-                    destination = "home",
+                    destination = "tasks",
                     accountId = accountId,
                 )
             }
