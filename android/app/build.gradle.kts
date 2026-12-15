@@ -14,6 +14,11 @@ val ciVersionCode = System.getenv("ANDROID_VERSION_CODE")?.toIntOrNull() ?: 1
 val ciVersionName = System.getenv("ANDROID_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "0.2.0"
 val supabaseUrl = System.getenv("NEXT_PUBLIC_SUPABASE_URL") ?: ""
 val supabaseAnonKey = System.getenv("NEXT_PUBLIC_SUPABASE_ANON_KEY") ?: ""
+val firebaseApiKey = System.getenv("FIREBASE_API_KEY") ?: ""
+val firebaseApplicationId = System.getenv("FIREBASE_APPLICATION_ID") ?: ""
+val firebaseProjectId = System.getenv("FIREBASE_PROJECT_ID") ?: ""
+val firebaseSenderId = System.getenv("FIREBASE_MESSAGING_SENDER_ID") ?: ""
+fun buildConfigString(value: String) = "\"\u0024{value.replace("\\", "\\\\").replace("\"", "\\\"")}\""
 
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
     compilerOptions {
@@ -32,7 +37,11 @@ android {
         versionCode = ciVersionCode
         versionName = ciVersionName
         buildConfigField("String", "SUPABASE_URL", "\"${supabaseUrl.replace("\"", "\\\"")}\"")
-        buildConfigField("String", "SUPABASE_ANON_KEY", "\"${supabaseAnonKey.replace("\"", "\\\"")}\"")
+        buildConfigField("String", "SUPABASE_ANON_KEY", buildConfigString(supabaseAnonKey))
+        buildConfigField("String", "FIREBASE_API_KEY", buildConfigString(firebaseApiKey))
+        buildConfigField("String", "FIREBASE_APPLICATION_ID", buildConfigString(firebaseApplicationId))
+        buildConfigField("String", "FIREBASE_PROJECT_ID", buildConfigString(firebaseProjectId))
+        buildConfigField("String", "FIREBASE_MESSAGING_SENDER_ID", buildConfigString(firebaseSenderId))
         // Include 32-bit ARM for older but still supported Android devices such as itel A56.
         ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64") }
         externalNativeBuild {
@@ -91,6 +100,7 @@ dependencies {
     implementation("androidx.room:room-runtime:2.7.0")
     implementation("androidx.room:room-ktx:2.7.0")
     implementation("androidx.work:work-runtime-ktx:2.10.1")
+    implementation("com.google.firebase:firebase-messaging:24.1.2")
     implementation("com.google.mlkit:genai-prompt:1.0.0-beta4")
     // Bundled Latin text-recognition model: image OCR runs on-device after installation.
     implementation("com.google.mlkit:text-recognition:16.0.1")
