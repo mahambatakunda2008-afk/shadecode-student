@@ -59,12 +59,15 @@ internal fun NativeTasksScreen(
     var loading by remember { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    var deadlineNotificationsEnabled by remember(session.userId) { mutableStateOf(true) }
 
     LaunchedEffect(session.userId, session.accessToken) {
         loading = true
         val cached = withContext(Dispatchers.IO) { store.readTasks(session.userId) }
         tasks = cached
-        scheduleTaskReminders(context, cached)
+        val notificationPreferences = runCatching { withContext(Dispatchers.IO) { api.loadNotificationPreferences(session) } }.getOrNull()
+        deadlineNotificationsEnabled = notificationPreferences?.let { it.enabled && it.deadlines } ?: true
+        scheduleTaskReminders(context, cached, deadlineNotificationsEnabled)
         if (cached.isNotEmpty()) message = "Showing tasks saved on this device."
         try {
             val latest = withContext(Dispatchers.IO) { api.loadTasks(session) }
@@ -256,7 +259,7 @@ internal fun NativeTasksScreen(
                                         } else {
                                             val revertedTasks = tasks.map { if (it.id == task.id) it.copy(completed = false) else it }
                                             tasks = revertedTasks
-                                            scheduleTaskReminders(context, revertedTasks)
+                                            scheduleTaskReminders(context, revertedTasks, deadlineNotificationsEnabled)
                                             withContext(Dispatchers.IO) { store.saveTasks(session.userId, revertedTasks) }
                                             message = "Could not complete this task. Your task remains unchanged."
                                         }
@@ -295,7 +298,9 @@ internal fun NativeTasksScreen(
                         try {
                             val latest = withContext(Dispatchers.IO) { api.loadTasks(session) }
                             tasks = latest
-                            scheduleTaskReminders(context, latest)
+                            val notificationPreferences = runCatching { withContext(Dispatchers.IO) { api.loadNotificationPreferences(session) } }.getOrNull()
+                            deadlineNotificationsEnabled = notificationPreferences?.let { it.enabled && it.deadlines } ?: true
+                            scheduleTaskReminders(context, latest, deadlineNotificationsEnabled)
                             withContext(Dispatchers.IO) { store.saveTasks(session.userId, latest) }
                             message = "Tasks refreshed."
                         } catch (_: Exception) {
@@ -313,8 +318,11 @@ internal fun NativeTasksScreen(
 }
 
 /** Schedule one gentle 08:00 local reminder for each dated, incomplete task. */
-private fun scheduleTaskReminders(context: Context, tasks: List<NativeTask>) {
-    if (!NativeNotifications.notificationsAllowed(context)) return
+private fun scheduleTaskReminders(context: Context, tasks: List<NativeTask>, enabled: Boolean) {
+    if (!enabled || !NativeNotifications.notificationsAllowed(context)) {
+        tasks.forEach { NativeNotifications.cancelReminder(context, "task-" + it.id) }
+        return
+    }
     val now = System.currentTimeMillis()
     tasks.forEach { task ->
         val id = "task-" + task.id
