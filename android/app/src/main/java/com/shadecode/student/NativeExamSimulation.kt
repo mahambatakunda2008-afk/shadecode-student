@@ -172,7 +172,7 @@ fun NativeExamSimulationScreen(
         status = null
         scope.launch {
             try {
-                val response = withContext(Dispatchers.IO) { api.generateNativeExam(session, selectedSubject, count, difficulty) }
+                val response = withContext(Dispatchers.IO) { api.generateNativeExam(session, selectedSubject, subjects.firstOrNull { it.name == selectedSubject }?.id, count, difficulty) }
                 val exam = response.optJSONObject("exam") ?: throw IllegalStateException("Cortex returned an invalid paper.")
                 val securedPaperId = response.optString("paperId")
                 if (securedPaperId.isBlank()) throw IllegalStateException("The paper could not be secured. Nothing was started.")
