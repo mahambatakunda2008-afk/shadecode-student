@@ -1,6 +1,24 @@
 package com.shadecode.student
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -36,9 +54,24 @@ internal fun StudentDestinationHost(
     var showExamSimulation by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showVirtualLab by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showTasks by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var showNotifications by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var unreadNotifications by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
 
-    androidx.activity.compose.BackHandler(enabled = showExamHub || showExamSimulation || showVirtualLab || showTasks) {
+    androidx.compose.runtime.LaunchedEffect(session.accessToken, showNotifications) {
+        if (!showNotifications) {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val items = api.loadNotifications(session)
+                    val preferences = api.loadNotificationPreferences(session)
+                    unreadNotifications = items.count { it.readAt == null && preferencesForType(it.type, preferences) }
+                }
+            }
+        }
+    }
+
+    androidx.activity.compose.BackHandler(enabled = showNotifications || showExamHub || showExamSimulation || showVirtualLab || showTasks) {
         when {
+            showNotifications -> showNotifications = false
             showVirtualLab -> showVirtualLab = false
             showTasks -> showTasks = false
             showExamSimulation -> showExamSimulation = false
@@ -48,13 +81,46 @@ internal fun StudentDestinationHost(
 
     Scaffold(
         containerColor = ShadeBackground,
+        topBar = {
+            if (!showNotifications && !showExamHub && !showExamSimulation && !showVirtualLab && !showTasks) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text("Shadecode Student", style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.weight(1f))
+                    IconButton(onClick = { showNotifications = true }) {
+                        BadgedBox(
+                            badge = {
+                                if (unreadNotifications > 0) {
+                                    Badge { Text(if (unreadNotifications > 99) "99+" else unreadNotifications.toString()) }
+                                }
+                            },
+                        ) {
+                            Icon(Icons.Default.Notifications, contentDescription = "Notifications")
+                        }
+                    }
+                }
+            }
+        },
         bottomBar = {
-            if (!showExamHub && !showExamSimulation && !showVirtualLab && !showTasks) {
+            if (!showNotifications && !showExamHub && !showExamSimulation && !showVirtualLab && !showTasks) {
                 StudentBottomNavigation(selected = selected, onSelect = onSelectDestination)
             }
         },
     ) { padding ->
         when {
+            showNotifications -> NativeNotificationCenterScreen(
+                padding = padding,
+                session = session,
+                api = api,
+                onBack = { showNotifications = false },
+                onNavigate = { destination ->
+                    onSelectDestination(destination)
+                    showNotifications = false
+                },
+            )
             showVirtualLab -> NativeVirtualLabScreen(padding, onBack = { showVirtualLab = false })
             showTasks -> NativeTasksScreen(padding, session, api, subjects)
             showExamHub -> NativeExamHubScreen(padding, session, api, subjects, onBack = { showExamHub = false })
