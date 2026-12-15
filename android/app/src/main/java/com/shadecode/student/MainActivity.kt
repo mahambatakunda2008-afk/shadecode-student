@@ -94,7 +94,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun ShadecodeStudentNative(context: Context) {
-    MaterialTheme(colorScheme = ShadeColorScheme) {
+    MaterialTheme(colorScheme = ShadeColorScheme, typography = ShadeTypography, shapes = ShadeShapes) {
         Surface(Modifier.fillMaxSize(), color = ShadeBackground) {
             val store = remember { NativeStore(context) }
             var session by remember { mutableStateOf<NativeSession?>(null) }
