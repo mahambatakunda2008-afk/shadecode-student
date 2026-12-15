@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 @Composable
 internal fun StudentDestinationHost(
     selected: Int,
+    initialRoute: String?,
     session: NativeSession,
     api: NativeApi,
     profile: NativeProfile?,
@@ -56,6 +57,14 @@ internal fun StudentDestinationHost(
     var showTasks by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showNotifications by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var unreadNotifications by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+
+    androidx.compose.runtime.LaunchedEffect(initialRoute) {
+        showTasks = initialRoute == "tasks"
+        showExamHub = initialRoute == "past-papers" || initialRoute == "exam"
+        showExamSimulation = initialRoute == "exam-sim"
+        showVirtualLab = initialRoute == "virtual-lab"
+        showNotifications = initialRoute == "notifications"
+    }
 
     androidx.compose.runtime.LaunchedEffect(session.accessToken, showNotifications, selected) {
         if (!showNotifications) {
