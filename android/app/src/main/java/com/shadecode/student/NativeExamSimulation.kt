@@ -174,6 +174,9 @@ fun NativeExamSimulationScreen(
             try {
                 val response = withContext(Dispatchers.IO) { api.generateNativeExam(session, selectedSubject, count, difficulty) }
                 val exam = response.optJSONObject("exam") ?: throw IllegalStateException("Cortex returned an invalid paper.")
+                val securedPaperId = response.optString("paperId")
+                if (securedPaperId.isBlank()) throw IllegalStateException("The paper could not be secured. Nothing was started.")
+                exam.put("_paperId", securedPaperId)
                 val array = exam.optJSONArray("questions") ?: throw IllegalStateException("The generated paper contains no questions.")
                 val parsed = mutableListOf<NativeSimQuestion>()
                 val rawArray = JSONArray()
@@ -237,11 +240,11 @@ fun NativeExamSimulationScreen(
                     )
                 }
                 val response = withContext(Dispatchers.IO) {
-                    api.markNativeExam(session, selectedSubject, null, questionsJson, answerObject, attemptId)
+                    api.markNativeExam(session, selectedSubject, subjects.firstOrNull { it.name == selectedSubject }?.id, paper?.optString("_paperId").orEmpty(), answerObject, attemptId, (paper?.optInt("durationMinutes", 30)?.times(60) ?: 0) - secondsLeft)
                 }
                 report = response.optJSONObject("report") ?: throw IllegalStateException("The marking service returned no report.")
                 submissionPending = false
-                status = "Marking report received. This report is feedback only; no mastery record was changed."
+                status = if (response.optBoolean("evidenceRecorded")) "Attempt securely recorded. Cortex has updated your exam history and eligible topic mastery evidence." else "Marking report received. Cortex confirmed this attempt was already recorded."
             } catch (e: Exception) {
                 // Keep the same ID and exact answers. A retry replays the server result
                 // if the first request completed but its response was lost.
