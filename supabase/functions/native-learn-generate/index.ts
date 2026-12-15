@@ -70,6 +70,25 @@ async function resolveCurriculum(supabase:any,userId:string,subject:string,topic
  const context="VERIFIED CURRICULUM SCOPE (authoritative; only items below are verified):\nBoard: "+identity.boardId+"; qualification: "+identity.qualificationId+"; level: "+identity.level+"; syllabus: "+chosen.syllabus_id+" "+chosen.syllabus_version+"\nOBJECTIVES:\n"+(objectiveText||"- No verified objective rows available.")+"\nMATCHED VERIFIED KNOWLEDGE:\n"+(knowledgeText||"- No verified knowledge matched this topic. Teach as enrichment, not as required syllabus content.")+"\nRules: objectives constrain scope. Do not invent syllabus requirements, assessment claims, paper references or mark allocations. Clearly label content outside these records as enrichment.";
  return {context,topic:resolvedTopic,verified:true};
 }
+
+function topicSimilarity(a:string,b:string){const left=new Set(norm(a).split(" ").filter(x=>x.length>2));const right=new Set(norm(b).split(" ").filter(x=>x.length>2));if(!left.size||!right.size)return 0;const overlap=[...left].filter(x=>right.has(x)).length;return overlap/Math.max(left.size,right.size);}
+async function loadLearnerEvidence(supabase:any,userId:string,subject:string,targetTopic:string){
+ const since=new Date(Date.now()-90*24*60*60*1000).toISOString();
+ const [masteryRes,eventRes]=await Promise.all([
+  supabase.from("topic_mastery").select("topic,mastery_score,last_score,attempts,last_attempted,trend,retention,uncertainty,prerequisite_health").eq("user_id",userId).ilike("subject",subject).order("last_attempted",{ascending:false}).limit(80),
+  supabase.from("learner_brain_events").select("topic,outcome,created_at").eq("user_id",userId).ilike("subject",subject).gte("created_at",since).order("created_at",{ascending:false}).limit(120)
+ ]);
+ const grouped=new Map<string,{topic:string;scores:number[];attempts:number;last:string;mistakes:number;successes:number;mastery?:number;trend?:number;retention?:number;uncertainty?:number;prerequisiteHealth?:number}>();
+ for(const row of (masteryRes.error?[]:masteryRes.data??[])){const label=clean(row.topic,120);if(!label)continue;const key=norm(label);const x=grouped.get(key)??{topic:label,scores:[],attempts:0,last:"",mistakes:0,successes:0};x.attempts=Math.max(x.attempts,Number(row.attempts)||0);if(Number.isFinite(Number(row.mastery_score)))x.mastery=Math.max(0,Math.min(100,Number(row.mastery_score)));if(Number.isFinite(Number(row.trend)))x.trend=Number(row.trend);if(Number.isFinite(Number(row.retention)))x.retention=Number(row.retention);if(Number.isFinite(Number(row.uncertainty)))x.uncertainty=Number(row.uncertainty);if(Number.isFinite(Number(row.prerequisite_health)))x.prerequisiteHealth=Number(row.prerequisite_health);x.last=String(row.last_attempted??"");if(Number.isFinite(Number(row.last_score)))x.scores.push(Math.max(0,Math.min(100,Number(row.last_score))));grouped.set(key,x);}
+ for(const event of (eventRes.error?[]:eventRes.data??[])){const label=clean(event.topic,120);if(!label)continue;const key=norm(label);const x=grouped.get(key)??{topic:label,scores:[],attempts:0,last:"",mistakes:0,successes:0};x.attempts++;x.last=x.last>String(event.created_at??"")?x.last:String(event.created_at??"");const outcome=String(event.outcome??"").toLowerCase();if(/correct|success|mastered|passed/.test(outcome)){x.successes++;x.scores.push(100);}else if(/incorrect|wrong|failed|error|hint/.test(outcome)){x.mistakes++;x.scores.push(0);}grouped.set(key,x);}
+ const records=[...grouped.values()].filter(x=>x.attempts>0||x.mastery!==undefined).map(x=>({...x,mastery:x.mastery??(x.scores.length?Math.round(x.scores.reduce((a,b)=>a+b,0)/x.scores.length):undefined)}));
+ const ranked=records.map(x=>({x,similarity:topicSimilarity(x.topic,targetTopic)})).sort((a,b)=>b.similarity-a.similarity||((a.x.mastery??50)-(b.x.mastery??50)));
+ const relevant=ranked.filter(x=>x.similarity>=0.25).slice(0,4),weak=ranked.filter(x=>x.similarity<0.25&&(x.x.mastery??100)<65).slice(0,3),stale=records.filter(x=>x.last&&Date.now()-Date.parse(x.last)>21*86400000&&(x.mastery??100)<80).slice(0,2);
+ const selected=[...new Map([...relevant,...weak,...stale].map(x=>[norm(x.x.topic),x])).values()].slice(0,8);if(!selected.length)return "";
+ const compact=selected.map(({x,similarity})=>({topic:x.topic,masteryEstimate:x.mastery??null,attempts:x.attempts,recentScores:x.scores.slice(-6),trend:x.trend??null,retention:x.retention??null,uncertainty:x.uncertainty??null,prerequisiteHealth:x.prerequisiteHealth??null,mistakes:x.mistakes,successes:x.successes,lastPracticedAt:x.last||null,relevanceToRequestedTopic:Math.round(similarity*100)}));
+ return ["PRIVATE LEARNER EVIDENCE (derived from this authenticated learner's saved progress; advisory only):",JSON.stringify(compact),"Adapt sequence: address directly related weak prerequisites first; for low mastery or high uncertainty/error, slow down and use prerequisite explanation plus guided worked example; for improving performance, increase challenge gradually; for stale topics, use brief retrieval before new material. Estimates are uncertain, not proof of mastery. Never reveal this diagnostic summary. Never change correctness, verified curriculum scope, marking, grades or access decisions. If evidence is sparse, teach normally."].join("\n");
+}
+
 function presentationGuidance(subject:string,topic:string){
  const s=norm(subject);const out=["Universal: concise, structured teaching units; explain why, not just what; show intermediate reasoning; distinguish fact from uncertainty; no fabricated sources, statistics, syllabus requirements or examiner claims; include useful practice, misconceptions and a next step."];
  if(/mathematics|maths|math/.test(s))out.push("Mathematics: state definitions, conditions and restrictions; show logically ordered steps, representative worked problems and result checks.");
@@ -91,6 +110,7 @@ Deno.serve(async(request:Request)=>{
  const intent=/\b(compare|contrast|difference between|versus|vs\.?)\b/i.test(prompt)?"comparison":/\b(practice|questions?|quiz me|test me|exercises?)\b/i.test(prompt)?"practice":/\b(revise|revision|recap|review)\b/i.test(prompt)?"revision":/\b(confused|struggling|do not understand|from the basics)\b/i.test(prompt)?"remedial":"teach";
  let curriculum:{context:string;topic:string;verified:boolean};try{curriculum=await resolveCurriculum(supabase,user.id,subject,requestedTopic);}catch(e){const reason=e instanceof Error?e.message:"curriculum_unavailable";console.error("[native-learn-generate] curriculum gate",reason);return json({error:"verified_curriculum_unavailable",reason},503);}
  const topic=curriculum.topic;
+ const learnerEvidence=await loadLearnerEvidence(supabase,user.id,subject,topic).catch((error)=>{console.warn('[native-learn-generate] learner evidence unavailable',error instanceof Error?error.message:'unknown');return '';});
  const basePrompt=`You are Cortex, the teaching engine inside Shadecode Student, a personal academic operating system. Build a precise, student-facing learning session.
 LEARNER: Subject ${subject}; topic ${topic}; level ${level}; intent ${intent}.
 REQUEST: ${prompt}
@@ -99,6 +119,7 @@ TEACHING CONTRACT:
 - Explain why each step works. Include objective, concept, worked example with reasoning, independent checkpoint that does not reveal its answer, common misconception/correction, practice and concise synthesis.
 - ${presentationGuidance(subject,topic)}
 - ${curriculum.context||"No verified curriculum identity is configured. Teach as general academic material only; make no syllabus-alignment claims."}
+- ${learnerEvidence||"No saved learner evidence is available. Teach normally and do not infer ability."}
 - 8-14 substantive blocks, no padding. No wall-of-text paragraphs. For mathematics, show step-by-step working and use single-dollar LaTeX delimiters.
 - When a relevant visual materially helps, use a diagram block with content exactly one of: ${[...DIAGRAMS].join(", ")}. Otherwise omit it.
 - Return valid JSON only, no markdown fences. Shape: {"title":"specific title","blocks":[{"type":"objective|map|prior|concept|definition|structure|mechanism|formula|example|comparison|checkpoint|misconception|application|exam|mistake|synthesis|curiosity|summary|practice|next|tip|diagram","title":"heading","content":"substantive content"}]}`;
