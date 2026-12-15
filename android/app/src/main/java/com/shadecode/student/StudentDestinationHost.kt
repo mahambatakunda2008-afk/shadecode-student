@@ -57,7 +57,7 @@ internal fun StudentDestinationHost(
     var showNotifications by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var unreadNotifications by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
 
-    androidx.compose.runtime.LaunchedEffect(session.accessToken, showNotifications) {
+    androidx.compose.runtime.LaunchedEffect(session.accessToken, showNotifications, selected) {
         if (!showNotifications) {
             runCatching {
                 withContext(Dispatchers.IO) {
