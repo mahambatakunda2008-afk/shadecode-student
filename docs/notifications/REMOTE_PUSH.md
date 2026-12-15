@@ -1,0 +1,118 @@
+# Remote push notifications (FCM)
+
+## Current state
+
+Shadecode Student already supports local Android notifications through Android
+NotificationManager and WorkManager. Those reminders work without Firebase.
+
+Remote push is a separate capability. It is required for server-originated
+announcements, exam results, lesson-ready events and other notifications while
+the app is backgrounded or closed.
+
+No Firebase project configuration is currently present in the repository:
+- no `google-services.json`
+- no Google Services Gradle plugin
+- no Firebase Messaging dependency or service
+- no FCM device-token registration endpoint
+
+Do not treat local WorkManager reminders as a substitute for remote push.
+
+## Target architecture
+
+1. Android obtains an FCM registration token using Firebase Messaging.
+2. Android registers or refreshes that token with an authenticated Supabase
+   Edge Function. The function derives the learner identity from the verified
+   Supabase access token. Never accept a client-supplied user ID as authority.
+3. Supabase stores one token per app installation/device, associated with the
+   authenticated learner. Token rotation updates the existing installation.
+4. A server-side notification producer inserts the in-app notification and
+   dispatches a push through FCM HTTP v1.
+5. The push payload contains only a notification ID and a validated internal
+   destination. The app loads the canonical notification from Supabase and
+   routes into the relevant native screen.
+6. Logout revokes/unlinks the installation token. Invalid/unregistered FCM
+   tokens are removed server-side.
+
+## Required Firebase setup
+
+A project owner must create or select a Firebase project and register Android
+application ID `com.shadecode.student`.
+
+Required client configuration:
+- `android/app/google-services.json` (must remain untracked and must never be
+  committed to Git)
+- Google Services Gradle plugin in the root and app Gradle configuration
+- Firebase Messaging Android SDK
+- a native `FirebaseMessagingService` implementation for token refresh and
+  message handling
+
+The debug application ID has the `.debug` suffix. If debug builds are expected
+to receive push independently, register `com.shadecode.student.debug` as a
+separate Firebase Android app and use a matching debug configuration. Do not
+reuse a mismatched package configuration.
+
+## Required server configuration
+
+Store the Firebase service-account JSON as a protected Supabase Edge Function
+secret, not in source control, Android resources, BuildConfig, or client
+preferences. The sender must use FCM HTTP v1 with short-lived OAuth access
+tokens. Never ship a service-account private key or FCM server credential in
+the Android application.
+
+Recommended secret:
+- `FCM_SERVICE_ACCOUNT_JSON`
+
+The service account needs only the Firebase Cloud Messaging send permission
+for the target project. Keep the Firebase project ID inside the protected
+service-account configuration.
+
+## Token storage and access rules
+
+Recommended table: `public.push_device_tokens`
+
+- `id uuid primary key`
+- `user_id uuid not null references auth.users(id) on delete cascade`
+- `installation_id text not null` (random app-install identifier, not a hardware ID)
+- `platform text not null check (platform = 'android')`
+- `fcm_token text not null`
+- `updated_at timestamptz not null default now()`
+- unique constraint on `installation_id`
+- index on `user_id`
+
+Enable RLS. Learners must not be able to read other users' tokens. Prefer
+registration, rotation and revocation through an Edge Function that validates
+the caller and uses service-role access server-side. Never expose service-role
+credentials to Android. Do not log raw FCM tokens.
+
+## Delivery rules
+
+- Respect the learner's global and category notification preferences.
+- Persist the in-app notification before attempting push delivery.
+- Push failure must not delete the in-app notification.
+- Use the notification ID as an idempotency/deduplication key.
+- Send minimal, non-sensitive lock-screen text. Do not include marks, private
+  teacher messages, or other sensitive content in push payloads.
+- Validate destinations against an explicit allowlist. Never accept arbitrary
+  URLs or external deep links from notification metadata.
+- Remove tokens when FCM reports them as invalid or unregistered.
+- Record delivery outcomes without recording raw tokens or credentials.
+
+## Release checklist
+
+- [ ] Firebase project selected and Android app registered.
+- [ ] Production and debug package configurations match their app IDs.
+- [ ] Firebase config supplied securely and excluded from Git.
+- [ ] Firebase Messaging SDK and native service added.
+- [ ] Authenticated token registration, rotation and logout revocation added.
+- [ ] Supabase token table and RLS verified.
+- [ ] FCM HTTP v1 sender deployed with protected service-account secret.
+- [ ] Notification producers connected to the sender.
+- [ ] Foreground, background, terminated, denied-permission and token-rotation
+      behavior tested on a real Android device.
+- [ ] Existing local reminders continue to work if FCM is unavailable.
+
+## Important boundary
+
+Until the Firebase project and its matching Android configuration exist, remote
+push cannot be honestly marked operational. Local notifications remain active
+and independent.
