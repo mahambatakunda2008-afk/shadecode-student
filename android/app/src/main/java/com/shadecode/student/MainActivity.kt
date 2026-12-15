@@ -1089,6 +1089,9 @@ internal fun ProfileNativeScreen(
     var saving by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var failure by remember { mutableStateOf<String?>(null) }
+    var cortexAiHealth by remember(session.userId) { mutableStateOf<NativeCortexAiHealth?>(null) }
+    var checkingCortexAi by remember(session.userId) { mutableStateOf(false) }
+    var cortexAiFailure by remember(session.userId) { mutableStateOf<String?>(null) }
     val catalogue = remember(selectedCodes) {
         val known = NativeSubjectCatalog.all.distinctBy { it.code }
         known + selectedCodes.filterNot { code -> known.any { it.code == code } }.map { code ->
@@ -1184,6 +1187,47 @@ internal fun ProfileNativeScreen(
             ) { Text("Add subject") }
             if (failure != null) Text(failure!!, color = MaterialTheme.colorScheme.error)
             if (message != null) Text(message!!, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(
+                Modifier.fillMaxWidth().background(ShadeSurface, RoundedCornerShape(16.dp)).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("Cortex AI", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("Check which secure AI providers are configured for native Learn. This never displays API keys.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Button(
+                    onClick = {
+                        checkingCortexAi = true
+                        cortexAiFailure = null
+                        scope.launch {
+                            try {
+                                cortexAiHealth = withContext(Dispatchers.IO) { api.loadCortexAiHealth(session) }
+                            } catch (e: Exception) {
+                                cortexAiFailure = e.message ?: "Could not check provider configuration."
+                            } finally {
+                                checkingCortexAi = false
+                            }
+                        }
+                    },
+                    enabled = !checkingCortexAi,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    if (checkingCortexAi) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    else Text("Check provider configuration")
+                }
+                if (cortexAiFailure != null) Text(cortexAiFailure!!, color = MaterialTheme.colorScheme.error)
+                cortexAiHealth?.let { health ->
+                    Text("Runtime: " + health.status.replace('_', ' '), fontWeight = FontWeight.SemiBold)
+                    Text("Fallback order: " + health.providerOrder.joinToString(" → "), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    health.providerOrder.forEach { provider ->
+                        val configured = health.providers[provider]?.configured == true
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(provider.replaceFirstChar { it.uppercase() })
+                            Text(if (configured) "Configured" else "Not configured", color = if (configured) ShadePrimary else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    health.maxChainMs?.let { Text("Maximum generation + repair budget: ${it / 1000}s", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
             Button(
                 onClick = {
                     val current = profile ?: NativeProfile(session.userId, session.email, "Student", "upper-secondary", emptyList(), false)
