@@ -168,5 +168,5 @@ TEACHING CONTRACT:
  if(!lesson||failures.length)return json({error:"lesson_quality_gate_rejected",reason:failures},502);
  const required=requiredDiagram(subject,topic);if(intent==="teach"&&required&&!lesson.blocks.some(b=>b.type==="diagram"&&b.content===required)){const index=Math.min(3,lesson.blocks.length);lesson.blocks.splice(index,0,{type:"diagram",title:"Diagram",content:required});}
  const titleNorm=norm(lesson.title);if(!titleNorm.includes(norm(topic).split(" ")[0]??""))lesson.title=(topic+": "+lesson.title).slice(0,255);
- return json({id,subjectId,topic,title:lesson.title,description:"A Cortex lesson on "+topic,difficulty:"medium",blocks:lesson.blocks,provider:finalModel.split(":")[0]||"unknown",model:finalModel,curriculumStatus:curriculum.verified?"verified":"general"});
+ return json({id,subjectId,topic,title:lesson.title,description:"A Cortex lesson on "+topic,difficulty:"medium",blocks:lesson.blocks,provider:finalModel.includes(":")?finalModel.split(":")[0]:"gemini",model:finalModel,curriculumStatus:curriculum.verified?"verified":"general"});
 });
