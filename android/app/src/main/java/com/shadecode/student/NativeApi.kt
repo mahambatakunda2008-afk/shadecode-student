@@ -389,9 +389,11 @@ class NativeApi {
         ))
     }
 
-    fun markNativeExam(session: NativeSession, subject: String, subjectId: String?, questions: JSONArray, answers: JSONObject, attemptId: String): JSONObject {
+    fun markNativeExam(session: NativeSession, subject: String, subjectId: String?, paperId: String, answers: JSONObject, attemptId: String, timeTakenSeconds: Int): JSONObject {
         require(attemptId.isNotBlank()) { "A saved exam attempt ID is required before submission." }
-        val body = JSONObject().put("subject", subject).put("questions", questions).put("answers", answers).put("attemptId", attemptId)
+        require(paperId.isNotBlank()) { "The secured exam paper ID is missing. Generate the paper again." }
+        val body = JSONObject().put("subject", subject).put("paperId", paperId).put("answers", answers)
+            .put("attemptId", attemptId).put("timeTakenSeconds", timeTakenSeconds.coerceIn(0, 14_400))
         if (!subjectId.isNullOrBlank()) body.put("subjectId", subjectId)
         return JSONObject(request(
             "POST", "/functions/v1/native-exam-sim/mark", body.toString(),
