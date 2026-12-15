@@ -154,6 +154,28 @@ async function processJob(
     p_event_id: payload.eventId,
   });
   if (invalidationError) throw new Error(`Recommendation cache invalidation: ${invalidationError.message}`);
+
+  const { error: notificationError } = await supabase
+    .from("app_notifications")
+    .upsert({
+      user_id: userId,
+      type: "exam_result",
+      priority: payload.percentage < 50 ? "high" : "normal",
+      title: `Your ${payload.subject.slice(0, 70)} result is ready`,
+      body: `You scored ${payload.score}/${payload.maxScore} (${Math.round(payload.percentage)}%). Review your result and use the feedback to guide your next study session.`,
+      href: "/past-papers",
+      dedupe_key: `exam-result:${jobAttemptIdentity(payload.examId, payload.eventId)}`,
+      metadata: {
+        examId: payload.examId,
+        percentage: Math.round(payload.percentage),
+        grade: payload.grade,
+      },
+    }, { onConflict: "dedupe_key", ignoreDuplicates: true });
+  if (notificationError) throw new Error(`Exam result notification: ${notificationError.message}`);
+}
+
+function jobAttemptIdentity(examId: string, eventId: string): string {
+  return `${examId}:${eventId}`.slice(0, 180);
 }
 
 Deno.serve(async (request: Request) => {
