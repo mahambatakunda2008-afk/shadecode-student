@@ -20,8 +20,53 @@ class NativeStore(private val context: Context) {
     private fun cachedProfile(accountId: String) =
         stringPreferencesKey("cached_profile_$accountId")
     private val legacyCachedProfile = stringPreferencesKey("cached_profile")
+    private fun cachedNotifications(accountId: String) = stringPreferencesKey("cached_notifications_$accountId")
 
     fun context(): Context = context
+
+    suspend fun saveNotificationCache(accountId: String, notifications: List<NativeNotificationItem>) {
+        val encoded = JSONArray().apply {
+            notifications.take(100).forEach { item ->
+                put(
+                    JSONObject()
+                        .put("id", item.id)
+                        .put("type", item.type)
+                        .put("priority", item.priority)
+                        .put("title", item.title)
+                        .put("body", item.body)
+                        .put("href", item.href)
+                        .put("createdAt", item.createdAt)
+                        .put("readAt", item.readAt)
+                )
+            }
+        }.toString()
+        context.nativeStore.edit { it[cachedNotifications(accountId)] = encoded }
+    }
+
+    suspend fun readNotificationCache(accountId: String): List<NativeNotificationItem> {
+        val encoded = context.nativeStore.data.first()[cachedNotifications(accountId)] ?: return emptyList()
+        return runCatching {
+            val rows = JSONArray(encoded)
+            buildList {
+                for (index in 0 until rows.length()) {
+                    val row = rows.optJSONObject(index) ?: continue
+                    val href = row.optString("href").takeIf { it.startsWith("/") && !it.startsWith("//") && !it.contains(":") && !it.contains("..") }
+                    add(
+                        NativeNotificationItem(
+                            id = row.optString("id"),
+                            type = row.optString("type", "system"),
+                            priority = row.optString("priority", "normal"),
+                            title = row.optString("title"),
+                            body = row.optString("body"),
+                            href = href,
+                            createdAt = row.optString("createdAt"),
+                            readAt = row.optString("readAt").takeIf { it.isNotBlank() && it != "null" },
+                        )
+                    )
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
 
     suspend fun saveSession(session: NativeSession) {
         context.nativeStore.edit { prefs ->
