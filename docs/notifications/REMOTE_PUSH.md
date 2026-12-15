@@ -23,6 +23,7 @@ Do not treat local WorkManager reminders as a substitute for remote push.
 - Added and deployed `send-push-notification`, an internal-only FCM HTTP v1 sender. It accepts only a notification ID, reads the recipient and preferences from Supabase, sends a data-only payload, and removes unregistered tokens.
 - Added a durable `push_delivery_outbox`. An insert trigger queues each new in-app notification exactly once; atomic claims, leases, exponential retries and a dead-letter state protect delivery from worker overlap and transient failures.
 - Added and deployed `dispatch-push-outbox`, protected by a random credential stored in Supabase Vault. Only its SHA-256 hash is stored in a service-role-only table.
+- Added a remote-delivery activation gate. The scheduled worker leaves queued notifications untouched until Firebase credentials are configured and an operator explicitly enables delivery.
 - Scheduled the dispatcher every minute with `pg_cron` and `pg_net`. The schedule and a manual invocation were verified; the manual invocation returned successfully with an empty queue.
 - Connected the exam-completion outbox processor to create an idempotent `exam_result` notification after the result has been durably processed. The notification trigger automatically queues its push.
 - The sender remains inactive until `FCM_SERVICE_ACCOUNT_JSON` is configured. Android token registration remains dormant until Firebase build configuration is supplied. No Firebase secrets or JSON config are committed.
@@ -126,8 +127,10 @@ credentials to Android. Do not log raw FCM tokens.
 - [x] Supabase token table and RLS verified.
 - [x] FCM HTTP v1 sender deployed with internal service-role authorization.
 - [x] Durable push outbox, trigger, retry handling and scheduled dispatcher deployed.
+- [x] Activation gate prevents unconfigured push from consuming queued notifications.
 - [x] Exam-result producer connected to notification creation.
 - [ ] `FCM_SERVICE_ACCOUNT_JSON` configured as a protected Supabase Edge Function secret.
+- [ ] Enable `push_delivery_settings.enabled` only after Firebase and sender credentials are verified.
 - [ ] Remaining notification producers connected as their event sources are implemented.
 - [ ] Foreground, background, terminated, denied-permission and token-rotation
       behavior tested on a real Android device.
