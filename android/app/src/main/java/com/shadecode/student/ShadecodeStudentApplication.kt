@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 
 class ShadecodeStudentApplication : Application() {
@@ -52,9 +53,11 @@ class ShadecodeStudentApplication : Application() {
                     FirebaseMessaging.getInstance().token
                         .addOnSuccessListener { token ->
                             appScope.launch {
+                                val currentSession = SessionStore(this@ShadecodeStudentApplication).session.firstOrNull()
+                                if (currentSession?.userId != session.userId) return@launch
                                 runCatching {
                                     NativeApi().registerPushDevice(
-                                        session,
+                                        currentSession,
                                         PushDeviceRegistrar.installationId(this@ShadecodeStudentApplication),
                                         token,
                                     )
