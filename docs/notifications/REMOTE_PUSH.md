@@ -17,6 +17,13 @@ No Firebase project configuration is currently present in the repository:
 
 Do not treat local WorkManager reminders as a substitute for remote push.
 
+## Implemented groundwork (2026-12-15)
+
+- Added and applied the `push_device_tokens` migration to the Shadecode Student Supabase project.
+- Verified row-level security is enabled, authenticated users cannot read or write token rows directly, and the service role can manage them.
+- Deployed `register-push-device` with JWT verification enabled. It authenticates the caller, derives the user ID from the verified session, and supports token registration/rotation and device unregistration. Raw tokens are not returned or logged.
+- Android does not yet obtain or submit FCM tokens because the Firebase Android app configuration and Messaging SDK are not present.
+
 ## Target architecture
 
 1. Android obtains an FCM registration token using Firebase Messaging.
