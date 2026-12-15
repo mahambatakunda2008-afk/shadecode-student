@@ -40,6 +40,7 @@ import org.json.JSONObject
 import java.util.UUID
 import java.time.LocalDate
 import java.time.LocalTime
+import java.util.concurrent.TimeUnit
 import java.time.ZoneId
 
 @Composable
@@ -330,11 +331,17 @@ private fun scheduleTaskReminders(context: Context, tasks: List<NativeTask>, ena
             NativeNotifications.cancelReminder(context, id)
         } else {
             val trigger = runCatching {
-                LocalDate.parse(task.dueDate.take(10))
-                    .atTime(LocalTime.of(8, 0))
+                val dueDate = LocalDate.parse(task.dueDate.take(10))
+                val today = LocalDate.now(ZoneId.systemDefault())
+                val scheduled = dueDate.atTime(LocalTime.of(8, 0))
                     .atZone(ZoneId.systemDefault())
                     .toInstant()
                     .toEpochMilli()
+                when {
+                    dueDate.isBefore(today) -> null
+                    dueDate.isEqual(today) && scheduled <= now -> now + TimeUnit.MINUTES.toMillis(2)
+                    else -> scheduled
+                }
             }.getOrNull()
             if (trigger == null || trigger <= now) {
                 NativeNotifications.cancelReminder(context, id)
@@ -343,7 +350,7 @@ private fun scheduleTaskReminders(context: Context, tasks: List<NativeTask>, ena
                     context = context,
                     id = id,
                     title = "Task deadline",
-                    body = task.title + " is due today.",
+                    body = task.title + " is due today. Tap to continue in your task list.",
                     triggerAtMillis = trigger,
                     channel = NativeNotifications.CHANNEL_TASKS,
                     destination = "tasks",
