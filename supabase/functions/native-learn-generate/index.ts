@@ -71,6 +71,41 @@ async function resolveCurriculum(supabase:any,userId:string,subject:string,topic
  return {context,topic:resolvedTopic,verified:true};
 }
 
+
+type FallbackResult={ok:true;text:string;model:string}|{ok:false;reason:string};
+async function callOpenAICompatible(provider:"groq"|"openrouter"|"caimex",prompt:string,options:{maxOutputTokens:number;jsonResponse:boolean;timeoutMs:number}):Promise<FallbackResult>{
+ const config={
+  groq:{key:Deno.env.get("GROQ_API_KEY"),url:"https://api.groq.com/openai/v1/chat/completions",model:Deno.env.get("GROQ_MODEL")||"openai/gpt-oss-120b"},
+  openrouter:{key:Deno.env.get("OPENROUTER_API_KEY"),url:"https://openrouter.ai/api/v1/chat/completions",model:"openrouter/free"},
+  caimex:{key:Deno.env.get("CAIMEX_API_KEY"),url:"https://api.caimex.ai/v1/chat/completions",model:Deno.env.get("CAIMEX_MODEL")||"caimex/auto"}
+ }[provider];
+ if(!config.key?.trim())return {ok:false,reason:"not_configured"};
+ const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),options.timeoutMs);
+ try{
+  const headers:Record<string,string>={"content-type":"application/json","authorization":"Bearer "+config.key};
+  if(provider==="openrouter"){headers["HTTP-Referer"]="https://shadecode.com";headers["X-Title"]="Shadecode Student";}
+  const body:Record<string,unknown>={model:config.model,messages:[{role:"user",content:prompt}],max_tokens:options.maxOutputTokens};
+  if(options.jsonResponse&&provider!=="caimex")body.response_format={type:"json_object"};
+  const response=await fetch(config.url,{method:"POST",headers,body:JSON.stringify(body),signal:controller.signal});
+  if(!response.ok)return {ok:false,reason:response.status===401||response.status===403?"credential_rejected":response.status===429?"provider_rate_limited":response.status>=500?"provider_temporarily_unavailable":"provider_request_failed"};
+  const payload=await response.json() as any;const content=payload?.choices?.[0]?.message?.content;
+  const text=typeof content==="string"?content:Array.isArray(content)?content.map((part:any)=>typeof part?.text==="string"?part.text:"").filter(Boolean).join("\\n"):"";
+  return text.trim()?{ok:true,text:text.trim(),model:provider+":"+config.model}:{ok:false,reason:"empty_provider_response"};
+ }catch(error){return {ok:false,reason:error instanceof Error&&error.name==="AbortError"?"provider_timeout":"provider_network_error"};}
+ finally{clearTimeout(timer);}
+}
+async function generateWithFallback(prompt:string,options:{maxOutputTokens:number;jsonResponse:boolean}){
+ const primary=await callGemini(prompt,{maxOutputTokens:options.maxOutputTokens,temperature:0.2,timeoutMs:5000,maxElapsedMs:9000,jsonResponse:options.jsonResponse});
+ if(primary.ok)return primary;
+ const failures=[primary.reason];
+ for(const provider of ["groq","openrouter","caimex"] as const){
+  const result=await callOpenAICompatible(provider,prompt,{maxOutputTokens:options.maxOutputTokens,jsonResponse:options.jsonResponse,timeoutMs:5000});
+  if(result.ok)return {ok:true,text:result.text,model:result.model,latencyMs:0};
+  failures.push(provider+":"+result.reason);
+ }
+ return {ok:false as const,reason:"provider_chain_exhausted:"+failures.join(",")};
+}
+
 function topicSimilarity(a:string,b:string){const left=new Set(norm(a).split(" ").filter(x=>x.length>2));const right=new Set(norm(b).split(" ").filter(x=>x.length>2));if(!left.size||!right.size)return 0;const overlap=[...left].filter(x=>right.has(x)).length;return overlap/Math.max(left.size,right.size);}
 async function loadLearnerEvidence(supabase:any,userId:string,subject:string,targetTopic:string){
  const since=new Date(Date.now()-90*24*60*60*1000).toISOString();
@@ -123,12 +158,12 @@ TEACHING CONTRACT:
 - 8-14 substantive blocks, no padding. No wall-of-text paragraphs. For mathematics, show step-by-step working and use single-dollar LaTeX delimiters.
 - When a relevant visual materially helps, use a diagram block with content exactly one of: ${[...DIAGRAMS].join(", ")}. Otherwise omit it.
 - Return valid JSON only, no markdown fences. Shape: {"title":"specific title","blocks":[{"type":"objective|map|prior|concept|definition|structure|mechanism|formula|example|comparison|checkpoint|misconception|application|exam|mistake|synthesis|curiosity|summary|practice|next|tip|diagram","title":"heading","content":"substantive content"}]}`;
- const generated=await callGemini(basePrompt,{maxOutputTokens:5600,temperature:0.2,timeoutMs:6500,maxElapsedMs:22000,jsonResponse:true});
+ const generated=await generateWithFallback(basePrompt,{maxOutputTokens:5600,jsonResponse:true});
  if(!generated.ok)return json({error:"lesson_generation_failed",reason:generated.reason},generated.reason==="not_configured"?503:502);
  let lesson=parseLesson(generated.text);let finalModel=generated.model;let failures=lesson?qualityFailures(lesson,subject,topic,intent):["invalid_json_or_structure"];
  if(!lesson||failures.length){
   const repairPrompt=basePrompt+"\n\nREPAIR REQUIRED. Your previous output failed these checks: "+failures.join(", ")+". Return a complete corrected JSON lesson, preserving correctness and curriculum scope. Do not explain the repair.";
-  const repaired=await callGemini(repairPrompt,{maxOutputTokens:5600,temperature:0.15,timeoutMs:6500,maxElapsedMs:12000,jsonResponse:true});
+  const repaired=await generateWithFallback(repairPrompt,{maxOutputTokens:5600,jsonResponse:true});
   if(repaired.ok){const candidate=parseLesson(repaired.text);if(candidate){const nextFailures=qualityFailures(candidate,subject,topic,intent);if(!nextFailures.length){lesson=candidate;failures=[];finalModel=repaired.model;}else failures=nextFailures;}}
  }
  if(!lesson||failures.length)return json({error:"lesson_quality_gate_rejected",reason:failures},502);
