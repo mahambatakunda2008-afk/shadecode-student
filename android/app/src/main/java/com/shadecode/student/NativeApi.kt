@@ -422,6 +422,102 @@ class NativeApi {
         ))
     }
 
+    fun loadNotifications(session: NativeSession, limit: Int = 60): List<NativeNotificationItem> {
+        val rows = JSONArray(request(
+            "GET",
+            "/rest/v1/app_notifications?select=id,type,priority,title,body,href,created_at,read_at,metadata&user_id=eq.${session.userId}&order=created_at.desc&limit=${limit.coerceIn(1, 100)}",
+            accessToken = session.accessToken,
+        ))
+        return buildList {
+            for (index in 0 until rows.length()) {
+                val row = rows.optJSONObject(index) ?: continue
+                val rawHref = row.optString("href").takeIf { it.isNotBlank() && it != "null" }
+                add(
+                    NativeNotificationItem(
+                        id = row.optString("id"),
+                        type = row.optString("type", "system"),
+                        priority = row.optString("priority", "normal"),
+                        title = row.optString("title"),
+                        body = row.optString("body"),
+                        href = rawHref?.takeIf(::isSafeNativeNotificationHref),
+                        createdAt = row.optString("created_at"),
+                        readAt = row.optString("read_at").takeIf { it.isNotBlank() && it != "null" },
+                    )
+                )
+            }
+        }
+    }
+
+    fun markNotificationRead(session: NativeSession, notificationId: String) {
+        require(notificationId.matches(Regex("[0-9a-fA-F-]{36}"))) { "A valid notification ID is required." }
+        request(
+            "PATCH",
+            "/rest/v1/app_notifications?id=eq.$notificationId&user_id=eq.${session.userId}",
+            JSONObject().put("read_at", java.time.Instant.now().toString()).toString(),
+            accessToken = session.accessToken,
+            prefer = "return=minimal",
+        )
+    }
+
+    fun markAllNotificationsRead(session: NativeSession) {
+        request(
+            "PATCH",
+            "/rest/v1/app_notifications?user_id=eq.${session.userId}&read_at=is.null",
+            JSONObject().put("read_at", java.time.Instant.now().toString()).toString(),
+            accessToken = session.accessToken,
+            prefer = "return=minimal",
+        )
+    }
+
+    fun loadNotificationPreferences(session: NativeSession): NativeNotificationPreferences {
+        val rows = JSONArray(request(
+            "GET",
+            "/rest/v1/notification_preferences?select=enabled,study_reminders,streaks,achievements,cortex_insights,lesson_ready,exam_ready,exam_results,deadlines,announcements,system&user_id=eq.${session.userId}&limit=1",
+            accessToken = session.accessToken,
+        ))
+        if (rows.length() == 0) return NativeNotificationPreferences()
+        return rows.getJSONObject(0).toNativeNotificationPreferences()
+    }
+
+    fun saveNotificationPreferences(session: NativeSession, preferences: NativeNotificationPreferences): NativeNotificationPreferences {
+        val body = JSONObject()
+            .put("user_id", session.userId)
+            .put("enabled", preferences.enabled)
+            .put("study_reminders", preferences.studyReminders)
+            .put("streaks", preferences.streaks)
+            .put("achievements", preferences.achievements)
+            .put("cortex_insights", preferences.cortexInsights)
+            .put("lesson_ready", preferences.lessonReady)
+            .put("exam_ready", preferences.examReady)
+            .put("exam_results", preferences.examResults)
+            .put("deadlines", preferences.deadlines)
+            .put("announcements", preferences.announcements)
+            .put("system", preferences.system)
+            .put("updated_at", java.time.Instant.now().toString())
+        val rows = JSONArray(request(
+            "POST",
+            "/rest/v1/notification_preferences?on_conflict=user_id",
+            body.toString(),
+            accessToken = session.accessToken,
+            prefer = "resolution=merge-duplicates,return=representation",
+        ))
+        return if (rows.length() > 0) rows.getJSONObject(0).toNativeNotificationPreferences() else preferences
+    }
+
+    private fun JSONObject.toNativeNotificationPreferences() = NativeNotificationPreferences(
+        enabled = optBoolean("enabled", true),
+        studyReminders = optBoolean("study_reminders", true),
+        streaks = optBoolean("streaks", true),
+        achievements = optBoolean("achievements", true),
+        cortexInsights = optBoolean("cortex_insights", true),
+        lessonReady = optBoolean("lesson_ready", true),
+        examReady = optBoolean("exam_ready", true),
+        examResults = optBoolean("exam_results", true),
+        deadlines = optBoolean("deadlines", true),
+        announcements = optBoolean("announcements", true),
+        system = optBoolean("system", true),
+    )
+
     private fun request(method: String, path: String, body: String? = null, accessToken: String? = null, prefer: String? = null, urlBase: String = baseUrl, connectTimeoutMs: Int = 10_000, readTimeoutMs: Int = 10_000): String {
         val connection = (URL(urlBase + path).openConnection() as HttpURLConnection).apply {
             requestMethod = method; connectTimeout = connectTimeoutMs; readTimeout = readTimeoutMs
@@ -471,3 +567,34 @@ data class NativeTimetableSlot(val id: String, val subject: String, val startTim
 data class NativeExamSyllabus(val id:String,val subject:String,val board:String,val levels:List<String>)
 data class NativeExamFacets(val levels:List<String>,val sessions:List<String>,val years:List<Int>)
 data class NativeExamPaper(val id:String,val level:String,val session:String,val year:Int,val paperNumber:Int,val variant:Int,val kind:String,val filePath:String,val sourceUrl:String?,val fileSizeBytes:Long=0L,val pageCount:Int?=null)
+
+data class NativeNotificationItem(
+    val id: String,
+    val type: String,
+    val priority: String,
+    val title: String,
+    val body: String,
+    val href: String?,
+    val createdAt: String,
+    val readAt: String?,
+)
+
+data class NativeNotificationPreferences(
+    val enabled: Boolean = true,
+    val studyReminders: Boolean = true,
+    val streaks: Boolean = true,
+    val achievements: Boolean = true,
+    val cortexInsights: Boolean = true,
+    val lessonReady: Boolean = true,
+    val examReady: Boolean = true,
+    val examResults: Boolean = true,
+    val deadlines: Boolean = true,
+    val announcements: Boolean = true,
+    val system: Boolean = true,
+)
+
+private fun isSafeNativeNotificationHref(href: String): Boolean {
+    if (!href.startsWith("/") || href.startsWith("//") || href.contains("://")) return false
+    if (href.contains("\\") || href.split("/").any { it == ".." }) return false
+    return true
+}
