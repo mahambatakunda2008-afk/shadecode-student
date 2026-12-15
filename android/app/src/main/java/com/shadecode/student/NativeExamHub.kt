@@ -181,7 +181,7 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                     Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Prepare offline papers", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            Text("With your permission, Shadecode will try to save a recent question paper and its matching mark scheme, plus any matching insert or data/formula booklet available. The starter pack is capped at 12 PDFs.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("With your permission, Shadecode will save recent question papers and any matching mark schemes, inserts or data/formula booklets that are actually available. Availability varies by subject and exam session. The starter pack is capped at 12 PDFs.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("• Downloads only on Wi-Fi or Ethernet", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("• Saved privately on this device", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("• Works offline after download", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -633,7 +633,7 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                         val saved = offlinePapers.any { it.id == paper.id }
                         NativeExamPaperCard(
                             title = "Paper ${paper.paperNumber} / ${paper.variant} · $kind",
-                            detail = "${paper.level} · ${paper.session} ${paper.year}",
+                            detail = "${paper.level} · ${paper.session} ${paper.year}" + (paper.pageCount?.let { " · $it pages" } ?: "") + (if (paper.fileSizeBytes > 0L) " · ${String.format(java.util.Locale.ROOT, "%.1f MB", paper.fileSizeBytes / (1024.0 * 1024.0))}" else ""),
                             isSaved = saved,
                             isOpening = openingPaperId == paper.id,
                             isDownloading = downloadingPaperId == paper.id,
