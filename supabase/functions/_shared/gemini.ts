@@ -63,7 +63,7 @@ export async function callGemini(prompt: string, options: GeminiCallOptions = {}
             generationConfig: {
               maxOutputTokens: options.maxOutputTokens ?? 2000,
               temperature: options.temperature ?? (media.length ? 0.1 : 0.35),
-              ...(media.length && options.jsonResponse ? { responseMimeType: "application/json" } : {}),
+              ...(options.jsonResponse ? { responseMimeType: "application/json" } : {}),
             },
           }),
           signal: controller.signal,
