@@ -21,6 +21,7 @@ class NativeStore(private val context: Context) {
         stringPreferencesKey("cached_profile_$accountId")
     private val legacyCachedProfile = stringPreferencesKey("cached_profile")
     private fun cachedNotifications(accountId: String) = stringPreferencesKey("cached_notifications_$accountId")
+    private fun cachedNotificationPreferences(accountId: String) = stringPreferencesKey("notification_preferences_$accountId")
 
     fun context(): Context = context
 
@@ -41,6 +42,43 @@ class NativeStore(private val context: Context) {
             }
         }.toString()
         context.nativeStore.edit { it[cachedNotifications(accountId)] = encoded }
+    }
+
+    suspend fun saveNotificationPreferencesCache(accountId: String, preferences: NativeNotificationPreferences) {
+        val encoded = JSONObject()
+            .put("enabled", preferences.enabled)
+            .put("studyReminders", preferences.studyReminders)
+            .put("streaks", preferences.streaks)
+            .put("achievements", preferences.achievements)
+            .put("cortexInsights", preferences.cortexInsights)
+            .put("lessonReady", preferences.lessonReady)
+            .put("examReady", preferences.examReady)
+            .put("examResults", preferences.examResults)
+            .put("deadlines", preferences.deadlines)
+            .put("announcements", preferences.announcements)
+            .put("system", preferences.system)
+            .toString()
+        context.nativeStore.edit { it[cachedNotificationPreferences(accountId)] = encoded }
+    }
+
+    suspend fun readNotificationPreferencesCache(accountId: String): NativeNotificationPreferences {
+        val encoded = context.nativeStore.data.first()[cachedNotificationPreferences(accountId)] ?: return NativeNotificationPreferences()
+        return runCatching {
+            val json = JSONObject(encoded)
+            NativeNotificationPreferences(
+                enabled = json.optBoolean("enabled", true),
+                studyReminders = json.optBoolean("studyReminders", true),
+                streaks = json.optBoolean("streaks", true),
+                achievements = json.optBoolean("achievements", true),
+                cortexInsights = json.optBoolean("cortexInsights", true),
+                lessonReady = json.optBoolean("lessonReady", true),
+                examReady = json.optBoolean("examReady", true),
+                examResults = json.optBoolean("examResults", true),
+                deadlines = json.optBoolean("deadlines", true),
+                announcements = json.optBoolean("announcements", true),
+                system = json.optBoolean("system", true),
+            )
+        }.getOrDefault(NativeNotificationPreferences())
     }
 
     suspend fun readNotificationCache(accountId: String): List<NativeNotificationItem> {
