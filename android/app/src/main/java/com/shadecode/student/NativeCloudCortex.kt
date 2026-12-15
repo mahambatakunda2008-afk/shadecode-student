@@ -28,7 +28,7 @@ class NativeCloudCortex(
         val connection = (URL("$configuredSupabaseUrl/functions/v1/native-learn-generate").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 6000
-            readTimeout = 55000
+            readTimeout = 70000
             doOutput = true
             setRequestProperty("Authorization", "Bearer ${session.accessToken}")
             setRequestProperty("apikey", anonKey)
