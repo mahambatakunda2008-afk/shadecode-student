@@ -119,7 +119,7 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
         attemptRunning = storedRunning && attemptDeadlineMillis > now && attemptSeconds > 0 && !attemptFinished
         if (storedRunning && attemptSeconds == 0 && !attemptFinished) {
             attemptFinished = true
-            syncPaperActivity(paper, (attemptDurationMinutes * 60 - storedSeconds).coerceAtLeast(0))
+            syncPaperActivity(paper, (attemptDurationMinutes * 60 - attemptSeconds).coerceAtLeast(0))
             status = "Time expired while the app was closed. Your saved notes are still available."
         } else status = "Attempt restored. Timer and notes are saved on this device."
     }
