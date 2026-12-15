@@ -422,6 +422,23 @@ class NativeApi {
         ))
     }
 
+    /** Register an FCM token against this authenticated installation. */
+    fun registerPushDevice(session: NativeSession, installationId: String, token: String) {
+        require(installationId.length in 16..128) { "Invalid installation identifier." }
+        require(token.length in 32..4096) { "Invalid push token." }
+        request("POST", "/functions/v1/register-push-device",
+            JSONObject().put("action", "register").put("installation_id", installationId).put("fcm_token", token).toString(),
+            accessToken = session.accessToken)
+    }
+
+    /** Revoke this installation's token when the learner signs out. */
+    fun unregisterPushDevice(session: NativeSession, installationId: String) {
+        require(installationId.length in 16..128) { "Invalid installation identifier." }
+        request("POST", "/functions/v1/register-push-device",
+            JSONObject().put("action", "unregister").put("installation_id", installationId).toString(),
+            accessToken = session.accessToken)
+    }
+
     fun loadNotifications(session: NativeSession, limit: Int = 60): List<NativeNotificationItem> {
         val rows = JSONArray(request(
             "GET",
