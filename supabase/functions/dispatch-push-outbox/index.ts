@@ -24,6 +24,14 @@ Deno.serve(async (req: Request) => {
       (await sha256Hex(supplied)) !== authRecord.secret_hash) {
     return json(401, { error: "Unauthorized." });
   }
+  const { data: settings, error: settingsError } = await admin
+    .from("push_delivery_settings").select("enabled").eq("id", true).maybeSingle();
+  if (settingsError) {
+    console.error("[push-dispatch] settings lookup failed:", settingsError.message);
+    return json(503, { error: "Could not read push delivery settings." });
+  }
+  if (settings?.enabled !== true) return json(200, { active: false, claimed: 0, reason: "push_delivery_not_activated" });
+
   const { data: jobs, error: claimError } = await admin.rpc("claim_push_delivery_outbox", { p_limit: 25 });
   if (claimError) {
     console.error("[push-dispatch] claim failed:", claimError.message);
