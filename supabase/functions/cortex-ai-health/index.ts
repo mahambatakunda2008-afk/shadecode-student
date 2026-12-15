@@ -20,8 +20,7 @@ Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (request.method !== "GET") return json({ error: "Method not allowed." }, 405);
 
-  const authorization = request.headers.get("authorization") ?? "";
-  const token = authorization.match(/^Bearer\s+(.+)$/i)?.[1];
+  const token = request.headers.get("authorization")?.match(/^Bearer\\s+(.+)$/i)?.[1]?.trim();
   if (!token) return json({ error: "Unauthorized" }, 401);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -41,20 +40,11 @@ Deno.serve(async (request: Request) => {
     "GEMINI_API_KEY_3",
   ].filter(configured);
 
-  // AI Gateway is deliberately excluded: it is a Vercel-hosted dependency.
   const providers = {
     gemini: { configured: geminiKeys.length > 0, keySlots: geminiKeys.length, multimodal: true },
     groq: { configured: configured("GROQ_API_KEY"), multimodal: false },
     openrouter: { configured: configured("OPENROUTER_API_KEY"), multimodal: false },
-    cloudflare: { configured: configured("CLOUDFLARE_API_TOKEN"), multimodal: false },
-    caimex: { configured: configured("CAIMEX_API_KEY"), multimodal: false },
-    openai: {
-      configured: configured("ALLOW_PAID_AI") && Deno.env.get("ALLOW_PAID_AI") === "true" && configured("OPENAI_API_KEY"),
-      multimodal: false,
-      paid: true,
-    },
   };
-
   const configuredProviders = Object.entries(providers)
     .filter(([, value]) => value.configured)
     .map(([name]) => name);
@@ -63,17 +53,20 @@ Deno.serve(async (request: Request) => {
     status: configuredProviders.length ? "ready_for_provider_runtime" : "no_provider_configured",
     authenticated: true,
     userId: user.id,
-    providerOrder: ["gemini", "groq", "openrouter", "cloudflare", "caimex", "openai"],
+    providerOrder: ["gemini", "groq", "openrouter"],
     providers,
     vercelAIGateway: { configured: false, excluded: true },
     runtime: {
-      maxChainMs: 28000,
-      perProviderMaxMs: 6500,
+      maxProviderChainMs: 19000,
+      maxRequestProviderBudgetMs: 38000,
+      maxRepairAttempts: 1,
       boundedRequests: true,
-      circuitBreakers: "planned_in_portable_runtime",
-      curriculumGrounding: "not_yet_migrated",
-      usageTelemetry: "not_yet_migrated",
+      databaseRateLimit: "4 generations per user per rolling minute",
+      circuitBreakers: "not_implemented_in_edge_runtime",
+      curriculumGrounding: "verified_database_context",
+      learnerAdaptation: "saved_topic_mastery_and_brain_events",
+      usageTelemetry: "not_migrated",
     },
-    nextMigrationGate: "portable_provider_runtime_and_curriculum_grounding",
+    nextMigrationGate: "native_verify_and_exam_sim_routes",
   });
 });
