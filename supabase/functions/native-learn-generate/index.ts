@@ -73,11 +73,10 @@ async function resolveCurriculum(supabase:any,userId:string,subject:string,topic
 
 
 type FallbackResult={ok:true;text:string;model:string}|{ok:false;reason:string};
-async function callOpenAICompatible(provider:"groq"|"openrouter"|"caimex",prompt:string,options:{maxOutputTokens:number;jsonResponse:boolean;timeoutMs:number}):Promise<FallbackResult>{
+async function callOpenAICompatible(provider:"groq"|"openrouter",prompt:string,options:{maxOutputTokens:number;jsonResponse:boolean;timeoutMs:number}):Promise<FallbackResult>{
  const config={
   groq:{key:Deno.env.get("GROQ_API_KEY"),url:"https://api.groq.com/openai/v1/chat/completions",model:Deno.env.get("GROQ_MODEL")||"openai/gpt-oss-120b"},
-  openrouter:{key:Deno.env.get("OPENROUTER_API_KEY"),url:"https://openrouter.ai/api/v1/chat/completions",model:"openrouter/free"},
-  caimex:{key:Deno.env.get("CAIMEX_API_KEY"),url:"https://api.caimex.ai/v1/chat/completions",model:Deno.env.get("CAIMEX_MODEL")||"caimex/auto"}
+  openrouter:{key:Deno.env.get("OPENROUTER_API_KEY"),url:"https://openrouter.ai/api/v1/chat/completions",model:"openrouter/free"}
  }[provider];
  if(!config.key?.trim())return {ok:false,reason:"not_configured"};
  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),options.timeoutMs);
@@ -85,7 +84,7 @@ async function callOpenAICompatible(provider:"groq"|"openrouter"|"caimex",prompt
   const headers:Record<string,string>={"content-type":"application/json","authorization":"Bearer "+config.key};
   if(provider==="openrouter"){headers["HTTP-Referer"]="https://shadecode.com";headers["X-Title"]="Shadecode Student";}
   const body:Record<string,unknown>={model:config.model,messages:[{role:"user",content:prompt}],max_tokens:options.maxOutputTokens};
-  if(options.jsonResponse&&provider!=="caimex")body.response_format={type:"json_object"};
+  if(options.jsonResponse)body.response_format={type:"json_object"};
   const response=await fetch(config.url,{method:"POST",headers,body:JSON.stringify(body),signal:controller.signal});
   if(!response.ok)return {ok:false,reason:response.status===401||response.status===403?"credential_rejected":response.status===429?"provider_rate_limited":response.status>=500?"provider_temporarily_unavailable":"provider_request_failed"};
   const payload=await response.json() as any;const content=payload?.choices?.[0]?.message?.content;
@@ -98,7 +97,7 @@ async function generateWithFallback(prompt:string,options:{maxOutputTokens:numbe
  const primary=await callGemini(prompt,{maxOutputTokens:options.maxOutputTokens,temperature:0.2,timeoutMs:5000,maxElapsedMs:9000,jsonResponse:options.jsonResponse});
  if(primary.ok)return primary;
  const failures=[primary.reason];
- for(const provider of ["groq","openrouter","caimex"] as const){
+ for(const provider of ["groq","openrouter"] as const){
   const result=await callOpenAICompatible(provider,prompt,{maxOutputTokens:options.maxOutputTokens,jsonResponse:options.jsonResponse,timeoutMs:5000});
   if(result.ok)return {ok:true,text:result.text,model:result.model,latencyMs:0};
   failures.push(provider+":"+result.reason);
@@ -169,5 +168,5 @@ TEACHING CONTRACT:
  if(!lesson||failures.length)return json({error:"lesson_quality_gate_rejected",reason:failures},502);
  const required=requiredDiagram(subject,topic);if(intent==="teach"&&required&&!lesson.blocks.some(b=>b.type==="diagram"&&b.content===required)){const index=Math.min(3,lesson.blocks.length);lesson.blocks.splice(index,0,{type:"diagram",title:"Diagram",content:required});}
  const titleNorm=norm(lesson.title);if(!titleNorm.includes(norm(topic).split(" ")[0]??""))lesson.title=(topic+": "+lesson.title).slice(0,255);
- return json({id,subjectId,topic,title:lesson.title,description:"A Cortex lesson on "+topic,difficulty:"medium",blocks:lesson.blocks,provider:"gemini",model:finalModel,curriculumStatus:curriculum.verified?"verified":"general"});
+ return json({id,subjectId,topic,title:lesson.title,description:"A Cortex lesson on "+topic,difficulty:"medium",blocks:lesson.blocks,provider:finalModel.split(":")[0]||"unknown",model:finalModel,curriculumStatus:curriculum.verified?"verified":"general"});
 });
