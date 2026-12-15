@@ -84,6 +84,25 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
             openingPaperId = null
         }
     }
+    fun syncPaperActivity(paper: NativeExamPaper, durationSeconds: Int) {
+        scope.launch {
+            val key = "${session.userId}:${paper.id}"
+            val eventKey = "event_id_$key"
+            val eventId = attemptPrefs.getString(eventKey, null) ?: java.util.UUID.randomUUID().toString().also {
+                attemptPrefs.edit().putString(eventKey, it).commit()
+            }
+            try {
+                withContext(Dispatchers.IO) {
+                    api.recordPastPaperActivity(session, paper.id, eventId, durationSeconds.coerceIn(0, 14_400))
+                }
+                attemptPrefs.edit().remove("pending_$eventId").putBoolean("synced_$eventId", true).apply()
+                status = "Practice activity synced to Cortex. No score or mastery was inferred."
+            } catch (_: Exception) {
+                attemptPrefs.edit().putString("pending_$eventId", "${paper.id}|${durationSeconds.coerceIn(0, 14_400)}").apply()
+                status = "Attempt saved on this device. Cortex will sync when a connection is available."
+            }
+        }
+    }
     fun beginAttempt(paper: NativeExamPaper) {
         activeAttempt = paper
         val key = "${session.userId}:${paper.id}"
@@ -100,11 +119,27 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
         attemptRunning = storedRunning && attemptDeadlineMillis > now && attemptSeconds > 0 && !attemptFinished
         if (storedRunning && attemptSeconds == 0 && !attemptFinished) {
             attemptFinished = true
+            syncPaperActivity(paper, (attemptDurationMinutes * 60 - storedSeconds).coerceAtLeast(0))
             status = "Time expired while the app was closed. Your saved notes are still available."
         } else status = "Attempt restored. Timer and notes are saved on this device."
     }
     LaunchedEffect(session.userId) {
         offlinePapers = withContext(Dispatchers.IO) { NativeOfflinePaperStore.importBundled(context, session.userId) }
+        val pending = attemptPrefs.all.filterKeys { it.startsWith("pending_") }
+        for ((pendingKey, raw) in pending) {
+            val eventId = pendingKey.removePrefix("pending_")
+            val payload = raw as? String ?: continue
+            val paperId = payload.substringBefore("|")
+            val duration = payload.substringAfter("|", "0").toIntOrNull() ?: 0
+            try {
+                withContext(Dispatchers.IO) {
+                    api.recordPastPaperActivity(session, paperId, eventId, duration.coerceIn(0, 14_400))
+                }
+                attemptPrefs.edit().remove(pendingKey).putBoolean("synced_$eventId", true).apply()
+            } catch (_: Exception) {
+                break
+            }
+        }
     }
     LaunchedEffect(activeAttempt?.id, attemptNotes, attemptSeconds, attemptFinished, attemptRunning, attemptDeadlineMillis, attemptDurationMinutes) {
         val active = activeAttempt ?: return@LaunchedEffect
@@ -122,6 +157,7 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                 attemptRunning = false
                 attemptFinished = true
                 attemptDeadlineMillis = 0L
+                activeAttempt?.let { syncPaperActivity(it, (attemptDurationMinutes * 60 - attemptSeconds).coerceAtLeast(0)) }
                 status = "Time is up. Your answer notes have been saved on this device."
                 break
             }
@@ -406,6 +442,12 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                             Text("Past-paper attempt", style=MaterialTheme.typography.headlineSmall, fontWeight=FontWeight.Bold)
                             Text("${syllabus?.subject ?: "Exam"} · ${active.level} · ${active.session} ${active.year}", color=MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("Paper ${active.paperNumber} / ${active.variant}", style=MaterialTheme.typography.titleMedium)
+                            Surface(shape = RoundedCornerShape(12.dp), color = ShadeSurfaceVariant) {
+                                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    Text("CORTEX PRACTICE MEMORY", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                    Text(if (attemptFinished) "UNMARKED ACTIVITY" else "SESSION ACTIVE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
                             Text("Time remaining: ${attemptSeconds / 60}:${(attemptSeconds % 60).toString().padStart(2, '0')}", style=MaterialTheme.typography.headlineSmall, color=if (attemptSeconds < 60) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
                             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                                 Button(onClick = {
@@ -416,6 +458,7 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                                         attemptDeadlineMillis = 0L
                                         if (remaining == 0) {
                                             attemptFinished = true
+                                            syncPaperActivity(active, (attemptDurationMinutes * 60 - attemptSeconds).coerceAtLeast(0))
                                             status = "Time is up. Your answer notes have been saved on this device."
                                         } else {
                                             status = "Timer paused. Notes are saved locally."
@@ -431,6 +474,7 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                                         attemptRunning = false
                                         attemptDeadlineMillis = 0L
                                         attemptFinished = true
+                                        syncPaperActivity(active, (attemptDurationMinutes * 60 - attemptSeconds).coerceAtLeast(0))
                                         status = "Attempt finished. Notes are saved locally; review them against the mark scheme."
                                     },
                                     enabled = !attemptFinished,
@@ -456,7 +500,7 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                                 }) { Text("Mark scheme") }
                             }
                             OutlinedTextField(value=attemptNotes, onValueChange={ attemptNotes=it }, modifier=Modifier.fillMaxWidth().heightIn(min=220.dp), label={ Text("Answer sheet / working") }, placeholder={ Text("Write answers, working and question numbers here…") }, minLines=8)
-                            Text("Self-mark against the official mark scheme. This version does not automatically grade PDFs or award XP.", style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Practice activity syncs to Cortex for study planning. It remains unmarked: no score, grade, mastery or XP is inferred from this PDF attempt.", style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
                             if (attemptFinished) {
                                 OutlinedButton(
                                     onClick = { showRestartAttemptConfirm = true },
@@ -484,6 +528,7 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                                             attemptFinished = false
                                             attemptRunning = false
                                             attemptDeadlineMillis = 0L
+                                            attemptPrefs.edit().remove("event_id_${session.userId}:${active.id}").commit()
                                             showRestartAttemptConfirm = false
                                             status = "Fresh attempt ready. Start the timer when you are ready."
                                         }) { Text("Clear and restart") }
