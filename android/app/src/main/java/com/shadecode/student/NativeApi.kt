@@ -344,6 +344,36 @@ class NativeApi {
         )
     }
 
+    /** Read provider availability from the authenticated Supabase runtime without exposing secrets. */
+    fun loadCortexAiHealth(session: NativeSession): NativeCortexAiHealth {
+        require(session.accessToken.isNotBlank()) { "Sign in before checking Cortex AI configuration." }
+        val response = JSONObject(request("GET", "/functions/v1/cortex-ai-health", accessToken = session.accessToken))
+        val orderJson = response.optJSONArray("providerOrder") ?: JSONArray()
+        val order = buildList {
+            for (index in 0 until orderJson.length()) {
+                orderJson.optString(index).takeIf { it.isNotBlank() }?.let(::add)
+            }
+        }
+        val providerJson = response.optJSONObject("providers") ?: JSONObject()
+        val providers = linkedMapOf<String, NativeCortexProviderStatus>()
+        val keys = providerJson.keys()
+        while (keys.hasNext()) {
+            val name = keys.next()
+            val value = providerJson.optJSONObject(name) ?: continue
+            providers[name] = NativeCortexProviderStatus(
+                configured = value.optBoolean("configured", false),
+                multimodal = value.optBoolean("multimodal", false),
+            )
+        }
+        val runtime = response.optJSONObject("runtime")
+        return NativeCortexAiHealth(
+            status = response.optString("status", "unknown"),
+            providerOrder = order,
+            providers = providers,
+            maxChainMs = runtime?.optLong("maxChainMs")?.takeIf { it > 0 },
+        )
+    }
+
     private fun sessionFromAuthResponse(response: String, fallbackEmail: String): NativeSession {
         val json = JSONObject(response)
         val user = json.optJSONObject("user") ?: error("Supabase did not return a user.")
@@ -424,6 +454,15 @@ data class NativeGeminiDiagnostic(
     val model: String?,
     val latencyMs: Long?,
     val reason: String?,
+)
+
+data class NativeCortexProviderStatus(val configured: Boolean, val multimodal: Boolean)
+
+data class NativeCortexAiHealth(
+    val status: String,
+    val providerOrder: List<String>,
+    val providers: Map<String, NativeCortexProviderStatus>,
+    val maxChainMs: Long?,
 )
 
 data class NativeTask(val id: String, val subjectId: String, val title: String, val description: String, val dueDate: String?, val completed: Boolean)
