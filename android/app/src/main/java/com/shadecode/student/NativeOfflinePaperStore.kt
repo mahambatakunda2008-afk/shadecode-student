@@ -67,7 +67,7 @@ object NativeOfflinePaperStore {
                         pageCount = row.optInt("pageCount").takeIf { !row.isNull("pageCount") },
                     )
                 }.getOrNull() ?: continue
-                if (paper.userId == userId && file(context, paper) != null) add(paper)
+                if (paper.userId == userId && file(context, paper, verifyIntegrity = false) != null) add(paper)
             }
         }.distinctBy { it.id }.sortedByDescending { it.savedAt }
 
@@ -145,14 +145,14 @@ object NativeOfflinePaperStore {
         return list(context, userId)
     }
 
-    fun file(context: Context, paper: SavedPaper): File? {
+    fun file(context: Context, paper: SavedPaper, verifyIntegrity: Boolean = true): File? {
         if (!paper.fileName.matches(Regex("[a-f0-9]{64}\\.pdf"))) return null
         val candidate = File(root(context), paper.fileName)
         if (!candidate.isFile || candidate.length() <= 5 || candidate.length() > MAX_PAPER_BYTES) return null
         // A stored length mismatch catches many truncated or replaced files before showing them as saved.
         if (paper.bytes > 0L && candidate.length() != paper.bytes) return null
         if (readPdfHeader(candidate) != "%PDF-") return null
-        if (paper.sha256.matches(Regex("[a-f0-9]{64}")) && hashFile(candidate) != paper.sha256) return null
+        if (verifyIntegrity && paper.sha256.matches(Regex("[a-f0-9]{64}")) && hashFile(candidate) != paper.sha256) return null
         return candidate
     }
 
