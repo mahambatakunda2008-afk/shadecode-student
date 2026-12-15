@@ -31,6 +31,7 @@ object NativeOfflinePaperStore {
         val bytes: Long,
         val savedAt: Long,
         val userId: String,
+        val sha256: String = "",
     )
 
     private fun root(context: Context) = File(context.filesDir, "offline-papers").apply { mkdirs() }
@@ -57,6 +58,7 @@ object NativeOfflinePaperStore {
                         year = row.optInt("year"), paperNumber = row.optInt("paperNumber"), variant = row.optInt("variant"),
                         kind = row.optString("kind"), fileName = row.getString("fileName"), bytes = row.optLong("bytes"),
                         savedAt = row.optLong("savedAt"), userId = row.getString("userId"),
+                        sha256 = row.optString("sha256").lowercase(),
                     )
                 }.getOrNull() ?: continue
                 if (paper.userId == userId && file(context, paper) != null) add(paper)
@@ -125,6 +127,7 @@ object NativeOfflinePaperStore {
                     session = entry.optString("session"), year = entry.optInt("year"),
                     paperNumber = entry.optInt("paperNumber"), variant = entry.optInt("variant"), kind = entry.optString("kind"),
                     fileName = fileName, bytes = target.length(), savedAt = System.currentTimeMillis(), userId = userId,
+                    sha256 = expectedHash,
                 )
                 saved += paper
             } catch (_: Exception) {
@@ -141,7 +144,9 @@ object NativeOfflinePaperStore {
         if (!candidate.isFile || candidate.length() <= 5 || candidate.length() > MAX_PAPER_BYTES) return null
         // A stored length mismatch catches many truncated or replaced files before showing them as saved.
         if (paper.bytes > 0L && candidate.length() != paper.bytes) return null
-        return candidate.takeIf { readPdfHeader(it) == "%PDF-" }
+        if (readPdfHeader(candidate) != "%PDF-") return null
+        if (paper.sha256.matches(Regex("[a-f0-9]{64}")) && hashFile(candidate) != paper.sha256) return null
+        return candidate
     }
 
     fun openUri(context: Context, paper: SavedPaper): Uri {
@@ -221,12 +226,14 @@ object NativeOfflinePaperStore {
                 temp.copyTo(target, overwrite = true)
                 temp.delete()
             }
+            val downloadedHash = hashFile(target)
             val saved = SavedPaper(
                 id = paper.id,
                 title = "Paper ${paper.paperNumber} / ${paper.variant} · ${paper.kind.uppercase()}",
                 subject = subject, board = board, level = paper.level, session = paper.session, year = paper.year,
                 paperNumber = paper.paperNumber, variant = paper.variant, kind = paper.kind, fileName = fileName,
                 bytes = target.length(), savedAt = System.currentTimeMillis(), userId = userId,
+                sha256 = downloadedHash,
             )
             val all = list(context, userId).filterNot { it.id == paper.id } + saved
             writeIndex(context, userId, all)
@@ -246,7 +253,8 @@ object NativeOfflinePaperStore {
                 .put("id", p.id).put("title", p.title).put("subject", p.subject).put("board", p.board)
                 .put("level", p.level).put("session", p.session).put("year", p.year)
                 .put("paperNumber", p.paperNumber).put("variant", p.variant).put("kind", p.kind)
-                .put("fileName", p.fileName).put("bytes", p.bytes).put("savedAt", p.savedAt).put("userId", p.userId))
+                .put("fileName", p.fileName).put("bytes", p.bytes).put("savedAt", p.savedAt).put("userId", p.userId)
+                .put("sha256", p.sha256))
         }
         check(prefs(context).edit().putString(indexKey(userId), array.toString()).commit()) {
             "The paper downloaded, but its offline-library entry could not be saved."
