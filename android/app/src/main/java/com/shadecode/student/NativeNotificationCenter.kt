@@ -64,11 +64,14 @@ internal fun NativeNotificationCenterScreen(
         scope.launch {
             refreshing = true
             try {
-                val result = withContext(Dispatchers.IO) {
-                    api.loadNotifications(session) to api.loadNotificationPreferences(session)
+                val loadedNotifications = withContext(Dispatchers.IO) { api.loadNotifications(session) }
+                val loadedPreferences = try {
+                    withContext(Dispatchers.IO) { api.loadNotificationPreferences(session) }
+                } catch (_: Exception) {
+                    preferences
                 }
-                notifications = result.first.filter { preferencesForType(it.type, result.second) }
-                preferences = result.second
+                notifications = loadedNotifications.filter { preferencesForType(it.type, loadedPreferences) }
+                preferences = loadedPreferences
                 withContext(Dispatchers.IO) { store.saveNotificationCache(session.userId, notifications) }
                 error = null
                 offline = false
@@ -174,10 +177,18 @@ internal fun NativeNotificationCenterScreen(
                                 .clickable {
                                     scope.launch {
                                         if (item.readAt == null) {
-                                            runCatching { withContext(Dispatchers.IO) { api.markNotificationRead(session, item.id) } }
-                                            val updated = notifications.map { if (it.id == item.id) it.copy(readAt = Instant.now().toString()) else it }
-                                            notifications = updated
-                                            withContext(Dispatchers.IO) { store.saveNotificationCache(session.userId, updated) }
+                                            val marked = try {
+                                                withContext(Dispatchers.IO) { api.markNotificationRead(session, item.id) }
+                                                true
+                                            } catch (failure: Exception) {
+                                                error = failure.message ?: "Could not save the read state."
+                                                false
+                                            }
+                                            if (marked) {
+                                                val updated = notifications.map { if (it.id == item.id) it.copy(readAt = Instant.now().toString()) else it }
+                                                notifications = updated
+                                                withContext(Dispatchers.IO) { store.saveNotificationCache(session.userId, updated) }
+                                            }
                                         }
                                         item.href?.let { href -> onNavigate(nativeDestinationIndexForHref(href)) }
                                     }
