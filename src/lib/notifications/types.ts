@@ -1,4 +1,4 @@
-export type NotificationType = 'study_reminder' | 'streak' | 'achievement' | 'cortex_insight' | 'lesson_ready' | 'exam_ready' | 'exam_result' | 'deadline' | 'announcement' | 'system';
+export type NotificationType = 'study_reminder' | 'study_session' | 'study_plan_ready' | 'lesson_progress' | 'streak' | 'achievement' | 'cortex_insight' | 'lesson_ready' | 'exam_ready' | 'exam_result' | 'deadline' | 'announcement' | 'system';
 
 export interface NotificationItem {
   id: string;
@@ -43,7 +43,7 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
 export function isNotificationEnabled(type: NotificationType, preferences: NotificationPreferences): boolean {
   if (!preferences.enabled) return false;
   const map: Record<NotificationType, keyof NotificationPreferences> = {
-    study_reminder: 'studyReminders', streak: 'streaks', achievement: 'achievements', cortex_insight: 'cortexInsights',
+    study_reminder: 'studyReminders', study_session: 'studyReminders', study_plan_ready: 'studyReminders', lesson_progress: 'lessonReady', streak: 'streaks', achievement: 'achievements', cortex_insight: 'cortexInsights',
     lesson_ready: 'lessonReady', exam_ready: 'examReady', exam_result: 'examResults', deadline: 'deadlines',
     announcement: 'announcements', system: 'system',
   };
