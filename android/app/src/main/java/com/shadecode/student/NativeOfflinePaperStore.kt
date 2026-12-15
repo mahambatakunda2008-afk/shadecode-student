@@ -32,6 +32,9 @@ object NativeOfflinePaperStore {
         val savedAt: Long,
         val userId: String,
         val sha256: String = "",
+        val sourceUrl: String? = null,
+        val catalogFileSizeBytes: Long = 0L,
+        val pageCount: Int? = null,
     )
 
     private fun root(context: Context) = File(context.filesDir, "offline-papers").apply { mkdirs() }
@@ -59,6 +62,9 @@ object NativeOfflinePaperStore {
                         kind = row.optString("kind"), fileName = row.getString("fileName"), bytes = row.optLong("bytes"),
                         savedAt = row.optLong("savedAt"), userId = row.getString("userId"),
                         sha256 = row.optString("sha256").lowercase(),
+                        sourceUrl = row.optString("sourceUrl").takeIf { it.startsWith("https://") },
+                        catalogFileSizeBytes = row.optLong("catalogFileSizeBytes"),
+                        pageCount = row.optInt("pageCount").takeIf { !row.isNull("pageCount") },
                     )
                 }.getOrNull() ?: continue
                 if (paper.userId == userId && file(context, paper) != null) add(paper)
@@ -127,7 +133,8 @@ object NativeOfflinePaperStore {
                     session = entry.optString("session"), year = entry.optInt("year"),
                     paperNumber = entry.optInt("paperNumber"), variant = entry.optInt("variant"), kind = entry.optString("kind"),
                     fileName = fileName, bytes = target.length(), savedAt = System.currentTimeMillis(), userId = userId,
-                    sha256 = expectedHash,
+                    sha256 = expectedHash, sourceUrl = entry.optString("source").takeIf { it.startsWith("https://") },
+                    catalogFileSizeBytes = entry.optLong("fileSizeBytes"), pageCount = entry.optInt("pageCount").takeIf { !entry.isNull("pageCount") },
                 )
                 saved += paper
             } catch (_: Exception) {
@@ -214,6 +221,9 @@ object NativeOfflinePaperStore {
             }
             // Some servers omit Content-Length, but when it is present the received byte
             // count must match it. Never promote a truncated response into the offline library.
+            if (paper.fileSizeBytes > 0L && total != paper.fileSizeBytes) {
+                throw IllegalStateException("The downloaded file does not match the catalogue size. Please retry.")
+            }
             if (declaredLength >= 0L && total != declaredLength) {
                 throw IllegalStateException(
                     "The paper download was incomplete ($total of $declaredLength bytes). Please retry."
@@ -234,6 +244,9 @@ object NativeOfflinePaperStore {
                 paperNumber = paper.paperNumber, variant = paper.variant, kind = paper.kind, fileName = fileName,
                 bytes = target.length(), savedAt = System.currentTimeMillis(), userId = userId,
                 sha256 = downloadedHash,
+                sourceUrl = paper.sourceUrl,
+                catalogFileSizeBytes = paper.fileSizeBytes,
+                pageCount = paper.pageCount,
             )
             val all = list(context, userId).filterNot { it.id == paper.id } + saved
             writeIndex(context, userId, all)
@@ -254,7 +267,8 @@ object NativeOfflinePaperStore {
                 .put("level", p.level).put("session", p.session).put("year", p.year)
                 .put("paperNumber", p.paperNumber).put("variant", p.variant).put("kind", p.kind)
                 .put("fileName", p.fileName).put("bytes", p.bytes).put("savedAt", p.savedAt).put("userId", p.userId)
-                .put("sha256", p.sha256))
+                .put("sha256", p.sha256).put("sourceUrl", p.sourceUrl)
+                .put("catalogFileSizeBytes", p.catalogFileSizeBytes).put("pageCount", p.pageCount))
         }
         check(prefs(context).edit().putString(indexKey(userId), array.toString()).commit()) {
             "The paper downloaded, but its offline-library entry could not be saved."
