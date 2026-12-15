@@ -1162,14 +1162,33 @@ internal fun ProfileNativeScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                value = studyLevel,
-                onValueChange = { studyLevel = it; message = null },
-                label = { Text("Education stage / study level") },
-                supportingText = { Text("Examples: primary, lower-secondary, o-level, a-level, university, tvet, independent") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
+            Text("Study stage", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            val studyStages = listOf(
+                "Primary" to "primary",
+                "Lower secondary" to "lower-secondary",
+                "O Level" to "o-level",
+                "AS Level" to "as-level",
+                "A Level" to "a-level",
+                "University" to "university",
+                "TVET / Polytechnic" to "tvet",
+                "Independent study" to "independent",
             )
+            studyStages.chunked(2).forEach { stageRow ->
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    stageRow.forEach { (label, code) ->
+                        androidx.compose.material3.FilterChip(
+                            selected = studyLevel.equals(code, ignoreCase = true),
+                            onClick = { studyLevel = code; message = null },
+                            label = { Text(label, maxLines = 1) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    if (stageRow.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
         }
         item {
             Spacer(Modifier.height(8.dp))
@@ -1186,7 +1205,7 @@ internal fun ProfileNativeScreen(
         }
         items(filtered, key = { it.code }) { option ->
             Row(
-                Modifier.fillMaxWidth().background(ShadeSurface, RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
+                Modifier.fillMaxWidth().background(ShadeSurface, MaterialTheme.shapes.medium).padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Checkbox(
@@ -1227,7 +1246,7 @@ internal fun ProfileNativeScreen(
             if (failure != null) Text(failure!!, color = MaterialTheme.colorScheme.error)
             if (message != null) Text(message!!, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Column(
-                Modifier.fillMaxWidth().background(ShadeSurface, RoundedCornerShape(16.dp)).padding(16.dp),
+                Modifier.fillMaxWidth().background(ShadeSurface, MaterialTheme.shapes.medium).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text("Cortex AI", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
