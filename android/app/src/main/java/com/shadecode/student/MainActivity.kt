@@ -1757,7 +1757,7 @@ internal fun SnapExtractScreen(padding: PaddingValues, session: NativeSession, s
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         listOf("check" to "Mark Mode", "help" to "Help Mode").forEachIndexed { index, option ->
-                            androidx.compose.material3.FilterChip(
+                            androidx.compose.material3.SegmentedButton(
                                 selected = verifyMode == option.first,
                                 onClick = {
                                     verifyMode = option.first
@@ -1765,6 +1765,7 @@ internal fun SnapExtractScreen(padding: PaddingValues, session: NativeSession, s
                                     cloudVerifyConsent = false
                                     localHelpResult = null
                                 },
+                                shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(index = index, count = 2),
                             ) { Text(option.second, maxLines = 1) }
                         }
                     }
@@ -1871,7 +1872,7 @@ internal fun SnapExtractScreen(padding: PaddingValues, session: NativeSession, s
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             listOf("hint", "method", "solution").forEachIndexed { index, level ->
-                                androidx.compose.material3.FilterChip(
+                                androidx.compose.material3.SegmentedButton(
                                     selected = helpLevel == level,
                                     onClick = {
                                         helpLevel = level
@@ -1879,6 +1880,7 @@ internal fun SnapExtractScreen(padding: PaddingValues, session: NativeSession, s
                                         cloudVerifyConsent = false
                                         localHelpResult = null
                                     },
+                                    shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(index = index, count = 3),
                                 ) { Text(level.replaceFirstChar { it.uppercase() }, maxLines = 1) }
                             }
                         }
