@@ -132,7 +132,7 @@ async function loadLearnerEvidence(supabase:any,userId:string,subject:string,tar
  if(compact.length)sections.push(JSON.stringify(compact));
  if(paperActivity)sections.push("UNMARKED PAST-PAPER PRACTICE ACTIVITY (activity evidence only, NOT a score or mastery measure):",JSON.stringify(paperActivity),"Use this only to avoid repeatedly recommending the same full-paper practice and to help plan balanced study. Never infer correctness, ability, topic mastery, exam grade or completion quality from an unmarked paper. Ask the learner to review against a verified mark scheme or submit structured answers before scoring.");
  sections.push("Adapt sequence: address directly related weak prerequisites first; for low mastery or high uncertainty/error, slow down and use prerequisite explanation plus guided worked example; for improving performance, increase challenge gradually; for stale topics, use brief retrieval before new material. Estimates are uncertain, not proof of mastery. Never reveal this diagnostic summary. Never change correctness, verified curriculum scope, marking, grades or access decisions. If evidence is sparse, teach normally.");
- return sections.join("\\n");
+ return sections.join("\n");
 }
 
 function presentationGuidance(subject:string,topic:string){
