@@ -1143,8 +1143,10 @@ internal fun ProfileNativeScreen(
     var notificationCategoriesExpanded by remember { mutableStateOf(false) }
     var notificationPreferenceError by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(session.accessToken) {
+        notificationPreferences = withContext(Dispatchers.IO) { sessionStore.readNotificationPreferencesCache(session.userId) }
         try {
             notificationPreferences = withContext(Dispatchers.IO) { api.loadNotificationPreferences(session) }
+            withContext(Dispatchers.IO) { sessionStore.saveNotificationPreferencesCache(session.userId, notificationPreferences) }
             notificationPreferenceError = null
         } catch (error: Exception) {
             notificationPreferenceError = error.message ?: "Notification preferences could not be loaded."
@@ -1161,6 +1163,7 @@ internal fun ProfileNativeScreen(
         scope.launch {
             try {
                 notificationPreferences = withContext(Dispatchers.IO) { api.saveNotificationPreferences(session, updated) }
+                withContext(Dispatchers.IO) { sessionStore.saveNotificationPreferencesCache(session.userId, notificationPreferences) }
             } catch (error: Exception) {
                 notificationPreferences = previous
                 notificationPreferenceError = error.message ?: "Could not save notification preferences."
@@ -1339,7 +1342,7 @@ internal fun ProfileNativeScreen(
                     Text(if (notificationCategoriesExpanded) "Hide categories" else "Choose notification categories")
                 }
                 if (notificationCategoriesExpanded) {
-                    NativeNotificationPreferenceRow("Study reminders", notificationPreferences.studyReminders, notificationPreferences.enabled && !notificationPreferencesSaving) { updateNotificationPreferences(notificationPreferences.copy(studyReminders = it)) }
+                    NativeNotificationPreferenceRow("Study reminders", notificationPreferences.studyReminders, notificationPreferences.enabled && !notificationPreferencesLoading && !notificationPreferencesSaving) { updateNotificationPreferences(notificationPreferences.copy(studyReminders = it)) }
                     NativeNotificationPreferenceRow("Streaks", notificationPreferences.streaks, notificationPreferences.enabled && !notificationPreferencesSaving) { updateNotificationPreferences(notificationPreferences.copy(streaks = it)) }
                     NativeNotificationPreferenceRow("Achievements", notificationPreferences.achievements, notificationPreferences.enabled && !notificationPreferencesSaving) { updateNotificationPreferences(notificationPreferences.copy(achievements = it)) }
                     NativeNotificationPreferenceRow("Cortex insights", notificationPreferences.cortexInsights, notificationPreferences.enabled && !notificationPreferencesSaving) { updateNotificationPreferences(notificationPreferences.copy(cortexInsights = it)) }
@@ -1383,6 +1386,7 @@ internal fun ProfileNativeScreen(
                                                 triggerAtMillis = calendar.timeInMillis,
                                                 channel = NativeNotifications.CHANNEL_STUDY,
                                                 destination = "plan",
+                                                accountId = session.userId,
                                             )
                                             message = "Study reminder scheduled on this device."
                                         }
