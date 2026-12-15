@@ -69,7 +69,8 @@ function categoryEnabled(type: string, prefs: Record<string, unknown> | null): b
       study_reminder: "study_reminders", streak: "streaks", achievement: "achievements",
       cortex_insight: "cortex_insights", lesson_ready: "lesson_ready", exam_ready: "exam_ready",
       exam_result: "exam_results", deadline: "deadlines", task_deadline: "deadlines",
-      announcement: "announcements", system: "system",
+      announcement: "announcements", study_session: "study_reminders", study_plan_ready: "study_reminders",
+      lesson_progress: "lesson_ready", system: "system",
     } as Record<string, string>)[type.toLowerCase()] || "system";
     return !prefs || prefs[field] !== false;
   }
