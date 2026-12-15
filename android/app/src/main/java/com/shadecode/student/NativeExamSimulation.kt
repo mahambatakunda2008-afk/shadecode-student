@@ -200,7 +200,7 @@ fun NativeExamSimulationScreen(
                 secondsLeft = durationSeconds
                 deadlineMillis = System.currentTimeMillis() + durationSeconds * 1000L
                 taking = true
-                status = "Paper ready. Your answers stay on this screen until you submit."
+                status = if (response.optString("generationMode") == "deterministic_fallback") "Cortex AI was unavailable. A deterministic practice paper was built; your answers stay on this screen until you submit." else "Paper ready. Your answers stay on this screen until you submit."
             } catch (e: Exception) {
                 error = e.message ?: "Could not generate the paper."
             } finally {
