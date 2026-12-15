@@ -96,10 +96,20 @@ internal fun NativeVirtualLabScreen(
             }
         }
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Physics", "Biology", "Chemistry").forEach { name ->
-                    if (activity == name) Button(onClick = { activity = name }, modifier = Modifier.weight(1f)) { Text(name) }
-                    else OutlinedButton(onClick = { activity = name }, modifier = Modifier.weight(1f)) { Text(name) }
+            androidx.compose.material3.SingleChoiceSegmentedButtonRow(
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                listOf("Physics", "Biology", "Chemistry").forEachIndexed { index, name ->
+                    androidx.compose.material3.SegmentedButton(
+                        selected = activity == name,
+                        onClick = { activity = name },
+                        shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(
+                            index = index,
+                            count = 3,
+                        ),
+                    ) {
+                        Text(name, maxLines = 1)
+                    }
                 }
             }
         }
@@ -182,7 +192,7 @@ internal fun NativeVirtualLabScreen(
             }
         }
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant), shape = RoundedCornerShape(16.dp)) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant), shape = MaterialTheme.shapes.medium) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Practical integrity", fontWeight = FontWeight.Bold)
                     Text("The notebook preserves what you enter. It does not certify physical practical competence. Use real apparatus, follow teacher instructions and record actual observations.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
@@ -194,7 +204,7 @@ internal fun NativeVirtualLabScreen(
 
 @Composable
 private fun LabCard(title: String, description: String, content: @Composable ColumnScope.() -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(18.dp)) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = MaterialTheme.shapes.large) {
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
@@ -213,7 +223,7 @@ private fun ResultLine(label: String, value: String) {
 
 @Composable
 internal fun NativeVirtualLabEntryCard(onOpen: () -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(18.dp)) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = MaterialTheme.shapes.large) {
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Virtual Lab", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text("Run native Physics, Biology and Chemistry investigations. Save repeat measurements in an offline notebook on this device.", color = MaterialTheme.colorScheme.onSurfaceVariant)
