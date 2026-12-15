@@ -158,7 +158,7 @@ async function processJob(
   const { error: notificationError } = await supabase
     .from("app_notifications")
     .upsert({
-      user_id: userId,
+      user_id: job.user_id,
       type: "exam_result",
       priority: payload.percentage < 50 ? "high" : "normal",
       title: `Your ${payload.subject.slice(0, 70)} result is ready`,
