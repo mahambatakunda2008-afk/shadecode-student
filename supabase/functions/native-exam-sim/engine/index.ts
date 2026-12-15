@@ -8,17 +8,19 @@
  * (battles, server-side re-marking, bug reports).
  */
 
-import type { ExamQuestion, GeneratedExam } from "../_shared/exam-types.ts";
-import { tokenize } from "../_shared/topicMastery/resolver.ts";
 import { chemistryGenerators } from "./generators/chemistry.ts";
 import { computingGenerators } from "./generators/computing.ts";
 import { mathsGenerators } from "./generators/maths.ts";
 import { mathsJuniorGenerators } from "./generators/mathsJunior.ts";
 import { physicsGenerators } from "./generators/physics.ts";
 import { type NumericSpec } from "./numeric.ts";
-import { mistakesFor } from "./mistakes.ts";
-import { createRng, freshSeed } from "./rng.ts";
 import type { EngineLevel, EngineSubject, QuestionGenerator } from "./types.ts";
+
+type ExamQuestion = { id:string; type:"multiple_choice"|"short_answer"|"structured"|"essay"; question:string; options?:string[]; correctOptionIndex?:number; marks:number; topic:string; difficulty:"easy"|"medium"|"hard"; modelAnswer?:string; markingCriteria?:string; numeric?:NumericSpec; };
+type GeneratedExam = { subject:string; title:string; questions:ExamQuestion[]; totalMarks:number; durationMinutes:number; difficulty:string; topics:string[]; };
+function tokenize(value:string):string[]{return value.normalize("NFKD").toLowerCase().replace(/[\\u0300-\\u036f]/g,"").match(/[a-z0-9]+/g)??[];}
+function freshSeed():number{return(Date.now()^Math.floor(Math.random()*0xffffffff))>>>0;}
+function createRng(seed:number){let state=(Math.floor(seed)>>>0)||0x9e3779b9;const next=()=>{state=(state+0x6d2b79f5)>>>0;let t=state;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};const int=(min:number,max:number)=>min+Math.floor(next()*(max-min+1));const pick=<T,>(items:readonly T[]):T=>items[int(0,items.length-1)];const shuffle=<T,>(items:readonly T[]):T[]=>{const copy=[...items];for(let i=copy.length-1;i>0;i--){const j=int(0,i);[copy[i],copy[j]]=[copy[j],copy[i]];}return copy;};return{next,int,pick,shuffle};}
 
 export const ALL_GENERATORS: QuestionGenerator[] = [...mathsGenerators, ...mathsJuniorGenerators, ...physicsGenerators, ...chemistryGenerators, ...computingGenerators];
 
