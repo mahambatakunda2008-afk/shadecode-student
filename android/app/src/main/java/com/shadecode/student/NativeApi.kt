@@ -310,7 +310,7 @@ class NativeApi {
     }
 
     fun loadExamPapers(session: NativeSession, syllabusId: String, level: String, examSession: String, year: Int): List<NativeExamPaper> {
-        val query = "/rest/v1/past_papers?select=id,level,session,year,paper_number,variant,kind,file_path,source_url" +
+        val query = "/rest/v1/past_papers?select=id,level,session,year,paper_number,variant,kind,file_path,source_url,file_size_bytes,page_count" +
             "&syllabus_id=eq.${java.net.URLEncoder.encode(syllabusId, "UTF-8")}" +
             "&level=eq.${java.net.URLEncoder.encode(level, "UTF-8")}" +
             "&session=eq.${java.net.URLEncoder.encode(examSession, "UTF-8")}" +
@@ -319,7 +319,7 @@ class NativeApi {
         return buildList {
             for (i in 0 until rows.length()) {
                 val row = rows.getJSONObject(i)
-                add(NativeExamPaper(row.getString("id"), row.optString("level"), row.optString("session"), row.optInt("year"), row.optInt("paper_number"), row.optInt("variant"), row.optString("kind"), row.optString("file_path"), row.optString("source_url").takeIf { it.startsWith("http") }))
+                add(NativeExamPaper(row.getString("id"), row.optString("level"), row.optString("session"), row.optInt("year"), row.optInt("paper_number"), row.optInt("variant"), row.optString("kind"), row.optString("file_path"), row.optString("source_url").takeIf { it.startsWith("http") }, row.optLong("file_size_bytes"), row.optInt("page_count").takeIf { !row.isNull("page_count") }))
             }
         }
     }
@@ -450,4 +450,4 @@ data class NativeTimetableSlot(val id: String, val subject: String, val startTim
 
 data class NativeExamSyllabus(val id:String,val subject:String,val board:String,val levels:List<String>)
 data class NativeExamFacets(val levels:List<String>,val sessions:List<String>,val years:List<Int>)
-data class NativeExamPaper(val id:String,val level:String,val session:String,val year:Int,val paperNumber:Int,val variant:Int,val kind:String,val filePath:String,val sourceUrl:String?)
+data class NativeExamPaper(val id:String,val level:String,val session:String,val year:Int,val paperNumber:Int,val variant:Int,val kind:String,val filePath:String,val sourceUrl:String?,val fileSizeBytes:Long=0L,val pageCount:Int?=null)
