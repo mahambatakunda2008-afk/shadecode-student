@@ -371,7 +371,7 @@ class NativeApi {
             status = response.optString("status", "unknown"),
             providerOrder = order,
             providers = providers,
-            maxChainMs = runtime?.optLong("maxChainMs")?.takeIf { it > 0 },
+            maxChainMs = (runtime?.optLong("maxProviderChainMs") ?: runtime?.optLong("maxChainMs"))?.takeIf { it > 0 },
         )
     }
 
