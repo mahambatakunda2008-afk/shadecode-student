@@ -101,9 +101,10 @@ internal fun NativeVirtualLabScreen(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 listOf("Physics", "Biology", "Chemistry").forEachIndexed { index, name ->
-                    androidx.compose.material3.FilterChip(
+                    androidx.compose.material3.SegmentedButton(
                         selected = activity == name,
                         onClick = { activity = name },
+                        shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(index = index, count = 3),
                     ) {
                         Text(name, maxLines = 1)
                     }
