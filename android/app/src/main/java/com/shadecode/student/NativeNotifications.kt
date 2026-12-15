@@ -15,7 +15,7 @@ import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
-import androidx.work.Worker
+import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import java.util.concurrent.TimeUnit
 
@@ -38,6 +38,7 @@ internal object NativeNotifications {
     const val KEY_BODY = "notification_body"
     const val KEY_CHANNEL = "notification_channel"
     const val KEY_DESTINATION = "notification_destination"
+    const val KEY_USER_ID = "notification_user_id"
 
     fun createChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -72,6 +73,7 @@ internal object NativeNotifications {
         triggerAtMillis: Long,
         channel: String = CHANNEL_STUDY,
         destination: String = "home",
+        accountId: String? = null,
     ) {
         require(id.isNotBlank()) { "Reminder ID cannot be blank." }
         require(title.isNotBlank()) { "Reminder title cannot be blank." }
@@ -85,6 +87,7 @@ internal object NativeNotifications {
             .putString(KEY_BODY, body.take(500))
             .putString(KEY_CHANNEL, channel)
             .putString(KEY_DESTINATION, destination.take(80))
+            .putString(KEY_USER_ID, accountId)
             .build()
         val request = OneTimeWorkRequestBuilder<NativeReminderWorker>()
             .setInitialDelay(delay, TimeUnit.MILLISECONDS)
@@ -155,14 +158,23 @@ internal object NativeNotifications {
 internal class NativeReminderWorker(
     context: Context,
     parameters: WorkerParameters,
-) : Worker(context, parameters) {
-    override fun doWork(): Result {
-        return if (NativeNotifications.deliver(applicationContext, inputData)) {
-            Result.success()
-        } else {
-            // Permission denial is not a transient delivery failure. Do not retry
-            // in the background or repeatedly wake the device.
-            Result.success()
+) : CoroutineWorker(context, parameters) {
+    override suspend fun doWork(): Result {
+        val accountId = inputData.getString(NativeNotifications.KEY_USER_ID)
+        if (!accountId.isNullOrBlank()) {
+            val preferences = NativeStore(applicationContext).readNotificationPreferencesCache(accountId)
+            val categoryEnabled = when (inputData.getString(NativeNotifications.KEY_CHANNEL)) {
+                NativeNotifications.CHANNEL_STUDY -> preferences.studyReminders
+                NativeNotifications.CHANNEL_TASKS -> preferences.deadlines
+                NativeNotifications.CHANNEL_EXAMS -> preferences.examReady || preferences.examResults
+                NativeNotifications.CHANNEL_ANNOUNCEMENTS -> preferences.announcements
+                NativeNotifications.CHANNEL_SYSTEM -> preferences.system
+                else -> false
+            }
+            if (!preferences.enabled || !categoryEnabled) return Result.success()
         }
+        // Permission denial is not transient. Do not retry or repeatedly wake the device.
+        NativeNotifications.deliver(applicationContext, inputData)
+        return Result.success()
     }
 }
