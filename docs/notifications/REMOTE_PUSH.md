@@ -22,7 +22,8 @@ Do not treat local WorkManager reminders as a substitute for remote push.
 - Deployed `register-push-device` with JWT verification enabled. It authenticates the caller, derives the user ID from the verified session, and supports token registration/rotation and device unregistration. Raw tokens are not returned or logged.
 - Added Firebase Messaging SDK, an optional programmatic Firebase initializer, a native messaging service, and authenticated token registration on sign-in/token refresh.
 - Added canonical-notification fetch on data-message receipt. The client ignores push title/body payloads, fetches the stored notification by ID, applies the learner's global/category preferences, and opens the relevant native destination.
-- The integration remains dormant until Firebase build configuration is supplied. No Firebase secrets or JSON config are committed.
+- Added and deployed `send-push-notification`, an internal-only FCM HTTP v1 sender. It accepts only a notification ID, reads the recipient and preferences from Supabase, sends a data-only payload, and removes unregistered tokens.
+- The sender remains inactive until `FCM_SERVICE_ACCOUNT_JSON` is configured. Android token registration remains dormant until Firebase build configuration is supplied. No Firebase secrets or JSON config are committed.
 
 ## Target architecture
 
@@ -116,7 +117,8 @@ credentials to Android. Do not log raw FCM tokens.
 - [x] Authenticated token registration and token-refresh handling added.
 - [x] Logout revocation wired through the native session store.
 - [ ] Supabase token table and RLS verified.
-- [ ] FCM HTTP v1 sender deployed with protected service-account secret.
+- [x] FCM HTTP v1 sender deployed with internal service-role authorization.
+- [ ] `FCM_SERVICE_ACCOUNT_JSON` configured as a protected Supabase Edge Function secret.
 - [ ] Notification producers connected to the sender.
 - [ ] Foreground, background, terminated, denied-permission and token-rotation
       behavior tested on a real Android device.
