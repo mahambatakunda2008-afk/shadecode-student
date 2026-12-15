@@ -489,10 +489,10 @@ class NativeApi {
     fun loadNotificationPreferences(session: NativeSession): NativeNotificationPreferences {
         val rows = JSONArray(request(
             "GET",
-            "/rest/v1/notification_preferences?select=enabled,study_reminders,streaks,achievements,cortex_insights,lesson_ready,exam_ready,exam_results,deadlines,announcements,system&user_id=eq.${session.userId}&limit=1",
+            "/rest/v1/notification_preferences?select=enabled,study_reminders,streaks,achievements,cortex_insights,lesson_ready,exam_ready,exam_results,deadlines,announcements,system,timezone,quiet_hours_start,quiet_hours_end&user_id=eq.${session.userId}&limit=1",
             accessToken = session.accessToken,
         ))
-        if (rows.length() == 0) return NativeNotificationPreferences()
+        if (rows.length() == 0) return saveNotificationPreferences(session, NativeNotificationPreferences())
         return rows.getJSONObject(0).toNativeNotificationPreferences()
     }
 
@@ -510,6 +510,10 @@ class NativeApi {
             .put("deadlines", preferences.deadlines)
             .put("announcements", preferences.announcements)
             .put("system", preferences.system)
+            .put("engagement_reminders", preferences.studyReminders)
+            .put("timezone", java.time.ZoneId.systemDefault().id)
+            .put("quiet_hours_start", "21:00:00")
+            .put("quiet_hours_end", "08:00:00")
             .put("updated_at", java.time.Instant.now().toString())
         val rows = JSONArray(request(
             "POST",
