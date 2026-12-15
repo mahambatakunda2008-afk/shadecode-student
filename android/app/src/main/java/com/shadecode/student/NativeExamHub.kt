@@ -59,6 +59,7 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
     var attemptRunning by remember(session.userId) { mutableStateOf(false) }
     var attemptDeadlineMillis by remember(session.userId) { mutableLongStateOf(0L) }
     var attemptFinished by remember(session.userId) { mutableStateOf(false) }
+    var activitySyncPending by remember(session.userId) { mutableStateOf(false) }
     var showRestartAttemptConfirm by remember(session.userId) { mutableStateOf(false) }
     var showStarterPackPrompt by remember(session.userId) { mutableStateOf(false) }
     var starterPackBusy by remember(session.userId) { mutableStateOf(false) }
@@ -96,9 +97,11 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                     api.recordPastPaperActivity(session, paper.id, eventId, durationSeconds.coerceIn(0, 14_400))
                 }
                 attemptPrefs.edit().remove("pending_$eventId").putBoolean("synced_$eventId", true).apply()
+                activitySyncPending = attemptPrefs.all.keys.any { it.startsWith("pending_") }
                 status = "Practice activity synced to Cortex. No score or mastery was inferred."
             } catch (_: Exception) {
                 attemptPrefs.edit().putString("pending_$eventId", "${paper.id}|${durationSeconds.coerceIn(0, 14_400)}").apply()
+                activitySyncPending = true
                 status = "Attempt saved on this device. Cortex will sync when a connection is available."
             }
         }
@@ -126,6 +129,7 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
     LaunchedEffect(session.userId) {
         offlinePapers = withContext(Dispatchers.IO) { NativeOfflinePaperStore.importBundled(context, session.userId) }
         val pending = attemptPrefs.all.filterKeys { it.startsWith("pending_") }
+        activitySyncPending = pending.isNotEmpty()
         for ((pendingKey, raw) in pending) {
             val eventId = pendingKey.removePrefix("pending_")
             val payload = raw as? String ?: continue
@@ -136,6 +140,7 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                     api.recordPastPaperActivity(session, paperId, eventId, duration.coerceIn(0, 14_400))
                 }
                 attemptPrefs.edit().remove(pendingKey).putBoolean("synced_$eventId", true).apply()
+                activitySyncPending = attemptPrefs.all.keys.any { it.startsWith("pending_") }
             } catch (_: Exception) {
                 break
             }
@@ -501,6 +506,12 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                             }
                             OutlinedTextField(value=attemptNotes, onValueChange={ attemptNotes=it }, modifier=Modifier.fillMaxWidth().heightIn(min=220.dp), label={ Text("Answer sheet / working") }, placeholder={ Text("Write answers, working and question numbers here…") }, minLines=8)
                             Text("Practice activity syncs to Cortex for study planning. It remains unmarked: no score, grade, mastery or XP is inferred from this PDF attempt.", style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (activitySyncPending && attemptFinished) {
+                                OutlinedButton(
+                                    onClick = { syncPaperActivity(active, (attemptDurationMinutes * 60 - attemptSeconds).coerceAtLeast(0)) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) { Text("Sync practice to Cortex") }
+                            }
                             if (attemptFinished) {
                                 OutlinedButton(
                                     onClick = { showRestartAttemptConfirm = true },
