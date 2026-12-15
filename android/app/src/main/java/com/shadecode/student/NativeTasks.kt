@@ -38,6 +38,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.util.UUID
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 
 @Composable
 internal fun NativeTasksScreen(
@@ -61,10 +64,12 @@ internal fun NativeTasksScreen(
         loading = true
         val cached = withContext(Dispatchers.IO) { store.readTasks(session.userId) }
         tasks = cached
+        scheduleTaskReminders(context, cached)
         if (cached.isNotEmpty()) message = "Showing tasks saved on this device."
         try {
             val latest = withContext(Dispatchers.IO) { api.loadTasks(session) }
             tasks = latest
+            scheduleTaskReminders(context, latest)
             withContext(Dispatchers.IO) { store.saveTasks(session.userId, latest) }
             message = null
         } catch (_: Exception) {
@@ -230,6 +235,7 @@ internal fun NativeTasksScreen(
                             if (checked && !task.completed) {
                                 val completedTasks = tasks.map { if (it.id == task.id) it.copy(completed = true) else it }
                                 tasks = completedTasks
+                                NativeNotifications.cancelReminder(context, "task-" + task.id)
                                 scope.launch {
                                     try {
                                         withContext(Dispatchers.IO) { api.completeTask(session, task.id) }
@@ -250,6 +256,7 @@ internal fun NativeTasksScreen(
                                         } else {
                                             val revertedTasks = tasks.map { if (it.id == task.id) it.copy(completed = false) else it }
                                             tasks = revertedTasks
+                                            scheduleTaskReminders(context, revertedTasks)
                                             withContext(Dispatchers.IO) { store.saveTasks(session.userId, revertedTasks) }
                                             message = "Could not complete this task. Your task remains unchanged."
                                         }
@@ -288,6 +295,7 @@ internal fun NativeTasksScreen(
                         try {
                             val latest = withContext(Dispatchers.IO) { api.loadTasks(session) }
                             tasks = latest
+                            scheduleTaskReminders(context, latest)
                             withContext(Dispatchers.IO) { store.saveTasks(session.userId, latest) }
                             message = "Tasks refreshed."
                         } catch (_: Exception) {
@@ -300,6 +308,39 @@ internal fun NativeTasksScreen(
                 enabled = !loading,
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(if (loading) "Refreshing…" else "Refresh tasks") }
+        }
+    }
+}
+
+/** Schedule one gentle 08:00 local reminder for each dated, incomplete task. */
+private fun scheduleTaskReminders(context: Context, tasks: List<NativeTask>) {
+    if (!NativeNotifications.notificationsAllowed(context)) return
+    val now = System.currentTimeMillis()
+    tasks.forEach { task ->
+        val id = "task-" + task.id
+        if (task.completed || task.dueDate.isNullOrBlank()) {
+            NativeNotifications.cancelReminder(context, id)
+        } else {
+            val trigger = runCatching {
+                LocalDate.parse(task.dueDate.take(10))
+                    .atTime(LocalTime.of(8, 0))
+                    .atZone(ZoneId.systemDefault())
+                    .toInstant()
+                    .toEpochMilli()
+            }.getOrNull()
+            if (trigger == null || trigger <= now) {
+                NativeNotifications.cancelReminder(context, id)
+            } else {
+                NativeNotifications.scheduleReminder(
+                    context = context,
+                    id = id,
+                    title = "Task deadline",
+                    body = task.title + " is due today.",
+                    triggerAtMillis = trigger,
+                    channel = NativeNotifications.CHANNEL_TASKS,
+                    destination = "home",
+                )
+            }
         }
     }
 }
