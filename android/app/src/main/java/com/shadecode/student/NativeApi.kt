@@ -351,7 +351,8 @@ class NativeApi {
         val orderJson = response.optJSONArray("providerOrder") ?: JSONArray()
         val order = buildList {
             for (index in 0 until orderJson.length()) {
-                orderJson.optString(index).takeIf { it.isNotBlank() }?.let(::add)
+                val provider = orderJson.optString(index)
+                if (provider.isNotBlank()) add(provider)
             }
         }
         val providerJson = response.optJSONObject("providers") ?: JSONObject()
