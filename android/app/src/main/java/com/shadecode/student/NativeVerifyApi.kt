@@ -7,9 +7,10 @@ import java.util.UUID
 
 data class NativeVerifyVisualEvidence(val label: String, val annotation: String, val bytes: ByteArray)
 
-/** Authenticated adapter for the shared web Cortex Verify endpoint. */
+/** Native-first authenticated adapter for the Supabase Cortex Verify Edge Function. */
 class NativeVerifyApi(
-    private val baseUrl: String = BuildConfig.APP_BASE_URL,
+    private val supabaseUrl: String = BuildConfig.SUPABASE_URL,
+    private val anonKey: String = BuildConfig.SUPABASE_ANON_KEY,
 ) {
     fun submit(
         session: NativeSession,
@@ -26,18 +27,19 @@ class NativeVerifyApi(
         require(question.isNotBlank() || studentAnswer.isNotBlank() || visualEvidence.isNotEmpty()) { "Add a question, extracted working or visual evidence first." }
         if (mode == "help") require(helpLevel in setOf("hint", "method", "solution")) { "Choose a valid help level." }
 
-        val configuredBaseUrl = baseUrl.trim().trimEnd('/')
-        require(configuredBaseUrl.startsWith("https://")) {
+        val configuredSupabaseUrl = supabaseUrl.trim().trimEnd('/')
+        require(configuredSupabaseUrl.startsWith("https://") && anonKey.isNotBlank()) {
             "Shadecode cloud verification is not configured in this build. Your saved work remains on this device."
         }
 
         val boundary = "ShadecodeVerify-${UUID.randomUUID()}"
-        val connection = (URL("$configuredBaseUrl/api/cortex/verify").openConnection() as HttpURLConnection).apply {
+        val connection = (URL("$configuredSupabaseUrl/functions/v1/native-cortex-verify").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 15_000
             readTimeout = 65_000
             doOutput = true
             setRequestProperty("Authorization", "Bearer ${session.accessToken}")
+            setRequestProperty("apikey", anonKey)
             setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
             setRequestProperty("Accept", "application/json")
         }
