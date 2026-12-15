@@ -156,10 +156,11 @@ Deno.serve(async (req: Request) => {
     return { sent: false, invalid: false };
   }));
 
-  return respond(200, {
-    success: true,
+  const failed = results.filter((result) => !result.sent && !result.invalid).length;
+  return respond(failed > 0 ? 503 : 200, {
+    success: failed === 0,
     sent: results.filter((result) => result.sent).length,
     removedInvalid: results.filter((result) => result.invalid).length,
-    failed: results.filter((result) => !result.sent && !result.invalid).length,
+    failed,
   });
 });
