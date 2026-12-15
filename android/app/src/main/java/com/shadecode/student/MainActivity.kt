@@ -46,6 +46,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -1757,7 +1758,7 @@ internal fun SnapExtractScreen(padding: PaddingValues, session: NativeSession, s
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         listOf("check" to "Mark Mode", "help" to "Help Mode").forEachIndexed { index, option ->
-                            androidx.compose.material3.SegmentedButton(
+                            SegmentedButton(
                                 selected = verifyMode == option.first,
                                 onClick = {
                                     verifyMode = option.first
@@ -1872,7 +1873,7 @@ internal fun SnapExtractScreen(padding: PaddingValues, session: NativeSession, s
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             listOf("hint", "method", "solution").forEachIndexed { index, level ->
-                                androidx.compose.material3.SegmentedButton(
+                                SegmentedButton(
                                     selected = helpLevel == level,
                                     onClick = {
                                         helpLevel = level
