@@ -18,7 +18,7 @@ val firebaseApiKey = System.getenv("FIREBASE_API_KEY") ?: ""
 val firebaseApplicationId = System.getenv("FIREBASE_APPLICATION_ID") ?: ""
 val firebaseProjectId = System.getenv("FIREBASE_PROJECT_ID") ?: ""
 val firebaseSenderId = System.getenv("FIREBASE_MESSAGING_SENDER_ID") ?: ""
-fun buildConfigString(value: String) = "\"\u0024{value.replace("\\", "\\\\").replace("\"", "\\\"")}\""
+fun buildConfigString(value: String) = "\"${value.replace("\\", "\\\\").replace("\"", "\\\"")}\""
 
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
     compilerOptions {
