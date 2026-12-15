@@ -136,13 +136,21 @@ fun NativeCortexInsightsCard(session: NativeSession) {
         scope.launch {
             loading = true
             try {
-                insights = withContext(Dispatchers.IO) { api.load(session) }
+                val insightResult = withContext(Dispatchers.IO) {
+                    runCatching { api.load(session) }
+                }
+                insightResult.onSuccess {
+                    insights = it
+                    error = null
+                }.onFailure { e ->
+                    error = e.message ?: "Cortex insights are temporarily unavailable."
+                }
+
+                // Practice history is an independent evidence stream. A failure in the
+                // insight feed must never hide or prevent loading the activity timeline.
                 practice = withContext(Dispatchers.IO) {
                     runCatching { api.loadPracticeActivity(session) }.getOrDefault(emptyList())
                 }
-                error = null
-            } catch (e: Exception) {
-                error = e.message ?: "Cortex insights are temporarily unavailable."
             } finally {
                 loading = false
             }
@@ -153,7 +161,7 @@ fun NativeCortexInsightsCard(session: NativeSession) {
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
         Column(
@@ -208,7 +216,7 @@ fun NativeCortexInsightsCard(session: NativeSession) {
                     practice.take(3).forEach { item ->
                         Card(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                            shape = MaterialTheme.shapes.medium,
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                         ) {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
