@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -22,7 +21,7 @@ import kotlinx.coroutines.withContext
 
 @Composable
 fun NativeExamHubEntryCard(subjects: List<NativeSubjectEntity>, onClick: () -> Unit) {
-    Card(Modifier.fillMaxWidth().clickable(onClick=onClick), shape=RoundedCornerShape(20.dp), colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
+    Card(Modifier.fillMaxWidth().clickable(onClick=onClick), shape=MaterialTheme.shapes.large, colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
         Column(Modifier.padding(18.dp), verticalArrangement=Arrangement.spacedBy(6.dp)) {
             Text("Exam Hub", style=MaterialTheme.typography.titleLarge, fontWeight=FontWeight.Bold)
             Text("Browse past papers by board, subject, level, session and year.", color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -199,7 +198,7 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                     Spacer(Modifier.height(4.dp))
                     Text("Let's set up your study space", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                     Text("Step 1 of 1 · Get ready to study, even when the internet disappears.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("Your study subjects", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             if (subjects.isEmpty()) {
@@ -207,7 +206,7 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                             } else {
                                 subjects.forEach { subject ->
                                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)) {
+                                        Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)) {
                                             Text(subject.name.take(1).uppercase(), modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                                         }
                                         Column(Modifier.weight(1f)) {
@@ -219,7 +218,7 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                             }
                         }
                     }
-                    Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Prepare offline papers", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Text("With your permission, Shadecode will save recent question papers and any matching mark schemes, inserts or data/formula booklets that are actually available. Availability varies by subject and exam session. The starter pack is capped at 12 PDFs.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -391,7 +390,7 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
     Column(Modifier.fillMaxSize().padding(padding).padding(horizontal=16.dp, vertical=12.dp)) {
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
+            shape = MaterialTheme.shapes.extraLarge,
             colors = CardDefaults.cardColors(containerColor = ShadeSurfaceVariant),
         ) {
             Row(
@@ -404,7 +403,7 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                     Text("Past Papers", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                     Text("Your papers. Your pace. Ready offline.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                OutlinedButton(onClick = onBack, shape = RoundedCornerShape(14.dp)) { Text("Close") }
+                OutlinedButton(onClick = onBack, shape = MaterialTheme.shapes.medium) { Text("Close") }
             }
         }
         Spacer(Modifier.height(14.dp))
@@ -442,12 +441,12 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                             it.level.equals(active.level, ignoreCase = true)
                     }
                     val matchingMarkSchemeId = matchingMarkScheme?.id ?: matchingOfflineMarkScheme?.id
-                    Card(Modifier.fillMaxWidth(), shape=RoundedCornerShape(18.dp), colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
+                    Card(Modifier.fillMaxWidth(), shape=MaterialTheme.shapes.large, colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
                         Column(Modifier.padding(16.dp), verticalArrangement=Arrangement.spacedBy(10.dp)) {
                             Text("Past-paper attempt", style=MaterialTheme.typography.headlineSmall, fontWeight=FontWeight.Bold)
                             Text("${syllabus?.subject ?: "Exam"} · ${active.level} · ${active.session} ${active.year}", color=MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("Paper ${active.paperNumber} / ${active.variant}", style=MaterialTheme.typography.titleMedium)
-                            Surface(shape = RoundedCornerShape(12.dp), color = ShadeSurfaceVariant) {
+                            Surface(shape = MaterialTheme.shapes.small, color = ShadeSurfaceVariant) {
                                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                     Text("CORTEX PRACTICE MEMORY", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                                     Text(if (attemptFinished) "UNMARKED ACTIVITY" else "SESSION ACTIVE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -600,7 +599,7 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                     item { Text("No saved papers match this search or filter.", color=MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
                 items(visibleOfflinePapers.sortedByDescending { it.savedAt }, key = { "offline-${it.id}" }) { saved ->
-                    Card(Modifier.fillMaxWidth(), shape=RoundedCornerShape(14.dp), colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
+                    Card(Modifier.fillMaxWidth(), shape=MaterialTheme.shapes.medium, colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
                         Column(Modifier.padding(14.dp), verticalArrangement=Arrangement.spacedBy(6.dp)) {
                             Text("${saved.subject} · ${saved.board}", fontWeight=FontWeight.SemiBold)
                             Text("${saved.title} · ${saved.session} ${saved.year}", style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -621,7 +620,7 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                 item {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = MaterialTheme.shapes.medium,
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     ) {
                         Column(
@@ -810,15 +809,15 @@ private fun NativeExamPaperCard(
     onStartAttempt: () -> Unit,
     onDownloadBundle: () -> Unit,
 ) {
-    Card(Modifier.fillMaxWidth(), shape=RoundedCornerShape(20.dp), colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)) {
+    Card(Modifier.fillMaxWidth(), shape=MaterialTheme.shapes.large, colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)) {
         Column(Modifier.padding(18.dp), verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Text(title, fontWeight=FontWeight.SemiBold)
             Text(detail, style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                Button(onClick=onOpen, enabled=!isBusy && !isOpening && !isDownloading, shape = RoundedCornerShape(14.dp), modifier = Modifier.weight(1f)) {
+                Button(onClick=onOpen, enabled=!isBusy && !isOpening && !isDownloading, shape = MaterialTheme.shapes.medium, modifier = Modifier.weight(1f)) {
                     Text(when { isOpening -> "Opening…"; isSaved -> "Open offline"; else -> "Open paper" })
                 }
-                OutlinedButton(onClick=onDownload, enabled=!isBusy && !isSaved && !isDownloading && !isOpening, shape = RoundedCornerShape(14.dp), modifier = Modifier.weight(1f)) {
+                OutlinedButton(onClick=onDownload, enabled=!isBusy && !isSaved && !isDownloading && !isOpening, shape = MaterialTheme.shapes.medium, modifier = Modifier.weight(1f)) {
                     Text(when { isDownloading -> "Downloading…"; isSaved -> "Saved offline"; else -> "Download for offline" })
                 }
             }
@@ -835,7 +834,7 @@ private fun NativeExamPaperCard(
 
 @Composable
 private fun ExternalLearningResourceCard(title:String, detail:String, url:String, onOpen:(String)->Unit) {
-    Card(Modifier.fillMaxWidth().clickable { onOpen(url) },shape=RoundedCornerShape(14.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
+    Card(Modifier.fillMaxWidth().clickable { onOpen(url) },shape=MaterialTheme.shapes.medium,colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
         Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
             Text(title,fontWeight=FontWeight.SemiBold)
             Text(detail,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -846,7 +845,7 @@ private fun ExternalLearningResourceCard(title:String, detail:String, url:String
 
 @Composable
 private fun ExamCatalogCard(title:String,detail:String,onClick:()->Unit) {
-    Card(Modifier.fillMaxWidth().clickable(onClick=onClick),shape=RoundedCornerShape(14.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
+    Card(Modifier.fillMaxWidth().clickable(onClick=onClick),shape=MaterialTheme.shapes.medium,colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
         Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
             Text(title,fontWeight=FontWeight.SemiBold)
             Text(detail,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
