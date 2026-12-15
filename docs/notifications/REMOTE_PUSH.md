@@ -32,6 +32,7 @@ Do not treat local WorkManager reminders as a substitute for remote push.
 - Added preference routing for the new `study_session`, `study_plan_ready`, and `lesson_progress` notification types. They respect the existing study-reminder and lesson-ready category controls.
 - Added a scheduled re-engagement worker that scans onboarded learners inactive for at least 24 hours. It prioritizes resuming a partially completed lesson, then the learner's current daily-focus topic, then a gentle short-session suggestion. It uses each learner's stored timezone and quiet hours, caps retention reminders at three per rolling seven days, deduplicates to one per learner-local day, and expires stale nudges after 36 hours.
 - The Android notification-preference client now stores the device's IANA timezone and initializes quiet hours to 21:00–08:00 local time. Engagement reminders follow the study-reminder preference; no extra category toggle is needed.
+- Verified the first scheduled engagement run: it scanned 31 inactive learners and created 31 deduplicated retention notifications. All 31 corresponding push jobs remain safely queued because the Firebase activation gate is still off; a second invocation created no duplicates.
 - The sender remains inactive until `FCM_SERVICE_ACCOUNT_JSON` is configured. Android token registration remains dormant until Firebase build configuration is supplied. No Firebase secrets or JSON config are committed.
 
 ## Target architecture
