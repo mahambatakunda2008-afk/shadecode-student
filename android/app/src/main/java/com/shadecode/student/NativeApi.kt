@@ -493,7 +493,17 @@ class NativeApi {
             accessToken = session.accessToken,
         ))
         if (rows.length() == 0) return saveNotificationPreferences(session, NativeNotificationPreferences())
-        return rows.getJSONObject(0).toNativeNotificationPreferences()
+        val row = rows.getJSONObject(0)
+        if (row.optString("timezone", "UTC") == "UTC") {
+            request(
+                "PATCH",
+                "/rest/v1/notification_preferences?user_id=eq.${session.userId}",
+                JSONObject().put("timezone", java.time.ZoneId.systemDefault().id).toString(),
+                accessToken = session.accessToken,
+                prefer = "return=minimal",
+            )
+        }
+        return row.toNativeNotificationPreferences()
     }
 
     fun saveNotificationPreferences(session: NativeSession, preferences: NativeNotificationPreferences): NativeNotificationPreferences {
