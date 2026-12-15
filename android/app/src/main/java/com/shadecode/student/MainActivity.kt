@@ -756,7 +756,7 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             subjects.forEach { subject ->
-                                FilterChip(
+                                androidx.compose.material3.FilterChip(
                                     selected = selectedTaskSubjectId == subject.id,
                                     onClick = { selectedTaskSubjectId = subject.id },
                                     label = { Text(subject.name, maxLines = 1) },
@@ -968,7 +968,7 @@ internal fun LearnNativeScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     subjects.forEach { subject ->
-                        FilterChip(
+                        androidx.compose.material3.FilterChip(
                             selected = subject.id == selectedSubjectId,
                             onClick = { selectedSubjectId = subject.id },
                             label = { Text(subject.name, maxLines = 1) },
@@ -1760,7 +1760,7 @@ internal fun SnapExtractScreen(padding: PaddingValues, session: NativeSession, s
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         subjects.forEach { subject ->
-                            FilterChip(
+                            androidx.compose.material3.FilterChip(
                                 selected = verifySubjectId == subject.id,
                                 onClick = {
                                     verifySubjectId = subject.id
