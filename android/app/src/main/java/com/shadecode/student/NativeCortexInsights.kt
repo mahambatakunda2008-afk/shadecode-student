@@ -136,11 +136,10 @@ fun NativeCortexInsightsCard(session: NativeSession) {
         scope.launch {
             loading = true
             try {
-                val loaded = withContext(Dispatchers.IO) {
-                    api.load(session) to api.loadPracticeActivity(session)
+                insights = withContext(Dispatchers.IO) { api.load(session) }
+                practice = withContext(Dispatchers.IO) {
+                    runCatching { api.loadPracticeActivity(session) }.getOrDefault(emptyList())
                 }
-                insights = loaded.first
-                practice = loaded.second
                 error = null
             } catch (e: Exception) {
                 error = e.message ?: "Cortex insights are temporarily unavailable."
