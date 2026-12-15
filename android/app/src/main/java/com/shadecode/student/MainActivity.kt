@@ -1387,7 +1387,7 @@ internal fun ProfileNativeScreen(
                                                 body = "Your planned study time starts now.",
                                                 triggerAtMillis = calendar.timeInMillis,
                                                 channel = NativeNotifications.CHANNEL_STUDY,
-                                                destination = "plan",
+                                                destination = "focus",
                                                 accountId = session.userId,
                                             )
                                             message = "Study reminder scheduled on this device."
