@@ -52,10 +52,16 @@ Required Android build environment (provided securely to the build, never commit
 - `FIREBASE_PROJECT_ID`
 - `FIREBASE_MESSAGING_SENDER_ID`
 
-The app initializes Firebase programmatically only when all four values are
-present. This avoids requiring a committed `google-services.json` or applying
-the Google Services Gradle plugin. The Firebase Messaging SDK and native
-`FirebaseMessagingService` are already integrated.
+Debug builds use a separate optional set of secrets:
+- `FIREBASE_DEBUG_API_KEY`
+- `FIREBASE_DEBUG_APPLICATION_ID`
+- `FIREBASE_DEBUG_PROJECT_ID`
+- `FIREBASE_DEBUG_MESSAGING_SENDER_ID`
+
+The app initializes Firebase programmatically only when all four values for
+the active build type are present. This avoids requiring a committed
+`google-services.json` or applying the Google Services Gradle plugin. The
+Firebase Messaging SDK and native `FirebaseMessagingService` are integrated.
 
 The debug application ID has the `.debug` suffix. If debug builds are expected
 to receive push independently, register `com.shadecode.student.debug` as a
