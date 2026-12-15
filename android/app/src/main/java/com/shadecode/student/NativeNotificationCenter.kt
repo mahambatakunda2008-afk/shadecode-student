@@ -69,6 +69,7 @@ internal fun NativeNotificationCenterScreen(
                 }
                 notifications = result.first.filter { preferencesForType(it.type, result.second) }
                 preferences = result.second
+                withContext(Dispatchers.IO) { store.saveNotificationCache(session.userId, notifications) }
                 error = null
                 offline = false
             } catch (failure: Exception) {
@@ -209,7 +210,7 @@ internal fun NativeNotificationCenterScreen(
     }
 }
 
-private fun preferencesForType(type: String, preferences: NativeNotificationPreferences): Boolean {
+internal fun preferencesForType(type: String, preferences: NativeNotificationPreferences): Boolean {
     if (!preferences.enabled) return false
     return when (type) {
         "study_reminder" -> preferences.studyReminders
