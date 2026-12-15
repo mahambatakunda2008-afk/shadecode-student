@@ -10,9 +10,7 @@ announcements, exam results, lesson-ready events and other notifications while
 the app is backgrounded or closed.
 
 No Firebase project configuration is currently present in the repository:
-- no `google-services.json`
-- no Google Services Gradle plugin
-- no Firebase Messaging dependency or service
+- no Firebase project identifiers or client configuration supplied to the Android build
 - no FCM device-token registration endpoint
 
 Do not treat local WorkManager reminders as a substitute for remote push.
@@ -22,7 +20,9 @@ Do not treat local WorkManager reminders as a substitute for remote push.
 - Added and applied the `push_device_tokens` migration to the Shadecode Student Supabase project.
 - Verified row-level security is enabled, authenticated users cannot read or write token rows directly, and the service role can manage them.
 - Deployed `register-push-device` with JWT verification enabled. It authenticates the caller, derives the user ID from the verified session, and supports token registration/rotation and device unregistration. Raw tokens are not returned or logged.
-- Android does not yet obtain or submit FCM tokens because the Firebase Android app configuration and Messaging SDK are not present.
+- Added Firebase Messaging SDK, an optional programmatic Firebase initializer, a native messaging service, and authenticated token registration on sign-in/token refresh.
+- Added canonical-notification fetch on data-message receipt. The client ignores push title/body payloads, fetches the stored notification by ID, applies the learner's global/category preferences, and opens the relevant native destination.
+- The integration remains dormant until Firebase build configuration is supplied. No Firebase secrets or JSON config are committed.
 
 ## Target architecture
 
@@ -45,13 +45,16 @@ Do not treat local WorkManager reminders as a substitute for remote push.
 A project owner must create or select a Firebase project and register Android
 application ID `com.shadecode.student`.
 
-Required client configuration:
-- `android/app/google-services.json` (must remain untracked and must never be
-  committed to Git)
-- Google Services Gradle plugin in the root and app Gradle configuration
-- Firebase Messaging Android SDK
-- a native `FirebaseMessagingService` implementation for token refresh and
-  message handling
+Required Android build environment (provided securely to the build, never committed):
+- `FIREBASE_API_KEY`
+- `FIREBASE_APPLICATION_ID`
+- `FIREBASE_PROJECT_ID`
+- `FIREBASE_MESSAGING_SENDER_ID`
+
+The app initializes Firebase programmatically only when all four values are
+present. This avoids requiring a committed `google-services.json` or applying
+the Google Services Gradle plugin. The Firebase Messaging SDK and native
+`FirebaseMessagingService` are already integrated.
 
 The debug application ID has the `.debug` suffix. If debug builds are expected
 to receive push independently, register `com.shadecode.student.debug` as a
@@ -108,9 +111,10 @@ credentials to Android. Do not log raw FCM tokens.
 
 - [ ] Firebase project selected and Android app registered.
 - [ ] Production and debug package configurations match their app IDs.
-- [ ] Firebase config supplied securely and excluded from Git.
-- [ ] Firebase Messaging SDK and native service added.
-- [ ] Authenticated token registration, rotation and logout revocation added.
+- [ ] Firebase build variables supplied securely for the matching app ID.
+- [x] Firebase Messaging SDK and native service added (awaiting configuration).
+- [x] Authenticated token registration and token-refresh handling added.
+- [x] Logout revocation wired through the native session store.
 - [ ] Supabase token table and RLS verified.
 - [ ] FCM HTTP v1 sender deployed with protected service-account secret.
 - [ ] Notification producers connected to the sender.
