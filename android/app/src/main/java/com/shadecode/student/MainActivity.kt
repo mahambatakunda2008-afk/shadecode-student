@@ -1137,6 +1137,38 @@ internal fun ProfileNativeScreen(
     val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         notificationsEnabled = granted && NativeNotifications.notificationsAllowed(context)
     }
+    var notificationPreferences by remember(session.userId) { mutableStateOf(NativeNotificationPreferences()) }
+    var notificationPreferencesLoading by remember(session.userId) { mutableStateOf(true) }
+    var notificationPreferencesSaving by remember { mutableStateOf(false) }
+    var notificationCategoriesExpanded by remember { mutableStateOf(false) }
+    var notificationPreferenceError by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(session.accessToken) {
+        try {
+            notificationPreferences = withContext(Dispatchers.IO) { api.loadNotificationPreferences(session) }
+            notificationPreferenceError = null
+        } catch (error: Exception) {
+            notificationPreferenceError = error.message ?: "Notification preferences could not be loaded."
+        } finally {
+            notificationPreferencesLoading = false
+        }
+    }
+    fun updateNotificationPreferences(updated: NativeNotificationPreferences) {
+        if (notificationPreferencesSaving || notificationPreferencesLoading) return
+        val previous = notificationPreferences
+        notificationPreferences = updated
+        notificationPreferencesSaving = true
+        notificationPreferenceError = null
+        scope.launch {
+            try {
+                notificationPreferences = withContext(Dispatchers.IO) { api.saveNotificationPreferences(session, updated) }
+            } catch (error: Exception) {
+                notificationPreferences = previous
+                notificationPreferenceError = error.message ?: "Could not save notification preferences."
+            } finally {
+                notificationPreferencesSaving = false
+            }
+        }
+    }
     var displayName by remember(profile?.id, profile?.displayName) { mutableStateOf(profile?.displayName.orEmpty()) }
     var studyLevel by remember(profile?.id, profile?.studyLevel) { mutableStateOf(profile?.studyLevel ?: "upper-secondary") }
     var selectedCodes by remember(profile?.id, profile?.subjects) {
@@ -1292,8 +1324,35 @@ internal fun ProfileNativeScreen(
                 ) {
                     Text(if (notificationsEnabled) "Manage notification settings" else "Enable notifications")
                 }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(Modifier.weight(1f)) {
+                        Text("In-app notifications", fontWeight = FontWeight.SemiBold)
+                        Text("Control what appears in your notification centre.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    }
+                    androidx.compose.material3.Switch(
+                        checked = notificationPreferences.enabled,
+                        onCheckedChange = { updateNotificationPreferences(notificationPreferences.copy(enabled = it)) },
+                        enabled = !notificationPreferencesLoading && !notificationPreferencesSaving,
+                    )
+                }
+                TextButton(onClick = { notificationCategoriesExpanded = !notificationCategoriesExpanded }) {
+                    Text(if (notificationCategoriesExpanded) "Hide categories" else "Choose notification categories")
+                }
+                if (notificationCategoriesExpanded) {
+                    NativeNotificationPreferenceRow("Study reminders", notificationPreferences.studyReminders, notificationPreferences.enabled && !notificationPreferencesSaving) { updateNotificationPreferences(notificationPreferences.copy(studyReminders = it)) }
+                    NativeNotificationPreferenceRow("Streaks", notificationPreferences.streaks, notificationPreferences.enabled && !notificationPreferencesSaving) { updateNotificationPreferences(notificationPreferences.copy(streaks = it)) }
+                    NativeNotificationPreferenceRow("Achievements", notificationPreferences.achievements, notificationPreferences.enabled && !notificationPreferencesSaving) { updateNotificationPreferences(notificationPreferences.copy(achievements = it)) }
+                    NativeNotificationPreferenceRow("Cortex insights", notificationPreferences.cortexInsights, notificationPreferences.enabled && !notificationPreferencesSaving) { updateNotificationPreferences(notificationPreferences.copy(cortexInsights = it)) }
+                    NativeNotificationPreferenceRow("Lessons ready", notificationPreferences.lessonReady, notificationPreferences.enabled && !notificationPreferencesSaving) { updateNotificationPreferences(notificationPreferences.copy(lessonReady = it)) }
+                    NativeNotificationPreferenceRow("Exams ready", notificationPreferences.examReady, notificationPreferences.enabled && !notificationPreferencesSaving) { updateNotificationPreferences(notificationPreferences.copy(examReady = it)) }
+                    NativeNotificationPreferenceRow("Exam results", notificationPreferences.examResults, notificationPreferences.enabled && !notificationPreferencesSaving) { updateNotificationPreferences(notificationPreferences.copy(examResults = it)) }
+                    NativeNotificationPreferenceRow("Deadlines", notificationPreferences.deadlines, notificationPreferences.enabled && !notificationPreferencesSaving) { updateNotificationPreferences(notificationPreferences.copy(deadlines = it)) }
+                    NativeNotificationPreferenceRow("Announcements", notificationPreferences.announcements, notificationPreferences.enabled && !notificationPreferencesSaving) { updateNotificationPreferences(notificationPreferences.copy(announcements = it)) }
+                    NativeNotificationPreferenceRow("System updates", notificationPreferences.system, notificationPreferences.enabled && !notificationPreferencesSaving) { updateNotificationPreferences(notificationPreferences.copy(system = it)) }
+                }
+                if (notificationPreferenceError != null) Text(notificationPreferenceError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 Text(
-                    "Categories: Study reminders · Tasks and deadlines · Exam sessions · Announcements · Shadecode updates",
+                    "Device categories: Study reminders · Tasks and deadlines · Exam sessions · Announcements · Shadecode updates",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -1338,7 +1397,7 @@ internal fun ProfileNativeScreen(
                             calendar.get(Calendar.DAY_OF_MONTH),
                         ).show()
                     },
-                    enabled = notificationsEnabled,
+                    enabled = notificationsEnabled && notificationPreferences.enabled && notificationPreferences.studyReminders,
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("Schedule a study reminder") }
             }
@@ -2345,4 +2404,16 @@ private fun String?.toNativeDestinationIndex(): Int = when (this?.lowercase()) {
     "profile", "settings" -> 4
     "plan", "timetable", "study-plan" -> 5
     else -> 0
+}
+
+@Composable
+private fun NativeNotificationPreferenceRow(label: String, checked: Boolean, enabled: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(44.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+        androidx.compose.material3.Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+    }
 }
