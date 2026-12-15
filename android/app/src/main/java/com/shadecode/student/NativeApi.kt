@@ -383,54 +383,25 @@ class NativeApi {
 
     fun generateNativeExam(session: NativeSession, subject: String, count: Int, difficulty: String): JSONObject {
         val body = JSONObject().put("subject", subject).put("questionCount", count).put("difficulty", difficulty)
-        return JSONObject(requestApp("POST", "/api/native/exam-sim/generate", body.toString(), session.accessToken))
+        return JSONObject(request(
+            "POST", "/functions/v1/native-exam-sim/generate", body.toString(),
+            accessToken = session.accessToken, readTimeoutMs = 60_000,
+        ))
     }
 
     fun markNativeExam(session: NativeSession, subject: String, subjectId: String?, questions: JSONArray, answers: JSONObject, attemptId: String): JSONObject {
         require(attemptId.isNotBlank()) { "A saved exam attempt ID is required before submission." }
         val body = JSONObject().put("subject", subject).put("questions", questions).put("answers", answers).put("attemptId", attemptId)
         if (!subjectId.isNullOrBlank()) body.put("subjectId", subjectId)
-        return JSONObject(requestApp("POST", "/api/native/exam-sim/mark", body.toString(), session.accessToken))
+        return JSONObject(request(
+            "POST", "/functions/v1/native-exam-sim/mark", body.toString(),
+            accessToken = session.accessToken, readTimeoutMs = 60_000,
+        ))
     }
 
-    /** Return only an explicitly configured HTTPS production host; never fall back to a retired preview. */
-    private fun appBaseUrl(): String {
-        val appBase = BuildConfig.APP_BASE_URL.trim().trimEnd('/')
-        require(appBase.startsWith("https://")) {
-            "Shadecode cloud services are not connected in this Android build. Your locally saved work remains on this device."
-        }
-        return appBase
-    }
-
-    private fun requestApp(method: String, path: String, body: String, accessToken: String): String {
-        val appBase = appBaseUrl()
-        val connection = (URL(appBase + path).openConnection() as HttpURLConnection).apply {
-            requestMethod = method
-            connectTimeout = 15_000
-            readTimeout = 50_000
-            setRequestProperty("Content-Type", "application/json")
-            setRequestProperty("Accept", "application/json")
-            setRequestProperty("Authorization", "Bearer $accessToken")
-            doOutput = true
-        }
-        try {
-            connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-            val code = connection.responseCode
-            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-            val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-            if (code !in 200..299) {
-                val message = runCatching { JSONObject(text).optString("error").ifBlank { JSONObject(text).optString("message") } }.getOrNull()
-                throw IllegalStateException(message?.ifBlank { null } ?: "Exam request failed ($code)")
-            }
-            return text
-        } finally {
-            connection.disconnect()
-        }
-    }
-
-    private fun request(method: String, path: String, body: String? = null, accessToken: String? = null, prefer: String? = null, urlBase: String = baseUrl): String {
+    private fun request(method: String, path: String, body: String? = null, accessToken: String? = null, prefer: String? = null, urlBase: String = baseUrl, connectTimeoutMs: Int = 10_000, readTimeoutMs: Int = 10_000): String {
         val connection = (URL(urlBase + path).openConnection() as HttpURLConnection).apply {
-            requestMethod = method; connectTimeout = 10_000; readTimeout = 10_000
+            requestMethod = method; connectTimeout = connectTimeoutMs; readTimeout = readTimeoutMs
             setRequestProperty("apikey", anonKey); setRequestProperty("Authorization", "Bearer ${accessToken ?: anonKey}")
             setRequestProperty("Content-Type", "application/json"); setRequestProperty("Accept", "application/json")
             if (prefer != null) setRequestProperty("Prefer", prefer)
@@ -441,7 +412,7 @@ class NativeApi {
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
             if (code !in 200..299) {
-                val message = runCatching { val json = JSONObject(text); json.optString("msg").ifBlank { json.optString("message") }.ifBlank { json.optString("error_description") } }.getOrNull()
+                val message = runCatching { val json = JSONObject(text); json.optString("msg").ifBlank { json.optString("message") }.ifBlank { json.optString("error_description").ifBlank { json.optString("error") } } }.getOrNull()
                 throw IllegalStateException(message?.ifBlank { null } ?: "Request failed ($code)")
             }
             return text
