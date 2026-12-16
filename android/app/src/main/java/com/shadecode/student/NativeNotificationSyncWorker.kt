@@ -73,10 +73,10 @@ class NativeNotificationSyncWorker(
                 .filter { preferencesForType(it.type, preferences) }
                 .filter { runCatching { Instant.parse(it.createdAt).isAfter(cutoff) }.getOrDefault(false) }
                 .sortedBy { it.createdAt }
-                .takeLast(MAX_PER_RUN)
 
+            var deliveredThisRun = 0
             for (item in eligible) {
-                if (isStopped) break
+                if (isStopped || deliveredThisRun >= MAX_PER_RUN) break
                 if (store.wasDeviceNotificationDelivered(accountId, item.id)) continue
                 // A worker can outlive the login that scheduled it. Never deliver
                 // an account's inbox after the active device session has changed.
@@ -92,6 +92,7 @@ class NativeNotificationSyncWorker(
                     .build()
                 if (NativeNotifications.deliver(applicationContext, data)) {
                     store.recordDeviceNotificationDelivered(accountId, item.id)
+                    deliveredThisRun++
                 }
             }
             Result.success()
@@ -105,10 +106,10 @@ class NativeNotificationSyncWorker(
         }
     }
 
-    private fun channelFor(type: String): String = when (type) {
-        "deadline" -> NativeNotifications.CHANNEL_TASKS
-        "exam_ready", "exam_result" -> NativeNotifications.CHANNEL_EXAMS
-        "announcement", "teacher_feedback", "teacher_message", "attendance" -> NativeNotifications.CHANNEL_ANNOUNCEMENTS
+    private fun channelFor(type: String): String = when (type.lowercase().replace('-', '_')) {
+        "deadline", "task_deadline" -> NativeNotifications.CHANNEL_TASKS
+        "exam_ready", "exam_result", "exam_results" -> NativeNotifications.CHANNEL_EXAMS
+        "announcement", "announcements", "teacher_feedback", "teacher_message", "attendance" -> NativeNotifications.CHANNEL_ANNOUNCEMENTS
         "system" -> NativeNotifications.CHANNEL_SYSTEM
         else -> NativeNotifications.CHANNEL_STUDY
     }
