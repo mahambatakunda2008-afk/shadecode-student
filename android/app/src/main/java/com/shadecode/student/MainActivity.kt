@@ -1263,6 +1263,25 @@ internal fun ProfileNativeScreen(
             notificationPreferencesLoading = false
         }
     }
+    LaunchedEffect(
+        notificationsEnabled,
+        notificationPreferencesLoading,
+        notificationPreferences.enabled,
+        notificationPreferences.deadlines,
+        session.userId,
+    ) {
+        if (!notificationPreferencesLoading &&
+            (notificationsEnabled || !notificationPreferences.enabled || !notificationPreferences.deadlines)
+        ) {
+            val cachedTasks = withContext(Dispatchers.IO) { sessionStore.readTasks(session.userId) }
+            scheduleTaskReminders(
+                context,
+                cachedTasks,
+                notificationPreferences.enabled && notificationPreferences.deadlines,
+                session.userId,
+            )
+        }
+    }
     fun updateNotificationPreferences(updated: NativeNotificationPreferences) {
         if (notificationPreferencesSaving || notificationPreferencesLoading) return
         val previous = notificationPreferences
