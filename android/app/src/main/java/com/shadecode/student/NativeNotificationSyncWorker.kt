@@ -26,6 +26,19 @@ import java.util.concurrent.TimeUnit
  * available, then posts eligible unread items through Android's notification
  * manager. A small account-scoped delivery ledger prevents repeat alerts.
  */
+internal fun isNativeNotificationRefreshStillOwned(
+    activeAccountId: String?,
+    activeRefreshToken: String?,
+    workerAccountId: String,
+    workerRefreshToken: String?,
+): Boolean =
+    !activeAccountId.isNullOrBlank() &&
+        !activeRefreshToken.isNullOrBlank() &&
+        !workerAccountId.isBlank() &&
+        !workerRefreshToken.isNullOrBlank() &&
+        activeAccountId == workerAccountId &&
+        activeRefreshToken == workerRefreshToken
+
 internal fun nativeNotificationDestinationForHref(href: String?): String {
     if (href == null || !isSafeNativeNotificationHref(href)) return "home"
     val path = href.substringBefore('?').substringBefore('#').trimEnd('/').lowercase()
@@ -72,8 +85,21 @@ class NativeNotificationSyncWorker(
                     it.contains("Request failed (401)") || it.contains("Request failed (403)")
                 }
                 if (!authFailure || session.refreshToken.isBlank()) throw firstFailure
-                session = api.refreshSession(session)
-                if (session.userId != accountId) return@withContext Result.success()
+                // Another login or refresh may have replaced this worker's session
+                // while the failed request was in flight. Never write stale tokens
+                // over the currently active account/session.
+                val beforeRefresh = store.readSession() ?: return@withContext Result.success()
+                if (!isNativeNotificationRefreshStillOwned(
+                        beforeRefresh.userId, beforeRefresh.refreshToken, accountId, session.refreshToken,
+                    )
+                ) return@withContext Result.success()
+                val refreshed = api.refreshSession(beforeRefresh)
+                val current = store.readSession() ?: return@withContext Result.success()
+                if (!isNativeNotificationRefreshStillOwned(
+                        current.userId, current.refreshToken, accountId, beforeRefresh.refreshToken,
+                    ) || refreshed.userId != accountId
+                ) return@withContext Result.success()
+                session = refreshed
                 store.saveSession(session)
                 preferences = runCatching { api.loadNotificationPreferences(session) }.getOrElse { preferences }
                 store.saveNotificationPreferencesCache(accountId, preferences)
