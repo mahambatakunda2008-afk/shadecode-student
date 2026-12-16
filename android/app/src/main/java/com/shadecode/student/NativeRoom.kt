@@ -3,6 +3,7 @@ package com.shadecode.student
 import android.content.Context
 import androidx.room.Database
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -56,7 +57,7 @@ data class NativeExamAttemptEntity(
     @androidx.room.ColumnInfo(defaultValue = "0") val submissionPending: Boolean = false,
 )
 
-@Entity(tableName = "practice_attempts")
+@Entity(tableName = "practice_attempts", indices = [Index(value = ["subjectId", "startedAt"])])
 data class NativePracticeAttemptEntity(
     @PrimaryKey val attemptId: String,
     val subjectId: String,
