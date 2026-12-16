@@ -230,7 +230,17 @@ internal class NativeReminderWorker(
             NativeNotifications.deferReminder(applicationContext, inputData, nextAllowed.toEpochMilli())
             return Result.success()
         }
-        // Permission denial is not transient. Do not retry or repeatedly wake the device.
+        if (!NativeNotifications.notificationsAllowed(applicationContext)) {
+            // Keep the reminder recoverable if permission is temporarily disabled.
+            // A low-frequency check avoids tight retries while allowing delivery
+            // after the learner re-enables notifications in Android Settings.
+            NativeNotifications.deferReminder(
+                applicationContext,
+                inputData,
+                java.time.Instant.now().plusSeconds(24L * 60L * 60L).toEpochMilli(),
+            )
+            return Result.success()
+        }
         NativeNotifications.deliver(applicationContext, inputData)
         return Result.success()
     }
