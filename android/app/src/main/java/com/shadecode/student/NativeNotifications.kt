@@ -94,6 +94,7 @@ internal object NativeNotifications {
         val request = OneTimeWorkRequestBuilder<NativeReminderWorker>()
             .setInitialDelay(delay, TimeUnit.MILLISECONDS)
             .setInputData(input)
+            .addTag(reminderWorkTag(id))
             .build()
         WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
             "shadecode-reminder-$id",
@@ -104,9 +105,28 @@ internal object NativeNotifications {
 
     fun cancelReminder(context: Context, id: String) {
         if (id.isBlank()) return
-        WorkManager.getInstance(context.applicationContext)
-            .cancelUniqueWork("shadecode-reminder-$id")
+        WorkManager.getInstance(context.applicationContext).apply {
+            cancelUniqueWork("shadecode-reminder-$id")
+            cancelAllWorkByTag(reminderWorkTag(id))
+        }
     }
+
+    internal fun deferReminder(context: Context, data: Data, triggerAtMillis: Long) {
+        val id = data.getString(KEY_ID)?.takeIf { it.isNotBlank() } ?: return
+        val delay = (triggerAtMillis - System.currentTimeMillis()).coerceAtLeast(0L)
+        val request = OneTimeWorkRequestBuilder<NativeReminderWorker>()
+            .setInitialDelay(delay, TimeUnit.MILLISECONDS)
+            .setInputData(data)
+            .addTag(reminderWorkTag(id))
+            .build()
+        WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
+            "shadecode-reminder-deferred-$id-$triggerAtMillis",
+            ExistingWorkPolicy.REPLACE,
+            request,
+        )
+    }
+
+    private fun reminderWorkTag(id: String) = "shadecode-reminder-tag-$id"
 
     internal fun deliver(context: Context, data: Data): Boolean {
         if (!notificationsAllowed(context)) return false
@@ -197,16 +217,19 @@ internal class NativeReminderWorker(
             else -> false
         }
         if (!preferences.enabled || !categoryEnabled) return Result.success()
-        // Scheduled reminders must respect the same quiet-hours policy as inbox polling.
-        // Keep the reminder pending only as a completed one-shot: the next study/task
-        // schedule can create a fresh reminder outside quiet hours.
-        if (isNativeReminderInQuietHours(
-                java.time.Instant.now(),
-                preferences.timezone,
-                preferences.quietHoursStart,
-                preferences.quietHoursEnd,
-            )
-        ) return Result.success()
+        // Keep scheduled reminders alive across quiet hours instead of consuming them.
+        val now = java.time.Instant.now()
+        val nextAllowed = nativeReminderNextAllowedInstant(
+            now,
+            preferences.timezone,
+            preferences.quietHoursStart,
+            preferences.quietHoursEnd,
+        )
+        if (nextAllowed.isAfter(now)) {
+            // A separate tagged work name avoids replacing/cancelling this running worker.
+            NativeNotifications.deferReminder(applicationContext, inputData, nextAllowed.toEpochMilli())
+            return Result.success()
+        }
         // Permission denial is not transient. Do not retry or repeatedly wake the device.
         NativeNotifications.deliver(applicationContext, inputData)
         return Result.success()
