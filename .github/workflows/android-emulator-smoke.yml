@@ -13,7 +13,7 @@ permissions:
 
 concurrency:
   group: android-emulator-smoke-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   launch:
