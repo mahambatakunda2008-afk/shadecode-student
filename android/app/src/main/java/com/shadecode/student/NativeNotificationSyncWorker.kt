@@ -69,17 +69,18 @@ class NativeNotificationSyncWorker(
 
             val cutoff = Instant.now().minusSeconds(MAX_AGE_SECONDS)
             val eligible = notifications
-                .asSequence()
                 .filter { it.readAt == null && it.title.isNotBlank() }
                 .filter { preferencesForType(it.type, preferences) }
                 .filter { runCatching { Instant.parse(it.createdAt).isAfter(cutoff) }.getOrDefault(false) }
-                .filterNot { store.wasDeviceNotificationDelivered(accountId, it.id) }
                 .sortedBy { it.createdAt }
-                .toList()
                 .takeLast(MAX_PER_RUN)
 
             for (item in eligible) {
                 if (isStopped) break
+                if (store.wasDeviceNotificationDelivered(accountId, item.id)) continue
+                // A worker can outlive the login that scheduled it. Never deliver
+                // an account's inbox after the active device session has changed.
+                if (store.readSession()?.userId != accountId) break
                 val channel = channelFor(item.type)
                 val data = Data.Builder()
                     .putString(NativeNotifications.KEY_ID, item.id)
