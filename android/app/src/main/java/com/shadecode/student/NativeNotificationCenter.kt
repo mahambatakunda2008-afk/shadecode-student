@@ -48,7 +48,7 @@ internal fun NativeNotificationCenterScreen(
     session: NativeSession,
     api: NativeApi,
     onBack: () -> Unit,
-    onNavigate: (Int) -> Unit,
+    onNavigate: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val store = remember(context) { NativeStore(context) }
@@ -190,7 +190,7 @@ internal fun NativeNotificationCenterScreen(
                                                 withContext(Dispatchers.IO) { store.saveNotificationCache(session.userId, updated) }
                                             }
                                         }
-                                        item.href?.let { href -> onNavigate(nativeDestinationIndexForHref(href)) }
+                                        item.href?.let { href -> onNavigate(href) }
                                     }
                                 }
                                 .padding(horizontal = 12.dp, vertical = 12.dp),
@@ -257,7 +257,7 @@ private fun notificationTimestamp(value: String): String = runCatching {
         .format(Instant.parse(value))
 }.getOrDefault(value)
 
-private fun nativeDestinationIndexForHref(href: String): Int {
+internal fun nativeDestinationIndexForHref(href: String): Int {
     if (!isSafeNativeNotificationHref(href)) return 0
     val path = href.substringBefore('?').substringBefore('#').trimEnd('/').lowercase()
     return when {
