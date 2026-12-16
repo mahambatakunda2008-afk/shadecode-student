@@ -1,5 +1,6 @@
 package com.shadecode.student
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -38,5 +39,17 @@ class NativeNotificationQuietHoursTest {
         assertFalse(isReminderForActiveAccount("", "learner-a"))
         assertFalse(isReminderForActiveAccount("learner-a", null))
         assertFalse(isReminderForActiveAccount("learner-a", ""))
+    }
+
+    @Test fun notificationTapRoutesToTheIntendedNativeDestination() {
+        assertEquals("tasks", nativeNotificationDestinationForHref("/tasks?filter=due"))
+        assertEquals("focus", nativeNotificationDestinationForHref("/focus"))
+        assertEquals("exam-sim", nativeNotificationDestinationForHref("/exam-sim"))
+        assertEquals("exam", nativeNotificationDestinationForHref("/past-papers/physics"))
+        assertEquals("exam", nativeNotificationDestinationForHref("/exam"))
+        assertEquals("learn", nativeNotificationDestinationForHref("/learn/physics"))
+        assertEquals("plan", nativeNotificationDestinationForHref("/timetable"))
+        assertEquals("home", nativeNotificationDestinationForHref("https://example.com/exam-sim"))
+        assertEquals("home", nativeNotificationDestinationForHref("/../../exam-sim"))
     }
 }
