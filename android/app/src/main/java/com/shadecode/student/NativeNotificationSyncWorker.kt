@@ -94,13 +94,11 @@ class NativeNotificationSyncWorker(
                     )
                 ) return@withContext Result.success()
                 val refreshed = api.refreshSession(beforeRefresh)
-                val current = store.readSession() ?: return@withContext Result.success()
-                if (!isNativeNotificationRefreshStillOwned(
-                        current.userId, current.refreshToken, accountId, beforeRefresh.refreshToken,
-                    ) || refreshed.userId != accountId
-                ) return@withContext Result.success()
+                if (refreshed.userId != accountId) return@withContext Result.success()
+                if (!store.saveSessionIfUnchanged(accountId, beforeRefresh.refreshToken, refreshed)) {
+                    return@withContext Result.success()
+                }
                 session = refreshed
-                store.saveSession(session)
                 preferences = runCatching { api.loadNotificationPreferences(session) }.getOrElse { preferences }
                 store.saveNotificationPreferencesCache(accountId, preferences)
                 api.loadNotifications(session, limit = 60)
