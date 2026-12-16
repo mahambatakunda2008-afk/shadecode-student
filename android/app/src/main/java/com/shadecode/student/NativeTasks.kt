@@ -42,6 +42,8 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.util.concurrent.TimeUnit
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Composable
 internal fun NativeTasksScreen(
@@ -296,7 +298,7 @@ internal fun NativeTasksScreen(
                             Text(task.description, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         }
                         if (task.dueDate != null) {
-                            Text("Due ${task.dueDate.take(10)}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                            Text(taskDeadlineLabel(task.dueDate), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                         }
                         subjects.firstOrNull { it.id == task.subjectId }?.let {
                             Text(it.name, color = ShadePrimary, style = MaterialTheme.typography.labelSmall)
@@ -332,6 +334,20 @@ internal fun NativeTasksScreen(
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(if (loading) "Refreshing…" else "Refresh tasks") }
         }
+    }
+}
+
+
+private fun taskDeadlineLabel(rawDueDate: String): String {
+    val dueDate = runCatching { LocalDate.parse(rawDueDate.take(10)) }.getOrNull()
+        ?: return "Deadline set"
+    val today = LocalDate.now(ZoneId.systemDefault())
+    val formatted = dueDate.format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()))
+    return when {
+        dueDate.isBefore(today) -> "Overdue · $formatted"
+        dueDate.isEqual(today) -> "Due today"
+        dueDate.isEqual(today.plusDays(1)) -> "Due tomorrow"
+        else -> "Due $formatted"
     }
 }
 
