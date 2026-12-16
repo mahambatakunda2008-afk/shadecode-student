@@ -525,6 +525,72 @@ class NativeApi {
         )
     }
 
+    internal fun loadTeacherLearnerConversations(session: NativeSession): List<NativeTeacherConversation> {
+        val rows = JSONArray(request(
+            "GET",
+            "/rest/v1/teacher_learner_conversations?select=id,institution_id,group_id,teacher_id,learner_id,subject,topic,status,last_message_at&order=last_message_at.desc&limit=100",
+            accessToken = session.accessToken,
+        ))
+        return buildList {
+            for (index in 0 until rows.length()) {
+                val row = rows.optJSONObject(index) ?: continue
+                add(NativeTeacherConversation(
+                    id = row.optString("id"),
+                    teacherId = row.optString("teacher_id"),
+                    learnerId = row.optString("learner_id"),
+                    subject = row.optString("subject"),
+                    topic = row.optString("topic"),
+                    status = row.optString("status", "open"),
+                    lastMessageAt = row.optString("last_message_at"),
+                ))
+            }
+        }
+    }
+
+    internal fun loadTeacherLearnerMessages(session: NativeSession, conversationId: String): List<NativeTeacherMessage> {
+        require(conversationId.matches(Regex("[0-9a-fA-F-]{36}"))) { "Invalid conversation ID." }
+        val rows = JSONArray(request(
+            "GET",
+            "/rest/v1/teacher_learner_messages?select=id,conversation_id,sender_id,message_kind,body,context_label,created_at,read_at&conversation_id=eq.$conversationId&order=created_at.asc&limit=200",
+            accessToken = session.accessToken,
+        ))
+        return buildList {
+            for (index in 0 until rows.length()) {
+                val row = rows.optJSONObject(index) ?: continue
+                add(NativeTeacherMessage(
+                    id = row.optString("id"),
+                    senderId = row.optString("sender_id"),
+                    kind = row.optString("message_kind", "message"),
+                    body = row.optString("body"),
+                    contextLabel = row.optString("context_label").takeIf { it.isNotBlank() && it != "null" },
+                    createdAt = row.optString("created_at"),
+                    readAt = row.optString("read_at").takeIf { it.isNotBlank() && it != "null" },
+                ))
+            }
+        }
+    }
+
+    internal fun replyToTeacherConversation(session: NativeSession, conversationId: String, body: String): String {
+        require(body.trim().isNotEmpty() && body.length <= 8000) { "Write a message of up to 8,000 characters." }
+        val response = JSONObject(request(
+            "POST",
+            "/rest/v1/rpc/reply_teacher_learner_conversation",
+            JSONObject().put("p_conversation_id", conversationId).put("p_body", body.trim())
+                .put("p_message_kind", "message").put("p_context_label", JSONObject.NULL).toString(),
+            accessToken = session.accessToken,
+        ))
+        return response.optString("id").ifBlank { response.toString().trim('"') }
+    }
+
+    internal fun markTeacherConversationRead(session: NativeSession, conversationId: String) {
+        request(
+            "POST",
+            "/rest/v1/rpc/mark_teacher_learner_messages_read",
+            JSONObject().put("p_conversation_id", conversationId).toString(),
+            accessToken = session.accessToken,
+        )
+    }
+
     fun loadNotificationPreferences(session: NativeSession): NativeNotificationPreferences {
         val rows = JSONArray(request(
             "GET",
@@ -668,3 +734,13 @@ internal fun isSafeNativeNotificationHref(href: String): Boolean {
     if (href.contains("\\") || href.split("/").any { it == ".." }) return false
     return true
 }
+
+data class NativeTeacherConversation(
+    val id: String, val teacherId: String, val learnerId: String,
+    val subject: String, val topic: String, val status: String, val lastMessageAt: String
+)
+
+data class NativeTeacherMessage(
+    val id: String, val senderId: String, val kind: String, val body: String,
+    val contextLabel: String?, val createdAt: String, val readAt: String?
+)
