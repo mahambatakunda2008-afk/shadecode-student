@@ -30,4 +30,13 @@ class NativeNotificationQuietHoursTest {
         assertFalse(isWithinNativeQuietHours(LocalTime.of(18, 0), LocalTime.of(9, 0), LocalTime.of(17, 0)))
         assertFalse(isWithinNativeQuietHours(LocalTime.NOON, LocalTime.NOON, LocalTime.NOON))
     }
+
+    @Test fun remindersRequireTheSameNonBlankActiveAccount() {
+        assertTrue(isReminderForActiveAccount("learner-a", "learner-a"))
+        assertFalse(isReminderForActiveAccount("learner-a", "learner-b"))
+        assertFalse(isReminderForActiveAccount(null, "learner-a"))
+        assertFalse(isReminderForActiveAccount("", "learner-a"))
+        assertFalse(isReminderForActiveAccount("learner-a", null))
+        assertFalse(isReminderForActiveAccount("learner-a", ""))
+    }
 }
