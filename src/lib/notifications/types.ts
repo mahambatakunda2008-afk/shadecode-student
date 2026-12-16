@@ -1,4 +1,4 @@
-export type NotificationType = 'study_reminder' | 'study_session' | 'study_plan_ready' | 'lesson_progress' | 'streak' | 'achievement' | 'cortex_insight' | 'lesson_ready' | 'exam_ready' | 'exam_result' | 'deadline' | 'announcement' | 'teacher_feedback' | 'system';
+export type NotificationType = 'study_reminder' | 'study_session' | 'study_plan_ready' | 'lesson_progress' | 'streak' | 'achievement' | 'cortex_insight' | 'lesson_ready' | 'exam_ready' | 'exam_result' | 'deadline' | 'announcement' | 'teacher_feedback' | 'teacher_message' | 'system';
 
 export interface NotificationItem {
   id: string;
