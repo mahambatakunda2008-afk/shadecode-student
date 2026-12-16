@@ -41,6 +41,14 @@ class NativeNotificationQuietHoursTest {
         assertFalse(isReminderForActiveAccount("learner-a", ""))
     }
 
+    @Test fun notificationRefreshCannotOverwriteAChangedOrRotatedSession() {
+        assertTrue(isNativeNotificationRefreshStillOwned("learner-a", "refresh-a", "learner-a", "refresh-a"))
+        assertFalse(isNativeNotificationRefreshStillOwned("learner-b", "refresh-b", "learner-a", "refresh-a"))
+        assertFalse(isNativeNotificationRefreshStillOwned("learner-a", "refresh-b", "learner-a", "refresh-a"))
+        assertFalse(isNativeNotificationRefreshStillOwned(null, "refresh-a", "learner-a", "refresh-a"))
+        assertFalse(isNativeNotificationRefreshStillOwned("learner-a", null, "learner-a", "refresh-a"))
+    }
+
     @Test fun notificationTapRoutesToTheIntendedNativeDestination() {
         assertEquals("tasks", nativeNotificationDestinationForHref("/tasks?filter=due"))
         assertEquals("focus", nativeNotificationDestinationForHref("/focus"))
