@@ -333,6 +333,15 @@ private fun StudentShell(session: NativeSession, onSignOut: () -> Unit, sessionS
         if (hasPending) NativeSyncWorker.schedule(appContext)
     }
 
+    // Prefetch all selected-subject lessons automatically after onboarding.
+    // Learners should not have to open every course once while online to make it
+    // available offline later.
+    LaunchedEffect(session.userId, subjects.map { it.id }) {
+        if (subjects.isNotEmpty()) {
+            NativeContentSyncWorker.schedule(appContext, session.userId)
+        }
+    }
+
     // Keep the countdown above tab navigation so learners can move into Learn without losing the sprint.
     LaunchedEffect(focusRunning) {
         while (focusRunning && focusRemaining > 0) {
