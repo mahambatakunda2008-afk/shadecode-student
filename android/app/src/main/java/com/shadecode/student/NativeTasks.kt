@@ -368,8 +368,10 @@ private fun taskDeadlineLabel(rawDueDate: String): String {
 }
 
 /** Schedule one gentle 08:00 local reminder for each dated, incomplete task. */
-private fun scheduleTaskReminders(context: Context, tasks: List<NativeTask>, enabled: Boolean, accountId: String) {
-    if (!enabled || !NativeNotifications.notificationsAllowed(context)) {
+internal fun scheduleTaskReminders(context: Context, tasks: List<NativeTask>, enabled: Boolean, accountId: String) {
+    // Keep scheduled work while OS permission is temporarily denied. The worker
+    // defers delivery and can resume once the learner re-enables notifications.
+    if (!enabled) {
         tasks.forEach { NativeNotifications.cancelReminder(context, "task-" + it.id) }
         return
     }
