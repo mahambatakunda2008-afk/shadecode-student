@@ -56,6 +56,8 @@ internal fun StudentDestinationHost(
     var showVirtualLab by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showTasks by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showNotifications by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var showAnnouncements by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var selectedAnnouncementId by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     var unreadNotifications by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
 
     androidx.compose.runtime.LaunchedEffect(initialRoute) {
@@ -64,6 +66,8 @@ internal fun StudentDestinationHost(
         showExamSimulation = initialRoute == "exam-sim"
         showVirtualLab = initialRoute == "virtual-lab"
         showNotifications = initialRoute == "notifications"
+        showAnnouncements = initialRoute?.startsWith("announcements") == true
+        selectedAnnouncementId = initialRoute?.substringAfter("announcements/", "")?.takeIf { it.matches(Regex("[0-9a-fA-F-]{36}")) }
     }
 
     androidx.compose.runtime.LaunchedEffect(session.accessToken, showNotifications, selected) {
@@ -78,9 +82,10 @@ internal fun StudentDestinationHost(
         }
     }
 
-    androidx.activity.compose.BackHandler(enabled = showNotifications || showExamHub || showExamSimulation || showVirtualLab || showTasks) {
+    androidx.activity.compose.BackHandler(enabled = showNotifications || showAnnouncements || showExamHub || showExamSimulation || showVirtualLab || showTasks) {
         when {
             showNotifications -> showNotifications = false
+            showAnnouncements -> { showAnnouncements = false; selectedAnnouncementId = null }
             showVirtualLab -> showVirtualLab = false
             showTasks -> showTasks = false
             showExamSimulation -> showExamSimulation = false
@@ -91,7 +96,7 @@ internal fun StudentDestinationHost(
     Scaffold(
         containerColor = ShadeBackground,
         topBar = {
-            if (!showNotifications && !showExamHub && !showExamSimulation && !showVirtualLab && !showTasks) {
+            if (!showNotifications && !showAnnouncements && !showExamHub && !showExamSimulation && !showVirtualLab && !showTasks) {
                 Row(
                     modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 18.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -120,13 +125,25 @@ internal fun StudentDestinationHost(
         },
     ) { padding ->
         when {
+            showAnnouncements -> NativeAnnouncementsScreen(
+                padding = padding,
+                session = session,
+                api = api,
+                initialAnnouncementId = selectedAnnouncementId,
+                onBack = { showAnnouncements = false; selectedAnnouncementId = null },
+            )
             showNotifications -> NativeNotificationCenterScreen(
                 padding = padding,
                 session = session,
                 api = api,
                 onBack = { showNotifications = false },
-                onNavigate = { destination ->
-                    onSelectDestination(destination)
+                onNavigate = { href ->
+                    if (href.substringBefore("?").startsWith("/announcements")) {
+                        selectedAnnouncementId = href.substringAfter("/announcements/", "").takeIf { it.matches(Regex("[0-9a-fA-F-]{36}")) }
+                        showAnnouncements = true
+                    } else {
+                        onSelectDestination(nativeDestinationIndexForHref(href))
+                    }
                     showNotifications = false
                 },
             )
