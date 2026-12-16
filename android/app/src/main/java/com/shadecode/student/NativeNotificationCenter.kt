@@ -231,7 +231,7 @@ internal fun preferencesForType(type: String, preferences: NativeNotificationPre
         "exam_ready" -> preferences.examReady
         "exam_result" -> preferences.examResults
         "deadline" -> preferences.deadlines
-        "announcement" -> preferences.announcements
+        "announcement", "teacher_feedback" -> preferences.announcements
         "system" -> preferences.system
         else -> false
     }
@@ -247,6 +247,7 @@ private fun notificationTypeLabel(type: String): String = when (type) {
     "exam_result" -> "Results"
     "deadline" -> "Deadlines"
     "announcement" -> "Announcements"
+    "teacher_feedback" -> "Teacher feedback"
     else -> "System"
 }
 
@@ -261,6 +262,7 @@ private fun nativeDestinationIndexForHref(href: String): Int {
     val path = href.substringBefore('?').substringBefore('#').trimEnd('/').lowercase()
     return when {
         path.startsWith("/learn") || path.startsWith("/courses") || path.startsWith("/tutorials") -> 1
+        path.startsWith("/announcements") -> 0
         path.startsWith("/practice") || path.startsWith("/focus") || path.startsWith("/exam") || path.startsWith("/past-papers") -> 2
         path.startsWith("/verify") || path.startsWith("/extract") -> 3
         path.startsWith("/profile") || path.startsWith("/settings") || path.startsWith("/achievements") || path.startsWith("/insights") -> 4
