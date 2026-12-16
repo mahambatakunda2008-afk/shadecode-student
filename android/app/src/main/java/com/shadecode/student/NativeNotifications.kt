@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
+import android.net.Uri
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -116,14 +117,20 @@ internal object NativeNotifications {
         val destination = data.getString(KEY_DESTINATION) ?: "home"
         if (id.isBlank() || title.isBlank()) return false
 
+        val supportedChannels = setOf(CHANNEL_STUDY, CHANNEL_TASKS, CHANNEL_EXAMS, CHANNEL_ANNOUNCEMENTS, CHANNEL_SYSTEM)
+        if (channel !in supportedChannels) return false
+
+        // Intent data gives each reminder a distinct PendingIntent identity.
+        // Notification tags also avoid hash-code collisions between unrelated IDs.
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            data = Uri.parse("shadecode://notification/${Uri.encode(id)}")
             putExtra(KEY_DESTINATION, destination)
             putExtra(KEY_ID, id)
         }
         val pendingIntent = PendingIntent.getActivity(
             context,
-            id.hashCode(),
+            0,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
@@ -155,7 +162,7 @@ internal object NativeNotifications {
             .addAction(0, actionLabel, pendingIntent)
             .build()
         return try {
-            NotificationManagerCompat.from(context).notify(id.hashCode(), notification)
+            NotificationManagerCompat.from(context).notify(id, 0, notification)
             true
         } catch (_: SecurityException) {
             false
