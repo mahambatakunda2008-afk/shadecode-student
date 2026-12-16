@@ -222,16 +222,16 @@ internal fun NativeNotificationCenterScreen(
 
 internal fun preferencesForType(type: String, preferences: NativeNotificationPreferences): Boolean {
     if (!preferences.enabled) return false
-    return when (type) {
+    return when (type.lowercase().replace('-', '_')) {
         "study_reminder", "study_session", "study_plan_ready" -> preferences.studyReminders
-        "streak" -> preferences.streaks
-        "achievement" -> preferences.achievements
+        "streak", "streaks" -> preferences.streaks
+        "achievement", "achievements" -> preferences.achievements
         "cortex_insight" -> preferences.cortexInsights
         "lesson_ready", "lesson_progress" -> preferences.lessonReady
         "exam_ready" -> preferences.examReady
-        "exam_result" -> preferences.examResults
-        "deadline" -> preferences.deadlines
-        "announcement", "teacher_feedback", "teacher_message", "attendance" -> preferences.announcements
+        "exam_result", "exam_results" -> preferences.examResults
+        "deadline", "task_deadline" -> preferences.deadlines
+        "announcement", "announcements", "teacher_feedback", "teacher_message", "attendance" -> preferences.announcements
         "system" -> preferences.system
         else -> false
     }
