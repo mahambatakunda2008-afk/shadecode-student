@@ -8,6 +8,7 @@ import org.junit.Test
 class NativeNotificationRoutingTest {
     @Test
     fun categoryLabelsNormalizeServerAliases() {
+        assertEquals("study_session", notificationTypeKey(" Study-Session "))
         assertEquals("Study and learning", notificationTypeLabel("study-session"))
         assertEquals("Streaks", notificationTypeLabel("streaks"))
         assertEquals("Achievements", notificationTypeLabel("ACHIEVEMENTS"))
