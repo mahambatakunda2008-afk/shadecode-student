@@ -46,6 +46,15 @@ class NativeNotificationRoutingTest {
     }
 
     @Test
+    fun notificationActionLabelsSupportNestedRoutes() {
+        assertEquals("Open tasks", nativeNotificationActionLabel("tasks/123"))
+        assertEquals("Resume study", nativeNotificationActionLabel("focus/session-1"))
+        assertEquals("Continue practice", nativeNotificationActionLabel("exam-sim/mock-1"))
+        assertEquals("Continue practice", nativeNotificationActionLabel("past-papers/paper-2"))
+        assertEquals("Open Shadecode", nativeNotificationActionLabel("announcements/123"))
+    }
+
+    @Test
     fun categoryPreferencesGateEveryLearningAndSchoolNotification() {
         val defaults = NativeNotificationPreferences()
         assertTrue(preferencesForType("study-session", defaults))
