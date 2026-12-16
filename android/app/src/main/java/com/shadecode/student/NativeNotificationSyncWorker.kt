@@ -42,18 +42,9 @@ internal fun isNativeNotificationRefreshStillOwned(
 internal fun nativeNotificationDestinationForHref(href: String?): String {
     if (href == null || !isSafeNativeNotificationHref(href)) return "home"
     val path = href.substringBefore('?').substringBefore('#').trimEnd('/').lowercase()
-    return when {
-        path == "/tasks" || path.startsWith("/tasks/") -> "tasks"
-        path == "/focus" || path.startsWith("/focus/") -> "focus"
-        path == "/exam-sim" || path.startsWith("/exam-sim/") -> "exam-sim"
-        path == "/exam" || path.startsWith("/exam/") ||
-            path == "/past-papers" || path.startsWith("/past-papers/") -> "exam"
-        path == "/learn" || path.startsWith("/learn/") ||
-            path == "/courses" || path.startsWith("/courses/") -> "learn"
-        path == "/study-plan" || path.startsWith("/study-plan/") ||
-            path == "/timetable" || path.startsWith("/timetable/") -> "plan"
-        else -> "home"
-    }
+    if (path.isBlank() || path == "/") return "home"
+    // Preserve route and resource ID so native screens can open the intended item.
+    return path.removePrefix("/")
 }
 
 class NativeNotificationSyncWorker(
