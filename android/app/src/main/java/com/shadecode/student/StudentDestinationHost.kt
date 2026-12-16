@@ -64,15 +64,17 @@ internal fun StudentDestinationHost(
     var unreadNotifications by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
 
     androidx.compose.runtime.LaunchedEffect(initialRoute) {
-        showTasks = initialRoute == "tasks"
-        showExamHub = initialRoute == "past-papers" || initialRoute == "exam"
-        showExamSimulation = initialRoute == "exam-sim"
-        showVirtualLab = initialRoute == "virtual-lab"
-        showNotifications = initialRoute == "notifications"
-        showAnnouncements = initialRoute?.startsWith("announcements") == true
-        showSchoolMessages = initialRoute?.startsWith("school-messages") == true
-        selectedConversationId = initialRoute?.substringAfter("school-messages/", "")?.takeIf { it.matches(Regex("[0-9a-fA-F-]{36}")) }
-        selectedAnnouncementId = initialRoute?.substringAfter("announcements/", "")?.takeIf { it.matches(Regex("[0-9a-fA-F-]{36}")) }
+        val route = initialRoute?.substringBefore("?")?.substringBefore("#")?.trimEnd("/")?.lowercase().orEmpty()
+        showTasks = route == "tasks" || route.startsWith("tasks/")
+        showExamHub = route == "past-papers" || route.startsWith("past-papers/") ||
+            route == "exam" || route.startsWith("exam/")
+        showExamSimulation = route == "exam-sim" || route.startsWith("exam-sim/")
+        showVirtualLab = route == "virtual-lab" || route.startsWith("virtual-lab/")
+        showNotifications = route == "notifications"
+        showAnnouncements = route == "announcements" || route.startsWith("announcements/")
+        showSchoolMessages = route == "school-messages" || route.startsWith("school-messages/")
+        selectedConversationId = route.substringAfter("school-messages/", "").takeIf { it.matches(Regex("[0-9a-fA-F-]{36}")) }
+        selectedAnnouncementId = route.substringAfter("announcements/", "").takeIf { it.matches(Regex("[0-9a-fA-F-]{36}")) }
     }
 
     androidx.compose.runtime.LaunchedEffect(session.accessToken, showNotifications, selected) {
