@@ -19,7 +19,7 @@ jobs:
   launch:
     name: Build, install and launch on Android emulator
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 30
     env:
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
       ANDROID_HOME: /usr/local/lib/android/sdk
@@ -77,6 +77,7 @@ jobs:
           unzip -Z1 "$APK" | grep -Fx "lib/x86_64/libshadecode_cortex_native.so"
 
       - name: Install and launch on Pixel 6 emulator
+        timeout-minutes: 15
         uses: reactivecircus/android-emulator-runner@v2
         env:
           ANDROID_I_WANT_MY_TCG: "yes"
@@ -86,7 +87,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           working-directory: android
-          emulator-boot-timeout: 600
+          emulator-boot-timeout: 180
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
             set -eu
