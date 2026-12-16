@@ -144,7 +144,7 @@ internal object NativeNotifications {
         // Notification tags also avoid hash-code collisions between unrelated IDs.
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            data = Uri.parse("shadecode://notification/${Uri.encode(id)}")
+            this.data = Uri.parse("shadecode://notification/${Uri.encode(id)}")
             putExtra(KEY_DESTINATION, destination)
             putExtra(KEY_ID, id)
         }
