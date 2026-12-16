@@ -181,4 +181,53 @@ class NativePracticePersistenceTest {
             context.deleteDatabase(databaseName)
         }
     }
+
+    @Test
+    fun cachedLessonAndAccountScopedProgressRemainAvailableAfterOfflineRestart() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val databaseName = "offline-lesson-restart-${UUID.randomUUID()}.db"
+        val accountA = "offline-account-a-${UUID.randomUUID()}"
+        val accountB = "offline-account-b-${UUID.randomUUID()}"
+        val lesson = NativeLessonEntity(
+            id = "local:offline:algebra-1",
+            subjectId = "subject-algebra",
+            topic = "Algebra",
+            title = "Linear equations",
+            description = "Solve one-step and two-step equations.",
+            difficulty = "easy",
+            blocksJson = """[{"type":"concept","content":"Keep both sides balanced."}]""",
+            progress = 0f,
+        )
+        val progress = NativeLessonProgressEntity(
+            accountId = accountA,
+            lessonId = lesson.id,
+            subjectId = lesson.subjectId,
+            progress = 0.75f,
+            completed = false,
+        )
+
+        try {
+            val firstOpen = Room.databaseBuilder(context, NativeDatabase::class.java, databaseName).build()
+            firstOpen.lessons().replaceAll(listOf(lesson))
+            firstOpen.progress().save(progress)
+            firstOpen.close()
+
+            // Reopening this local database does not require a network connection.
+            val offlineRestart = Room.databaseBuilder(context, NativeDatabase::class.java, databaseName).build()
+            try {
+                val cached = offlineRestart.lessons().forSubject("subject-algebra")
+                assertEquals(1, cached.size)
+                assertEquals(lesson.id, cached.single().id)
+                assertTrue(cached.single().blocksJson.contains("Keep both sides balanced."))
+
+                assertEquals(progress, offlineRestart.progress().get(accountA, lesson.id))
+                assertEquals(null, offlineRestart.progress().get(accountB, lesson.id))
+            } finally {
+                offlineRestart.close()
+            }
+        } finally {
+            context.deleteDatabase(databaseName)
+        }
+    }
+
 }
