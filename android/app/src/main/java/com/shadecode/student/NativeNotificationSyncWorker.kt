@@ -198,6 +198,20 @@ class NativeNotificationSyncWorker(
 }
 
 
+
+internal fun isNativeReminderInQuietHours(
+    now: Instant,
+    timezone: String,
+    quietHoursStart: String,
+    quietHoursEnd: String,
+): Boolean {
+    val zone = runCatching { ZoneId.of(timezone) }.getOrDefault(ZoneId.systemDefault())
+    val localTime = now.atZone(zone).toLocalTime()
+    val start = runCatching { LocalTime.parse(quietHoursStart) }.getOrDefault(LocalTime.of(21, 0))
+    val end = runCatching { LocalTime.parse(quietHoursEnd) }.getOrDefault(LocalTime.of(8, 0))
+    return isWithinNativeQuietHours(localTime, start, end)
+}
+
 internal fun isWithinNativeQuietHours(now: LocalTime, start: LocalTime, end: LocalTime): Boolean {
     if (start == end) return false
     return if (start < end) {
