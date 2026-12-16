@@ -488,7 +488,7 @@ class NativeApi {
     }
 
 
-    fun loadSchoolAnnouncements(session: NativeSession, limit: Int = 100): List<NativeSchoolAnnouncement> {
+    internal fun loadSchoolAnnouncements(session: NativeSession, limit: Int = 100): List<NativeSchoolAnnouncement> {
         val rows = JSONArray(request(
             "GET",
             "/rest/v1/school_announcement_recipients?select=announcement_id,delivered_at,read_at,school_announcements!inner(id,title,body,priority,published_at,group_id)&user_id=eq.${session.userId}&order=delivered_at.desc&limit=${limit.coerceIn(1, 100)}",
