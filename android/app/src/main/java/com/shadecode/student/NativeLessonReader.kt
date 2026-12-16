@@ -104,7 +104,7 @@ fun NativeLessonReader(
     var progress by remember { mutableStateOf(lesson.progress.coerceIn(0f, 1f)) }
     var saved by remember { mutableStateOf(false) }
 
-    LaunchedEffect(lesson.id) {
+    LaunchedEffect(lesson.id, lesson.blocksJson) {
         val cached = withContext(Dispatchers.IO) { database.progress().get(session.userId, lesson.id) }
         if (cached != null) {
             progress = cached.progress.coerceIn(0f, 1f)
