@@ -331,6 +331,9 @@ private fun StudentShell(session: NativeSession, onSignOut: () -> Unit, sessionS
             sessionStore.pendingOperations(session.userId).isNotEmpty()
         }
         if (hasPending) NativeSyncWorker.schedule(appContext)
+        // Poll the durable notification inbox so device-level alerts still work
+        // when remote FCM delivery is not configured or available.
+        NativeNotificationSyncWorker.schedule(appContext, session.userId)
     }
 
     // Prefetch all selected-subject lessons automatically after onboarding.
