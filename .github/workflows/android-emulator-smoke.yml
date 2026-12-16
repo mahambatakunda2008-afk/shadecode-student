@@ -18,8 +18,8 @@ concurrency:
 jobs:
   launch:
     name: Build, install and launch on Android emulator
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
     env:
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
       ANDROID_HOME: /usr/local/lib/android/sdk
@@ -86,13 +86,14 @@ jobs:
           arch: x86_64
           profile: pixel_6
           working-directory: android
-          emulator-boot-timeout: 240
+          emulator-boot-timeout: 600
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
             set -euo pipefail
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb wait-for-device
+            adb shell install -r app/build/outputs/apk/debug/app-debug.apk
             adb shell monkey -p com.shadecode.student.debug 1
-            sleep 5
+            sleep 8
             adb shell pm path com.shadecode.student.debug
             adb shell dumpsys activity activities | grep -E "mResumedActivity.*com\\.shadecode\\.student\\.debug|ResumedActivity.*com\\.shadecode\\.student\\.debug"
             gradle :app:connectedDebugAndroidTest --stacktrace --no-daemon
