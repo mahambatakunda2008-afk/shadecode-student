@@ -151,13 +151,7 @@ class NativeNotificationSyncWorker(
         }
     }
 
-    private fun channelFor(type: String): String = when (type.lowercase().replace('-', '_')) {
-        "deadline", "task_deadline" -> NativeNotifications.CHANNEL_TASKS
-        "exam_ready", "exam_result", "exam_results" -> NativeNotifications.CHANNEL_EXAMS
-        "announcement", "announcements", "teacher_feedback", "teacher_message", "attendance" -> NativeNotifications.CHANNEL_ANNOUNCEMENTS
-        "system" -> NativeNotifications.CHANNEL_SYSTEM
-        else -> NativeNotifications.CHANNEL_STUDY
-    }
+    private fun channelFor(type: String): String = nativeNotificationChannelForType(type)
 
     private fun destinationFor(href: String?): String = nativeNotificationDestinationForHref(href)
 
@@ -241,4 +235,18 @@ internal fun isWithinNativeQuietHours(now: LocalTime, start: LocalTime, end: Loc
     } else {
         now >= start || now < end
     }
+}
+
+
+/** Keep Android's channel controls aligned with the notification preferences categories. */
+internal fun nativeNotificationChannelForType(type: String): String = when (notificationTypeKey(type)) {
+    "deadline", "task_deadline" -> NativeNotifications.CHANNEL_TASKS
+    "exam_ready", "exam_result", "exam_results" -> NativeNotifications.CHANNEL_EXAMS
+    "announcement", "announcements", "teacher_feedback", "teacher_message", "attendance" ->
+        NativeNotifications.CHANNEL_ANNOUNCEMENTS
+    "system" -> NativeNotifications.CHANNEL_SYSTEM
+    "study_reminder", "study_session", "study_plan_ready",
+    "streak", "streaks", "achievement", "achievements",
+    "cortex_insight", "lesson_ready", "lesson_progress" -> NativeNotifications.CHANNEL_STUDY
+    else -> NativeNotifications.CHANNEL_SYSTEM
 }
