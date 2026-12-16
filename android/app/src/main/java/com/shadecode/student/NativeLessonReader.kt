@@ -170,25 +170,27 @@ fun NativeLessonReader(
 
         if (blocks.isEmpty()) {
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = MaterialTheme.shapes.large) {
-                    Text(
-                        modifier = Modifier.padding(20.dp),
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    shape = MaterialTheme.shapes.large,
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("This lesson has no readable content saved on this device yet.")
-                            Text(
-                                "Cortex can rebuild the lesson inside Shadecode Student. If this device is offline, it will use the available on-device teaching engine.",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Button(onClick = onRegenerate, enabled = !regenerating) {
-                                if (regenerating) {
-                                    CircularProgressIndicator(Modifier.width(18.dp).height(18.dp), strokeWidth = 2.dp)
-                                    Spacer(Modifier.width(8.dp))
-                                }
-                                Text(if (regenerating) "Rebuilding lesson…" else "Rebuild with Cortex")
+                        Text("This lesson has no readable content saved on this device yet.")
+                        Text(
+                            "Cortex can rebuild the lesson inside Shadecode Student. If this device is offline, it will use the available on-device teaching engine.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Button(onClick = onRegenerate, enabled = !regenerating) {
+                            if (regenerating) {
+                                CircularProgressIndicator(Modifier.width(18.dp).height(18.dp), strokeWidth = 2.dp)
+                                Spacer(Modifier.width(8.dp))
                             }
+                            Text(if (regenerating) "Rebuilding lesson…" else "Rebuild with Cortex")
                         }
-                    )
+                    }
                 }
             }
         } else {
