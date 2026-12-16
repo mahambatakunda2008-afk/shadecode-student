@@ -5,8 +5,10 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.UUID
@@ -48,4 +50,24 @@ class NativePracticePersistenceTest {
             context.deleteDatabase(databaseName)
         }
     }
+    @Test
+    fun queuedLessonCreateSurvivesStoreRecreationAndRemainsAccountScoped() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val accountA = "recovery-test-${UUID.randomUUID()}"
+        val accountB = "recovery-test-${UUID.randomUUID()}"
+        val payload = JSONObject()
+            .put("localId", "local:recovery-test")
+            .put("id", UUID.randomUUID().toString())
+            .put("title", "Recovered lesson")
+        val firstStore = NativeStore(context)
+        val queued = firstStore.enqueuePendingOperation(accountA, "lesson_create", payload)
+
+        val reopenedStore = NativeStore(context)
+        assertEquals(listOf(queued), reopenedStore.pendingOperations(accountA))
+        assertTrue(reopenedStore.pendingOperations(accountB).isEmpty())
+
+        reopenedStore.removePendingOperation(accountA, queued.id)
+        assertTrue(NativeStore(context).pendingOperations(accountA).isEmpty())
+    }
+
 }
