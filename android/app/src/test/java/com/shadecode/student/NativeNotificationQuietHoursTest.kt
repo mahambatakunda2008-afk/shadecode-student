@@ -45,6 +45,25 @@ class NativeNotificationQuietHoursTest {
         assertFalse(isNativeReminderInQuietHours(daytime, "Africa/Harare", "21:00", "08:00"))
     }
 
+    @Test fun scheduledReminderDefersUntilQuietHoursEndInSelectedTimezone() {
+        val lateHarare = java.time.Instant.parse("2026-12-16T21:30:00Z")
+        val expectedHarare = java.time.Instant.parse("2026-12-17T06:00:00Z")
+        assertEquals(
+            expectedHarare,
+            nativeReminderNextAllowedInstant(lateHarare, "Africa/Harare", "21:00", "08:00"),
+        )
+        val earlyMorning = java.time.Instant.parse("2026-12-16T04:00:00Z")
+        val expectedMorning = java.time.Instant.parse("2026-12-16T06:00:00Z")
+        assertEquals(
+            expectedMorning,
+            nativeReminderNextAllowedInstant(earlyMorning, "Africa/Harare", "21:00", "08:00"),
+        )
+        assertEquals(
+            earlyMorning,
+            nativeReminderNextAllowedInstant(earlyMorning, "Africa/Harare", "08:00", "08:00"),
+        )
+    }
+
     @Test fun remindersRequireTheSameNonBlankActiveAccount() {
         assertTrue(isReminderForActiveAccount("learner-a", "learner-a"))
         assertFalse(isReminderForActiveAccount("learner-a", "learner-b"))
