@@ -121,6 +121,26 @@ class NativeStore(private val context: Context) {
         }
     }
 
+    /** Save refreshed credentials only if the exact session that requested refresh is still active. */
+    suspend fun saveSessionIfUnchanged(
+        expectedUserId: String,
+        expectedRefreshToken: String,
+        session: NativeSession,
+    ): Boolean {
+        if (expectedUserId.isBlank() || expectedRefreshToken.isBlank() || session.userId != expectedUserId) return false
+        return context.nativeStore.edit { prefs ->
+            if (prefs[userId] == expectedUserId && prefs[refreshToken] == expectedRefreshToken) {
+                prefs[accessToken] = session.accessToken
+                prefs[refreshToken] = session.refreshToken
+                prefs[userId] = session.userId
+                prefs[email] = session.email
+                true
+            } else {
+                false
+            }
+        }
+    }
+
     suspend fun readSession(): NativeSession? {
         val prefs = context.nativeStore.data.first()
         val access = prefs[accessToken] ?: return null
