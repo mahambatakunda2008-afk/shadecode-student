@@ -123,4 +123,42 @@ class NativePracticePersistenceTest {
             context.deleteDatabase(databaseName)
         }
     }
+
+    @Test
+    fun remoteLessonRefreshReplacesCloudRowsButPreservesLocalLessons() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val databaseName = "lesson-refresh-" + UUID.randomUUID() + ".db"
+        val subjectId = "subject-offline-refresh"
+        fun lesson(id: String, title: String) = NativeLessonEntity(
+            id = id,
+            subjectId = subjectId,
+            topic = title,
+            title = title,
+            description = "Saved lesson content",
+            difficulty = "medium",
+            blocksJson = """[{"type":"concept","content":"Saved explanation."}]""",
+            progress = 0f,
+        )
+
+        try {
+            val database = Room.databaseBuilder(context, NativeDatabase::class.java, databaseName).build()
+            try {
+                val local = lesson("local:generated:1", "Locally generated")
+                val staleRemote = lesson("remote:old", "Old cloud lesson")
+                val refreshedRemote = lesson("remote:new", "Refreshed cloud lesson")
+                database.lessons().replaceAll(listOf(local, staleRemote))
+
+                database.lessons().replaceRemoteSubject(subjectId, listOf(refreshedRemote))
+
+                val rows = database.lessons().forSubject(subjectId)
+                assertEquals(setOf(local.id, refreshedRemote.id), rows.map { it.id }.toSet())
+                assertTrue(rows.none { it.id == staleRemote.id })
+                assertTrue(rows.first { it.id == local.id }.blocksJson.contains("Saved explanation."))
+            } finally {
+                database.close()
+            }
+        } finally {
+            context.deleteDatabase(databaseName)
+        }
+    }
 }
