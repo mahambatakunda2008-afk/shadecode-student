@@ -411,7 +411,9 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
   const priorResultText = (await page.locator("body").innerText()).match(/[0-9]+%/)?.[0] ?? "";
   expect(priorResultText, "the previous result should be visible before retaking").not.toBe("");
 
-  const previousAttemptIds = new Set(observedAttemptIds);
+  await expect(page.getByRole("heading", { name: "Your attempts" })).toBeVisible({ timeout: 15_000 });
+  await expect.poll(() => observedHistoryIds.size, { timeout: 15_000 }).toBeGreaterThan(0);
+  const previousAttemptIds = new Set([...observedAttemptIds, ...observedHistoryIds]);
   const retakeResponsePromise = page.waitForResponse((response) =>
     new URL(response.url()).pathname === "/api/learn/quiz" &&
     response.request().method() === "POST",
