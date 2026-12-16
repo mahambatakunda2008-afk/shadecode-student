@@ -26,6 +26,23 @@ import java.util.concurrent.TimeUnit
  * available, then posts eligible unread items through Android's notification
  * manager. A small account-scoped delivery ledger prevents repeat alerts.
  */
+internal fun nativeNotificationDestinationForHref(href: String?): String {
+    if (href == null || !isSafeNativeNotificationHref(href)) return "home"
+    val path = href.substringBefore('?').substringBefore('#').trimEnd('/').lowercase()
+    return when {
+        path == "/tasks" || path.startsWith("/tasks/") -> "tasks"
+        path == "/focus" || path.startsWith("/focus/") -> "focus"
+        path == "/exam-sim" || path.startsWith("/exam-sim/") -> "exam-sim"
+        path == "/exam" || path.startsWith("/exam/") ||
+            path == "/past-papers" || path.startsWith("/past-papers/") -> "exam"
+        path == "/learn" || path.startsWith("/learn/") ||
+            path == "/courses" || path.startsWith("/courses/") -> "learn"
+        path == "/study-plan" || path.startsWith("/study-plan/") ||
+            path == "/timetable" || path.startsWith("/timetable/") -> "plan"
+        else -> "home"
+    }
+}
+
 class NativeNotificationSyncWorker(
     context: Context,
     parameters: WorkerParameters,
@@ -118,15 +135,7 @@ class NativeNotificationSyncWorker(
         else -> NativeNotifications.CHANNEL_STUDY
     }
 
-    private fun destinationFor(href: String?): String = when {
-        href == null -> "home"
-        href.startsWith("/tasks") -> "tasks"
-        href.startsWith("/focus") -> "focus"
-        href.startsWith("/exam") || href.startsWith("/past-papers") -> "exam"
-        href.startsWith("/learn") || href.startsWith("/courses") -> "learn"
-        href.startsWith("/study-plan") || href.startsWith("/timetable") -> "plan"
-        else -> "home"
-    }
+    private fun destinationFor(href: String?): String = nativeNotificationDestinationForHref(href)
 
     companion object {
         private const val KEY_ACCOUNT_ID = "account_id"
