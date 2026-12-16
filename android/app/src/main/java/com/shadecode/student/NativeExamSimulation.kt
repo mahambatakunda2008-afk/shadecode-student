@@ -55,23 +55,23 @@ fun NativeExamSimulationScreen(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val scroll = rememberScrollState()
-    var selectedSubject by remember(subjects) { mutableStateOf(subjects.firstOrNull()?.name.orEmpty()) }
-    var count by remember { mutableIntStateOf(10) }
-    var difficulty by remember { mutableStateOf("medium") }
-    var paper by remember { mutableStateOf<JSONObject?>(null) }
-    var questions by remember { mutableStateOf<List<NativeSimQuestion>>(emptyList()) }
-    var questionsJson by remember { mutableStateOf(JSONArray()) }
-    var answers by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    var report by remember { mutableStateOf<JSONObject?>(null) }
-    var secondsLeft by remember { mutableIntStateOf(0) }
-    var deadlineMillis by remember { mutableLongStateOf(0L) }
-    var taking by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var status by remember { mutableStateOf<String?>(null) }
-    var attemptRestored by remember { mutableStateOf(false) }
+    var selectedSubject by remember(session.userId, subjects) { mutableStateOf(subjects.firstOrNull()?.name.orEmpty()) }
+    var count by remember(session.userId) { mutableIntStateOf(10) }
+    var difficulty by remember(session.userId) { mutableStateOf("medium") }
+    var paper by remember(session.userId) { mutableStateOf<JSONObject?>(null) }
+    var questions by remember(session.userId) { mutableStateOf<List<NativeSimQuestion>>(emptyList()) }
+    var questionsJson by remember(session.userId) { mutableStateOf(JSONArray()) }
+    var answers by remember(session.userId) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var report by remember(session.userId) { mutableStateOf<JSONObject?>(null) }
+    var secondsLeft by remember(session.userId) { mutableIntStateOf(0) }
+    var deadlineMillis by remember(session.userId) { mutableLongStateOf(0L) }
+    var taking by remember(session.userId) { mutableStateOf(false) }
+    var busy by remember(session.userId) { mutableStateOf(false) }
+    var error by remember(session.userId) { mutableStateOf<String?>(null) }
+    var status by remember(session.userId) { mutableStateOf<String?>(null) }
+    var attemptRestored by remember(session.userId) { mutableStateOf(false) }
     var attemptId by remember(session.userId) { mutableStateOf("") }
-    var submissionPending by remember { mutableStateOf(false) }
+    var submissionPending by remember(session.userId) { mutableStateOf(false) }
 
     // Restore an unfinished attempt before enabling autosave, so initial empty Compose state
     // cannot overwrite a saved attempt when Android recreates the activity.
@@ -126,7 +126,7 @@ fun NativeExamSimulationScreen(
         attemptRestored = true
     }
 
-    LaunchedEffect(paper, answers, selectedSubject, secondsLeft, taking, deadlineMillis, report, attemptRestored, attemptId, submissionPending) {
+    LaunchedEffect(session.userId, paper, questions, answers, selectedSubject, secondsLeft, taking, deadlineMillis, report, attemptRestored, attemptId, submissionPending) {
         if (!attemptRestored) return@LaunchedEffect
         if (paper == null || report != null) {
             NativeExamAttemptStore.clear(context, session.userId)
