@@ -231,7 +231,7 @@ internal fun preferencesForType(type: String, preferences: NativeNotificationPre
         "exam_ready" -> preferences.examReady
         "exam_result" -> preferences.examResults
         "deadline" -> preferences.deadlines
-        "announcement", "teacher_feedback", "teacher_message" -> preferences.announcements
+        "announcement", "teacher_feedback", "teacher_message", "attendance" -> preferences.announcements
         "system" -> preferences.system
         else -> false
     }
@@ -247,6 +247,7 @@ private fun notificationTypeLabel(type: String): String = when (type) {
     "exam_result" -> "Results"
     "deadline" -> "Deadlines"
     "announcement" -> "Announcements"
+    "attendance" -> "Attendance"
     "teacher_feedback" -> "Teacher feedback"
     "teacher_message" -> "School messages"
     else -> "System"
