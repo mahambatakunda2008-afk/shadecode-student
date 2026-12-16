@@ -152,7 +152,7 @@ internal fun StudentDestinationHost(
                 api = api,
                 onBack = { showNotifications = false },
                 onNavigate = { href ->
-                    val path = href.substringBefore("?").substringBefore("#").trimEnd("/").lowercase()
+                    val path = href.substringBefore("?").substringBefore("#").trimEnd('/').lowercase()
                     when {
                         path == "/school-messages" || path.startsWith("/school-messages/") -> {
                             selectedConversationId = path.substringAfter("/school-messages/", "").takeIf { it.matches(Regex("[0-9a-f-]{36}")) }
