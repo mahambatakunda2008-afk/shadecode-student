@@ -196,6 +196,7 @@ internal fun NativeTasksScreen(
                                     }
                                     val updatedTasks = (tasks + created).distinctBy { it.id }.sortedBy { it.dueDate.orEmpty() }
                                     tasks = updatedTasks
+                                    scheduleTaskReminders(context, updatedTasks, deadlineNotificationsEnabled, session.userId)
                                     withContext(Dispatchers.IO) { store.saveTasks(session.userId, updatedTasks) }
                                     if (!created.id.startsWith("local-task-")) message = "Task saved and synced."
                                     title = ""
