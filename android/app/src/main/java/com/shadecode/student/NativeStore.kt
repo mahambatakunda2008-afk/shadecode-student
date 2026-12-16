@@ -57,6 +57,9 @@ class NativeStore(private val context: Context) {
             .put("deadlines", preferences.deadlines)
             .put("announcements", preferences.announcements)
             .put("system", preferences.system)
+            .put("timezone", preferences.timezone)
+            .put("quietHoursStart", preferences.quietHoursStart)
+            .put("quietHoursEnd", preferences.quietHoursEnd)
             .toString()
         context.nativeStore.edit { it[cachedNotificationPreferences(accountId)] = encoded }
     }
@@ -77,6 +80,9 @@ class NativeStore(private val context: Context) {
                 deadlines = json.optBoolean("deadlines", true),
                 announcements = json.optBoolean("announcements", true),
                 system = json.optBoolean("system", true),
+                timezone = json.optString("timezone", java.time.ZoneId.systemDefault().id),
+                quietHoursStart = json.optString("quietHoursStart", "21:00:00"),
+                quietHoursEnd = json.optString("quietHoursEnd", "08:00:00"),
             )
         }.getOrDefault(NativeNotificationPreferences())
     }
