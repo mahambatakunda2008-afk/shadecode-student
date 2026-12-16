@@ -190,6 +190,16 @@ internal class NativeReminderWorker(
             else -> false
         }
         if (!preferences.enabled || !categoryEnabled) return Result.success()
+        // Scheduled reminders must respect the same quiet-hours policy as inbox polling.
+        // Keep the reminder pending only as a completed one-shot: the next study/task
+        // schedule can create a fresh reminder outside quiet hours.
+        if (isNativeReminderInQuietHours(
+                java.time.Instant.now(),
+                preferences.timezone,
+                preferences.quietHoursStart,
+                preferences.quietHoursEnd,
+            )
+        ) return Result.success()
         // Permission denial is not transient. Do not retry or repeatedly wake the device.
         NativeNotifications.deliver(applicationContext, inputData)
         return Result.success()
