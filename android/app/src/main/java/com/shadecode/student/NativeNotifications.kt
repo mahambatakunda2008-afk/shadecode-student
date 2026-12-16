@@ -154,12 +154,7 @@ internal object NativeNotifications {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val actionLabel = when (destination) {
-            "tasks" -> "Open tasks"
-            "focus", "study-session" -> "Resume study"
-            "past-papers", "exam", "exam-sim" -> "Continue practice"
-            else -> "Open Shadecode"
-        }
+        val actionLabel = nativeNotificationActionLabel(destination)
         val notification = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_stat_shadecode)
             .setContentTitle(title)
@@ -243,5 +238,19 @@ internal class NativeReminderWorker(
         }
         NativeNotifications.deliver(applicationContext, inputData)
         return Result.success()
+    }
+}
+
+
+internal fun nativeNotificationActionLabel(destination: String): String {
+    val route = destination.substringBefore("?").substringBefore("#").trim('/').lowercase()
+    return when {
+        route == "tasks" || route.startsWith("tasks/") -> "Open tasks"
+        route == "focus" || route.startsWith("focus/") ||
+            route == "study-session" || route.startsWith("study-session/") -> "Resume study"
+        route == "past-papers" || route.startsWith("past-papers/") ||
+            route == "exam" || route.startsWith("exam/") ||
+            route == "exam-sim" || route.startsWith("exam-sim/") -> "Continue practice"
+        else -> "Open Shadecode"
     }
 }
