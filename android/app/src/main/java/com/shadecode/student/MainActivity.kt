@@ -2529,14 +2529,8 @@ internal fun isRetryableSyncFailure(error: Throwable): Boolean {
 }
 
 
-private fun String?.toNativeDestinationIndex(): Int = when (this?.lowercase()) {
-    "learn", "lesson", "courses", "tutorials" -> 1
-    "practice", "focus", "study-session" -> 2
-    "extract", "verify" -> 3
-    "profile", "settings" -> 4
-    "plan", "timetable", "study-plan" -> 5
-    else -> 0
-}
+private fun String?.toNativeDestinationIndex(): Int =
+    this?.takeIf { it.isNotBlank() }?.let { nativeDestinationIndexForHref("/" + it.trimStart('/')) } ?: 0
 
 @Composable
 private fun NativeNotificationPreferenceRow(label: String, checked: Boolean, enabled: Boolean, onCheckedChange: (Boolean) -> Unit) {
