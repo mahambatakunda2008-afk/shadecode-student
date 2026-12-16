@@ -237,16 +237,16 @@ internal fun preferencesForType(type: String, preferences: NativeNotificationPre
     }
 }
 
-private fun notificationTypeLabel(type: String): String = when (type) {
+internal fun notificationTypeLabel(type: String): String = when (type.lowercase().replace('-', '_')) {
     "study_reminder", "study_session", "study_plan_ready" -> "Study and learning"
-    "streak" -> "Streaks"
-    "achievement" -> "Achievements"
+    "streak", "streaks" -> "Streaks"
+    "achievement", "achievements" -> "Achievements"
     "cortex_insight" -> "Cortex insights"
     "lesson_ready", "lesson_progress" -> "Lessons"
     "exam_ready" -> "Exams"
-    "exam_result" -> "Results"
-    "deadline" -> "Deadlines"
-    "announcement" -> "Announcements"
+    "exam_result", "exam_results" -> "Results"
+    "deadline", "task_deadline" -> "Deadlines"
+    "announcement", "announcements" -> "Announcements"
     "attendance" -> "Attendance"
     "teacher_feedback" -> "Teacher feedback"
     "teacher_message" -> "School messages"
