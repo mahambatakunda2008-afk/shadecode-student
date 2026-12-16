@@ -445,8 +445,8 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
   // Complete the retake as well. The results screen must retain both the
   // original verified attempt and the new attempt, not merely show the new ID.
   const verifyRetake = page.getByRole("button", { name: "Verify & See Results" });
-  const retakeProgression = page.getByRole("button", { name: /^(Next Question|Verify & See Results)$/ }).first();
-  const retakeProgress = page.getByRole("progressbar", { name: "Quiz progress" });
+  const retakeFinalProgression = page.getByRole("button", { name: /^(Next Question|Verify & See Results)$/ }).first();
+  const retakeFinalProgress = page.getByRole("progressbar", { name: "Quiz progress" });
   for (let question = 0; question < 50; question += 1) {
     if (await verifyRetake.isVisible().catch(() => false)) break;
     const confirm = page.getByRole("button", { name: "Confirm Answer" });
@@ -457,16 +457,16 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
       await expect(confirm).toBeEnabled({ timeout: 15_000 });
       await confirm.click();
     }
-    await expect(retakeProgression).toBeVisible({ timeout: 15_000 });
-    await expect(retakeProgression).toBeEnabled({ timeout: 15_000 });
-    const label = (await retakeProgression.innerText()).trim();
+    await expect(retakeFinalProgression).toBeVisible({ timeout: 15_000 });
+    await expect(retakeFinalProgression).toBeEnabled({ timeout: 15_000 });
+    const label = (await retakeFinalProgression.innerText()).trim();
     if (label.includes("Verify & See Results")) {
-      await retakeProgression.click();
+      await retakeFinalProgression.click();
       break;
     }
-    const previousProgress = await retakeProgress.getAttribute("aria-valuenow");
-    await retakeProgression.click();
-    await expect.poll(() => retakeProgress.getAttribute("aria-valuenow"), { timeout: 15_000 })
+    const previousProgress = await retakeFinalProgress.getAttribute("aria-valuenow");
+    await retakeFinalProgression.click();
+    await expect.poll(() => retakeFinalProgress.getAttribute("aria-valuenow"), { timeout: 15_000 })
       .not.toBe(previousProgress);
     await expect.poll(async () => ({
       enabled: await page.getByRole("radio").first().isEnabled().catch(() => false),
