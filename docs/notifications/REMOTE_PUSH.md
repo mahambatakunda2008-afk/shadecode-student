@@ -159,3 +159,11 @@ and independent.
 - Completing a task cancels its local reminder. Refreshing the task list reconciles the device reminder schedule with canonical server state.
 - A database scheduler runs every 30 minutes and creates one in-app `deadline` notification for each incomplete task due on the learner's local calendar day, after 08:00 and outside configured quiet hours. It respects global and deadline preferences, uses a stable task/date dedupe key, and automatically enqueues remote push delivery through the existing notification outbox.
 - Remote push remains gated off until Firebase credentials and an end-to-end device delivery test are complete. Local Android reminders and in-app notifications do not depend on Firebase.
+
+
+## Streak protection reminders
+
+- A second 30-minute database scheduler checks the canonical Cortex streak record.
+- If a learner has an active streak and studied yesterday but has not studied yet today, one gentle reminder is created from 18:00 in the learner's timezone, outside configured quiet hours.
+- The reminder respects global and streak notification preferences, links directly to Focus, and deduplicates by learner and local calendar day.
+- It does not send reminders for already-expired streaks or repeatedly notify the learner throughout the evening.
