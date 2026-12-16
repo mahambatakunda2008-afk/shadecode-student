@@ -52,4 +52,12 @@ class NativeNotificationQuietHoursTest {
         assertEquals("home", nativeNotificationDestinationForHref("https://example.com/exam-sim"))
         assertEquals("home", nativeNotificationDestinationForHref("/../../exam-sim"))
     }
+
+    @Test fun backgroundSyncRequiresTheSameActiveAccount() {
+        assertTrue(isNativeSyncForActiveAccount("learner-a", "learner-a"))
+        assertFalse(isNativeSyncForActiveAccount("learner-b", "learner-a"))
+        assertFalse(isNativeSyncForActiveAccount(null, "learner-a"))
+        assertFalse(isNativeSyncForActiveAccount("", "learner-a"))
+        assertFalse(isNativeSyncForActiveAccount("learner-a", ""))
+    }
 }
