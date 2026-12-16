@@ -487,6 +487,44 @@ class NativeApi {
         )
     }
 
+
+    fun loadSchoolAnnouncements(session: NativeSession, limit: Int = 100): List<NativeSchoolAnnouncement> {
+        val rows = JSONArray(request(
+            "GET",
+            "/rest/v1/school_announcement_recipients?select=announcement_id,delivered_at,read_at,school_announcements!inner(id,title,body,priority,published_at,group_id)&user_id=eq.${session.userId}&order=delivered_at.desc&limit=${limit.coerceIn(1, 100)}",
+            accessToken = session.accessToken,
+        ))
+        return buildList {
+            for (index in 0 until rows.length()) {
+                val row = rows.optJSONObject(index) ?: continue
+                val announcement = row.optJSONObject("school_announcements") ?: continue
+                add(
+                    NativeSchoolAnnouncement(
+                        id = announcement.optString("id"),
+                        title = announcement.optString("title"),
+                        body = announcement.optString("body"),
+                        priority = announcement.optString("priority", "normal"),
+                        publishedAt = announcement.optString("published_at"),
+                        deliveredAt = row.optString("delivered_at"),
+                        readAt = row.optString("read_at").takeIf { it.isNotBlank() && it != "null" },
+                        groupScoped = !announcement.isNull("group_id"),
+                    )
+                )
+            }
+        }
+    }
+
+    fun markSchoolAnnouncementRead(session: NativeSession, announcementId: String) {
+        require(announcementId.matches(Regex("[0-9a-fA-F-]{36}"))) { "A valid announcement ID is required." }
+        request(
+            "PATCH",
+            "/rest/v1/app_notifications?user_id=eq.${session.userId}&metadata->>announcementId=eq.$announcementId&read_at=is.null",
+            JSONObject().put("read_at", java.time.Instant.now().toString()).toString(),
+            accessToken = session.accessToken,
+            prefer = "return=minimal",
+        )
+    }
+
     fun loadNotificationPreferences(session: NativeSession): NativeNotificationPreferences {
         val rows = JSONArray(request(
             "GET",
