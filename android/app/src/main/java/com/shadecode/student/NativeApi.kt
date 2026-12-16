@@ -162,13 +162,14 @@ class NativeApi {
         }
     }
 
-    fun createTask(session: NativeSession, title: String, description: String = "", linkedSubjectId: String = ""): NativeTask {
+    fun createTask(session: NativeSession, title: String, description: String = "", linkedSubjectId: String = "", dueDate: String? = null): NativeTask {
         require(title.trim().isNotEmpty()) { "Enter a task title." }
         val body = JSONObject()
             .put("user_id", session.userId)
             .put("subject_id", linkedSubjectId.takeIf { it.isNotBlank() } ?: JSONObject.NULL)
             .put("title", title.trim().take(180))
             .put("description", description.trim().take(2000))
+            .put("due_date", dueDate?.takeIf { it.isNotBlank() } ?: JSONObject.NULL)
             .put("completed", false)
             .put("updated_at", java.time.Instant.now().toString())
         val response = request(
