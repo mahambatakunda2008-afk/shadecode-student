@@ -14,6 +14,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
+internal fun isNativeSyncForActiveAccount(activeAccountId: String?, workerAccountId: String): Boolean =
+    !activeAccountId.isNullOrBlank() && workerAccountId.isNotBlank() && activeAccountId == workerAccountId
+
 class NativeSyncWorker(
     appContext: Context,
     workerParams: WorkerParameters,
@@ -21,27 +24,46 @@ class NativeSyncWorker(
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val store = NativeStore(applicationContext)
         var session = store.readSession() ?: return@withContext Result.success()
-        val database = NativeDatabase.get(applicationContext, session.userId)
+        val workerAccountId = session.userId
+        val database = NativeDatabase.get(applicationContext, workerAccountId)
         val api = NativeApi()
 
         // Re-read the durable queue after each operation. Creating a queued task can
         // rewrite a later completion's local ID to its server ID, so a stale snapshot
         // must never be used for the next operation.
         while (true) {
-            val item = store.pendingOperations(session.userId).firstOrNull() ?: break
-            check(item.accountId == session.userId) {
+            val activeSession = store.readSession()
+            if (!isNativeSyncForActiveAccount(activeSession?.userId, workerAccountId)) {
+                return@withContext Result.success()
+            }
+            session = activeSession
+            val item = store.pendingOperations(workerAccountId).firstOrNull() ?: break
+            check(item.accountId == workerAccountId) {
                 "Pending operation belongs to a different learner account."
             }
             try {
                 executePendingOperation(item, session, api, store)
-                store.removePendingOperation(session.userId, item.id)
+                store.removePendingOperation(workerAccountId, item.id)
             } catch (error: Exception) {
                 if (isAuthenticationFailure(error)) {
                     try {
-                        session = api.refreshSession(session)
+                        val beforeRefresh = store.readSession()
+                        if (!isNativeSyncForActiveAccount(beforeRefresh?.userId, workerAccountId)) {
+                            return@withContext Result.success()
+                        }
+                        session = api.refreshSession(beforeRefresh)
+                        if (session.userId != workerAccountId) return@withContext Result.success()
+                        val beforeSave = store.readSession()
+                        if (!isNativeSyncForActiveAccount(beforeSave?.userId, workerAccountId)) {
+                            return@withContext Result.success()
+                        }
                         store.saveSession(session)
+                        val beforeRetry = store.readSession()
+                        if (!isNativeSyncForActiveAccount(beforeRetry?.userId, workerAccountId)) {
+                            return@withContext Result.success()
+                        }
                         executePendingOperation(item, session, api, store)
-                        store.removePendingOperation(session.userId, item.id)
+                        store.removePendingOperation(workerAccountId, item.id)
                         continue
                     } catch (_: Exception) {
                         return@withContext Result.retry()
@@ -52,8 +74,13 @@ class NativeSyncWorker(
         }
 
         // Keep the existing Room-backed lesson-progress queue working.
-        for (item in database.sync().pendingForAccount(session.userId)) {
+        for (item in database.sync().pendingForAccount(workerAccountId)) {
             try {
+                val activeSession = store.readSession()
+                if (!isNativeSyncForActiveAccount(activeSession?.userId, workerAccountId)) {
+                    return@withContext Result.success()
+                }
+                session = activeSession
                 if (item.operation != "lesson_progress") {
                     database.sync().delete(item)
                     continue
@@ -65,8 +92,21 @@ class NativeSyncWorker(
                     api.updateLessonProgress(session, lessonId, progress)
                 } catch (error: Exception) {
                     if (!isAuthenticationFailure(error)) throw error
-                    session = api.refreshSession(session)
+                    val beforeRefresh = store.readSession()
+                    if (!isNativeSyncForActiveAccount(beforeRefresh?.userId, workerAccountId)) {
+                        return@withContext Result.success()
+                    }
+                    session = api.refreshSession(beforeRefresh)
+                    if (session.userId != workerAccountId) return@withContext Result.success()
+                    val beforeSave = store.readSession()
+                    if (!isNativeSyncForActiveAccount(beforeSave?.userId, workerAccountId)) {
+                        return@withContext Result.success()
+                    }
                     store.saveSession(session)
+                    val beforeRetry = store.readSession()
+                    if (!isNativeSyncForActiveAccount(beforeRetry?.userId, workerAccountId)) {
+                        return@withContext Result.success()
+                    }
                     api.updateLessonProgress(session, lessonId, progress)
                 }
                 database.sync().delete(item)
