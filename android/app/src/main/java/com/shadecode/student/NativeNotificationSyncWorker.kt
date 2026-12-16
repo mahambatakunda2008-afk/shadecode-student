@@ -199,6 +199,28 @@ class NativeNotificationSyncWorker(
 
 
 
+internal fun nativeReminderNextAllowedInstant(
+    now: Instant,
+    timezone: String,
+    quietHoursStart: String,
+    quietHoursEnd: String,
+): Instant {
+    val zone = runCatching { ZoneId.of(timezone) }.getOrDefault(ZoneId.systemDefault())
+    val localNow = now.atZone(zone)
+    val start = runCatching { LocalTime.parse(quietHoursStart) }.getOrDefault(LocalTime.of(21, 0))
+    val end = runCatching { LocalTime.parse(quietHoursEnd) }.getOrDefault(LocalTime.of(8, 0))
+    if (start == end) return now
+    val time = localNow.toLocalTime()
+    val quiet = if (start < end) time >= start && time < end else time >= start || time < end
+    if (!quiet) return now
+    val endDate = when {
+        start < end -> localNow.toLocalDate()
+        time < end -> localNow.toLocalDate()
+        else -> localNow.toLocalDate().plusDays(1)
+    }
+    return endDate.atTime(end).atZone(zone).toInstant()
+}
+
 internal fun isNativeReminderInQuietHours(
     now: Instant,
     timezone: String,
