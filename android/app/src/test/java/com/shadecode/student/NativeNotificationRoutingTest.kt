@@ -19,6 +19,22 @@ class NativeNotificationRoutingTest {
     }
 
     @Test
+    fun deviceNotificationsUseTheMatchingAndroidChannelForEveryCategory() {
+        assertEquals(NativeNotifications.CHANNEL_STUDY, nativeNotificationChannelForType("study-session"))
+        assertEquals(NativeNotifications.CHANNEL_STUDY, nativeNotificationChannelForType("lesson-ready"))
+        assertEquals(NativeNotifications.CHANNEL_STUDY, nativeNotificationChannelForType("lesson_progress"))
+        assertEquals(NativeNotifications.CHANNEL_STUDY, nativeNotificationChannelForType("cortex-insight"))
+        assertEquals(NativeNotifications.CHANNEL_STUDY, nativeNotificationChannelForType("achievements"))
+        assertEquals(NativeNotifications.CHANNEL_STUDY, nativeNotificationChannelForType("streaks"))
+        assertEquals(NativeNotifications.CHANNEL_TASKS, nativeNotificationChannelForType("task-deadline"))
+        assertEquals(NativeNotifications.CHANNEL_EXAMS, nativeNotificationChannelForType("exam-results"))
+        assertEquals(NativeNotifications.CHANNEL_ANNOUNCEMENTS, nativeNotificationChannelForType("teacher-message"))
+        assertEquals(NativeNotifications.CHANNEL_ANNOUNCEMENTS, nativeNotificationChannelForType("attendance"))
+        assertEquals(NativeNotifications.CHANNEL_SYSTEM, nativeNotificationChannelForType("system"))
+        assertEquals(NativeNotifications.CHANNEL_SYSTEM, nativeNotificationChannelForType("future-type"))
+    }
+
+    @Test
     fun categoryPreferencesGateEveryLearningAndSchoolNotification() {
         val defaults = NativeNotificationPreferences()
         assertTrue(preferencesForType("study-session", defaults))
