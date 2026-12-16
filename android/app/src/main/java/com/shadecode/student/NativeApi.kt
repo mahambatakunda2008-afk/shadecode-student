@@ -608,7 +608,10 @@ class NativeApi {
                 prefer = "return=minimal",
             )
         }
-        return row.toNativeNotificationPreferences()
+        val preferences = row.toNativeNotificationPreferences()
+        return if (preferences.timezone == "UTC") {
+            preferences.copy(timezone = java.time.ZoneId.systemDefault().id)
+        } else preferences
     }
 
     fun saveNotificationPreferences(session: NativeSession, preferences: NativeNotificationPreferences): NativeNotificationPreferences {
