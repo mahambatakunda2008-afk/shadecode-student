@@ -73,8 +73,9 @@ internal object NativeNotifications {
         triggerAtMillis: Long,
         channel: String = CHANNEL_STUDY,
         destination: String = "home",
-        accountId: String? = null,
+        accountId: String,
     ) {
+        require(accountId.isNotBlank()) { "Reminder account cannot be blank." }
         require(id.isNotBlank()) { "Reminder ID cannot be blank." }
         require(title.isNotBlank()) { "Reminder title cannot be blank." }
         require(channel in setOf(CHANNEL_STUDY, CHANNEL_TASKS, CHANNEL_EXAMS, CHANNEL_ANNOUNCEMENTS, CHANNEL_SYSTEM)) {
@@ -168,22 +169,22 @@ internal class NativeReminderWorker(
 ) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
         val accountId = inputData.getString(NativeNotifications.KEY_USER_ID)
-        if (!accountId.isNullOrBlank()) {
-            val store = NativeStore(applicationContext)
-            // Scheduled reminders belong to the account that created them. Do not
-            // expose an old learner's task or study details after sign-out/account switch.
-            if (store.readSession()?.userId != accountId) return Result.success()
-            val preferences = store.readNotificationPreferencesCache(accountId)
-            val categoryEnabled = when (inputData.getString(NativeNotifications.KEY_CHANNEL)) {
-                NativeNotifications.CHANNEL_STUDY -> preferences.studyReminders
-                NativeNotifications.CHANNEL_TASKS -> preferences.deadlines
-                NativeNotifications.CHANNEL_EXAMS -> preferences.examReady || preferences.examResults
-                NativeNotifications.CHANNEL_ANNOUNCEMENTS -> preferences.announcements
-                NativeNotifications.CHANNEL_SYSTEM -> preferences.system
-                else -> false
-            }
-            if (!preferences.enabled || !categoryEnabled) return Result.success()
+            ?.takeIf { it.isNotBlank() }
+            ?: return Result.failure()
+        val store = NativeStore(applicationContext)
+        // Scheduled reminders belong to the account that created them. Do not
+        // expose an old learner's task or study details after sign-out/account switch.
+        if (store.readSession()?.userId != accountId) return Result.success()
+        val preferences = store.readNotificationPreferencesCache(accountId)
+        val categoryEnabled = when (inputData.getString(NativeNotifications.KEY_CHANNEL)) {
+            NativeNotifications.CHANNEL_STUDY -> preferences.studyReminders
+            NativeNotifications.CHANNEL_TASKS -> preferences.deadlines
+            NativeNotifications.CHANNEL_EXAMS -> preferences.examReady || preferences.examResults
+            NativeNotifications.CHANNEL_ANNOUNCEMENTS -> preferences.announcements
+            NativeNotifications.CHANNEL_SYSTEM -> preferences.system
+            else -> false
         }
+        if (!preferences.enabled || !categoryEnabled) return Result.success()
         // Permission denial is not transient. Do not retry or repeatedly wake the device.
         NativeNotifications.deliver(applicationContext, inputData)
         return Result.success()
