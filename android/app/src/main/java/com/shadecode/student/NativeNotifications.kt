@@ -169,7 +169,11 @@ internal class NativeReminderWorker(
     override suspend fun doWork(): Result {
         val accountId = inputData.getString(NativeNotifications.KEY_USER_ID)
         if (!accountId.isNullOrBlank()) {
-            val preferences = NativeStore(applicationContext).readNotificationPreferencesCache(accountId)
+            val store = NativeStore(applicationContext)
+            // Scheduled reminders belong to the account that created them. Do not
+            // expose an old learner's task or study details after sign-out/account switch.
+            if (store.readSession()?.userId != accountId) return Result.success()
+            val preferences = store.readNotificationPreferencesCache(accountId)
             val categoryEnabled = when (inputData.getString(NativeNotifications.KEY_CHANNEL)) {
                 NativeNotifications.CHANNEL_STUDY -> preferences.studyReminders
                 NativeNotifications.CHANNEL_TASKS -> preferences.deadlines
