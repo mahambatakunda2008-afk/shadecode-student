@@ -150,3 +150,12 @@ credentials to Android. Do not log raw FCM tokens.
 Until the Firebase project and its matching Android configuration exist, remote
 push cannot be honestly marked operational. Local notifications remain active
 and independent.
+
+
+## Task deadline reminders
+
+- The canonical `public.tasks` record now includes optional `due_date`, `description`, `completed_at`, and `updated_at` fields; the deadline is a date, not an inferred timestamp.
+- The native Tasks screen accepts an optional ISO calendar date (`YYYY-MM-DD`), persists it with the task, preserves it in the offline create queue, and schedules a local 08:00 reminder in the device timezone for incomplete tasks.
+- Completing a task cancels its local reminder. Refreshing the task list reconciles the device reminder schedule with canonical server state.
+- A database scheduler runs every 30 minutes and creates one in-app `deadline` notification for each incomplete task due on the learner's local calendar day, after 08:00 and outside configured quiet hours. It respects global and deadline preferences, uses a stable task/date dedupe key, and automatically enqueues remote push delivery through the existing notification outbox.
+- Remote push remains gated off until Firebase credentials and an end-to-end device delivery test are complete. Local Android reminders and in-app notifications do not depend on Firebase.
