@@ -17,58 +17,45 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONObject
+import java.text.DateFormat
+import java.util.Date
+import java.util.UUID
 
-private data class PracticeQuestion(
-    val id: String,
-    val lessonTitle: String,
-    val prompt: String,
-    val options: List<String>,
-    val answer: String?,
-    val explanation: String?,
-)
-
-private fun firstText(obj: JSONObject, vararg keys: String): String =
-    keys.asSequence().map { obj.optString(it) }.firstOrNull { it.isNotBlank() }.orEmpty()
-
-private fun stringList(value: Any?): List<String> = when (value) {
-    is JSONArray -> buildList { for (i in 0 until value.length()) value.optString(i).takeIf { it.isNotBlank() }?.let(::add) }
-    is String -> value.lines().map { it.trim() }.filter { it.isNotBlank() }
-    else -> emptyList()
+private fun newNativePracticeAttempt(subjectId: String, questions: List<NativePracticeQuestion>): NativePracticeAttemptEntity {
+    val now = System.currentTimeMillis()
+    return NativePracticeAttemptEntity(
+        attemptId = UUID.randomUUID().toString(),
+        subjectId = subjectId,
+        questionsJson = encodeNativePracticeQuestions(questions),
+        answersJson = encodeNativePracticeAnswers(List(questions.size) { null }),
+        confirmedJson = encodeNativePracticeConfirmed(List(questions.size) { false }),
+        currentIndex = 0,
+        status = "in_progress",
+        startedAt = now,
+        updatedAt = now,
+    )
 }
 
-private fun extractPractice(lesson: NativeLessonEntity): List<PracticeQuestion> = runCatching {
-    val blocks = JSONArray(lesson.blocksJson)
-    buildList {
-        for (i in 0 until blocks.length()) {
-            val block = blocks.optJSONObject(i) ?: continue
-            val type = firstText(block, "type", "kind").lowercase()
-            if (type !in setOf("practice", "checkpoint", "exam", "question")) continue
-            val example = block.optJSONObject("example")
-            val prompt = firstText(block, "question", "prompt", "content", "text")
-                .ifBlank { example?.let { firstText(it, "question", "prompt") }.orEmpty() }
-            if (prompt.isBlank()) continue
-            val options = stringList(block.opt("options")).ifEmpty { example?.let { stringList(it.opt("options")) }.orEmpty() }
-            val answer = firstText(block, "answer", "correctAnswer").takeIf { it.isNotBlank() }
-                ?: example?.let { firstText(it, "answer", "correctAnswer", "solution") }?.takeIf { it.isNotBlank() }
-            val explanation = firstText(block, "explanation", "reasoning", "content")
-                .takeIf { it.isNotBlank() && it != prompt }
-            add(PracticeQuestion("${lesson.id}:$i", lesson.title, prompt, options, answer, explanation))
-        }
-    }
-}.getOrDefault(emptyList())
+private fun nativePracticeAttemptScore(attempt: NativePracticeAttemptEntity): NativePracticeScore {
+    val questions = decodeNativePracticeQuestions(attempt.questionsJson)
+    val answers = decodeNativePracticeAnswers(attempt.answersJson, questions.size)
+    val confirmed = decodeNativePracticeConfirmed(attempt.confirmedJson, questions.size)
+    return scoreNativePractice(questions, answers, confirmed)
+}
 
 @Composable
 fun NativePracticeScreen(
@@ -83,29 +70,177 @@ fun NativePracticeScreen(
     onFocusReset: () -> Unit,
     focusStatus: String?,
 ) {
+    val scope = rememberCoroutineScope()
     var selectedSubject by remember { mutableStateOf<String?>(null) }
-    var lessons by remember { mutableStateOf<List<NativeLessonEntity>>(emptyList()) }
-    var questions by remember { mutableStateOf<List<PracticeQuestion>>(emptyList()) }
-    var questionIndex by remember { mutableStateOf(0) }
-    var selectedOption by remember { mutableStateOf<Int?>(null) }
-    var revealed by remember { mutableStateOf(false) }
+    var lessonCount by remember { mutableStateOf(0) }
+    var availableQuestions by remember { mutableStateOf<List<NativePracticeQuestion>>(emptyList()) }
+    var questions by remember { mutableStateOf<List<NativePracticeQuestion>>(emptyList()) }
+    var attempt by remember { mutableStateOf<NativePracticeAttemptEntity?>(null) }
+    var answers by remember { mutableStateOf<List<Int?>>(emptyList()) }
+    var confirmed by remember { mutableStateOf<List<Boolean>>(emptyList()) }
+    var currentIndex by remember { mutableStateOf(0) }
+    var history by remember { mutableStateOf<List<NativePracticeAttemptEntity>>(emptyList()) }
+    var showResults by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+    var saveError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(subjects) {
-        if (selectedSubject == null || subjects.none { it.id == selectedSubject }) selectedSubject = subjects.firstOrNull()?.id
+        if (selectedSubject == null || subjects.none { it.id == selectedSubject }) {
+            selectedSubject = subjects.firstOrNull()?.id
+        }
     }
+
     LaunchedEffect(selectedSubject) {
-        val id = selectedSubject ?: return@LaunchedEffect
+        val subjectId = selectedSubject ?: return@LaunchedEffect
         loading = true
-        lessons = withContext(Dispatchers.IO) { database.lessons().forSubject(id) }
-        questions = lessons.flatMap(::extractPractice)
-        questionIndex = 0
-        selectedOption = null
-        revealed = false
+        saveError = null
+        val cachedLessons = withContext(Dispatchers.IO) { database.lessons().forSubject(subjectId) }
+        val extracted = cachedLessons.flatMap(::extractNativePractice)
+        val savedHistory = withContext(Dispatchers.IO) { database.practiceAttempts().history(subjectId) }
+        lessonCount = cachedLessons.size
+        availableQuestions = extracted
+        history = savedHistory
+
+        val latest = savedHistory.firstOrNull()
+        val restoredQuestions = latest?.let { decodeNativePracticeQuestions(it.questionsJson) }.orEmpty()
+        if (latest != null && restoredQuestions.isNotEmpty()) {
+            questions = restoredQuestions
+            answers = decodeNativePracticeAnswers(latest.answersJson, restoredQuestions.size)
+            confirmed = decodeNativePracticeConfirmed(latest.confirmedJson, restoredQuestions.size)
+            currentIndex = latest.currentIndex.coerceIn(0, restoredQuestions.lastIndex)
+            attempt = latest
+            showResults = latest.status == "completed"
+        } else if (extracted.isNotEmpty()) {
+            val fresh = newNativePracticeAttempt(subjectId, extracted)
+            withContext(Dispatchers.IO) { database.practiceAttempts().save(fresh) }
+            questions = extracted
+            answers = List(extracted.size) { null }
+            confirmed = List(extracted.size) { false }
+            currentIndex = 0
+            attempt = fresh
+            showResults = false
+            history = withContext(Dispatchers.IO) { database.practiceAttempts().history(subjectId) }
+        } else {
+            questions = emptyList()
+            answers = emptyList()
+            confirmed = emptyList()
+            currentIndex = 0
+            attempt = null
+            showResults = false
+        }
         loading = false
     }
 
-    val current = questions.getOrNull(questionIndex)
+    fun chooseAnswer(optionIndex: Int) {
+        val activeAttempt = attempt ?: return
+        if (saving || showResults || confirmed.getOrNull(currentIndex) == true) return
+        val updatedAnswers = answers.toMutableList().also { it[currentIndex] = optionIndex }
+        val updatedAttempt = activeAttempt.copy(
+            answersJson = encodeNativePracticeAnswers(updatedAnswers),
+            updatedAt = System.currentTimeMillis(),
+        )
+        saving = true
+        saveError = null
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { database.practiceAttempts().save(updatedAttempt) }
+                answers = updatedAnswers
+                attempt = updatedAttempt
+            } catch (error: Exception) {
+                saveError = error.message ?: "Your answer could not be saved on this device."
+            } finally {
+                saving = false
+            }
+        }
+    }
+
+    fun confirmAnswer() {
+        val activeAttempt = attempt ?: return
+        if (saving || confirmed.getOrNull(currentIndex) == true) return
+        val question = questions.getOrNull(currentIndex) ?: return
+        if (question.options.isNotEmpty() && answers.getOrNull(currentIndex) == null) return
+        val updatedConfirmed = confirmed.toMutableList().also { it[currentIndex] = true }
+        val updatedAttempt = activeAttempt.copy(
+            confirmedJson = encodeNativePracticeConfirmed(updatedConfirmed),
+            updatedAt = System.currentTimeMillis(),
+        )
+        saving = true
+        saveError = null
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { database.practiceAttempts().save(updatedAttempt) }
+                confirmed = updatedConfirmed
+                attempt = updatedAttempt
+            } catch (error: Exception) {
+                saveError = error.message ?: "Your answer could not be confirmed. Try again."
+            } finally {
+                saving = false
+            }
+        }
+    }
+
+    fun advanceOrFinish() {
+        val activeAttempt = attempt ?: return
+        if (saving || confirmed.getOrNull(currentIndex) != true) return
+        saving = true
+        saveError = null
+        val now = System.currentTimeMillis()
+        val isLast = currentIndex >= questions.lastIndex
+        val updatedAttempt = if (isLast) {
+            activeAttempt.copy(status = "completed", updatedAt = now, completedAt = now)
+        } else {
+            activeAttempt.copy(currentIndex = currentIndex + 1, updatedAt = now)
+        }
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { database.practiceAttempts().save(updatedAttempt) }
+                attempt = updatedAttempt
+                if (isLast) {
+                    showResults = true
+                    history = withContext(Dispatchers.IO) {
+                        database.practiceAttempts().history(updatedAttempt.subjectId)
+                    }
+                } else {
+                    currentIndex += 1
+                }
+            } catch (error: Exception) {
+                saveError = error.message ?: "Your progress could not be saved. Keep this screen open and retry."
+            } finally {
+                saving = false
+            }
+        }
+    }
+
+    fun startNewPractice() {
+        val subjectId = selectedSubject ?: return
+        if (availableQuestions.isEmpty() || saving) return
+        val fresh = newNativePracticeAttempt(subjectId, availableQuestions)
+        loading = true
+        saveError = null
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { database.practiceAttempts().save(fresh) }
+                attempt = fresh
+                questions = availableQuestions
+                answers = List(availableQuestions.size) { null }
+                confirmed = List(availableQuestions.size) { false }
+                currentIndex = 0
+                showResults = false
+                history = withContext(Dispatchers.IO) { database.practiceAttempts().history(subjectId) }
+            } catch (error: Exception) {
+                saveError = error.message ?: "A new practice attempt could not be started."
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    val current = questions.getOrNull(currentIndex)
+    val currentAnswer = answers.getOrNull(currentIndex)
+    val currentConfirmed = confirmed.getOrNull(currentIndex) == true
+    val score = scoreNativePractice(questions, answers, confirmed)
+
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -113,8 +248,12 @@ fun NativePracticeScreen(
         item {
             Spacer(Modifier.height(18.dp))
             Text("Practice", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text("Practice from your actual saved lessons, not a generic question bank.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                "Short, saved practice sessions built from your actual lessons. Your answers survive app restarts and work offline.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
+
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(18.dp)) {
@@ -137,81 +276,188 @@ fun NativePracticeScreen(
                             enabled = focusRemaining > 0 || !focusRunning,
                             modifier = Modifier.weight(1f),
                         ) { Text(if (focusRunning) "Pause" else if (focusRemaining == 0) "Start again" else "Start focus") }
-                        OutlinedButton(
-                            onClick = onFocusReset,
-                            modifier = Modifier.weight(1f),
-                        ) { Text("Reset") }
+                        OutlinedButton(onClick = onFocusReset, modifier = Modifier.weight(1f)) { Text("Reset") }
                     }
-                    if (focusRemaining == 0) Text("Session complete. Take a short break before the next sprint.", color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 10.dp))
+                    if (focusRemaining == 0) {
+                        Text("Session complete. Take a short break before the next sprint.", color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 10.dp))
+                    }
                     focusStatus?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp)) }
                 }
             }
         }
+
         if (subjects.isEmpty()) {
-            item { Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) { Text("No subjects are configured for this account yet. Complete onboarding first.", Modifier.padding(20.dp)) } }
-        } else {
-            item { Text("Subject", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
-            items(subjects) { subject ->
-                OutlinedButton(onClick = { selectedSubject = subject.id }, modifier = Modifier.fillMaxWidth()) {
-                    Text(subject.name)
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Text("No subjects are configured for this account yet. Complete onboarding first.", Modifier.padding(20.dp))
                 }
             }
+        } else {
+            item { Text("Subject", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+            items(subjects, key = { it.id }) { subject ->
+                OutlinedButton(
+                    onClick = { selectedSubject = subject.id },
+                    enabled = !saving && !loading,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(if (selectedSubject == subject.id) "✓ ${subject.name}" else subject.name)
+                }
+            }
+
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(18.dp)) {
                         Text("Practice set", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(5.dp))
-                        Text(if (loading) "Loading cached questions…" else "${questions.size} questions from ${lessons.size} saved lessons", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            if (loading) "Restoring your saved attempt…"
+                            else "${questions.size} questions from $lessonCount saved lessons",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (attempt != null) {
+                            Text(
+                                if (attempt?.status == "completed") "Completed · saved on this device"
+                                else "In progress · saved automatically after each answer",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(top = 6.dp),
+                            )
+                        }
                     }
                 }
             }
-            if (current == null && !loading) {
+
+            if (!loading && questions.isEmpty()) {
                 item {
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                         Column(Modifier.padding(20.dp)) {
                             Text("No practice questions cached yet.", fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(6.dp))
-                            Text("Generate or save lessons on Learn first. Practice will automatically use supported practice, checkpoint and exam blocks from those lessons.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                "Save lessons with practice, checkpoint or exam questions on Learn first. They will be available here without a connection.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            } else if (loading) {
+                item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) }
+            } else if (showResults && attempt != null) {
+                item {
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Practice complete", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            if (score.percentage != null) {
+                                Text("${score.correct} / ${score.graded} correct", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                LinearProgressIndicator(progress = { score.correct.toFloat() / score.graded.coerceAtLeast(1) }, modifier = Modifier.fillMaxWidth())
+                                Text("${score.percentage}% accuracy across ${score.graded} automatically marked questions", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            } else {
+                                Text("Your answers are saved. This set contains questions that need written or teacher marking.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            if (score.graded < score.total) {
+                                Text("${score.total - score.graded} question(s) were saved for review and were not automatically graded.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text("Attempt saved on this device. You can return to it even when offline.", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                            Button(onClick = ::startNewPractice, enabled = !saving && !loading, modifier = Modifier.fillMaxWidth()) {
+                                Text("Start a new attempt")
+                            }
+                        }
+                    }
+                }
+                item { Text("Review answers", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
+                items(questions.indices.toList(), key = { questions[it].id }) { index ->
+                    val question = questions[index]
+                    val chosen = answers.getOrNull(index)
+                    val correct = nativePracticeAnswerIsCorrect(question, chosen)
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text("Question ${index + 1}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                            Text(question.prompt, fontWeight = FontWeight.SemiBold)
+                            Text("Your answer: ${chosen?.let { question.options.getOrNull(it) } ?: "Not answered"}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (correct == true) Text("Correct", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                            else if (correct == false) Text("Review the correct answer below.", color = MaterialTheme.colorScheme.error)
+                            question.answer?.let { Text("Answer: $it", fontWeight = FontWeight.Medium) }
+                            question.explanation?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        }
+                    }
+                }
+                if (history.size > 1) {
+                    item { Text("Previous attempts", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+                    items(history.drop(1), key = { it.attemptId }) { past ->
+                        val pastScore = nativePracticeAttemptScore(past)
+                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth()) {
+                            Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(past.startedAt)), fontWeight = FontWeight.Medium)
+                                    Text("${pastScore.graded} graded · ${pastScore.total} total", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                }
+                                Text("${pastScore.correct}/${pastScore.graded}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                            }
                         }
                     }
                 }
             } else if (current != null) {
                 item {
-                    val progress = (questionIndex + 1).toFloat() / questions.size.coerceAtLeast(1)
+                    val progress = (currentIndex + 1).toFloat() / questions.size.coerceAtLeast(1)
                     LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
-                    Text("Question ${questionIndex + 1} of ${questions.size}", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 5.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Question ${currentIndex + 1} of ${questions.size}", style = MaterialTheme.typography.labelMedium)
+                        Text("${score.correct} correct so far", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    }
                 }
                 item {
-                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                        Column(Modifier.padding(20.dp)) {
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(current.lessonTitle, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                            Spacer(Modifier.height(10.dp))
                             Text(current.prompt, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                             if (current.options.isNotEmpty()) {
-                                Spacer(Modifier.height(14.dp))
                                 current.options.forEachIndexed { index, option ->
-                                    val chosen = selectedOption == index
-                                    OutlinedButton(onClick = { if (!revealed) selectedOption = index }, modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                                        Text("${('A'.code + index).toChar()}. $option${if (chosen) "  ✓" else ""}")
+                                    OutlinedButton(
+                                        onClick = { chooseAnswer(index) },
+                                        enabled = !saving && !currentConfirmed,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Text("${('A'.code + index).toChar()}. $option${if (currentAnswer == index) "  ✓" else ""}")
                                     }
                                 }
+                            } else {
+                                Text("Think through your response before revealing the worked answer.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Spacer(Modifier.height(14.dp))
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Button(onClick = { revealed = true }, enabled = !revealed, modifier = Modifier.weight(1f)) { Text("Check") }
-                                OutlinedButton(onClick = {
-                                    questionIndex = (questionIndex + 1) % questions.size
-                                    selectedOption = null
-                                    revealed = false
-                                }, modifier = Modifier.weight(1f)) { Text("Next") }
+                            if (currentConfirmed) {
+                                when (nativePracticeAnswerIsCorrect(current, currentAnswer)) {
+                                    true -> Text("Correct", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                    false -> Text("Not quite. Review the answer and explanation.", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+                                    null -> Text("Answer saved for review. This question needs manual marking.", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                }
+                                current.answer?.let { Text("Answer: $it", fontWeight = FontWeight.SemiBold) }
+                                current.explanation?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             }
-                            if (revealed) {
-                                Spacer(Modifier.height(14.dp))
-                                Text("Answer: ${current.answer ?: "See the lesson explanation."}", fontWeight = FontWeight.Bold)
-                                current.explanation?.let { Text(it, modifier = Modifier.padding(top = 7.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                            if (!currentConfirmed) {
+                                Button(
+                                    onClick = ::confirmAnswer,
+                                    enabled = !saving && (current.options.isEmpty() || currentAnswer != null),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) { Text(if (saving) "Saving…" else "Check answer") }
+                            } else {
+                                Button(
+                                    onClick = ::advanceOrFinish,
+                                    enabled = !saving,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) { Text(if (saving) "Saving…" else if (currentIndex == questions.lastIndex) "Finish practice" else "Next question") }
+                            }
+                            TextButton(onClick = ::startNewPractice, enabled = !saving && !loading) {
+                                Text("Start a fresh attempt")
                             }
                         }
                     }
+                }
+            }
+        }
+
+        saveError?.let { message ->
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer), modifier = Modifier.fillMaxWidth()) {
+                    Text(message, modifier = Modifier.padding(14.dp), color = MaterialTheme.colorScheme.onErrorContainer)
                 }
             }
         }
