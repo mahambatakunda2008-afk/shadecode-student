@@ -626,9 +626,9 @@ class NativeApi {
             .put("announcements", preferences.announcements)
             .put("system", preferences.system)
             .put("engagement_reminders", preferences.studyReminders)
-            .put("timezone", java.time.ZoneId.systemDefault().id)
-            .put("quiet_hours_start", "21:00:00")
-            .put("quiet_hours_end", "08:00:00")
+            .put("timezone", preferences.timezone.ifBlank { java.time.ZoneId.systemDefault().id })
+            .put("quiet_hours_start", preferences.quietHoursStart)
+            .put("quiet_hours_end", preferences.quietHoursEnd)
             .put("updated_at", java.time.Instant.now().toString())
         val rows = JSONArray(request(
             "POST",
@@ -652,6 +652,9 @@ class NativeApi {
         deadlines = optBoolean("deadlines", true),
         announcements = optBoolean("announcements", true),
         system = optBoolean("system", true),
+        timezone = optString("timezone", java.time.ZoneId.systemDefault().id),
+        quietHoursStart = optString("quiet_hours_start", "21:00:00"),
+        quietHoursEnd = optString("quiet_hours_end", "08:00:00"),
     )
 
     private fun request(method: String, path: String, body: String? = null, accessToken: String? = null, prefer: String? = null, urlBase: String = baseUrl, connectTimeoutMs: Int = 10_000, readTimeoutMs: Int = 10_000): String {
@@ -727,6 +730,9 @@ data class NativeNotificationPreferences(
     val deadlines: Boolean = true,
     val announcements: Boolean = true,
     val system: Boolean = true,
+    val timezone: String = java.time.ZoneId.systemDefault().id,
+    val quietHoursStart: String = "21:00:00",
+    val quietHoursEnd: String = "08:00:00",
 )
 
 internal fun isSafeNativeNotificationHref(href: String): Boolean {
