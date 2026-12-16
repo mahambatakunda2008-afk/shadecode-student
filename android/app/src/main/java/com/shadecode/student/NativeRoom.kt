@@ -109,6 +109,8 @@ interface NativeProgressDao {
     suspend fun get(accountId: String, lessonId: String): NativeLessonProgressEntity?
     @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
     suspend fun save(progress: NativeLessonProgressEntity)
+    @androidx.room.Query("SELECT * FROM lesson_progress WHERE accountId = :accountId ORDER BY updatedAt DESC")
+    suspend fun allForAccount(accountId: String): List<NativeLessonProgressEntity>
 }
 
 @androidx.room.Dao
@@ -137,6 +139,8 @@ interface NativePracticeAttemptDao {
     suspend fun latest(subjectId: String): NativePracticeAttemptEntity?
     @androidx.room.Query("SELECT * FROM practice_attempts WHERE subjectId = :subjectId ORDER BY startedAt DESC LIMIT 20")
     suspend fun history(subjectId: String): List<NativePracticeAttemptEntity>
+    @androidx.room.Query("SELECT * FROM practice_attempts ORDER BY updatedAt DESC LIMIT 40")
+    suspend fun recentActivity(): List<NativePracticeAttemptEntity>
     @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
     suspend fun save(attempt: NativePracticeAttemptEntity)
 }
