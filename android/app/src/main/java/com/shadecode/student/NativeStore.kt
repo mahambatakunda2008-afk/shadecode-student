@@ -372,7 +372,25 @@ class NativeStore(private val context: Context) {
             prefs.remove(email)
         }
     }
+    private fun deliveredDeviceNotifications(accountId: String) = stringPreferencesKey("device_notified_ids_$accountId")
+
+    suspend fun wasDeviceNotificationDelivered(accountId: String, notificationId: String): Boolean {
+        val encoded = context.nativeStore.data.first()[deliveredDeviceNotifications(accountId)] ?: return false
+        return runCatching { JSONArray(encoded).let { rows -> (0 until rows.length()).any { rows.optString(it) == notificationId } } }.getOrDefault(false)
+    }
+
+    suspend fun recordDeviceNotificationDelivered(accountId: String, notificationId: String) {
+        context.nativeStore.edit { preferences ->
+            val key = deliveredDeviceNotifications(accountId)
+            val current = runCatching { JSONArray(preferences[key] ?: "[]") }.getOrDefault(JSONArray())
+            val ids = buildList {
+                for (index in 0 until current.length()) current.optString(index).takeIf { it.isNotBlank() }?.let(::add)
+            }.filterNot { it == notificationId }.takeLast(199) + notificationId
+            preferences[key] = JSONArray(ids).toString()
+        }
+    }
 }
+
 
 
 data class NativePendingOperation(
