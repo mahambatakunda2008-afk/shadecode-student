@@ -95,3 +95,4 @@ jobs:
             sleep 5
             adb shell pm path com.shadecode.student.debug
             adb shell dumpsys activity activities | grep -E "mResumedActivity.*com\\.shadecode\\.student\\.debug|ResumedActivity.*com\\.shadecode\\.student\\.debug"
+            gradle :app:connectedDebugAndroidTest --stacktrace --no-daemon
