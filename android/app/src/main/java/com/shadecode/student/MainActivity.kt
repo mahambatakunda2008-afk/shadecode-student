@@ -713,7 +713,7 @@ internal fun NativeTimetableScreen(
 }
 
 @Composable
-internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api: NativeApi, profile: NativeProfile?, subjects: List<NativeSubjectEntity>, loading: Boolean, error: String?, onOpenExamHub: () -> Unit, onOpenExamSimulation: () -> Unit, onOpenVirtualLab: () -> Unit, onOpenTasks: () -> Unit) {
+internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api: NativeApi, database: NativeDatabase, profile: NativeProfile?, subjects: List<NativeSubjectEntity>, loading: Boolean, error: String?, onOpenExamHub: () -> Unit, onOpenExamSimulation: () -> Unit, onOpenVirtualLab: () -> Unit, onOpenTasks: () -> Unit) {
     var tasks by remember { mutableStateOf<List<NativeTask>>(emptyList()) }
     var taskTitle by remember { mutableStateOf("") }
     var taskDescription by remember { mutableStateOf("") }
@@ -762,6 +762,7 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
             }
         } }
         item { NativeCortexInsightsCard(session) }
+        item { NativeLearningAnalyticsCard(database, session, subjects) }
         item { NativeExamHubEntryCard(subjects, onOpenExamHub) }
         item { NativeExamSimulationEntryCard(subjects, onOpenExamSimulation) }
         item { NativeVirtualLabEntryCard(onOpenVirtualLab) }
