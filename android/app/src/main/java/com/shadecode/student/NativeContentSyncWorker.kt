@@ -1,0 +1,110 @@
+package com.shadecode.student
+
+import android.content.Context
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.Data
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.util.concurrent.TimeUnit
+
+/**
+ * Preloads every selected subject's lesson library without requiring the learner
+ * to open each subject first. The same worker refreshes the offline library twice
+ * a day when a network connection is available.
+ */
+class NativeContentSyncWorker(
+    context: Context,
+    parameters: WorkerParameters,
+) : CoroutineWorker(context, parameters) {
+
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        val accountId = inputData.getString(KEY_ACCOUNT_ID)
+            ?: return@withContext Result.failure()
+        val store = NativeStore(applicationContext)
+        var session = store.readSession()?.takeIf { it.userId == accountId }
+            ?: return@withContext Result.success()
+        val api = NativeApi()
+        val database = NativeDatabase.get(applicationContext, accountId)
+
+        suspend fun refreshLibrary(activeSession: NativeSession) {
+            val profile = api.loadProfile(activeSession)
+            if (!profile.onboardingCompleted || profile.subjects.isEmpty()) return
+            val subjects = api.loadSubjects(activeSession, profile)
+            for (subject in subjects) {
+                if (isStopped) return
+                val remoteLessons = api.loadLessons(activeSession, subject.id)
+                if (remoteLessons.isNotEmpty()) {
+                    // Remove stale cloud rows only. Locally generated lessons remain
+                    // available and are never deleted by a remote refresh.
+                    database.lessons().clearSubject(subject.id)
+                    database.lessons().replaceAll(remoteLessons)
+                }
+            }
+        }
+
+        try {
+            refreshLibrary(session)
+            Result.success()
+        } catch (firstFailure: Exception) {
+            val isAuthFailure = firstFailure.message.orEmpty().let {
+                it.contains("Request failed (401)") || it.contains("Request failed (403)")
+            }
+            if (!isAuthFailure || session.refreshToken.isBlank()) {
+                return@withContext Result.retry()
+            }
+            try {
+                session = api.refreshSession(session)
+                if (session.userId != accountId) return@withContext Result.success()
+                store.saveSession(session)
+                refreshLibrary(session)
+                Result.success()
+            } catch (_: Exception) {
+                Result.retry()
+            }
+        }
+    }
+
+    companion object {
+        private const val KEY_ACCOUNT_ID = "account_id"
+        private const val INITIAL_WORK_PREFIX = "shadecode-content-initial-"
+        private const val PERIODIC_WORK_PREFIX = "shadecode-content-refresh-"
+
+        fun schedule(context: Context, accountId: String) {
+            if (accountId.isBlank()) return
+            val constraints = Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .build()
+            val input = Data.Builder().putString(KEY_ACCOUNT_ID, accountId).build()
+            val initial = OneTimeWorkRequestBuilder<NativeContentSyncWorker>()
+                .setConstraints(constraints)
+                .setInputData(input)
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+                .build()
+            val periodic = PeriodicWorkRequestBuilder<NativeContentSyncWorker>(12, TimeUnit.HOURS)
+                .setConstraints(constraints)
+                .setInputData(input)
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+                .build()
+            val manager = WorkManager.getInstance(context.applicationContext)
+            manager.enqueueUniqueWork(
+                INITIAL_WORK_PREFIX + accountId,
+                ExistingWorkPolicy.KEEP,
+                initial,
+            )
+            manager.enqueueUniquePeriodicWork(
+                PERIODIC_WORK_PREFIX + accountId,
+                ExistingPeriodicWorkPolicy.KEEP,
+                periodic,
+            )
+        }
+    }
+}
