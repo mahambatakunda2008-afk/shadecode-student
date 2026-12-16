@@ -1,0 +1,159 @@
+package com.shadecode.student
+
+import android.content.Context
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.Data
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.LocalTime
+import java.util.concurrent.TimeUnit
+
+/**
+ * Device-level notification fallback.
+ *
+ * It polls the user's durable notification inbox while push delivery is not
+ * available, then posts eligible unread items through Android's notification
+ * manager. A small account-scoped delivery ledger prevents repeat alerts.
+ */
+class NativeNotificationSyncWorker(
+    context: Context,
+    parameters: WorkerParameters,
+) : CoroutineWorker(context, parameters) {
+
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        val accountId = inputData.getString(KEY_ACCOUNT_ID)
+            ?: return@withContext Result.failure()
+        val store = NativeStore(applicationContext)
+        var session = store.readSession()?.takeIf { it.userId == accountId }
+            ?: return@withContext Result.success()
+        val api = NativeApi()
+
+        try {
+            var preferences = store.readNotificationPreferencesCache(accountId)
+            preferences = runCatching { api.loadNotificationPreferences(session) }
+                .getOrElse { preferences }
+            store.saveNotificationPreferencesCache(accountId, preferences)
+            if (!preferences.enabled || !NativeNotifications.notificationsAllowed(applicationContext)) {
+                return@withContext Result.success()
+            }
+
+            val notifications = try {
+                api.loadNotifications(session, limit = 60)
+            } catch (firstFailure: Exception) {
+                val authFailure = firstFailure.message.orEmpty().let {
+                    it.contains("Request failed (401)") || it.contains("Request failed (403)")
+                }
+                if (!authFailure || session.refreshToken.isBlank()) throw firstFailure
+                session = api.refreshSession(session)
+                if (session.userId != accountId) return@withContext Result.success()
+                store.saveSession(session)
+                preferences = runCatching { api.loadNotificationPreferences(session) }.getOrElse { preferences }
+                store.saveNotificationPreferencesCache(accountId, preferences)
+                api.loadNotifications(session, limit = 60)
+            }
+
+            // Keep notifications quiet overnight. They remain unread and are picked
+            // up by the next scheduled poll after quiet hours end.
+            val localTime = LocalTime.now()
+            if (localTime >= QUIET_START || localTime < QUIET_END) return@withContext Result.success()
+
+            val cutoff = Instant.now().minusSeconds(MAX_AGE_SECONDS)
+            val eligible = notifications
+                .asSequence()
+                .filter { it.readAt == null && it.title.isNotBlank() }
+                .filter { preferencesForType(it.type, preferences) }
+                .filter { runCatching { Instant.parse(it.createdAt).isAfter(cutoff) }.getOrDefault(false) }
+                .filterNot { store.wasDeviceNotificationDelivered(accountId, it.id) }
+                .sortedBy { it.createdAt }
+                .toList()
+                .takeLast(MAX_PER_RUN)
+
+            for (item in eligible) {
+                if (isStopped) break
+                val channel = channelFor(item.type)
+                val data = Data.Builder()
+                    .putString(NativeNotifications.KEY_ID, item.id)
+                    .putString(NativeNotifications.KEY_TITLE, item.title)
+                    .putString(NativeNotifications.KEY_BODY, item.body)
+                    .putString(NativeNotifications.KEY_CHANNEL, channel)
+                    .putString(NativeNotifications.KEY_DESTINATION, destinationFor(item.href))
+                    .putString(NativeNotifications.KEY_USER_ID, accountId)
+                    .build()
+                if (NativeNotifications.deliver(applicationContext, data)) {
+                    store.recordDeviceNotificationDelivered(accountId, item.id)
+                }
+            }
+            Result.success()
+        } catch (failure: Exception) {
+            val message = failure.message.orEmpty()
+            if (message.contains("Request failed (400)") || message.contains("Request failed (404)")) {
+                Result.failure()
+            } else {
+                Result.retry()
+            }
+        }
+    }
+
+    private fun channelFor(type: String): String = when (type) {
+        "deadline" -> NativeNotifications.CHANNEL_TASKS
+        "exam_ready", "exam_result" -> NativeNotifications.CHANNEL_EXAMS
+        "announcement", "teacher_feedback", "teacher_message", "attendance" -> NativeNotifications.CHANNEL_ANNOUNCEMENTS
+        "system" -> NativeNotifications.CHANNEL_SYSTEM
+        else -> NativeNotifications.CHANNEL_STUDY
+    }
+
+    private fun destinationFor(href: String?): String = when {
+        href == null -> "home"
+        href.startsWith("/tasks") -> "tasks"
+        href.startsWith("/focus") -> "focus"
+        href.startsWith("/exam") || href.startsWith("/past-papers") -> "exam"
+        href.startsWith("/learn") || href.startsWith("/courses") -> "learn"
+        href.startsWith("/study-plan") || href.startsWith("/timetable") -> "plan"
+        else -> "home"
+    }
+
+    companion object {
+        private const val KEY_ACCOUNT_ID = "account_id"
+        private const val ONE_TIME_PREFIX = "shadecode-device-notifications-initial-"
+        private const val PERIODIC_PREFIX = "shadecode-device-notifications-poll-"
+        private const val MAX_AGE_SECONDS = 24L * 60L * 60L
+        private const val MAX_PER_RUN = 5
+        private val QUIET_START: LocalTime = LocalTime.of(21, 0)
+        private val QUIET_END: LocalTime = LocalTime.of(8, 0)
+
+        fun schedule(context: Context, accountId: String) {
+            if (accountId.isBlank()) return
+            val constraints = Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .build()
+            val input = Data.Builder().putString(KEY_ACCOUNT_ID, accountId).build()
+            val initial = OneTimeWorkRequestBuilder<NativeNotificationSyncWorker>()
+                .setConstraints(constraints)
+                .setInputData(input)
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+                .build()
+            val periodic = PeriodicWorkRequestBuilder<NativeNotificationSyncWorker>(15, TimeUnit.MINUTES)
+                .setConstraints(constraints)
+                .setInputData(input)
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+                .build()
+            val manager = WorkManager.getInstance(context.applicationContext)
+            manager.enqueueUniqueWork(ONE_TIME_PREFIX + accountId, ExistingWorkPolicy.KEEP, initial)
+            manager.enqueueUniquePeriodicWork(
+                PERIODIC_PREFIX + accountId,
+                ExistingPeriodicWorkPolicy.KEEP,
+                periodic,
+            )
+        }
+    }
+}
