@@ -7,7 +7,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Notifications\nimport androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -56,7 +57,9 @@ internal fun StudentDestinationHost(
     var showVirtualLab by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showTasks by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showNotifications by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    var showAnnouncements by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }\n    var showSchoolMessages by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }\n    var selectedConversationId by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    var showAnnouncements by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var showSchoolMessages by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var selectedConversationId by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     var selectedAnnouncementId by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     var unreadNotifications by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
 
@@ -66,7 +69,9 @@ internal fun StudentDestinationHost(
         showExamSimulation = initialRoute == "exam-sim"
         showVirtualLab = initialRoute == "virtual-lab"
         showNotifications = initialRoute == "notifications"
-        showAnnouncements = initialRoute?.startsWith("announcements") == true\n        showSchoolMessages = initialRoute?.startsWith("school-messages") == true\n        selectedConversationId = initialRoute?.substringAfter("school-messages/", "")?.takeIf { it.matches(Regex("[0-9a-fA-F-]{36}")) }
+        showAnnouncements = initialRoute?.startsWith("announcements") == true
+        showSchoolMessages = initialRoute?.startsWith("school-messages") == true
+        selectedConversationId = initialRoute?.substringAfter("school-messages/", "")?.takeIf { it.matches(Regex("[0-9a-fA-F-]{36}")) }
         selectedAnnouncementId = initialRoute?.substringAfter("announcements/", "")?.takeIf { it.matches(Regex("[0-9a-fA-F-]{36}")) }
     }
 
@@ -85,7 +90,8 @@ internal fun StudentDestinationHost(
     androidx.activity.compose.BackHandler(enabled = showNotifications || showAnnouncements || showSchoolMessages || showExamHub || showExamSimulation || showVirtualLab || showTasks) {
         when {
             showNotifications -> showNotifications = false
-            showAnnouncements -> { showAnnouncements = false; selectedAnnouncementId = null }\n            showSchoolMessages -> { showSchoolMessages = false; selectedConversationId = null }
+            showAnnouncements -> { showAnnouncements = false; selectedAnnouncementId = null }
+            showSchoolMessages -> { showSchoolMessages = false; selectedConversationId = null }
             showVirtualLab -> showVirtualLab = false
             showTasks -> showTasks = false
             showExamSimulation -> showExamSimulation = false
@@ -104,7 +110,10 @@ internal fun StudentDestinationHost(
                 ) {
                     Text("Shadecode Student", style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.weight(1f))
-                    IconButton(onClick = { showSchoolMessages = true; selectedConversationId = null }) {\n                        Icon(Icons.Default.Email, contentDescription = "Teacher messages")\n                    }\n                    IconButton(onClick = { showNotifications = true }) {
+                    IconButton(onClick = { showSchoolMessages = true; selectedConversationId = null }) {
+                        Icon(Icons.Default.Email, contentDescription = "Teacher messages")
+                    }
+                    IconButton(onClick = { showNotifications = true }) {
                         BadgedBox(
                             badge = {
                                 if (unreadNotifications > 0) {
@@ -119,13 +128,18 @@ internal fun StudentDestinationHost(
             }
         },
         bottomBar = {
-            if (!showNotifications && !showAnnouncements && !showExamHub && !showExamSimulation && !showVirtualLab && !showTasks) {
+            if (!showNotifications && !showAnnouncements && !showSchoolMessages && !showExamHub && !showExamSimulation && !showVirtualLab && !showTasks) {
                 StudentBottomNavigation(selected = selected, onSelect = onSelectDestination)
             }
         },
     ) { padding ->
         when {
-            showSchoolMessages -> NativeSchoolMessagesScreen(\n                padding = padding, session = session, api = api,\n                initialConversationId = selectedConversationId,\n                onBack = { showSchoolMessages = false; selectedConversationId = null },\n            )\n            showAnnouncements -> NativeAnnouncementsScreen(
+            showSchoolMessages -> NativeSchoolMessagesScreen(
+                padding = padding, session = session, api = api,
+                initialConversationId = selectedConversationId,
+                onBack = { showSchoolMessages = false; selectedConversationId = null },
+            )
+            showAnnouncements -> NativeAnnouncementsScreen(
                 padding = padding,
                 session = session,
                 api = api,
@@ -138,7 +152,10 @@ internal fun StudentDestinationHost(
                 api = api,
                 onBack = { showNotifications = false },
                 onNavigate = { href ->
-                    if (href.substringBefore("?").startsWith("/school-messages")) {\n                        selectedConversationId = href.substringAfter("/school-messages/", "").takeIf { it.matches(Regex("[0-9a-fA-F-]{36}")) }\n                        showSchoolMessages = true\n                    } else if (href.substringBefore("?").startsWith("/announcements")) {
+                    if (href.substringBefore("?").startsWith("/school-messages")) {
+                        selectedConversationId = href.substringAfter("/school-messages/", "").takeIf { it.matches(Regex("[0-9a-fA-F-]{36}")) }
+                        showSchoolMessages = true
+                    } else if (href.substringBefore("?").startsWith("/announcements")) {
                         selectedAnnouncementId = href.substringAfter("/announcements/", "").takeIf { it.matches(Regex("[0-9a-fA-F-]{36}")) }
                         showAnnouncements = true
                     } else {
