@@ -70,4 +70,57 @@ class NativePracticePersistenceTest {
         assertTrue(NativeStore(context).pendingOperations(accountA).isEmpty())
     }
 
+
+    @Test
+    fun completedAttemptAndRetakeRemainInHistoryAfterDatabaseReopen() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val databaseName = "practice-retake-${UUID.randomUUID()}.db"
+        val subjectId = "subject-retake"
+        val now = System.currentTimeMillis()
+        val completed = NativePracticeAttemptEntity(
+            attemptId = UUID.randomUUID().toString(),
+            subjectId = subjectId,
+            questionsJson = """[{"id":"lesson:1","lessonTitle":"Algebra","prompt":"Solve x + 2 = 5","options":["2","3"],"answer":"3","explanation":"Subtract two."}]""",
+            answersJson = "[1]",
+            confirmedJson = "[true]",
+            currentIndex = 0,
+            status = "completed",
+            startedAt = now - 1_000,
+            updatedAt = now - 500,
+            completedAt = now - 500,
+        )
+        val retake = NativePracticeAttemptEntity(
+            attemptId = UUID.randomUUID().toString(),
+            subjectId = subjectId,
+            questionsJson = completed.questionsJson,
+            answersJson = "[null]",
+            confirmedJson = "[false]",
+            currentIndex = 0,
+            status = "in_progress",
+            startedAt = now,
+            updatedAt = now,
+        )
+
+        try {
+            val firstOpen = Room.databaseBuilder(context, NativeDatabase::class.java, databaseName).build()
+            firstOpen.practiceAttempts().save(completed)
+            firstOpen.practiceAttempts().save(retake)
+            firstOpen.close()
+
+            val reopened = Room.databaseBuilder(context, NativeDatabase::class.java, databaseName).build()
+            try {
+                val history = reopened.practiceAttempts().history(subjectId)
+                assertEquals(2, history.size)
+                assertEquals(retake, reopened.practiceAttempts().latest(subjectId))
+                assertEquals(retake.attemptId, history.first().attemptId)
+                assertEquals("in_progress", history.first().status)
+                assertEquals(completed.attemptId, history.last().attemptId)
+                assertEquals("completed", history.last().status)
+            } finally {
+                reopened.close()
+            }
+        } finally {
+            context.deleteDatabase(databaseName)
+        }
+    }
 }
