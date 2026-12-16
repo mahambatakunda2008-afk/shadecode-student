@@ -16,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalTime
+import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 
 /**
@@ -64,8 +65,11 @@ class NativeNotificationSyncWorker(
 
             // Keep notifications quiet overnight. They remain unread and are picked
             // up by the next scheduled poll after quiet hours end.
-            val localTime = LocalTime.now()
-            if (localTime >= QUIET_START || localTime < QUIET_END) return@withContext Result.success()
+            val zone = runCatching { ZoneId.of(preferences.timezone) }.getOrDefault(ZoneId.systemDefault())
+            val localTime = java.time.ZonedDateTime.now(zone).toLocalTime()
+            val quietStart = runCatching { LocalTime.parse(preferences.quietHoursStart) }.getOrDefault(DEFAULT_QUIET_START)
+            val quietEnd = runCatching { LocalTime.parse(preferences.quietHoursEnd) }.getOrDefault(DEFAULT_QUIET_END)
+            if (isWithinNativeQuietHours(localTime, quietStart, quietEnd)) return@withContext Result.success()
 
             val cutoff = Instant.now().minusSeconds(MAX_AGE_SECONDS)
             val eligible = notifications
@@ -130,8 +134,8 @@ class NativeNotificationSyncWorker(
         private const val PERIODIC_PREFIX = "shadecode-device-notifications-poll-"
         private const val MAX_AGE_SECONDS = 24L * 60L * 60L
         private const val MAX_PER_RUN = 5
-        private val QUIET_START: LocalTime = LocalTime.of(21, 0)
-        private val QUIET_END: LocalTime = LocalTime.of(8, 0)
+        private val DEFAULT_QUIET_START: LocalTime = LocalTime.of(21, 0)
+        private val DEFAULT_QUIET_END: LocalTime = LocalTime.of(8, 0)
 
         fun schedule(context: Context, accountId: String) {
             if (accountId.isBlank()) return
@@ -157,5 +161,15 @@ class NativeNotificationSyncWorker(
                 periodic,
             )
         }
+    }
+}
+
+
+internal fun isWithinNativeQuietHours(now: LocalTime, start: LocalTime, end: LocalTime): Boolean {
+    if (start == end) return false
+    return if (start < end) {
+        now >= start && now < end
+    } else {
+        now >= start || now < end
     }
 }
