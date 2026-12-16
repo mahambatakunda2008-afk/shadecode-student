@@ -26,8 +26,15 @@ internal object PushDeviceRegistrar {
         val notification = runCatching { api.loadNotifications(session, 100).firstOrNull { it.id == notificationId } }.getOrNull() ?: return
         val categoryEnabled = preferencesForType(notification.type, preferences)
         if (!categoryEnabled || !NativeNotifications.notificationsAllowed(context)) return
+        val store = NativeStore(context)
+        if (store.wasDeviceNotificationDelivered(session.userId, notification.id)) return
+        val zone = runCatching { java.time.ZoneId.of(preferences.timezone) }.getOrDefault(java.time.ZoneId.systemDefault())
+        val now = java.time.ZonedDateTime.now(zone).toLocalTime()
+        val quietStart = runCatching { java.time.LocalTime.parse(preferences.quietHoursStart) }.getOrDefault(java.time.LocalTime.of(21, 0))
+        val quietEnd = runCatching { java.time.LocalTime.parse(preferences.quietHoursEnd) }.getOrDefault(java.time.LocalTime.of(8, 0))
+        if (isWithinNativeQuietHours(now, quietStart, quietEnd)) return
         val destination = nativeDestinationForNotification(notification.href)
-        val channel = when (notification.type.lowercase()) {
+        val channel = when (notification.type.lowercase().replace('-', '_')) {
             "deadline", "task_deadline", "task-deadline" -> NativeNotifications.CHANNEL_TASKS
             "exam_ready", "exam-ready", "exam_result", "exam_results", "exam-result" -> NativeNotifications.CHANNEL_EXAMS
             "announcement", "announcements", "teacher_feedback", "teacher_message", "attendance" -> NativeNotifications.CHANNEL_ANNOUNCEMENTS
@@ -43,7 +50,7 @@ internal object PushDeviceRegistrar {
             .putString(NativeNotifications.KEY_USER_ID, session.userId)
             .build()
         if (NativeNotifications.deliver(context, data)) {
-            NativeStore(context).recordDeviceNotificationDelivered(session.userId, notification.id)
+            store.recordDeviceNotificationDelivered(session.userId, notification.id)
         }
     }
 
