@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Notifications\nimport androidx.compose.material.icons.filled.Email
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -104,7 +104,7 @@ internal fun StudentDestinationHost(
                 ) {
                     Text("Shadecode Student", style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.weight(1f))
-                    IconButton(onClick = { showNotifications = true }) {
+                    IconButton(onClick = { showSchoolMessages = true; selectedConversationId = null }) {\n                        Icon(Icons.Default.Email, contentDescription = "Teacher messages")\n                    }\n                    IconButton(onClick = { showNotifications = true }) {
                         BadgedBox(
                             badge = {
                                 if (unreadNotifications > 0) {
