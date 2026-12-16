@@ -926,6 +926,7 @@ internal fun LearnNativeScreen(
     var localAvailable by remember { mutableStateOf(false) }
     var localTopic by remember { mutableStateOf("") }
     var generating by remember { mutableStateOf(false) }
+    var regeneratingActiveLesson by remember { mutableStateOf(false) }
     var generationMessage by remember { mutableStateOf<String?>(null) }
     var retryLessonSync by remember { mutableStateOf<NativeLessonEntity?>(null) }
     var retryingLessonSync by remember { mutableStateOf(false) }
@@ -952,7 +953,71 @@ internal fun LearnNativeScreen(
         } catch (_: Exception) { offline = true } finally { refreshing = false }
     }
     if (activeLesson != null) {
-        NativeLessonReader(context, session, activeLesson!!, database, api) { activeLesson = null }; return
+        val currentLesson = activeLesson!!
+        NativeLessonReader(
+            context = context,
+            session = session,
+            lesson = currentLesson,
+            database = database,
+            api = api,
+            regenerating = regeneratingActiveLesson,
+            onRegenerate = {
+                if (regeneratingActiveLesson) return@NativeLessonReader
+                val lessonSubject = subjects.firstOrNull { it.id == currentLesson.subjectId }
+                if (lessonSubject == null) {
+                    generationMessage = "This lesson's subject is no longer available in your profile."
+                } else {
+                    regeneratingActiveLesson = true
+                    scope.launch {
+                        try {
+                            val rebuilt = withContext(Dispatchers.IO) {
+                                cortex.generateLesson(
+                                    session = session,
+                                    subjectId = currentLesson.subjectId,
+                                    subject = lessonSubject.name,
+                                    topic = currentLesson.topic.ifBlank { currentLesson.title },
+                                    level = profile?.studyLevel.orEmpty(),
+                                )
+                            } ?: throw IllegalStateException("Cortex could not rebuild this lesson. Your saved copy has been kept.")
+                            val saved = rebuilt.copy(
+                                id = currentLesson.id,
+                                subjectId = currentLesson.subjectId,
+                                progress = currentLesson.progress,
+                            )
+                            val cloudBacked = isCloudBackedNativeLessonId(saved.id)
+                            if (cloudBacked) {
+                                withContext(Dispatchers.IO) {
+                                    sessionStore.enqueuePendingOperation(
+                                        session.userId,
+                                        "lesson_create",
+                                        buildNativeLessonSyncPayload(saved).toJson(),
+                                    )
+                                }
+                                NativeSyncWorker.schedule(context)
+                            }
+                            withContext(Dispatchers.IO) {
+                                database.lessons().replaceAll(listOf(saved))
+                            }
+                            lessons = withContext(Dispatchers.IO) {
+                                database.lessons().forSubject(saved.subjectId)
+                            }
+                            activeLesson = saved
+                            generationMessage = if (cloudBacked) {
+                                "Lesson rebuilt and saved. Cloud sync is queued safely."
+                            } else {
+                                "Lesson rebuilt on this device and saved for offline study."
+                            }
+                        } catch (error: Exception) {
+                            generationMessage = error.message ?: "Cortex could not rebuild this lesson."
+                        } finally {
+                            regeneratingActiveLesson = false
+                        }
+                    }
+                }
+            },
+            onBack = { activeLesson = null },
+        )
+        return
     }
     LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
