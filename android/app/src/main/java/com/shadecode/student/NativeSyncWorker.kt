@@ -93,6 +93,7 @@ class NativeSyncWorker(
                     payload.getString("title"),
                     payload.optString("description"),
                     payload.optString("subjectId"),
+                    payload.optString("dueDate").takeIf { it.isNotBlank() },
                 )
                 store.reconcileCachedTask(session.userId, localId, remote)
             }
