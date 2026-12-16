@@ -16,6 +16,26 @@ import java.util.UUID
 @RunWith(AndroidJUnit4::class)
 class NativePracticePersistenceTest {
     @Test
+    fun refreshedCredentialsOnlyReplaceTheExactSessionThatRequestedRefresh() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = NativeStore(context)
+        val account = "session-refresh-" + UUID.randomUUID()
+        val original = NativeSession("access-old", "refresh-old", account, "old@example.test")
+        val refreshed = NativeSession("access-new", "refresh-new", account, "new@example.test")
+        val replacement = NativeSession("access-other", "refresh-other", "other-" + UUID.randomUUID(), "other@example.test")
+        try {
+            store.saveSession(original)
+            assertTrue(store.saveSessionIfUnchanged(account, "refresh-old", refreshed))
+            assertEquals("access-new", store.readSession()?.accessToken)
+            assertEquals(false, store.saveSessionIfUnchanged(account, "refresh-old", original))
+            store.saveSession(replacement)
+            assertEquals(false, store.saveSessionIfUnchanged(account, "refresh-new", original))
+            assertEquals(replacement, store.readSession())
+        } finally {
+            store.clearSession()
+        }
+    }
+    @Test
     fun unfinishedAttemptSurvivesDatabaseCloseAndReopen() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val databaseName = "practice-recovery-${UUID.randomUUID()}.db"
