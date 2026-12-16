@@ -86,6 +86,13 @@ private fun parseNativeLessonBlocks(json: String): List<NativeLessonBlock> = run
     }
 }.getOrDefault(emptyList())
 
+internal fun nativeLessonProgressForCurrentBlock(currentIndex: Int, blockCount: Int): Float =
+    if (blockCount <= 0) 0f else currentIndex.coerceIn(0, blockCount).toFloat() / blockCount
+
+internal fun nativeLessonResumeIndex(progress: Float, blockCount: Int): Int =
+    if (blockCount <= 0) 0 else
+        (progress.coerceIn(0f, 1f) * blockCount).toInt().coerceIn(0, blockCount - 1)
+
 @Composable
 fun NativeLessonReader(
     context: Context,
@@ -108,7 +115,7 @@ fun NativeLessonReader(
         val cached = withContext(Dispatchers.IO) { database.progress().get(session.userId, lesson.id) }
         if (cached != null) {
             progress = cached.progress.coerceIn(0f, 1f)
-            current = if (blocks.isEmpty()) 0 else ((progress * blocks.size).toInt()).coerceIn(0, blocks.lastIndex)
+            current = nativeLessonResumeIndex(progress, blocks.size)
         }
     }
 
@@ -203,7 +210,7 @@ fun NativeLessonReader(
                         Button(
                             onClick = {
                                 current--
-                                saveProgress(current.toFloat() / blocks.size)
+                                saveProgress(nativeLessonProgressForCurrentBlock(current, blocks.size))
                             },
                             modifier = Modifier.weight(1f),
                         ) { Text("Previous") }
@@ -212,7 +219,7 @@ fun NativeLessonReader(
                         onClick = {
                             if (current < blocks.lastIndex) {
                                 current++
-                                saveProgress((current + 1).toFloat() / blocks.size)
+                                saveProgress(nativeLessonProgressForCurrentBlock(current, blocks.size))
                             } else {
                                 saveProgress(1f)
                             }
