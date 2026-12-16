@@ -41,6 +41,7 @@ private data class NativeLearningSummary(
 @Composable
 internal fun NativeLearningAnalyticsCard(
     database: NativeDatabase,
+    session: NativeSession,
     subjects: List<NativeSubjectEntity>,
 ) {
     val scope = rememberCoroutineScope()
@@ -55,8 +56,7 @@ internal fun NativeLearningAnalyticsCard(
             error = false
             try {
                 summary = withContext(Dispatchers.IO) {
-                    val accountId = NativeDatabase.accountStorageKeyForDatabase(database)
-                    val progress = database.progress().allForAccount(accountId)
+                    val progress = database.progress().allForAccount(session.userId)
                     val practice = database.practiceAttempts().recentActivity()
                     val completed = progress.count { it.completed || it.progress >= 0.999f }
                     val active = progress.count { !it.completed && it.progress > 0f }
@@ -77,7 +77,7 @@ internal fun NativeLearningAnalyticsCard(
         }
     }
 
-    LaunchedEffect(database) { refresh() }
+    LaunchedEffect(database, session.userId) { refresh() }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
