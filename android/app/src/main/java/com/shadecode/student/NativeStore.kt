@@ -128,17 +128,17 @@ class NativeStore(private val context: Context) {
         session: NativeSession,
     ): Boolean {
         if (expectedUserId.isBlank() || expectedRefreshToken.isBlank() || session.userId != expectedUserId) return false
-        return context.nativeStore.edit { prefs ->
+        var saved = false
+        context.nativeStore.edit { prefs ->
             if (prefs[userId] == expectedUserId && prefs[refreshToken] == expectedRefreshToken) {
                 prefs[accessToken] = session.accessToken
                 prefs[refreshToken] = session.refreshToken
                 prefs[userId] = session.userId
                 prefs[email] = session.email
-                true
-            } else {
-                false
+                saved = true
             }
         }
+        return saved
     }
 
     suspend fun readSession(): NativeSession? {
