@@ -3,24 +3,14 @@ name: Offline navigation checks
 # Signs in on a phone-sized Chromium, lets the app save its screens, turns the network off and opens every core screen
 # (hard navigation) plus taps through the bottom nav (soft navigation). Report-only: one annotation per screen shows
 # whether it worked offline, loaded the offline page, errored or came up blank. Run it after a deploy.
+# Legacy web-client verification only. Student release checks run against the native Android app.
+# Run manually with an explicitly supplied web URL when a web build is intentionally under test.
 on:
   workflow_dispatch:
     inputs:
       base_url:
-        description: "App URL to check"
+        description: "Explicit web app URL to check (legacy web client only)"
         required: true
-        default: "https://shadecodestudent.vercel.app"
-  push:
-    branches: [main]
-    paths:
-      - "src/app/(app)/learn/**"
-      - "src/app/api/learn/quiz/**"
-      - "src/lib/learn/**"
-      - "src/lib/local-first/**"
-      - "src/lib/offline/**"
-      - "e2e/offline/**"
-      - "supabase/migrations/**"
-      - ".github/workflows/offline-browser.yml"
 
 jobs:
   offline-navigation:
@@ -37,7 +27,7 @@ jobs:
 
       - name: Run offline navigation checks
         env:
-          BASE_URL: ${{ inputs.base_url || 'https://shadecodestudent.vercel.app' }}
+          BASE_URL: ${{ inputs.base_url }}
           E2E_EMAIL: ${{ secrets.E2E_EMAIL }}
           E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
         run: npx playwright test e2e/offline --reporter=github,list --retries=0
