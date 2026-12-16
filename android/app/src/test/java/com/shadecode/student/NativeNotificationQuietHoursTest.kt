@@ -32,6 +32,19 @@ class NativeNotificationQuietHoursTest {
         assertFalse(isWithinNativeQuietHours(LocalTime.NOON, LocalTime.NOON, LocalTime.NOON))
     }
 
+    @Test fun scheduledRemindersRespectOvernightQuietHoursInTheSelectedTimezone() {
+        val utc = java.time.ZoneId.of("UTC")
+        val lateNight = java.time.Instant.parse("2026-12-16T22:30:00Z")
+        val earlyMorning = java.time.Instant.parse("2026-12-16T07:59:00Z")
+        val daytime = java.time.Instant.parse("2026-12-16T14:00:00Z")
+        assertTrue(isNativeReminderInQuietHours(lateNight, "UTC", "21:00", "08:00"))
+        assertTrue(isNativeReminderInQuietHours(earlyMorning, "UTC", "21:00", "08:00"))
+        assertFalse(isNativeReminderInQuietHours(daytime, "UTC", "21:00", "08:00"))
+        // 22:30 UTC is 00:30 in Harare, so it is still inside quiet hours.
+        assertTrue(isNativeReminderInQuietHours(lateNight, "Africa/Harare", "21:00", "08:00"))
+        assertFalse(isNativeReminderInQuietHours(daytime, "Africa/Harare", "21:00", "08:00"))
+    }
+
     @Test fun remindersRequireTheSameNonBlankActiveAccount() {
         assertTrue(isReminderForActiveAccount("learner-a", "learner-a"))
         assertFalse(isReminderForActiveAccount("learner-a", "learner-b"))
