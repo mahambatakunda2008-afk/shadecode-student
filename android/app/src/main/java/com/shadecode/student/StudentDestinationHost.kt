@@ -152,14 +152,22 @@ internal fun StudentDestinationHost(
                 api = api,
                 onBack = { showNotifications = false },
                 onNavigate = { href ->
-                    if (href.substringBefore("?").startsWith("/school-messages")) {
-                        selectedConversationId = href.substringAfter("/school-messages/", "").takeIf { it.matches(Regex("[0-9a-fA-F-]{36}")) }
-                        showSchoolMessages = true
-                    } else if (href.substringBefore("?").startsWith("/announcements")) {
-                        selectedAnnouncementId = href.substringAfter("/announcements/", "").takeIf { it.matches(Regex("[0-9a-fA-F-]{36}")) }
-                        showAnnouncements = true
-                    } else {
-                        onSelectDestination(nativeDestinationIndexForHref(href))
+                    val path = href.substringBefore("?").substringBefore("#").trimEnd("/").lowercase()
+                    when {
+                        path == "/school-messages" || path.startsWith("/school-messages/") -> {
+                            selectedConversationId = path.substringAfter("/school-messages/", "").takeIf { it.matches(Regex("[0-9a-f-]{36}")) }
+                            showSchoolMessages = true
+                        }
+                        path == "/announcements" || path.startsWith("/announcements/") -> {
+                            selectedAnnouncementId = path.substringAfter("/announcements/", "").takeIf { it.matches(Regex("[0-9a-f-]{36}")) }
+                            showAnnouncements = true
+                        }
+                        path == "/tasks" || path.startsWith("/tasks/") -> showTasks = true
+                        path == "/exam-sim" || path.startsWith("/exam-sim/") -> showExamSimulation = true
+                        path == "/exam" || path.startsWith("/exam/") ||
+                            path == "/past-papers" || path.startsWith("/past-papers/") -> showExamHub = true
+                        path == "/virtual-lab" || path.startsWith("/virtual-lab/") -> showVirtualLab = true
+                        else -> onSelectDestination(nativeDestinationIndexForHref(href))
                     }
                     showNotifications = false
                 },
