@@ -140,7 +140,7 @@ credentials to Android. Do not log raw FCM tokens.
 - [ ] `FCM_SERVICE_ACCOUNT_JSON` configured as a protected Supabase Edge Function secret.
 - [ ] Enable `push_delivery_settings.enabled` only after Firebase and sender credentials are verified.
 - [x] Scheduled behaviour-aware re-engagement nudges with learner-local quiet hours, local-day deduplication, and frequency caps.
-- [ ] Task deadlines and school announcements require durable due-date/announcement event sources before they can be safely automated.
+- [x] Task deadlines and school announcements have canonical database sources and notification producers.
 - [ ] Foreground, background, terminated, denied-permission and token-rotation
       behavior tested on a real Android device.
 - [ ] Existing local reminders continue to work if FCM is unavailable.
@@ -167,3 +167,15 @@ and independent.
 - If a learner has an active streak and studied yesterday but has not studied yet today, one gentle reminder is created from 18:00 in the learner's timezone, outside configured quiet hours.
 - The reminder respects global and streak notification preferences, links directly to Focus, and deduplicates by learner and local calendar day.
 - It does not send reminders for already-expired streaks or repeatedly notify the learner throughout the evening.
+
+
+## School announcements and teacher feedback
+
+- Added `public.school_announcements` as the canonical announcement record, scoped to an institution and optionally one class/group.
+- Added `public.school_announcement_recipients` as a recipient snapshot with per-recipient delivery and read state. Membership changes after publication do not silently rewrite who originally received an announcement.
+- Authenticated publishing is performed through `publish_school_announcement`. It checks active institution membership, permits institution-wide publishing only to administrators/staff, and permits group publishing to active teachers in that group (or institution administrators/staff).
+- Recipients are selected from active institution/group memberships, excluding the publisher. The announcement notification is generated from the recipient snapshot, deduplicated per recipient, and expires after 30 days.
+- Announcement read state is synchronized from the canonical in-app notification to the announcement recipient record.
+- Added an event producer for `teacher_tutorial_reviews`. When a review is recorded, the tutorial author receives a private `teacher_feedback` notification with the review verdict and note, linked to the native Tutorials destination. Review notes are not included in FCM payloads; push carries only the notification ID.
+- Both event producers create canonical in-app notifications first, which automatically enter the durable push outbox. The sender now maps `teacher_feedback` to the existing announcements preference category.
+- The existing native notification center displays both announcement and teacher-feedback notifications. Announcement destination currently falls back to the native home screen; a dedicated native School Communication announcement reader/publisher UI remains a separate product task.
