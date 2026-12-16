@@ -174,7 +174,7 @@ internal fun StudentDestinationHost(
             )
             else -> when (selected) {
                 0 -> DashboardScreen(
-                    padding, session, api, profile, subjects, loading, error,
+                    padding, session, api, database, profile, subjects, loading, error,
                     onOpenExamHub = { showExamHub = true },
                     onOpenExamSimulation = { showExamSimulation = true },
                     onOpenVirtualLab = { showVirtualLab = true },
