@@ -112,6 +112,7 @@ private fun ShadecodeStudentNative(context: Context, initialDestination: String?
     MaterialTheme(colorScheme = ShadeColorScheme, typography = ShadeTypography, shapes = ShadeShapes) {
         Surface(Modifier.fillMaxSize(), color = ShadeBackground) {
             val store = remember { NativeStore(context) }
+            val scope = rememberCoroutineScope()
             var session by remember { mutableStateOf<NativeSession?>(null) }
             var restoring by remember { mutableStateOf(true) }
             LaunchedEffect(Unit) {
@@ -122,7 +123,20 @@ private fun ShadecodeStudentNative(context: Context, initialDestination: String?
             when {
                 restoring -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 session == null -> LoginScreen({ session = it }, store)
-                else -> StudentShell(session!!, { session = null }, store, initialDestination)
+                else -> StudentShell(
+                    session!!,
+                    {
+                        // Clear the durable login before returning to the sign-in screen.
+                        // Keep this in the root callback so onboarding and every destination
+                        // follow the same sign-out contract.
+                        scope.launch {
+                            withContext(Dispatchers.IO) { store.clearSession() }
+                            session = null
+                        }
+                    },
+                    store,
+                    initialDestination,
+                )
             }
         }
     }
