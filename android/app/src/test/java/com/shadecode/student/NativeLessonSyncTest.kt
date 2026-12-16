@@ -65,4 +65,15 @@ class NativeLessonSyncTest {
         assertEquals(42, nativeLessonProgressToDatabasePercentage(0.425f))
         assertEquals(100, nativeLessonProgressToDatabasePercentage(1.2f))
     }
+
+    @Test fun lessonProgressTracksCompletedSectionsAndRestoresTheNextSection() {
+        assertEquals(1f / 3f, nativeLessonProgressForCurrentBlock(1, 3), 0.0001f)
+        assertEquals(2f / 3f, nativeLessonProgressForCurrentBlock(2, 3), 0.0001f)
+        assertEquals(1f, nativeLessonProgressForCurrentBlock(3, 3), 0.0001f)
+        assertEquals(1, nativeLessonResumeIndex(1f / 3f, 3))
+        assertEquals(2, nativeLessonResumeIndex(2f / 3f, 3))
+        assertEquals(0, nativeLessonResumeIndex(0f, 3))
+        assertEquals(2, nativeLessonResumeIndex(1f, 3))
+        assertEquals(0, nativeLessonResumeIndex(0.5f, 0))
+    }
 }
