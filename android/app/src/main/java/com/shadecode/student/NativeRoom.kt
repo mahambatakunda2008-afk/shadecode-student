@@ -56,6 +56,20 @@ data class NativeExamAttemptEntity(
     @androidx.room.ColumnInfo(defaultValue = "0") val submissionPending: Boolean = false,
 )
 
+@Entity(tableName = "practice_attempts")
+data class NativePracticeAttemptEntity(
+    @PrimaryKey val attemptId: String,
+    val subjectId: String,
+    val questionsJson: String,
+    val answersJson: String,
+    val confirmedJson: String,
+    val currentIndex: Int,
+    val status: String,
+    val startedAt: Long,
+    val updatedAt: Long,
+    val completedAt: Long? = null,
+)
+
 @Entity(tableName = "pending_sync")
 data class NativePendingSyncEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -116,9 +130,19 @@ interface NativeExamAttemptDao {
     suspend fun clear(accountId: String)
 }
 
+@androidx.room.Dao
+interface NativePracticeAttemptDao {
+    @androidx.room.Query("SELECT * FROM practice_attempts WHERE subjectId = :subjectId ORDER BY startedAt DESC LIMIT 1")
+    suspend fun latest(subjectId: String): NativePracticeAttemptEntity?
+    @androidx.room.Query("SELECT * FROM practice_attempts WHERE subjectId = :subjectId ORDER BY startedAt DESC LIMIT 20")
+    suspend fun history(subjectId: String): List<NativePracticeAttemptEntity>
+    @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun save(attempt: NativePracticeAttemptEntity)
+}
+
 @Database(
-    entities = [NativeSubjectEntity::class, NativeLessonEntity::class, NativeLessonProgressEntity::class, NativePendingSyncEntity::class, NativeExamAttemptEntity::class],
-    version = 6,
+    entities = [NativeSubjectEntity::class, NativeLessonEntity::class, NativeLessonProgressEntity::class, NativePendingSyncEntity::class, NativeExamAttemptEntity::class, NativePracticeAttemptEntity::class],
+    version = 7,
     exportSchema = false,
 )
 abstract class NativeDatabase : RoomDatabase() {
@@ -127,6 +151,7 @@ abstract class NativeDatabase : RoomDatabase() {
     abstract fun progress(): NativeProgressDao
     abstract fun sync(): NativeSyncDao
     abstract fun examAttempts(): NativeExamAttemptDao
+    abstract fun practiceAttempts(): NativePracticeAttemptDao
 
     companion object {
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -210,6 +235,27 @@ abstract class NativeDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS practice_attempts (
+                        attemptId TEXT NOT NULL,
+                        subjectId TEXT NOT NULL,
+                        questionsJson TEXT NOT NULL,
+                        answersJson TEXT NOT NULL,
+                        confirmedJson TEXT NOT NULL,
+                        currentIndex INTEGER NOT NULL,
+                        status TEXT NOT NULL,
+                        startedAt INTEGER NOT NULL,
+                        updatedAt INTEGER NOT NULL,
+                        completedAt INTEGER,
+                        PRIMARY KEY(attemptId)
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_practice_attempts_subjectId_startedAt ON practice_attempts(subjectId, startedAt)")
+            }
+        }
+
         private val instances = java.util.concurrent.ConcurrentHashMap<String, NativeDatabase>()
         @Volatile private var applicationContext: Context? = null
 
@@ -241,7 +287,7 @@ abstract class NativeDatabase : RoomDatabase() {
                 Room.databaseBuilder(app, NativeDatabase::class.java, name)
                     // Version 1 already contains subjects, lesson_progress and pending_sync.
                     // Add the lesson cache without wiping offline progress or queued work.
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                     .build()
             }
         }
