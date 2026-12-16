@@ -93,7 +93,7 @@ internal fun NativeAnnouncementsScreen(
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
-            TextButton(onClick = if (selected == null) onBack else { { selected = null } }) {
+            TextButton(onClick = { if (selected == null) onBack() else selected = null }) {
                 Text(if (selected == null) "Close" else "Back")
             }
         }
@@ -132,9 +132,15 @@ internal fun NativeAnnouncementsScreen(
                                 selected = announcement
                                 if (announcement.readAt == null) {
                                     scope.launch {
-                                        runCatching { withContext(Dispatchers.IO) { api.markSchoolAnnouncementRead(session, announcement.id) } }
-                                        announcements = announcements.map {
-                                            if (it.id == announcement.id) it.copy(readAt = Instant.now().toString()) else it
+                                        try {
+                                            withContext(Dispatchers.IO) { api.markSchoolAnnouncementRead(session, announcement.id) }
+                                            val readAt = Instant.now().toString()
+                                            announcements = announcements.map {
+                                                if (it.id == announcement.id) it.copy(readAt = readAt) else it
+                                            }
+                                            selected = announcement.copy(readAt = readAt)
+                                        } catch (failure: Exception) {
+                                            error = failure.message ?: "Could not save the announcement read state."
                                         }
                                     }
                                 }
