@@ -33,7 +33,7 @@ internal object PushDeviceRegistrar {
             "exam_ready", "exam-ready" -> preferences.examReady
             "exam_result", "exam_results", "exam-result" -> preferences.examResults
             "deadline", "task_deadline", "task-deadline" -> preferences.deadlines
-            "announcement", "announcements", "teacher_feedback" -> preferences.announcements
+            "announcement", "announcements", "teacher_feedback", "teacher_message" -> preferences.announcements
             "system" -> preferences.system
             else -> preferences.system
         }
@@ -43,7 +43,7 @@ internal object PushDeviceRegistrar {
             "study_reminder", "study-reminder" -> NativeNotifications.CHANNEL_STUDY
             "deadline", "task_deadline", "task-deadline" -> NativeNotifications.CHANNEL_TASKS
             "exam_ready", "exam-ready", "exam_result", "exam_results", "exam-result" -> NativeNotifications.CHANNEL_EXAMS
-            "announcement", "announcements", "teacher_feedback" -> NativeNotifications.CHANNEL_ANNOUNCEMENTS
+            "announcement", "announcements", "teacher_feedback", "teacher_message" -> NativeNotifications.CHANNEL_ANNOUNCEMENTS
             else -> NativeNotifications.CHANNEL_SYSTEM
         }
         val data = Data.Builder()
@@ -67,6 +67,7 @@ internal object PushDeviceRegistrar {
             path.startsWith("/learn") || path.startsWith("/courses") || path.startsWith("/tutorials") -> "learn"
             path.startsWith("/notifications") -> "notifications"
             path.startsWith("/announcements") -> "announcements"
+            path.startsWith("/school-messages") -> "school-messages"
             else -> "home"
         }
     }
