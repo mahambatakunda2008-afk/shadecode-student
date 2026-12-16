@@ -35,6 +35,17 @@ class NativeNotificationRoutingTest {
     }
 
     @Test
+    fun notificationRoutesPreserveNativeDestinationAndResourceIdentifiers() {
+        assertEquals("tasks/123", nativeNotificationDestinationForHref("/tasks/123?source=reminder"))
+        assertEquals("announcements/550e8400-e29b-41d4-a716-446655440000", nativeNotificationDestinationForHref("/announcements/550e8400-e29b-41d4-a716-446655440000"))
+        assertEquals("school-messages/550e8400-e29b-41d4-a716-446655440000", nativeNotificationDestinationForHref("/school-messages/550e8400-e29b-41d4-a716-446655440000"))
+        assertEquals("exam-sim", nativeNotificationDestinationForHref("/exam-sim"))
+        assertEquals("learn/topic-1", nativeNotificationDestinationForHref("/learn/topic-1#lesson"))
+        assertEquals("home", nativeNotificationDestinationForHref("https://example.com/tasks"))
+        assertEquals("home", nativeNotificationDestinationForHref(null))
+    }
+
+    @Test
     fun categoryPreferencesGateEveryLearningAndSchoolNotification() {
         val defaults = NativeNotificationPreferences()
         assertTrue(preferencesForType("study-session", defaults))
