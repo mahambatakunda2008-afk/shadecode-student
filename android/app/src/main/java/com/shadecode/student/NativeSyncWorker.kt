@@ -32,8 +32,8 @@ class NativeSyncWorker(
         // rewrite a later completion's local ID to its server ID, so a stale snapshot
         // must never be used for the next operation.
         while (true) {
-            val activeSession = store.readSession()
-            if (!isNativeSyncForActiveAccount(activeSession?.userId, workerAccountId)) {
+            val activeSession = store.readSession() ?: return@withContext Result.success()
+            if (!isNativeSyncForActiveAccount(activeSession.userId, workerAccountId)) {
                 return@withContext Result.success()
             }
             session = activeSession
@@ -47,8 +47,8 @@ class NativeSyncWorker(
             } catch (error: Exception) {
                 if (isAuthenticationFailure(error)) {
                     try {
-                        val beforeRefresh = store.readSession()
-                        if (!isNativeSyncForActiveAccount(beforeRefresh?.userId, workerAccountId)) {
+                        val beforeRefresh = store.readSession() ?: return@withContext Result.success()
+                        if (!isNativeSyncForActiveAccount(beforeRefresh.userId, workerAccountId)) {
                             return@withContext Result.success()
                         }
                         session = api.refreshSession(beforeRefresh)
@@ -76,8 +76,8 @@ class NativeSyncWorker(
         // Keep the existing Room-backed lesson-progress queue working.
         for (item in database.sync().pendingForAccount(workerAccountId)) {
             try {
-                val activeSession = store.readSession()
-                if (!isNativeSyncForActiveAccount(activeSession?.userId, workerAccountId)) {
+                val activeSession = store.readSession() ?: return@withContext Result.success()
+                if (!isNativeSyncForActiveAccount(activeSession.userId, workerAccountId)) {
                     return@withContext Result.success()
                 }
                 session = activeSession
@@ -92,8 +92,8 @@ class NativeSyncWorker(
                     api.updateLessonProgress(session, lessonId, progress)
                 } catch (error: Exception) {
                     if (!isAuthenticationFailure(error)) throw error
-                    val beforeRefresh = store.readSession()
-                    if (!isNativeSyncForActiveAccount(beforeRefresh?.userId, workerAccountId)) {
+                    val beforeRefresh = store.readSession() ?: return@withContext Result.success()
+                    if (!isNativeSyncForActiveAccount(beforeRefresh.userId, workerAccountId)) {
                         return@withContext Result.success()
                     }
                     session = api.refreshSession(beforeRefresh)
