@@ -101,6 +101,12 @@ interface NativeLessonDao {
     suspend fun replaceAll(lessons: List<NativeLessonEntity>)
     @androidx.room.Query("DELETE FROM lessons WHERE subjectId = :subjectId AND id NOT LIKE 'local:%'")
     suspend fun clearSubject(subjectId: String)
+
+    @androidx.room.Transaction
+    suspend fun replaceRemoteSubject(subjectId: String, lessons: List<NativeLessonEntity>) {
+        clearSubject(subjectId)
+        replaceAll(lessons)
+    }
 }
 
 @androidx.room.Dao
