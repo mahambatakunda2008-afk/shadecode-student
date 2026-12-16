@@ -261,9 +261,25 @@ internal fun NativeTasksScreen(
                                 NativeNotifications.cancelReminder(context, "task-" + task.id)
                                 scope.launch {
                                     try {
-                                        withContext(Dispatchers.IO) { api.completeTask(session, task.id) }
-                                        withContext(Dispatchers.IO) { store.saveTasks(session.userId, completedTasks) }
-                                        message = "Task completed and synced."
+                                        if (task.id.startsWith("local-task-")) {
+                                            // A locally created task must be created remotely before its
+                                            // completion can be applied. Queue both in order; the sync
+                                            // worker reconciles this local ID after task creation.
+                                            withContext(Dispatchers.IO) {
+                                                store.saveTasks(session.userId, completedTasks)
+                                                store.enqueuePendingOperation(
+                                                    session.userId,
+                                                    "task_complete",
+                                                    JSONObject().put("taskId", task.id),
+                                                )
+                                            }
+                                            NativeSyncWorker.schedule(context)
+                                            message = "Completion saved on this device. It will sync after the task is created."
+                                        } else {
+                                            withContext(Dispatchers.IO) { api.completeTask(session, task.id) }
+                                            withContext(Dispatchers.IO) { store.saveTasks(session.userId, completedTasks) }
+                                            message = "Task completed and synced."
+                                        }
                                     } catch (error: Exception) {
                                         if (isRetryableSyncFailure(error)) {
                                             withContext(Dispatchers.IO) {
