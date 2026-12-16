@@ -56,6 +56,7 @@ internal fun NativeTasksScreen(
     var tasks by remember(session.userId) { mutableStateOf<List<NativeTask>>(emptyList()) }
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
+    var dueDate by remember { mutableStateOf("") }
     var selectedSubjectId by remember(subjects) { mutableStateOf(subjects.firstOrNull()?.id.orEmpty()) }
     var loading by remember { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
@@ -119,6 +120,14 @@ internal fun NativeTasksScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     OutlinedTextField(
+                        value = dueDate,
+                        onValueChange = { dueDate = it.trim().take(10); message = null },
+                        label = { Text("Deadline (YYYY-MM-DD, optional)") },
+                        placeholder = { Text("2026-12-20") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
                         value = description,
                         onValueChange = { description = it },
                         label = { Text("Notes (optional)") },
@@ -147,19 +156,24 @@ internal fun NativeTasksScreen(
                     Button(
                         onClick = {
                             val cleanTitle = title.trim()
+                            val cleanDueDate = dueDate.trim().takeIf { it.isNotBlank() }
                             if (cleanTitle.isBlank() || saving) return@Button
+                            if (cleanDueDate != null && runCatching { LocalDate.parse(cleanDueDate) }.isFailure) {
+                                message = "Enter the deadline as YYYY-MM-DD."
+                                return@Button
+                            }
                             saving = true
                             scope.launch {
                                 try {
                                     val created = try {
                                         withContext(Dispatchers.IO) {
-                                            api.createTask(session, cleanTitle, description.trim(), selectedSubjectId)
+                                            api.createTask(session, cleanTitle, description.trim(), selectedSubjectId, cleanDueDate)
                                         }
                                     } catch (error: Exception) {
                                         if (!isRetryableSyncFailure(error)) throw error
                                         val localId = "local-task-${UUID.randomUUID()}"
                                         val localTask = NativeTask(
-                                            localId, selectedSubjectId, cleanTitle, description.trim(), null, false,
+                                            localId, selectedSubjectId, cleanTitle, description.trim(), cleanDueDate, false,
                                         )
                                         val updatedTasks = tasks + localTask
                                         tasks = updatedTasks
@@ -172,7 +186,8 @@ internal fun NativeTasksScreen(
                                                     .put("localId", localId)
                                                     .put("title", cleanTitle)
                                                     .put("description", description.trim())
-                                                    .put("subjectId", selectedSubjectId),
+                                                    .put("subjectId", selectedSubjectId)
+                                                    .put("dueDate", cleanDueDate ?: ""),
                                             )
                                         }
                                         NativeSyncWorker.schedule(context)
@@ -185,6 +200,7 @@ internal fun NativeTasksScreen(
                                     if (!created.id.startsWith("local-task-")) message = "Task saved and synced."
                                     title = ""
                                     description = ""
+                                    dueDate = ""
                                 } catch (_: Exception) {
                                     message = "Task could not be saved. Check your access and try again."
                                 } finally {
