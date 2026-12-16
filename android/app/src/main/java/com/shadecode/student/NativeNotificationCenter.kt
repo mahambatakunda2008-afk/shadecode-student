@@ -160,7 +160,7 @@ internal fun NativeNotificationCenterScreen(
                 contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                notifications.groupBy { it.type }.forEach { (type, group) ->
+                notifications.groupBy { notificationTypeKey(it.type) }.forEach { (type, group) ->
                     item(key = "group-$type") {
                         Text(
                             notificationTypeLabel(type),
@@ -237,7 +237,9 @@ internal fun preferencesForType(type: String, preferences: NativeNotificationPre
     }
 }
 
-internal fun notificationTypeLabel(type: String): String = when (type.lowercase().replace('-', '_')) {
+internal fun notificationTypeKey(type: String): String = type.trim().lowercase().replace('-', '_')
+
+internal fun notificationTypeLabel(type: String): String = when (notificationTypeKey(type)) {
     "study_reminder", "study_session", "study_plan_ready" -> "Study and learning"
     "streak", "streaks" -> "Streaks"
     "achievement", "achievements" -> "Achievements"
