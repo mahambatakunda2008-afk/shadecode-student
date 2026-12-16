@@ -445,9 +445,6 @@ fun NativePracticeScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                 ) { Text(if (saving) "Saving…" else if (currentIndex == questions.lastIndex) "Finish practice" else "Next question") }
                             }
-                            TextButton(onClick = ::startNewPractice, enabled = !saving && !loading) {
-                                Text("Start a fresh attempt")
-                            }
                         }
                     }
                 }
