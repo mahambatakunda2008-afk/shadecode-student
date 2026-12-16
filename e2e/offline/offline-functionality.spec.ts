@@ -306,6 +306,7 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
   test.setTimeout(240_000);
   await signIn(page);
   const observedAttemptIds = new Set<string>();
+  const observedHistoryIds = new Set<string>();
   page.on("response", async (response) => {
     try {
       const url = new URL(response.url());
@@ -316,6 +317,14 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
       if (url.pathname === "/api/learn/quiz" && response.request().method() === "POST" && response.ok()) {
         const body = await response.json();
         if (typeof body.attemptId === "string") observedAttemptIds.add(body.attemptId);
+      }
+      if (url.pathname === "/api/learn/quiz/attempt/history" && response.request().method() === "GET" && response.ok()) {
+        const body = await response.json();
+        if (Array.isArray(body.attempts)) {
+          for (const attempt of body.attempts) {
+            if (typeof attempt?.attemptId === "string") observedHistoryIds.add(attempt.attemptId);
+          }
+        }
       }
     } catch {
       // The assertions below use the visible result and the retake response.
@@ -432,6 +441,47 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(answerGroup).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole("radio").first()).toHaveAttribute("aria-checked", "true", { timeout: 10_000 });
+
+  // Complete the retake as well. The results screen must retain both the
+  // original verified attempt and the new attempt, not merely show the new ID.
+  const verifyRetake = page.getByRole("button", { name: "Verify & See Results" });
+  const retakeProgression = page.getByRole("button", { name: /^(Next Question|Verify & See Results)$/ }).first();
+  const retakeProgress = page.getByRole("progressbar", { name: "Quiz progress" });
+  for (let question = 0; question < 50; question += 1) {
+    if (await verifyRetake.isVisible().catch(() => false)) break;
+    const confirm = page.getByRole("button", { name: "Confirm Answer" });
+    if (await confirm.isVisible().catch(() => false)) {
+      const option = page.getByRole("radio").first();
+      if ((await option.getAttribute("aria-checked")) !== "true") await option.click();
+      await expect(option).toHaveAttribute("aria-checked", "true", { timeout: 15_000 });
+      await expect(confirm).toBeEnabled({ timeout: 15_000 });
+      await confirm.click();
+    }
+    await expect(retakeProgression).toBeVisible({ timeout: 15_000 });
+    await expect(retakeProgression).toBeEnabled({ timeout: 15_000 });
+    const label = (await retakeProgression.innerText()).trim();
+    if (label.includes("Verify & See Results")) {
+      await retakeProgression.click();
+      break;
+    }
+    const previousProgress = await retakeProgress.getAttribute("aria-valuenow");
+    await retakeProgression.click();
+    await expect.poll(() => retakeProgress.getAttribute("aria-valuenow"), { timeout: 15_000 })
+      .not.toBe(previousProgress);
+    await expect.poll(async () => ({
+      enabled: await page.getByRole("radio").first().isEnabled().catch(() => false),
+      checked: await page.getByRole("radio").first().getAttribute("aria-checked").catch(() => null),
+    }), { timeout: 15_000 }).toEqual({ enabled: true, checked: "false" });
+  }
+
+  await expect(page.getByText("Quiz Complete")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: "Your attempts" })).toBeVisible({ timeout: 15_000 });
+  await expect.poll(() => observedHistoryIds.size, { timeout: 15_000 }).toBeGreaterThanOrEqual(2);
+  expect(observedHistoryIds.has(retakePayload.attemptId), "the new verified attempt must remain in account history").toBe(true);
+  expect(
+    [...previousAttemptIds].some((attemptId) => observedHistoryIds.has(attemptId)),
+    "the previous completed attempt must remain archived after retaking",
+  ).toBe(true);
 });
 
 test("exam simulation: can an exam be started offline", async ({ page, context }) => {
