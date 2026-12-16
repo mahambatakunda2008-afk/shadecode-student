@@ -1,4 +1,4 @@
-export type NotificationType = 'study_reminder' | 'study_session' | 'study_plan_ready' | 'lesson_progress' | 'streak' | 'achievement' | 'lesson_ready' | 'exam_ready' | 'exam_result' | 'deadline' | 'system' | 'cortex_insight' | 'announcement';
+export type NotificationType = 'study_reminder' | 'study_session' | 'study_plan_ready' | 'lesson_progress' | 'streak' | 'achievement' | 'lesson_ready' | 'exam_ready' | 'exam_result' | 'deadline' | 'system' | 'cortex_insight' | 'announcement' | 'teacher_feedback';
 export type NotificationPriority = 'low' | 'normal' | 'high' | 'urgent';
 
 export interface AppNotification {
@@ -52,7 +52,8 @@ export function isNotificationEnabled(type: NotificationType, preferences: Notif
     case 'exam_result': return preferences.examResults;
     case 'deadline': return preferences.deadlines;
     case 'cortex_insight': return preferences.cortexInsights;
-    case 'announcement': return preferences.announcements;
+    case 'announcement':
+    case 'teacher_feedback': return preferences.announcements;
     default: return true;
   }
 }
