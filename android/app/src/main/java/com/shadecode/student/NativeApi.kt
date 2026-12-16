@@ -572,14 +572,14 @@ class NativeApi {
 
     internal fun replyToTeacherConversation(session: NativeSession, conversationId: String, body: String): String {
         require(body.trim().isNotEmpty() && body.length <= 8000) { "Write a message of up to 8,000 characters." }
-        val response = JSONObject(request(
+        val response = request(
             "POST",
             "/rest/v1/rpc/reply_teacher_learner_conversation",
             JSONObject().put("p_conversation_id", conversationId).put("p_body", body.trim())
                 .put("p_message_kind", "message").put("p_context_label", JSONObject.NULL).toString(),
             accessToken = session.accessToken,
-        ))
-        return response.optString("id").ifBlank { response.toString().trim('"') }
+        )
+        return response.trim().trim('"')
     }
 
     internal fun markTeacherConversationRead(session: NativeSession, conversationId: String) {
