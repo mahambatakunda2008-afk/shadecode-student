@@ -45,8 +45,7 @@ class NativeContentSyncWorker(
                 if (remoteLessons.isNotEmpty()) {
                     // Remove stale cloud rows only. Locally generated lessons remain
                     // available and are never deleted by a remote refresh.
-                    database.lessons().clearSubject(subject.id)
-                    database.lessons().replaceAll(remoteLessons)
+                    database.lessons().replaceRemoteSubject(subject.id, remoteLessons)
                 }
             }
         }
