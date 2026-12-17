@@ -80,47 +80,67 @@ internal class ShadecodeSherpaOmnilingualRecognizer(
                 withContext(Dispatchers.IO) {
                     val activeRecognizer = recognizer ?: createRecognizer(modelFile, tokensFile)
                         .also { recognizer = it }
-                    val stream: OfflineStream = activeRecognizer.createStream()
-                    try {
-                        val samples = shadecodePcm16LeToFloat(audio.pcm16Mono)
-                        stream.acceptWaveform(samples, sampleRate = audio.sampleRateHz)
-                        activeRecognizer.decode(stream)
-                        val text = activeRecognizer.getResult(stream).text.trim()
-                        if (text.isBlank()) {
-                            ShadecodeSpeechRecognitionOutcome.Failure(
-                                ShadecodeSpeechRecognitionFailure.NoSpeechDetected,
+                    require(audio.sampleRateHz == 16_000) {
+                        "The offline Omnilingual model requires 16 kHz audio."
+                    }
+                    val totalSamples = audio.pcm16Mono.size / 2
+                    val ranges = shadecodeSpeechChunkRanges(totalSamples, audio.sampleRateHz)
+                    val spans = mutableListOf<ShadecodeAudioSpan>()
+                    for (range in ranges) {
+                        val startByte = range.startSample * 2
+                        val endByte = range.endSampleExclusive * 2
+                        val chunkPcm = audio.pcm16Mono.copyOfRange(startByte, endByte)
+                        val stream: OfflineStream = activeRecognizer.createStream()
+                        val chunkText = try {
+                            stream.acceptWaveform(
+                                shadecodePcm16LeToFloat(chunkPcm),
+                                sampleRate = audio.sampleRateHz,
                             )
-                        } else {
-                            val durationMs = audio.pcm16Mono.size * 1_000L /
-                                audio.sampleRateHz / 2L
-                            val transcript = ShadecodeAudioTranscript(
-                                spans = listOf(
-                                    ShadecodeAudioSpan(
-                                        text = text,
-                                        startMs = 0L,
-                                        endMs = durationMs,
-                                        languageTag = null,
-                                        confidence = null,
-                                    ),
-                                ),
-                                mode = ShadecodeTranscriptMode.VERBATIM,
-                            )
-                            val result = ShadecodeSpeechRecognitionResult(
-                                transcript = transcript,
-                                runtime = ShadecodeSpeechRecognitionRuntime.BUNDLED_ON_DEVICE,
-                                engineId = ENGINE_ID,
-                                wordLevelEvidenceAvailable = false,
-                            )
-                            ShadecodeSpeechRecognitionPolicy.validateResult(
-                                request = request,
-                                capabilities = capabilities,
-                                result = result,
-                            )?.let {
-                                ShadecodeSpeechRecognitionOutcome.Failure(it)
-                            } ?: ShadecodeSpeechRecognitionOutcome.Success(result)
+                            activeRecognizer.decode(stream)
+                            activeRecognizer.getResult(stream).text.trim()
+                        } finally {
+                            stream.release()
                         }
-                    } finally {
-                        stream.release()
+                        if (chunkText.isNotBlank()) {
+                            val previousText = spans.lastOrNull()?.text.orEmpty()
+                            val deduplicated = if (previousText.isBlank()) {
+                                chunkText
+                            } else {
+                                shadecodeRemoveSpeechChunkOverlap(previousText, chunkText)
+                            }
+                            if (deduplicated.isNotBlank()) {
+                                spans += ShadecodeAudioSpan(
+                                    text = deduplicated,
+                                    startMs = range.startSample * 1_000L / audio.sampleRateHz,
+                                    endMs = range.endSampleExclusive * 1_000L / audio.sampleRateHz,
+                                    languageTag = null,
+                                    confidence = null,
+                                )
+                            }
+                        }
+                    }
+                    if (spans.isEmpty()) {
+                        ShadecodeSpeechRecognitionOutcome.Failure(
+                            ShadecodeSpeechRecognitionFailure.NoSpeechDetected,
+                        )
+                    } else {
+                        val transcript = ShadecodeAudioTranscript(
+                            spans = spans,
+                            mode = ShadecodeTranscriptMode.VERBATIM,
+                        )
+                        val result = ShadecodeSpeechRecognitionResult(
+                            transcript = transcript,
+                            runtime = ShadecodeSpeechRecognitionRuntime.BUNDLED_ON_DEVICE,
+                            engineId = ENGINE_ID,
+                            wordLevelEvidenceAvailable = false,
+                        )
+                        ShadecodeSpeechRecognitionPolicy.validateResult(
+                            request = request,
+                            capabilities = capabilities,
+                            result = result,
+                        )?.let {
+                            ShadecodeSpeechRecognitionOutcome.Failure(it)
+                        } ?: ShadecodeSpeechRecognitionOutcome.Success(result)
                     }
                 }
             }
