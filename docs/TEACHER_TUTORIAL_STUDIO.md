@@ -68,7 +68,7 @@ This migration intentionally does not modify `lesson_library`, publish any tutor
 
 ## Native learner delivery
 
-- Published tutorials are now readable by the native Android client through the authenticated Supabase Data API. A database RLS policy exposes only rows with `status = 'published'` whose subject matches the signed-in learner's own `profiles.subjects` array. Learners receive read-only access; draft, review, verification and publication permissions remain unchanged.
+- Published tutorials are now readable by the native Android client through the authenticated Supabase Data API. A consolidated database RLS SELECT policy retains author and reviewer access while exposing to learners only rows with `status = 'published'` whose subject matches the signed-in learner's own `profiles.subjects` array. Learners receive read-only access; draft, review, verification and publication permissions remain unchanged.
 - Native Learn requests a compact published-tutorial index for the selected subject. Opening an item fetches its current published version, stores its supported text/vector blocks in the account's local Room database, and opens it in the existing native lesson reader.
 - Downloaded teacher tutorials use a distinct local ID namespace, remain separate from generated/learner lessons, and are not sent to the learner lesson-create or progress-sync endpoints. Their reading progress is device-local.
 - If a later network request fails, a previously downloaded tutorial remains readable. A successful response that says the tutorial is no longer available does not fall back to stale cached content.
