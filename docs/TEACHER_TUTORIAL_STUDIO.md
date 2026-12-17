@@ -14,7 +14,7 @@ A tutorial is an ordered array of versioned blocks. Each block has a stable `id`
 - `graph`: structured axes, labels, ranges and plotted series, rendered natively
 - `table`: structured headings and rows
 
-Unknown block types must be rejected by server validation, not silently rendered. Media URLs are not trusted as arbitrary HTML or iframe markup.
+Unknown block types must be rejected by server validation, not silently rendered. Media URLs are not trusted as arbitrary HTML or iframe markup. A graph block may also carry an optional `visual` object using the native vector-scene contract: either a named offline preset or bounded custom geometry. The server validates this object before draft save or review submission.
 
 ## Workflow
 `draft -> in_review -> verified -> published`
@@ -49,3 +49,11 @@ A reviewer may instead return `changes_requested` or `rejected`. A changed tutor
 
 ## Important boundary
 This migration intentionally does not modify `lesson_library`, publish any tutorial, or grant new roles. Applying it to production requires a separate reviewed deployment step.
+
+
+## Native vector authoring
+
+- Graph blocks expose a curated native-illustration selector in the teacher editor. It attaches a named scene such as a linear graph, quadratic graph, circuit, lens, or wave-interference diagram without uploading an image.
+- The API validates every optional `visual` object using `src/lib/teacher/native-vector-scene.ts`. Preset names, dimensions, primitive types, point counts, coordinates, IDs, palette tokens, labels, and animation duration are bounded before persistence.
+- The teacher editor offers preset selection; the server validator also accepts valid custom geometry for future authoring tools. Native Android validation remains the final rendering gate.
+- This is authoring infrastructure only. It does not automatically publish teacher tutorials into the learner lesson library or claim that existing production lessons now contain these illustrations.
