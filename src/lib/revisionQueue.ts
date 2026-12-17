@@ -9,12 +9,12 @@ export interface RevisionItem {
   topic: string;
   subject: string;
   priority: number;
-  source: "exam" | "cortex" | "manual";
+  source: "exam" | "cortex" | "manual" | "paper_learning" | "syllabus_selfcheck";
   last_seen: string;
   created_at: string;
 }
 
-type RevisionSource = "exam" | "cortex" | "manual";
+type RevisionSource = "exam" | "cortex" | "manual" | "paper_learning" | "syllabus_selfcheck";
 
 // ─── Input validation ─────────────────────────────────────────────────────────
 
@@ -155,7 +155,7 @@ export async function getRevisionQueue(
 export async function markRevised(
   itemId: string,
   userId: string
-): Promise<void> {
+): Promise<boolean> {
   if (!itemId?.trim() || !validateUserId(userId)) {
     log.revisionInvalidInput({
       userId:   String(userId),
@@ -163,7 +163,7 @@ export async function markRevised(
       rawInput: { itemId },
       reason:   "itemId or userId is empty",
     });
-    return;
+    return false;
   }
 
   const supabase = createClient();
@@ -188,5 +188,7 @@ export async function markRevised(
       code:    error.code,
       message: error.message,
     });
+    return false;
   }
+  return true;
 }
