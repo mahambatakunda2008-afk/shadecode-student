@@ -58,6 +58,9 @@ class NativeCloudCortex(
             if (id != generationId || blocks.length() < 8) return null
             if (value.optString("subjectId").isNotBlank() && value.optString("subjectId") != subjectId) return null
 
+            val normalizedBlocks = normalizeBlocks(blocks)
+            if (!nativeGeneratedLessonHasMinimumContent(normalizedBlocks)) return null
+
             NativeLessonEntity(
                 id = id,
                 subjectId = subjectId,
