@@ -46,6 +46,32 @@ begin
     raise exception 'Study progress map is too large';
   end if;
 
+  if exists (
+    select 1 from jsonb_array_elements(coalesce(p_completed_session_ids, '[]'::jsonb)) item
+    where jsonb_typeof(item) <> 'string'
+       or length(trim(item #>> '{}')) < 1
+       or length(item #>> '{}') > 200
+  ) then
+    raise exception 'Completed session ids must be non-empty strings';
+  end if;
+  if exists (
+    select 1 from jsonb_each(coalesce(p_actual_duration_minutes_by_session, '{}'::jsonb)) entry
+    where length(entry.key) < 1 or length(entry.key) > 200
+       or jsonb_typeof(entry.value) <> 'number'
+       or case when jsonb_typeof(entry.value) = 'number'
+          then (entry.value #>> '{}')::numeric <= 0 or (entry.value #>> '{}')::numeric > 1440
+          else true end
+  ) then
+    raise exception 'Actual study durations must be between 1 and 1440 minutes';
+  end if;
+  if exists (
+    select 1 from jsonb_each(coalesce(p_completed_at_by_session, '{}'::jsonb)) entry
+    where length(entry.key) < 1 or length(entry.key) > 200
+       or jsonb_typeof(entry.value) <> 'string'
+  ) then
+    raise exception 'Completion timestamps must be strings';
+  end if;
+
   insert into public.study_plan_progress (
     user_id, plan_id, completed_session_ids,
     actual_duration_minutes_by_session, completed_at_by_session, updated_at
