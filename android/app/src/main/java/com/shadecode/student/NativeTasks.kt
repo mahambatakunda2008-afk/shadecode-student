@@ -367,47 +367,56 @@ private fun taskDeadlineLabel(rawDueDate: String): String {
     }
 }
 
-/** Schedule one gentle 08:00 local reminder for each dated, incomplete task. */
+/**
+ * Reconcile the complete task reminder set for one learner.
+ *
+ * The saved ID index lets a refresh cancel reminders for tasks that were
+ * deleted remotely, not just update reminders for tasks still in the list.
+ * WorkManager owns delivery; this function owns desired-state reconciliation.
+ */
 internal fun scheduleTaskReminders(context: Context, tasks: List<NativeTask>, enabled: Boolean, accountId: String) {
-    // Keep scheduled work while OS permission is temporarily denied. The worker
-    // defers delivery and can resume once the learner re-enables notifications.
-    if (!enabled) {
-        tasks.forEach { NativeNotifications.cancelReminder(context, "task-" + it.id) }
-        return
-    }
+    if (accountId.isBlank()) return
+    val appContext = context.applicationContext
+    val index = appContext.getSharedPreferences("shadecode_task_reminder_index", Context.MODE_PRIVATE)
+    val indexKey = "account_" + accountId.hashCode().toUInt().toString(16)
+    val previouslyScheduled = index.getStringSet(indexKey, emptySet()).orEmpty().toSet()
+
     val now = System.currentTimeMillis()
-    tasks.forEach { task ->
-        val id = "task-" + task.id
-        if (task.completed || task.dueDate.isNullOrBlank()) {
-            NativeNotifications.cancelReminder(context, id)
-        } else {
-            val trigger = runCatching {
-                val dueDate = LocalDate.parse(task.dueDate.take(10))
-                val today = LocalDate.now(ZoneId.systemDefault())
-                val scheduled = dueDate.atTime(LocalTime.of(8, 0))
-                    .atZone(ZoneId.systemDefault())
-                    .toInstant()
-                    .toEpochMilli()
-                when {
-                    dueDate.isBefore(today) -> null
-                    dueDate.isEqual(today) && scheduled <= now -> now + TimeUnit.MINUTES.toMillis(2)
-                    else -> scheduled
-                }
-            }.getOrNull()
-            if (trigger == null || trigger <= now) {
-                NativeNotifications.cancelReminder(context, id)
-            } else {
-                NativeNotifications.scheduleReminder(
-                    context = context,
-                    id = id,
-                    title = "Task deadline",
-                    body = task.title + " is due today. Tap to continue in your task list.",
-                    triggerAtMillis = trigger,
-                    channel = NativeNotifications.CHANNEL_TASKS,
-                    destination = "tasks",
-                    accountId = accountId,
-                )
+    val desired = if (!enabled) emptyMap() else tasks.mapNotNull { task ->
+        if (task.completed || task.dueDate.isNullOrBlank()) return@mapNotNull null
+        val trigger = runCatching {
+            val dueDate = LocalDate.parse(task.dueDate.take(10))
+            val today = LocalDate.now(ZoneId.systemDefault())
+            val scheduled = dueDate.atTime(LocalTime.of(8, 0))
+                .atZone(ZoneId.systemDefault())
+                .toInstant()
+                .toEpochMilli()
+            when {
+                dueDate.isBefore(today) -> null
+                dueDate.isEqual(today) && scheduled <= now -> now + TimeUnit.MINUTES.toMillis(2)
+                else -> scheduled
             }
-        }
+        }.getOrNull() ?: return@mapNotNull null
+        if (trigger <= now) return@mapNotNull null
+        ("task-" + task.id) to (task to trigger)
+    }.toMap()
+
+    val desiredIds = desired.keys
+    (previouslyScheduled - desiredIds).forEach { NativeNotifications.cancelReminder(appContext, it) }
+
+    desired.forEach { (id, pair) ->
+        val (task, trigger) = pair
+        NativeNotifications.scheduleReminder(
+            context = appContext,
+            id = id,
+            title = "Task deadline",
+            body = task.title + " is due today. Tap to continue in your task list.",
+            triggerAtMillis = trigger,
+            channel = NativeNotifications.CHANNEL_TASKS,
+            destination = "tasks",
+            accountId = accountId,
+        )
     }
+
+    index.edit().putStringSet(indexKey, desiredIds.toSet()).commit()
 }
