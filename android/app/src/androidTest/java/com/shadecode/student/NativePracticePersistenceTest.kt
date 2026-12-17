@@ -52,6 +52,7 @@ class NativePracticePersistenceTest {
             savedAt = System.currentTimeMillis(),
             deadlineMillis = System.currentTimeMillis() + 900_000,
             currentQuestionIndex = 2,
+            reportJson = """{"percentage":85,"overallFeedback":"Strong work."}""",
         )
         try {
             val firstOpen = Room.databaseBuilder(context, NativeDatabase::class.java, databaseName).build()
@@ -65,6 +66,7 @@ class NativePracticePersistenceTest {
                 assertEquals(attempt.attemptId, restored?.attemptId)
                 assertEquals(2, restored?.currentQuestionIndex)
                 assertEquals(attempt.answersJson, restored?.answersJson)
+                assertEquals(attempt.reportJson, restored?.reportJson)
             } finally {
                 reopened.close()
             }
