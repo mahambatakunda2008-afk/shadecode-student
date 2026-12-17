@@ -103,8 +103,8 @@ The recording may contain Shona and Zimbabwean English.`;
       models: ["gemini-3.6-flash"],
       maxOutputTokens: 4096,
       temperature: 0,
-      timeoutMs: 12_000,
-      maxElapsedMs: 28_000,
+      timeoutMs: 20_000,
+      maxElapsedMs: 60_000,
     });
     if (!result.ok || !result.text.trim()) {
       console.warn("[native-speech-transcribe] provider unavailable:", result.ok ? "empty_response" : result.reason);
