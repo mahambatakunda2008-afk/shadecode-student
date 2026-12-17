@@ -6,11 +6,11 @@ The Android lesson reader can render small, structured educational visuals witho
 
 ## Current implementation
 
-- `NativeVectorScene.kt` defines a bounded scene model and parser.
+- `NativeVectorScene.kt` defines a bounded scene model, strict authoring validator and parser. `validateNativeVectorScene` returns actionable diagnostics for malformed JSON, unsupported primitives/palettes, duplicate IDs, invalid geometry and exceeded limits. The parser uses this same validation gate rather than silently dropping malformed authored elements.
 - `NativeVectorPresets.kt` provides named, deterministic offline presets for forces, transverse waves, coordinate graphs, simple circuits, particle models, process flowcharts, animal-cell structure, plane-mirror reflection, a beaker and an AND logic gate.
 - Lesson blocks can use `"visual": {"preset": "transverse-wave"}` instead of repeating raw geometry. Unknown preset names are ignored safely, leaving lesson text intact.
 - Supported primitives: line, arrow, polyline, circle, rectangle and text.
-- Scene dimensions are bounded to 1..4096 units; a scene is limited to 128 elements, 64 points per element, and 120 characters per label.
+- Scene dimensions are bounded to 1..4096 units; a scene is limited to 128 elements, 64 points per element, 64-character IDs, 120-character labels, and a 500-character description.
 - Coordinates must be finite and inside the declared scene bounds.
 - Palette values are tokens, not arbitrary colors or executable styling.
 - Animation duration is bounded to 60 seconds.
@@ -70,7 +70,7 @@ The scene is descriptive educational content, never executable code. A renderer 
 
 The existing cloud lesson records inspected during implementation contain structured text blocks (including concepts, examples, formulas, maps, mechanisms, checkpoints and related types). The current records do not yet carry a `visual` field or media URLs. The optional contract is therefore additive and backward-compatible; it does not pretend existing lessons already contain vector scenes.
 
-Teacher authoring and generation must later emit validated scene objects before learners see them. Existing prose remains the fallback when a visual is absent or invalid.
+Teacher authoring and generation must emit validated scene objects before learners see them. Invalid geometry rejects the complete visual with diagnostics instead of quietly producing a partial or misleading diagram. Existing prose remains the fallback when a visual is absent or invalid.
 
 ## Next work
 
