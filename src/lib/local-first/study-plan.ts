@@ -56,7 +56,7 @@ export interface StudyPlanProgressRecord {
   planId: string;
   completedSessionIds: string[];
   actualDurationMinutesBySession: Record<string, number>;
-  completedAtBySession: Record<string, string>;
+  completedAtBySession?: Record<string, string>;
   updatedAt: string;
 }
 
