@@ -46,7 +46,7 @@ private data class LessonSection(
 )
 
 @Composable
-fun NativeLearnScreen(database: DesktopDatabase, accountId: String, contentRevision: Int) {
+fun NativeLearnScreen(database: DesktopDatabase, accountId: String, contentRevision: Int, onProgressSaved: () -> Unit) {
     var subjects by remember(database, contentRevision) { mutableStateOf(database.subjects()) }
     var selectedSubject by remember { mutableStateOf<String?>(null) }
     var selectedLesson by remember { mutableStateOf<DesktopLesson?>(null) }
@@ -114,6 +114,7 @@ fun NativeLearnScreen(database: DesktopDatabase, accountId: String, contentRevis
                                 val next = (index + 1).coerceAtMost(blocks.lastIndex)
                                 val progress = if (index == blocks.lastIndex) 1f else (next + 1).toFloat() / blocks.size
                                 persistDesktopProgress(database, accountId, lesson, progress)
+                                onProgressSaved()
                                 sectionIndex = next
                                 savedMessage = if (progress >= 1f) "Lesson completed · saved locally" else "Progress saved locally"
                             },
