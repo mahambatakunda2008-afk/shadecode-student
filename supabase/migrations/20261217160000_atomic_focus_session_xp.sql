@@ -28,12 +28,12 @@ begin
      or p_duration_seconds is null or p_duration_seconds < 1 or p_duration_seconds > 7200 then
     raise exception 'Invalid focus session duration or identity' using errcode = '22023';
   end if;
-  if v_mode not in ('25 min', '5 min', '15 min', '45 min', 'Custom', 'Focus') then
+  if v_mode not in ('25 min', '5 min', '15 min', '45 min', 'Custom', 'Focus', 'Short Break', 'Long Break') then
     raise exception 'Invalid focus session mode' using errcode = '22023';
   end if;
 
   v_xp := case
-    when v_mode in ('5 min', '15 min') then 0
+    when v_mode in ('5 min', '15 min', 'Short Break', 'Long Break') then 0
     else round(p_duration_minutes * 0.5)::integer
   end;
 
