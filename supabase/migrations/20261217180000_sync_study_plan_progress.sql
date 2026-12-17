@@ -13,6 +13,7 @@ drop policy if exists study_plan_progress_owner_select on public.study_plan_prog
 create policy study_plan_progress_owner_select
   on public.study_plan_progress for select to authenticated
   using ((select auth.uid()) = user_id);
+grant select on public.study_plan_progress to authenticated;
 
 create or replace function public.merge_study_plan_progress(
   p_plan_id text,
