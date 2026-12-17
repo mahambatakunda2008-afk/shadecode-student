@@ -357,6 +357,22 @@ private fun StudentShell(session: NativeSession, onSignOut: () -> Unit, sessionS
         // Poll the durable notification inbox so device-level alerts still work
         // when remote FCM delivery is not configured or available.
         NativeNotificationSyncWorker.schedule(appContext, session.userId)
+
+        // Restore device-calendar reminders without requiring the learner to open
+        // the Calendar screen. Permission is checked silently: no new prompt is
+        // shown during startup, and the local study plan remains independent.
+        if (com.shadecode.student.calendar.AndroidCalendarProvider(appContext).hasReadPermission()) {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val now = System.currentTimeMillis()
+                    com.shadecode.student.calendar.AndroidCalendarProvider(appContext)
+                        .events(now - 7L * 86_400_000L, now + 90L * 86_400_000L)
+                }
+            }.onSuccess { deviceEvents ->
+                com.shadecode.student.reminders.ShadecodeCalendarReminders
+                    .reconcileDeviceEvents(appContext, deviceEvents)
+            }
+        }
     }
 
     // Prefetch all selected-subject lessons automatically after onboarding.
