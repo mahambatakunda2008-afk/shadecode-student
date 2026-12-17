@@ -20,6 +20,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,7 +33,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -115,7 +118,17 @@ fun NativeLessonReader(
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val progressWriteMutex = remember(session.userId, lesson.id) { Mutex() }
+    val speechPlayer = remember { NativeFliteSpeechPlayer() }
+    var speechJob by remember { mutableStateOf<Job?>(null) }
+    var speechPlaying by remember { mutableStateOf(false) }
+    var speechStatus by remember { mutableStateOf("Offline voice is built into Shadecode Student.") }
     BackHandler(onBack = onBack)
+    androidx.compose.runtime.DisposableEffect(lesson.id) {
+        onDispose {
+            speechPlayer.stop()
+            speechJob?.cancel()
+        }
+    }
     val blocks = remember(lesson.blocksJson) { parseNativeLessonBlocks(lesson.blocksJson) }
     var current by remember { mutableStateOf(0) }
     var progress by remember { mutableStateOf(lesson.progress.coerceIn(0f, 1f)) }
@@ -198,6 +211,70 @@ fun NativeLessonReader(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("${(progress * 100).toInt()}% complete", style = MaterialTheme.typography.labelMedium)
                 if (saved) Text("Saved", style = MaterialTheme.typography.labelMedium, color = ShadeSuccess)
+            }
+            if (blocks.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(
+                        onClick = {
+                            if (speechPlaying) {
+                                speechPlayer.stop()
+                                speechJob?.cancel()
+                                speechJob = null
+                                speechPlaying = false
+                                speechStatus = "Speech stopped."
+                            } else {
+                                val block = blocks[current.coerceIn(blocks.indices)]
+                                val spokenContent = buildList {
+                                    add(block.content)
+                                    block.exampleQuestion?.let(::add)
+                                    block.exampleAnswer?.let(::add)
+                                    addAll(block.steps)
+                                    addAll(block.options)
+                                    block.answer?.let(::add)
+                                }.filter { it.isNotBlank() }.joinToString(". ")
+                                val chunks = prepareNativeSpeechText(
+                                    title = block.title.ifBlank { "Section ${current + 1}" },
+                                    content = spokenContent,
+                                    formula = block.formula,
+                                )
+                                speechJob = scope.launch {
+                                    speechPlaying = true
+                                    speechStatus = "Preparing the embedded offline voice…"
+                                    try {
+                                        speechPlayer.speak(chunks)
+                                        speechStatus = "Finished reading this section."
+                                    } catch (cancelled: CancellationException) {
+                                        speechStatus = "Speech stopped."
+                                        throw cancelled
+                                    } catch (error: Throwable) {
+                                        speechStatus = error.message?.take(120)
+                                            ?: "The embedded offline voice could not read this section."
+                                    } finally {
+                                        speechPlaying = false
+                                        speechJob = null
+                                    }
+                                }
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) { Text(if (speechPlaying) "Stop reading" else "Read this section") }
+                    OutlinedButton(
+                        onClick = {
+                            speechPlayer.stop()
+                            speechJob?.cancel()
+                            speechJob = null
+                            speechPlaying = false
+                            speechStatus = "Speech stopped."
+                        },
+                        enabled = speechPlaying,
+                    ) { Text("Stop") }
+                }
+                Text(
+                    speechStatus,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
 
