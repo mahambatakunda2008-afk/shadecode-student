@@ -251,6 +251,10 @@ internal fun nativeNotificationActionLabel(destination: String): String {
         route == "past-papers" || route.startsWith("past-papers/") ||
             route == "exam" || route.startsWith("exam/") ||
             route == "exam-sim" || route.startsWith("exam-sim/") -> "Continue practice"
+        route == "learn" || route.startsWith("learn/") -> "Open lesson"
+        route == "announcements" || route.startsWith("announcements/") -> "View announcement"
+        route == "school-messages" || route.startsWith("school-messages/") -> "Open message"
+        route == "virtual-lab" || route.startsWith("virtual-lab/") -> "Open virtual lab"
         else -> "Open Shadecode"
     }
 }
