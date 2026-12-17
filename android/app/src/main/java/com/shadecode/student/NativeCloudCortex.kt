@@ -75,7 +75,7 @@ class NativeCloudCortex(
         }
     }
 
-    private fun normalizeBlocks(blocks: JSONArray): String {
+    internal fun normalizeBlocks(blocks: JSONArray): String {
         val normalized = JSONArray()
         for (index in 0 until blocks.length()) {
             val block = blocks.optJSONObject(index) ?: continue
@@ -86,6 +86,22 @@ class NativeCloudCortex(
                 .put("content", content)
             block.optString("title").trim().takeIf { it.isNotBlank() }?.let { out.put("title", it) }
             block.optString("formula").trim().takeIf { it.isNotBlank() }?.let { out.put("formula", it) }
+            val steps = block.optJSONArray("steps")
+            if (steps != null) {
+                val normalizedSteps = JSONArray()
+                for (stepIndex in 0 until minOf(steps.length(), 16)) {
+                    steps.optString(stepIndex).trim().takeIf { it.isNotBlank() }?.let(normalizedSteps::put)
+                }
+                if (normalizedSteps.length() > 0) out.put("steps", normalizedSteps)
+            }
+            block.optString("step").trim().takeIf { it.isNotBlank() }?.let { out.put("step", it) }
+            block.optJSONObject("example")?.let { example ->
+                val normalizedExample = JSONObject()
+                listOf("question", "prompt", "answer", "solution", "reasoning").forEach { key ->
+                    example.optString(key).trim().takeIf { it.isNotBlank() }?.let { normalizedExample.put(key, it) }
+                }
+                if (normalizedExample.length() > 0) out.put("example", normalizedExample)
+            }
             if (block.has("options")) out.put("options", block.opt("options"))
             block.optString("answer").trim().takeIf { it.isNotBlank() }?.let { out.put("answer", it) }
             normalized.put(out)
