@@ -25,7 +25,128 @@ internal data class NativeVectorScene(
     val durationMillis: Long = 0L,
 )
 
-internal fun parseNativeVectorScene(json: String): NativeVectorScene? = runCatching {
+
+internal data class NativeVectorValidationResult(
+    val scene: NativeVectorScene?,
+    val errors: List<String>,
+) {
+    val isValid: Boolean get() = scene != null && errors.isEmpty()
+}
+
+/**
+ * Strict authoring validation. Unlike a best-effort renderer, this rejects the whole
+ * scene when any authored element is malformed, so mistakes are not silently hidden.
+ */
+internal fun validateNativeVectorScene(json: String): NativeVectorValidationResult {
+    val errors = mutableListOf<String>()
+    val root = runCatching { JSONObject(json) }.getOrElse {
+        return NativeVectorValidationResult(null, listOf("Scene must be a valid JSON object."))
+    }
+    val preset = root.opt("preset")
+    if (preset != null && preset != JSONObject.NULL) {
+        if (preset !is String || preset.isBlank()) {
+            errors += "Preset must be a non-empty string."
+        } else {
+            val scene = nativeVectorPreset(preset)
+            if (scene == null) errors += "Unknown vector preset: $preset."
+            return NativeVectorValidationResult(scene.takeIf { errors.isEmpty() }, errors)
+        }
+    }
+    fun number(name: String, default: Double? = null): Double? {
+        val value = root.opt(name)
+        if (value == null && default != null) return default
+        return (value as? Number)?.toDouble()
+    }
+    val width = number("width", 100.0)
+    val height = number("height", 100.0)
+    if (width == null || !width.isFinite() || width !in 1.0..4096.0) errors += "Width must be between 1 and 4096."
+    if (height == null || !height.isFinite() || height !in 1.0..4096.0) errors += "Height must be between 1 and 4096."
+    val description = root.opt("description")
+    if (description != null && description != JSONObject.NULL && description !is String) {
+        errors += "Description must be text."
+    } else if ((description as? String)?.length ?: 0 > 500) {
+        errors += "Description must be 500 characters or fewer."
+    }
+    val durationValue = root.opt("durationMs")
+    val duration = when {
+        durationValue == null -> 0L
+        durationValue is Number && durationValue.toDouble().isFinite() &&
+            durationValue.toDouble() % 1.0 == 0.0 -> durationValue.toLong()
+        else -> -1L
+    }
+    if (duration !in 0L..60_000L) errors += "Animation duration must be a whole number from 0 to 60000 milliseconds."
+    val elements = root.opt("elements") as? JSONArray
+    if (elements == null || elements.length() !in 1..128) {
+        errors += "A scene must contain between 1 and 128 elements."
+    } else {
+        val ids = mutableSetOf<String>()
+        for (index in 0 until elements.length()) {
+            val item = elements.opt(index) as? JSONObject
+            if (item == null) {
+                errors += "Element ${index + 1} must be an object."
+                continue
+            }
+            val type = (item.opt("type") as? String)?.lowercase()
+            if (type !in setOf("line", "arrow", "polyline", "circle", "rect", "text")) {
+                errors += "Element ${index + 1} has an unsupported type."
+                continue
+            }
+            val rawId = item.opt("id")
+            if (rawId != null && rawId != JSONObject.NULL && rawId !is String) {
+                errors += "Element ${index + 1} ID must be text."
+            }
+            val id = (rawId as? String)?.takeIf { it.isNotBlank() }?.take(64) ?: "element-$index"
+            if (!ids.add(id)) errors += "Element ID '$id' is duplicated."
+            val label = item.opt("label")
+            if (label != null && label != JSONObject.NULL && label !is String) {
+                errors += "Element '$id' label must be text."
+            } else if ((label as? String)?.length ?: 0 > 120) {
+                errors += "Element '$id' label must be 120 characters or fewer."
+            }
+            val palette = item.opt("palette")
+            if (palette != null && palette != JSONObject.NULL &&
+                (palette !is String || palette !in setOf("primary", "secondary", "accent", "muted"))) {
+                errors += "Element '$id' uses an unsupported palette token."
+            }
+            val points = item.opt("points") as? JSONArray
+            if (points == null || points.length() !in (if (type == "circle" || type == "text") 1..64 else 2..64)) {
+                errors += "Element '$id' has an invalid number of points."
+                continue
+            }
+            points.forEachIndexed { pointIndex, rawPoint ->
+                val point = rawPoint as? JSONObject
+                val x = point?.opt("x") as? Number
+                val y = point?.opt("y") as? Number
+                val validX = x?.toDouble()?.takeIf { it.isFinite() && width != null && it in 0.0..width }
+                val validY = y?.toDouble()?.takeIf { it.isFinite() && height != null && it in 0.0..height }
+                if (validX == null || validY == null) {
+                    errors += "Element '$id' point ${pointIndex + 1} is outside the scene or invalid."
+                }
+            }
+            if (type == "circle") {
+                val radiusValue = item.opt("radius")
+                val radius = when {
+                    radiusValue == null -> 4.0
+                    radiusValue is Number -> radiusValue.toDouble()
+                    else -> Double.NaN
+                }
+                if (!radius.isFinite() || radius !in 1.0..128.0) {
+                    errors += "Circle '$id' radius must be between 1 and 128."
+                }
+            }
+        }
+    }
+    if (errors.isNotEmpty()) return NativeVectorValidationResult(null, errors.distinct())
+    val scene = parseNativeVectorSceneUnchecked(json)
+    if (scene == null) return NativeVectorValidationResult(null, listOf("Scene could not be parsed."))
+    return NativeVectorValidationResult(scene, emptyList())
+}
+
+internal fun parseNativeVectorScene(json: String): NativeVectorScene? =
+    validateNativeVectorScene(json).scene
+
+private fun parseNativeVectorSceneUnchecked(json: String): NativeVectorScene? = runCatching {
+
     val root = JSONObject(json)
     root.optString("preset").takeIf { it.isNotBlank() }?.let { preset ->
         return@runCatching nativeVectorPreset(preset) ?: error("Unknown vector preset")
