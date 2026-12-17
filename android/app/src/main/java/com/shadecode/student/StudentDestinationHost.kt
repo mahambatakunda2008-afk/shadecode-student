@@ -9,8 +9,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
@@ -62,6 +67,8 @@ internal fun StudentDestinationHost(
     var selectedConversationId by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     var selectedAnnouncementId by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     var unreadNotifications by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var showSpeechStudio by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var speechDraft by androidx.compose.runtime.remember(session.userId) { androidx.compose.runtime.mutableStateOf("") }
 
     androidx.compose.runtime.LaunchedEffect(initialRoute) {
         val route = initialRoute?.substringBefore("?")?.substringBefore("#")?.trimEnd('/')?.lowercase().orEmpty()
@@ -102,6 +109,11 @@ internal fun StudentDestinationHost(
     }
 
     Scaffold(
+        floatingActionButton = {
+            FloatingActionButton(onClick = { showSpeechStudio = true }) {
+                Icon(Icons.Default.RecordVoiceOver, contentDescription = "Open Shadecode Speech")
+            }
+        },
         containerColor = ShadeBackground,
         topBar = {
             if (!showNotifications && !showAnnouncements && !showSchoolMessages && !showExamHub && !showExamSimulation && !showVirtualLab && !showTasks) {
@@ -216,5 +228,36 @@ internal fun StudentDestinationHost(
                 )
             }
         }
+    }
+    if (showSpeechStudio) {
+        AlertDialog(
+            onDismissRequest = { showSpeechStudio = false },
+            title = { Text("Shadecode Speech") },
+            text = {
+                androidx.compose.foundation.layout.Column(
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+                ) {
+                    Text("Use speech from anywhere in Student. Paste or enter text to hear it read aloud.")
+                    OutlinedTextField(
+                        value = speechDraft,
+                        onValueChange = { speechDraft = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 3,
+                        maxLines = 6,
+                        label = { Text("Text to speak") },
+                    )
+                    if (speechDraft.isNotBlank()) {
+                        ShadecodeSpeechSynthesisControls(
+                            text = speechDraft,
+                            session = session,
+                            api = api,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showSpeechStudio = false }) { Text("Close") }
+            },
+        )
     }
 }
