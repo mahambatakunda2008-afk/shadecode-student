@@ -174,7 +174,7 @@ internal fun StudentDestinationHost(
                     showNotifications = false
                 },
             )
-            showVirtualLab -> NativeVirtualLabScreen(padding, onBack = { showVirtualLab = false })
+            showVirtualLab -> NativeVirtualLabScreen(padding, session, api, onBack = { showVirtualLab = false })
             showTasks -> NativeTasksScreen(padding, session, api, subjects)
             showExamHub -> NativeExamHubScreen(padding, session, api, subjects, onBack = { showExamHub = false })
             showExamSimulation -> NativeExamSimulationScreen(
