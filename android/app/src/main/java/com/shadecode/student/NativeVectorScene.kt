@@ -95,7 +95,11 @@ internal fun validateNativeVectorScene(json: String): NativeVectorValidationResu
             if (rawId != null && rawId != JSONObject.NULL && rawId !is String) {
                 errors += "Element ${index + 1} ID must be text."
             }
-            val id = (rawId as? String)?.takeIf { it.isNotBlank() }?.take(64) ?: "element-$index"
+            val suppliedId = (rawId as? String)?.takeIf { it.isNotBlank() }
+            if (suppliedId != null && suppliedId.length > 64) {
+                errors += "Element ${index + 1} ID must be 64 characters or fewer."
+            }
+            val id = suppliedId?.take(64) ?: "element-$index"
             if (!ids.add(id)) errors += "Element ID '$id' is duplicated."
             val label = item.opt("label")
             if (label != null && label != JSONObject.NULL && label !is String) {
