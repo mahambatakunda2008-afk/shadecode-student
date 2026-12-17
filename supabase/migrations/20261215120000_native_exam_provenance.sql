@@ -77,7 +77,7 @@ begin
       raise exception 'Invalid topic evidence';
     end if;
     perform public.project_exam_topic_mastery(p_user_id,trim(p_attempt_id),lower(trim(p_subject)),trim(v_topic->>'topic'),
-      (v_topic->>'percentage')::numeric,now(),null,null);
+      (v_topic->>'percentage')::numeric,now());
   end loop;
   perform public.record_exam_completion_analytics(p_user_id,p_event_id,trim(p_attempt_id),p_subject,p_percentage,p_time_taken,
     jsonb_build_object('examId',p_paper_id,'generationMode',v_paper.generation_mode,'score',p_score,'maxScore',p_max_score,
