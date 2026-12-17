@@ -270,6 +270,18 @@ internal fun ShadecodeSpeechCapturePanel(session: NativeSession, onTranscript: (
                     enabled = transcript.isNotBlank() && !recording && !processing,
                 ) { Text("Clear") }
             }
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Checkbox(
+                    checked = onlineAudioConsent,
+                    onCheckedChange = { onlineAudioConsent = it },
+                    enabled = !recording && !processing,
+                )
+                Text(
+                    "I have permission to share this recording and allow it to be sent to Google's online provider if offline recognition is unavailable. Shadecode does not store the uploaded audio.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (processing) {
                 Text("Running speech recognition…", color = MaterialTheme.colorScheme.primary)
             }
