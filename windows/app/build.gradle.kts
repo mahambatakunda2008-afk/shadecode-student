@@ -1,0 +1,40 @@
+plugins {
+    id("org.jetbrains.kotlin.multiplatform")
+    id("org.jetbrains.compose")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+kotlin {
+    jvmToolchain(17)
+    jvm()
+
+    sourceSets {
+        jvmMain.dependencies {
+            implementation(project(":shared"))
+            implementation(compose.desktop.currentOs)
+            implementation(compose.material3)
+            implementation(compose.materialIconsExtended)
+        }
+    }
+}
+
+compose.desktop {
+    application {
+        mainClass = "com.shadecode.student.desktop.MainKt"
+        nativeDistributions {
+            targetFormats(
+                org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi,
+                org.jetbrains.compose.desktop.application.dsl.TargetFormat.Exe,
+            )
+            packageName = "Shadecode Student"
+            packageVersion = "0.1.0"
+            description = "Shadecode Student, your personal academic operating system"
+            vendor = "Shadecode"
+            windows {
+                menuGroup = "Shadecode"
+                shortcut = true
+                dirChooser = true
+            }
+        }
+    }
+}
