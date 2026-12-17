@@ -1,47 +1,23 @@
 # Shadecode Student for Windows
 
-This is the dedicated native Windows client for Shadecode Student / Cortex OS.
+## Selected technology
 
-## Native technology
+The Windows client will use **Kotlin Multiplatform and Compose Multiplatform Desktop**. It will be a separately installable Windows desktop application, not a website wrapper.
 
-- C# and WinUI 3 using the Windows App SDK.
-- .NET 10 LTS, pinned in the repository root `global.json`.
-- Windows App SDK 2.7.2 stable.
-- Native XAML window and NavigationView. No WebView2, Electron, Tauri, or hosted website runtime.
-- A separate platform-independent Core project.
-- Windows-targeted development and verification are required. Linux CI may validate portable Core code, but cannot certify the WinUI application.
+The initial C#/WinUI 3 scaffold on this branch is superseded and must not receive feature work. We are consolidating on one Kotlin application foundation rather than maintaining two competing Windows clients.
 
-## Open and build
+## Platform boundaries
 
-Open `ShadecodeStudent.sln` in Visual Studio on Windows with the WinUI / Windows App SDK workload installed, or run:
+- Shared Kotlin: domain rules, learning contracts, Cortex interfaces, sync protocol and suitable Compose UI.
+- Android: existing Jetpack Compose app, Room database, DataStore, WorkManager, Android notifications, permissions and device APIs.
+- Windows: desktop windowing, keyboard-first navigation, Windows notifications, file workflows, printing, local persistence adapter and installer.
+- Shared business rules must not force identical mobile and desktop interaction patterns.
+- No WebView2, Electron, Tauri or hosted website runtime.
 
-```powershell
-dotnet restore .\windows\ShadecodeStudent.sln
-dotnet build .\windows\ShadecodeStudent.sln -c Debug
-```
+## Data safety
 
-The initial project is configured as an unpackaged development app. MSIX packaging, signing, and update verification are later release milestones, not yet implemented.
+The Android Room database and its migrations remain authoritative for the existing Android client. The first KMP milestone must not rewrite, replace or migrate that database. Shared modules are introduced alongside the current app and adopted incrementally after tests.
 
-## Current status
+## Build status
 
-The first native shell is scaffolded: application lifecycle, main window, NavigationView destinations, and the Core navigation enum. Feature pages currently identify themselves as planned; they are not represented as finished features. The app has not yet been built or run on Windows, so the scaffold is **not yet build-verified**.
-
-## Planned solution structure
-
-```
-ShadecodeStudent.sln
-src/
-  Shadecode.Student.App/       # WinUI 3 shell, pages, app lifecycle
-  Shadecode.Student.Core/      # Domain models, use cases, contracts
-  Shadecode.Student.Data/      # SQLite, migrations, repositories, outbox
-  Shadecode.Student.Platform/  # Windows notifications, files, permissions
-tests/
-  Shadecode.Student.Core.Tests/
-  Shadecode.Student.Data.Tests/
-docs/
-  WINDOWS_VERIFICATION.md
-```
-
-The app project owns WinUI screens and lifecycle. Core owns domain contracts and use cases. Data owns SQLite, migrations, repositories, and the transactional outbox. Platform owns Windows-specific notifications, files, capture, printing, and permission adapters.
-
-See [the implementation roadmap](../docs/roadmaps/WINDOWS_NATIVE_IMPLEMENTATION.md) and [the cross-platform architecture](../docs/architecture/NATIVE_PLATFORM_ARCHITECTURE.md).
+The Compose Multiplatform Windows target has **not yet been implemented or build-verified**. The current branch contains an earlier WinUI experiment that is superseded. Follow the [Windows implementation roadmap](../docs/roadmaps/WINDOWS_NATIVE_IMPLEMENTATION.md) for the staged migration and verification gates.
