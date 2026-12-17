@@ -15,8 +15,9 @@ class ShadecodeSpeechRecognitionServiceTest {
     private class FakeRecognizer(
         override val capabilities: ShadecodeSpeechRecognitionCapabilities,
         private val result: ShadecodeSpeechRecognitionOutcome,
-    ) : ShadecodeSpeechRecognizer, ShadecodeSpeechEngineReadiness {
+    ) : ShadecodeSpeechRecognizer, ShadecodeSpeechEngineReadiness, ShadecodeSpeechRemoteDataRequirement {
         override val isReady = true
+        override val remoteInput = ShadecodeSpeechRemoteInput.AUDIO
         var calls = 0
         override suspend fun recognize(
             audio: ShadecodeSpeechAudioInput,
@@ -102,4 +103,55 @@ class ShadecodeSpeechRecognitionServiceTest {
             result,
         )
     }
+    @Test
+    fun localFailureRetriesOnlineOnlyWithExplicitAudioConsent() = runBlocking {
+        val local = FakeRecognizer(
+            capabilities(ShadecodeSpeechRecognitionRuntime.BUNDLED_ON_DEVICE),
+            ShadecodeSpeechRecognitionOutcome.Failure(
+                ShadecodeSpeechRecognitionFailure.EngineFailure("local failure"),
+            ),
+        )
+        val remote = FakeRecognizer(
+            capabilities(ShadecodeSpeechRecognitionRuntime.REMOTE),
+            success(ShadecodeSpeechRecognitionRuntime.REMOTE),
+        )
+        val consentedRequest = request.copy(
+            requireOffline = false,
+            allowOnlineEnhancement = true,
+            allowAudioUpload = true,
+        )
+        val service = ShadecodeSpeechRecognitionService(listOf(local, remote), { true })
+
+        val result = service.recognize(audio, consentedRequest)
+
+        assertTrue(result is ShadecodeSpeechRecognitionOutcome.Success)
+        assertEquals(1, local.calls)
+        assertEquals(1, remote.calls)
+        assertEquals(
+            ShadecodeSpeechRecognitionRuntime.REMOTE,
+            (result as ShadecodeSpeechRecognitionOutcome.Success).result.runtime,
+        )
+    }
+
+    @Test
+    fun localFailureNeverUploadsWithoutAudioConsent() = runBlocking {
+        val local = FakeRecognizer(
+            capabilities(ShadecodeSpeechRecognitionRuntime.BUNDLED_ON_DEVICE),
+            ShadecodeSpeechRecognitionOutcome.Failure(
+                ShadecodeSpeechRecognitionFailure.EngineFailure("local failure"),
+            ),
+        )
+        val remote = FakeRecognizer(
+            capabilities(ShadecodeSpeechRecognitionRuntime.REMOTE),
+            success(ShadecodeSpeechRecognitionRuntime.REMOTE),
+        )
+        val service = ShadecodeSpeechRecognitionService(listOf(local, remote), { true })
+
+        val result = service.recognize(audio, request)
+
+        assertTrue(result is ShadecodeSpeechRecognitionOutcome.Failure)
+        assertEquals(1, local.calls)
+        assertEquals(0, remote.calls)
+    }
+
 }
