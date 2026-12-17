@@ -50,6 +50,7 @@ internal data class NativeLessonBlock(
     val steps: List<String> = emptyList(),
     val options: List<String> = emptyList(),
     val answer: String? = null,
+    val visual: NativeVectorScene? = null,
 )
 
 private fun firstText(item: JSONObject, vararg keys: String): String =
@@ -82,6 +83,7 @@ internal fun parseNativeLessonBlocks(json: String): List<NativeLessonBlock> = ru
                     steps = steps,
                     options = parseStringArray(item.opt("options")),
                     answer = firstText(item, "answer", "correctAnswer").takeIf { it.isNotBlank() },
+                    visual = item.optJSONObject("visual")?.toString()?.let(::parseNativeVectorScene),
                 ),
             )
         }
@@ -285,6 +287,14 @@ private fun NativeLessonBlockCard(number: Int, block: NativeLessonBlock, active:
             if (block.content.isNotBlank()) {
                 Spacer(Modifier.height(9.dp))
                 Text(block.content, style = MaterialTheme.typography.bodyLarge)
+            }
+            block.visual?.let { scene ->
+                Spacer(Modifier.height(12.dp))
+                NativeVectorSceneView(scene)
+                if (scene.description.isNotBlank()) {
+                    Text(scene.description, style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             if (block.formula != null) {
                 Spacer(Modifier.height(12.dp))
