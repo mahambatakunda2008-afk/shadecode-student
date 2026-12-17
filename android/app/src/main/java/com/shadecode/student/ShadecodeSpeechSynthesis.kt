@@ -83,6 +83,32 @@ internal fun decodeShadecodeSpeechWav(wav: ByteArray): ShadecodeWavPcm {
     return ShadecodeWavPcm(sampleRate, channels, samples)
 }
 
+internal fun splitShadecodeNeuralSpeechText(text: String, maxChunkLength: Int = 2_800): List<String> {
+    val limit = maxChunkLength.coerceIn(500, 3_000)
+    val sentences = text.replace(Regex("[\\t\\r]+"), " ")
+        .split(Regex("(?<=[.!?;:])\\s+|\\n+"))
+        .map { it.trim() }
+        .filter { it.isNotBlank() }
+    val chunks = mutableListOf<String>()
+    var current = StringBuilder()
+    for (sentence in sentences) {
+        val words = sentence.split(Regex("\\s+"))
+        for (word in words) {
+            val pieces = if (word.length > limit) word.chunked(limit) else listOf(word)
+            for (piece in pieces) {
+                if (current.isNotEmpty() && current.length + 1 + piece.length > limit) {
+                    chunks += current.toString()
+                    current = StringBuilder()
+                }
+                if (current.isNotEmpty()) current.append(' ')
+                current.append(piece)
+            }
+        }
+    }
+    if (current.isNotEmpty()) chunks += current.toString()
+    return chunks
+}
+
 /** App-owned AudioTrack playback. It never invokes Android's TextToSpeech service. */
 internal class ShadecodeSpeechAudioPlayer {
     @Volatile private var activeTrack: AudioTrack? = null
@@ -212,17 +238,21 @@ internal fun ShadecodeSpeechSynthesisControls(
                 },
             ) { Text("Offline English") }
             Button(
-                enabled = textConsent && text.isNotBlank() && text.length <= 3000 && !speaking,
+                enabled = textConsent && text.isNotBlank() && text.length <= 30_000 && !speaking,
                 onClick = {
                     speechJob = scope.launch {
                         speaking = true
                         status = "Generating speech…"
                         try {
-                            val wav = withContext(Dispatchers.IO) {
-                                api.synthesizeSpeechOnline(session, text, textConsent)
+                            val segments = splitShadecodeNeuralSpeechText(text)
+                            segments.forEachIndexed { index, segment ->
+                                status = if (segments.size == 1) "Generating speech…" else "Generating section ${index + 1} of ${segments.size}…"
+                                val wav = withContext(Dispatchers.IO) {
+                                    api.synthesizeSpeechOnline(session, segment, textConsent)
+                                }
+                                status = if (segments.size == 1) "Playing generated speech…" else "Playing section ${index + 1} of ${segments.size}…"
+                                player.playWav(wav)
                             }
-                            status = "Playing generated speech…"
-                            player.playWav(wav)
                             status = "Finished."
                         } catch (cancelled: CancellationException) {
                             status = "Playback stopped."
@@ -249,8 +279,8 @@ internal fun ShadecodeSpeechSynthesisControls(
             ) { Text("Stop") }
         }
         Text(status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (text.length > 3000) {
-            Text("This section is too long for one online request. Shorten it or split it into smaller sections.", style = MaterialTheme.typography.labelSmall)
+        if (text.length > 30_000) {
+            Text("This text is too long for one speech session. Split it into shorter sections.", style = MaterialTheme.typography.labelSmall)
         }
     }
 }
