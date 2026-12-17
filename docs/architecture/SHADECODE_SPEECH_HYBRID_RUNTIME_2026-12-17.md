@@ -56,7 +56,7 @@ Not yet implemented:
 - A production online ASR adapter.
 - A production online language-understanding/translation adapter.
 - A production neural TTS provider and local voice pack manager.
-- Model-pack download UI, user consent screen, and resumable download support.
+- Model-pack download UI and user consent screen.
 - A signed, pinned production model manifest and artifact hosting.
 - Device and native-speaker evaluation for Shona/English and code-switching.
 
