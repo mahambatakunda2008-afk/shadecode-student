@@ -64,7 +64,7 @@ begin
       and ce.data->>'subjectId' = trim(p_subject)
       and ce.data->>'topicId' = trim(p_topic)
       and ce.data->>'source' = 'lesson_quiz'
-      and ce.data->>'aggregateOnly' is distinct from 'true'
+      and ce.data#>>'{metadata,aggregateOnly}' is distinct from 'true'
       and ce.data#>>'{metadata,correct}' in ('true', 'false')
     group by lqa.id, lqa.questions
   )
