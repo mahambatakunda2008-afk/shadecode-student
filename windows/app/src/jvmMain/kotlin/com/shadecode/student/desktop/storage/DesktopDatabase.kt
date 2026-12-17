@@ -316,7 +316,6 @@ class DesktopDatabase private constructor(
                     connection.autoCommit = true
                 }
             }
-        }
 
             if (version == 1) {
                 connection.autoCommit = false
@@ -337,6 +336,7 @@ class DesktopDatabase private constructor(
                     connection.autoCommit = true
                 }
             }
+        }
 
         private fun sha256(value: String): String =
             MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))
