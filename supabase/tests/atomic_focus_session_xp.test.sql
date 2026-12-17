@@ -36,5 +36,40 @@ begin
   if not has_function_privilege('authenticated', v_signature, 'EXECUTE') then
     raise exception 'Authenticated users cannot execute focus completion';
   end if;
-end $$;
+end $;
+
+-- Prove that a retry cannot duplicate XP and break modes award none.
+do $
+declare
+  v_user_id uuid := gen_random_uuid();
+  v_session_id uuid := gen_random_uuid();
+  v_first jsonb;
+  v_retry jsonb;
+  v_break jsonb;
+  v_xp integer;
+begin
+  insert into public.profiles(id, xp, level) values (v_user_id, 0, 1);
+  perform set_config('request.jwt.claim.sub', v_user_id::text, true);
+
+  v_first := public.complete_focus_session(
+    v_session_id, 1, 1, now() - interval '3 seconds', 'Custom'
+  );
+  v_retry := public.complete_focus_session(
+    v_session_id, 1, 1, now() - interval '3 seconds', 'Custom'
+  );
+
+  select xp into v_xp from public.profiles where id = v_user_id;
+  if v_first->>'xpAwarded' <> '1' or v_retry->>'duplicate' <> 'true'
+     or v_retry->>'xpAwarded' <> '0' or v_xp <> 1 then
+    raise exception 'Focus retry duplicated or lost its XP award';
+  end if;
+
+  v_break := public.complete_focus_session(
+    gen_random_uuid(), 5, 241, now() - interval '230 seconds', '5 min'
+  );
+  select xp into v_xp from public.profiles where id = v_user_id;
+  if v_break->>'xpAwarded' <> '0' or v_xp <> 1 then
+    raise exception 'Break session incorrectly awarded XP';
+  end if;
+end $;
 rollback;
