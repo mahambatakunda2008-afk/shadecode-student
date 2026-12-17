@@ -44,6 +44,8 @@ export default function ExperienceStudyPlan() {
       if (cachedPlan) {
         setPlan(cachedPlan);
         setPrefillSubjects(cachedPlan.goals.subjects);
+        const savedProgress = await readStudyPlanProgress(user.id, cachedPlan.id);
+        setCompletedSessions(completedStudyPlanSessions(cachedPlan, savedProgress));
         setLoading(false);
       }
 
@@ -66,6 +68,8 @@ export default function ExperienceStudyPlan() {
       if (body.plan) {
         await cacheStudyPlan(user.id, body.plan as StudyPlan);
         setPlan(body.plan as StudyPlan);
+        const savedProgress = await readStudyPlanProgress(user.id, (body.plan as StudyPlan).id);
+        setCompletedSessions(completedStudyPlanSessions(body.plan as StudyPlan, savedProgress));
       } else if (!cachedPlan) {
         setPlan(null);
       }
@@ -92,6 +96,7 @@ export default function ExperienceStudyPlan() {
       if (!res.ok) throw new Error(body.error ?? "Failed to generate learning plan");
       await cacheStudyPlan(session.user.id, body.plan as StudyPlan);
       setPlan(body.plan as StudyPlan);
+      setCompletedSessions([]);
     } catch (err) {
       setSubmitError(err instanceof FetchTimeoutError ? "This is taking longer than expected. Please try again." : err instanceof Error ? err.message : "Something went wrong");
     } finally { setSubmitting(false); }
