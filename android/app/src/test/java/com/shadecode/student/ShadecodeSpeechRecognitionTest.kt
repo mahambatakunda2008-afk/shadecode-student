@@ -66,6 +66,27 @@ class ShadecodeSpeechRecognitionTest {
         )
     }
 
+
+    @Test
+    fun pcmInputRequiresSupportedSampleRateAndComplete16BitSamples() {
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            ShadecodeSpeechAudioInput(byteArrayOf(1, 2, 3), 16_000)
+        }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            ShadecodeSpeechAudioInput(byteArrayOf(1, 2), 7_999)
+        }
+    }
+
+    @Test
+    fun pcmInputRejectsEmptyAndOversizedBuffers() {
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            ShadecodeSpeechAudioInput(byteArrayOf(), 16_000)
+        }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            ShadecodeSpeechAudioInput(ByteArray(10 * 1024 * 1024 + 2), 16_000)
+        }
+    }
+
     @Test
     fun wordLanguageHypothesesRequireWordTimestamps() {
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
