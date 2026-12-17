@@ -1819,10 +1819,11 @@ internal fun SnapExtractScreen(padding: PaddingValues, session: NativeSession, s
             Text("Snap & Extract", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text("Snipping Tool-inspired capture, local OCR and text cleanup.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        item { NativeLiveCaptionsPanel() }
         item {
             Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = MaterialTheme.shapes.large) {
                 Column(Modifier.fillMaxWidth().padding(18.dp)) {
-                    Text("1. Import an image", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("1. Capture board or page", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
                     Text(
                         if (selectedImage == null) "Screenshots, photos and scanned pages are supported as OCR input."
