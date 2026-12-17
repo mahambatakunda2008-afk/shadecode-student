@@ -68,7 +68,17 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
             ve("lower-grid", "line", vp(12f, 54f), vp(88f, 54f), palette = "muted"),
             ve("upper-grid", "line", vp(12f, 24f), vp(88f, 24f), palette = "muted"),
             ve("parabola", "polyline", vp(20f, 24f), vp(27f, 45f), vp(35f, 62f), vp(42f, 75f), vp(50f, 84f), vp(58f, 75f), vp(65f, 62f), vp(73f, 45f), vp(80f, 24f), palette = "accent"),
-            ve("vertex-label", "text", vp(53f, 91f), label = "minimum"),
+            // The plotted scale is x = -2..2 and y = 0..4. The vertex is
+            // explicitly identified as the minimum at the origin.
+            ve("negative-x-tick", "line", vp(20f, 81f), vp(20f, 87f), palette = "secondary"),
+            ve("positive-x-tick", "line", vp(80f, 81f), vp(80f, 87f), palette = "secondary"),
+            ve("y-two-tick", "line", vp(47f, 54f), vp(53f, 54f), palette = "secondary"),
+            ve("y-four-tick", "line", vp(47f, 24f), vp(53f, 24f), palette = "secondary"),
+            ve("negative-x-value", "text", vp(16f, 94f), label = "-2", palette = "secondary"),
+            ve("positive-x-value", "text", vp(78f, 94f), label = "2", palette = "secondary"),
+            ve("y-two-value", "text", vp(38f, 57f), label = "2", palette = "secondary"),
+            ve("y-four-value", "text", vp(38f, 27f), label = "4", palette = "secondary"),
+            ve("vertex-label", "text", vp(53f, 92f), label = "minimum (0,0)"),
             ve("x-label", "text", vp(94f, 88f), label = "x"),
             ve("y-label", "text", vp(53f, 8f), label = "y"),
         )
@@ -304,7 +314,7 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
         "waves", "transverse-wave" -> "A transverse wave showing its equilibrium line, crest and amplitude."
         "graphs", "coordinate-graph" -> "A coordinate graph with labelled axes and a rising curve."
         "linear-graph", "line-graph", "linear-function" -> "A straight-line graph crossing the origin, with axes and a reference grid."
-        "quadratic-graph", "parabola" -> "A quadratic graph showing a U-shaped curve, axes, grid and minimum point."
+        "quadratic-graph", "parabola" -> "A quadratic graph of y = x squared, with labelled coordinates and its minimum at the origin."
         "circuits", "simple-circuit" -> "A simple closed circuit with a cell and a resistor."
         "particles", "particle-model" -> "A particle model showing particles inside a container."
         "cells", "animal-cell" -> "A simplified animal cell showing its membrane, nucleus and selected organelles."

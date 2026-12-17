@@ -199,8 +199,16 @@ class NativeVectorSceneTest {
             it.id.endsWith("-value")
         }.map { it.label }.toSet())
         assertTrue(linear.elements.any { it.id == "origin-label" && it.label == "O" })
-        assertTrue(nativeVectorPreset("parabola")!!.elements.any { it.id == "parabola" })
-        assertTrue(nativeVectorPreset("parabola")!!.elements.any { it.id == "vertex-label" })
+        val parabola = nativeVectorPreset("parabola")!!
+        assertTrue(parabola.elements.any { it.id == "parabola" })
+        assertEquals("minimum (0,0)", parabola.elements.first { it.id == "vertex-label" }.label)
+        assertEquals(setOf("-2", "2"), parabola.elements.filter {
+            it.id.endsWith("-x-value")
+        }.map { it.label }.toSet())
+        assertEquals(setOf("2", "4"), parabola.elements.filter {
+            it.id.startsWith("y-") && it.id.endsWith("-value")
+        }.map { it.label }.toSet())
+        assertTrue(parabola.description.contains("y = x squared"))
         assertTrue(nativeVectorPreset("electrolytic-cell")!!.elements.any { it.id == "anode-label" })
         assertTrue(nativeVectorPreset("electrolysis")!!.elements.any { it.id == "cathode-label" })
         assertTrue(nativeVectorPreset("refraction")!!.elements.any { it.id == "incident-ray" })
