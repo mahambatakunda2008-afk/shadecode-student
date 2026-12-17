@@ -1,0 +1,6 @@
+#
+# Shadecode Student minimal offline English voice profile.
+# Keep the dependency set deliberately small: one lexicon, language and voice.
+LEXES += cmulex
+LANGS += usenglish
+VOXES += cmu_us_kal
