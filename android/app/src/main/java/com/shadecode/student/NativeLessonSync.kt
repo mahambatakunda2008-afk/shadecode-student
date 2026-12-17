@@ -16,6 +16,15 @@ internal fun nativeLessonPageLimit(offset: Int, pageSize: Int, maxRows: Int): In
 internal fun nativeLessonSnapshotOverflowed(offset: Int, returnedRows: Int, maxRows: Int): Boolean =
     offset == maxRows && returnedRows > 0
 
+/** Build a PostgREST keyset filter for order=updated_at.desc,id.asc. */
+internal fun nativeLessonKeysetFilter(updatedAt: String, id: String): String {
+    require(updatedAt.isNotBlank() && id.isNotBlank())
+    val timestamp = java.net.URLEncoder.encode(updatedAt, Charsets.UTF_8.name())
+    val lessonId = java.net.URLEncoder.encode(id, Charsets.UTF_8.name())
+    val expression = "(updated_at.lt.$timestamp,and(updated_at.eq.$timestamp,id.gt.$lessonId))"
+    return "&or=" + java.net.URLEncoder.encode(expression, Charsets.UTF_8.name())
+}
+
 private val CANONICAL_UUID = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
 internal fun isCloudBackedNativeLessonId(value: String): Boolean =
