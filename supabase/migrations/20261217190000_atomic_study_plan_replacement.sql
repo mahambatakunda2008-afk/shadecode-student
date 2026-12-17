@@ -82,6 +82,14 @@ begin
   -- commit together, so readers never observe a half-replaced plan.
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(v_user::text, 0));
 
+  -- Retire the current row inside this same transaction before inserting.
+  -- The partial unique index permits only one active row per learner; if the
+  -- replacement insert fails, PostgreSQL rolls this update back as well.
+  update public.study_plans
+  set is_active = false, updated_at = now()
+  where user_id = v_user
+    and is_active = true;
+
   insert into public.study_plans (
     id, user_id, target_grade, exam_date, available_hours_per_week,
     subjects, priority_subjects, plan, is_active, updated_at
@@ -90,12 +98,6 @@ begin
     v_subjects, v_priority_subjects, p_plan, true, now()
   )
   returning * into v_saved;
-
-  update public.study_plans
-  set is_active = false, updated_at = now()
-  where user_id = v_user
-    and is_active = true
-    and id <> v_plan_id;
 
   return jsonb_build_object('id', v_saved.id, 'plan', v_saved.plan, 'created_at', v_saved.created_at);
 end;
