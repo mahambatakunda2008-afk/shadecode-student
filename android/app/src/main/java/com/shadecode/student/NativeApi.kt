@@ -82,6 +82,52 @@ class NativeApi {
         )
     }
 
+    /** Download one private teacher image using the learner's current session and a strict byte cap. */
+    fun downloadTeacherMedia(session: NativeSession, storagePath: String, maxBytes: Long): ByteArray {
+        require(maxBytes in 1L..(2L * 1024L * 1024L)) { "Teacher images are limited to 2 MiB per download." }
+        require(isSafeNativeTeacherMediaObjectPath(storagePath)) { "Invalid teacher media path." }
+        require(baseUrl.startsWith("https://")) { "Teacher media requires a secure HTTPS connection." }
+        val encodedPath = storagePath.split('/').joinToString("/") {
+            java.net.URLEncoder.encode(it, Charsets.UTF_8.name()).replace("+", "%20")
+        }
+        val connection = (URL("$baseUrl/storage/v1/object/authenticated/teacher-media/$encodedPath").openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 15_000
+            readTimeout = 30_000
+            setRequestProperty("apikey", anonKey)
+            setRequestProperty("Authorization", "Bearer ${session.accessToken}")
+            setRequestProperty("Accept", "image/jpeg,image/png,image/webp")
+            setRequestProperty("Accept-Encoding", "identity")
+        }
+        try {
+            val code = connection.responseCode
+            if (code !in 200..299) throw IllegalStateException("Teacher image is unavailable or access was denied (HTTP $code).")
+            val mime = connection.contentType?.substringBefore(';')?.trim()?.lowercase().orEmpty()
+            require(mime in setOf("image/jpeg", "image/png", "image/webp")) {
+                "This image format is not supported by the offline reader."
+            }
+            val declaredLength = connection.contentLengthLong
+            if (declaredLength > maxBytes) throw IllegalStateException("This image is larger than the remaining data allowance.")
+            val output = java.io.ByteArrayOutputStream(minOf(maxBytes, 64L * 1024L).toInt())
+            connection.inputStream.use { input ->
+                val buffer = ByteArray(16 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    if (output.size().toLong() + count > maxBytes) {
+                        throw IllegalStateException("This image exceeds the 2 MiB or remaining daily data limit.")
+                    }
+                    output.write(buffer, 0, count)
+                }
+            }
+            val bytes = output.toByteArray()
+            require(bytes.isNotEmpty()) { "The image file is empty." }
+            return bytes
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     /** Update only learner-editable profile fields; the database trigger synchronizes the subject catalog. */
     fun saveLearnerProfile(session: NativeSession, profile: NativeProfile) {
         val body = JSONObject()
