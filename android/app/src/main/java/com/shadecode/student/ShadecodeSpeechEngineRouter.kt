@@ -9,6 +9,12 @@ internal interface ShadecodeSpeechEngineReadiness {
     val isReady: Boolean
 }
 
+internal enum class ShadecodeSpeechRemoteInput { AUDIO, TRANSCRIPT_ONLY }
+
+internal interface ShadecodeSpeechRemoteDataRequirement {
+    val remoteInput: ShadecodeSpeechRemoteInput
+}
+
 internal data class ShadecodeSpeechEngineSelection(
     val recognizer: ShadecodeSpeechRecognizer,
     val usesNetwork: Boolean,
@@ -65,6 +71,19 @@ internal object ShadecodeSpeechEngineRouter {
             ShadecodeSpeechRecognitionFailure.OfflineEngineUnavailable,
         )
 
+        val remoteInput = (online as? ShadecodeSpeechRemoteDataRequirement)?.remoteInput
+            ?: return ShadecodeSpeechEngineSelectionOutcome.Rejected(
+                ShadecodeSpeechRecognitionFailure.DataUploadNotPermitted,
+            )
+        val uploadAllowed = when (remoteInput) {
+            ShadecodeSpeechRemoteInput.AUDIO -> request.allowAudioUpload
+            ShadecodeSpeechRemoteInput.TRANSCRIPT_ONLY -> request.allowTranscriptUpload
+        }
+        if (!uploadAllowed) {
+            return ShadecodeSpeechEngineSelectionOutcome.Rejected(
+                ShadecodeSpeechRecognitionFailure.DataUploadNotPermitted,
+            )
+        }
         return ShadecodeSpeechEngineSelectionOutcome.Selected(
             ShadecodeSpeechEngineSelection(online, usesNetwork = true),
         )
