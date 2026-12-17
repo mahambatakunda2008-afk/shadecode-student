@@ -68,12 +68,12 @@ fun main() = application {
         title = "Shadecode Student",
         state = windowState,
     ) {
-        ShadecodeDesktopApp()
+        DesktopEntry()
     }
 }
 
 @Composable
-private fun ShadecodeDesktopApp() {
+fun LearningWorkspace(accountEmail: String) {
     var selected by remember { mutableStateOf("Home") }
     MaterialTheme(
         colorScheme = darkColorScheme(
@@ -131,7 +131,7 @@ private fun ShadecodeDesktopApp() {
                             Text(selected, color = White, style = MaterialTheme.typography.headlineMedium)
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("●  Local workspace ready", color = Muted, style = MaterialTheme.typography.labelMedium)
+                            Text("●  $accountEmail · Local workspace ready", color = Muted, style = MaterialTheme.typography.labelMedium)
                             Spacer(Modifier.width(18.dp))
                             OutlinedButton(onClick = { selected = "Settings" }) { Text("Settings") }
                         }
