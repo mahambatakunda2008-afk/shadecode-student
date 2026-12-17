@@ -48,6 +48,34 @@ class AndroidCalendarProvider(private val context: Context) {
             .appendPath(fromInclusive.toString())
             .appendPath(toExclusive.toString())
             .build()
+        data class CalendarMeta(val name: String, val accountName: String, val accountType: String)
+        val resolver: ContentResolver = context.contentResolver
+        val calendars = mutableMapOf<String, CalendarMeta>()
+        resolver.query(
+            CalendarContract.Calendars.CONTENT_URI,
+            arrayOf(
+                CalendarContract.Calendars._ID,
+                CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
+                CalendarContract.Calendars.ACCOUNT_NAME,
+                CalendarContract.Calendars.ACCOUNT_TYPE,
+            ),
+            null,
+            null,
+            null,
+        )?.use { cursor ->
+            val id = cursor.getColumnIndexOrThrow(CalendarContract.Calendars._ID)
+            val name = cursor.getColumnIndexOrThrow(CalendarContract.Calendars.CALENDAR_DISPLAY_NAME)
+            val account = cursor.getColumnIndexOrThrow(CalendarContract.Calendars.ACCOUNT_NAME)
+            val type = cursor.getColumnIndexOrThrow(CalendarContract.Calendars.ACCOUNT_TYPE)
+            while (cursor.moveToNext()) {
+                calendars[cursor.getLong(id).toString()] = CalendarMeta(
+                    cursor.getString(name).orEmpty(),
+                    cursor.getString(account).orEmpty(),
+                    cursor.getString(type).orEmpty(),
+                )
+            }
+        }
+
         val projection = arrayOf(
             CalendarContract.Instances.EVENT_ID,
             CalendarContract.Instances.TITLE,
@@ -58,12 +86,8 @@ class AndroidCalendarProvider(private val context: Context) {
             CalendarContract.Instances.ALL_DAY,
             CalendarContract.Instances.EVENT_TIMEZONE,
             CalendarContract.Instances.CALENDAR_ID,
-            CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
-            CalendarContract.Calendars.ACCOUNT_NAME,
-            CalendarContract.Calendars.ACCOUNT_TYPE,
         )
         val result = mutableListOf<Event>()
-        val resolver: ContentResolver = context.contentResolver
         resolver.query(
             uri,
             projection,
@@ -80,21 +104,16 @@ class AndroidCalendarProvider(private val context: Context) {
             val allDay = cursor.getColumnIndexOrThrow(CalendarContract.Instances.ALL_DAY)
             val timeZone = cursor.getColumnIndexOrThrow(CalendarContract.Instances.EVENT_TIMEZONE)
             val calendarId = cursor.getColumnIndexOrThrow(CalendarContract.Instances.CALENDAR_ID)
-            val calendarName = cursor.getColumnIndexOrThrow(CalendarContract.Calendars.CALENDAR_DISPLAY_NAME)
-            val accountName = cursor.getColumnIndexOrThrow(CalendarContract.Calendars.ACCOUNT_NAME)
-            val accountType = cursor.getColumnIndexOrThrow(CalendarContract.Calendars.ACCOUNT_TYPE)
-
             while (cursor.moveToNext()) {
                 val providerEventId = cursor.getLong(eventId).toString()
                 val providerCalendarId = cursor.getLong(calendarId).toString()
                 val isAllDay = cursor.getInt(allDay) != 0
                 val zone = if (isAllDay) "UTC" else cursor.getString(timeZone)?.takeIf { it.isNotBlank() }
                     ?: ZoneId.systemDefault().id
-                val account = cursor.getString(accountName).orEmpty()
-                val type = cursor.getString(accountType).orEmpty()
+                val meta = calendars[providerCalendarId] ?: CalendarMeta("", "", "")
                 result += Event(
                     id = "android-calendar:$providerCalendarId:$providerEventId",
-                    source = "android-calendar:$type",
+                    source = "android-calendar:$providerCalendarId",
                     externalId = providerEventId,
                     title = cursor.getString(title).orEmpty(),
                     description = cursor.getString(description).orEmpty(),
@@ -103,9 +122,9 @@ class AndroidCalendarProvider(private val context: Context) {
                     endAt = cursor.getLong(end),
                     allDay = isAllDay,
                     timeZoneId = zone,
-                    calendarName = cursor.getString(calendarName).orEmpty(),
-                    accountName = account,
-                    accountType = type,
+                    calendarName = meta.name,
+                    accountName = meta.accountName,
+                    accountType = meta.accountType,
                 )
             }
         }
