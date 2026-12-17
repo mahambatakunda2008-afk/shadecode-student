@@ -58,7 +58,7 @@ class NativeVectorSceneTest {
     }
 
     @Test fun namedCurriculumPresetsResolveToBoundedScenes() {
-        val names = listOf("forces", "waves", "graphs", "circuits", "particles", "flowchart")
+        val names = listOf("forces", "waves", "graphs", "circuits", "particles", "flowchart", "cells", "optics", "chemistry", "computing")
         names.forEach { name ->
             val scene = nativeVectorPreset(name)
                 ?: throw AssertionError("Missing preset: $name")
@@ -70,6 +70,10 @@ class NativeVectorSceneTest {
                 assertTrue(element.points.all { it.x in 0f..scene.width && it.y in 0f..scene.height })
             }
         }
+        assertEquals("A simplified animal cell showing its membrane, nucleus and selected organelles.", nativeVectorPreset("animal-cell")!!.description)
+        assertTrue(nativeVectorPreset("reflection")!!.elements.any { it.id == "incident-ray" })
+        assertTrue(nativeVectorPreset("beaker")!!.elements.any { it.id == "liquid" })
+        assertTrue(nativeVectorPreset("logic-gate")!!.elements.any { it.label == "AND" })
         assertNull(nativeVectorPreset("invented-diagram"))
     }
 
