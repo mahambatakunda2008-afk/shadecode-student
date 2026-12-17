@@ -182,8 +182,8 @@ Verification: unit tests cover budget warnings, optional-transfer approval, unsu
 ### Topic-pack background status
 
 - Each requested account/subject/topic has a deterministic unique WorkManager identity, and unit tests verify stable identity plus isolation across all three dimensions.
-- The native topic-pack screen observes WorkManager state and distinguishes queued, running, succeeded and failed jobs after navigation or process recreation.
-- Successful completion refreshes the local saved-topic counts from Room only; it does not make another network request. A failed job reports that the previous saved copy was retained and offers a retry path.
+- The native topic-pack screen observes WorkManager state and distinguishes queued and running jobs after navigation or process recreation. It deliberately does not infer the latest terminal result from retained historical work records, which could otherwise display a stale success or failure.
+- The saved lesson count is read from Room, so it remains the source of truth for what is actually available offline. Learners can retry a pack that is not fully saved; interrupted transfers retain the previous complete copy.
 - The status indicator is intentionally indeterminate: the worker currently does not expose trustworthy byte or page progress, so the UI does not invent a percentage.
 
 ## Milestone 4: native ASCII and vector scene engine
