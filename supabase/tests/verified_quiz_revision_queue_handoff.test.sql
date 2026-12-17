@@ -6,6 +6,7 @@ declare
   v_definition text;
   v_source_check text;
   v_progress_definition text;
+  v_evidence_index text;
 begin
   select pg_get_functiondef(
     'public.complete_lesson_quiz_attempt(uuid)'::regprocedure
@@ -30,6 +31,15 @@ begin
 
   if position('apply_verified_spaced_revision_progress' in lower(v_definition)) = 0 then
     raise exception 'Quiz completion does not invoke verified spaced-retrieval progression';
+  end if;
+
+  select indexdef into v_evidence_index
+  from pg_indexes
+  where schemaname = 'public'
+    and tablename = 'cortex_events'
+    and indexname = 'cortex_events_verified_quiz_topic_attempt_idx';
+  if v_evidence_index is null then
+    raise exception 'Verified quiz topic evidence index is missing';
   end if;
 
   select pg_get_functiondef(
