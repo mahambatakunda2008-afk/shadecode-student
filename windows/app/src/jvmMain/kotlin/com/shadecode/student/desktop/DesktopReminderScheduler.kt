@@ -79,7 +79,7 @@ object DesktopReminderScheduler {
         require(reminderId.isNotBlank())
         val safeKey = MessageDigest.getInstance("SHA-256").digest(reminderId.toByteArray(Charsets.UTF_8))
             .take(12).joinToString("") { byte -> "%02x".format(byte) }
-        cancel("\\\\ShadecodeStudent-$safeKey")
+        cancel("\\ShadecodeStudent-$safeKey")
         Files.deleteIfExists(reminderDirectory().resolve("$safeKey.properties"))
     }
 
