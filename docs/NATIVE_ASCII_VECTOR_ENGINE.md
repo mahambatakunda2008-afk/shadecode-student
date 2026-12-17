@@ -16,7 +16,7 @@ The Android lesson reader can render small, structured educational visuals witho
 - Animation duration is bounded to 60 seconds.
 - `NativeVectorSceneView.kt` renders primitives using Jetpack Compose Canvas and reveals elements progressively. Its accessibility description includes the scene summary and distinct authored labels, so screen-reader users receive more than a generic 'diagram' announcement.
 - `nativeVectorAnimationProgress` provides deterministic timing and a reduced-motion final-frame path.
-- `renderNativeVectorAscii` creates a bounded 12..80 column, 6..32 row text rendering. The lesson reader now exposes it through a learner-controlled **Text diagram / Show visual** switch, so the fallback is available in the actual lesson flow rather than only as an internal helper.
+- `renderNativeVectorAscii` creates a bounded 12..80 column, 6..32 row text rendering. It preserves arrow direction (`>`, `<`, `^`, `v`) and scales circle radii independently on each axis. The lesson reader exposes it through a learner-controlled **Text diagram / Show visual** switch, so the fallback is available in the actual lesson flow rather than only as an internal helper.
 - Existing lesson blocks remain valid. A block may optionally include a `visual` object; malformed or absent visuals do not prevent the text lesson from loading.
 
 ## Lesson block contract
@@ -61,7 +61,7 @@ The scene is descriptive educational content, never executable code. A renderer 
 - The animation clock is deterministic and bounded.
 - Reduced-motion mode resolves immediately to the final scene.
 - Static content remains understandable without animation. Learners can switch to the ASCII text diagram, and Android accessibility services receive the scene summary plus its authored labels.
-- The ASCII representation is deterministic and bounded; a golden-grid unit test locks down diagonal line rasterization.
+- The ASCII representation is deterministic and bounded; golden-grid tests lock down diagonal line rasterization and directional arrowheads.
 - Future motion presets should be authored as named, declarative transitions, not arbitrary frame scripts.
 - Avoid continuous frame work when the reader is not visible.
 - Keep vector rendering local and avoid adding image or media network dependencies.
