@@ -57,7 +57,22 @@ class NativeVectorSceneTest {
         assertTrue(renderNativeVectorAscii(scene, 1, 1).lines().size <= 32)
     }
 
-    @Test fun lessonBlocksCanCarryAnOptionalValidatedVectorScene() {
+    @Test fun namedCurriculumPresetsResolveToBoundedScenes() {
+        val names = listOf("forces", "waves", "graphs", "circuits", "particles", "flowchart")
+        names.forEach { name ->
+            val scene = nativeVectorPreset(name)
+            assertNotNull("Missing preset: $name", scene)
+            assertTrue(scene!!.elements.isNotEmpty())
+            assertTrue(scene.elements.size <= 128)
+            scene.elements.forEach { element ->
+                assertTrue(element.points.isNotEmpty())
+                assertTrue(element.points.all { it.x in 0f..scene.width && it.y in 0f..scene.height })
+            }
+        }
+        assertNull(nativeVectorPreset("invented-diagram"))
+    }
+
+    @Test fun lessonBlocksCanUseNamedPresetWithoutBreakingLegacyBlocks() {
         val blocks = parseNativeLessonBlocks(
             """[{"type":"concept","title":"Forces","content":"A force changes motion.","visual":{
                 "width":100,"height":60,"description":"Force acting on a body",
@@ -67,6 +82,15 @@ class NativeVectorSceneTest {
         assertEquals(1, blocks.size)
         assertNotNull(blocks.single().visual)
         assertEquals("Force acting on a body", blocks.single().visual!!.description)
+        val preset = parseNativeLessonBlocks(
+            """[{"type":"concept","title":"Wave motion","visual":{"preset":"transverse-wave"}}]""",
+        )
+        assertNotNull(preset.single().visual)
+        assertTrue(preset.single().visual!!.description.contains("transverse wave"))
+        val unknownPreset = parseNativeLessonBlocks(
+            """[{"type":"concept","content":"Text survives","visual":{"preset":"not-a-real-preset"}}]""",
+        )
+        assertEquals(null, unknownPreset.single().visual)
         val legacy = parseNativeLessonBlocks(
             """[{"type":"concept","content":"A force changes motion."}]""",
         )
