@@ -31,3 +31,6 @@ create policy "Users can manage own study plans"
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
 grant select, insert, update, delete on public.study_plans to authenticated;
+
+grant usage on schema auth to authenticated;
+grant execute on function auth.uid() to authenticated;
