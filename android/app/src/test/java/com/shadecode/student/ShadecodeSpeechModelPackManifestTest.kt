@@ -80,4 +80,38 @@ class ShadecodeSpeechModelPackManifestTest {
             )
         }
     }
+    @Test
+    fun acceptsPinnedTarBz2PackWithArchiveLevelIntegrity() {
+        val manifest = ShadecodeSpeechModelPackManifest(
+            packId = "shadecode-omnilingual-en-shona",
+            version = "2025-11-12",
+            archiveUrl = "https://models.example.org/omnilingual.tar.bz2",
+            archiveSha256 = hash,
+            archiveBytes = 1024,
+            archivePrefix = "model/",
+            fileSha256 = emptyMap(),
+            requiredFiles = setOf("model.int8.onnx", "tokens.txt", "LICENSE"),
+            archiveFormat = ShadecodeSpeechArchiveFormat.TAR_BZ2,
+        )
+        assertEquals(ShadecodeSpeechArchiveFormat.TAR_BZ2, manifest.archiveFormat)
+        assertEquals(3, manifest.requiredFiles.size)
+    }
+
+    @Test
+    fun rejectsNestedRequiredFilePaths() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ShadecodeSpeechModelPackManifest(
+                packId = "omnilingual-shona",
+                version = "1",
+                archiveUrl = "https://models.example.org/model.tar.bz2",
+                archiveSha256 = hash,
+                archiveBytes = 1024,
+                archivePrefix = "model/",
+                fileSha256 = emptyMap(),
+                requiredFiles = setOf("../model.int8.onnx"),
+                archiveFormat = ShadecodeSpeechArchiveFormat.TAR_BZ2,
+            )
+        }
+    }
+
 }
