@@ -3,6 +3,8 @@ package com.shadecode.student
 import org.json.JSONObject
 import java.util.UUID
 
+internal const val NATIVE_LESSON_CHANGE_PAGE_SIZE = 100
+
 internal class NativeContentSyncPausedException : Exception()
 
 internal fun nativeLessonUpdatedAtMillis(value: String, fallback: Long): Long =
