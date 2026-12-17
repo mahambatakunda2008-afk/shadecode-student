@@ -55,7 +55,8 @@ internal fun StudentDestinationHost(
     var showExamHub by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showExamSimulation by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showVirtualLab by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    var showTasks by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }\n    var showDataUsage by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var showTasks by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var showDataUsage by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showNotifications by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showAnnouncements by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showSchoolMessages by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
@@ -115,7 +116,8 @@ internal fun StudentDestinationHost(
                     IconButton(onClick = { showSchoolMessages = true; selectedConversationId = null }) {
                         Icon(Icons.Default.Email, contentDescription = "Teacher messages")
                     }
-                    androidx.compose.material3.TextButton(onClick = { showDataUsage = true }) { Text("Data") }\n                    IconButton(onClick = { showNotifications = true }) {
+                    androidx.compose.material3.TextButton(onClick = { showDataUsage = true }) { Text("Data") }
+                    IconButton(onClick = { showNotifications = true }) {
                         BadgedBox(
                             badge = {
                                 if (unreadNotifications > 0) {
@@ -175,7 +177,8 @@ internal fun StudentDestinationHost(
                 },
             )
             showVirtualLab -> NativeVirtualLabScreen(padding, onBack = { showVirtualLab = false })
-            showTasks -> NativeTasksScreen(padding, session, api, subjects)\n            showDataUsage -> NativeDataUsageScreen(padding)
+            showTasks -> NativeTasksScreen(padding, session, api, subjects)
+            showDataUsage -> NativeDataUsageScreen(padding)
             showExamHub -> NativeExamHubScreen(padding, session, api, subjects, onBack = { showExamHub = false })
             showExamSimulation -> NativeExamSimulationScreen(
                 padding, session, api, subjects,
