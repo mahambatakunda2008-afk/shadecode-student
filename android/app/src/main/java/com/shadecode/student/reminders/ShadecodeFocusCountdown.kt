@@ -36,8 +36,15 @@ class ShadecodeFocusCountdown(context: Context, learnerKey: String) {
             return Snapshot(duration, remaining, false)
         }
 
-        val startedAt = prefs.getLong(KEY_STARTED, SystemClock.elapsedRealtime())
-        val elapsedSeconds = ((SystemClock.elapsedRealtime() - startedAt).coerceAtLeast(0L) / 1_000L).toInt()
+        val nowElapsed = SystemClock.elapsedRealtime()
+        val startedAt = prefs.getLong(KEY_STARTED, nowElapsed)
+        if (startedAt > nowElapsed) {
+            // Fallback when the OS does not expose a boot counter: elapsedRealtime
+            // resets on reboot, so never count backwards or infer powered-off time.
+            prefs.edit().putBoolean(KEY_RUNNING, false).putLong(KEY_STARTED, 0L).commit()
+            return Snapshot(duration, remaining, false)
+        }
+        val elapsedSeconds = ((nowElapsed - startedAt) / 1_000L).toInt()
         val currentRemaining = (remaining - elapsedSeconds).coerceAtLeast(0)
         if (currentRemaining == 0) {
             prefs.edit().putInt(KEY_REMAINING, 0).putBoolean(KEY_RUNNING, false).commit()
