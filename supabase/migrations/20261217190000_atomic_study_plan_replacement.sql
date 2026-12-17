@@ -1,3 +1,8 @@
+create unique index if not exists study_plans_one_active_per_user_idx
+  on public.study_plans (user_id)
+  where is_active;
+drop index if exists public.study_plans_user_active_idx;
+
 create or replace function public.replace_study_plan(p_plan jsonb)
 returns jsonb
 language plpgsql
