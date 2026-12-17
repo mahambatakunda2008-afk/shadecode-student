@@ -83,6 +83,10 @@ class NativeApi {
             val row = array.getJSONObject(i)
             val rawProgress = row.optDouble("progress", 0.0)
             val normalizedProgress = if (rawProgress > 1.0) rawProgress / 100.0 else rawProgress
+            val blocksJson = row.opt("blocks")?.toString() ?: "[]"
+            // A remote row is not an offline lesson unless at least one teaching
+            // block survives parsing. Keep older, shorter but readable lessons.
+            if (!nativeLessonHasReadableContent(blocksJson)) continue
             result += NativeLessonEntity(
                 id = row.getString("id"), subjectId = row.getString("subject_id"), topic = row.optString("topic"),
                 title = row.optString("title").ifBlank { row.optString("topic") }, description = row.optString("description"),
