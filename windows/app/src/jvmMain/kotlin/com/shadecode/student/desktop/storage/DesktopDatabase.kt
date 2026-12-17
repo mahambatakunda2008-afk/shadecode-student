@@ -202,7 +202,7 @@ class DesktopDatabase private constructor(
             """
             SELECT id, source, external_id, title, description, location, start_at, end_at,
                 all_day, time_zone_id, updated_at
-            FROM calendar_events WHERE start_at < ? AND end_at >= ?
+            FROM calendar_events WHERE start_at < ? AND end_at > ?
             ORDER BY start_at ASC, title COLLATE NOCASE ASC
             """.trimIndent(),
         ).use { s ->
