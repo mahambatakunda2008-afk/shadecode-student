@@ -11,6 +11,29 @@ function isJsonObject(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === "object" && !Array.isArray(value));
 }
 
+async function ownedPlanSessionIds(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  userId: string,
+  planId: string,
+): Promise<Set<string> | null> {
+  const { data, error } = await supabase
+    .from("study_plans")
+    .select("plan")
+    .eq("id", planId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data || !isJsonObject(data.plan) || !Array.isArray(data.plan.weeklySchedules)) return null;
+  const ids = new Set<string>();
+  for (const week of data.plan.weeklySchedules) {
+    if (!isJsonObject(week) || !Array.isArray(week.sessions)) continue;
+    for (const session of week.sessions) {
+      if (isJsonObject(session) && typeof session.id === "string" && session.id.length > 0) ids.add(session.id);
+    }
+  }
+  return ids;
+}
+
 export async function GET(request: NextRequest) {
   try {
     const supabase = await createSupabaseServerClient();
@@ -19,6 +42,9 @@ export async function GET(request: NextRequest) {
 
     const planId = request.nextUrl.searchParams.get("planId")?.trim();
     if (!planId || planId.length > 200) return NextResponse.json({ error: "A valid planId is required" }, { status: 400 });
+
+    const validSessionIds = await ownedPlanSessionIds(supabase, user.id, planId);
+    if (!validSessionIds) return NextResponse.json({ error: "Study plan not found" }, { status: 404 });
 
     const { data, error } = await supabase
       .from("study_plan_progress")
@@ -58,6 +84,14 @@ export async function POST(request: NextRequest) {
       || !isJsonObject(actualDurations) || !isJsonObject(completedAt)
       || Object.keys(actualDurations).length > 10000 || Object.keys(completedAt).length > 10000) {
       return NextResponse.json({ error: "Invalid study progress payload" }, { status: 400 });
+    }
+
+    const validSessionIds = await ownedPlanSessionIds(supabase, user.id, planId);
+    if (!validSessionIds) return NextResponse.json({ error: "Study plan not found" }, { status: 404 });
+    if (completedSessionIds.some((sessionId) => !validSessionIds.has(sessionId))
+      || Object.keys(actualDurations).some((sessionId) => !validSessionIds.has(sessionId))
+      || Object.keys(completedAt).some((sessionId) => !validSessionIds.has(sessionId))) {
+      return NextResponse.json({ error: "Progress contains a session outside this study plan" }, { status: 400 });
     }
 
     for (const [sessionId, duration] of Object.entries(actualDurations)) {
