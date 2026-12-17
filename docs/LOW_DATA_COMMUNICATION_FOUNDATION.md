@@ -121,19 +121,25 @@ This direction belongs to the existing roadmap: efficient content delivery first
 
 ## Milestone 3: efficient lesson and content delivery
 
-The native lesson transport now retrieves a subject snapshot in bounded pages instead of relying on a single 100-row response.
+The native lesson transport retrieves a subject snapshot in bounded pages for first-time cache creation, then uses a durable per-learner change feed for subsequent refreshes.
 
 - Lesson requests negotiate gzip using `Accept-Encoding: gzip`; compressed responses are decompressed before JSON parsing.
-- Lessons are fetched in stable keyset pages of 100 rows, ordered by server update time and ID. The next page uses the last row's `(updated_at, id)` cursor rather than OFFSET, so newly inserted or reordered rows ahead of the cursor cannot shift later pages. The client probes beyond the 1,000-row safety cap and refuses to replace the existing offline snapshot if the subject exceeds that cap.
+- First-time snapshots are fetched in stable keyset pages of 100 rows, ordered by server update time and ID. The next page uses the last row's `(updated_at, id)` cursor rather than OFFSET. The client probes beyond the 1,000-row safety cap and refuses to replace the existing offline snapshot if the subject exceeds that cap.
+- After the first snapshot, a trigger-backed `native_lesson_changes` feed records inserts, updates, subject moves and deletions. Each learner has an isolated monotonically ordered revision stream. Deletions are explicit tombstones, so a later delta can remove stale offline lessons without downloading the full subject again.
+- The first snapshot captures its feed watermark before downloading. Changes committed during that snapshot remain eligible for the next delta pass, avoiding a race between the snapshot and cursor initialization.
+- Room stores one revision cursor per subject in the account-isolated database. Each complete change page and its cursor are committed atomically; a crash safely replays the page instead of skipping changes. Changes are fetched in batches of 100 and checked against the local data budget between requests.
 - A subject cache is replaced only after the complete page sequence succeeds. Network errors, cancellation, data-budget pauses, and over-cap snapshots leave the previously saved offline lessons intact.
 - Background prefetch rechecks the local data budget between pages. If the budget is reached or Android stops providing reliable counters, the current subject refresh pauses without clearing its cached content.
 - Local lesson ordering now uses the server's `updated_at` timestamp rather than the time the student happened to download the lesson.
 - The worker still prefetches all selected subjects only on an unmetered connection. Essential sync remains separate and available on connected metered networks.
 
-Current scope: this is bounded, compressed full-snapshot delivery. Change-only delta synchronization, per-lesson asset manifests, resumable large media downloads, and finer-grained learner-controlled content packs remain later improvements. Do not describe those as implemented yet.
+Current scope: bounded compressed initial snapshots and trigger-backed incremental lesson metadata/content synchronization are implemented. Per-lesson asset manifests, resumable large media downloads, and finer-grained learner-controlled content packs remain later improvements.
 
 Acceptance checks:
-- A subject with multiple pages is assembled before the local snapshot is replaced.
+- A subject with multiple pages is assembled before the local snapshot and initial revision cursor are replaced.
+- Incremental changes include inserts, updates, subject moves and deletion tombstones.
+- Every applied delta page and its revision cursor commit atomically in Room.
+- The next delta page starts strictly after the last applied revision.
 - Equal update timestamps are traversed deterministically by ID, without OFFSET-based page shifting.
 - A pause or failed page never deletes a learner's existing offline lessons.
 - A subject exceeding the supported 1,000-row snapshot cap fails visibly and safely instead of silently truncating.
