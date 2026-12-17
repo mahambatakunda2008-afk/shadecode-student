@@ -2,6 +2,9 @@ package com.shadecode.student
 
 import android.content.Context
 import androidx.room.Room
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.runBlocking
@@ -71,6 +74,62 @@ class NativePracticePersistenceTest {
                 reopened.close()
             }
         } finally {
+            context.deleteDatabase(databaseName)
+        }
+    }
+
+    @Test
+    fun examHistoryVersionNineToTenMigrationCreatesExpectedTableAndIndex() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val databaseName = "exam-migration-${UUID.randomUUID()}.db"
+        val configuration = SupportSQLiteOpenHelper.Configuration.builder(context)
+            .name(databaseName)
+            .callback(object : SupportSQLiteOpenHelper.Callback(9) {
+                override fun onCreate(db: SupportSQLiteDatabase) {
+                    db.execSQL("""
+                        CREATE TABLE exam_attempts (
+                            accountId TEXT NOT NULL,
+                            attemptId TEXT NOT NULL,
+                            subject TEXT NOT NULL,
+                            paperJson TEXT NOT NULL,
+                            questionsJson TEXT NOT NULL,
+                            answersJson TEXT NOT NULL,
+                            secondsLeft INTEGER NOT NULL,
+                            taking INTEGER NOT NULL,
+                            savedAt INTEGER NOT NULL,
+                            deadlineMillis INTEGER NOT NULL,
+                            currentQuestionIndex INTEGER NOT NULL,
+                            reportJson TEXT,
+                            PRIMARY KEY(accountId)
+                        )
+                    """.trimIndent())
+                }
+                override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+            })
+            .build()
+        val helper = FrameworkSQLiteOpenHelperFactory().create(configuration)
+        try {
+            val db = helper.writableDatabase
+            NativeDatabase.MIGRATION_9_10.migrate(db)
+            db.query("PRAGMA table_info(exam_attempt_history)").use { cursor ->
+                val columns = buildList {
+                    val nameIndex = cursor.getColumnIndex("name")
+                    while (cursor.moveToNext()) add(cursor.getString(nameIndex))
+                }
+                assertEquals(
+                    listOf("attemptId", "subject", "paperJson", "questionsJson", "answersJson", "reportJson", "completedAt"),
+                    columns,
+                )
+            }
+            db.query("PRAGMA index_list(exam_attempt_history)").use { cursor ->
+                val names = buildList {
+                    val nameIndex = cursor.getColumnIndex("name")
+                    while (cursor.moveToNext()) add(cursor.getString(nameIndex))
+                }
+                assertTrue(names.contains("index_exam_attempt_history_completedAt"))
+            }
+        } finally {
+            helper.close()
             context.deleteDatabase(databaseName)
         }
     }
