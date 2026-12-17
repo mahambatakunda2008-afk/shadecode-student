@@ -195,65 +195,137 @@ object NativeOfflinePaperStore {
         val fileName = digest("$userId:${paper.id}") + ".pdf"
         val target = File(root(context), fileName)
         val temp = File(root(context), fileName + ".part")
+        val metadataFile = File(root(context), fileName + ".part.json")
         var connection: HttpURLConnection? = null
         try {
+            // Resume only when the previous response supplied a stable HTTP validator.
+            // A fresh signed URL may change its query token while still naming the same
+            // object, so the validator, not the URL string, identifies the representation.
+            var resumeOffset = temp.takeIf { it.isFile }?.length() ?: 0L
+            var resumeValidator = ""
+            var expectedTotal = -1L
+            if (resumeOffset > 0L && metadataFile.isFile) {
+                val metadata = runCatching { JSONObject(metadataFile.readText()) }.getOrNull()
+                resumeValidator = metadata?.optString("validator").orEmpty()
+                expectedTotal = metadata?.optLong("total", -1L) ?: -1L
+            }
+            if (resumeOffset <= 0L || resumeValidator.isBlank() || resumeOffset > MAX_PAPER_BYTES ||
+                (expectedTotal > 0L && resumeOffset >= expectedTotal)) {
+                temp.delete()
+                metadataFile.delete()
+                resumeOffset = 0L
+                resumeValidator = ""
+                expectedTotal = -1L
+            }
+
             connection = (URL(signedUrl).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 20_000
                 readTimeout = 45_000
                 instanceFollowRedirects = false
                 setRequestProperty("Accept", "application/pdf,application/octet-stream;q=0.9")
+                if (resumeOffset > 0L) {
+                    setRequestProperty("Range", "bytes=$resumeOffset-")
+                    setRequestProperty("If-Range", resumeValidator)
+                }
             }
             val code = connection.responseCode
             if (!connection.url.protocol.equals("https", ignoreCase = true)) {
                 throw IllegalStateException("The paper source redirected to an insecure connection. Try again from the catalogue.")
             }
             if (code !in 200..299) throw IllegalStateException("Paper download failed ($code). Try again when connected.")
+
+            val responseValidator = connection.getHeaderField("ETag")?.takeIf { it.isNotBlank() }
+                ?: connection.getHeaderField("Last-Modified")?.takeIf { it.isNotBlank() }.orEmpty()
             val declaredLength = connection.contentLengthLong
-            if (declaredLength > MAX_PAPER_BYTES) throw IllegalStateException("This paper is larger than the 50 MB offline limit.")
-            var total = 0L
+            val isPartialResponse = code == HttpURLConnection.HTTP_PARTIAL
+            if (resumeOffset > 0L && !isPartialResponse) {
+                // The server ignored Range or the representation changed. Treat this
+                // as a fresh response; never append a full body to an old partial file.
+                temp.delete()
+                metadataFile.delete()
+                resumeOffset = 0L
+                expectedTotal = -1L
+            }
+            if (resumeOffset > 0L && isPartialResponse) {
+                val range = connection.getHeaderField("Content-Range")
+                    ?: throw IllegalStateException("The paper server returned an invalid resume response. Retry the download.")
+                val match = Regex("^bytes (\\d+)-(\\d+)/(\\d+)$").matchEntire(range.trim())
+                    ?: throw IllegalStateException("The paper server returned an invalid resume range. Retry the download.")
+                val rangeStart = match.groupValues[1].toLong()
+                val rangeEnd = match.groupValues[2].toLong()
+                val rangeTotal = match.groupValues[3].toLong()
+                if (rangeStart != resumeOffset || rangeEnd < rangeStart || rangeTotal <= rangeEnd ||
+                    (expectedTotal > 0L && expectedTotal != rangeTotal) ||
+                    (resumeValidator.isNotBlank() && responseValidator.isNotBlank() && resumeValidator != responseValidator)) {
+                    throw IllegalStateException("The paper changed while resuming. Retry the download from the beginning.")
+                }
+                expectedTotal = rangeTotal
+            } else {
+                if (declaredLength > MAX_PAPER_BYTES) throw IllegalStateException("This paper is larger than the 50 MB offline limit.")
+                expectedTotal = declaredLength
+            }
+            if (expectedTotal > MAX_PAPER_BYTES) throw IllegalStateException("This paper is larger than the 50 MB offline limit.")
+            if (responseValidator.isNotBlank() && expectedTotal > 0L) {
+                check(metadataFile.writeText(
+                    JSONObject().put("validator", responseValidator).put("total", expectedTotal).toString()
+                ).let { true }) { "Could not save download recovery information." }
+            } else if (resumeOffset == 0L) {
+                // Without a validator, retaining bytes is safe but resuming them is not.
+                metadataFile.delete()
+            }
+
+            var receivedThisAttempt = 0L
+            var total = resumeOffset
+            var headerBytes = minOf(5L, resumeOffset).toInt()
+            val pdfHeader = ByteArray(5)
+            if (headerBytes > 0) {
+                temp.inputStream().use { input ->
+                    var offset = 0
+                    while (offset < headerBytes) {
+                        val count = input.read(pdfHeader, offset, headerBytes - offset)
+                        if (count < 0) break
+                        offset += count
+                    }
+                    headerBytes = offset
+                }
+            }
             connection.inputStream.use { input ->
-                FileOutputStream(temp).use { output ->
+                FileOutputStream(temp, resumeOffset > 0L).use { output ->
                     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                    val pdfHeader = ByteArray(5)
-                    var headerBytes = 0
                     while (true) {
                         val count = input.read(buffer)
                         if (count < 0) break
+                        receivedThisAttempt += count
+                        total += count
+                        if (total > MAX_PAPER_BYTES) throw IllegalStateException("This paper is larger than the 50 MB offline limit.")
+                        if (receivedThisAttempt > remainingBudgetBytes) {
+                            throw IllegalStateException("This paper exceeds the remaining daily data budget. Increase your budget or try again after the daily reset.")
+                        }
                         if (headerBytes < pdfHeader.size) {
                             val copyCount = minOf(count, pdfHeader.size - headerBytes)
                             buffer.copyInto(pdfHeader, destinationOffset = headerBytes, startIndex = 0, endIndex = copyCount)
                             headerBytes += copyCount
                         }
-                        total += count
-                        if (total > MAX_PAPER_BYTES) throw IllegalStateException("This paper is larger than the 50 MB offline limit.")
-                        if (total > remainingBudgetBytes) {
-                            throw IllegalStateException("This paper exceeds the remaining daily data budget. Increase your budget or try again after the daily reset.")
-                        }
                         output.write(buffer, 0, count)
                     }
                     output.fd.sync()
-                    if (headerBytes < pdfHeader.size || String(pdfHeader, Charsets.US_ASCII) != "%PDF-") {
-                        throw IllegalStateException("The source did not return a valid PDF paper.")
-                    }
                 }
             }
-            // Some servers omit Content-Length, but when it is present the received byte
-            // count must match it. Never promote a truncated response into the offline library.
+            if (headerBytes < pdfHeader.size || String(pdfHeader, Charsets.US_ASCII) != "%PDF-") {
+                throw IllegalStateException("The source did not return a valid PDF paper.")
+            }
             if (paper.fileSizeBytes > 0L && total != paper.fileSizeBytes) {
                 throw IllegalStateException("The downloaded file does not match the catalogue size. Please retry.")
             }
-            if (declaredLength >= 0L && total != declaredLength) {
-                throw IllegalStateException(
-                    "The paper download was incomplete ($total of $declaredLength bytes). Please retry."
-                )
+            if (expectedTotal > 0L && total != expectedTotal) {
+                throw IllegalStateException("The paper download is incomplete ($total of $expectedTotal bytes). Your partial download has been kept for retry.")
             }
-            if (total <= 5L) {
-                throw IllegalStateException("The downloaded paper is empty or incomplete. Please retry.")
-            }
+            if (total <= 5L) throw IllegalStateException("The downloaded paper is empty or incomplete. Please retry.")
             if (!temp.renameTo(target)) {
                 temp.copyTo(target, overwrite = true)
                 temp.delete()
             }
+            metadataFile.delete()
             val downloadedHash = hashFile(target)
             val saved = SavedPaper(
                 id = paper.id,
@@ -270,11 +342,12 @@ object NativeOfflinePaperStore {
             writeIndex(context, userId, all)
             return saved
         } catch (e: Exception) {
-            temp.delete()
+            // Keep a partial file only when it has a validator-backed recovery record.
+            // Otherwise the next attempt will safely restart instead of appending blindly.
+            if (!metadataFile.isFile) temp.delete()
             throw e
         } finally {
             connection?.disconnect()
-            // Fold completed or partial network activity into today local estimate.
             runCatching { NativeDataUsageTracker.sample(context) }
         }
     }
