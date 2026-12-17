@@ -272,6 +272,8 @@ fun NativeLessonReader(
 @Composable
 private fun NativeLessonBlockCard(number: Int, block: NativeLessonBlock, active: Boolean) {
     val surface = if (active) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface
+    var visualPlaying by remember(block.visual) { mutableStateOf(true) }
+    var visualReplayKey by remember(block.visual) { mutableStateOf(0) }
     Card(colors = CardDefaults.cardColors(containerColor = surface), shape = MaterialTheme.shapes.large) {
         Column(Modifier.fillMaxWidth().padding(18.dp)) {
             Text(
@@ -290,7 +292,26 @@ private fun NativeLessonBlockCard(number: Int, block: NativeLessonBlock, active:
             }
             block.visual?.let { scene ->
                 Spacer(Modifier.height(12.dp))
-                NativeVectorSceneView(scene)
+                NativeVectorSceneView(scene, playing = visualPlaying, replayKey = visualReplayKey)
+                if (scene.durationMillis > 0L) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        TextButton(
+                            onClick = { visualPlaying = !visualPlaying },
+                            enabled = visualReplayKey >= 0,
+                        ) {
+                            Text(if (visualPlaying) "Pause animation" else "Resume animation")
+                        }
+                        TextButton(
+                            onClick = {
+                                visualReplayKey++
+                                visualPlaying = true
+                            },
+                        ) { Text("Replay") }
+                    }
+                }
                 if (scene.description.isNotBlank()) {
                     Text(scene.description, style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
