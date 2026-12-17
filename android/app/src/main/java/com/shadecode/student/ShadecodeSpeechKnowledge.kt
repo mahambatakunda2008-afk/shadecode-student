@@ -48,7 +48,10 @@ internal data class ShadecodeSpeechAnnotationProvenance(
     val releaseEligible: Boolean
         get() = consentBasis != ShadecodeSpeechConsentBasis.UNKNOWN &&
             rightsReview == ShadecodeSpeechRightsReview.CLEARED &&
-            nativeSpeakerReviewerIds.size >= 2
+            nativeSpeakerReviewerIds
+                .map { it.trim().lowercase(Locale.ROOT) }
+                .distinct()
+                .size >= 2
 }
 
 internal data class ShadecodeSpeechExpressionVariant(
