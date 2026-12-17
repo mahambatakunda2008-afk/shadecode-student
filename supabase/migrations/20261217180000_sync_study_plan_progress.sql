@@ -33,6 +33,12 @@ begin
   if p_plan_id is null or length(p_plan_id) < 1 or length(p_plan_id) > 200 then
     raise exception 'Invalid study plan id';
   end if;
+  if not exists (
+    select 1 from public.study_plans sp
+    where sp.id::text = p_plan_id and sp.user_id = v_user
+  ) then
+    raise exception 'Study plan not found or not owned by learner';
+  end if;
   if jsonb_typeof(coalesce(p_completed_session_ids, '[]'::jsonb)) <> 'array'
      or jsonb_array_length(coalesce(p_completed_session_ids, '[]'::jsonb)) > 10000 then
     raise exception 'Invalid completed session list';
@@ -82,6 +88,22 @@ begin
     where not (coalesce(p_completed_session_ids, '[]'::jsonb) ? keys.session_id)
   ) then
     raise exception 'Duration and timestamp entries must belong to completed sessions';
+  end if;
+
+  if exists (
+    select 1
+    from jsonb_array_elements_text(coalesce(p_completed_session_ids, '[]'::jsonb)) submitted(session_id)
+    where not exists (
+      select 1
+      from public.study_plans sp
+      cross join lateral jsonb_array_elements(coalesce(sp.plan->'weeklySchedules', '[]'::jsonb)) weeks(week)
+      cross join lateral jsonb_array_elements(coalesce(weeks.week->'sessions', '[]'::jsonb)) sessions(session)
+      where sp.id::text = p_plan_id
+        and sp.user_id = v_user
+        and sessions.session->>'id' = submitted.session_id
+    )
+  ) then
+    raise exception 'Progress contains a session outside this study plan';
   end if;
 
   insert into public.study_plan_progress (
