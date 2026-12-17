@@ -13,6 +13,18 @@ describe("native generated lesson recovery contract", () => {
     expect(route).toContain("The lesson was generated but could not be saved.");
   });
 
+
+  it("preserves worked examples and step sequences in the native lesson generation response", () => {
+    const edgeFunction = read("supabase/functions/native-learn-generate/index.ts");
+    const nativeClient = read("android/app/src/main/java/com/shadecode/student/NativeCloudCortex.kt");
+    expect(edgeFunction).toContain("const steps=Array.isArray(b.steps)");
+    expect(edgeFunction).toContain("const rawExample=b.example");
+    expect(edgeFunction).toContain("{steps}");
+    expect(edgeFunction).toContain("{example}");
+    expect(nativeClient).toContain('block.optJSONArray("steps")');
+    expect(nativeClient).toContain('block.optJSONObject("example")');
+  });
+
   it("reads recoverable lesson content on Android instead of discarding a failed save response", () => {
     const client = read("android/app/src/main/java/com/shadecode/student/NativeCloudCortex.kt");
     expect(client).toContain(".put(\"id\", generationId)");
