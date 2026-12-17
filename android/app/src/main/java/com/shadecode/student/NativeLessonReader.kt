@@ -129,6 +129,7 @@ fun NativeLessonReader(
             speechJob?.cancel()
         }
     }
+    var current by remember { mutableStateOf(0) }
     LaunchedEffect(lesson.id, current) {
         // Changing lesson sections interrupts the previous section's audio.
         speechPlayer.stop()
@@ -137,7 +138,6 @@ fun NativeLessonReader(
         speechPlaying = false
     }
     val blocks = remember(lesson.blocksJson) { parseNativeLessonBlocks(lesson.blocksJson) }
-    var current by remember { mutableStateOf(0) }
     var progress by remember { mutableStateOf(lesson.progress.coerceIn(0f, 1f)) }
     var saved by remember { mutableStateOf(false) }
 
