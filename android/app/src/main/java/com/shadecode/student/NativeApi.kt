@@ -134,8 +134,89 @@ class NativeApi {
         return result
     }
 
+    /** Capture a per-subject change-feed watermark before the first full snapshot. */
+    fun loadLessonChangeWatermark(session: NativeSession, subjectId: String): Long {
+        val response = request(
+            "POST",
+            "/rest/v1/rpc/get_native_lesson_change_watermark",
+            JSONObject().put("p_subject_id", subjectId).toString(),
+            accessToken = session.accessToken,
+        )
+        return response.trim().trim('"').toLongOrNull()
+            ?: throw IllegalStateException("The lesson sync watermark response was invalid.")
+    }
+
+    /** Fetch a bounded page of durable lesson changes after the stored revision. */
+    fun loadLessonChanges(
+        session: NativeSession,
+        subjectId: String,
+        afterRevision: Long,
+        pageSize: Int = LESSON_CHANGE_PAGE_SIZE,
+    ): NativeLessonChangePage {
+        require(afterRevision >= 0)
+        require(pageSize in 1..LESSON_CHANGE_PAGE_SIZE)
+        val response = request(
+            "POST",
+            "/rest/v1/rpc/get_native_lesson_changes",
+            JSONObject()
+                .put("p_subject_id", subjectId)
+                .put("p_after_revision", afterRevision)
+                .put("p_limit", pageSize)
+                .toString(),
+            accessToken = session.accessToken,
+        )
+        val rows = JSONArray(response)
+        if (rows.length() == 0) {
+            return NativeLessonChangePage(afterRevision, 0, emptyList(), emptyList())
+        }
+
+        val latestByLesson = linkedMapOf<String, JSONObject>()
+        var nextRevision = afterRevision
+        for (index in 0 until rows.length()) {
+            val change = rows.getJSONObject(index)
+            val revision = change.optLong("revision", -1L)
+            val lessonId = change.optString("lesson_id")
+            if (revision <= nextRevision || lessonId.isBlank() || lessonId == "null") {
+                throw IllegalStateException("The lesson change feed returned an invalid cursor.")
+            }
+            nextRevision = revision
+            latestByLesson[lessonId] = change
+        }
+
+        val changedLessons = mutableListOf<NativeLessonEntity>()
+        val deletedIds = mutableListOf<String>()
+        for ((lessonId, change) in latestByLesson) {
+            val lesson = change.optJSONObject("lesson")
+            if (change.optBoolean("deleted", false) || lesson == null) {
+                deletedIds += lessonId
+                continue
+            }
+            val blocksJson = lesson.opt("blocks")?.toString() ?: "[]"
+            // Invalid content must not destroy a previously readable offline copy.
+            if (!nativeLessonHasReadableContent(blocksJson)) continue
+            val rawProgress = lesson.optDouble("progress", 0.0)
+            val normalizedProgress = if (rawProgress > 1.0) rawProgress / 100.0 else rawProgress
+            changedLessons += NativeLessonEntity(
+                id = lesson.optString("id").ifBlank { lessonId },
+                subjectId = lesson.optString("subject_id").ifBlank { subjectId },
+                topic = lesson.optString("topic"),
+                title = lesson.optString("title").ifBlank { lesson.optString("topic") },
+                description = lesson.optString("description"),
+                difficulty = lesson.optString("difficulty").ifBlank { "standard" },
+                blocksJson = blocksJson,
+                progress = normalizedProgress.toFloat().coerceIn(0f, 1f),
+                updatedAt = nativeLessonUpdatedAtMillis(
+                    lesson.optString("updated_at"),
+                    System.currentTimeMillis(),
+                ),
+            )
+        }
+        return NativeLessonChangePage(nextRevision, rows.length(), changedLessons, deletedIds)
+    }
+
     private companion object {
         const val LESSON_PAGE_SIZE = 100
+        const val LESSON_CHANGE_PAGE_SIZE = 100
         // PostgREST commonly caps a response at 1,000 rows. Keep the native
         // snapshot bounded and predictable; larger libraries can be split by topic later.
         const val MAX_LESSON_ROWS = 1_000
@@ -734,6 +815,13 @@ class NativeApi {
         } finally { connection.disconnect() }
     }
 }
+
+data class NativeLessonChangePage(
+    val nextRevision: Long,
+    val rowCount: Int,
+    val lessons: List<NativeLessonEntity>,
+    val deletedIds: List<String>,
+)
 
 data class NativeGeminiDiagnostic(
     val status: String,
