@@ -46,6 +46,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import androidx.compose.runtime.livedata.observeAsState
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -137,6 +140,22 @@ fun NativeLessonReader(
     var current by remember { mutableStateOf(0) }
     var progress by remember { mutableStateOf(lesson.progress.coerceIn(0f, 1f)) }
     var saved by remember { mutableStateOf(false) }
+    var confirmMeteredMediaPack by remember { mutableStateOf(false) }
+    val tutorialMediaPaths = remember(lesson.blocksJson) {
+        blocks.mapNotNull { it.mediaPath }
+            .filter(::isSafeNativeTeacherMediaObjectPath)
+            .distinct()
+            .take(NativeTeacherMediaPackWorker.MAX_IMAGES)
+    }
+    val mediaPackWorkName = remember(session.userId, lesson.id) {
+        NativeTeacherMediaPackWorker.uniqueWorkName(session.userId, lesson.id)
+    }
+    val mediaPackWorkInfos by WorkManager.getInstance(context).getWorkInfosForUniqueWorkLiveData(mediaPackWorkName)
+        .observeAsState(initial = emptyList())
+    val activeMediaPack = mediaPackWorkInfos.firstOrNull {
+        it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.BLOCKED
+    }
+    val completedMediaPack = mediaPackWorkInfos.firstOrNull { it.state == WorkInfo.State.SUCCEEDED }
 
     LaunchedEffect(session.userId, lesson.id, lesson.blocksJson, lesson.progress) {
         // Reset the reader before loading another account's snapshot. The effect key
@@ -246,6 +265,69 @@ fun NativeLessonReader(
                 }
             }
         } else {
+            if (isNativeTeacherTutorialId(lesson.id) && tutorialMediaPaths.isNotEmpty()) {
+                item {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        shape = MaterialTheme.shapes.large,
+                    ) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text("Tutorial images", fontWeight = FontWeight.Bold)
+                            Text(
+                                "Save up to ${tutorialMediaPaths.size} images in the background for offline reading. Maximum pack size: 8 MiB.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Button(
+                                enabled = activeMediaPack == null,
+                                onClick = {
+                                    val network = NativeConnectionMonitor.current(context)
+                                    when {
+                                        !network.connected -> Unit
+                                        network.dataSaverEnabled -> Unit
+                                        network.metered -> confirmMeteredMediaPack = true
+                                        else -> NativeTeacherMediaPackWorker.enqueue(
+                                            context, session.userId, lesson.id, tutorialMediaPaths, false,
+                                        )
+                                    }
+                                },
+                            ) {
+                                Text(if (activeMediaPack != null) "Saving images…" else "Save tutorial images")
+                            }
+                            activeMediaPack?.let { Text("Downloading images in the background…", style = MaterialTheme.typography.labelMedium) }
+                            completedMediaPack?.let { info ->
+                                Text(
+                                    info.outputData.getString(NativeTeacherMediaPackWorker.KEY_MESSAGE)
+                                        ?: "Tutorial image pack finished.",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            if (confirmMeteredMediaPack) {
+                                AlertDialog(
+                                    onDismissRequest = { confirmMeteredMediaPack = false },
+                                    title = { Text("Use mobile data?") },
+                                    text = { Text("Save up to 8 MiB of tutorial images using mobile data. Your daily data budget still applies.") },
+                                    confirmButton = {
+                                        TextButton(onClick = {
+                                            confirmMeteredMediaPack = false
+                                            NativeTeacherMediaPackWorker.enqueue(
+                                                context, session.userId, lesson.id, tutorialMediaPaths, true,
+                                            )
+                                        }) { Text("Download") }
+                                    },
+                                    dismissButton = {
+                                        TextButton(onClick = { confirmMeteredMediaPack = false }) { Text("Cancel") }
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
             item {
                 Text(
                     "Section ${current + 1} of ${blocks.size}",
