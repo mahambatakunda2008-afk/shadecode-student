@@ -39,6 +39,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -82,7 +83,7 @@ internal fun ShadecodeSpeechCapturePanel(session: NativeSession, onTranscript: (
     var status by remember {
         mutableStateOf(
             if (recognizer.isReady) "Shadecode offline speech model is ready."
-            else "Offline model not installed. Online recognition is available only when you explicitly allow audio upload.",
+            else "Offline model not installed. You can use online recognition only after explicitly allowing audio upload.",
         )
     }
     var transcript by remember { mutableStateOf("") }
@@ -112,7 +113,7 @@ internal fun ShadecodeSpeechCapturePanel(session: NativeSession, onTranscript: (
         processing = true
         stopRequested.set(true)
         runCatching { activeRecorder.get()?.stop() }
-        status = "Processing locally on this device…"
+        status = "Preparing transcription…"
     }
 
     fun beginCapture() {
@@ -120,8 +121,8 @@ internal fun ShadecodeSpeechCapturePanel(session: NativeSession, onTranscript: (
             permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
             return
         }
-        if (!recognizer.isReady) {
-            status = "Install the verified Shadecode Speech model pack before recording."
+        if (!recognizer.isReady && !onlineAudioConsent) {
+            status = "Install the offline model or explicitly allow online audio transcription."
             return
         }
         stopRequested.set(false)
@@ -129,7 +130,8 @@ internal fun ShadecodeSpeechCapturePanel(session: NativeSession, onTranscript: (
         recording = true
         status = "Listening. Tap Stop when the speaker finishes."
         captureJob = scope.launch {
-            val pcm = withContext(Dispatchers.IO) {
+            try {
+                val pcm = withContext(Dispatchers.IO) {
                 val sampleRate = 16_000
                 val minimum = AudioRecord.getMinBufferSize(
                     sampleRate,
@@ -167,9 +169,8 @@ internal fun ShadecodeSpeechCapturePanel(session: NativeSession, onTranscript: (
                     activeRecorder.compareAndSet(recorder, null)
                 }
             }
-            recording = false
-            processing = true
-            try {
+                recording = false
+                processing = true
                 val bytes = pcm
                 if (bytes.isEmpty()) {
                     status = "No speech audio was captured."
@@ -217,9 +218,13 @@ internal fun ShadecodeSpeechCapturePanel(session: NativeSession, onTranscript: (
                         }
                     }
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
+                recording = false
                 status = error.message ?: "Speech capture failed."
             } finally {
+                recording = false
                 processing = false
             }
         }
@@ -253,7 +258,7 @@ internal fun ShadecodeSpeechCapturePanel(session: NativeSession, onTranscript: (
                 ) { Text("Clear") }
             }
             if (processing) {
-                Text("Running offline recognition…", color = MaterialTheme.colorScheme.primary)
+                Text("Running speech recognition…", color = MaterialTheme.colorScheme.primary)
             }
             Text(status, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
             Column(
