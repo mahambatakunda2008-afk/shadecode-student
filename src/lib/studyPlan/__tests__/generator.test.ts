@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { selectSessionTopic } from "../generator";
+import { calculateStudyProgress, selectSessionTopic } from "../generator";\nimport type { StudyPlan, StudySession } from "../types";
 
 describe("selectSessionTopic", () => {
   it("exam sessions use a fixed activity-type pool regardless of hints (not a personalized topic claim)", () => {
@@ -55,5 +55,60 @@ describe("selectSessionTopic", () => {
     const practiceTopic = selectSessionTopic("Biology", "practice", hints);
     expect(["Genetics", "Biology — next topic"]).toContain(learnTopic);
     expect(["Cell Structure", "Biology — core review"]).toContain(practiceTopic);
+  });
+});
+
+
+describe("calculateStudyProgress", () => {
+  const now = new Date("2026-12-17T12:00:00.000Z");
+  const sessions: StudySession[] = [
+    { id: "yesterday", date: "2026-12-16T09:00:00.000Z", completedAt: "2026-12-16T10:00:00.000Z", subject: "Math", topic: "Algebra", durationMinutes: 45, actualDurationMinutes: 40, type: "practice", completed: true },
+    { id: "today", date: "2026-12-17T09:00:00.000Z", subject: "Physics", topic: "Forces", durationMinutes: 45, type: "learn", completed: false },
+    { id: "future", date: "2026-12-19T09:00:00.000Z", subject: "Computer Science", topic: "Algorithms", durationMinutes: 60, type: "practice", completed: false },
+  ];
+  const progressPlan: StudyPlan = {
+    id: "progress-plan",
+    userId: "user-a",
+    goals: { targetGrade: "A", examDate: "2027-06-01", availableHoursPerWeek: 10, subjects: ["Math", "Physics"] },
+    startDate: "2026-12-16T00:00:00.000Z",
+    endDate: "2027-06-01T00:00:00.000Z",
+    weeklySchedules: [{
+      weekNumber: 1,
+      startDate: "2026-12-16T00:00:00.000Z",
+      endDate: "2026-12-22T00:00:00.000Z",
+      sessions,
+      totalPlannedMinutes: 150,
+      totalCompletedMinutes: 0,
+      progress: 0,
+    }],
+    revisionBlocks: [],
+    catchUpRecommendations: [],
+    createdAt: "2026-12-16T00:00:00.000Z",
+    updatedAt: "2026-12-16T00:00:00.000Z",
+    isActive: true,
+  };
+
+  it("measures on-track status against due work, not future sessions", () => {
+    const result = calculateStudyProgress(progressPlan, [sessions[0]], now);
+    expect(result.totalSessionsPlanned).toBe(3);
+    expect(result.totalSessionsCompleted).toBe(1);
+    expect(result.totalCompletedMinutes).toBe(40);
+    expect(result.onTrack).toBe(false);
+    expect(result.projectedGrade).toBeUndefined();
+  });
+
+  it("counts a streak from actual completion dates and allows yesterday to continue", () => {
+    const result = calculateStudyProgress(progressPlan, [sessions[0]], now);
+    expect(result.streakDays).toBe(1);
+  });
+
+  it("does not mark a learner behind before any sessions are due", () => {
+    const futureOnly = {
+      ...progressPlan,
+      weeklySchedules: [{ ...progressPlan.weeklySchedules[0], sessions: [sessions[2]], totalPlannedMinutes: 60 }],
+    };
+    const result = calculateStudyProgress(futureOnly, [], new Date("2026-12-17T12:00:00.000Z"));
+    expect(result.onTrack).toBe(true);
+    expect(result.projectedGrade).toBeUndefined();
   });
 });
