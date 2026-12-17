@@ -1,6 +1,5 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://shadecode.example/schemas/native-vector-scene.schema.json",
   "title": "SC Student native vector scene",
   "description": "Declarative, non-executable scene contract. Coordinates are additionally checked against the scene width and height by the native validator.",
   "oneOf": [
