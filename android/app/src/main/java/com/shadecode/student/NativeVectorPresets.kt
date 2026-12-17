@@ -166,6 +166,29 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
             ve("label-1", "text", vp(43f, 27f), label = "L1"),
             ve("label-2", "text", vp(43f, 75f), label = "L2"),
         )
+        "convex-lens", "converging-lens" -> listOf(
+            ve("optical-axis", "line", vp(4f, 50f), vp(96f, 50f), palette = "muted"),
+            ve("lens-left", "polyline", vp(58f, 10f), vp(53f, 28f), vp(50f, 50f), vp(53f, 72f), vp(58f, 90f), palette = "secondary"),
+            ve("lens-right", "polyline", vp(62f, 10f), vp(67f, 28f), vp(70f, 50f), vp(67f, 72f), vp(62f, 90f), palette = "secondary"),
+            ve("object", "arrow", vp(10f, 50f), vp(10f, 25f), label = "object", palette = "accent"),
+            ve("parallel-ray", "line", vp(10f, 25f), vp(60f, 25f), palette = "accent"),
+            ve("refracted-ray", "arrow", vp(60f, 25f), vp(94f, 67f), palette = "accent"),
+            ve("centre-ray", "arrow", vp(10f, 25f), vp(94f, 67f), palette = "secondary"),
+            ve("focus-left", "circle", vp(40f, 50f), radius = 2f, palette = "secondary"),
+            ve("focus-right", "circle", vp(80f, 50f), radius = 2f, palette = "secondary"),
+            ve("focus-left-label", "text", vp(34f, 60f), label = "F"),
+            ve("focus-right-label", "text", vp(78f, 60f), label = "F"),
+            ve("image", "arrow", vp(94f, 50f), vp(94f, 67f), label = "image", palette = "secondary"),
+        )
+        "projectile-motion" -> listOf(
+            ve("ground", "line", vp(5f, 88f), vp(96f, 88f), palette = "muted"),
+            ve("trajectory", "polyline", vp(10f, 72f), vp(22f, 48f), vp(36f, 32f), vp(50f, 27f), vp(64f, 32f), vp(78f, 48f), vp(90f, 72f), palette = "accent"),
+            ve("initial-velocity", "arrow", vp(10f, 72f), vp(28f, 48f), label = "u", palette = "secondary"),
+            ve("gravity", "arrow", vp(50f, 27f), vp(50f, 52f), label = "g", palette = "secondary"),
+            ve("horizontal-axis", "arrow", vp(5f, 88f), vp(96f, 88f)),
+            ve("vertical-axis", "arrow", vp(5f, 88f), vp(5f, 8f)),
+            ve("apex-label", "text", vp(53f, 20f), label = "maximum height"),
+        )
         "algorithm-trace" -> listOf(
             ve("input", "rect", vp(30f, 5f), vp(70f, 20f), palette = "secondary"),
             ve("input-label", "text", vp(39f, 15f), label = "Input n"),
@@ -192,6 +215,8 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
         "titration" -> "A simplified titration setup with a burette above a conical flask."
         "series-circuit" -> "A series circuit with two lamps in one continuous path."
         "parallel-circuit" -> "A parallel circuit with two lamp branches across the same rails."
+        "convex-lens", "converging-lens" -> "A converging lens with principal axis, focal points, object and refracted rays."
+        "projectile-motion" -> "A projectile follows a curved path under gravity, with initial velocity and downward acceleration." 
         "algorithm-trace" -> "A simple input, process and output sequence for tracing an algorithm."
         else -> "A simple process flowchart from start through a process to end."
     }
