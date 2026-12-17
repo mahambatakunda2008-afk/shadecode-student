@@ -42,6 +42,8 @@ import java.util.UUID
 @Composable
 internal fun NativeVirtualLabScreen(
     padding: androidx.compose.foundation.layout.PaddingValues,
+    session: NativeSession,
+    api: NativeApi,
     onBack: () -> Unit,
 ) {
     var activity by remember { mutableStateOf("Physics") }
@@ -93,6 +95,16 @@ internal fun NativeVirtualLabScreen(
                 Column(Modifier.weight(1f)) {
                     Text("Virtual Lab", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                     Text("Native practical investigations · works offline", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    ShadecodeSpeechSynthesisControls(
+                        text = when (activity) {
+                            "Physics" -> "Physics practical: simple pendulum. Change the pendulum length and count complete oscillations. Current length ${lengthCm.toInt()} centimetres. Current number of oscillations ${cycles.toInt()}. Predicted period ${"%.3f".format(period)} seconds. Entered measured time ${"%.2f".format(measuredSeconds)} seconds. Calculated gravitational acceleration ${"%.3f".format(gravity)} metres per second squared."
+                            "Biology" -> "Biology practical: osmosis in potato tissue. Initial mass ${initialMass} grams. Final mass ${finalMass} grams. Percentage mass change ${"%.2f".format(percentage)} percent. Compare mass changes across concentrations to investigate water movement through partially permeable membranes."
+                            else -> "Chemistry practical: acid base titration. Acid volume ${acidVolume} millilitres. Acid concentration ${acidConcentration} moles per litre. Mean titre ${titre} millilitres. Calculated base concentration ${"%.3f".format(baseConcentration)} moles per litre. Record concordant titres and use the balanced equation to determine the mole ratio."
+                        },
+                        session = session,
+                        api = api,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
                 }
                 OutlinedButton(onClick = onBack) { Text("Back") }
             }
