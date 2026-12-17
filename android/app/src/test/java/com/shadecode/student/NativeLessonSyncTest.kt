@@ -60,6 +60,26 @@ class NativeLessonSyncTest {
         }
     }
 
+    @Test fun onlyReadableRemoteLessonsCanEnterOfflineCache() {
+        assertTrue(nativeLessonHasReadableContent("""[{"type":"concept","content":"Explain the core idea."}]"""))
+        assertFalse(nativeLessonHasReadableContent("[]"))
+        assertFalse(nativeLessonHasReadableContent("""[{"type":"concept","content":"   "}]"""))
+        assertFalse(nativeLessonHasReadableContent("not-json"))
+        assertFalse(nativeLessonHasReadableContent("""[{"type":"concept","title":"Heading only"}]"""))
+    }
+
+    @Test fun generatedLessonsMustRetainEightReadableBlocksAfterNormalization() {
+        val eight = (1..8).joinToString(prefix = "[", postfix = "]") {
+            """{"type":"concept","content":"Teaching explanation $it."}"""
+        }
+        val seven = (1..7).joinToString(prefix = "[", postfix = "]") {
+            """{"type":"concept","content":"Teaching explanation $it."}"""
+        }
+        assertTrue(nativeGeneratedLessonHasMinimumContent(eight))
+        assertFalse(nativeGeneratedLessonHasMinimumContent(seven))
+        assertEquals(0, nativeLessonReadableBlockCount("[]"))
+    }
+
     @Test fun convertsProgressToDatabasePercentage() {
         assertEquals(0, nativeLessonProgressToDatabasePercentage(-0.2f))
         assertEquals(42, nativeLessonProgressToDatabasePercentage(0.425f))
