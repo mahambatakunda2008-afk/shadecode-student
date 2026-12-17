@@ -185,6 +185,10 @@ class DesktopDatabase private constructor(
                 title=excluded.title, description=excluded.description, location=excluded.location,
                 start_at=excluded.start_at, end_at=excluded.end_at, all_day=excluded.all_day,
                 time_zone_id=excluded.time_zone_id, updated_at=excluded.updated_at
+            ON CONFLICT(source, external_id) WHERE external_id IS NOT NULL DO UPDATE SET
+                title=excluded.title, description=excluded.description, location=excluded.location,
+                start_at=excluded.start_at, end_at=excluded.end_at, all_day=excluded.all_day,
+                time_zone_id=excluded.time_zone_id, updated_at=excluded.updated_at
             """.trimIndent(),
         ).use { s ->
             s.setString(1, event.id); s.setString(2, event.source); s.setString(3, event.externalId)
