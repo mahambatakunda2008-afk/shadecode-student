@@ -61,3 +61,18 @@ A live session must continuously adapt and must not infer quality from Wi-Fi sta
 - Peer-to-peer transport.
 
 These are subsequent increments built on the policy and transport boundaries above.
+
+
+## Milestone 2: on-device data accounting and budgets
+
+The native client now includes a device-local daily usage estimate and a configurable daily budget.
+
+- Reads Android UID receive/transmit byte counters. The estimate covers all Shadecode Student app traffic, not individual features or lessons.
+- Persists daily deltas, the selected budget, and warning percentage in private app preferences. No usage telemetry or new backend table is introduced.
+- Samples when the data screen opens or resumes and when the learner manually refreshes it. No polling timer is used.
+- Default budget is 50 MiB/day; learners can set 1–10,240 MiB and a warning threshold from 1% to 100%.
+- Optional large transfers require explicit approval and are denied when counters are unsupported or the daily budget has been reached. Essential sync remains permitted.
+- Android UID counters are cumulative since boot and can reset after a device restart. This estimate is therefore best-effort, not carrier billing data. A counter reset establishes a new baseline while retaining already accumulated daily deltas.
+- UI entry: the native app header's **Data** control.
+
+Verification: unit tests cover budget warnings, optional-transfer approval, unsupported counters, and the essential-sync exception. Android build/device verification remains pending.
