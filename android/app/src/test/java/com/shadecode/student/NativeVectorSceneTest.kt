@@ -39,6 +39,27 @@ class NativeVectorSceneTest {
         assertTrue(diagnostics.errors.any { it.contains("outside the scene") })
     }
 
+    @Test fun primitiveLabelsHaveStableAnchorsAndAppearInAsciiFallback() {
+        val elements = listOf(
+            NativeVectorElement("force", "arrow", listOf(NativeVectorPoint(10f, 20f), NativeVectorPoint(80f, 20f)), label = "Force"),
+            NativeVectorElement("axis", "line", listOf(NativeVectorPoint(10f, 60f), NativeVectorPoint(90f, 60f)), label = "Axis"),
+            NativeVectorElement("wave", "polyline", listOf(NativeVectorPoint(10f, 40f), NativeVectorPoint(50f, 10f), NativeVectorPoint(90f, 40f)), label = "Wave"),
+            NativeVectorElement("cell", "circle", listOf(NativeVectorPoint(50f, 50f)), label = "Cell", radius = 12f),
+            NativeVectorElement("box", "rect", listOf(NativeVectorPoint(20f, 20f), NativeVectorPoint(80f, 80f)), label = "Box"),
+        )
+        assertEquals(NativeVectorPoint(80f, 20f), nativeVectorLabelAnchor(elements[0]))
+        assertEquals(NativeVectorPoint(50f, 60f), nativeVectorLabelAnchor(elements[1]))
+        assertEquals(NativeVectorPoint(90f, 40f), nativeVectorLabelAnchor(elements[2]))
+        assertEquals(NativeVectorPoint(62f, 50f), nativeVectorLabelAnchor(elements[3]))
+        assertEquals(NativeVectorPoint(20f, 20f), nativeVectorLabelAnchor(elements[4]))
+        val scene = NativeVectorScene(100f, 100f, "Labeled diagram", elements)
+        val ascii = renderNativeVectorAscii(scene, columns = 40, rows = 16)
+        listOf("Force", "Axis", "Wave", "Cell", "Box").forEach { label ->
+            assertTrue("ASCII fallback should include $label", ascii.contains(label))
+        }
+        assertEquals(null, nativeVectorLabelAnchor(elements[0].copy(label = "")))
+    }
+
     @Test fun accessibilitySummaryIncludesDistinctDiagramLabels() {
         val scene = NativeVectorScene(
             width = 100f,

@@ -140,6 +140,23 @@ internal fun NativeVectorSceneView(
                     }
                 }
             }
+            // Labels are part of the visible diagram, not merely its accessibility
+            // summary. Reveal them with their primitive so relationships stay clear.
+            if (local >= 1f && element.type != "text") {
+                nativeVectorLabelAnchor(element)?.let { anchor ->
+                    drawIntoCanvas { canvas ->
+                        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = paint.toArgb()
+                            textSize = (12f * scale).coerceIn(10f, 24f)
+                        }
+                        val labelX = (x(anchor.x) + 5f * scale)
+                            .coerceIn(0f, (size.width - textPaint.measureText(element.label)).coerceAtLeast(0f))
+                        val labelY = (y(anchor.y) - 5f * scale)
+                            .coerceIn(textPaint.textSize, size.height)
+                        canvas.nativeCanvas.drawText(element.label, labelX, labelY, textPaint)
+                    }
+                }
+            }
         }
     }
 }

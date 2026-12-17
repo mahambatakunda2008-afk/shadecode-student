@@ -25,6 +25,21 @@ internal data class NativeVectorScene(
     val durationMillis: Long = 0L,
 )
 
+/** Position where a non-text primitive's label should be attached. */
+internal fun nativeVectorLabelAnchor(element: NativeVectorElement): NativeVectorPoint? {
+    if (element.label.isBlank() || element.points.isEmpty()) return null
+    val first = element.points.first()
+    val last = element.points.last()
+    return when (element.type) {
+        "line" -> NativeVectorPoint((first.x + last.x) / 2f, (first.y + last.y) / 2f)
+        "arrow", "polyline" -> last
+        "circle" -> NativeVectorPoint(first.x + element.radius, first.y)
+        "rect" -> NativeVectorPoint(min(first.x, last.x), min(first.y, last.y))
+        "text" -> first
+        else -> null
+    }
+}
+
 
 internal data class NativeVectorValidationResult(
     val scene: NativeVectorScene?,
@@ -298,6 +313,16 @@ internal fun renderNativeVectorAscii(scene: NativeVectorScene, columns: Int = 40
             "text" -> {
                 val (x, y) = points.first()
                 element.label.take(width - x).forEachIndexed { index, char -> plot(x + index, y, char) }
+            }
+        }
+        if (element.type != "text") {
+            nativeVectorLabelAnchor(element)?.let { labelAnchor ->
+                val (anchorX, anchorY) = project(labelAnchor)
+                val label = element.label
+                val labelX = if (anchorX + 1 + label.length <= width) anchorX + 1
+                    else (anchorX - label.length).coerceAtLeast(0)
+                val labelY = (anchorY - 1).coerceAtLeast(0)
+                label.forEachIndexed { index, char -> plot(labelX + index, labelY, char) }
             }
         }
     }
