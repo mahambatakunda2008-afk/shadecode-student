@@ -30,6 +30,7 @@ data class NativeLessonEntity(
     val blocksJson: String,
     val progress: Float,
     val updatedAt: Long = System.currentTimeMillis(),
+    @androidx.room.ColumnInfo(defaultValue = "0") val teacherTutorialVersion: Int = 0,
 )
 
 @Entity(tableName = "lesson_progress", primaryKeys = ["accountId", "lessonId"])
@@ -269,7 +270,7 @@ interface NativePracticeAttemptDao {
 
 @Database(
     entities = [NativeSubjectEntity::class, NativeLessonEntity::class, NativeLessonSyncStateEntity::class, NativeLessonProgressEntity::class, NativePendingSyncEntity::class, NativeExamAttemptEntity::class, NativeExamHistoryEntity::class, NativePracticeAttemptEntity::class],
-    version = 11,
+    version = 12,
     exportSchema = false,
 )
 abstract class NativeDatabase : RoomDatabase() {
@@ -427,6 +428,12 @@ abstract class NativeDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE lessons ADD COLUMN teacherTutorialVersion INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         private val instances = java.util.concurrent.ConcurrentHashMap<String, NativeDatabase>()
         @Volatile private var applicationContext: Context? = null
 
@@ -458,7 +465,7 @@ abstract class NativeDatabase : RoomDatabase() {
                 Room.databaseBuilder(app, NativeDatabase::class.java, name)
                     // Version 1 already contains subjects, lesson_progress and pending_sync.
                     // Add the lesson cache without wiping offline progress or queued work.
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
                     .build()
             }
         }
