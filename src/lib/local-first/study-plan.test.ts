@@ -59,7 +59,7 @@ describe("local study plan progress contract", () => {
       updatedAt: "2026-11-26T10:00:00.000Z",
     });
     expect(restored).toHaveLength(1);
-    expect(restored[0]).toMatchObject({ id: "session-1", completed: true, actualDurationMinutes: 38 });
+    expect(restored[0]).toMatchObject({ id: "session-1", completed: true, actualDurationMinutes: 38, completedAt: "2026-11-26T10:00:00.000Z" });
     expect(completedStudyPlanSessions(scheduled, {
       planId: "different-plan",
       completedSessionIds: ["session-1"],
