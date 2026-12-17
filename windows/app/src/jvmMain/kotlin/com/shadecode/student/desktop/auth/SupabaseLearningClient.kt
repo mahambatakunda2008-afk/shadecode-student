@@ -40,14 +40,17 @@ class SupabaseLearningClient(
     fun refreshLocalSnapshot(database: DesktopDatabase): DesktopLearningSnapshot {
         val profile = loadProfile()
         val subjects = loadSubjects(profile)
-        database.replaceSubjectsSnapshot(subjects)
+        // An incomplete profile or empty server response must never erase a
+        // learner's only offline copy of their subjects and lessons.
+        if (subjects.isNotEmpty()) database.replaceSubjectsSnapshot(subjects)
+        val availableSubjects = database.subjects()
         var lessonCount = 0
-        subjects.forEach { subject ->
+        availableSubjects.forEach { subject ->
             val lessons = loadLessons(subject.id)
-            database.replaceRemoteLessonsForSubject(subject.id, lessons)
-            lessonCount += lessons.size
+            if (lessons.isNotEmpty()) database.replaceRemoteLessonsForSubject(subject.id, lessons)
+            lessonCount += database.lessonsForSubject(subject.id).size
         }
-        return DesktopLearningSnapshot(profile, subjects, lessonCount)
+        return DesktopLearningSnapshot(profile, availableSubjects, lessonCount)
     }
 
     /** Drain understood progress operations and acknowledge only confirmed server writes. */
