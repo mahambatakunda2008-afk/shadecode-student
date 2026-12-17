@@ -36,6 +36,40 @@ class NativePracticePersistenceTest {
         }
     }
     @Test
+    fun examSimulationRestoresQuestionPositionAfterDatabaseReopen() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val accountId = "exam-position-${UUID.randomUUID()}"
+        val databaseName = NativeDatabase.databaseName(accountId)
+        val attemptId = UUID.randomUUID().toString()
+        val paper = """{"title":"Algebra paper"}"""
+        val questions = """[{"id":"q1","question":"First"},{"id":"q2","question":"Second"},{"id":"q3","question":"Third"}]"""
+        try {
+            NativeExamAttemptStore.write(
+                context = context,
+                userId = accountId,
+                attemptId = attemptId,
+                subject = "Mathematics",
+                paperJson = paper,
+                questionsJson = questions,
+                answersJson = """{"q1":"A","q2":"B"}""",
+                secondsLeft = 900,
+                taking = true,
+                deadlineMillis = System.currentTimeMillis() + 900_000,
+                currentQuestionIndex = 2,
+            )
+            NativeDatabase.get(context, accountId).close()
+            val restored = NativeExamAttemptStore.read(context, accountId)
+            assertNotNull(restored)
+            assertEquals(attemptId, restored?.attemptId)
+            assertEquals(2, restored?.currentQuestionIndex)
+            assertEquals("""{"q1":"A","q2":"B"}""", restored?.answersJson)
+        } finally {
+            NativeDatabase.get(context, accountId).close()
+            context.deleteDatabase(databaseName)
+        }
+    }
+
+    @Test
     fun unfinishedAttemptSurvivesDatabaseCloseAndReopen() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val databaseName = "practice-recovery-${UUID.randomUUID()}.db"
