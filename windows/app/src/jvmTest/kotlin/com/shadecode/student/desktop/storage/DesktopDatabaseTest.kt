@@ -84,7 +84,7 @@ class DesktopDatabaseTest {
                 "physics",
                 listOf(DesktopLesson("remote-2", "physics", "Forces", "Newton's laws", "", "standard", """[{"content":"A resultant force changes momentum."}]""", updatedAt = 5L)),
             )
-            assertEquals(listOf("remote-2", "local:note-1"), database.lessonsForSubject("physics").map { it.id }.sorted())
+            assertEquals(listOf("local:note-1", "remote-2"), database.lessonsForSubject("physics").map { it.id }.sorted())
             assertEquals(0.75f, database.progressForLesson("remote-1")?.progress)
             assertEquals(1, database.pendingSync().size)
         }
