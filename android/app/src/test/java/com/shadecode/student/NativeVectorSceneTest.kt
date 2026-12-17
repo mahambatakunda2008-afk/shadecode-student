@@ -39,6 +39,23 @@ class NativeVectorSceneTest {
         assertTrue(diagnostics.errors.any { it.contains("outside the scene") })
     }
 
+    @Test fun accessibilitySummaryIncludesDistinctDiagramLabels() {
+        val scene = NativeVectorScene(
+            width = 100f,
+            height = 100f,
+            description = "A force diagram",
+            elements = listOf(
+                NativeVectorElement("force", "arrow", listOf(NativeVectorPoint(1f, 1f), NativeVectorPoint(90f, 1f)), label = "Force"),
+                NativeVectorElement("weight", "arrow", listOf(NativeVectorPoint(1f, 1f), NativeVectorPoint(1f, 90f)), label = "Weight"),
+                NativeVectorElement("duplicate", "text", listOf(NativeVectorPoint(4f, 4f)), label = "Force"),
+            ),
+        )
+        assertEquals(
+            "A force diagram. Diagram labels: Force, Weight.",
+            nativeVectorAccessibilityDescription(scene),
+        )
+    }
+
     @Test fun animationClockIsBoundedAndHonoursReducedMotion() {
         assertEquals(0f, nativeVectorAnimationProgress(0, 1000, false))
         assertEquals(0.5f, nativeVectorAnimationProgress(500, 1000, false))
