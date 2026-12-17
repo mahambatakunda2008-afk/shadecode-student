@@ -1,0 +1,111 @@
+package com.shadecode.student
+
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+/**
+ * App-owned offline Flite synthesis and PCM playback.
+ *
+ * No Android TextToSpeech service or network voice provider is used.
+ */
+internal object NativeFliteEngine {
+    init {
+        System.loadLibrary("shadecode_cortex_native")
+    }
+
+    external fun nativeSampleRate(): Int
+    external fun nativeSynthesize(text: String): ShortArray?
+}
+
+internal class NativeFliteSpeechPlayer {
+    private val playbackMutex = Mutex()
+
+    @Volatile
+    private var activeTrack: AudioTrack? = null
+
+    suspend fun speak(chunks: List<String>) = playbackMutex.withLock {
+        withContext(Dispatchers.IO) {
+            val sampleRate = NativeFliteEngine.nativeSampleRate()
+            require(sampleRate in 4_000..48_000) { "Embedded speech voice is unavailable." }
+            val minBuffer = AudioTrack.getMinBufferSize(
+                sampleRate,
+                AudioFormat.CHANNEL_OUT_MONO,
+                AudioFormat.ENCODING_PCM_16BIT,
+            )
+            check(minBuffer > 0) { "Android audio output is unavailable." }
+
+            val track = AudioTrack.Builder()
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build(),
+                )
+                .setAudioFormat(
+                    AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(sampleRate)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .build(),
+                )
+                .setBufferSizeInBytes(maxOf(minBuffer, 8_192))
+                .setTransferMode(AudioTrack.MODE_STREAM)
+                .build()
+
+            activeTrack = track
+            try {
+                track.play()
+                for (chunk in chunks) {
+                    currentCoroutineContext().ensureActive()
+                    if (chunk.isBlank()) continue
+                    val pcm = NativeFliteEngine.nativeSynthesize(chunk)
+                        ?: throw IllegalStateException("The embedded voice could not synthesize this lesson section.")
+                    var offset = 0
+                    while (offset < pcm.size) {
+                        currentCoroutineContext().ensureActive()
+                        val written = track.write(
+                            pcm,
+                            offset,
+                            minOf(pcm.size - offset, 4_096),
+                            AudioTrack.WRITE_BLOCKING,
+                        )
+                        check(written > 0) { "Audio playback stopped unexpectedly." }
+                        offset += written
+                    }
+                }
+                // Wait until queued PCM has drained before releasing the track.
+                while (track.playbackHeadPosition.toLong() < trackBufferFrames(track)) {
+                    currentCoroutineContext().ensureActive()
+                    kotlinx.coroutines.yield()
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } finally {
+                if (activeTrack === track) activeTrack = null
+                runCatching { track.pause() }
+                runCatching { track.flush() }
+                runCatching { track.stop() }
+                track.release()
+            }
+        }
+    }
+
+    /** Stop current playback immediately. The caller should also cancel its speak job. */
+    fun stop() {
+        val track = activeTrack ?: return
+        runCatching { track.pause() }
+        runCatching { track.flush() }
+        runCatching { track.stop() }
+    }
+
+    private fun trackBufferFrames(track: AudioTrack): Long =
+        track.playbackHeadPosition.toLong() + track.bufferSizeInFrames.toLong()
+}
