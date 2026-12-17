@@ -50,6 +50,8 @@ internal fun extractNativePractice(lesson: NativeLessonEntity): List<NativePract
             val explanation = firstText(block, "explanation", "reasoning")
                 .takeIf { it.isNotBlank() && it != prompt }
                 ?: firstText(block, "solution", "workedSolution").takeIf { it.isNotBlank() && it != prompt }
+                ?: example?.let { firstText(it, "reasoning") }?.takeIf { it.isNotBlank() && it != prompt }
+                ?: example?.let { firstText(it, "solution") }?.takeIf { it.isNotBlank() && it != prompt && it != answer }
             add(NativePracticeQuestion("${lesson.id}:$i", lesson.title, prompt, options, answer, explanation))
         }
     }
