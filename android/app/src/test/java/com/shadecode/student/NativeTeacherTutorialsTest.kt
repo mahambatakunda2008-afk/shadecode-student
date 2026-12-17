@@ -37,7 +37,7 @@ class NativeTeacherTutorialsTest {
                 "version":3,
                 "blocks":[
                   {"id":"a","type":"text","title":"What is a force?","content":"A force is a push or pull."},
-                  {"id":"b","type":"graph","title":"Force vector","content":"The arrow shows direction.","data":{"points":[]},"visual":{"width":100,"height":60,"description":"Force to the right","elements":[{"id":"force","type":"arrow","points":[{"x":10,"y":30},{"x":90,"y":30}],"label":"F"}]}},
+                  {"id":"b","type":"graph","title":"Force vector","content":"The arrow shows direction.","data":{"points":[]},"visual":{"width":100,"height":60,"description":"Force to the right","elements":[{"id":"force","type":"arrow","points":[{"x":10,"y":30},{"x":90,"y":30}],"label":"F"}]},"caption":"The arrow points right."},
                   {"id":"c","type":"image","title":"Photo","storagePath":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111/photo.png","alt":"A photo","caption":"Force experiment"}
                 ]
               }
@@ -54,6 +54,7 @@ class NativeTeacherTutorialsTest {
         assertEquals(3, blocks.size)
         assertEquals("A force is a push or pull.", blocks[0].content)
         assertNotNull(blocks[1].visual)
+        assertEquals("The arrow points right.", blocks[1].caption)
         assertEquals("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111/photo.png", blocks[2].mediaPath)
         assertEquals("A photo", blocks[2].altText)
         assertEquals("Force experiment", blocks[2].caption)
