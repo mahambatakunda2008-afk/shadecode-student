@@ -68,7 +68,7 @@ class NativeCloudCortex(
                 title = title.take(255),
                 description = if (recovered) "Cloud save failed. This generated lesson is preserved on this device and queued for recovery." else value.optString("description").ifBlank { "A Cortex lesson on ${topic.trim()}" }.take(1000),
                 difficulty = value.optString("difficulty").ifBlank { "medium" },
-                blocksJson = normalizeBlocks(blocks),
+                blocksJson = normalizedBlocks,
                 progress = 0f,
             )
         } catch (_: Exception) {
