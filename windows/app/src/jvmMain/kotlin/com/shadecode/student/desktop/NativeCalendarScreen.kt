@@ -168,8 +168,8 @@ fun NativeCalendarScreen(database: DesktopDatabase) {
                         onClick = {
                             try {
                                 val eventDate = LocalDate.parse(date)
-                                val start = if (allDay) eventDate.atStartOfDay(zone) else LocalDateTime.of(eventDate, LocalTime.parse(startTime))
-                                val end = if (allDay) eventDate.plusDays(1).atStartOfDay(zone) else LocalDateTime.of(eventDate, LocalTime.parse(endTime))
+                                val start = if (allDay) eventDate.atStartOfDay() else LocalDateTime.of(eventDate, LocalTime.parse(startTime))
+                                val end = if (allDay) eventDate.plusDays(1).atStartOfDay() else LocalDateTime.of(eventDate, LocalTime.parse(endTime))
                                 require(end.isAfter(start)) { "End time must be after start time." }
                                 database.saveCalendarEvent(
                                     DesktopCalendarEvent(
