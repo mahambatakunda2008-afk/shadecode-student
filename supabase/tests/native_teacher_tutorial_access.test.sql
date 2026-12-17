@@ -35,6 +35,16 @@ begin
     raise exception 'learner read policy must be authenticated, published-only and profile-subject scoped';
   end if;
 
+  if (
+    select count(*) from pg_policies
+    where schemaname = 'public'
+      and tablename = 'teacher_tutorials'
+      and cmd = 'SELECT'
+      and 'authenticated' = any(roles::text[])
+  ) <> 1 then
+    raise exception 'authenticated tutorial reads should use one consolidated SELECT policy';
+  end if;
+
   if exists (
     select 1 from pg_policies
     where schemaname = 'public'
