@@ -59,7 +59,7 @@ class NativeApi {
 
     /** Read only published teacher tutorials. RLS limits rows to this learner's configured subjects. */
     fun loadTeacherTutorialSummaries(session: NativeSession, selectedSubject: String): List<NativeTeacherTutorialSummary> {
-        val path = "/rest/v1/teacher_tutorials?select=id,title,subject,topic,summary,version,published_at&status=eq.published&order=published_at.desc&limit=200"
+        val path = "/rest/v1/teacher_tutorials?select=id,title,subject,topic,summary,version,published_at&status=eq.published&subject=eq.${nativeTeacherTutorialQueryValue(selectedSubject)}&order=published_at.desc&limit=200"
         return parseNativeTeacherTutorialSummaries(
             request("GET", path, accessToken = session.accessToken),
             selectedSubject,
