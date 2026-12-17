@@ -312,4 +312,41 @@ class NativePracticePersistenceTest {
         }
     }
 
+
+    @Test
+    fun latestAttemptUsesMostRecentlyUpdatedWhenStartTimesMatch() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val databaseName = "practice-tied-start-test.db"
+        val subjectId = "subject-tied-start"
+        val startedAt = System.currentTimeMillis()
+        fun attempt(id: String, updatedAt: Long) = NativePracticeAttemptEntity(
+            attemptId = id,
+            subjectId = subjectId,
+            questionsJson = "[]",
+            answersJson = "[]",
+            confirmedJson = "[]",
+            currentIndex = 0,
+            status = "in_progress",
+            startedAt = startedAt,
+            updatedAt = updatedAt,
+        )
+
+        try {
+            val database = Room.databaseBuilder(context, NativeDatabase::class.java, databaseName).build()
+            try {
+                val older = attempt("attempt-older", startedAt + 1)
+                val newer = attempt("attempt-newer", startedAt + 2)
+                database.practiceAttempts().save(newer)
+                database.practiceAttempts().save(older)
+
+                assertEquals(newer, database.practiceAttempts().latest(subjectId))
+                assertEquals(listOf(newer, older), database.practiceAttempts().history(subjectId))
+            } finally {
+                database.close()
+            }
+        } finally {
+            context.deleteDatabase(databaseName)
+        }
+    }
+
 }
