@@ -169,6 +169,54 @@ class DesktopDatabase private constructor(
         }
     }
 
+
+    @Synchronized
+    fun saveTask(task: DesktopTask) {
+        require(task.id.isNotBlank() && task.title.isNotBlank()) { "A task needs an ID and title." }
+        connection.prepareStatement(
+            """
+            INSERT INTO tasks(id, title, notes, due_at, completed, created_at, updated_at)
+            VALUES(?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET title=excluded.title, notes=excluded.notes,
+                due_at=excluded.due_at, completed=excluded.completed, updated_at=excluded.updated_at
+            """.trimIndent(),
+        ).use { s ->
+            s.setString(1, task.id); s.setString(2, task.title); s.setString(3, task.notes)
+            if (task.dueAt == null) s.setNull(4, java.sql.Types.BIGINT) else s.setLong(4, task.dueAt)
+            s.setInt(5, if (task.completed) 1 else 0)
+            s.setLong(6, task.createdAt); s.setLong(7, task.updatedAt)
+            s.executeUpdate()
+        }
+    }
+
+    @Synchronized
+    fun tasks(includeCompleted: Boolean = true): List<DesktopTask> {
+        val sql = if (includeCompleted) {
+            "SELECT id, title, notes, due_at, completed, created_at, updated_at FROM tasks ORDER BY completed ASC, CASE WHEN due_at IS NULL THEN 1 ELSE 0 END, due_at ASC, created_at DESC"
+        } else {
+            "SELECT id, title, notes, due_at, completed, created_at, updated_at FROM tasks WHERE completed=0 ORDER BY CASE WHEN due_at IS NULL THEN 1 ELSE 0 END, due_at ASC, created_at DESC"
+        }
+        return connection.prepareStatement(sql).use { s ->
+            s.executeQuery().use { r ->
+                buildList {
+                    while (r.next()) {
+                        val due = r.getLong("due_at")
+                        add(DesktopTask(r.getString("id"), r.getString("title"), r.getString("notes"),
+                            if (r.wasNull()) null else due, r.getInt("completed") == 1,
+                            r.getLong("created_at"), r.getLong("updated_at")))
+                    }
+                }
+            }
+        }
+    }
+
+    @Synchronized
+    fun deleteTask(taskId: String) {
+        connection.prepareStatement("DELETE FROM tasks WHERE id=?").use { s ->
+            s.setString(1, taskId); s.executeUpdate()
+        }
+    }
+
     @Synchronized
     fun acknowledgeSync(operationId: String) {
         connection.prepareStatement("DELETE FROM pending_sync WHERE account_id=? AND operation_id=?").use { s ->
@@ -194,7 +242,7 @@ class DesktopDatabase private constructor(
     )
 
     companion object {
-        private const val SCHEMA_VERSION = 1
+        private const val SCHEMA_VERSION = 2
 
         /** The account identifier is hashed for the filename, not stored in directory names. */
         fun open(applicationDataDirectory: Path, accountId: String): DesktopDatabase {
@@ -253,7 +301,7 @@ class DesktopDatabase private constructor(
                             operation TEXT NOT NULL, payload TEXT NOT NULL, created_at INTEGER NOT NULL)""")
                         s.execute("CREATE INDEX idx_lessons_subject_updated ON lessons(subject_id, updated_at DESC)")
                         s.execute("CREATE INDEX idx_pending_sync_account_created ON pending_sync(account_id, created_at, operation_id)")
-                        s.execute("PRAGMA user_version=$SCHEMA_VERSION")
+                        s.execute("PRAGMA user_version=1")
                     }
                     connection.commit()
                 } catch (error: Throwable) {
@@ -264,6 +312,26 @@ class DesktopDatabase private constructor(
                 }
             }
         }
+
+            if (version == 1) {
+                connection.autoCommit = false
+                try {
+                    connection.createStatement().use { s ->
+                        s.execute("""CREATE TABLE tasks (
+                            id TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL, notes TEXT NOT NULL DEFAULT '',
+                            due_at INTEGER NULL, completed INTEGER NOT NULL DEFAULT 0,
+                            created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)""")
+                        s.execute("CREATE INDEX idx_tasks_completed_due ON tasks(completed, due_at, created_at)")
+                        s.execute("PRAGMA user_version=2")
+                    }
+                    connection.commit()
+                } catch (error: Throwable) {
+                    connection.rollback()
+                    throw error
+                } finally {
+                    connection.autoCommit = true
+                }
+            }
 
         private fun sha256(value: String): String =
             MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))
@@ -284,4 +352,14 @@ data class DesktopLessonProgress(
 data class PendingSyncOperation(
     val operationId: String, val accountId: String, val operation: String,
     val payload: String, val createdAt: Long,
+)
+
+data class DesktopTask(
+    val id: String,
+    val title: String,
+    val notes: String = "",
+    val dueAt: Long? = null,
+    val completed: Boolean = false,
+    val createdAt: Long,
+    val updatedAt: Long,
 )
