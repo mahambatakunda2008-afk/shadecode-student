@@ -47,10 +47,11 @@ begin
   end if;
 
   if exists (
-    select 1 from jsonb_array_elements(coalesce(p_completed_session_ids, '[]'::jsonb)) item
-    where jsonb_typeof(item) <> 'string'
-       or length(trim(item #>> '{}')) < 1
-       or length(item #>> '{}') > 200
+    select 1
+    from jsonb_array_elements(coalesce(p_completed_session_ids, '[]'::jsonb)) as items(item)
+    where jsonb_typeof(items.item) <> 'string'
+       or length(trim(items.item #>> '{}')) < 1
+       or length(items.item #>> '{}') > 200
   ) then
     raise exception 'Completed session ids must be non-empty strings';
   end if;
@@ -68,8 +69,19 @@ begin
     select 1 from jsonb_each(coalesce(p_completed_at_by_session, '{}'::jsonb)) entry
     where length(entry.key) < 1 or length(entry.key) > 200
        or jsonb_typeof(entry.value) <> 'string'
+       or (entry.value #>> '{}')::timestamptz > now() + interval '5 minutes'
   ) then
-    raise exception 'Completion timestamps must be strings';
+    raise exception 'Completion timestamps must be valid, non-future timestamps';
+  end if;
+
+  if exists (
+    select 1 from jsonb_object_keys(coalesce(p_actual_duration_minutes_by_session, '{}'::jsonb)) as keys(session_id)
+    where not (coalesce(p_completed_session_ids, '[]'::jsonb) ? keys.session_id)
+  ) or exists (
+    select 1 from jsonb_object_keys(coalesce(p_completed_at_by_session, '{}'::jsonb)) as keys(session_id)
+    where not (coalesce(p_completed_session_ids, '[]'::jsonb) ? keys.session_id)
+  ) then
+    raise exception 'Duration and timestamp entries must belong to completed sessions';
   end if;
 
   insert into public.study_plan_progress (
