@@ -50,17 +50,35 @@ describe("tutorial block validation", () => {
   });
 
 
-  it("accepts a native preset illustration on a graph block and rejects unsafe scenes", () => {
-    const accepted = validateTutorialBlocks([
+  it("accepts preset and custom native scenes only on graph blocks", () => {
+    const preset = validateTutorialBlocks([
       { id: blockId, type: "graph", data: { points: [{ x: 0, y: 0 }, { x: 1, y: 1 }] }, visual: { preset: "quadratic-graph" } },
     ], author);
-    expect(accepted.ok).toBe(true);
-    if (accepted.ok) expect(accepted.blocks[0].visual).toEqual({ preset: "quadratic-graph" });
+    expect(preset.ok).toBe(true);
+    if (preset.ok) expect(preset.blocks[0].visual).toEqual({ preset: "quadratic-graph" });
 
-    const rejected = validateTutorialBlocks([
+    const custom = validateTutorialBlocks([
+      {
+        id: blockId,
+        type: "graph",
+        data: { points: [{ x: 0, y: 0 }, { x: 1, y: 1 }] },
+        visual: {
+          width: 100, height: 60, description: "A force vector",
+          elements: [{ id: "force", type: "arrow", points: [{ x: 10, y: 30 }, { x: 90, y: 30 }], label: "F", palette: "accent" }],
+        },
+      },
+    ], author);
+    expect(custom.ok).toBe(true);
+
+    const unsafe = validateTutorialBlocks([
       { id: blockId, type: "graph", data: { points: [] }, visual: { preset: "load-remote-code" } },
     ], author);
-    expect(rejected.ok).toBe(false);
+    expect(unsafe.ok).toBe(false);
+
+    const wrongBlock = validateTutorialBlocks([
+      { id: blockId, type: "text", content: "A note", visual: { preset: "waves" } },
+    ], author);
+    expect(wrongBlock.ok).toBe(false);
   });
 
   it("rejects malformed video IDs and oversized text", () => {
