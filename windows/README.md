@@ -25,6 +25,7 @@ Requires JDK 17 or later and the repository's Gradle 8.13 toolchain.
 - Each authenticated learner has a separate SQLite database under Windows LocalAppData.
 - The Learn area reads the authenticated learner's profile, enrolled subjects and readable lesson blocks from the existing Supabase tables.
 - Downloaded lessons and progress are available from local SQLite after the network is disconnected.
+- The Tasks area supports creating, completing and deleting learner tasks entirely offline; task records persist across application restarts.
 - Lesson progress is committed locally with a durable, account-scoped outbox operation in the same SQLite transaction.
 - Supported lesson-progress outbox operations retry through the authenticated Supabase REST API. An operation is removed only after the server confirms the learner's lesson row was updated.
 - Content refresh is learner-triggered after the initial download, avoiding a full lesson download every time the desktop app starts.
@@ -39,7 +40,7 @@ Requires JDK 17 or later and the repository's Gradle 8.13 toolchain.
 - Existing Android Room data and migrations must not be rewritten as part of the initial Windows work.
 - The Windows SQLite database is currently **not encrypted**. DPAPI protects the saved authentication session, not lesson content or the SQLite database itself.
 - The current sync adapter intentionally supports lesson progress only. Unknown outbox operation types are retained, not silently discarded.
-- Profile/subject onboarding, full profile editing, tasks, timetable, papers, assessments, Cortex and notifications still need native Windows implementations.
+- Profile/subject onboarding, full profile editing, timetable, papers, assessments, Cortex and notifications still need native Windows implementations.
 
 ## Verification
 
