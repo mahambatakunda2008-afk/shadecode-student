@@ -99,11 +99,11 @@ object IcsCalendarCodec {
         val startValue = parseDate(startProperty, defaultZone)
         val endProperty = properties["DTEND"]
         val endValue = endProperty?.let { parseDate(it, defaultZone) }
-            ?: if (startValue.allDay) startValue.instant.plusMillis(86_400_000L)
-            else startValue.instant.plusMillis(3_600_000L)
-        require(endValue.instant > startValue.instant) { "An imported event must have a positive duration." }
+            ?: if (startValue.second) startValue.first.plusMillis(86_400_000L)
+            else startValue.first.plusMillis(3_600_000L)
+        require(endValue.first > startValue.first) { "An imported event must have a positive duration." }
         val uid = properties["UID"]?.value?.let(::unescape)?.takeIf { it.isNotBlank() }
-        val zoneId = startValue.zone.id
+        val zoneId = startValue.third.id
         return DesktopCalendarEvent(
             id = UUID.randomUUID().toString(),
             source = "ics",
@@ -111,29 +111,29 @@ object IcsCalendarCodec {
             title = properties["SUMMARY"]?.value?.let(::unescape)?.ifBlank { "Untitled event" } ?: "Untitled event",
             description = properties["DESCRIPTION"]?.value?.let(::unescape) ?: "",
             location = properties["LOCATION"]?.value?.let(::unescape) ?: "",
-            startAt = startValue.instant.toEpochMilli(),
-            endAt = endValue.instant.toEpochMilli(),
-            allDay = startValue.allDay,
+            startAt = startValue.first.toEpochMilli(),
+            endAt = endValue.first.toEpochMilli(),
+            allDay = startValue.second,
             timeZoneId = zoneId,
             updatedAt = System.currentTimeMillis(),
         )
     }
 
-    private data class ParsedDate(val instant: Instant, val allDay: Boolean, val zone: ZoneId)
+    
 
-    private fun parseDate(property: Property, defaultZone: ZoneId): ParsedDate {
+    private fun parseDate(property: Property, defaultZone: ZoneId): Triple<Instant, Boolean, ZoneId> {
         val value = property.value
         if (property.parameters["VALUE"]?.uppercase() == "DATE" || (value.length == 8 && !value.contains('T'))) {
             val day = LocalDate.parse(value, date)
-            return ParsedDate(day.atStartOfDay(defaultZone).toInstant(), true, defaultZone)
+            return Triple(day.atStartOfDay(defaultZone).toInstant(), true, defaultZone)
         }
         if (value.endsWith("Z")) {
             val raw = value.dropLast(1)
             val local = parseLocalDateTime(raw)
-            return ParsedDate(local.toInstant(ZoneOffset.UTC), false, ZoneOffset.UTC)
+            return Triple(local.toInstant(ZoneOffset.UTC), false, ZoneOffset.UTC)
         }
         val zone = property.parameters["TZID"]?.let(ZoneId::of) ?: defaultZone
-        return ParsedDate(parseLocalDateTime(value).atZone(zone).toInstant(), false, zone)
+        return Triple(parseLocalDateTime(value).atZone(zone).toInstant(), false, zone)
     }
 
     private fun parseLocalDateTime(value: String): LocalDateTime =
