@@ -28,5 +28,5 @@ Meta's language inventory includes Shona (`sna_Latn`) and English. This establis
 - This 300M model is a baseline, not a final natural Shona voice or a guarantee of real-time performance on every Android device.
 - It currently returns utterance-level text, not reliable word-level language tags, timestamps or speaker diarization.
 - Shona urban forms, youth register, regional variation, classroom noise and Shona-English code-switching need separate local evaluation and improvement.
-- The first capture path is bounded to five MiB of PCM16 per recording. Long lectures require segmentation and later stitching.
+- The first capture path is bounded to five MiB of WAV payload per recording. The runtime segments long recordings into 30-second CTC windows with a half-second overlap and removes exact repeated boundary words. This is basic chunk stitching, not word-level forced alignment.
 - Keep the online route available as a consent-gated enhancement; the offline baseline remains the privacy-preserving default once installed.
