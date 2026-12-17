@@ -147,7 +147,7 @@ class NativeApi {
     }
 
     /** Fetch a bounded page of durable lesson changes after the stored revision. */
-    fun loadLessonChanges(
+    internal fun loadLessonChanges(
         session: NativeSession,
         subjectId: String,
         afterRevision: Long,
