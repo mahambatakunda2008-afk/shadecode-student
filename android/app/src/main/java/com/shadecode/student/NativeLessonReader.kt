@@ -96,7 +96,7 @@ internal fun nativeLessonResumeIndex(progress: Float, blockCount: Int): Int =
         (progress.coerceIn(0f, 1f) * blockCount).toInt().coerceIn(0, blockCount - 1)
 
 internal fun nativeLessonRestoredProgress(cachedProgress: Float?, lessonProgress: Float): Float =
-    (cachedProgress ?: lessonProgress).coerceIn(0f, 1f)
+    maxOf(cachedProgress ?: 0f, lessonProgress).coerceIn(0f, 1f)
 
 internal fun nativeLessonNextProgress(currentProgress: Float, requestedProgress: Float): Float =
     maxOf(currentProgress.coerceIn(0f, 1f), requestedProgress.coerceIn(0f, 1f))
