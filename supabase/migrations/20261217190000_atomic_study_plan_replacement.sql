@@ -18,7 +18,7 @@ begin
   if v_user is null then
     raise exception 'Authentication required' using errcode = '28000';
   end if;
-  if jsonb_typeof(p_plan) <> 'object' then
+  if jsonb_typeof(p_plan) is distinct from 'object' then
     raise exception 'A study plan object is required' using errcode = '22023';
   end if;
   if p_plan->>'userId' is distinct from v_user::text then
@@ -34,7 +34,7 @@ begin
     raise exception 'Study plan goals are required' using errcode = '22023';
   end if;
   v_target_grade := v_goal->>'targetGrade';
-  if v_target_grade not in ('A*', 'A', 'B', 'C', 'D', 'E', 'U') then
+  if v_target_grade is null or v_target_grade not in ('A*', 'A', 'B', 'C', 'D', 'E', 'U') then
     raise exception 'Invalid target grade' using errcode = '22023';
   end if;
   begin
@@ -43,10 +43,11 @@ begin
   exception when others then
     raise exception 'Invalid study plan date or weekly hours' using errcode = '22023';
   end;
-  if v_exam_date <= current_date or v_available_hours <= 0 or v_available_hours > 168 then
+  if v_exam_date is null or v_available_hours is null
+     or v_exam_date <= current_date or v_available_hours <= 0 or v_available_hours > 168 then
     raise exception 'Exam date or weekly study hours are outside the allowed range' using errcode = '22023';
   end if;
-  if jsonb_typeof(v_goal->'subjects') <> 'array'
+  if jsonb_typeof(v_goal->'subjects') is distinct from 'array'
      or jsonb_array_length(v_goal->'subjects') < 1
      or jsonb_array_length(v_goal->'subjects') > 30 then
     raise exception 'Study plan must contain between 1 and 30 subjects' using errcode = '22023';
@@ -60,7 +61,7 @@ begin
   end if;
   select array_agg(distinct value) into v_subjects
   from jsonb_array_elements_text(v_goal->'subjects') as subjects(value);
-  if jsonb_typeof(coalesce(v_goal->'prioritySubjects', '[]'::jsonb)) <> 'array' then
+  if jsonb_typeof(coalesce(v_goal->'prioritySubjects', '[]'::jsonb)) is distinct from 'array' then
     raise exception 'Priority subjects must be an array' using errcode = '22023';
   end if;
   if exists (
