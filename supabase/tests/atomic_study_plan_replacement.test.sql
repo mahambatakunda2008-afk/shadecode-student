@@ -53,6 +53,19 @@ begin
   end if;
 
   begin
+    insert into public.study_plans (
+      id, user_id, target_grade, exam_date, available_hours_per_week,
+      subjects, plan, is_active
+    ) values (
+      gen_random_uuid(), v_user, 'A', current_date + 60, 8,
+      array['Mathematics'], '{}'::jsonb, true
+    );
+    raise exception 'Database allowed a second active plan for one learner';
+  exception when unique_violation then
+    null;
+  end;
+
+  begin
     perform public.replace_study_plan(jsonb_set(v_plan, '{userId}', to_jsonb(v_other)));
     raise exception 'RPC accepted a plan owned by a different learner';
   exception when others then
