@@ -113,8 +113,19 @@ internal fun validateNativeVectorScene(json: String): NativeVectorValidationResu
                 errors += "Element '$id' uses an unsupported palette token."
             }
             val points = item.opt("points") as? JSONArray
-            if (points == null || points.length() !in (if (type == "circle" || type == "text") 1..64 else 2..64)) {
-                errors += "Element '$id' has an invalid number of points."
+            val pointCountValid = points != null && when (type) {
+                "circle", "text" -> points.length() == 1
+                "line", "arrow", "rect" -> points.length() == 2
+                "polyline" -> points.length() in 2..64
+                else -> false
+            }
+            if (!pointCountValid) {
+                val requirement = when (type) {
+                    "circle", "text" -> "exactly 1 point"
+                    "line", "arrow", "rect" -> "exactly 2 points"
+                    else -> "2 to 64 points"
+                }
+                errors += "Element '$id' must contain $requirement."
                 continue
             }
             for (pointIndex in 0 until points.length()) {
