@@ -23,6 +23,9 @@ describe("native generated lesson recovery contract", () => {
     expect(edgeFunction).toContain("{example}");
     expect(nativeClient).toContain('block.optJSONArray("steps")');
     expect(nativeClient).toContain('block.optJSONObject("example")');
+    expect(edgeFunction).toContain('b.correctAnswer==="string"');
+    expect(edgeFunction).toContain('b.explanation==="string"');
+    expect(nativeClient).toContain('"correctAnswer", "explanation", "reasoning", "solution"');
   });
 
   it("reads recoverable lesson content on Android instead of discarding a failed save response", () => {
