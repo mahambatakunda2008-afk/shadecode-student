@@ -55,6 +55,7 @@ describe("local study plan progress contract", () => {
       planId: "plan-1",
       completedSessionIds: ["session-1", "not-in-this-plan"],
       actualDurationMinutesBySession: { "session-1": 38 },
+      completedAtBySession: { "session-1": "2026-11-26T10:00:00.000Z" },
       updatedAt: "2026-11-26T10:00:00.000Z",
     });
     expect(restored).toHaveLength(1);
@@ -63,6 +64,7 @@ describe("local study plan progress contract", () => {
       planId: "different-plan",
       completedSessionIds: ["session-1"],
       actualDurationMinutesBySession: {},
+      completedAtBySession: {},
       updatedAt: "2026-11-26T10:00:00.000Z",
     })).toEqual([]);
   });
