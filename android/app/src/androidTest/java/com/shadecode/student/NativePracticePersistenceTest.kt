@@ -160,6 +160,44 @@ class NativePracticePersistenceTest {
     }
 
     @Test
+    fun examHistoryRemainsIsolatedBetweenLearnerDatabases() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val accountA = "exam-history-a-${UUID.randomUUID()}"
+        val accountB = "exam-history-b-${UUID.randomUUID()}"
+        val nameA = NativeDatabase.databaseName(accountA)
+        val nameB = NativeDatabase.databaseName(accountB)
+        fun completed(accountId: String, id: String, percentage: Int) = NativeExamAttemptEntity(
+            accountId = accountId,
+            attemptId = id,
+            subject = "Physics",
+            paperJson = """{"title":"Forces"}""",
+            questionsJson = "[]",
+            answersJson = "{}",
+            secondsLeft = 0,
+            taking = false,
+            savedAt = System.currentTimeMillis(),
+            deadlineMillis = 0L,
+            reportJson = """{"percentage":$percentage}""",
+        )
+        try {
+            val dbA = Room.databaseBuilder(context, NativeDatabase::class.java, nameA).build()
+            val dbB = Room.databaseBuilder(context, NativeDatabase::class.java, nameB).build()
+            try {
+                dbA.examAttempts().savePreservingCompletedHistory(completed(accountA, "result-a", 91))
+                dbB.examAttempts().savePreservingCompletedHistory(completed(accountB, "result-b", 64))
+                assertEquals(listOf("result-a"), dbA.examHistory().recent().map { it.attemptId })
+                assertEquals(listOf("result-b"), dbB.examHistory().recent().map { it.attemptId })
+            } finally {
+                dbA.close()
+                dbB.close()
+            }
+        } finally {
+            context.deleteDatabase(nameA)
+            context.deleteDatabase(nameB)
+        }
+    }
+
+    @Test
     fun unfinishedAttemptSurvivesDatabaseCloseAndReopen() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val databaseName = "practice-recovery-${UUID.randomUUID()}.db"
