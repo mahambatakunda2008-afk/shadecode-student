@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.shadecode.student.desktop.calendar.IcsCalendarCodec
 import com.shadecode.student.desktop.storage.DesktopCalendarEvent
 import com.shadecode.student.desktop.storage.DesktopDatabase
 import java.time.Instant
@@ -36,6 +37,8 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.UUID
+import javax.swing.JFileChooser
+import javax.swing.filechooser.FileNameExtensionFilter
 
 private val CalendarMuted = Color(0xFF9AAAC2)
 private val CalendarWhite = Color(0xFFF4F7FC)
@@ -77,6 +80,37 @@ fun NativeCalendarScreen(database: DesktopDatabase) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Next 30 days", color = CalendarWhite, style = MaterialTheme.typography.titleLarge)
                 Text("Saved on this device · " + events.size + " event(s)", color = CalendarMuted)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = {
+                        val chooser = JFileChooser().apply {
+                            dialogTitle = "Import calendar file"
+                            fileFilter = FileNameExtensionFilter("iCalendar files (*.ics)", "ics")
+                        }
+                        if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
+                            runCatching {
+                                val imported = IcsCalendarCodec.parse(chooser.selectedFile.readText(Charsets.UTF_8), zone)
+                                imported.forEach(database::saveCalendarEvent)
+                                revision++
+                                message = "Imported " + imported.size + " event(s)."
+                            }.onFailure { message = it.message ?: "Could not import this calendar file." }
+                        }
+                    }) { Text("Import .ics") }
+                    OutlinedButton(onClick = {
+                        val chooser = JFileChooser().apply {
+                            dialogTitle = "Export calendar"
+                            selectedFile = java.io.File("shadecode-calendar.ics")
+                            fileFilter = FileNameExtensionFilter("iCalendar files (*.ics)", "ics")
+                        }
+                        if (chooser.showSaveDialog(null) == JFileChooser.APPROVE_OPTION) {
+                            runCatching {
+                                val target = if (chooser.selectedFile.extension.equals("ics", true)) chooser.selectedFile
+                                    else java.io.File(chooser.selectedFile.parentFile, chooser.selectedFile.name + ".ics")
+                                target.writeText(IcsCalendarCodec.export(events), Charsets.UTF_8)
+                                message = "Exported " + events.size + " event(s)."
+                            }.onFailure { message = it.message ?: "Could not export this calendar." }
+                        }
+                    }) { Text("Export .ics") }
+                }
                 if (events.isEmpty()) {
                     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF111B30))) {
                         Column(Modifier.padding(18.dp)) {
