@@ -7,7 +7,7 @@ The Android lesson reader can render small, structured educational visuals witho
 ## Current implementation
 
 - `NativeVectorScene.kt` defines a bounded scene model and parser.
-- `NativeVectorPresets.kt` provides named, deterministic offline presets for forces, transverse waves, coordinate graphs, simple circuits, particle models and process flowcharts.
+- `NativeVectorPresets.kt` provides named, deterministic offline presets for forces, transverse waves, coordinate graphs, simple circuits, particle models, process flowcharts, animal-cell structure, plane-mirror reflection, a beaker and an AND logic gate.
 - Lesson blocks can use `"visual": {"preset": "transverse-wave"}` instead of repeating raw geometry. Unknown preset names are ignored safely, leaving lesson text intact.
 - Supported primitives: line, arrow, polyline, circle, rectangle and text.
 - Scene dimensions are bounded to 1..4096 units; a scene is limited to 128 elements, 64 points per element, and 120 characters per label.
@@ -74,7 +74,7 @@ Teacher authoring and generation must later emit validated scene objects before 
 
 ## Next work
 
-1. Expand presets with curriculum-specific labelled diagrams, including cells, optics, chemistry apparatus and computing flow.
+1. Expand the preset library with more curriculum-accurate structures: plant cells, lenses, circuit variants, titration apparatus, logic gates and algorithm traces.
 2. Add authoring-side validation shared with the native parser and teacher preview support.
 3. Add interactive controls for pause/replay and a learner-controlled motion preference.
 4. Add per-scene size accounting and optional pack inclusion.
