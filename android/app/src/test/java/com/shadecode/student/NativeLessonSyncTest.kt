@@ -6,6 +6,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NativeLessonSyncTest {
+    @Test fun lessonTopicCatalogDeduplicatesAndSortsWithoutBlankEntries() {
+        val topics = org.json.JSONArray()
+            .put(org.json.JSONObject().put("topic", "Vectors"))
+            .put(org.json.JSONObject().put("topic", "Algebra"))
+            .put(org.json.JSONObject().put("topic", "Vectors"))
+            .put(org.json.JSONObject().put("topic", " "))
+            .put(org.json.JSONObject().put("topic", org.json.JSONObject.NULL))
+        assertEquals(listOf("Algebra", "Vectors"), parseNativeLessonTopicCatalog(topics))
+    }
+
+    @Test fun lessonTopicFilterEncodesReservedCharactersExactlyOnce() {
+        assertEquals("&topic=eq.Trigonometry%20%26%20Graphs%2FFunctions", nativeLessonTopicFilter("Trigonometry & Graphs/Functions"))
+        assertFalse(nativeLessonTopicFilter("A+B").contains("%252B"))
+    }
     @Test fun coalescesLessonUpdatesAndRetainsDeletionTombstones() {
         val rows = org.json.JSONArray()
             .put(org.json.JSONObject()
