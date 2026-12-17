@@ -308,7 +308,10 @@ function RevisionBlockCard({ block }: { block: RevisionBlock }) {
 }
 
 function WeekCard({ schedule, isCurrent, isExpanded, onToggle, completedSessions, onSessionComplete }: { schedule: any; isCurrent: boolean; isExpanded: boolean; onToggle: () => void; completedSessions: StudySession[]; onSessionComplete?: (sessionId: string) => void }) {
-  const weekProgress = schedule.progress || 0;
+  const completedIds = new Set(completedSessions.filter((session) => session.completed).map((session) => session.id));
+  const weekProgress = schedule.sessions.length > 0
+    ? Math.round((schedule.sessions.filter((session: StudySession) => completedIds.has(session.id)).length / schedule.sessions.length) * 100)
+    : 0;
 
   return (
     <div style={{ borderRadius: 8, background: isCurrent ? "rgba(99,102,241,0.05)" : "var(--muted)", border: isCurrent ? "1px solid rgba(99,102,241,0.2)" : "1px solid var(--card-border)" }}>
