@@ -276,11 +276,15 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                                 scope.launch {
                                 var savedCount = 0
                                 var attemptedCount = 0
+                                var budgetPaused = false
                                 try {
                                     for (subjectItem in syllabi) {
                                         if (savedCount >= 12) break
                                         val currentBudget = withContext(Dispatchers.IO) { NativeDataUsageTracker.sample(context) }
-                                        if (!currentBudget.supported || currentBudget.budgetReached) break
+                                        if (!currentBudget.supported || currentBudget.budgetReached) {
+                                            budgetPaused = true
+                                            break
+                                        }
                                         val available = withContext(Dispatchers.IO) { api.loadExamPaperFacets(session, subjectItem.id) }
                                         val candidateLevels = (available.levels + subjectItem.levels).distinct()
                                         if (candidateLevels.isEmpty()) continue
@@ -342,7 +346,10 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                                         for (paper in (listOf(questionPaper) + matchingComponents).distinctBy { it.id }) {
                                             if (savedCount >= 12) break
                                             val transferBudget = withContext(Dispatchers.IO) { NativeDataUsageTracker.sample(context) }
-                                            if (!transferBudget.supported || transferBudget.budgetReached) break
+                                            if (!transferBudget.supported || transferBudget.budgetReached) {
+                                                budgetPaused = true
+                                                break
+                                            }
                                             if (NativeOfflinePaperStore.find(context, session.userId, paper.id) != null) continue
                                             attemptedCount++
                                             try {
@@ -357,7 +364,9 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                                         }
                                     }
                                     offlinePapers = withContext(Dispatchers.IO) { NativeOfflinePaperStore.list(context, session.userId) }
-                                    status = if (savedCount > 0) {
+                                    status = if (budgetPaused) {
+                                        "Offline starter pack paused by the data budget. Saved $savedCount PDF(s); continue with individual papers from Exam Hub."
+                                    } else if (savedCount > 0) {
                                         "Offline starter pack ready: saved $savedCount PDF(s). You can now open them without internet."
                                     } else if (attemptedCount == 0) {
                                         "No new starter papers were available to download. Browse the catalogue and try individual papers."
