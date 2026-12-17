@@ -972,6 +972,7 @@ internal fun LearnNativeScreen(
     var generating by remember { mutableStateOf(false) }
     var regeneratingActiveLesson by remember { mutableStateOf(false) }
     var generationMessage by remember { mutableStateOf<String?>(null) }
+    var teacherTutorialMessage by remember { mutableStateOf<String?>(null) }
     var retryLessonSync by remember { mutableStateOf<NativeLessonEntity?>(null) }
     var retryingLessonSync by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -1023,7 +1024,7 @@ internal fun LearnNativeScreen(
         if (openingTeacherTutorialId != null) return
         val selectedSubject = subjects.firstOrNull { it.id == selectedSubjectId } ?: return
         openingTeacherTutorialId = tutorial.id
-        generationMessage = null
+        teacherTutorialMessage = null
         scope.launch {
             try {
                 val remoteResult = withContext(Dispatchers.IO) {
@@ -1046,7 +1047,7 @@ internal fun LearnNativeScreen(
                     }
                 }
                 if (lesson == null) {
-                    generationMessage = "This tutorial could not be downloaded. Connect and try again."
+                    teacherTutorialMessage = "This tutorial could not be downloaded. Connect and try again."
                 } else {
                     activeLesson = lesson
                 }
@@ -1297,7 +1298,7 @@ internal fun LearnNativeScreen(
                     onOpen = { openTeacherTutorial(tutorial) },
                 )
             }
-            generationMessage?.let { message -> item { Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
+            teacherTutorialMessage?.let { message -> item { Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
         }
     }
 }
