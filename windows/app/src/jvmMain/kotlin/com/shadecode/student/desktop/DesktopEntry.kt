@@ -3,9 +3,7 @@ package com.shadecode.student.desktop
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -28,19 +26,32 @@ fun DesktopEntry() {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var config by remember { mutableStateOf(DesktopAppConfig("", "")) }
+    var contentRevision by remember { mutableStateOf(0) }
+    var syncMessage by remember { mutableStateOf("Offline-ready") }
 
     DisposableEffect(accountManager) {
         config = runCatching { accountManager.config() }.getOrDefault(DesktopAppConfig("", ""))
-        val restoreThread = Thread({
-            try {
-                account = accountManager.restore()
+        Thread({
+            val restored = try {
+                accountManager.restore()
             } catch (failure: Exception) {
                 error = failure.message ?: "The saved session could not be restored."
-            } finally {
-                loading = false
+                null
             }
-        }, "shadecode-session-restore").apply { isDaemon = true }
-        restoreThread.start()
+            account = restored
+            loading = false
+            if (restored != null) {
+                syncMessage = "Using local learning cache"
+                runCatching { accountManager.refreshLearningSnapshot() }
+                    .onSuccess { snapshot ->
+                        contentRevision++
+                        syncMessage = "${snapshot.subjects.size} subjects · ${snapshot.lessonCount} lessons refreshed"
+                    }
+                    .onFailure { failure ->
+                        syncMessage = "Offline cache · ${failure.message ?: "sync unavailable"}"
+                    }
+            }
+        }, "shadecode-session-restore").apply { isDaemon = true }.start()
         onDispose { accountManager.close() }
     }
 
@@ -50,7 +61,13 @@ fun DesktopEntry() {
                 CircularProgressIndicator(color = Color(0xFF62D9F5))
             }
         }
-        account != null -> LearningWorkspace(accountEmail = account!!.session.email)
+        account != null -> LearningWorkspace(
+            accountEmail = account!!.session.email,
+            accountId = account!!.session.userId,
+            database = requireNotNull(accountManager.currentDatabase()),
+            contentRevision = contentRevision,
+            syncMessage = syncMessage,
+        )
         else -> SignInScreen(
             initialConfig = config,
             busy = busy,
@@ -69,7 +86,17 @@ fun DesktopEntry() {
                 error = null
                 Thread({
                     try {
-                        account = accountManager.signIn(email, password)
+                        val signedIn = accountManager.signIn(email, password)
+                        account = signedIn
+                        syncMessage = "Signed in · loading learner content"
+                        runCatching { accountManager.refreshLearningSnapshot() }
+                            .onSuccess { snapshot ->
+                                contentRevision++
+                                syncMessage = "${snapshot.subjects.size} subjects · ${snapshot.lessonCount} lessons downloaded"
+                            }
+                            .onFailure { failure ->
+                                syncMessage = "Signed in · local workspace ready · ${failure.message ?: "content sync unavailable"}"
+                            }
                     } catch (failure: Exception) {
                         error = failure.message ?: "Sign-in failed. Check your connection and details."
                     } finally {
