@@ -1,5 +1,16 @@
 -- Verified retrieval progress for the revision queue.
 -- The quiz completion function remains the sole caller of the private helper.
+-- Keep the per-topic evidence scan bounded as learners accumulate events.
+create index if not exists cortex_events_verified_quiz_topic_attempt_idx
+  on public.cortex_events(
+    user_id,
+    (data->>'subjectId'),
+    (data->>'topicId'),
+    (data->>'attemptId'),
+    created_at desc
+  )
+  where type = 'question_attempted' and source = 'lesson_quiz';
+
 -- Idempotent ledger for verified spaced-retrieval progress.
 -- Only server-authored lesson_quiz question events are eligible.
 create table if not exists public.revision_queue_retrieval_progress (
