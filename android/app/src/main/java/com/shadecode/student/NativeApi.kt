@@ -87,17 +87,22 @@ class NativeApi {
         canContinue: () -> Boolean = { true },
     ): List<NativeLessonEntity> {
         val result = mutableListOf<NativeLessonEntity>()
-        var offset = 0
-        while (offset <= MAX_LESSON_ROWS) {
+        var scannedRows = 0
+        var cursorUpdatedAt: String? = null
+        var cursorId: String? = null
+        while (scannedRows <= MAX_LESSON_ROWS) {
             if (!canContinue()) throw NativeContentSyncPausedException()
-            // Probe one row beyond the supported snapshot cap. If more content
-            // exists, fail closed instead of replacing a complete offline cache
-            // with a silently truncated subject.
-            val pageLimit = nativeLessonPageLimit(offset, LESSON_PAGE_SIZE, MAX_LESSON_ROWS)
+            // Keyset pagination prevents inserts or timestamp changes ahead of the
+            // current page from shifting later rows as they would with OFFSET.
+            // Probe one row beyond the cap and fail closed if the snapshot is larger.
+            val pageLimit = nativeLessonPageLimit(scannedRows, LESSON_PAGE_SIZE, MAX_LESSON_ROWS)
+            val cursorFilter = if (cursorUpdatedAt != null && cursorId != null) {
+                nativeLessonKeysetFilter(cursorUpdatedAt, cursorId)
+            } else ""
             val path = "/rest/v1/learn_lessons?select=id,subject_id,topic,title,description,difficulty,blocks,progress,updated_at" +
-                "&user_id=eq.${session.userId}&subject_id=eq.$subjectId&order=updated_at.desc,id.asc&limit=$pageLimit&offset=$offset"
+                "&user_id=eq.${session.userId}&subject_id=eq.$subjectId&order=updated_at.desc,id.asc&limit=$pageLimit$cursorFilter"
             val array = JSONArray(request("GET", path, accessToken = session.accessToken))
-            if (nativeLessonSnapshotOverflowed(offset, array.length(), MAX_LESSON_ROWS)) {
+            if (nativeLessonSnapshotOverflowed(scannedRows, array.length(), MAX_LESSON_ROWS)) {
                 throw IllegalStateException("This subject has more than 1,000 lessons. The offline snapshot was left unchanged.")
             }
             for (i in 0 until array.length()) {
@@ -107,17 +112,24 @@ class NativeApi {
                 val blocksJson = row.opt("blocks")?.toString() ?: "[]"
                 // A remote row is not an offline lesson unless at least one teaching
                 // block survives parsing. Keep older, shorter but readable lessons.
-                if (!nativeLessonHasReadableContent(blocksJson)) continue
-                val remoteUpdatedAt = nativeLessonUpdatedAtMillis(row.optString("updated_at"), System.currentTimeMillis())
-                result += NativeLessonEntity(
-                    id = row.getString("id"), subjectId = row.getString("subject_id"), topic = row.optString("topic"),
-                    title = row.optString("title").ifBlank { row.optString("topic") }, description = row.optString("description"),
-                    difficulty = row.optString("difficulty").ifBlank { "standard" }, blocksJson = blocksJson,
-                    progress = normalizedProgress.toFloat().coerceIn(0f, 1f), updatedAt = remoteUpdatedAt,
-                )
+                if (nativeLessonHasReadableContent(blocksJson)) {
+                    val remoteUpdatedAt = nativeLessonUpdatedAtMillis(row.optString("updated_at"), System.currentTimeMillis())
+                    result += NativeLessonEntity(
+                        id = row.getString("id"), subjectId = row.getString("subject_id"), topic = row.optString("topic"),
+                        title = row.optString("title").ifBlank { row.optString("topic") }, description = row.optString("description"),
+                        difficulty = row.optString("difficulty").ifBlank { "standard" }, blocksJson = blocksJson,
+                        progress = normalizedProgress.toFloat().coerceIn(0f, 1f), updatedAt = remoteUpdatedAt,
+                    )
+                }
             }
+            scannedRows += array.length()
             if (array.length() < pageLimit) return result
-            offset += pageLimit
+            val lastRow = array.optJSONObject(array.length() - 1)
+                ?: throw IllegalStateException("Lesson page ended without a usable cursor. Offline snapshot was left unchanged.")
+            cursorUpdatedAt = lastRow.optString("updated_at").takeIf { it.isNotBlank() && it != "null" }
+                ?: throw IllegalStateException("Lesson page is missing its update timestamp. Offline snapshot was left unchanged.")
+            cursorId = lastRow.optString("id").takeIf { it.isNotBlank() && it != "null" }
+                ?: throw IllegalStateException("Lesson page is missing its ID. Offline snapshot was left unchanged.")
         }
         return result
     }
