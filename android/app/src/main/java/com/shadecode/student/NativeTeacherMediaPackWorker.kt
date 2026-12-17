@@ -63,6 +63,10 @@ internal class NativeTeacherMediaPackWorker(
             if (!usage.supported || usage.budgetReached || usage.remainingBytes <= 0L) {
                 return@withContext Result.success(output(saved, paths.size, "Paused by the daily data budget."))
             }
+            if (NativeTeacherMediaStore.cachedFile(applicationContext, accountId, path) != null) {
+                saved++
+                continue
+            }
             try {
                 NativeTeacherMediaStore.download(
                     context = applicationContext,
@@ -105,8 +109,8 @@ internal class NativeTeacherMediaPackWorker(
         const val KEY_SAVED = "saved"
         const val KEY_TOTAL = "total"
         const val KEY_MESSAGE = "message"
-        const val MAX_IMAGES = 8
-        const val MAX_PACK_BYTES = 8L * 1024L * 1024L
+        const val MAX_IMAGES = 4
+        const val MAX_PACK_BYTES = MAX_IMAGES * NativeTeacherMediaStore.MAX_IMAGE_BYTES
 
         fun enqueue(context: Context, accountId: String, lessonId: String, paths: List<String>, allowMetered: Boolean) {
             val safePaths = paths.filter(::isSafeNativeTeacherMediaObjectPath).distinct().take(MAX_IMAGES)
