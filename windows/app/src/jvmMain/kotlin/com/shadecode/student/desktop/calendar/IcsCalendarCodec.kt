@@ -99,9 +99,9 @@ object IcsCalendarCodec {
         val startValue = parseDate(startProperty, defaultZone)
         val endProperty = properties["DTEND"]
         val endValue = endProperty?.let { parseDate(it, defaultZone) }
-            ?: if (startValue.allDay) startValue.instant.plusMillis(86_400_000L)
+            ?: if (startValue.allDay) startValue.dateTimeInstant.plusMillis(86_400_000L)
             else startValue.dateTimeInstant.plusMillis(3_600_000L)
-        require(endValue.instant > startValue.dateTimeInstant) { "An imported event must have a positive duration." }
+        require(endValue.dateTimeInstant > startValue.dateTimeInstant) { "An imported event must have a positive duration." }
         val uid = properties["UID"]?.value?.let(::unescape)?.takeIf { it.isNotBlank() }
         val zoneId = startValue.zone.id
         return DesktopCalendarEvent(
