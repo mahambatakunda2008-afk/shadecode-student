@@ -300,7 +300,6 @@ private fun NativeLessonBlockCard(number: Int, block: NativeLessonBlock, active:
                     ) {
                         TextButton(
                             onClick = { visualPlaying = !visualPlaying },
-                            enabled = visualReplayKey >= 0,
                         ) {
                             Text(if (visualPlaying) "Pause animation" else "Resume animation")
                         }
