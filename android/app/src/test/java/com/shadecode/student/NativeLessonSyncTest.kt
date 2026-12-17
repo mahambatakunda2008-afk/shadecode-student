@@ -28,7 +28,7 @@ class NativeLessonSyncTest {
             "(updated_at.lt.2026-12-17T10:15:30.123+00:00,and(updated_at.eq.2026-12-17T10:15:30.123+00:00,id.gt.550e8400-e29b-41d4-a716-446655440000))",
             filter,
         )
-        assertTrue(nativeLessonKeysetFilter("2026-12-17T10:15:30.123+00:00", "lesson-id").contains("%252B").not())
+        assertFalse(nativeLessonKeysetFilter("2026-12-17T10:15:30.123+00:00", "lesson-id").contains("%252B"))
     }
 
     @Test fun parsesServerLessonTimestampsAndUsesFallbackForInvalidValues() {
