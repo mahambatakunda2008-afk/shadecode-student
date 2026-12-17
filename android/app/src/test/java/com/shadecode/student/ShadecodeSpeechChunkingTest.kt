@@ -26,7 +26,7 @@ class ShadecodeSpeechChunkingTest {
     @Test
     fun removesRepeatedBoundaryWordsWithoutChangingRemainingText() {
         assertEquals(
-            "mangwanani tinotanga chidzidzo",
+            "tinotanga chidzidzo",
             shadecodeRemoveSpeechChunkOverlap(
                 previous = "Tichasangana mangwanani",
                 current = "MANGWANANI tinotanga chidzidzo",
