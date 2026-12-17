@@ -408,8 +408,7 @@ private fun StudentShell(session: NativeSession, onSignOut: () -> Unit, sessionS
             // preserve the offline cache until the next successful refresh.
             if (loaded.subjects.isEmpty() || remoteSubjects.isNotEmpty()) {
                 withContext(Dispatchers.IO) {
-                    database.subjects().clear()
-                    if (remoteSubjects.isNotEmpty()) database.subjects().replaceAll(remoteSubjects)
+                    database.subjects().replaceSnapshot(remoteSubjects)
                 }
             }
             subjects = withContext(Dispatchers.IO) { database.subjects().all() }
@@ -428,8 +427,7 @@ private fun StudentShell(session: NativeSession, onSignOut: () -> Unit, sessionS
                     try {
                         val refreshed = withContext(Dispatchers.IO) { api.loadSubjects(session, updated) }
                         withContext(Dispatchers.IO) {
-                            database.subjects().clear()
-                            if (refreshed.isNotEmpty()) database.subjects().replaceAll(refreshed)
+                            database.subjects().replaceSnapshot(refreshed)
                         }
                         subjects = withContext(Dispatchers.IO) { database.subjects().all() }
                     } catch (_: Exception) {
