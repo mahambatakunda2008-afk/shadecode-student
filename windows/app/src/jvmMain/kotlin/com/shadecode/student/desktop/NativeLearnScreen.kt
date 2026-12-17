@@ -46,7 +46,7 @@ private data class LessonSection(
 )
 
 @Composable
-fun NativeLearnScreen(database: DesktopDatabase, accountId: String, contentRevision: Int, onProgressSaved: () -> Unit) {
+fun NativeLearnScreen(database: DesktopDatabase, accountId: String, contentRevision: Int, onProgressSaved: () -> Unit, onRefreshContent: () -> Unit) {
     var subjects by remember(database, contentRevision) { mutableStateOf(database.subjects()) }
     var selectedSubject by remember { mutableStateOf<String?>(null) }
     var selectedLesson by remember { mutableStateOf<DesktopLesson?>(null) }
@@ -62,7 +62,7 @@ fun NativeLearnScreen(database: DesktopDatabase, accountId: String, contentRevis
                 Text("Learn", color = Color(0xFFF4F7FC), style = MaterialTheme.typography.headlineSmall)
                 Text("Your enrolled subjects and downloaded lessons, available offline.", color = Color(0xFF9AAAC2))
             }
-            Text(savedMessage, color = Color(0xFF62D9F5), style = MaterialTheme.typography.labelMedium)
+            Column(horizontalAlignment = Alignment.End) { Text(savedMessage, color = Color(0xFF62D9F5), style = MaterialTheme.typography.labelMedium); OutlinedButton(onClick = onRefreshContent) { Text("Refresh content") } }
         }
         when {
             selectedLesson != null -> {
@@ -112,7 +112,7 @@ fun NativeLearnScreen(database: DesktopDatabase, accountId: String, contentRevis
                         Button(
                             onClick = {
                                 val next = (index + 1).coerceAtMost(blocks.lastIndex)
-                                val progress = if (index == blocks.lastIndex) 1f else (next + 1).toFloat() / blocks.size
+                                val progress = (index + 1).toFloat() / blocks.size
                                 persistDesktopProgress(database, accountId, lesson, progress)
                                 onProgressSaved()
                                 sectionIndex = next
@@ -149,7 +149,12 @@ fun NativeLearnScreen(database: DesktopDatabase, accountId: String, contentRevis
                                         Text("${(progress * 100).toInt()}% complete", color = Color(0xFF9AAAC2), style = MaterialTheme.typography.labelSmall)
                                     }
                                     Spacer(Modifier.width(16.dp))
-                                    Button(onClick = { selectedLesson = lesson; sectionIndex = 0 }) { Text("Open") }
+                                    Button(onClick = {
+                                        selectedLesson = lesson
+                                        val count = parseDesktopSections(lesson.blocksJson).size
+                                        val saved = database.progressForLesson(lesson.id)?.progress ?: lesson.progress
+                                        sectionIndex = if (count == 0) 0 else (saved * count).toInt().coerceIn(0, count - 1)
+                                    }) { Text("Open") }
                                 }
                             }
                         }
