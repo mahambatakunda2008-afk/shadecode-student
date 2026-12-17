@@ -65,6 +65,9 @@ class NativeVectorSceneTest {
             assertNotNull(scene)
             assertTrue(scene.elements.isNotEmpty())
             assertTrue(scene.elements.size <= 128)
+            val ascii = renderNativeVectorAscii(scene, 40, 16)
+            assertTrue("ASCII fallback empty for $name", ascii.isNotBlank())
+            assertTrue("ASCII width exceeded for $name", ascii.lines().all { it.length <= 40 })
             scene.elements.forEach { element ->
                 assertTrue(element.points.isNotEmpty())
                 assertTrue(element.points.all { it.x in 0f..scene.width && it.y in 0f..scene.height })
