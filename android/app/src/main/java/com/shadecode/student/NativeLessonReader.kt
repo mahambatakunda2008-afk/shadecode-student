@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
@@ -274,6 +275,7 @@ private fun NativeLessonBlockCard(number: Int, block: NativeLessonBlock, active:
     val surface = if (active) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface
     var visualPlaying by remember(block.visual) { mutableStateOf(true) }
     var visualReplayKey by remember(block.visual) { mutableStateOf(0) }
+    var showAsciiDiagram by remember(block.visual) { mutableStateOf(false) }
     Card(colors = CardDefaults.cardColors(containerColor = surface), shape = MaterialTheme.shapes.large) {
         Column(Modifier.fillMaxWidth().padding(18.dp)) {
             Text(
@@ -292,16 +294,28 @@ private fun NativeLessonBlockCard(number: Int, block: NativeLessonBlock, active:
             }
             block.visual?.let { scene ->
                 Spacer(Modifier.height(12.dp))
-                NativeVectorSceneView(scene, playing = visualPlaying, replayKey = visualReplayKey)
-                if (scene.durationMillis > 0L) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        TextButton(
-                            onClick = { visualPlaying = !visualPlaying },
-                        ) {
-                            Text(if (visualPlaying) "Pause animation" else "Resume animation")
+                if (showAsciiDiagram) {
+                    Text(
+                        renderNativeVectorAscii(scene, columns = 32, rows = 14),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.background, MaterialTheme.shapes.small)
+                            .padding(10.dp),
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                    )
+                } else {
+                    NativeVectorSceneView(scene, playing = visualPlaying, replayKey = visualReplayKey)
+                }
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    TextButton(onClick = { showAsciiDiagram = !showAsciiDiagram }) {
+                        Text(if (showAsciiDiagram) "Show visual" else "Text diagram")
+                    }
+                    if (!showAsciiDiagram && scene.durationMillis > 0L) {
+                        TextButton(onClick = { visualPlaying = !visualPlaying }) {
+                            Text(if (visualPlaying) "Pause" else "Resume")
                         }
                         TextButton(
                             onClick = {
