@@ -75,7 +75,7 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                 !snapshot.supported -> error = "Android cannot measure this app data use reliably, so optional paper downloads are paused. Essential sync still works."
                 snapshot.budgetReached -> error = "Your daily data budget has been reached. Try again after the daily reset."
                 snapshot.warningReached -> {
-                    dataBudgetWarningText = "You have used " + snapshot.usagePercent + "% of today data budget (" + String.format(java.util.Locale.ROOT, "%.1f MB", snapshot.remainingBytes / (1024.0 * 1024.0)) + " remaining). Continue with this optional paper download?"
+                    dataBudgetWarningText = "You have used " + snapshot.usagePercent + "% of today's data budget (" + String.format(java.util.Locale.ROOT, "%.1f MB", snapshot.remainingBytes / (1024.0 * 1024.0)) + " remaining). Continue with this optional paper download?"
                     pendingDataBudgetAction = action
                     showDataBudgetWarning = true
                 }
