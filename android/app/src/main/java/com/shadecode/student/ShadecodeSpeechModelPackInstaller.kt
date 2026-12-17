@@ -82,7 +82,14 @@ internal class ShadecodeSpeechModelPackInstaller(private val modelRoot: File) {
             downloadArchive(manifest, archive, onProgress)
             if (!sha256(archive).equals(manifest.archiveSha256, ignoreCase = true)) { archive.delete(); error("Downloaded model failed its integrity check.") }
             require(staging.mkdir()) { "Could not prepare model installation." }
-            try { extractAndVerify(manifest, archive, staging) } catch (failure: Exception) { archive.delete(); throw failure }
+            try {
+                extractAndVerify(manifest, archive, staging)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                archive.delete()
+                throw failure
+            }
             var movedOld = false
             if (target.exists()) {
                 require(target.renameTo(backup)) { "Could not safely replace the existing model." }
