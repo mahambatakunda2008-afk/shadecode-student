@@ -21,7 +21,7 @@ begin
   from pg_policies
   where schemaname = 'public'
     and tablename = 'teacher_tutorials'
-    and policyname = 'learners read published tutorials for configured subjects';
+    and policyname = 'authorized users read teacher tutorials';
 
   if not found then
     raise exception 'subject-scoped learner read policy is missing';
@@ -39,7 +39,7 @@ begin
     select 1 from pg_policies
     where schemaname = 'public'
       and tablename = 'teacher_tutorials'
-      and policyname like 'learners %'
+      and policyname like 'authorized users read teacher tutorials'
       and cmd in ('INSERT', 'UPDATE', 'DELETE', 'ALL')
   ) then
     raise exception 'learner tutorial policies must not grant writes';
