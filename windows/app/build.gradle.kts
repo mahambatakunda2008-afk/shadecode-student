@@ -3,21 +3,20 @@ plugins {
     id("org.jetbrains.compose")
     id("org.jetbrains.kotlin.plugin.compose")
 }
-
 kotlin {
     jvmToolchain(17)
     jvm()
-
     sourceSets {
         jvmMain.dependencies {
             implementation(project(":shared"))
             implementation(compose.desktop.currentOs)
             implementation(compose.material3)
             implementation(compose.materialIconsExtended)
+            implementation("org.xerial:sqlite-jdbc:3.50.3.0")
         }
+        jvmTest.dependencies { implementation(kotlin("test")) }
     }
 }
-
 compose.desktop {
     application {
         mainClass = "com.shadecode.student.desktop.MainKt"
@@ -30,11 +29,7 @@ compose.desktop {
             packageVersion = "0.1.0"
             description = "Shadecode Student, your personal academic operating system"
             vendor = "Shadecode"
-            windows {
-                menuGroup = "Shadecode"
-                shortcut = true
-                dirChooser = true
-            }
+            windows { menuGroup = "Shadecode"; shortcut = true; dirChooser = true }
         }
     }
 }
