@@ -24,7 +24,6 @@ revoke all on public.native_lesson_changes from anon;
 grant select on public.native_lesson_changes to authenticated;
 
 create schema if not exists private;
-revoke all on schema private from public, anon, authenticated;
 
 create or replace function private.record_native_lesson_change()
 returns trigger
