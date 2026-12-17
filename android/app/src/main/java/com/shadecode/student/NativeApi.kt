@@ -88,11 +88,18 @@ class NativeApi {
     ): List<NativeLessonEntity> {
         val result = mutableListOf<NativeLessonEntity>()
         var offset = 0
-        while (offset < MAX_LESSON_ROWS) {
+        while (offset <= MAX_LESSON_ROWS) {
             if (!canContinue()) throw NativeContentSyncPausedException()
+            // Probe one row beyond the supported snapshot cap. If more content
+            // exists, fail closed instead of replacing a complete offline cache
+            // with a silently truncated subject.
+            val pageLimit = if (offset == MAX_LESSON_ROWS) 1 else minOf(LESSON_PAGE_SIZE, MAX_LESSON_ROWS - offset)
             val path = "/rest/v1/learn_lessons?select=id,subject_id,topic,title,description,difficulty,blocks,progress,updated_at" +
-                "&user_id=eq.${session.userId}&subject_id=eq.$subjectId&order=updated_at.desc,id.asc&limit=$LESSON_PAGE_SIZE&offset=$offset"
+                "&user_id=eq.${session.userId}&subject_id=eq.$subjectId&order=updated_at.desc,id.asc&limit=$pageLimit&offset=$offset"
             val array = JSONArray(request("GET", path, accessToken = session.accessToken))
+            if (offset == MAX_LESSON_ROWS && array.length() > 0) {
+                throw IllegalStateException("This subject has more than 1,000 lessons. The offline snapshot was left unchanged.")
+            }
             for (i in 0 until array.length()) {
                 val row = array.getJSONObject(i)
                 val rawProgress = row.optDouble("progress", 0.0)
@@ -101,9 +108,7 @@ class NativeApi {
                 // A remote row is not an offline lesson unless at least one teaching
                 // block survives parsing. Keep older, shorter but readable lessons.
                 if (!nativeLessonHasReadableContent(blocksJson)) continue
-                val remoteUpdatedAt = runCatching {
-                    java.time.Instant.parse(row.optString("updated_at")).toEpochMilli()
-                }.getOrDefault(System.currentTimeMillis())
+                val remoteUpdatedAt = nativeLessonUpdatedAtMillis(row.optString("updated_at"), System.currentTimeMillis())
                 result += NativeLessonEntity(
                     id = row.getString("id"), subjectId = row.getString("subject_id"), topic = row.optString("topic"),
                     title = row.optString("title").ifBlank { row.optString("topic") }, description = row.optString("description"),
@@ -111,8 +116,8 @@ class NativeApi {
                     progress = normalizedProgress.toFloat().coerceIn(0f, 1f), updatedAt = remoteUpdatedAt,
                 )
             }
-            if (array.length() < LESSON_PAGE_SIZE) return result
-            offset += LESSON_PAGE_SIZE
+            if (array.length() < pageLimit) return result
+            offset += pageLimit
         }
         return result
     }
