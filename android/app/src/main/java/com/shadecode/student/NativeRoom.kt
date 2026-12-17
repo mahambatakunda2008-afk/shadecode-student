@@ -89,6 +89,13 @@ interface NativeSubjectDao {
     suspend fun replaceAll(subjects: List<NativeSubjectEntity>)
     @androidx.room.Query("DELETE FROM subjects")
     suspend fun clear()
+
+    /** Replace the full server snapshot atomically, including an authoritative empty list. */
+    @androidx.room.Transaction
+    suspend fun replaceSnapshot(subjects: List<NativeSubjectEntity>) {
+        clear()
+        if (subjects.isNotEmpty()) replaceAll(subjects)
+    }
 }
 
 @androidx.room.Dao
