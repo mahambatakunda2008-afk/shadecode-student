@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "ShadecodeStudent"
-include(":app")
+include(":app", ":shared")
