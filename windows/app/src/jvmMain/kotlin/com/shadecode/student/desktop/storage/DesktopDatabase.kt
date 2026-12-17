@@ -452,27 +452,6 @@ class DesktopDatabase private constructor(
                 }
             }
 
-            if (version < 4) {
-                connection.autoCommit = false
-                try {
-                    connection.createStatement().use { statement ->
-                        statement.execute("""CREATE TABLE study_timer_state (
-                            slot INTEGER PRIMARY KEY CHECK(slot=1),
-                            session_id TEXT NOT NULL,
-                            state TEXT NOT NULL CHECK(state IN ('RUNNING', 'PAUSED')),
-                            accumulated_ms INTEGER NOT NULL CHECK(accumulated_ms >= 0),
-                            started_monotonic_nanos INTEGER NOT NULL,
-                            updated_at INTEGER NOT NULL)""")
-                        statement.execute("PRAGMA user_version=4")
-                    }
-                    connection.commit()
-                } catch (error: Throwable) {
-                    connection.rollback()
-                    throw error
-                } finally {
-                    connection.autoCommit = true
-                }
-            }
 
             if (version == 1) {
                 connection.autoCommit = false
@@ -501,6 +480,28 @@ class DesktopDatabase private constructor(
                     connection.autoCommit = true
                 }
             }
+            if (version < 4) {
+                connection.autoCommit = false
+                try {
+                    connection.createStatement().use { statement ->
+                        statement.execute("""CREATE TABLE study_timer_state (
+                            slot INTEGER PRIMARY KEY CHECK(slot=1),
+                            session_id TEXT NOT NULL,
+                            state TEXT NOT NULL CHECK(state IN ('RUNNING', 'PAUSED')),
+                            accumulated_ms INTEGER NOT NULL CHECK(accumulated_ms >= 0),
+                            started_monotonic_nanos INTEGER NOT NULL,
+                            updated_at INTEGER NOT NULL)""")
+                        statement.execute("PRAGMA user_version=4")
+                    }
+                    connection.commit()
+                } catch (error: Throwable) {
+                    connection.rollback()
+                    throw error
+                } finally {
+                    connection.autoCommit = true
+                }
+            }
+
         }
 
         private fun sha256(value: String): String =
