@@ -133,6 +133,11 @@ private fun ShadecodeStudentNative(context: Context, initialDestination: String?
                         // Keep this in the root callback so onboarding and every destination
                         // follow the same sign-out contract.
                         scope.launch {
+                            val signedOutAccountId = session?.userId.orEmpty()
+                            if (signedOutAccountId.isNotBlank()) {
+                                NativeNotificationSyncWorker.cancel(context, signedOutAccountId)
+                                NativeNotifications.cancelAccountReminders(context, signedOutAccountId)
+                            }
                             withContext(Dispatchers.IO) { store.clearSession() }
                             session = null
                         }
