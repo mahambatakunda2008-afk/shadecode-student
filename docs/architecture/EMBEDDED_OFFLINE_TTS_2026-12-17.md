@@ -54,3 +54,22 @@ Reviewed the Android-adapted Flite branch at immutable commit
 - License review must include the exact selected voice and lexicon sources, not just the top-level core license. Preserve the upstream notices and clearly mark any local modifications.
 
 These findings narrow the next implementation step to a reproducible per-ABI Flite build and JNI adapter. They do not change the status above: no Flite binary is currently linked into the APK.
+
+## First native integration pass (2026-12-17)
+
+The repository now contains the first implementation slice:
+
+- CMake pins the Android Flite fork to `f794935bb1134fbdea5e21064448ec17cb5ee316` and cross-builds it as an isolated Autoconf/Make external project for the app's three shipped ABIs.
+- A minimal `scstudent.lv` profile includes only `cmulex`, `usenglish`, and `cmu_us_kal`, avoiding the larger default voice bundle.
+- JNI registers the voice once, serializes Flite access, synthesizes bounded lesson chunks to mono signed 16-bit PCM, validates output, and returns a Kotlin `ShortArray`.
+- `NativeFliteSpeechPlayer` writes PCM through an app-owned streaming `AudioTrack`, supports stop/cancellation, and never invokes Android `TextToSpeech`.
+- The native lesson reader now exposes a section-level read-aloud control and a stop control. It speaks lesson text, worked examples, steps, options, answers, and the existing mathematical-symbol pronunciation layer.
+- The upstream Flite COPYING notice is retained in `third_party/flite/COPYING` and bundled under Android app assets.
+
+### Verification boundary
+
+This is an integration implementation, not a verified release. The Android build must still prove that the pinned upstream source configures and links correctly for all three ABIs. Runtime playback, voice intelligibility, interruption behavior, app-size impact, and physical-device performance remain to be tested. Keep the feature out of release claims until those checks pass.
+
+### Known quality limitation
+
+The first bundled voice is the compact 8 kHz Kal diphone voice. It is deliberately a baseline and will sound synthetic. The architecture keeps synthesis behind a narrow engine interface so a higher-quality, legally distributable offline voice can replace it later without changing lesson UI or audio playback.
