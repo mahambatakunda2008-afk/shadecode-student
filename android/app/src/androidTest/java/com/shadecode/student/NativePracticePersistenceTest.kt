@@ -190,6 +190,30 @@ class NativePracticePersistenceTest {
     }
 
     @Test
+    fun subjectSnapshotReplacementIsAtomicAndAcceptsEmptySnapshots() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val databaseName = "subject-snapshot-" + UUID.randomUUID() + ".db"
+        val first = NativeSubjectEntity("subject-first", "Mathematics", "mathematics")
+        val second = NativeSubjectEntity("subject-second", "Physics", "physics")
+        try {
+            val database = Room.databaseBuilder(context, NativeDatabase::class.java, databaseName).build()
+            try {
+                database.subjects().replaceSnapshot(listOf(first, second))
+                assertEquals(setOf(first.id, second.id), database.subjects().all().map { it.id }.toSet())
+                database.subjects().replaceSnapshot(listOf(second))
+                assertEquals(listOf(second), database.subjects().all())
+                // An empty successful snapshot is authoritative and clears stale subjects.
+                database.subjects().replaceSnapshot(emptyList())
+                assertTrue(database.subjects().all().isEmpty())
+            } finally {
+                database.close()
+            }
+        } finally {
+            context.deleteDatabase(databaseName)
+        }
+    }
+
+    @Test
     fun cachedLessonAndAccountScopedProgressRemainAvailableAfterOfflineRestart() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val databaseName = "offline-lesson-restart-${UUID.randomUUID()}.db"
