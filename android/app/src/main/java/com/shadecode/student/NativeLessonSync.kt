@@ -91,3 +91,66 @@ internal fun buildNativeLessonSyncPayload(lesson: NativeLessonEntity): NativeLes
         blocksJson = blocks,
     )
 }
+
+
+internal data class NativeLessonChangePage(
+    val nextRevision: Long,
+    val rowCount: Int,
+    val lessons: List<NativeLessonEntity>,
+    val deletedIds: List<String>,
+)
+
+/** Coalesce a revision page to each lesson's last state without losing tombstones. */
+internal fun parseNativeLessonChanges(
+    rows: org.json.JSONArray,
+    subjectId: String,
+    afterRevision: Long,
+): NativeLessonChangePage {
+    require(afterRevision >= 0)
+    if (rows.length() == 0) {
+        return NativeLessonChangePage(afterRevision, 0, emptyList(), emptyList())
+    }
+
+    val latestByLesson = linkedMapOf<String, org.json.JSONObject>()
+    var nextRevision = afterRevision
+    for (index in 0 until rows.length()) {
+        val change = rows.getJSONObject(index)
+        val revision = change.optLong("revision", -1L)
+        val lessonId = change.optString("lesson_id")
+        require(revision > nextRevision && lessonId.isNotBlank() && lessonId != "null") {
+            "The lesson change feed returned an invalid cursor."
+        }
+        nextRevision = revision
+        latestByLesson[lessonId] = change
+    }
+
+    val changedLessons = mutableListOf<NativeLessonEntity>()
+    val deletedIds = mutableListOf<String>()
+    for ((lessonId, change) in latestByLesson) {
+        val lesson = change.optJSONObject("lesson")
+        if (change.optBoolean("deleted", false) || lesson == null) {
+            deletedIds += lessonId
+            continue
+        }
+        val blocksJson = lesson.opt("blocks")?.toString() ?: "[]"
+        // Invalid content must not destroy a previously readable offline copy.
+        if (!nativeLessonHasReadableContent(blocksJson)) continue
+        val rawProgress = lesson.optDouble("progress", 0.0)
+        val normalizedProgress = if (rawProgress > 1.0) rawProgress / 100.0 else rawProgress
+        changedLessons += NativeLessonEntity(
+            id = lesson.optString("id").ifBlank { lessonId },
+            subjectId = lesson.optString("subject_id").ifBlank { subjectId },
+            topic = lesson.optString("topic"),
+            title = lesson.optString("title").ifBlank { lesson.optString("topic") },
+            description = lesson.optString("description"),
+            difficulty = lesson.optString("difficulty").ifBlank { "standard" },
+            blocksJson = blocksJson,
+            progress = normalizedProgress.toFloat().coerceIn(0f, 1f),
+            updatedAt = nativeLessonUpdatedAtMillis(
+                lesson.optString("updated_at"),
+                System.currentTimeMillis(),
+            ),
+        )
+    }
+    return NativeLessonChangePage(nextRevision, rows.length(), changedLessons, deletedIds)
+}
