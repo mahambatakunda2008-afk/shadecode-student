@@ -127,12 +127,16 @@ fun NativeLessonReader(
         // learner's in-memory progress visible when the new account has no cache.
         current = 0
         progress = lesson.progress.coerceIn(0f, 1f)
+        listState.scrollToItem(0)
         val cached = withContext(Dispatchers.IO) {
             database.progress().get(session.userId, lesson.id)
         }
         val restored = nativeLessonRestoredProgress(cached?.progress, lesson.progress)
         progress = restored
         current = nativeLessonResumeIndex(restored, blocks.size)
+        // A reader can be reused while the signed-in learner or lesson changes.
+        // Never carry the previous reader's scroll position into the new lesson.
+        listState.scrollToItem(0)
     }
 
     fun saveProgress(value: Float) {
