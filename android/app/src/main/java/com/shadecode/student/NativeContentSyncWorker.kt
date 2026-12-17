@@ -42,11 +42,15 @@ class NativeContentSyncWorker(
 
         suspend fun refreshLibrary(activeSession: NativeSession) {
             val profile = api.loadProfile(activeSession)
+            if (NativeDataUsageTracker.sample(applicationContext).budgetReached) return
             if (!profile.onboardingCompleted || profile.subjects.isEmpty()) return
             val subjects = api.loadSubjects(activeSession, profile)
+            if (NativeDataUsageTracker.sample(applicationContext).budgetReached) return
             for (subject in subjects) {
-                if (isStopped) return
+                if (isStopped || NativeDataUsageTracker.sample(applicationContext).budgetReached) return
                 val remoteLessons = api.loadLessons(activeSession, subject.id)
+                // Recheck after each response before requesting another subject.
+                if (NativeDataUsageTracker.sample(applicationContext).budgetReached) return
                 // A successful empty response is authoritative too: remove stale
                 // cloud rows while retaining locally generated lessons. Network
                 // failures throw before this point and therefore keep the cache.
