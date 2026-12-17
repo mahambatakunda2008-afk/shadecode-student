@@ -112,6 +112,8 @@ dependencies {
     implementation("com.google.firebase:firebase-messaging:24.1.2")
     // Offline speech recognition runtime. Model weights are installed separately, never bundled in the APK.
     implementation("com.github.k2-fsa:sherpa-onnx:v2.0.1")
+    // BZip2/TAR reader for the official compressed Omnilingual ASR model pack.
+    implementation("org.apache.commons:commons-compress:1.28.0")
     implementation("com.google.mlkit:genai-prompt:1.0.0-beta4")
     // Bundled Latin text-recognition model: image OCR runs on-device after installation.
     implementation("com.google.mlkit:text-recognition:16.0.1")
