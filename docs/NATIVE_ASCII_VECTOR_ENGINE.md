@@ -75,7 +75,7 @@ Teacher authoring and generation must emit validated scene objects before learne
 ## Next work
 
 1. Continue expanding and reviewing the preset library against curriculum diagrams, including more circuit configurations, chemistry apparatus, and graph families.
-2. Wire `docs/native-vector-scene.schema.json` into teacher-side authoring validation and preview support, keeping native validation as the final acceptance gate.
+2. Expand teacher-side custom geometry editing and preview; the current teacher editor can attach curated presets to graph blocks, and the server validates optional vector scenes before save or review. Keep native validation as the final acceptance gate.
 3. Add a persistent learner motion preference and review screen-reader announcements for animated scenes.
 4. Add per-scene size accounting and optional pack inclusion.
 5. Add screenshot tests and device profiling before enabling animation by default on constrained hardware.
