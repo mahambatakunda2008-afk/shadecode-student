@@ -122,7 +122,7 @@ internal class ShadecodeSpeechModelPackInstaller(private val modelRoot: File) {
                 currentCoroutineContext().ensureActive()
                 val entry = zip.nextEntry ?: break
                 val rawName = entry.name
-                require(!rawName.startsWith("/") && \\ in rawName.not()) { "Unsafe model archive path." }
+                require(!rawName.startsWith("/") && !rawName.contains(92.toChar())) { "Unsafe model archive path." }
                 val relative = if (manifest.archivePrefix.isEmpty()) rawName else {
                     require(rawName.startsWith(manifest.archivePrefix))
                     rawName.removePrefix(manifest.archivePrefix)
