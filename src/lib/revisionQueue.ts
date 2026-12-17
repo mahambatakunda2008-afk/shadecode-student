@@ -9,7 +9,7 @@ export interface RevisionItem {
   topic: string;
   subject: string;
   priority: number;
-  source: "exam" | "cortex" | "manual" | "paper_learning" | "syllabus_selfcheck";
+  source: "exam" | "cortex" | "manual" | "paper_learning" | "syllabus_selfcheck" | "lesson_quiz";
   last_seen: string;
   created_at: string;
 }
