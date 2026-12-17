@@ -24,6 +24,7 @@ internal fun nativeGeneratedLessonHasMinimumContent(blocksJson: String): Boolean
     nativeLessonReadableBlockCount(blocksJson) >= 8
 
 
+internal fun normalizeNativeLessonDifficulty(value: String): String =
     value.trim().lowercase().takeIf { it in setOf("easy", "medium", "hard") } ?: "medium"
 
 internal fun nativeLessonProgressToDatabasePercentage(progress: Float): Int =
