@@ -37,6 +37,9 @@
             "titration",
             "series-circuit",
             "parallel-circuit",
+            "convex-lens",
+            "converging-lens",
+            "projectile-motion",
             "algorithm-trace"
           ]
         }
