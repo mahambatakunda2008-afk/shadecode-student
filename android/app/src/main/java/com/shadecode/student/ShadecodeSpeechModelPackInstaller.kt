@@ -127,7 +127,7 @@ internal class ShadecodeSpeechModelPackInstaller(private val modelRoot: File) {
                 connectTimeout = 15_000
                 readTimeout = 30_000
                 instanceFollowRedirects = false
-                setRequestProperty("Accept", "application/zip")
+                setRequestProperty("Accept", "application/octet-stream")
                 if (existingBytes > 0L) setRequestProperty("Range", "bytes=" + existingBytes + "-")
             }
             candidate.connect()
