@@ -34,6 +34,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -96,6 +98,9 @@ internal fun nativeLessonResumeIndex(progress: Float, blockCount: Int): Int =
 internal fun nativeLessonRestoredProgress(cachedProgress: Float?, lessonProgress: Float): Float =
     (cachedProgress ?: lessonProgress).coerceIn(0f, 1f)
 
+internal fun nativeLessonNextProgress(currentProgress: Float, requestedProgress: Float): Float =
+    maxOf(currentProgress.coerceIn(0f, 1f), requestedProgress.coerceIn(0f, 1f))
+
 @Composable
 fun NativeLessonReader(
     context: Context,
@@ -108,6 +113,7 @@ fun NativeLessonReader(
     onBack: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val progressWriteMutex = remember(session.userId, lesson.id) { Mutex() }
     BackHandler(onBack = onBack)
     val blocks = remember(lesson.blocksJson) { parseNativeLessonBlocks(lesson.blocksJson) }
     var current by remember { mutableStateOf(0) }
@@ -129,37 +135,42 @@ fun NativeLessonReader(
     }
 
     fun saveProgress(value: Float) {
-        val normalized = value.coerceIn(0f, 1f)
-        progress = normalized
-        val completed = normalized >= 1f
+        val requested = value.coerceIn(0f, 1f)
+        // Reading an earlier section is revision, not lost learning. Keep the
+        // furthest completed point while still allowing the learner to navigate back.
+        progress = nativeLessonNextProgress(progress, requested)
         saved = false
         scope.launch {
-            withContext(Dispatchers.IO) {
-                database.progress().save(
-                    NativeLessonProgressEntity(
-                        accountId = session.userId,
-                        lessonId = lesson.id,
-                        subjectId = lesson.subjectId,
-                        progress = normalized,
-                        completed = completed,
-                    ),
-                )
-                database.sync().enqueue(
-                    NativePendingSyncEntity(
-                        operation = "lesson_progress",
-                        accountId = session.userId,
-                        payload = JSONObject()
-                            .put("lessonId", lesson.id)
-                            .put("progress", normalized)
-                            .toString(),
-                    ),
-                )
-                // The durable account-scoped queue is the single write path. The
-                // worker sends it when connectivity is available, avoiding a second
-                // immediate request racing the queued retry.
-                NativeSyncWorker.schedule(context)
+            progressWriteMutex.withLock {
+                var durableProgress = requested
+                withContext(Dispatchers.IO) {
+                    val previous = database.progress().get(session.userId, lesson.id)
+                    durableProgress = nativeLessonNextProgress(previous?.progress ?: 0f, requested)
+                    database.progress().save(
+                        NativeLessonProgressEntity(
+                            accountId = session.userId,
+                            lessonId = lesson.id,
+                            subjectId = lesson.subjectId,
+                            progress = durableProgress,
+                            completed = durableProgress >= 1f,
+                        ),
+                    )
+                    database.sync().enqueue(
+                        NativePendingSyncEntity(
+                            operation = "lesson_progress",
+                            accountId = session.userId,
+                            payload = JSONObject()
+                                .put("lessonId", lesson.id)
+                                .put("progress", durableProgress)
+                                .toString(),
+                        ),
+                    )
+                    // The durable account-scoped queue is the single write path.
+                    NativeSyncWorker.schedule(context)
+                }
+                progress = nativeLessonNextProgress(progress, durableProgress)
+                saved = true
             }
-            saved = true
         }
     }
 
