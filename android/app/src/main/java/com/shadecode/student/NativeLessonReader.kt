@@ -296,13 +296,27 @@ private fun NativeLessonBlockCard(
     active: Boolean,
 ) {
     val mediaScope = rememberCoroutineScope()
-    var mediaFile by remember(block.mediaPath, session.userId) {
-        mutableStateOf(block.mediaPath?.let { NativeTeacherMediaStore.cachedFile(context, session.userId, it) })
-    }
+    var mediaFile by remember(block.mediaPath, session.userId) { mutableStateOf<java.io.File?>(null) }
     var mediaBitmap by remember(mediaFile) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    var mediaCacheChecking by remember(block.mediaPath, session.userId) {
+        mutableStateOf(!block.mediaPath.isNullOrBlank())
+    }
     var mediaLoading by remember { mutableStateOf(false) }
     var mediaError by remember { mutableStateOf<String?>(null) }
     var confirmMeteredMedia by remember { mutableStateOf(false) }
+
+    LaunchedEffect(block.mediaPath, session.userId) {
+        mediaFile = null
+        mediaBitmap = null
+        mediaCacheChecking = !block.mediaPath.isNullOrBlank()
+        val cached = block.mediaPath?.let { path ->
+            withContext(Dispatchers.IO) {
+                NativeTeacherMediaStore.cachedFile(context, session.userId, path)
+            }
+        }
+        mediaFile = cached
+        mediaCacheChecking = false
+    }
 
     LaunchedEffect(mediaFile) {
         mediaBitmap = mediaFile?.let { file ->
@@ -349,7 +363,16 @@ private fun NativeLessonBlockCard(
             }
             block.mediaPath?.let { path ->
                 Spacer(Modifier.height(12.dp))
-                if (mediaBitmap != null) {
+                if (mediaCacheChecking) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        CircularProgressIndicator(Modifier.width(18.dp).height(18.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Checking saved image…", style = MaterialTheme.typography.bodySmall)
+                    }
+                } else if (mediaBitmap != null) {
                     Image(
                         bitmap = mediaBitmap!!,
                         contentDescription = block.altText?.ifBlank { null } ?: "Teacher-provided lesson image",
