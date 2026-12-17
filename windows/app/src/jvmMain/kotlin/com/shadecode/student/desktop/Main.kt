@@ -63,7 +63,13 @@ private val destinations = listOf(
     Destination("Settings", "⚙"),
 )
 
-fun main() = application {
+fun main(args: Array<String>) = application {
+    val reminderFile = args.indexOf("--shadecode-reminder-file").takeIf { it >= 0 }?.let { args.getOrNull(it + 1) }
+    if (reminderFile != null) {
+        runCatching { DesktopReminderScheduler.showFromFile(java.nio.file.Path.of(reminderFile)) }
+        exitApplication()
+        return@application
+    }
     val windowState = rememberWindowState(width = 1360.dp, height = 860.dp)
     Window(
         onCloseRequest = ::exitApplication,
