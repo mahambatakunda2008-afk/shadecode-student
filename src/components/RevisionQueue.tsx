@@ -34,6 +34,7 @@ function PriorityBar({ priority }: { priority: number }) {
 function RevisionSkeleton() {
   return (
     <div style={{ background: "var(--card)", border: "1px solid var(--card-border)", borderRadius: "12px", padding: "16px" }}>
+      {actionError && <p role="status" style={{ color: "var(--danger)", fontSize: "12px", margin: "0 0 10px" }}>{actionError}</p>}
       <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
         <div style={{ height: "11px", width: "100px", borderRadius: "6px", background: "var(--muted)", animation: "rq-pulse 1.5s ease-in-out infinite" }} />
         {[1, 2, 3].map((i) => (
@@ -48,26 +49,41 @@ function RevisionSkeleton() {
 export default function RevisionQueue({ userId }: { userId: string }) {
   const [items,   setItems]   = useState<RevisionItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const router = useRouter();
 
   useEffect(() => {
-    if (!userId) { setLoading(false); return; }
-    getRevisionQueue(userId, 5).then(data => {
-      setItems(data);
-      setLoading(false);
-    });
+    let active = true;
+    setLoading(true);
+    setActionError(null);
+    if (!userId) { setItems([]); setLoading(false); return () => { active = false; }; }
+    getRevisionQueue(userId, 5)
+      .then(data => { if (active) setItems(data); })
+      .catch(() => { if (active) setActionError("Could not load your revision queue. Try again."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, [userId]);
 
-  const handleRevise = (item: RevisionItem) => {
-    // Optimistic UI reset
-    setItems(prev => prev.map(i => i.id === item.id ? { ...i, priority: 1 } : i));
-
-    // Atomic persist — non-blocking, now passes userId for ownership guard
-    markRevised(item.id, userId);
-
-    router.push(
-      `/learn?topic=${encodeURIComponent(item.topic)}&subject=${encodeURIComponent(item.subject)}`
-    );
+  const handleRevise = async (item: RevisionItem) => {
+    if (pendingId) return;
+    setPendingId(item.id);
+    setActionError(null);
+    try {
+      const saved = await markRevised(item.id, userId);
+      if (!saved) {
+        setActionError("Your revision priority could not be saved. Please try again.");
+        return;
+      }
+      setItems(prev => prev.map(i => i.id === item.id ? { ...i, priority: 1 } : i));
+      router.push(
+        `/learn?topic=${encodeURIComponent(item.topic)}&subject=${encodeURIComponent(item.subject)}`
+      );
+    } catch {
+      setActionError("Your revision priority could not be saved. Please try again.");
+    } finally {
+      setPendingId(null);
+    }
   };
 
   if (loading) return <RevisionSkeleton />;
@@ -98,9 +114,11 @@ export default function RevisionQueue({ userId }: { userId: string }) {
             </div>
             <button
               onClick={() => handleRevise(item)}
+              disabled={pendingId !== null}
+              aria-busy={pendingId === item.id}
               style={{ flexShrink: 0, background: "var(--primary)", color: "white", border: "none", borderRadius: "8px", padding: "6px 12px", fontSize: "12px", fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap", boxShadow: "0 0 8px rgba(99,102,241,0.3)" }}
             >
-              Revise →
+              {pendingId === item.id ? "Saving…" : "Revise →"}
             </button>
           </div>
         ))}
