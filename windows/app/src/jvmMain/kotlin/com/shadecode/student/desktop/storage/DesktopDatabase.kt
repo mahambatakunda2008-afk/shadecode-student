@@ -413,6 +413,14 @@ class DesktopDatabase private constructor(
                             due_at INTEGER NULL, completed INTEGER NOT NULL DEFAULT 0,
                             created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)""")
                         s.execute("CREATE INDEX idx_tasks_completed_due ON tasks(completed, due_at, created_at)")
+                        s.execute("""CREATE TABLE calendar_events (
+                            id TEXT PRIMARY KEY NOT NULL, source TEXT NOT NULL DEFAULT 'shadecode',
+                            external_id TEXT NULL, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
+                            location TEXT NOT NULL DEFAULT '', start_at INTEGER NOT NULL, end_at INTEGER NOT NULL,
+                            all_day INTEGER NOT NULL DEFAULT 0, time_zone_id TEXT NOT NULL,
+                            updated_at INTEGER NOT NULL, CHECK(end_at >= start_at))""")
+                        s.execute("CREATE INDEX idx_calendar_events_start_end ON calendar_events(start_at, end_at)")
+                        s.execute("CREATE UNIQUE INDEX idx_calendar_events_source_external ON calendar_events(source, external_id) WHERE external_id IS NOT NULL")
                         s.execute("PRAGMA user_version=3")
                     }
                     connection.commit()
