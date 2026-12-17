@@ -88,7 +88,7 @@ internal fun ShadecodeSpeechCapturePanel(onTranscript: (String) -> Unit) {
         onDispose {
             stopRequested.set(true)
             runCatching { activeRecorder.get()?.stop() }
-            activeRecorder.getAndSet(null)?.release()
+            // The capture coroutine owns release() in its finally block.
             captureJob?.cancel()
         }
     }
