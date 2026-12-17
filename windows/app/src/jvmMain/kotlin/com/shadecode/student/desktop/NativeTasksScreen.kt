@@ -103,9 +103,9 @@ fun NativeTasksScreen(database: DesktopDatabase, contentRevision: Int) {
                                 if (dueAt != null) {
                                     val reminderAt = maxOf(System.currentTimeMillis() + 60_000L, dueAt - 15 * 60_000L).coerceAtMost(dueAt)
                                     runCatching {
-                                        DesktopReminderScheduler.schedule("task:\${task.id}", task.title, "Your task is due soon.", reminderAt)
+                                        DesktopReminderScheduler.schedule("task:" + task.id, task.title, "Your task is due soon.", reminderAt)
                                     }.onSuccess { feedback = "Task saved. Windows reminder scheduled." }
-                                        .onFailure { feedback = "Task saved, but reminder could not be scheduled: \${it.message}" }
+                                        .onFailure { feedback = "Task saved, but reminder could not be scheduled: ${it.message}" }
                                 } else feedback = "Task saved on this PC."
                                 title = ""
                                 notes = ""
@@ -150,12 +150,12 @@ fun NativeTasksScreen(database: DesktopDatabase, contentRevision: Int) {
                                 onCheckedChange = { checked ->
                                     database.saveTask(task.copy(completed = checked, updatedAt = System.currentTimeMillis()))
                                     if (checked) {
-                                        runCatching { DesktopReminderScheduler.cancelById("task:\${task.id}") }
+                                        runCatching { DesktopReminderScheduler.cancelById("task:" + task.id) }
                                     } else if (task.dueAt != null && task.dueAt > System.currentTimeMillis()) {
                                         val reminderAt = maxOf(System.currentTimeMillis() + 60_000L, task.dueAt - 15 * 60_000L).coerceAtMost(task.dueAt)
                                         runCatching {
-                                            DesktopReminderScheduler.schedule("task:\${task.id}", task.title, "Your task is due soon.", reminderAt)
-                                        }.onFailure { feedback = "Task reopened, but reminder could not be scheduled: \${it.message}" }
+                                            DesktopReminderScheduler.schedule("task:" + task.id, task.title, "Your task is due soon.", reminderAt)
+                                        }.onFailure { feedback = "Task reopened, but reminder could not be scheduled: ${it.message}" }
                                     }
                                     revision++
                                 },
@@ -174,7 +174,7 @@ fun NativeTasksScreen(database: DesktopDatabase, contentRevision: Int) {
                                 }
                             }
                             OutlinedButton(onClick = {
-                                runCatching { DesktopReminderScheduler.cancelById("task:\${task.id}") }
+                                runCatching { DesktopReminderScheduler.cancelById("task:" + task.id) }
                                 database.deleteTask(task.id)
                                 revision++
                             }) { Text("Delete") }
