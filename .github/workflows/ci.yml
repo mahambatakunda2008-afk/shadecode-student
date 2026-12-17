@@ -242,7 +242,7 @@ jobs:
         run: docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 < supabase/tests/fixtures/atomic_study_plan_replacement_schema.sql
       - name: Apply atomic replacement migration
         run: docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 < supabase/migrations/20261217190000_atomic_study_plan_replacement.sql
-      - name: Verify atomic replacement, serialization contract and learner isolation
+      - name: Verify atomic replacement, one-active-plan constraint and learner isolation
         run: docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 < supabase/tests/atomic_study_plan_replacement.test.sql
 
   verify:
