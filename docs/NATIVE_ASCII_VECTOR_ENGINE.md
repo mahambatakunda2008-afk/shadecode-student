@@ -6,7 +6,7 @@ The Android lesson reader can render small, structured educational visuals witho
 
 ## Current implementation
 
-- `NativeVectorScene.kt` defines a bounded scene model, strict authoring validator and parser. `validateNativeVectorScene` returns actionable diagnostics for malformed JSON, unsupported primitives/palettes, duplicate IDs, invalid geometry and exceeded limits. The parser uses this same validation gate rather than silently dropping malformed authored elements.
+- `NativeVectorScene.kt` defines a bounded scene model, strict authoring validator and parser. `docs/native-vector-scene.schema.json` publishes the same primitive, preset and size contract for future teacher-side authoring tools. `validateNativeVectorScene` returns actionable diagnostics for malformed JSON, unsupported primitives/palettes, duplicate IDs, invalid geometry and exceeded limits. The parser uses this same validation gate rather than silently dropping malformed authored elements.
 - `NativeVectorPresets.kt` provides named, deterministic offline presets for forces, transverse waves, coordinate graphs, simple circuits, particle models, process flowcharts, animal-cell structure, plane-mirror reflection, a beaker, an AND logic gate, plant-cell structure, titration apparatus, series and parallel circuits, and a simple algorithm trace.
 - Lesson blocks can use `"visual": {"preset": "transverse-wave"}` instead of repeating raw geometry. Unknown preset names are ignored safely, leaving lesson text intact.
 - Supported primitives: line, arrow, polyline, circle, rectangle and text.
@@ -75,7 +75,7 @@ Teacher authoring and generation must emit validated scene objects before learne
 ## Next work
 
 1. Continue expanding and reviewing the preset library against curriculum diagrams, including lenses, more circuit configurations, and additional chemistry apparatus.
-2. Add authoring-side validation shared with the native parser and teacher preview support.
+2. Wire `docs/native-vector-scene.schema.json` into teacher-side authoring validation and preview support, keeping native validation as the final acceptance gate.
 3. Add a persistent learner motion preference and review screen-reader announcements for animated scenes.
 4. Add per-scene size accounting and optional pack inclusion.
 5. Add screenshot tests and device profiling before enabling animation by default on constrained hardware.
