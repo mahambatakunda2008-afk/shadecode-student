@@ -42,11 +42,17 @@ Deno.serve(async (request: Request) => {
   if (!token) return json({ error: "Sign in to use online speech recognition." }, 401);
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
-  if (!supabaseUrl || !anonKey) return json({ error: "Speech service is not configured." }, 503);
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!supabaseUrl || !anonKey || !serviceRoleKey) {
+    return json({ error: "Speech service is not configured." }, 503);
+  }
 
   const supabase = createClient(supabaseUrl, anonKey, {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+  const admin = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
   });
 
   try {
@@ -66,7 +72,7 @@ Deno.serve(async (request: Request) => {
       return json({ error: "Audio must be a WAV recording with mono 16 kHz PCM16 samples under 5 MB." }, 400);
     }
 
-    const { data: allowed, error: limitError } = await supabase.rpc(
+    const { data: allowed, error: limitError } = await admin.rpc(
       "consume_native_ai_generation_slot",
       { p_user_id: user.id },
     );
