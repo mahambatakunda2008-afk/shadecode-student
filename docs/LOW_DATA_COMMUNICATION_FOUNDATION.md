@@ -119,13 +119,33 @@ Camera and microphone capture must be visible and explicitly controlled by the t
 
 This direction belongs to the existing roadmap: efficient content delivery first, then the ASCII/vector engine, then live classroom messaging and broadcasting. It is an architectural target only; no classroom broadcast implementation is claimed by the current data-budget milestone.
 
+## Milestone 3: efficient lesson and content delivery
+
+The native lesson transport now retrieves a subject snapshot in bounded pages instead of relying on a single 100-row response.
+
+- Lesson requests negotiate gzip using `Accept-Encoding: gzip`; compressed responses are decompressed before JSON parsing.
+- Lessons are fetched in stable pages of 100 rows, ordered by server update time and ID. The client probes beyond the 1,000-row safety cap and refuses to replace the existing offline snapshot if the subject exceeds that cap.
+- A subject cache is replaced only after the complete page sequence succeeds. Network errors, cancellation, data-budget pauses, and over-cap snapshots leave the previously saved offline lessons intact.
+- Background prefetch rechecks the local data budget between pages. If the budget is reached or Android stops providing reliable counters, the current subject refresh pauses without clearing its cached content.
+- Local lesson ordering now uses the server's `updated_at` timestamp rather than the time the student happened to download the lesson.
+- The worker still prefetches all selected subjects only on an unmetered connection. Essential sync remains separate and available on connected metered networks.
+
+Current scope: this is bounded, compressed full-snapshot delivery. Change-only delta synchronization, per-lesson asset manifests, resumable large media downloads, and finer-grained learner-controlled content packs remain later improvements. Do not describe those as implemented yet.
+
+Acceptance checks:
+- A subject with multiple pages is assembled before the local snapshot is replaced.
+- A pause or failed page never deletes a learner's existing offline lessons.
+- A subject exceeding the supported 1,000-row snapshot cap fails visibly and safely instead of silently truncating.
+- Budget checks occur between pages, not only between subjects.
+- Server timestamps are retained for stable ordering.
+
 ## Not included in this first increment
 
 - Carrier zero-rating / WhatsApp bundle access (requires operator approval).
 - Live classroom signaling/media server.
 - ASCII/vector animation wire protocol.
 - Adaptive audio encoding.
-- Native data-usage dashboard.
+
 - Peer-to-peer transport.
 
 These are subsequent increments built on the policy and transport boundaries above.
@@ -143,4 +163,4 @@ The native client now includes a device-local daily usage estimate and a configu
 - Android UID counters are cumulative since boot and can reset after a device restart. This estimate is therefore best-effort, not carrier billing data. A counter reset establishes a new baseline while retaining already accumulated daily deltas. The first sample after a local-day rollover also establishes the day's baseline, so traffic before that sample may be undercounted.
 - UI entry: the native app header's **Data** control. Exam Hub shows a confirmation warning before optional paper downloads, bundles, and the offline starter pack when the configured warning threshold has been reached; already-saved offline papers open without a network-budget prompt.
 
-Verification: unit tests cover budget warnings, optional-transfer approval, unsupported counters, and the essential-sync exception. Android build/device verification remains pending.
+Verification: unit tests cover budget warnings, optional-transfer approval, unsupported counters, and the essential-sync exception. GitHub Actions run 3271 passed Android project validation, all unit tests, instrumentation-test compilation, debug APK assembly, and ARMv7 runtime packaging. Emulator launch was skipped because the optional emulator smoke test is not enabled.
