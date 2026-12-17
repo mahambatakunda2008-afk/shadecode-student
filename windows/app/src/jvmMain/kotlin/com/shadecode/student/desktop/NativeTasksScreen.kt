@@ -31,12 +31,18 @@ import androidx.compose.ui.unit.dp
 import com.shadecode.student.desktop.storage.DesktopDatabase
 import com.shadecode.student.desktop.storage.DesktopTask
 import java.util.UUID
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 @Composable
 fun NativeTasksScreen(database: DesktopDatabase, contentRevision: Int) {
     var revision by remember(contentRevision) { mutableIntStateOf(contentRevision) }
     var title by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
+    var dueAtInput by remember { mutableStateOf("") }
+    var feedback by remember { mutableStateOf<String?>(null) }
     var showCompleted by remember { mutableStateOf(false) }
     val tasks = remember(revision, showCompleted) { database.tasks(includeCompleted = showCompleted) }
     val now = System.currentTimeMillis()
@@ -53,6 +59,15 @@ fun NativeTasksScreen(database: DesktopDatabase, contentRevision: Int) {
                     singleLine = true,
                 )
                 OutlinedTextField(
+                    value = dueAtInput,
+                    onValueChange = { dueAtInput = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Due date and time (optional)") },
+                    placeholder = { Text("2026-12-20 16:30") },
+                    singleLine = true,
+                )
+                Text("Use your Windows local time: YYYY-MM-DD HH:MM. A reminder is scheduled before the due time.", color = Color(0xFF9AAAC2), style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
                     modifier = Modifier.fillMaxWidth(),
@@ -64,15 +79,37 @@ fun NativeTasksScreen(database: DesktopDatabase, contentRevision: Int) {
                         onClick = {
                             val cleanTitle = title.trim()
                             if (cleanTitle.isNotEmpty()) {
-                                database.saveTask(DesktopTask(
+                                val dueAt = if (dueAtInput.isBlank()) null else runCatching {
+                                    LocalDateTime.parse(dueAtInput.trim(), DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+                                        .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                                }.getOrNull()
+                                if (dueAtInput.isNotBlank() && dueAt == null) {
+                                    feedback = "Enter the due time as YYYY-MM-DD HH:MM."
+                                    return@Button
+                                }
+                                if (dueAt != null && dueAt <= System.currentTimeMillis()) {
+                                    feedback = "Choose a due time in the future."
+                                    return@Button
+                                }
+                                val task = DesktopTask(
                                     id = UUID.randomUUID().toString(),
                                     title = cleanTitle,
                                     notes = notes.trim(),
+                                    dueAt = dueAt,
                                     createdAt = now,
                                     updatedAt = now,
-                                ))
+                                )
+                                database.saveTask(task)
+                                if (dueAt != null) {
+                                    val reminderAt = maxOf(System.currentTimeMillis() + 60_000L, dueAt - 15 * 60_000L).coerceAtMost(dueAt)
+                                    runCatching {
+                                        DesktopReminderScheduler.schedule("task:\${task.id}", task.title, "Your task is due soon.", reminderAt)
+                                    }.onSuccess { feedback = "Task saved. Windows reminder scheduled." }
+                                        .onFailure { feedback = "Task saved, but reminder could not be scheduled: \${it.message}" }
+                                } else feedback = "Task saved on this PC."
                                 title = ""
                                 notes = ""
+                                dueAtInput = ""
                                 revision++
                             }
                         },
@@ -83,6 +120,7 @@ fun NativeTasksScreen(database: DesktopDatabase, contentRevision: Int) {
                         Text(if (showCompleted) "Hide completed" else "Show completed")
                     }
                 }
+                feedback?.let { Text(it, color = Color(0xFF62D9F5), style = MaterialTheme.typography.bodySmall) }
             }
         }
 
@@ -111,17 +149,35 @@ fun NativeTasksScreen(database: DesktopDatabase, contentRevision: Int) {
                                 checked = task.completed,
                                 onCheckedChange = { checked ->
                                     database.saveTask(task.copy(completed = checked, updatedAt = System.currentTimeMillis()))
+                                    if (checked) {
+                                        runCatching { DesktopReminderScheduler.cancelById("task:\${task.id}") }
+                                    } else if (task.dueAt != null && task.dueAt > System.currentTimeMillis()) {
+                                        val reminderAt = maxOf(System.currentTimeMillis() + 60_000L, task.dueAt - 15 * 60_000L).coerceAtMost(task.dueAt)
+                                        runCatching {
+                                            DesktopReminderScheduler.schedule("task:\${task.id}", task.title, "Your task is due soon.", reminderAt)
+                                        }.onFailure { feedback = "Task reopened, but reminder could not be scheduled: \${it.message}" }
+                                    }
                                     revision++
                                 },
                             )
                             Column(Modifier.weight(1f).padding(start = 8.dp)) {
                                 Text(task.title, color = if (task.completed) Color(0xFF9AAAC2) else Color(0xFFF4F7FC), style = MaterialTheme.typography.titleMedium)
+                                if (task.dueAt != null) {
+                                    Spacer(Modifier.height(3.dp))
+                                    val dueText = Instant.ofEpochMilli(task.dueAt).atZone(ZoneId.systemDefault())
+                                        .format(DateTimeFormatter.ofPattern("EEE, d MMM · HH:mm"))
+                                    Text("Due $dueText", color = Color(0xFF62D9F5), style = MaterialTheme.typography.bodySmall)
+                                }
                                 if (task.notes.isNotBlank()) {
                                     Spacer(Modifier.height(3.dp))
                                     Text(task.notes, color = Color(0xFF9AAAC2), style = MaterialTheme.typography.bodySmall)
                                 }
                             }
-                            OutlinedButton(onClick = { database.deleteTask(task.id); revision++ }) { Text("Delete") }
+                            OutlinedButton(onClick = {
+                                runCatching { DesktopReminderScheduler.cancelById("task:\${task.id}") }
+                                database.deleteTask(task.id)
+                                revision++
+                            }) { Text("Delete") }
                         }
                     }
                 }
