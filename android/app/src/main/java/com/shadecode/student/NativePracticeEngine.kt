@@ -127,7 +127,7 @@ internal fun nativePracticeCorrectOption(question: NativePracticeQuestion): Int?
     val directMatch = question.options.indexOfFirst { normalizePracticeAnswer(it) == normalized }
     if (directMatch >= 0) return directMatch
 
-    val letter = Regex("^(?:option|answer)?\\s*([a-d])(?:[.)]?)$", RegexOption.IGNORE_CASE)
+    val letter = Regex("^(?:(?:option|answer)\\s*)?([a-z])(?:[.)]|\\s*:\\s*.*)?$", RegexOption.IGNORE_CASE)
         .matchEntire(answer)?.groupValues?.getOrNull(1)?.uppercase()?.singleOrNull()
     if (letter != null) {
         val index = letter.code - 'A'.code
