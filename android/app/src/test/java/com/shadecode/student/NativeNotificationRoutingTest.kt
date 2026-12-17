@@ -51,7 +51,10 @@ class NativeNotificationRoutingTest {
         assertEquals("Resume study", nativeNotificationActionLabel("focus/session-1"))
         assertEquals("Continue practice", nativeNotificationActionLabel("exam-sim/mock-1"))
         assertEquals("Continue practice", nativeNotificationActionLabel("past-papers/paper-2"))
-        assertEquals("Open Shadecode", nativeNotificationActionLabel("announcements/123"))
+        assertEquals("Open lesson", nativeNotificationActionLabel("learn/physics/topic-1"))
+        assertEquals("View announcement", nativeNotificationActionLabel("announcements/123"))
+        assertEquals("Open message", nativeNotificationActionLabel("school-messages/123"))
+        assertEquals("Open virtual lab", nativeNotificationActionLabel("virtual-lab/chemistry"))
     }
 
     @Test
