@@ -103,7 +103,7 @@ class ShadecodeStudyTimer(context: Context) {
     }
 
     private fun currentBootCount(): Int =
-        runCatching { Settings.Global.getInt(prefsContext(), Settings.Global.BOOT_COUNT) }
+        runCatching { Settings.Global.getInt(appContext.contentResolver, Settings.Global.BOOT_COUNT) }
             .getOrDefault(-1)
 
     // SharedPreferences does not expose its Context. Capture the boot count
