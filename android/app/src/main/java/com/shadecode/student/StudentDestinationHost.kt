@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -116,7 +117,7 @@ internal fun StudentDestinationHost(
                     Text("Shadecode Student", style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.weight(1f))
                     IconButton(onClick = { showCalendar = true }) {
-                        Icon(Icons.Default.DateRange, contentDescription = "Calendar")
+                        Icon(Icons.Filled.DateRange, contentDescription = "Calendar")
                     }
                     IconButton(onClick = { showSchoolMessages = true; selectedConversationId = null }) {
                         Icon(Icons.Default.Email, contentDescription = "Teacher messages")
