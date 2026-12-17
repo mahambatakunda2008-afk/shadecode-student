@@ -426,42 +426,48 @@ export function adjustStudyPlan(
 /**
  * Calculate study progress statistics
  */
-export function calculateStudyProgress(plan: StudyPlan, completedSessions: StudySession[]) {
-  const totalSessionsPlanned = plan.weeklySchedules.reduce((sum, week) => sum + week.sessions.length, 0);
-  const totalSessionsCompleted = completedSessions.filter(s => s.completed).length;
-  const totalPlannedMinutes = plan.weeklySchedules.reduce((sum, week) => sum + week.totalPlannedMinutes, 0);
-  const totalCompletedMinutes = completedSessions.reduce((sum, s) => sum + (s.actualDurationMinutes || s.durationMinutes), 0);
+export function calculateStudyProgress(
+  plan: StudyPlan,
+  completedSessions: StudySession[],
+  now: Date = new Date(),
+) {
+  const allSessions = plan.weeklySchedules.flatMap((week) => week.sessions);
+  const completed = completedSessions.filter((session) => session.completed);
+  const totalSessionsPlanned = allSessions.length;
+  const totalSessionsCompleted = completed.length;
+  const totalPlannedMinutes = allSessions.reduce((sum, session) => sum + session.durationMinutes, 0);
+  const totalCompletedMinutes = completed.reduce((sum, session) => sum + (session.actualDurationMinutes || session.durationMinutes), 0);
   const averageSessionDuration = totalSessionsCompleted > 0 ? totalCompletedMinutes / totalSessionsCompleted : 0;
 
-  // Calculate streak (consecutive days with completed sessions)
-  const completedDates = [...new Set(completedSessions.filter(s => s.completed).map(s => s.date.split('T')[0]))].sort();
+  // Compare completed work with sessions that are due, not the entire future plan.
+  const today = now.toISOString().slice(0, 10);
+  const dueSessions = allSessions.filter((session) => session.date.slice(0, 10) <= today);
+  const dueSessionIds = new Set(dueSessions.map((session) => session.id));
+  const completedDueMinutes = completed
+    .filter((session) => dueSessionIds.has(session.id))
+    .reduce((sum, session) => sum + (session.actualDurationMinutes || session.durationMinutes), 0);
+  const duePlannedMinutes = dueSessions.reduce((sum, session) => sum + session.durationMinutes, 0);
+  const progress = duePlannedMinutes > 0 ? completedDueMinutes / duePlannedMinutes : 0;
+  const onTrack = duePlannedMinutes === 0 || progress >= 0.8;
+
+  // A streak may continue from yesterday when today's study is not yet complete.
+  const completedDates = new Set(completed.map((session) => session.date.slice(0, 10)));
+  const cursor = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  if (!completedDates.has(cursor.toISOString().slice(0, 10))) cursor.setUTCDate(cursor.getUTCDate() - 1);
   let streakDays = 0;
-  const today = new Date().toISOString().split('T')[0];
-
-  for (let i = completedDates.length - 1; i >= 0; i--) {
-    const date = new Date(completedDates[i]);
-    const expectedDate = new Date();
-    expectedDate.setDate(expectedDate.getDate() - (completedDates.length - 1 - i));
-
-    if (date.toDateString() === expectedDate.toDateString()) {
-      streakDays++;
-    } else {
-      break;
-    }
+  while (completedDates.has(cursor.toISOString().slice(0, 10))) {
+    streakDays += 1;
+    cursor.setUTCDate(cursor.getUTCDate() - 1);
   }
 
-  const progress = totalPlannedMinutes > 0 ? totalCompletedMinutes / totalPlannedMinutes : 0;
-  const onTrack = progress >= 0.8;
-
-  // Project grade based on progress and target
   let projectedGrade: string | undefined;
-  if (progress >= 0.9) {
+  if (duePlannedMinutes > 0 && progress >= 0.9) {
     projectedGrade = plan.goals.targetGrade;
-  } else if (progress >= 0.7) {
+  } else if (duePlannedMinutes > 0 && progress >= 0.7) {
     const grades = ["A*", "A", "B", "C", "D", "E", "U"];
     const targetIndex = grades.indexOf(plan.goals.targetGrade);
     projectedGrade = grades[Math.min(targetIndex + 1, grades.length - 1)];
-  } else if (progress >= 0.5) {
+  } else if (duePlannedMinutes > 0 && progress >= 0.5) {
     const grades = ["A*", "A", "B", "C", "D", "E", "U"];
     const targetIndex = grades.indexOf(plan.goals.targetGrade);
     projectedGrade = grades[Math.min(targetIndex + 2, grades.length - 1)];
