@@ -54,6 +54,25 @@ class ShadecodeAudioTranscriptTest {
         assertTrue(lowConfidence.hasUncertainLanguage)
     }
 
+    @Test
+    fun transcriptSpanRetainsModernSpeechRegisterMetadata() {
+        val span = ShadecodeAudioSpan(
+            text = "tiri busy manje",
+            startMs = 0,
+            endMs = 800,
+            languageTag = "sn",
+            confidence = 0.86f,
+            speechStyle = ShadecodeSpeechStyle(
+                register = ShadecodeSpeechRegister.URBAN,
+                regionHint = "Harare",
+            ),
+        )
+
+        assertEquals(ShadecodeSpeechRegister.URBAN, span.speechStyle.register)
+        assertEquals("Harare", span.speechStyle.regionHint)
+        assertEquals("tiri busy manje", span.text)
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun confidenceOutsideRangeIsRejected() {
         ShadecodeAudioSpan("hello", 0, 100, "en", 1.2f)
