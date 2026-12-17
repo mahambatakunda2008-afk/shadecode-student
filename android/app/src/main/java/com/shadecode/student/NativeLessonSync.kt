@@ -176,3 +176,19 @@ internal fun parseNativeLessonChanges(
     }
     return NativeLessonChangePage(nextRevision, rows.length(), changedLessons, deletedIds)
 }
+
+
+/** A topic-pack page may proceed only while every local transfer guard remains satisfied. */
+internal fun nativeLessonPackMayContinue(
+    connected: Boolean,
+    metered: Boolean,
+    dataSaverEnabled: Boolean,
+    explicitlyApprovedMetered: Boolean,
+    countersSupported: Boolean,
+    budgetReached: Boolean,
+): Boolean =
+    connected &&
+        !dataSaverEnabled &&
+        (!metered || explicitlyApprovedMetered) &&
+        countersSupported &&
+        !budgetReached
