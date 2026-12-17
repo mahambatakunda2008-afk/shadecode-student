@@ -43,6 +43,9 @@ jobs:
       - name: Compile Windows desktop target
         run: gradle :windowsApp:compileKotlinJvm --stacktrace --no-daemon
 
+      - name: Test Windows local persistence
+        run: gradle :windowsApp:jvmTest --stacktrace --no-daemon
+
       - name: Build Windows MSI installer
         run: gradle :windowsApp:packageMsi --stacktrace --no-daemon
 
