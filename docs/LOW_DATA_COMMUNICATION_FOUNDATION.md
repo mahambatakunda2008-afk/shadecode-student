@@ -72,7 +72,7 @@ The native client now includes a device-local daily usage estimate and a configu
 - Samples when the data screen opens or resumes and when the learner manually refreshes it. No polling timer is used.
 - Default budget is 50 MiB/day; learners can set 1–10,240 MiB and a warning threshold from 1% to 100%.
 - Optional large transfers require explicit approval and are denied when counters are unsupported or the daily budget has been reached. Essential sync remains permitted.
-- Android UID counters are cumulative since boot and can reset after a device restart. This estimate is therefore best-effort, not carrier billing data. A counter reset establishes a new baseline while retaining already accumulated daily deltas.
+- Android UID counters are cumulative since boot and can reset after a device restart. This estimate is therefore best-effort, not carrier billing data. A counter reset establishes a new baseline while retaining already accumulated daily deltas. The first sample after a local-day rollover also establishes the day's baseline, so traffic before that sample may be undercounted.
 - UI entry: the native app header's **Data** control.
 
 Verification: unit tests cover budget warnings, optional-transfer approval, unsupported counters, and the essential-sync exception. Android build/device verification remains pending.
