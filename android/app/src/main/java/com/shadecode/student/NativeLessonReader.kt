@@ -40,7 +40,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-private data class NativeLessonBlock(
+internal data class NativeLessonBlock(
     val type: String,
     val title: String,
     val content: String,
@@ -61,7 +61,7 @@ private fun parseStringArray(value: Any?): List<String> = when (value) {
     else -> emptyList()
 }
 
-private fun parseNativeLessonBlocks(json: String): List<NativeLessonBlock> = runCatching {
+internal fun parseNativeLessonBlocks(json: String): List<NativeLessonBlock> = runCatching {
     val array = JSONArray(json)
     buildList {
         for (i in 0 until array.length()) {
