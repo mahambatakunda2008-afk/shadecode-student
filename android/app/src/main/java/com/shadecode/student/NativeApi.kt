@@ -4,6 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.zip.GZIPInputStream
 
 class NativeApi {
     private val baseUrl = BuildConfig.SUPABASE_URL.trimEnd('/')
@@ -670,14 +671,18 @@ class NativeApi {
         val connection = (URL(urlBase + path).openConnection() as HttpURLConnection).apply {
             requestMethod = method; connectTimeout = connectTimeoutMs; readTimeout = readTimeoutMs
             setRequestProperty("apikey", anonKey); setRequestProperty("Authorization", "Bearer ${accessToken ?: anonKey}")
-            setRequestProperty("Content-Type", "application/json"); setRequestProperty("Accept", "application/json")
+            setRequestProperty("Content-Type", "application/json"); setRequestProperty("Accept", "application/json"); setRequestProperty("Accept-Encoding", "gzip")
             if (prefer != null) setRequestProperty("Prefer", prefer)
         }
         try {
             if (body != null) { connection.doOutput = true; connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) } }
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-            val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val decodedStream = if (
+                stream != null && connection.getHeaderField("Content-Encoding")
+                    ?.contains("gzip", ignoreCase = true) == true
+            ) GZIPInputStream(stream) else stream
+            val text = decodedStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
             if (code !in 200..299) {
                 val message = runCatching { val json = JSONObject(text); json.optString("msg").ifBlank { json.optString("message") }.ifBlank { json.optString("error_description").ifBlank { json.optString("error") } } }.getOrNull()
                 throw IllegalStateException(message?.ifBlank { null } ?: "Request failed ($code)")
