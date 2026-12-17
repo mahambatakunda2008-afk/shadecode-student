@@ -1,6 +1,8 @@
 package com.shadecode.student.desktop.auth
 
 import com.shadecode.student.desktop.storage.DesktopDatabase
+import com.shadecode.student.desktop.storage.DesktopSubject
+import com.shadecode.student.desktop.storage.DesktopLesson
 import java.nio.file.Path
 import java.time.Instant
 
@@ -33,6 +35,22 @@ class DesktopAccountSession(
         openLearnerDatabase(session.userId)
         return RestoredAccount(session, false)
     }
+
+    /** Fetch the authenticated account's profile, enrolled subjects and readable lessons into local SQLite. */
+    @Synchronized
+    fun refreshLearningSnapshot(): DesktopLearningSnapshot {
+        val active = vault.load() ?: throw IllegalStateException("Sign in to load learner content.")
+        val local = database ?: openLearnerDatabase(active.userId).let { database!! }
+        val settings = config()
+        check(settings.isConfigured) { "Configure the Supabase project before syncing learner content." }
+        return SupabaseLearningClient(settings, active).refreshLocalSnapshot(local)
+    }
+
+    @Synchronized
+    fun cachedSubjects(): List<DesktopSubject> = database?.subjects().orEmpty()
+
+    @Synchronized
+    fun cachedLessons(subjectId: String): List<DesktopLesson> = database?.lessonsForSubject(subjectId).orEmpty()
 
     @Synchronized
     fun currentDatabase(): DesktopDatabase? = database
