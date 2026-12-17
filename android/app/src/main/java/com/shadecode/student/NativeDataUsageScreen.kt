@@ -84,7 +84,7 @@ internal fun NativeDataUsageScreen(padding: PaddingValues) {
                         )
                         Text(
                             when {
-                                current.budgetReached -> "Daily budget reached. Optional large transfers should wait until tomorrow or require a deliberate override."
+                                current.budgetReached -> "Daily budget reached. Automatic background lesson prefetch is paused until the next local day."
                                 current.warningReached -> "You have passed your " + current.warningPercent + "% warning threshold."
                                 else -> formatNativeBytes(current.remainingBytes) + " remaining in today's budget."
                             },
