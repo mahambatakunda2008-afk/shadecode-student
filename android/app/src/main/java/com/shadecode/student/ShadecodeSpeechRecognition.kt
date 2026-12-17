@@ -50,6 +50,17 @@ internal data class ShadecodeSpeechRecognitionRequest(
     }
 }
 
+internal data class ShadecodeSpeechAudioInput(
+    val pcm16Mono: ByteArray,
+    val sampleRateHz: Int,
+) {
+    init {
+        require(sampleRateHz in 8_000..48_000)
+        require(pcm16Mono.isNotEmpty() && pcm16Mono.size <= 10 * 1024 * 1024)
+        require(pcm16Mono.size % 2 == 0) { "16-bit PCM input must contain complete samples." }
+    }
+}
+
 internal data class ShadecodeSpeechRecognitionResult(
     val transcript: ShadecodeAudioTranscript,
     val runtime: ShadecodeSpeechRecognitionRuntime,
@@ -63,6 +74,29 @@ internal data class ShadecodeSpeechRecognitionResult(
                 transcript.spans.all { it.endMs >= it.startMs },
         )
     }
+}
+
+internal sealed interface ShadecodeSpeechRecognitionOutcome {
+    data class Success(val result: ShadecodeSpeechRecognitionResult) : ShadecodeSpeechRecognitionOutcome
+    data class Failure(val reason: ShadecodeSpeechRecognitionFailure) : ShadecodeSpeechRecognitionOutcome
+}
+
+internal fun interface ShadecodeSpeechPartialResultListener {
+    fun onPartialTranscript(transcript: String)
+}
+
+/**
+ * Implementations own their inference runtime. Audio is supplied as bounded
+ * PCM, and coroutine cancellation must stop inference and release native state.
+ */
+internal interface ShadecodeSpeechRecognizer {
+    val capabilities: ShadecodeSpeechRecognitionCapabilities
+
+    suspend fun recognize(
+        audio: ShadecodeSpeechAudioInput,
+        request: ShadecodeSpeechRecognitionRequest,
+        partialResults: ShadecodeSpeechPartialResultListener? = null,
+    ): ShadecodeSpeechRecognitionOutcome
 }
 
 internal sealed interface ShadecodeSpeechRecognitionFailure {
