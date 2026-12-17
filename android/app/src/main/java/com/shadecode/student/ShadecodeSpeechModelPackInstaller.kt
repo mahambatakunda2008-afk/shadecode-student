@@ -287,7 +287,8 @@ internal class ShadecodeSpeechModelPackInstaller(private val modelRoot: File) {
         require(found.add(relative)) { "Duplicate model file." }
         val output = File(destination, relative)
         require(output.canonicalFile.parentFile == destination.canonicalFile)
-        val digest = MessageDigest.getInstance("SHA-256")
+        val expectedHash = manifest.fileSha256[relative]
+        val digest = expectedHash?.let { MessageDigest.getInstance("SHA-256") }
         var extractedBytes = alreadyExtractedBytes
         FileOutputStream(output).use { fileOut ->
             val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
@@ -297,13 +298,12 @@ internal class ShadecodeSpeechModelPackInstaller(private val modelRoot: File) {
                 if (count < 0) break
                 extractedBytes += count
                 require(extractedBytes <= ShadecodeSpeechModelPackManifest.MAX_EXTRACTED_BYTES)
-                digest.update(buffer, 0, count)
+                digest?.update(buffer, 0, count)
                 fileOut.write(buffer, 0, count)
             }
             fileOut.fd.sync()
         }
-        val expectedHash = manifest.fileSha256[relative]
-        if (expectedHash != null) {
+        if (expectedHash != null && digest != null) {
             val actual = digest.digest().joinToString("") { "%02x".format(it) }
             require(actual.equals(expectedHash, ignoreCase = true))
         }
