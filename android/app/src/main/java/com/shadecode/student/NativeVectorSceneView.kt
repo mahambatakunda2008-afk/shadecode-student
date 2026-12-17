@@ -15,7 +15,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import android.graphics.Paint
 import kotlin.math.atan2
@@ -100,8 +99,9 @@ internal fun NativeVectorSceneView(
                 }
                 "rect" -> {
                     val a = points.first(); val b = points.last()
-                    drawRect(paint.copy(alpha = local), androidx.compose.ui.geometry.Offset(x(a.x), y(a.y)),
-                        androidx.compose.ui.geometry.Size((b.x - a.x) * scale, (b.y - a.y) * scale),
+                    val left = min(a.x, b.x); val top = min(a.y, b.y)
+                    drawRect(paint.copy(alpha = local), androidx.compose.ui.geometry.Offset(x(left), y(top)),
+                        androidx.compose.ui.geometry.Size(kotlin.math.abs(b.x - a.x) * scale, kotlin.math.abs(b.y - a.y) * scale),
                         style = Stroke(strokeWidth))
                 }
                 "text" -> if (local >= 1f && element.label.isNotBlank()) {
