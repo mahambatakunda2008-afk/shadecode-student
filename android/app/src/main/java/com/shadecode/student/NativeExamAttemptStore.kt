@@ -10,6 +10,7 @@ object NativeExamAttemptStore {
         val attemptId: String, val subject: String, val paperJson: String, val questionsJson: String,
         val answersJson: String, val secondsLeft: Int, val taking: Boolean,
         val savedAt: Long, val deadlineMillis: Long, val submissionPending: Boolean, val currentQuestionIndex: Int,
+        val reportJson: String?,
     )
 
     private fun legacyPrefs(context: Context) =
@@ -17,7 +18,7 @@ object NativeExamAttemptStore {
     private fun legacyKey(userId: String) = "attempt_" + userId
 
     private fun NativeExamAttemptEntity.toSavedAttempt() = SavedAttempt(
-        attemptId, subject, paperJson, questionsJson, answersJson, secondsLeft, taking, savedAt, deadlineMillis, submissionPending, currentQuestionIndex,
+        attemptId, subject, paperJson, questionsJson, answersJson, secondsLeft, taking, savedAt, deadlineMillis, submissionPending, currentQuestionIndex, reportJson,
     )
 
     /** Imports the matching account's old snapshot, deleting it only after Room commits it. */
@@ -41,6 +42,7 @@ object NativeExamAttemptStore {
                 savedAt = json.optLong("savedAt", System.currentTimeMillis()),
                 deadlineMillis = json.optLong("deadlineMillis", 0L),
                 currentQuestionIndex = json.optInt("currentQuestionIndex", 0).coerceAtLeast(0),
+                reportJson = json.optString("reportJson").takeIf { it.isNotBlank() },
             )
         }.getOrNull() ?: return null
         dao.save(imported)
@@ -52,6 +54,7 @@ object NativeExamAttemptStore {
         context: Context, userId: String, attemptId: String, subject: String, paperJson: String,
         questionsJson: String, answersJson: String, secondsLeft: Int,
         taking: Boolean, deadlineMillis: Long, submissionPending: Boolean = false, currentQuestionIndex: Int = 0,
+        reportJson: String? = null,
     ) {
         if (userId.isBlank()) return
         val dao = NativeDatabase.get(context, userId).examAttempts()
@@ -66,6 +69,7 @@ object NativeExamAttemptStore {
                 deadlineMillis = if (taking) deadlineMillis.coerceAtLeast(0L) else 0L,
                 submissionPending = submissionPending,
                 currentQuestionIndex = currentQuestionIndex.coerceAtLeast(0),
+                reportJson = reportJson,
             ),
         )
     }
