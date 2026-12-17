@@ -106,7 +106,9 @@ class NativeCloudCortex(
                 if (normalizedExample.length() > 0) out.put("example", normalizedExample)
             }
             if (block.has("options")) out.put("options", block.opt("options"))
-            block.optString("answer").trim().takeIf { it.isNotBlank() }?.let { out.put("answer", it) }
+            listOf("question", "prompt", "answer", "correctAnswer", "explanation", "reasoning", "solution").forEach { key ->
+                block.optString(key).trim().takeIf { it.isNotBlank() }?.let { out.put(key, it.take(if (key == "question" || key == "prompt") 2000 else 3000)) }
+            }
             normalized.put(out)
         }
         return normalized.toString()
