@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { SketchWorkspace } from "./SketchWorkspace";
+import { NativeVectorSceneEditor } from "./NativeVectorSceneEditor";
+import type { NativeVectorScene } from "@/lib/teacher/native-vector-scene";
 
 type Block = {
   id: string;
@@ -17,7 +19,7 @@ type Block = {
   providerId?: string;
   transcript?: string;
   data?: Record<string, unknown>;
-  visual?: { preset: string };
+  visual?: NativeVectorScene;
 };
 type Tutorial = {
   id: string; author_id: string; title: string; subject: string; topic: string | null; summary: string;
@@ -363,18 +365,22 @@ export function TutorialsClient() {
                     ? <div className="space-y-3">
                         <GraphEditor data={block.data} disabled={!editable} onChange={(data) => updateBlock(index, { data })} />
                         <label className="block space-y-1 text-xs">
-                          <span>Optional native illustration</span>
+                          <span>Optional native illustration preset</span>
                           <select
                             disabled={!editable}
                             value={block.visual?.preset ?? ""}
                             onChange={(event) => updateBlock(index, { visual: event.target.value ? { preset: event.target.value } : undefined })}
                             className="w-full rounded-lg border border-[var(--card-border)] bg-[var(--surface)] px-3 py-2 text-sm"
                           >
-                            <option value="">No native illustration</option>
+                            <option value="">No preset selected</option>
                             {nativeVisualPresets.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                           </select>
-                          <span className="block text-[var(--muted-foreground)]">This attaches a bounded, offline vector scene. The server validates it before the tutorial can be saved or submitted.</span>
                         </label>
+                        <NativeVectorSceneEditor
+                          value={block.visual}
+                          disabled={!editable}
+                          onChange={(visual) => updateBlock(index, { visual })}
+                        />
                       </div>
                     : <TableEditor data={block.data} disabled={!editable} onChange={(data) => updateBlock(index, { data })} />}
                 </div> : null}
