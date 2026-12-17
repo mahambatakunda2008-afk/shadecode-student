@@ -102,6 +102,12 @@ internal fun parseNativeLessonTopicCatalog(rows: org.json.JSONArray): List<Strin
     return topics.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it })
 }
 
+internal fun nativeLessonTopicCatalogCursorFilter(topic: String, id: String): String {
+    require(id.isNotBlank())
+    val expression = "(topic.gt.$topic,and(topic.eq.$topic,id.gt.$id))"
+    return "&or=" + java.net.URLEncoder.encode(expression, "UTF-8").replace("+", "%20")
+}
+
 internal fun nativeLessonTopicFilter(topic: String): String =
     "&topic=eq." + java.net.URLEncoder.encode(topic, "UTF-8").replace("+", "%20")
 
