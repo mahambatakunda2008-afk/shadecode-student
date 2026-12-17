@@ -13,6 +13,7 @@ internal data class NativeTeacherTutorialSummary(
     val summary: String,
     val publishedAt: Long,
     val version: Int,
+    val cachedVersion: Int = 0,
 )
 
 internal fun isNativeTeacherTutorialId(id: String): Boolean =
@@ -40,7 +41,7 @@ internal fun parseNativeTeacherTutorialSummaries(
                     topic = row.optString("topic").takeUnless { it == "null" }.orEmpty(),
                     summary = row.optString("summary").takeUnless { it == "null" }.orEmpty(),
                     publishedAt = publishedAt,
-                    version = row.optInt("version", 1),
+                    version = row.optInt("version", 1).coerceAtLeast(1),
                 ),
             )
         }
@@ -95,6 +96,7 @@ internal fun parseNativeTeacherTutorialDetail(
         blocksJson = supported.toString(),
         progress = 0f,
         updatedAt = publishedAt,
+        teacherTutorialVersion = row.optInt("version", 1).coerceAtLeast(1),
     )
 }.getOrNull()
 
