@@ -6,8 +6,11 @@ import com.shadecode.student.desktop.storage.DesktopLesson
 import com.shadecode.student.desktop.storage.DesktopSubject
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.time.Duration
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.time.Instant
@@ -163,33 +166,32 @@ class SupabaseLearningClient(
     }.getOrDefault(false)
 
     private fun request(method: String, path: String, body: String? = null, prefer: String? = null): String {
-        val connection = (URL(config.supabaseUrl.trimEnd('/') + path).openConnection() as HttpURLConnection).apply {
-            requestMethod = method
-            connectTimeout = connectTimeoutMs
-            readTimeout = readTimeoutMs
-            setRequestProperty("apikey", config.supabaseAnonKey)
-            setRequestProperty("Authorization", "Bearer ${session.accessToken}")
-            setRequestProperty("Accept", "application/json")
-            setRequestProperty("Content-Type", "application/json")
-            prefer?.let { setRequestProperty("Prefer", it) }
-            if (body != null) doOutput = true
+        val client = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofMillis(connectTimeoutMs.toLong()))
+            .build()
+        val builder = HttpRequest.newBuilder(URI.create(config.supabaseUrl.trimEnd('/') + path))
+            .timeout(Duration.ofMillis(readTimeoutMs.toLong()))
+            .header("apikey", config.supabaseAnonKey)
+            .header("Authorization", "Bearer ${session.accessToken}")
+            .header("Accept", "application/json")
+            .header("Content-Type", "application/json")
+        prefer?.let { builder.header("Prefer", it) }
+        val publisher = body?.let(HttpRequest.BodyPublishers::ofString) ?: HttpRequest.BodyPublishers.noBody()
+        val request = builder.method(method, publisher).build()
+        val response = try {
+            client.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
+        } catch (interrupted: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw IllegalStateException("Learner data sync was interrupted.", interrupted)
         }
-        try {
-            if (body != null) connection.outputStream.use { it.write(body.toByteArray(StandardCharsets.UTF_8)) }
-            val code = connection.responseCode
-            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-            val payload = stream?.bufferedReader(StandardCharsets.UTF_8)?.use { it.readText() }.orEmpty()
-            if (code !in 200..299) {
-                val message = runCatching {
-                    val error = JSONObject(payload)
-                    error.optString("message").ifBlank { error.optString("hint") }
-                }.getOrNull()
-                throw IllegalStateException(message?.takeIf(String::isNotBlank) ?: "Could not load learner data ($code).")
-            }
-            return payload
-        } finally {
-            connection.disconnect()
+        if (response.statusCode() !in 200..299) {
+            val message = runCatching {
+                val error = JSONObject(response.body())
+                error.optString("message").ifBlank { error.optString("hint") }
+            }.getOrNull()
+            throw IllegalStateException(message?.takeIf(String::isNotBlank) ?: "Could not load learner data (${response.statusCode()}).")
         }
+        return response.body()
     }
 
     private fun enc(value: String): String = URLEncoder.encode(value, StandardCharsets.UTF_8)
