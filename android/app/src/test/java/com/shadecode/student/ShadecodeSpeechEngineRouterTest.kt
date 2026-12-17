@@ -37,11 +37,13 @@ class ShadecodeSpeechEngineRouterTest {
         requireOffline: Boolean = true,
         allowOnline: Boolean = false,
         allowAudioUpload: Boolean = false,
+        preferOnline: Boolean = false,
     ) = ShadecodeSpeechRecognitionRequest(
         preferredLanguages = listOf(ShadecodeSpeechLanguage.SHONA),
         requireOffline = requireOffline,
         allowOnlineEnhancement = allowOnline,
         allowAudioUpload = allowAudioUpload,
+        preferOnlineEnhancement = preferOnline,
     )
 
     @Test
@@ -138,6 +140,26 @@ class ShadecodeSpeechEngineRouterTest {
             ),
             result,
         )
+    }
+
+    @Test
+    fun explicitOnlineFirstPreferenceUsesEnhancedEngineWhenConsented() {
+        val local = engine(ShadecodeSpeechRecognitionRuntime.BUNDLED_ON_DEVICE)
+        val online = engine(ShadecodeSpeechRecognitionRuntime.REMOTE)
+        val result = ShadecodeSpeechEngineRouter.select(
+            request(
+                requireOffline = false,
+                allowOnline = true,
+                allowAudioUpload = true,
+                preferOnline = true,
+            ),
+            listOf(local, online),
+            networkAvailable = true,
+        )
+        assertTrue(result is ShadecodeSpeechEngineSelectionOutcome.Selected)
+        val selected = (result as ShadecodeSpeechEngineSelectionOutcome.Selected).value
+        assertTrue(selected.usesNetwork)
+        assertEquals(online, selected.recognizer)
     }
 
 }
