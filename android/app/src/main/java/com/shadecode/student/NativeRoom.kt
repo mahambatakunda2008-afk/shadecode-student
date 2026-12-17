@@ -117,6 +117,10 @@ interface NativeLessonDao {
     suspend fun forSubject(subjectId: String): List<NativeLessonEntity>
     @androidx.room.Query("SELECT * FROM lessons ORDER BY updatedAt DESC")
     suspend fun all(): List<NativeLessonEntity>
+    @androidx.room.Query("SELECT * FROM lessons WHERE subjectId = :subjectId AND topic = :topic ORDER BY updatedAt DESC")
+    suspend fun forTopic(subjectId: String, topic: String): List<NativeLessonEntity>
+    @androidx.room.Query("DELETE FROM lessons WHERE subjectId = :subjectId AND topic = :topic AND id NOT LIKE 'local:%'")
+    suspend fun clearRemoteTopic(subjectId: String, topic: String)
     @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
     suspend fun replaceAll(lessons: List<NativeLessonEntity>)
     @androidx.room.Query("DELETE FROM lessons WHERE subjectId = :subjectId AND id NOT LIKE 'local:%'")
@@ -126,6 +130,13 @@ interface NativeLessonDao {
     suspend fun replaceRemoteSubject(subjectId: String, lessons: List<NativeLessonEntity>) {
         clearSubject(subjectId)
         replaceAll(lessons)
+    }
+
+    /** Replace one explicitly selected topic pack without disturbing other offline topics. */
+    @androidx.room.Transaction
+    suspend fun replaceRemoteTopic(subjectId: String, topic: String, lessons: List<NativeLessonEntity>) {
+        clearRemoteTopic(subjectId, topic)
+        if (lessons.isNotEmpty()) replaceAll(lessons)
     }
 }
 
