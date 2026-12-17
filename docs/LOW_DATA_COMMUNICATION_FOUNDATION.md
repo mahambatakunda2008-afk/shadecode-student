@@ -73,6 +73,39 @@ The teacher should not have to create separate lessons for different network spe
 
 ASCII is especially useful for schematic teaching: equations, circuit states, coordinate plots, labelled experiments and simple motion. It is not a universal replacement for camera footage. Where visual detail matters, the system should offer a sampled still, vector reconstruction, audio explanation or explicitly requested video instead of pretending an ASCII conversion preserves everything.
 
+### Ordinary camera-based lessons and board understanding
+
+This is not limited to diagrams or pre-authored vector lessons. A teacher should be able to teach normally in front of a physical board, use a phone/laptop camera, write equations, annotate a map, solve a calculation, draw a table, explain a passage, or demonstrate an object. The system turns the captured lesson into a structured, synchronized classroom representation.
+
+A teacher-side capture pipeline should:
+
+1. Capture camera frames at a controlled rate and detect meaningful board/scene changes instead of treating every frame as a video frame that must be uploaded.
+2. Detect board regions, text blocks, handwriting, equations, tables, graphs, drawings, labels and annotations. Preserve their relative positions and reading order.
+3. Recognize handwriting and printed text, with math-aware equation recognition where possible. Keep the original crop or a sampled source frame as evidence when recognition confidence is low.
+4. Convert sufficiently confident content into editable text, structured equations, vector strokes, shapes and layout events. Retain teacher stroke order and incremental changes when available.
+5. Publish periodic visual snapshots plus compact deltas so students joining late or reconnecting can reconstruct the current board without downloading the whole session.
+6. Keep a source-image/keyframe fallback for content that cannot be faithfully reconstructed, such as a physical object, intricate handwriting, a science apparatus or a detailed photograph.
+
+Do not silently replace uncertain recognition with guessed content. Mark uncertain regions, preserve the source crop, and allow the teacher to correct the transcription or publish the image unchanged. A teacher can continue teaching naturally; the capture system should assist rather than force a special presentation workflow.
+
+### Speech-to-text, captions and local read-aloud
+
+Speech is a first-class classroom channel. On a very weak connection, students should still be able to follow what the teacher says even when live audio cannot be delivered reliably.
+
+- Capture teacher speech and produce timestamped, incremental captions. Prefer speech recognition on the teacher's device when a suitable on-device model is available; a server-side recognition fallback may be offered when permitted and connected.
+- Send compact caption events, not raw audio, as the lowest-bandwidth speech representation. Include sequence IDs, timestamps, speaker identity where appropriate, punctuation revisions and replay/recovery support.
+- Keep the original transcript alongside optional normalized forms for mathematical expressions, units, symbols, names and technical vocabulary. For example, a spoken equation should be represented as readable words and, when confidently parsed, a structured mathematical expression. Never discard the verbatim transcript.
+- Students can read captions live, inspect the transcript later, or ask their own device to read the captions and lesson text aloud using Android's local text-to-speech engine.
+- Check whether an offline voice is actually installed and available. If not, keep captions readable and offer an optional voice download only with explicit approval and a clear size estimate. Do not promise offline speech synthesis when the device lacks an offline voice.
+- Preserve caption timestamps so locally spoken captions can track the teacher's pace. Provide pause, replay and adjustable speech rate; avoid reading every tiny interim recognition revision aloud.
+- Audio remains an optional richer path for students who want the teacher's original voice. Use efficient encoding and adapt its bitrate independently of captions. A learner on a poor connection should not be forced to receive audio to understand the lesson.
+
+This gives the classroom multiple layers: board understanding, live captions, optional local read-aloud, and optional original teacher audio. The student can use one or combine them according to accessibility needs, device capability and network conditions.
+
+### Privacy, accuracy and teacher control
+
+Camera and microphone capture must be visible and explicitly controlled by the teacher. Provide clear recording/broadcast state, consent and retention controls, and avoid retaining raw classroom media by default when the structured lesson representation is sufficient. Respect school policy and applicable privacy requirements. Recognition must expose uncertainty, especially for equations, numbers, units, names and exam-critical wording. Teacher review/correction takes priority over automated guesses.
+
 ### Delivery and classroom behavior
 
 - Prefer one compact classroom event stream with per-student rendering decisions, not a separate teacher broadcast for every quality tier.
