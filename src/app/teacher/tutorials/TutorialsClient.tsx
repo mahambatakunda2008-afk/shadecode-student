@@ -17,13 +17,14 @@ type Block = {
   providerId?: string;
   transcript?: string;
   data?: Record<string, unknown>;
+  visual?: { preset: string };
 };
 type Tutorial = {
   id: string; author_id: string; title: string; subject: string; topic: string | null; summary: string;
   blocks: Block[]; status: string; version: number; updated_at: string;
 };
 
-const statusLabel: Record<string, string> = {
+const nativeVisualPresets = [\n  ["forces", "Force vectors"], ["transverse-wave", "Transverse wave"], ["coordinate-graph", "Coordinate graph"],\n  ["simple-circuit", "Simple circuit"], ["particle-model", "Particle model"], ["process-flow", "Process flow"],\n  ["animal-cell", "Animal cell"], ["reflection", "Reflection"], ["beaker", "Beaker"], ["logic-gate", "Logic gate"],\n  ["plant-cell", "Plant cell"], ["titration", "Titration"], ["series-circuit", "Series circuit"],\n  ["parallel-circuit", "Parallel circuit"], ["algorithm-trace", "Algorithm trace"], ["convex-lens", "Convex lens"],\n  ["projectile-motion", "Projectile motion"], ["linear-graph", "Linear graph"], ["quadratic-graph", "Quadratic graph"],\n  ["electrolysis", "Electrolysis"], ["refraction", "Refraction"], ["wave-interference", "Constructive interference"],\n  ["destructive-interference", "Destructive interference"],\n] as const;\n\nconst statusLabel: Record<string, string> = {
   draft: "Draft", in_review: "In review", verified: "Verified", published: "Published",
   changes_requested: "Changes requested", rejected: "Rejected",
 };
@@ -348,7 +349,22 @@ export function TutorialsClient() {
                 {["graph", "table"].includes(block.type) ? <div className="space-y-3">
                   <input disabled={!editable} value={block.title ?? ""} onChange={(e) => updateBlock(index, { title: e.target.value })} placeholder="Visual title" className="w-full rounded-xl border border-[var(--card-border)] bg-[var(--surface)] px-3 py-2 text-sm" />
                   {block.type === "graph"
-                    ? <GraphEditor data={block.data} disabled={!editable} onChange={(data) => updateBlock(index, { data })} />
+                    ? <div className="space-y-3">
+                        <GraphEditor data={block.data} disabled={!editable} onChange={(data) => updateBlock(index, { data })} />
+                        <label className="block space-y-1 text-xs">
+                          <span>Optional native illustration</span>
+                          <select
+                            disabled={!editable}
+                            value={block.visual?.preset ?? ""}
+                            onChange={(event) => updateBlock(index, { visual: event.target.value ? { preset: event.target.value } : undefined })}
+                            className="w-full rounded-lg border border-[var(--card-border)] bg-[var(--surface)] px-3 py-2 text-sm"
+                          >
+                            <option value="">No native illustration</option>
+                            {nativeVisualPresets.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                          </select>
+                          <span className="block text-[var(--muted-foreground)]">This attaches a bounded, offline vector scene. The server validates it before the tutorial can be saved or submitted.</span>
+                        </label>
+                      </div>
                     : <TableEditor data={block.data} disabled={!editable} onChange={(data) => updateBlock(index, { data })} />}
                 </div> : null}
                 {block.type === "audio" ? <div className="space-y-2"><input disabled={!editable} value={block.title ?? ""} onChange={(e) => updateBlock(index, { title: e.target.value })} placeholder="Audio title" className="w-full rounded-xl border border-[var(--card-border)] bg-[var(--surface)] px-3 py-2 text-sm" /><textarea disabled={!editable} value={block.transcript ?? ""} onChange={(e) => updateBlock(index, { transcript: e.target.value })} rows={3} maxLength={20000} placeholder="Audio transcript (recommended for accessibility and offline study)" className="w-full rounded-xl border border-[var(--card-border)] bg-[var(--surface)] px-3 py-2 text-sm" /></div> : null}
