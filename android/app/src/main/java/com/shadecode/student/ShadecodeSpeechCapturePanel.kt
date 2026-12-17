@@ -277,7 +277,7 @@ internal fun ShadecodeSpeechCapturePanel(session: NativeSession, onTranscript: (
                     enabled = !recording && !processing,
                 )
                 Text(
-                    "I have permission to share this recording and allow it to be sent to Google's online provider if offline recognition is unavailable. Shadecode does not store the uploaded audio.",
+                    "I have permission to share this recording and allow it to be sent to Google Gemini if offline recognition is unavailable. Google processes it under its API terms; Shadecode does not save the audio.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -287,7 +287,7 @@ internal fun ShadecodeSpeechCapturePanel(session: NativeSession, onTranscript: (
             }
             if (!modelInstalled) {
                 Text(
-                    "Optional offline model: about 293 MB. Download only when you choose; Wi-Fi is recommended.",
+                    "Optional offline model: about 293 MB to download and about 350 MB installed. Allow roughly 650 MB free during installation; Wi-Fi is recommended.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                 )
