@@ -1867,7 +1867,28 @@ internal fun SnapExtractScreen(padding: PaddingValues, session: NativeSession, s
             Text("Snap & Extract", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text("Snipping Tool-inspired capture, local OCR and text cleanup.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        item { NativeLiveCaptionsPanel() }
+        item {
+            NativeLiveCaptionsPanel { captions ->
+                scope.launch {
+                    try {
+                        withContext(Dispatchers.IO) {
+                            extractStore.save(
+                                id = null,
+                                title = "Class captions",
+                                rawOcr = captions,
+                                editedText = captions,
+                                sourceUri = null,
+                                extractionEngine = "Android on-device speech recognition",
+                            )
+                        }
+                        savedArtifacts = withContext(Dispatchers.IO) { extractStore.list() }
+                        message = "Class captions saved privately on this device."
+                    } catch (error: Exception) {
+                        message = error.message ?: "Could not save the captions."
+                    }
+                }
+            }
+        }
         item {
             Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = MaterialTheme.shapes.large) {
                 Column(Modifier.fillMaxWidth().padding(18.dp)) {
