@@ -5,7 +5,7 @@ import { getVerifiedUser } from "@/lib/supabase/auth-helpers";
 export const dynamic = "force-dynamic";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const VALID_MODES = new Set(["25 min", "5 min", "15 min", "45 min", "Custom", "Focus"]);
+const VALID_MODES = new Set(["25 min", "5 min", "15 min", "45 min", "Custom", "Focus", "Short Break", "Long Break"]);
 
 export async function POST(req) {
   try {
