@@ -94,8 +94,8 @@ headings, commentary, summaries, speaker guesses, or language explanations.
 The recording may contain Shona and Zimbabwean English.`;
 
     const result = await callGemini(prompt, {
-      media: [{ mimeType: "audio/wav", data: encoded, label: "Learner-consented speech recording" }],
-      models: ["gemini-3.5-flash-lite", "gemini-3.6-flash"],
+      media: [{ mimeType: "audio/wav", data: encoded }],
+      models: ["gemini-3.6-flash"],
       maxOutputTokens: 4096,
       temperature: 0,
       timeoutMs: 12_000,
