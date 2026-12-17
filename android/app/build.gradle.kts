@@ -113,7 +113,7 @@ dependencies {
     // Offline speech recognition runtime. Model weights are installed separately, never bundled in the APK.
     implementation("com.github.k2-fsa:sherpa-onnx:v2.0.1") {
         // The AAR already contains the JVM API classes; exclude the duplicate JAR.
-        exclude(group = "com.github.k2-fsa", module = "sherpa-onnx-jvm")
+        exclude(group = "com.github.k2-fsa.sherpa-onnx", module = "sherpa-onnx-jvm")
     }
     // BZip2/TAR reader for the official compressed Omnilingual ASR model pack.
     implementation("org.apache.commons:commons-compress:1.28.0")
