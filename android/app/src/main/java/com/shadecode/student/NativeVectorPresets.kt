@@ -73,6 +73,45 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
             ve("end", "rect", vp(34f, 61f), vp(66f, 76f), palette = "secondary"),
             ve("end-label", "text", vp(42f, 71f), label = "End"),
         )
+        "cells", "animal-cell" -> listOf(
+            ve("cell-membrane", "circle", vp(50f, 50f), radius = 42f, palette = "secondary"),
+            ve("nucleus", "circle", vp(48f, 48f), radius = 13f, palette = "accent"),
+            ve("nucleolus", "circle", vp(51f, 48f), radius = 4f),
+            ve("mitochondrion", "circle", vp(25f, 35f), radius = 7f, palette = "accent"),
+            ve("vacuole", "circle", vp(72f, 65f), radius = 8f, palette = "muted"),
+            ve("membrane-label", "text", vp(4f, 5f), label = "membrane"),
+            ve("nucleus-label", "text", vp(58f, 42f), label = "nucleus"),
+            ve("mitochondrion-label", "text", vp(4f, 27f), label = "mitochondrion"),
+        )
+        "optics", "reflection" -> listOf(
+            ve("mirror", "line", vp(82f, 12f), vp(82f, 88f), palette = "secondary"),
+            ve("normal", "line", vp(15f, 50f), vp(94f, 50f), palette = "muted"),
+            ve("incident-ray", "arrow", vp(20f, 14f), vp(82f, 50f), palette = "accent"),
+            ve("reflected-ray", "arrow", vp(82f, 50f), vp(20f, 86f), palette = "accent"),
+            ve("incident-label", "text", vp(22f, 8f), label = "incident"),
+            ve("reflected-label", "text", vp(18f, 90f), label = "reflected"),
+            ve("normal-label", "text", vp(85f, 45f), label = "normal"),
+        )
+        "chemistry", "beaker" -> listOf(
+            ve("beaker-left", "line", vp(25f, 12f), vp(31f, 86f)),
+            ve("beaker-bottom", "line", vp(31f, 86f), vp(69f, 86f)),
+            ve("beaker-right", "line", vp(69f, 86f), vp(75f, 12f)),
+            ve("beaker-rim", "line", vp(20f, 12f), vp(80f, 12f), palette = "secondary"),
+            ve("liquid", "line", vp(29f, 56f), vp(71f, 56f), palette = "accent"),
+            ve("bubble-1", "circle", vp(42f, 43f), radius = 3f, palette = "accent"),
+            ve("bubble-2", "circle", vp(55f, 33f), radius = 2f, palette = "accent"),
+            ve("label", "text", vp(35f, 94f), label = "solution"),
+        )
+        "computing", "logic-gate" -> listOf(
+            ve("input-a", "text", vp(5f, 33f), label = "A"),
+            ve("input-b", "text", vp(5f, 68f), label = "B"),
+            ve("wire-a", "line", vp(14f, 36f), vp(36f, 36f)),
+            ve("wire-b", "line", vp(14f, 71f), vp(36f, 71f)),
+            ve("gate", "rect", vp(36f, 25f), vp(68f, 82f), palette = "accent"),
+            ve("gate-label", "text", vp(47f, 55f), label = "AND"),
+            ve("output-wire", "arrow", vp(68f, 53f), vp(91f, 53f)),
+            ve("output-label", "text", vp(91f, 43f), label = "Y"),
+        )
         else -> return null
     }
     val description = when (key) {
@@ -81,6 +120,10 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
         "graphs", "coordinate-graph" -> "A coordinate graph with labelled axes and a rising curve."
         "circuits", "simple-circuit" -> "A simple closed circuit with a cell and a resistor."
         "particles", "particle-model" -> "A particle model showing particles inside a container."
+        "cells", "animal-cell" -> "A simplified animal cell showing its membrane, nucleus and selected organelles."
+        "optics", "reflection" -> "A plane-mirror ray diagram showing the incident ray, normal and reflected ray."
+        "chemistry", "beaker" -> "A beaker containing a solution with a visible liquid level and bubbles."
+        "computing", "logic-gate" -> "A simple AND logic gate with two inputs and one output."
         else -> "A simple process flowchart from start through a process to end."
     }
     return NativeVectorScene(100f, 100f, description, elements)
