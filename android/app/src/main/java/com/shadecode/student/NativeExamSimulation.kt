@@ -72,6 +72,7 @@ fun NativeExamSimulationScreen(
     var attemptRestored by remember(session.userId) { mutableStateOf(false) }
     var attemptId by remember(session.userId) { mutableStateOf("") }
     var submissionPending by remember(session.userId) { mutableStateOf(false) }
+    var currentQuestionIndex by remember(session.userId) { mutableIntStateOf(0) }
 
     // Restore an unfinished attempt before enabling autosave, so initial empty Compose state
     // cannot overwrite a saved attempt when Android recreates the activity.
@@ -97,6 +98,7 @@ fun NativeExamSimulationScreen(
                     attemptId = saved.attemptId
                     submissionPending = saved.submissionPending
                     questions = parsed
+                    currentQuestionIndex = saved.currentQuestionIndex.coerceIn(0, parsed.lastIndex)
                     questionsJson = rawArray
                     answers = JSONObject(saved.answersJson).let { objectJson ->
                         buildMap { val keys = objectJson.keys(); while (keys.hasNext()) { val key = keys.next(); put(key, objectJson.optString(key)) } }
@@ -143,6 +145,7 @@ fun NativeExamSimulationScreen(
                 taking = taking,
                 deadlineMillis = deadlineMillis,
                 submissionPending = submissionPending,
+                currentQuestionIndex = currentQuestionIndex,
             )
         }
     }
@@ -196,6 +199,7 @@ fun NativeExamSimulationScreen(
                 attemptId = java.util.UUID.randomUUID().toString()
                 submissionPending = false
                 questions = parsed
+                currentQuestionIndex = 0
                 questionsJson = rawArray
                 answers = emptyMap()
                 report = null
@@ -237,6 +241,7 @@ fun NativeExamSimulationScreen(
                         taking = false,
                         deadlineMillis = 0L,
                         submissionPending = true,
+                        currentQuestionIndex = currentQuestionIndex,
                     )
                 }
                 val response = withContext(Dispatchers.IO) {
@@ -313,32 +318,49 @@ fun NativeExamSimulationScreen(
                         if (secondsLeft == 0) Text("Time is up. Submit to request marking; your answers remain available.", color = MaterialTheme.colorScheme.error)
                     }
                 }
-                questions.forEachIndexed { index, q ->
-                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Question ${index + 1} · ${q.marks} mark${if (q.marks == 1) "" else "s"}", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
-                            Text(q.prompt, style = MaterialTheme.typography.bodyLarge)
-                            if (q.topic.isNotBlank()) Text(q.topic, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (q.type == "multiple_choice" && q.options.isNotEmpty()) {
-                                q.options.forEach { option ->
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-                                        RadioButton(selected = answers[q.id] == option, onClick = { answers = answers + (q.id to option) }, enabled = taking)
-                                        Text(option, modifier = Modifier.weight(1f).padding(top = 12.dp))
-                                    }
+                val safeQuestionIndex = currentQuestionIndex.coerceIn(0, questions.lastIndex)
+                val q = questions[safeQuestionIndex]
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Question ${safeQuestionIndex + 1} of ${questions.size} · ${q.marks} mark${if (q.marks == 1) "" else "s"}", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                        Text(q.prompt, style = MaterialTheme.typography.bodyLarge)
+                        if (q.topic.isNotBlank()) Text(q.topic, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (q.type == "multiple_choice" && q.options.isNotEmpty()) {
+                            q.options.forEach { option ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+                                    RadioButton(selected = answers[q.id] == option, onClick = { answers = answers + (q.id to option) }, enabled = taking)
+                                    Text(option, modifier = Modifier.weight(1f).padding(top = 12.dp))
                                 }
-                            } else {
-                                OutlinedTextField(
-                                    value = answers[q.id].orEmpty(),
-                                    onValueChange = { answers = answers + (q.id to it) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    label = { Text("Your answer") },
-                                    minLines = 2,
-                                    enabled = taking,
-                                )
                             }
+                        } else {
+                            OutlinedTextField(
+                                value = answers[q.id].orEmpty(),
+                                onValueChange = { answers = answers + (q.id to it) },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("Your answer") },
+                                minLines = 2,
+                                enabled = taking,
+                            )
                         }
                     }
                 }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = { currentQuestionIndex = (safeQuestionIndex - 1).coerceAtLeast(0) },
+                        enabled = safeQuestionIndex > 0,
+                        modifier = Modifier.weight(1f),
+                    ) { Text("Previous") }
+                    OutlinedButton(
+                        onClick = { currentQuestionIndex = (safeQuestionIndex + 1).coerceAtMost(questions.lastIndex) },
+                        enabled = safeQuestionIndex < questions.lastIndex,
+                        modifier = Modifier.weight(1f),
+                    ) { Text("Next") }
+                }
+                Text(
+                    "${answers.size} of ${questions.size} questions answered",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
                 Button(onClick = { submit() }, enabled = !busy && questions.isNotEmpty() && report == null, modifier = Modifier.fillMaxWidth()) {
                     Text(if (busy) "Marking…" else if (submissionPending) "Retry safe submission" else "Submit for marking")
                 }
