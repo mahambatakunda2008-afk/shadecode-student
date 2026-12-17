@@ -55,7 +55,7 @@ private fun newNativePracticeAttempt(subjectId: String, questions: List<NativePr
 
 private fun nativePracticeAttemptScore(attempt: NativePracticeAttemptEntity): NativePracticeScore {
     val questions = decodeNativePracticeQuestions(attempt.questionsJson)
-    val answers = decodeNativePracticeAnswers(attempt.answersJson, questions.size)
+    val answers = decodeNativePracticeAnswers(attempt.answersJson, questions)
     val confirmed = decodeNativePracticeConfirmed(attempt.confirmedJson, questions.size)
     return scoreNativePractice(questions, answers, confirmed)
 }
@@ -109,7 +109,7 @@ fun NativePracticeScreen(
         val restoredQuestions = latest?.let { decodeNativePracticeQuestions(it.questionsJson) }.orEmpty()
         if (latest != null && restoredQuestions.isNotEmpty()) {
             questions = restoredQuestions
-            answers = decodeNativePracticeAnswers(latest.answersJson, restoredQuestions.size)
+            answers = decodeNativePracticeAnswers(latest.answersJson, restoredQuestions)
             confirmed = decodeNativePracticeConfirmed(latest.confirmedJson, restoredQuestions.size)
             currentIndex = latest.currentIndex.coerceIn(0, restoredQuestions.lastIndex)
             attempt = latest
