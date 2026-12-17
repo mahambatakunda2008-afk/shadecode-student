@@ -68,9 +68,6 @@ internal object NativeTeacherMediaStore {
         }
     }
 
-        return target
-    }
-
     fun loadBitmap(file: File): Bitmap? {
         if (!file.isFile || file.length() !in 1L..MAX_IMAGE_BYTES || !isSupportedImage(file)) return null
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
