@@ -36,9 +36,15 @@ internal class NativeLessonPackWorker(
         fun canContinue(): Boolean {
             if (isStopped) return false
             val connection = NativeConnectionMonitor.current(applicationContext)
-            if (!connection.connected || connection.dataSaverEnabled || (connection.metered && !allowMetered)) return false
             val usage = NativeDataUsageTracker.sample(applicationContext)
-            return usage.supported && !usage.budgetReached
+            return nativeLessonPackMayContinue(
+                connected = connection.connected,
+                metered = connection.metered,
+                dataSaverEnabled = connection.dataSaverEnabled,
+                explicitlyApprovedMetered = allowMetered,
+                countersSupported = usage.supported,
+                budgetReached = usage.budgetReached,
+            )
         }
 
         if (!canContinue()) return@withContext Result.success()
