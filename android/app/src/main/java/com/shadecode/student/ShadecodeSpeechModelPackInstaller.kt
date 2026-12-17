@@ -4,17 +4,22 @@ import java.io.BufferedInputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 import java.util.UUID
 import java.util.zip.ZipInputStream
+import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
+import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+
+internal enum class ShadecodeSpeechArchiveFormat { ZIP, TAR_BZ2 }
 
 internal data class ShadecodeSpeechModelPackManifest(
     val packId: String,
@@ -24,6 +29,8 @@ internal data class ShadecodeSpeechModelPackManifest(
     val archiveBytes: Long,
     val archivePrefix: String,
     val fileSha256: Map<String, String>,
+    val requiredFiles: Set<String> = fileSha256.keys,
+    val archiveFormat: ShadecodeSpeechArchiveFormat = ShadecodeSpeechArchiveFormat.ZIP,
 ) {
     init {
         require(packId.matches(Regex("[a-z0-9][a-z0-9._-]{2,79}")))
@@ -31,9 +38,15 @@ internal data class ShadecodeSpeechModelPackManifest(
         require(archiveUrl.startsWith("https://"))
         require(archiveSha256.matches(Regex("[a-fA-F0-9]{64}")))
         require(archiveBytes in 1..MAX_ARCHIVE_BYTES)
-        require(archivePrefix.isEmpty() || (!archivePrefix.startsWith("/") && !archivePrefix.contains("..") && archivePrefix.endsWith("/")))
-        require(fileSha256.isNotEmpty())
-        require(fileSha256.keys.all { it.matches(Regex("[A-Za-z0-9._-]{1,120}")) })
+        require(
+            archivePrefix.isEmpty() ||
+                (!archivePrefix.startsWith("/") && !archivePrefix.contains('\\') &&
+                    !archivePrefix.split('/').dropLast(1).any { it.isBlank() || it == "." || it == ".." } &&
+                    archivePrefix.endsWith("/")),
+        )
+        require(requiredFiles.isNotEmpty())
+        require(requiredFiles.all { it.matches(Regex("[A-Za-z0-9._-]{1,120}")) })
+        require(fileSha256.keys.all { it in requiredFiles })
         require(fileSha256.values.all { it.matches(Regex("[a-fA-F0-9]{64}")) })
     }
     companion object {
@@ -81,7 +94,7 @@ internal class ShadecodeSpeechModelPackInstaller(private val modelRoot: File) {
             }
             if (movedOld) backup.deleteRecursively()
             archive.delete()
-            ShadecodeSpeechModelInstallResult.Installed(target, manifest.fileSha256.keys.sumOf { File(target, it).length() })
+            ShadecodeSpeechModelInstallResult.Installed(target, manifest.requiredFiles.sumOf { File(target, it).length() })
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -186,41 +199,108 @@ internal class ShadecodeSpeechModelPackInstaller(private val modelRoot: File) {
     private suspend fun extractAndVerify(manifest: ShadecodeSpeechModelPackManifest, archive: File, destination: File) {
         val found = mutableSetOf<String>()
         var extractedBytes = 0L
-        ZipInputStream(BufferedInputStream(FileInputStream(archive))).use { zip ->
-            while (true) {
-                currentCoroutineContext().ensureActive()
-                val entry = zip.nextEntry ?: break
-                val rawName = entry.name
-                require(!rawName.startsWith("/") && !rawName.contains(92.toChar())) { "Unsafe model archive path." }
-                val relative = if (manifest.archivePrefix.isEmpty()) rawName else {
-                    require(rawName.startsWith(manifest.archivePrefix))
-                    rawName.removePrefix(manifest.archivePrefix)
-                }
-                if (entry.isDirectory) {
-                    require(relative.isEmpty()) { "Unexpected model archive directory." }
-                    zip.closeEntry(); continue
-                }
-                require(relative in manifest.fileSha256 && found.add(relative)) { "Unexpected or duplicate model file." }
-                val output = File(destination, relative)
-                require(output.canonicalFile.parentFile == destination.canonicalFile)
-                FileOutputStream(output).use { fileOut ->
-                    val digest = MessageDigest.getInstance("SHA-256")
-                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        when (manifest.archiveFormat) {
+            ShadecodeSpeechArchiveFormat.ZIP -> {
+                ZipInputStream(BufferedInputStream(FileInputStream(archive))).use { zip ->
                     while (true) {
                         currentCoroutineContext().ensureActive()
-                        val count = zip.read(buffer); if (count < 0) break
-                        extractedBytes += count
-                        require(extractedBytes <= ShadecodeSpeechModelPackManifest.MAX_EXTRACTED_BYTES)
-                        digest.update(buffer, 0, count); fileOut.write(buffer, 0, count)
+                        val entry = zip.nextEntry ?: break
+                        val relative = relativeArchivePath(manifest, entry.name, entry.isDirectory)
+                        if (entry.isDirectory) {
+                            require(relative.isEmpty()) { "Unexpected model archive directory." }
+                        } else {
+                            extractedBytes = extractExpectedFile(
+                                manifest, relative, zip, destination, found, extractedBytes,
+                                allowAncillaryFiles = false,
+                            )
+                        }
+                        zip.closeEntry()
                     }
-                    fileOut.fd.sync()
-                    val actual = digest.digest().joinToString("") { "%02x".format(it) }
-                    require(actual.equals(manifest.fileSha256.getValue(relative), ignoreCase = true))
                 }
-                zip.closeEntry()
+            }
+            ShadecodeSpeechArchiveFormat.TAR_BZ2 -> {
+                TarArchiveInputStream(
+                    BZip2CompressorInputStream(BufferedInputStream(FileInputStream(archive))),
+                ).use { tar ->
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val entry = tar.nextTarEntry ?: break
+                        require(!entry.isSymbolicLink && !entry.isLink &&
+                            !entry.isCharacterDevice && !entry.isBlockDevice && !entry.isFIFO) {
+                            "Model archive contains a non-regular entry."
+                        }
+                        val relative = relativeArchivePath(manifest, entry.name, entry.isDirectory)
+                        if (!entry.isDirectory && entry.isFile) {
+                            extractedBytes = extractExpectedFile(
+                                manifest, relative, tar, destination, found, extractedBytes,
+                                allowAncillaryFiles = true,
+                            )
+                        } else {
+                            require(entry.isDirectory) { "Model archive contains an unsupported entry." }
+                        }
+                    }
+                }
             }
         }
-        require(found == manifest.fileSha256.keys)
+        require(found == manifest.requiredFiles)
+    }
+
+    private fun relativeArchivePath(
+        manifest: ShadecodeSpeechModelPackManifest,
+        rawName: String,
+        isDirectory: Boolean,
+    ): String {
+        require(!rawName.startsWith("/") && !rawName.contains('\\')) { "Unsafe model archive path." }
+        val normalized = rawName.removeSuffix("/")
+        require(normalized.isNotBlank() && normalized.split('/').none { it.isBlank() || it == "." || it == ".." }) {
+            "Unsafe model archive path."
+        }
+        if (manifest.archivePrefix.isNotEmpty()) require(rawName.startsWith(manifest.archivePrefix)) {
+            "Model archive entry is outside its expected root."
+        }
+        val relative = if (manifest.archivePrefix.isEmpty()) rawName else rawName.removePrefix(manifest.archivePrefix)
+        if (isDirectory && relative.isEmpty()) return ""
+        require(relative.isNotBlank()) { "Unexpected empty model archive path." }
+        return relative.removeSuffix("/")
+    }
+
+    private suspend fun extractExpectedFile(
+        manifest: ShadecodeSpeechModelPackManifest,
+        relative: String,
+        input: InputStream,
+        destination: File,
+        found: MutableSet<String>,
+        alreadyExtractedBytes: Long,
+        allowAncillaryFiles: Boolean,
+    ): Long {
+        if (relative !in manifest.requiredFiles) {
+            require(allowAncillaryFiles) { "Unexpected model archive file." }
+            return alreadyExtractedBytes
+        }
+        require(found.add(relative)) { "Duplicate model file." }
+        val output = File(destination, relative)
+        require(output.canonicalFile.parentFile == destination.canonicalFile)
+        val digest = MessageDigest.getInstance("SHA-256")
+        var extractedBytes = alreadyExtractedBytes
+        FileOutputStream(output).use { fileOut ->
+            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+            while (true) {
+                currentCoroutineContext().ensureActive()
+                val count = input.read(buffer)
+                if (count < 0) break
+                extractedBytes += count
+                require(extractedBytes <= ShadecodeSpeechModelPackManifest.MAX_EXTRACTED_BYTES)
+                digest.update(buffer, 0, count)
+                fileOut.write(buffer, 0, count)
+            }
+            fileOut.fd.sync()
+        }
+        val expectedHash = manifest.fileSha256[relative]
+        if (expectedHash != null) {
+            val actual = digest.digest().joinToString("") { "%02x".format(it) }
+            require(actual.equals(expectedHash, ignoreCase = true))
+        }
+        return extractedBytes
     }
 
     private fun sha256(file: File): String {
