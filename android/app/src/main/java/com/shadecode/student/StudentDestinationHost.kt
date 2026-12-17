@@ -55,7 +55,7 @@ internal fun StudentDestinationHost(
     var showExamHub by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showExamSimulation by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showVirtualLab by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    var showTasks by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var showTasks by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }\n    var showDataUsage by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showNotifications by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showAnnouncements by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showSchoolMessages by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
@@ -89,7 +89,7 @@ internal fun StudentDestinationHost(
         }
     }
 
-    androidx.activity.compose.BackHandler(enabled = showNotifications || showAnnouncements || showSchoolMessages || showExamHub || showExamSimulation || showVirtualLab || showTasks) {
+    androidx.activity.compose.BackHandler(enabled = showNotifications || showAnnouncements || showSchoolMessages || showExamHub || showExamSimulation || showVirtualLab || showTasks || showDataUsage) {
         when {
             showNotifications -> showNotifications = false
             showAnnouncements -> { showAnnouncements = false; selectedAnnouncementId = null }
@@ -104,7 +104,7 @@ internal fun StudentDestinationHost(
     Scaffold(
         containerColor = ShadeBackground,
         topBar = {
-            if (!showNotifications && !showAnnouncements && !showSchoolMessages && !showExamHub && !showExamSimulation && !showVirtualLab && !showTasks) {
+            if (!showNotifications && !showAnnouncements && !showSchoolMessages && !showExamHub && !showExamSimulation && !showVirtualLab && !showTasks && !showDataUsage) {
                 Row(
                     modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 18.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -115,7 +115,7 @@ internal fun StudentDestinationHost(
                     IconButton(onClick = { showSchoolMessages = true; selectedConversationId = null }) {
                         Icon(Icons.Default.Email, contentDescription = "Teacher messages")
                     }
-                    IconButton(onClick = { showNotifications = true }) {
+                    androidx.compose.material3.TextButton(onClick = { showDataUsage = true }) { Text("Data") }\n                    IconButton(onClick = { showNotifications = true }) {
                         BadgedBox(
                             badge = {
                                 if (unreadNotifications > 0) {
@@ -175,7 +175,7 @@ internal fun StudentDestinationHost(
                 },
             )
             showVirtualLab -> NativeVirtualLabScreen(padding, onBack = { showVirtualLab = false })
-            showTasks -> NativeTasksScreen(padding, session, api, subjects)
+            showTasks -> NativeTasksScreen(padding, session, api, subjects)\n            showDataUsage -> NativeDataUsageScreen(padding)
             showExamHub -> NativeExamHubScreen(padding, session, api, subjects, onBack = { showExamHub = false })
             showExamSimulation -> NativeExamSimulationScreen(
                 padding, session, api, subjects,
