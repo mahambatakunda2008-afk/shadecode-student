@@ -250,7 +250,20 @@ internal fun renderNativeVectorAscii(scene: NativeVectorScene, columns: Int = 40
     scene.elements.forEach { element ->
         val points = element.points.map(::project)
         when (element.type) {
-            "line", "arrow" -> line(points.first(), points.last(), if (element.type == "arrow") '>' else '*')
+            "line" -> line(points.first(), points.last())
+            "arrow" -> {
+                val start = points.first()
+                val end = points.last()
+                line(start, end)
+                val dx = end.first - start.first
+                val dy = end.second - start.second
+                val arrowHead = if (kotlin.math.abs(dx) >= kotlin.math.abs(dy)) {
+                    if (dx >= 0) '>' else '<'
+                } else {
+                    if (dy >= 0) 'v' else '^'
+                }
+                plot(end.first, end.second, arrowHead)
+            }
             "polyline" -> points.zipWithNext().forEach { line(it.first, it.second) }
             "rect" -> {
                 val a = points.first(); val b = points.last()
@@ -263,11 +276,12 @@ internal fun renderNativeVectorAscii(scene: NativeVectorScene, columns: Int = 40
             }
             "circle" -> {
                 val center = points.first()
-                val radius = max(1, (element.radius / scene.width * width).roundToInt())
+                val radiusX = max(1, (element.radius / scene.width * (width - 1)).roundToInt())
+                val radiusY = max(1, (element.radius / scene.height * (height - 1)).roundToInt())
                 for (step in 0 until 48) {
                     val angle = step * Math.PI / 24.0
-                    plot(center.first + (kotlin.math.cos(angle) * radius).roundToInt(),
-                        center.second + (kotlin.math.sin(angle) * radius).roundToInt(), 'o')
+                    plot(center.first + (kotlin.math.cos(angle) * radiusX).roundToInt(),
+                        center.second + (kotlin.math.sin(angle) * radiusY).roundToInt(), 'o')
                 }
             }
             "text" -> {
