@@ -45,25 +45,29 @@ internal object NativeTeacherMediaStore {
         }
         val allowance = minOf(MAX_IMAGE_BYTES, before.remainingBytes)
         require(allowance > 0L) { "No daily data allowance remains for this image." }
-        val bytes = api.downloadTeacherMedia(session, storagePath, allowance)
-        require(bytes.size.toLong() <= allowance) { "The image exceeded the remaining data allowance." }
-
         val target = cacheFile(context, session.userId, storagePath)
         target.parentFile?.mkdirs()
         val temporary = File(target.parentFile, target.name + ".part")
         try {
+            val bytes = api.downloadTeacherMedia(session, storagePath, allowance)
+            require(bytes.size.toLong() <= allowance) { "The image exceeded the remaining data allowance." }
             temporary.writeBytes(bytes)
             require(isSupportedImage(temporary)) { "The downloaded file is not a supported, valid image." }
             if (!temporary.renameTo(target)) {
                 temporary.copyTo(target, overwrite = true)
                 temporary.delete()
             }
+            return target
         } catch (error: Exception) {
             temporary.delete()
             throw error
         } finally {
+            // Count failed transfers too. A server error or interrupted response can
+            // still consume metered bytes even when no image reaches the cache.
             NativeDataUsageTracker.sample(context)
         }
+    }
+
         return target
     }
 
