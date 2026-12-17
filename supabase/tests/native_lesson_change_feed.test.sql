@@ -67,5 +67,13 @@ begin
   if public.get_native_lesson_change_watermark(v_subject) < 1 then
     raise exception 'Lesson change watermark did not include the initial snapshot baseline';
   end if;
+
+  -- Deleting an account cascades to lessons and must not fail because the
+  -- change-feed trigger tries to recreate a child row for the deleted user.
+  execute 'reset role';
+  delete from auth.users where id = v_other_user;
+  if exists (select 1 from auth.users where id = v_other_user) then
+    raise exception 'Account cascade did not remove the test user';
+  end if;
 end $$;
 rollback;
