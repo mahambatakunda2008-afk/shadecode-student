@@ -239,6 +239,7 @@ internal fun ShadecodeSpeechCapturePanel(session: NativeSession, onTranscript: (
             } finally {
                 recording = false
                 processing = false
+                onlineAudioConsent = false
             }
         }
     }
