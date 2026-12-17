@@ -168,6 +168,7 @@ object NativeOfflinePaperStore {
         writeIndex(context, userId, current.filterNot { it.id == paperId })
     }
 
+    @Synchronized
     fun download(
         context: Context,
         userId: String,
