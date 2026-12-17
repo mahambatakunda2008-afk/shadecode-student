@@ -61,8 +61,9 @@ class NativeVectorSceneTest {
         val names = listOf("forces", "waves", "graphs", "circuits", "particles", "flowchart")
         names.forEach { name ->
             val scene = nativeVectorPreset(name)
-            assertNotNull("Missing preset: $name", scene)
-            assertTrue(scene!!.elements.isNotEmpty())
+                ?: throw AssertionError("Missing preset: $name")
+            assertNotNull(scene)
+            assertTrue(scene.elements.isNotEmpty())
             assertTrue(scene.elements.size <= 128)
             scene.elements.forEach { element ->
                 assertTrue(element.points.isNotEmpty())
