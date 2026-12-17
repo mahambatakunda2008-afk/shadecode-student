@@ -57,7 +57,7 @@ internal fun NativeVectorSceneView(
     Canvas(
         modifier.fillMaxWidth().aspectRatio(scene.width / scene.height)
             .semantics {
-                contentDescription = scene.description.ifBlank { "Educational vector diagram" }
+                contentDescription = nativeVectorAccessibilityDescription(scene)
             },
     ) {
         val scaleX = size.width / scene.width
