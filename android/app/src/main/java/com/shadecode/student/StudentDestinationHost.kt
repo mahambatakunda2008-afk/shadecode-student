@@ -57,6 +57,7 @@ internal fun StudentDestinationHost(
     var showVirtualLab by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showTasks by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showDataUsage by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var showContentPacks by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showNotifications by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showAnnouncements by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showSchoolMessages by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
@@ -90,8 +91,9 @@ internal fun StudentDestinationHost(
         }
     }
 
-    androidx.activity.compose.BackHandler(enabled = showNotifications || showAnnouncements || showSchoolMessages || showExamHub || showExamSimulation || showVirtualLab || showTasks || showDataUsage) {
+    androidx.activity.compose.BackHandler(enabled = showNotifications || showAnnouncements || showSchoolMessages || showExamHub || showExamSimulation || showVirtualLab || showTasks || showDataUsage || showContentPacks) {
         when {
+            showContentPacks -> { showContentPacks = false; showDataUsage = true }
             showNotifications -> showNotifications = false
             showAnnouncements -> { showAnnouncements = false; selectedAnnouncementId = null }
             showSchoolMessages -> { showSchoolMessages = false; selectedConversationId = null }
@@ -106,7 +108,7 @@ internal fun StudentDestinationHost(
     Scaffold(
         containerColor = ShadeBackground,
         topBar = {
-            if (!showNotifications && !showAnnouncements && !showSchoolMessages && !showExamHub && !showExamSimulation && !showVirtualLab && !showTasks && !showDataUsage) {
+            if (!showNotifications && !showAnnouncements && !showSchoolMessages && !showExamHub && !showExamSimulation && !showVirtualLab && !showTasks && !showDataUsage && !showContentPacks) {
                 Row(
                     modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 18.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -133,7 +135,7 @@ internal fun StudentDestinationHost(
             }
         },
         bottomBar = {
-            if (!showNotifications && !showAnnouncements && !showSchoolMessages && !showExamHub && !showExamSimulation && !showVirtualLab && !showTasks) {
+            if (!showNotifications && !showAnnouncements && !showSchoolMessages && !showExamHub && !showExamSimulation && !showVirtualLab && !showTasks && !showContentPacks && !showDataUsage) {
                 StudentBottomNavigation(selected = selected, onSelect = onSelectDestination)
             }
         },
@@ -179,7 +181,8 @@ internal fun StudentDestinationHost(
             )
             showVirtualLab -> NativeVirtualLabScreen(padding, onBack = { showVirtualLab = false })
             showTasks -> NativeTasksScreen(padding, session, api, subjects)
-            showDataUsage -> NativeDataUsageScreen(padding)
+            showContentPacks -> NativeContentPacksScreen(padding, session, api, subjects, database, onBack = { showContentPacks = false; showDataUsage = true })
+            showDataUsage -> NativeDataUsageScreen(padding, onOpenContentPacks = { showDataUsage = false; showContentPacks = true })
             showExamHub -> NativeExamHubScreen(padding, session, api, subjects, onBack = { showExamHub = false })
             showExamSimulation -> NativeExamSimulationScreen(
                 padding, session, api, subjects,
