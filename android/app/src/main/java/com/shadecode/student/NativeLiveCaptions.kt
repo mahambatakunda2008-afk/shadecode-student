@@ -78,7 +78,7 @@ internal fun NativeLiveCaptionsPanel(onSaveCaptions: (String) -> Unit) {
     var status by remember {
         mutableStateOf(
             if (onDeviceSpeechAvailable(context)) "Ready. Captions stay on this device."
-            else "On-device speech recognition is not available on this device."
+            else "Requires Android 12+ and an installed offline speech model. This device does not currently expose one."
         )
     }
     var listening by remember { mutableStateOf(false) }
@@ -197,7 +197,7 @@ internal fun NativeLiveCaptionsPanel(onSaveCaptions: (String) -> Unit) {
         ) {
             Text("Live classroom captions", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(
-                "Turn the teacher's speech into live text. This uses Android's on-device recognizer only. It does not send classroom audio to a cloud service, and it does not keep recording in the background.",
+                "Turn the teacher's speech into live text. This uses Android's on-device recognizer only, requires Android 12+ with a supported offline language model, and never falls back to cloud transcription. It does not keep recording in the background.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,
             )
