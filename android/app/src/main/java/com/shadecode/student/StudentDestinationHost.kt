@@ -97,6 +97,7 @@ internal fun StudentDestinationHost(
             showSchoolMessages -> { showSchoolMessages = false; selectedConversationId = null }
             showVirtualLab -> showVirtualLab = false
             showTasks -> showTasks = false
+            showDataUsage -> showDataUsage = false
             showExamSimulation -> showExamSimulation = false
             else -> showExamHub = false
         }
