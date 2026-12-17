@@ -7,6 +7,7 @@ import java.awt.TrayIcon
 import java.awt.image.BufferedImage
 import java.nio.file.Files
 import java.nio.file.Path
+import java.security.MessageDigest
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -44,7 +45,7 @@ object DesktopReminderScheduler {
         }
         val root = reminderDirectory()
         Files.createDirectories(root)
-        val safeKey = reminderId.hashCode().toUInt().toString(16) + "-" + reminderId.length
+        val safeKey = MessageDigest.getInstance("SHA-256").digest(reminderId.toByteArray(Charsets.UTF_8))\n            .take(12).joinToString("") { byte -> "%02x".format(byte) }
         val payload = root.resolve("$safeKey.properties")
         val properties = Properties().apply {
             setProperty("title", title)
@@ -74,7 +75,7 @@ object DesktopReminderScheduler {
         return ScheduledReminder(taskName, minute.toInstant().toEpochMilli())
     }
 
-    fun cancel(taskName: String) {
+    fun cancelById(reminderId: String) {\n        require(reminderId.isNotBlank())\n        val safeKey = MessageDigest.getInstance("SHA-256").digest(reminderId.toByteArray(Charsets.UTF_8))\n            .take(12).joinToString("") { byte -> "%02x".format(byte) }\n        cancel("\\\\ShadecodeStudent-$safeKey")\n        Files.deleteIfExists(reminderDirectory().resolve("$safeKey.properties"))\n    }\n\n    fun cancel(taskName: String) {
         require(taskName.startsWith("\\ShadecodeStudent-")) { "Not a Shadecode reminder task." }
         val process = ProcessBuilder("schtasks.exe", "/Delete", "/TN", taskName, "/F")
             .redirectErrorStream(true).start()
