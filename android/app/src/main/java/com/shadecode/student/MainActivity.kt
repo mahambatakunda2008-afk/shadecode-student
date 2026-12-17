@@ -2016,7 +2016,7 @@ internal fun SnapExtractScreen(padding: PaddingValues, session: NativeSession, s
                                 OutlinedTextField(value=region.annotation, onValueChange={value -> visualRegions=visualRegions.map { if(it.id==region.id) it.copy(annotation=value.take(1000)) else it }}, label={Text("Visual interpretation notes")}, modifier=Modifier.fillMaxWidth())
                                 val linkedLabels = region.linkedOcrRegionIndices.mapNotNull { extractionRegions.getOrNull(it)?.text?.takeIf { text -> text.isNotBlank() } }
                                 Text(if(linkedLabels.isEmpty()) "No OCR labels linked." else "Linked OCR labels: " + linkedLabels.joinToString(" · "), style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
-                                TextButton(onClick={readVisualCrop(region.id)}, enabled={!processing && (visualCropBytes.containsKey(region.id) || region.cropFile != null)}) { Text("Read text from this crop") }
+                                TextButton(onClick = { readVisualCrop(region.id) }, enabled = !processing && (visualCropBytes.containsKey(region.id) || region.cropFile != null)) { Text("Read text from this crop") }
                                 TextButton(onClick={visualRegions=visualRegions.filterNot{it.id==region.id}; selectedVisualRegionIds=selectedVisualRegionIds-region.id; cloudVerifyConsent=false; visualCropBytes=visualCropBytes-region.id; visualCropPreviews=visualCropPreviews-region.id}) { Text("Remove region") }
                             }
                         }
