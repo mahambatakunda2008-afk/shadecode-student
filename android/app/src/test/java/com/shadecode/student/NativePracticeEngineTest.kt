@@ -45,10 +45,27 @@ class NativePracticeEngineTest {
         assertEquals(original, restored)
 
         val answers = listOf(1, null, 0)
-        assertEquals(answers, decodeNativePracticeAnswers(encodeNativePracticeAnswers(answers), 3))
+        assertEquals(answers, decodeNativePracticeAnswers(encodeNativePracticeAnswers(answers), listOf(question("A"), question("B"), question("C"))))
 
         val confirmed = listOf(true, false, true)
         assertEquals(confirmed, decodeNativePracticeConfirmed(encodeNativePracticeConfirmed(confirmed), 3))
+    }
+
+    @Test fun restoredAnswersOutsideTheirQuestionOptionRangeAreDiscarded() {
+        val questions = listOf(
+            question("A", options = listOf("Alpha", "Beta")),
+            question("A", options = emptyList()),
+            question("A", options = listOf("Alpha")),
+        )
+        assertEquals(
+            listOf(1, null, null),
+            decodeNativePracticeAnswers("[1,0,9]", questions),
+        )
+    }
+
+    @Test fun malformedSavedAnswersRecoverAsUnansweredInsteadOfCrashing() {
+        val questions = listOf(question("A"), question("B"))
+        assertEquals(listOf(null, null), decodeNativePracticeAnswers("not-json", questions))
     }
 
     @Test fun gradesAnswerTextLettersAndOneBasedNumbers() {
