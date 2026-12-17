@@ -24,7 +24,9 @@ Feature code must not assume that internet connectivity is always available.
 
 ## Native Android policy
 
-NativeDataPolicy is a pure policy layer with unit tests. NativeContentSyncWorker is bulk background prefetch and therefore requires NetworkType.UNMETERED. NativeSyncWorker remains available on connected networks for queued essential changes.
+NativeDataPolicy is a pure policy layer with unit tests. NativeConnectionMonitor reads Android connectivity, metering, Data Saver restriction and downstream-bandwidth signals locally. NativeContentSyncWorker is bulk background prefetch and therefore requires NetworkType.UNMETERED. NativeSyncWorker remains available on connected networks for queued essential changes.
+
+The content worker uses versioned WorkManager names and cancels legacy jobs so a previously scheduled CONNECTED-only refresh cannot continue downloading the lesson library over mobile data after upgrade.
 
 Do not change small mutation sync to UNMETERED. That would strand user-created work on mobile data.
 
