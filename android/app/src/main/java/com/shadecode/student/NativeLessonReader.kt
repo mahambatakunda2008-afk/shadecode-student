@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Card
@@ -113,6 +113,7 @@ fun NativeLessonReader(
     onBack: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
     val progressWriteMutex = remember(session.userId, lesson.id) { Mutex() }
     BackHandler(onBack = onBack)
     val blocks = remember(lesson.blocksJson) { parseNativeLessonBlocks(lesson.blocksJson) }
@@ -175,6 +176,7 @@ fun NativeLessonReader(
     }
 
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -221,8 +223,13 @@ fun NativeLessonReader(
                 }
             }
         } else {
-            itemsIndexed(blocks) { index, block ->
-                NativeLessonBlockCard(index + 1, block, index == current)
+            item {
+                Text(
+                    "Section ${current + 1} of ${blocks.size}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                NativeLessonBlockCard(current + 1, blocks[current.coerceIn(blocks.indices)], true)
             }
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -231,6 +238,7 @@ fun NativeLessonReader(
                             onClick = {
                                 current--
                                 saveProgress(nativeLessonProgressForCurrentBlock(current, blocks.size))
+                                scope.launch { listState.animateScrollToItem(0) }
                             },
                             modifier = Modifier.weight(1f),
                         ) { Text("Previous") }
@@ -240,6 +248,7 @@ fun NativeLessonReader(
                             if (current < blocks.lastIndex) {
                                 current++
                                 saveProgress(nativeLessonProgressForCurrentBlock(current, blocks.size))
+                                scope.launch { listState.animateScrollToItem(0) }
                             } else {
                                 saveProgress(1f)
                             }
