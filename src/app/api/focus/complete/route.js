@@ -36,6 +36,10 @@ export async function POST(req) {
       return NextResponse.json({ error: "Invalid focus session mode." }, { status: 400 });
     }
 
+    if (!startedAt) {
+      return NextResponse.json({ error: "A valid session start time is required." }, { status: 400 });
+    }
+
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.rpc("complete_focus_session", {
       p_client_session_id: sessionId,
