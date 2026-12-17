@@ -11,11 +11,11 @@ When connectivity is available, the platform may use online recognition, richer 
 
 ## Runtime selection
 
-1. If a compatible local engine is installed and ready, prefer it by default.
-2. If the request is explicitly offline, never select a remote engine.
-3. If the user enables online enhancement and connectivity is available, a compatible remote engine may be selected when the local engine is unavailable or the requested capability is not supported locally.
-4. If connectivity is absent, return a clear capability limitation and preserve local functionality. Do not silently upload or silently change the request.
-5. A remote engine must declare what it sends: raw audio or transcript-only data.
+1. If a compatible local engine is installed and ready, prefer it by default.\n2. If the user explicitly selects online-first enhancement, prefer a compatible remote engine when connectivity and the relevant upload consent are available; otherwise fall back to a ready local engine.
+3. If the request is explicitly offline, never select a remote engine.
+4. If the user enables online enhancement and connectivity is available, a compatible remote engine may be selected when the local engine is unavailable or the requested capability is not supported locally.
+5. If connectivity is absent, return a clear capability limitation and preserve local functionality. Do not silently upload or silently change the request.
+6. A remote engine must declare what it sends: raw audio or transcript-only data.
 
 ## Separate consent boundaries
 
@@ -46,7 +46,7 @@ The app must identify whether a result came from local or online processing. Onl
 Implemented in the Android project:
 - Provider-neutral recognizer contract.
 - Sherpa-ONNX local CTC adapter and readiness reporting.
-- Local-first engine selection.
+- Local-first engine selection, with an explicit online-first quality preference.
 - Explicit online enhancement flag.
 - Separate raw-audio and transcript upload consent gates.
 - Tests for local preference, online opt-in, network availability, offline no-fallback and audio upload consent.
