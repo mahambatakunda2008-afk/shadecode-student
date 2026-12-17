@@ -90,7 +90,7 @@ class NativeApi {
             result += NativeLessonEntity(
                 id = row.getString("id"), subjectId = row.getString("subject_id"), topic = row.optString("topic"),
                 title = row.optString("title").ifBlank { row.optString("topic") }, description = row.optString("description"),
-                difficulty = row.optString("difficulty").ifBlank { "standard" }, blocksJson = row.opt("blocks")?.toString() ?: "[]",
+                difficulty = row.optString("difficulty").ifBlank { "standard" }, blocksJson = blocksJson,
                 progress = normalizedProgress.toFloat().coerceIn(0f, 1f), updatedAt = System.currentTimeMillis(),
             )
         }
