@@ -41,6 +41,30 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
             ve("x-label", "text", vp(91f, 96f), label = "x"),
             ve("y-label", "text", vp(2f, 8f), label = "y"),
         )
+        "linear-graph", "line-graph", "linear-function" -> listOf(
+            ve("x-axis", "arrow", vp(8f, 50f), vp(94f, 50f)),
+            ve("y-axis", "arrow", vp(50f, 92f), vp(50f, 8f)),
+            ve("negative-x-grid", "line", vp(25f, 12f), vp(25f, 88f), palette = "muted"),
+            ve("positive-x-grid", "line", vp(75f, 12f), vp(75f, 88f), palette = "muted"),
+            ve("negative-y-grid", "line", vp(10f, 25f), vp(90f, 25f), palette = "muted"),
+            ve("positive-y-grid", "line", vp(10f, 75f), vp(90f, 75f), palette = "muted"),
+            ve("linear-function", "polyline", vp(12f, 88f), vp(22f, 78f), vp(32f, 68f), vp(42f, 58f), vp(50f, 50f), vp(62f, 38f), vp(72f, 28f), vp(82f, 18f), vp(90f, 10f), palette = "accent"),
+            ve("origin-label", "text", vp(52f, 56f), label = "O"),
+            ve("x-label", "text", vp(94f, 54f), label = "x"),
+            ve("y-label", "text", vp(53f, 8f), label = "y"),
+        )
+        "quadratic-graph", "parabola" -> listOf(
+            ve("x-axis", "arrow", vp(8f, 84f), vp(94f, 84f)),
+            ve("y-axis", "arrow", vp(50f, 94f), vp(50f, 8f)),
+            ve("left-grid", "line", vp(20f, 18f), vp(20f, 84f), palette = "muted"),
+            ve("right-grid", "line", vp(80f, 18f), vp(80f, 84f), palette = "muted"),
+            ve("lower-grid", "line", vp(12f, 54f), vp(88f, 54f), palette = "muted"),
+            ve("upper-grid", "line", vp(12f, 24f), vp(88f, 24f), palette = "muted"),
+            ve("parabola", "polyline", vp(20f, 24f), vp(27f, 45f), vp(35f, 62f), vp(42f, 75f), vp(50f, 84f), vp(58f, 75f), vp(65f, 62f), vp(73f, 45f), vp(80f, 24f), palette = "accent"),
+            ve("vertex-label", "text", vp(53f, 91f), label = "minimum"),
+            ve("x-label", "text", vp(94f, 88f), label = "x"),
+            ve("y-label", "text", vp(53f, 8f), label = "y"),
+        )
         "circuits", "simple-circuit" -> listOf(
             ve("top-wire", "line", vp(18f, 20f), vp(42f, 20f)),
             ve("resistor", "rect", vp(42f, 14f), vp(62f, 26f), palette = "accent"),
@@ -205,6 +229,8 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
         "forces", "force-vector" -> "A body with force, weight and normal reaction vectors."
         "waves", "transverse-wave" -> "A transverse wave showing its equilibrium line, crest and amplitude."
         "graphs", "coordinate-graph" -> "A coordinate graph with labelled axes and a rising curve."
+        "linear-graph", "line-graph", "linear-function" -> "A straight-line graph crossing the origin, with axes and a reference grid."
+        "quadratic-graph", "parabola" -> "A quadratic graph showing a U-shaped curve, axes, grid and minimum point."
         "circuits", "simple-circuit" -> "A simple closed circuit with a cell and a resistor."
         "particles", "particle-model" -> "A particle model showing particles inside a container."
         "cells", "animal-cell" -> "A simplified animal cell showing its membrane, nucleus and selected organelles."
