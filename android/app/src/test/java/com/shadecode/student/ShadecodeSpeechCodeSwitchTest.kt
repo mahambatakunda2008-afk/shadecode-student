@@ -50,7 +50,7 @@ class ShadecodeSpeechCodeSwitchTest {
         val result = ShadecodeSpeechCodeSwitchDetector.analyze(
             listOf(
                 token("Ndiri", 0, ShadecodeSpeechLanguage.SHONA),
-                token("kumba", 200, ShadecodeSpeechLanguage.SHONA, whitespace = "."),
+                token("kumba.", 200, ShadecodeSpeechLanguage.SHONA, whitespace = ""),
             ),
         )
 
