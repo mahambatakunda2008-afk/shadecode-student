@@ -1,7 +1,10 @@
 package com.shadecode.student
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,10 +13,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Card
@@ -31,18 +36,22 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 
 internal data class NativeLessonBlock(
     val type: String,
@@ -55,6 +64,9 @@ internal data class NativeLessonBlock(
     val options: List<String> = emptyList(),
     val answer: String? = null,
     val visual: NativeVectorScene? = null,
+    val mediaPath: String? = null,
+    val altText: String? = null,
+    val caption: String? = null,
 )
 
 private fun firstText(item: JSONObject, vararg keys: String): String =
@@ -88,6 +100,9 @@ internal fun parseNativeLessonBlocks(json: String): List<NativeLessonBlock> = ru
                     options = parseStringArray(item.opt("options")),
                     answer = firstText(item, "answer", "correctAnswer").takeIf { it.isNotBlank() },
                     visual = item.optJSONObject("visual")?.toString()?.let(::parseNativeVectorScene),
+                    mediaPath = item.optString("storagePath").takeUnless { it == "null" || it.isBlank() },
+                    altText = firstText(item, "alt"),
+                    caption = firstText(item, "caption"),
                 ),
             )
         }
@@ -241,7 +256,7 @@ fun NativeLessonReader(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                NativeLessonBlockCard(current + 1, blocks[current.coerceIn(blocks.indices)], true)
+                NativeLessonBlockCard(context, session, api, current + 1, blocks[current.coerceIn(blocks.indices)], true)
             }
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -276,7 +291,46 @@ fun NativeLessonReader(
 }
 
 @Composable
-private fun NativeLessonBlockCard(number: Int, block: NativeLessonBlock, active: Boolean) {
+private fun NativeLessonBlockCard(
+    context: Context,
+    session: NativeSession,
+    api: NativeApi,
+    number: Int,
+    block: NativeLessonBlock,
+    active: Boolean,
+) {
+    val mediaScope = rememberCoroutineScope()
+    var mediaFile by remember(block.mediaPath, session.userId) {
+        mutableStateOf(block.mediaPath?.let { NativeTeacherMediaStore.cachedFile(context, session.userId, it) })
+    }
+    var mediaBitmap by remember(mediaFile) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    var mediaLoading by remember { mutableStateOf(false) }
+    var mediaError by remember { mutableStateOf<String?>(null) }
+    var confirmMeteredMedia by remember { mutableStateOf(false) }
+
+    LaunchedEffect(mediaFile) {
+        mediaBitmap = mediaFile?.let { file ->
+            withContext(Dispatchers.IO) { NativeTeacherMediaStore.loadBitmap(file)?.asImageBitmap() }
+        }
+    }
+
+    fun downloadMedia(allowMetered: Boolean) {
+        val path = block.mediaPath ?: return
+        mediaLoading = true
+        mediaError = null
+        mediaScope.launch {
+            try {
+                mediaFile = withContext(Dispatchers.IO) {
+                    NativeTeacherMediaStore.download(context, session, api, path, allowMetered)
+                }
+            } catch (error: Exception) {
+                mediaError = error.message ?: "The image could not be saved."
+            } finally {
+                mediaLoading = false
+            }
+        }
+    }
+
     val surface = if (active) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface
     var visualPlaying by remember(block.visual) { mutableStateOf(true) }
     var visualReplayKey by remember(block.visual) { mutableStateOf(0) }
@@ -296,6 +350,63 @@ private fun NativeLessonBlockCard(number: Int, block: NativeLessonBlock, active:
             if (block.content.isNotBlank()) {
                 Spacer(Modifier.height(9.dp))
                 Text(block.content, style = MaterialTheme.typography.bodyLarge)
+            }
+            block.mediaPath?.let { path ->
+                Spacer(Modifier.height(12.dp))
+                if (mediaBitmap != null) {
+                    Image(
+                        bitmap = mediaBitmap!!,
+                        contentDescription = block.altText?.ifBlank { null } ?: "Teacher-provided lesson image",
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
+                        contentScale = ContentScale.Fit,
+                    )
+                    block.caption?.takeIf { it.isNotBlank() }?.let {
+                        Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text("Saved on this device", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    Text(
+                        block.altText?.ifBlank { null } ?: "Teacher-provided image",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        "This image is optional. Download it to keep it available offline. Each image is limited to 2 MiB.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    TextButton(
+                        enabled = !mediaLoading,
+                        onClick = {
+                            val network = NativeConnectionMonitor.current(context)
+                            when {
+                                !network.connected -> mediaError = "Connect to the internet to download this image."
+                                network.dataSaverEnabled -> mediaError = "Data Saver is enabled. Turn it off to download optional lesson media."
+                                network.metered -> confirmMeteredMedia = true
+                                else -> downloadMedia(false)
+                            }
+                        },
+                    ) {
+                        if (mediaLoading) CircularProgressIndicator(Modifier.width(16.dp).height(16.dp), strokeWidth = 2.dp)
+                        else Text("Download image · up to 2 MiB")
+                    }
+                    mediaError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                }
+                if (confirmMeteredMedia) {
+                    AlertDialog(
+                        onDismissRequest = { confirmMeteredMedia = false },
+                        title = { Text("Use mobile data?") },
+                        text = { Text("Save this image using up to 2 MiB of mobile data. Your daily data budget still applies.") },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                confirmMeteredMedia = false
+                                downloadMedia(true)
+                            }) { Text("Download") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { confirmMeteredMedia = false }) { Text("Cancel") }
+                        },
+                    )
+                }
             }
             block.visual?.let { scene ->
                 Spacer(Modifier.height(12.dp))
