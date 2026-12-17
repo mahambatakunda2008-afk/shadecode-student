@@ -83,6 +83,12 @@ internal fun nativeVectorAnimationProgress(elapsedMillis: Long, durationMillis: 
     return (elapsedMillis.coerceAtLeast(0L).toFloat() / durationMillis.toFloat()).coerceIn(0f, 1f)
 }
 
+/** Remaining animation time, used to resume a paused scene without restarting its clock. */
+internal fun nativeVectorRemainingDurationMillis(durationMillis: Long, progress: Float): Long {
+    if (durationMillis <= 0L) return 0L
+    return (durationMillis.toDouble() * (1f - progress.coerceIn(0f, 1f))).toLong()
+}
+
 /** Produces a compact text-only fallback for low-end screens and accessibility/debug output. */
 internal fun renderNativeVectorAscii(scene: NativeVectorScene, columns: Int = 40, rows: Int = 16): String {
     val width = columns.coerceIn(12, 80)
