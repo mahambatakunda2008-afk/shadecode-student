@@ -6,6 +6,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NativeLessonSyncTest {
+    @Test fun lessonPagingUsesBoundedPagesAndDetectsOverflow() {
+        assertEquals(100, nativeLessonPageLimit(0, 100, 1_000))
+        assertEquals(100, nativeLessonPageLimit(900, 100, 1_000))
+        assertEquals(1, nativeLessonPageLimit(1_000, 100, 1_000))
+        assertFalse(nativeLessonSnapshotOverflowed(1_000, 0, 1_000))
+        assertTrue(nativeLessonSnapshotOverflowed(1_000, 1, 1_000))
+        assertFalse(nativeLessonSnapshotOverflowed(900, 100, 1_000))
+    }
+
     @Test fun parsesServerLessonTimestampsAndUsesFallbackForInvalidValues() {
         assertEquals(1_767_225_600_000L, nativeLessonUpdatedAtMillis("2026-01-01T00:00:00Z", -1L))
         assertEquals(42L, nativeLessonUpdatedAtMillis("not-a-timestamp", 42L))
