@@ -166,18 +166,20 @@ fun NativeLessonReader(
                             completed = durableProgress >= 1f,
                         ),
                     )
-                    database.sync().enqueue(
-                        NativePendingSyncEntity(
-                            operation = "lesson_progress",
-                            accountId = session.userId,
-                            payload = JSONObject()
-                                .put("lessonId", lesson.id)
-                                .put("progress", durableProgress)
-                                .toString(),
-                        ),
-                    )
-                    // The durable account-scoped queue is the single write path.
-                    NativeSyncWorker.schedule(context)
+                    if (!isNativeTeacherTutorialId(lesson.id)) {
+                        database.sync().enqueue(
+                            NativePendingSyncEntity(
+                                operation = "lesson_progress",
+                                accountId = session.userId,
+                                payload = JSONObject()
+                                    .put("lessonId", lesson.id)
+                                    .put("progress", durableProgress)
+                                    .toString(),
+                            ),
+                        )
+                        // The durable account-scoped queue is the single write path.
+                        NativeSyncWorker.schedule(context)
+                    }
                 }
                 progress = nativeLessonNextProgress(progress, durableProgress)
                 saved = true
