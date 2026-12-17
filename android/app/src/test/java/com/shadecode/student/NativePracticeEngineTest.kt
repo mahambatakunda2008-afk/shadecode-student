@@ -58,8 +58,8 @@ class NativePracticeEngineTest {
             question("A", options = listOf("Alpha")),
         )
         assertEquals(
-            listOf(1, null, null),
-            decodeNativePracticeAnswers("[1,0,9]", questions),
+            listOf(null, null, null),
+            decodeNativePracticeAnswers("[\"not-an-index\",0,9]", questions),
         )
     }
 
