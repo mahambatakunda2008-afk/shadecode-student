@@ -98,10 +98,10 @@ object IcsCalendarCodec {
         val startProperty = properties["DTSTART"] ?: error("An event is missing DTSTART.")
         val startValue = parseDate(startProperty, defaultZone)
         val endProperty = properties["DTEND"]
-        val endValue = endProperty?.let { parseDate(it, defaultZone) }
+        val endValue = endProperty?.let { parseDate(it, defaultZone).first }
             ?: if (startValue.second) startValue.first.plusMillis(86_400_000L)
             else startValue.first.plusMillis(3_600_000L)
-        require(endValue.first > startValue.first) { "An imported event must have a positive duration." }
+        require(endValue > startValue.first) { "An imported event must have a positive duration." }
         val uid = properties["UID"]?.value?.let(::unescape)?.takeIf { it.isNotBlank() }
         val zoneId = startValue.third.id
         return DesktopCalendarEvent(
@@ -112,7 +112,7 @@ object IcsCalendarCodec {
             description = properties["DESCRIPTION"]?.value?.let(::unescape) ?: "",
             location = properties["LOCATION"]?.value?.let(::unescape) ?: "",
             startAt = startValue.first.toEpochMilli(),
-            endAt = endValue.first.toEpochMilli(),
+            endAt = endValue.toEpochMilli(),
             allDay = startValue.second,
             timeZoneId = zoneId,
             updatedAt = System.currentTimeMillis(),
