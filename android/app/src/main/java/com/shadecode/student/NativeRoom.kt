@@ -174,6 +174,19 @@ interface NativeExamAttemptDao {
                 ),
             )
         }
+        if (!attempt.reportJson.isNullOrBlank()) {
+            archive(
+                NativeExamHistoryEntity(
+                    attemptId = attempt.attemptId,
+                    subject = attempt.subject,
+                    paperJson = attempt.paperJson,
+                    questionsJson = attempt.questionsJson,
+                    answersJson = attempt.answersJson,
+                    reportJson = attempt.reportJson,
+                    completedAt = attempt.savedAt,
+                ),
+            )
+        }
         save(attempt)
     }
 
