@@ -451,7 +451,7 @@ export function calculateStudyProgress(
   const onTrack = duePlannedMinutes === 0 || progress >= 0.8;
 
   // A streak may continue from yesterday when today's study is not yet complete.
-  const completedDates = new Set(completed.map((session) => session.date.slice(0, 10)));
+  const completedDates = new Set(completed.map((session) => (session.completedAt ?? session.date).slice(0, 10)));
   const cursor = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   if (!completedDates.has(cursor.toISOString().slice(0, 10))) cursor.setUTCDate(cursor.getUTCDate() - 1);
   let streakDays = 0;
