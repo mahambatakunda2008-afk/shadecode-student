@@ -49,6 +49,20 @@ describe("tutorial block validation", () => {
     ], author).ok).toBe(false);
   });
 
+
+  it("accepts a native preset illustration on a graph block and rejects unsafe scenes", () => {
+    const accepted = validateTutorialBlocks([
+      { id: blockId, type: "graph", data: { points: [{ x: 0, y: 0 }, { x: 1, y: 1 }] }, visual: { preset: "quadratic-graph" } },
+    ], author);
+    expect(accepted.ok).toBe(true);
+    if (accepted.ok) expect(accepted.blocks[0].visual).toEqual({ preset: "quadratic-graph" });
+
+    const rejected = validateTutorialBlocks([
+      { id: blockId, type: "graph", data: { points: [] }, visual: { preset: "load-remote-code" } },
+    ], author);
+    expect(rejected.ok).toBe(false);
+  });
+
   it("rejects malformed video IDs and oversized text", () => {
     expect(validateTutorialBlocks([
       { id: blockId, type: "video", provider: "youtube", providerId: "bad-id" },
