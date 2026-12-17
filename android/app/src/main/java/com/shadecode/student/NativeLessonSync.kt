@@ -8,7 +8,22 @@ private val CANONICAL_UUID = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4
 internal fun isCloudBackedNativeLessonId(value: String): Boolean =
     CANONICAL_UUID.matches(value) && runCatching { UUID.fromString(value) }.isSuccess
 
-internal fun normalizeNativeLessonDifficulty(value: String): String =
+internal fun nativeLessonReadableBlockCount(blocksJson: String): Int = runCatching {
+    val blocks = org.json.JSONArray(blocksJson)
+    (0 until blocks.length()).count { index ->
+        val block = blocks.optJSONObject(index) ?: return@count false
+        listOf("content", "text", "body", "explanation", "description")
+            .any { key -> block.optString(key).isNotBlank() }
+    }
+}.getOrDefault(0)
+
+internal fun nativeLessonHasReadableContent(blocksJson: String): Boolean =
+    nativeLessonReadableBlockCount(blocksJson) > 0
+
+internal fun nativeGeneratedLessonHasMinimumContent(blocksJson: String): Boolean =
+    nativeLessonReadableBlockCount(blocksJson) >= 8
+
+
     value.trim().lowercase().takeIf { it in setOf("easy", "medium", "hard") } ?: "medium"
 
 internal fun nativeLessonProgressToDatabasePercentage(progress: Float): Int =
