@@ -3,7 +3,9 @@ package com.shadecode.student
 import org.json.JSONObject
 import java.util.UUID
 
-internal class NativeContentSyncPausedException : Exception()\n\nprivate val CANONICAL_UUID = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+internal class NativeContentSyncPausedException : Exception()
+
+private val CANONICAL_UUID = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
 internal fun isCloudBackedNativeLessonId(value: String): Boolean =
     CANONICAL_UUID.matches(value) && runCatching { UUID.fromString(value) }.isSuccess
