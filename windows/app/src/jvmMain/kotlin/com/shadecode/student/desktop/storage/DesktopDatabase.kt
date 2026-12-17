@@ -301,7 +301,12 @@ class DesktopDatabase private constructor(
                             operation TEXT NOT NULL, payload TEXT NOT NULL, created_at INTEGER NOT NULL)""")
                         s.execute("CREATE INDEX idx_lessons_subject_updated ON lessons(subject_id, updated_at DESC)")
                         s.execute("CREATE INDEX idx_pending_sync_account_created ON pending_sync(account_id, created_at, operation_id)")
-                        s.execute("PRAGMA user_version=1")
+                        s.execute("""CREATE TABLE tasks (
+                            id TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL, notes TEXT NOT NULL DEFAULT '',
+                            due_at INTEGER NULL, completed INTEGER NOT NULL DEFAULT 0,
+                            created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)""")
+                        s.execute("CREATE INDEX idx_tasks_completed_due ON tasks(completed, due_at, created_at)")
+                        s.execute("PRAGMA user_version=2")
                     }
                     connection.commit()
                 } catch (error: Throwable) {
