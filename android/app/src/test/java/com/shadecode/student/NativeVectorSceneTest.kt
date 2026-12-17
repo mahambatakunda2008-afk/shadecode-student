@@ -41,6 +41,11 @@ class NativeVectorSceneTest {
         assertEquals(1f, nativeVectorAnimationProgress(1500, 1000, false))
         assertEquals(1f, nativeVectorAnimationProgress(100, 1000, true))
         assertEquals(1f, nativeVectorAnimationProgress(0, 0, false))
+        assertEquals(500L, nativeVectorRemainingDurationMillis(1000L, 0.5f))
+        assertEquals(0L, nativeVectorRemainingDurationMillis(1000L, 1f))
+        assertEquals(0L, nativeVectorRemainingDurationMillis(0L, 0.25f))
+        assertEquals(1000L, nativeVectorRemainingDurationMillis(1000L, -1f))
+        assertEquals(0L, nativeVectorRemainingDurationMillis(1000L, 2f))
     }
 
     @Test fun asciiFallbackRendersLinesShapesAndLabelsWithinBounds() {
