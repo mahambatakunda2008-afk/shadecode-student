@@ -170,6 +170,7 @@ internal fun ShadecodeSpeechSynthesisControls(
     DisposableEffect(Unit) {
         onDispose {
             player.stop()
+            offlinePlayer.stop()
             speechJob?.cancel()
         }
     }
@@ -238,6 +239,7 @@ internal fun ShadecodeSpeechSynthesisControls(
                 enabled = speaking,
                 onClick = {
                     player.stop()
+                    offlinePlayer.stop()
                     speechJob?.cancel()
                     speechJob = null
                     speaking = false
