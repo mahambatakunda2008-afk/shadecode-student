@@ -16,6 +16,41 @@ internal enum class ShadecodeSpeechKnowledgeReview {
     APPROVED_FOR_RELEASE,
 }
 
+internal enum class ShadecodeSpeechConsentBasis {
+    SPEAKER_CONSENTED,
+    PUBLIC_LICENSE,
+    TEXT_ONLY,
+    UNKNOWN,
+}
+
+internal enum class ShadecodeSpeechRightsReview {
+    CLEARED,
+    RESTRICTED,
+    PENDING,
+}
+
+/**
+ * Minimal, non-identifying provenance required before a phrase can ship.
+ * annotator IDs must be pseudonyms, never names or contact details.
+ */
+internal data class ShadecodeSpeechAnnotationProvenance(
+    val sourceReference: String,
+    val consentBasis: ShadecodeSpeechConsentBasis,
+    val rightsReview: ShadecodeSpeechRightsReview,
+    val nativeSpeakerReviewerIds: Set<String>,
+) {
+    init {
+        require(sourceReference.isNotBlank() && sourceReference.length <= 240)
+        require(nativeSpeakerReviewerIds.size <= 20)
+        require(nativeSpeakerReviewerIds.all { it.isNotBlank() && it.length <= 64 })
+    }
+
+    val releaseEligible: Boolean
+        get() = consentBasis != ShadecodeSpeechConsentBasis.UNKNOWN &&
+            rightsReview == ShadecodeSpeechRightsReview.CLEARED &&
+            nativeSpeakerReviewerIds.size >= 2
+}
+
 internal data class ShadecodeSpeechExpressionVariant(
     val text: String,
     val language: ShadecodeSpeechLanguage,
@@ -53,6 +88,7 @@ internal data class ShadecodeSpeechExpressionEntry(
     val sourceId: String,
     val annotationVersion: String,
     val review: ShadecodeSpeechKnowledgeReview,
+    val provenance: ShadecodeSpeechAnnotationProvenance? = null,
 ) {
     init {
         require(entryId.isNotBlank() && entryId.length <= 96)
@@ -98,7 +134,10 @@ internal object ShadecodeSpeechKnowledgeResolver {
 
         val candidates = entries
             .asSequence()
-            .filter { it.review == ShadecodeSpeechKnowledgeReview.APPROVED_FOR_RELEASE }
+            .filter {
+                it.review == ShadecodeSpeechKnowledgeReview.APPROVED_FOR_RELEASE &&
+                    it.provenance?.releaseEligible == true
+            }
             .flatMap { entry ->
                 entry.variants.asSequence()
                     .filter { it.text.normalizedSpeechKey() == key }
