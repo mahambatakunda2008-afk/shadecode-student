@@ -1,0 +1,130 @@
+package com.shadecode.student.desktop.storage
+
+import java.nio.file.Files
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+
+class DesktopDatabaseTest {
+    @Test
+    fun progressAndOutboxSurviveCloseAndReopen() {
+        val root = Files.createTempDirectory("shadecode-db-test")
+        val progress = DesktopLessonProgress("learner-1", "lesson-physics-01", "physics", 0.65f, false, 100L)
+        val operation = PendingSyncOperation(
+            "op-001", "learner-1", "lesson.progress.updated",
+            """{"lessonId":"lesson-physics-01","progress":0.65}""", 101L,
+        )
+        DesktopDatabase.open(root, "learner-1").use { database ->
+            database.saveSubject(DesktopSubject("physics", "Physics", "physics", 90L))
+            database.saveLesson(DesktopLesson(
+                "lesson-physics-01", "physics", "Motion", "Speed and velocity",
+                "An introduction", "O Level",
+                """[{"type":"text","content":"Speed is distance divided by time."}]""",
+                updatedAt = 95L,
+            ))
+            database.saveProgressAndEnqueue(progress, operation)
+        }
+        DesktopDatabase.open(root, "learner-1").use { reopened ->
+            assertEquals("Physics", reopened.subjects().single().name)
+            assertEquals("Speed and velocity", reopened.lessonsForSubject("physics").single().title)
+            assertEquals(progress, reopened.progressForLesson("lesson-physics-01"))
+            assertEquals(operation, reopened.pendingSync().single())
+        }
+        root.toFile().deleteRecursively()
+    }
+
+    @Test
+    fun accountsReceiveSeparateDatabases() {
+        val root = Files.createTempDirectory("shadecode-account-test")
+        DesktopDatabase.open(root, "learner-a").use { database ->
+            database.saveProgressAndEnqueue(
+                DesktopLessonProgress("learner-a", "lesson-1", "maths", 1f, true, 10L),
+                PendingSyncOperation("op-a", "learner-a", "lesson.completed", "{}", 11L),
+            )
+        }
+        DesktopDatabase.open(root, "learner-b").use { other ->
+            assertNull(other.progressForLesson("lesson-1"))
+            assertEquals(0, other.pendingSync().size)
+        }
+        root.toFile().deleteRecursively()
+    }
+
+    @Test
+    fun rejectsCrossAccountWrites() {
+        val root = Files.createTempDirectory("shadecode-account-guard-test")
+        DesktopDatabase.open(root, "learner-a").use { database ->
+            assertFailsWith<IllegalArgumentException> {
+                database.saveProgressAndEnqueue(
+                    DesktopLessonProgress("learner-b", "lesson-1", "maths", 0.5f, false, 10L),
+                    PendingSyncOperation("op-b", "learner-b", "lesson.updated", "{}", 11L),
+                )
+            }
+            assertNull(database.progressForLesson("lesson-1"))
+        }
+        root.toFile().deleteRecursively()
+    }
+
+    @Test
+    fun remoteLessonRefreshPreservesProgressAndLocalLessons() {
+        val root = Files.createTempDirectory("shadecode-refresh-test")
+        DesktopDatabase.open(root, "learner-a").use { database ->
+            database.saveSubject(DesktopSubject("physics", "Physics", "physics", 1L))
+            database.saveLesson(
+                DesktopLesson("remote-1", "physics", "Motion", "Velocity", "", "standard", """[{"content":"Velocity is displacement per time."}]""", updatedAt = 2L),
+            )
+            database.saveLesson(
+                DesktopLesson("local:note-1", "physics", "Notes", "My revision note", "", "local", """[{"content":"Remember the vector direction."}]""", updatedAt = 3L),
+            )
+            database.saveProgressAndEnqueue(
+                DesktopLessonProgress("learner-a", "remote-1", "physics", 0.75f, false, 4L),
+                PendingSyncOperation("progress-1", "learner-a", "lesson_progress", """{"lessonId":"remote-1","progress":0.75}""", 4L),
+            )
+            database.replaceRemoteLessonsForSubject(
+                "physics",
+                listOf(DesktopLesson("remote-2", "physics", "Forces", "Newton's laws", "", "standard", """[{"content":"A resultant force changes momentum."}]""", updatedAt = 5L)),
+            )
+            assertEquals(listOf("local:note-1", "remote-2"), database.lessonsForSubject("physics").map { it.id }.sorted())
+            assertEquals(0.75f, database.progressForLesson("remote-1")?.progress)
+            assertEquals(1, database.pendingSync().size)
+        }
+        root.toFile().deleteRecursively()
+    }
+
+    @Test
+    fun duplicateOutboxOperationIsIdempotent() {
+        val root = Files.createTempDirectory("shadecode-outbox-test")
+        val operation = PendingSyncOperation("stable-op", "learner-a", "lesson.updated", """{"v":1}""", 10L)
+        DesktopDatabase.open(root, "learner-a").use { database ->
+            database.saveProgressAndEnqueue(
+                DesktopLessonProgress("learner-a", "lesson-1", "maths", 0.2f, false, 10L), operation,
+            )
+            database.saveProgressAndEnqueue(
+                DesktopLessonProgress("learner-a", "lesson-1", "maths", 0.4f, false, 20L),
+                operation.copy(payload = """{"v":2}""", createdAt = 20L),
+            )
+            assertEquals(1, database.pendingSync().size)
+            assertEquals(0.4f, database.progressForLesson("lesson-1")?.progress)
+        }
+        root.toFile().deleteRecursively()
+    }
+
+    @Test
+    fun tasksPersistAcrossRestartAndCanBeCompletedOrDeleted() {
+        val root = Files.createTempDirectory("shadecode-task-test")
+        val task = DesktopTask("task-1", "Revise vectors", "Complete the textbook questions", null, false, 100L, 100L)
+        DesktopDatabase.open(root, "learner-a").use { database ->
+            database.saveTask(task)
+            assertEquals(1, database.tasks(includeCompleted = false).size)
+            database.saveTask(task.copy(completed = true, updatedAt = 200L))
+            assertEquals(0, database.tasks(includeCompleted = false).size)
+        }
+        DesktopDatabase.open(root, "learner-a").use { reopened ->
+            assertEquals(task.copy(completed = true, updatedAt = 200L), reopened.tasks().single())
+            reopened.deleteTask("task-1")
+            assertEquals(0, reopened.tasks().size)
+        }
+        root.toFile().deleteRecursively()
+    }
+
+}
