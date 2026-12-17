@@ -174,6 +174,13 @@ class NativePracticePersistenceTest {
                 assertEquals(setOf(local.id, refreshedRemote.id), rows.map { it.id }.toSet())
                 assertTrue(rows.none { it.id == staleRemote.id })
                 assertTrue(rows.first { it.id == local.id }.blocksJson.contains("Saved explanation."))
+
+                // A successful empty server snapshot removes old cloud lessons,
+                // but locally generated lessons remain available offline.
+                database.lessons().replaceRemoteSubject(subjectId, emptyList())
+                val afterEmptyRefresh = database.lessons().forSubject(subjectId)
+                assertEquals(listOf(local.id), afterEmptyRefresh.map { it.id })
+                assertTrue(afterEmptyRefresh.single().blocksJson.contains("Saved explanation."))
             } finally {
                 database.close()
             }
