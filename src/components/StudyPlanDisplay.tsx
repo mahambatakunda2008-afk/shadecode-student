@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Calendar, Clock, Target, AlertTriangle, CheckCircle, TrendingUp, BookOpen, ChevronDown, ChevronRight } from "lucide-react";
-import { StudyPlan, StudySession, StudyProgress, CatchUpRecommendation, RevisionBlock } from "@/lib/studyPlan/types";
+import { StudyPlan, StudySession, WeeklySchedule, CatchUpRecommendation, RevisionBlock } from "@/lib/studyPlan/types";
 import { calculateStudyProgress } from "@/lib/studyPlan/generator";
 
 interface StudyPlanDisplayProps {
@@ -196,7 +196,7 @@ function ProgressCard({ icon, label, value, color }: { icon: React.ReactNode; la
   );
 }
 
-function WeeklyScheduleView({ schedule, completedSessions, onSessionComplete }: { schedule: any; completedSessions: StudySession[]; onSessionComplete?: (sessionId: string) => void }) {
+function WeeklyScheduleView({ schedule, completedSessions, onSessionComplete }: { schedule: WeeklySchedule; completedSessions: StudySession[]; onSessionComplete?: (sessionId: string) => void }) {
   const today = new Date().toISOString().split('T')[0];
   const todaySessions = schedule.sessions.filter((s: StudySession) => s.date.split('T')[0] === today);
 
@@ -307,7 +307,7 @@ function RevisionBlockCard({ block }: { block: RevisionBlock }) {
   );
 }
 
-function WeekCard({ schedule, isCurrent, isExpanded, onToggle, completedSessions, onSessionComplete }: { schedule: any; isCurrent: boolean; isExpanded: boolean; onToggle: () => void; completedSessions: StudySession[]; onSessionComplete?: (sessionId: string) => void }) {
+function WeekCard({ schedule, isCurrent, isExpanded, onToggle, completedSessions, onSessionComplete }: { schedule: WeeklySchedule; isCurrent: boolean; isExpanded: boolean; onToggle: () => void; completedSessions: StudySession[]; onSessionComplete?: (sessionId: string) => void }) {
   const completedIds = new Set(completedSessions.filter((session) => session.completed).map((session) => session.id));
   const weekProgress = schedule.sessions.length > 0
     ? Math.round((schedule.sessions.filter((session: StudySession) => completedIds.has(session.id)).length / schedule.sessions.length) * 100)
@@ -338,12 +338,13 @@ function WeekCard({ schedule, isCurrent, isExpanded, onToggle, completedSessions
       {isExpanded && (
         <div style={{ padding: "0 12px 12px" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            {schedule.sessions.slice(0, 5).map((session: StudySession) => (
-              <div key={session.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: 8, borderRadius: 6, background: "var(--card)" }}>
-                <Clock size={14} color="var(--muted-foreground)" />
-                <p style={{ fontSize: "12px", margin: 0, flex: 1 }}>{session.subject}</p>
-                <span style={{ fontSize: "11px", color: "var(--muted-foreground)" }}>{session.durationMinutes}m</span>
-              </div>
+            {schedule.sessions.slice(0, 5).map((session) => (
+              <SessionCard
+                key={session.id}
+                session={session}
+                isCompleted={completedIds.has(session.id)}
+                onComplete={() => onSessionComplete?.(session.id)}
+              />
             ))}
             {schedule.sessions.length > 5 && (
               <p style={{ fontSize: "11px", color: "var(--muted-foreground)", margin: 0 }}>
