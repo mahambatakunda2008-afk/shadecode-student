@@ -11,7 +11,7 @@ on:
   push:
     # Rebuild the native app whenever application code lands on main.
     # Android behavior changes are not limited to files inside android/.
-    branches: [main]
+    branches: [main, "feat/low-data-foundation"]
     tags:
       - "android-v*"
 
