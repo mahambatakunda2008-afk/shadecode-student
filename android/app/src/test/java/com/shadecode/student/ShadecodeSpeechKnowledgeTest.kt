@@ -33,6 +33,16 @@ class ShadecodeSpeechKnowledgeTest {
         sourceId = "annotation-batch-001",
         annotationVersion = "1.0",
         review = review,
+        provenance = if (review == ShadecodeSpeechKnowledgeReview.APPROVED_FOR_RELEASE) {
+            ShadecodeSpeechAnnotationProvenance(
+                sourceReference = "licensed-annotation-batch-001",
+                consentBasis = ShadecodeSpeechConsentBasis.TEXT_ONLY,
+                rightsReview = ShadecodeSpeechRightsReview.CLEARED,
+                nativeSpeakerReviewerIds = setOf("reviewer-a", "reviewer-b"),
+            )
+        } else {
+            null
+        },
     )
 
     @Test
@@ -106,6 +116,46 @@ class ShadecodeSpeechKnowledgeTest {
         assertTrue(result.candidates.isEmpty())
         assertTrue(result.requiresClarification)
         assertTrue(missing.candidates.isEmpty())
+    }
+
+
+    @Test
+    fun approvedLabelWithoutProvenanceIsNotReleased() {
+        val unverified = entry("missing-proof", "unverified meaning").copy(provenance = null)
+        val result = ShadecodeSpeechKnowledgeResolver.resolve("mhoroi", listOf(unverified))
+
+        assertTrue(result.candidates.isEmpty())
+        assertTrue(result.requiresClarification)
+    }
+
+    @Test
+    fun fewerThanTwoNativeSpeakerReviewsBlocksRelease() {
+        val insufficient = entry("one-review", "unverified meaning").copy(
+            provenance = ShadecodeSpeechAnnotationProvenance(
+                sourceReference = "licensed-annotation-batch-002",
+                consentBasis = ShadecodeSpeechConsentBasis.TEXT_ONLY,
+                rightsReview = ShadecodeSpeechRightsReview.CLEARED,
+                nativeSpeakerReviewerIds = setOf("reviewer-a"),
+            ),
+        )
+        val result = ShadecodeSpeechKnowledgeResolver.resolve("mhoroi", listOf(insufficient))
+
+        assertTrue(result.candidates.isEmpty())
+    }
+
+    @Test
+    fun unclearedRightsBlocksReleaseEvenWithTwoReviewers() {
+        val pendingRights = entry("rights-pending", "unverified meaning").copy(
+            provenance = ShadecodeSpeechAnnotationProvenance(
+                sourceReference = "source-pending-review",
+                consentBasis = ShadecodeSpeechConsentBasis.SPEAKER_CONSENTED,
+                rightsReview = ShadecodeSpeechRightsReview.PENDING,
+                nativeSpeakerReviewerIds = setOf("reviewer-a", "reviewer-b"),
+            ),
+        )
+        val result = ShadecodeSpeechKnowledgeResolver.resolve("mhoroi", listOf(pendingRights))
+
+        assertTrue(result.candidates.isEmpty())
     }
 
     @Test
