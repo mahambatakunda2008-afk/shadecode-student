@@ -69,7 +69,7 @@ private fun onDeviceSpeechAvailable(context: Context): Boolean =
         SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
 
 @Composable
-internal fun NativeLiveCaptionsPanel() {
+internal fun NativeLiveCaptionsPanel(onSaveCaptions: (String) -> Unit) {
     val context = LocalContext.current
     val handler = remember { Handler(Looper.getMainLooper()) }
     var languageTag by remember { mutableStateOf("en-GB") }
@@ -230,6 +230,11 @@ internal fun NativeLiveCaptionsPanel() {
                 enabled = transcript.isNotBlank(),
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("Copy captions") }
+            Button(
+                onClick = { onSaveCaptions(transcript) },
+                enabled = transcript.isNotBlank() && !listening,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Save captions on this device") }
             Text(status, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
             Column(
                 Modifier.fillMaxWidth()
