@@ -15,6 +15,17 @@ class NativeLessonSyncTest {
         assertFalse(nativeLessonSnapshotOverflowed(900, 100, 1_000))
     }
 
+    @Test fun lessonKeysetCursorHandlesTimestampTiesWithoutOffsetPaging() {
+        val filter = java.net.URLDecoder.decode(
+            nativeLessonKeysetFilter("2026-12-17T10:15:30.123+00:00", "550e8400-e29b-41d4-a716-446655440000").removePrefix("&or="),
+            Charsets.UTF_8.name(),
+        )
+        assertEquals(
+            "(updated_at.lt.2026-12-17T10:15:30.123+00:00,and(updated_at.eq.2026-12-17T10:15:30.123+00:00,id.gt.550e8400-e29b-41d4-a716-446655440000))",
+            filter,
+        )
+    }
+
     @Test fun parsesServerLessonTimestampsAndUsesFallbackForInvalidValues() {
         assertEquals(1_767_225_600_000L, nativeLessonUpdatedAtMillis("2026-01-01T00:00:00Z", -1L))
         assertEquals(42L, nativeLessonUpdatedAtMillis("not-a-timestamp", 42L))
