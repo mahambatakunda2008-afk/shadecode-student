@@ -20,6 +20,8 @@ create policy native_lesson_changes_owner_select
   on public.native_lesson_changes
   for select to authenticated
   using ((select auth.uid()) = user_id);
+revoke all on public.native_lesson_changes from anon;
+grant select on public.native_lesson_changes to authenticated;
 
 create or replace function public.record_native_lesson_change()
 returns trigger
@@ -96,3 +98,21 @@ $$;
 
 revoke all on function public.get_native_lesson_changes(uuid, bigint, integer) from public, anon;
 grant execute on function public.get_native_lesson_changes(uuid, bigint, integer) to authenticated;
+
+-- Capture a baseline before the first full snapshot. Changes committed after
+-- this watermark are replayed by the next incremental sync.
+create or replace function public.get_native_lesson_change_watermark(p_subject_id uuid)
+returns bigint
+language sql
+stable
+security invoker
+set search_path = public, pg_temp
+as $$
+  select coalesce(max(revision), 0)
+  from public.native_lesson_changes
+  where user_id = (select auth.uid())
+    and subject_id = p_subject_id;
+$$;
+
+revoke all on function public.get_native_lesson_change_watermark(uuid) from public, anon;
+grant execute on function public.get_native_lesson_change_watermark(uuid) to authenticated;
