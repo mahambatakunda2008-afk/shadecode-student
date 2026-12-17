@@ -3,6 +3,7 @@ begin;
 do $$
 declare
   v_user uuid := gen_random_uuid();
+  v_other_user uuid := gen_random_uuid();
   v_first jsonb;
   v_second jsonb;
   v_row public.study_plan_progress;
@@ -33,20 +34,22 @@ begin
      or v_second->'actualDurationMinutesBySession'->>'session-2' <> '29' then
     raise exception 'Duration merge lost an existing or incoming value';
   end if;
-  if v_second->'completedAtBySession'->>'session-1' <> '2026-12-01T10:00:00+00:00' then
+  if v_second->'completedAtBySession'->>'session-1' <> '2026-12-01T10:00:00Z' then
     raise exception 'Repeated sync rewrote the original completion timestamp';
   end if;
 
   select * into v_row from public.study_plan_progress where user_id = v_user and plan_id = 'plan-a';
   if v_row is null then raise exception 'Merged progress was not persisted'; end if;
 
-  perform set_config('request.jwt.claim.sub', gen_random_uuid()::text, true);
-  begin
-    perform public.merge_study_plan_progress('plan-a','[]'::jsonb,'{}'::jsonb,'{}'::jsonb);
-    raise exception 'A second learner unexpectedly merged into the first learner identity';
-  exception when others then
-    if sqlerrm = 'A second learner unexpectedly merged into the first learner identity' then raise; end if;
-  end;
+  insert into auth.users(id) values (v_other_user);
+  perform set_config('request.jwt.claim.sub', v_other_user::text, true);
+  v_first := public.merge_study_plan_progress(
+    'plan-a', '["other-session"]'::jsonb, '{}'::jsonb, '{}'::jsonb
+  );
+  if jsonb_array_length(v_first->'completedSessionIds') <> 1
+     or not ((v_first->'completedSessionIds') ? 'other-session') then
+    raise exception 'A second learner received another learner progress';
+  end if;
 end
 $$;
 
