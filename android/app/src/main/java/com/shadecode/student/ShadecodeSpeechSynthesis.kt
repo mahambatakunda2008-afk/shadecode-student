@@ -18,6 +18,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -193,12 +194,13 @@ internal fun ShadecodeSpeechSynthesisControls(
     var speaking by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Offline English baseline or optional online neural voice. Online text is sent only after consent.") }
     var speechJob by remember { mutableStateOf<Job?>(null) }
+    val currentSpeechJob by rememberUpdatedState(speechJob)
 
-    DisposableEffect(Unit) {
+    DisposableEffect(player, offlinePlayer) {
         onDispose {
             player.stop()
             offlinePlayer.stop()
-            speechJob?.cancel()
+            currentSpeechJob?.cancel()
         }
     }
 
