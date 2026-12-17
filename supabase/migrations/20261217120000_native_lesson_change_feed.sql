@@ -23,7 +23,10 @@ create policy native_lesson_changes_owner_select
 revoke all on public.native_lesson_changes from anon;
 grant select on public.native_lesson_changes to authenticated;
 
-create or replace function public.record_native_lesson_change()
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+
+create or replace function private.record_native_lesson_change()
 returns trigger
 language plpgsql
 security definer
@@ -34,6 +37,9 @@ declare
 begin
   if tg_op = 'DELETE' then
     v_user_id := old.user_id;
+    if auth.uid() is not null and auth.uid() is distinct from v_user_id then
+      raise exception 'Lesson change ownership mismatch';
+    end if;
     perform pg_advisory_xact_lock(hashtextextended(v_user_id::text, 0));
     insert into public.native_lesson_changes(user_id, subject_id, lesson_id, deleted)
     values(old.user_id, old.subject_id, old.id, true);
@@ -44,12 +50,18 @@ begin
      and (old.user_id is distinct from new.user_id
        or old.subject_id is distinct from new.subject_id) then
     v_user_id := old.user_id;
+    if auth.uid() is not null and auth.uid() is distinct from v_user_id then
+      raise exception 'Lesson change ownership mismatch';
+    end if;
     perform pg_advisory_xact_lock(hashtextextended(v_user_id::text, 0));
     insert into public.native_lesson_changes(user_id, subject_id, lesson_id, deleted)
     values(old.user_id, old.subject_id, old.id, true);
   end if;
 
   v_user_id := new.user_id;
+  if auth.uid() is not null and auth.uid() is distinct from v_user_id then
+    raise exception 'Lesson change ownership mismatch';
+  end if;
   perform pg_advisory_xact_lock(hashtextextended(v_user_id::text, 0));
   insert into public.native_lesson_changes(user_id, subject_id, lesson_id, deleted)
   values(new.user_id, new.subject_id, new.id, false);
@@ -57,12 +69,12 @@ begin
 end;
 $$;
 
-revoke all on function public.record_native_lesson_change() from public, anon, authenticated;
+revoke all on function private.record_native_lesson_change() from public, anon, authenticated;
 
 drop trigger if exists learn_lessons_record_native_change on public.learn_lessons;
 create trigger learn_lessons_record_native_change
 after insert or update or delete on public.learn_lessons
-for each row execute function public.record_native_lesson_change();
+for each row execute function private.record_native_lesson_change();
 
 create or replace function public.get_native_lesson_changes(
   p_subject_id uuid,
