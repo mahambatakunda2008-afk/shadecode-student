@@ -64,7 +64,7 @@ internal fun StudentDestinationHost(
     var unreadNotifications by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
 
     androidx.compose.runtime.LaunchedEffect(initialRoute) {
-        val route = initialRoute?.substringBefore("?")?.substringBefore("#")?.trimEnd("/")?.lowercase().orEmpty()
+        val route = initialRoute?.substringBefore("?")?.substringBefore("#")?.trimEnd('/')?.lowercase().orEmpty()
         showTasks = route == "tasks" || route.startsWith("tasks/")
         showExamHub = route == "past-papers" || route.startsWith("past-papers/") ||
             route == "exam" || route.startsWith("exam/")
