@@ -131,4 +131,22 @@ internal object ShadecodeSpeechRecognitionPolicy {
         }
         return null
     }
+
+    fun validateResult(
+        request: ShadecodeSpeechRecognitionRequest,
+        capabilities: ShadecodeSpeechRecognitionCapabilities,
+        result: ShadecodeSpeechRecognitionResult,
+    ): ShadecodeSpeechRecognitionFailure? {
+        validate(request, capabilities)?.let { return it }
+        if (result.runtime != capabilities.runtime) {
+            return ShadecodeSpeechRecognitionFailure.EngineFailure("Recognition runtime did not match declared engine capabilities.")
+        }
+        if (result.wordLevelEvidenceAvailable && !capabilities.supportsWordLevelCodeSwitching) {
+            return ShadecodeSpeechRecognitionFailure.EngineFailure("Engine returned undeclared word-level evidence.")
+        }
+        if (request.requireWordLevelEvidence && !result.wordLevelEvidenceAvailable) {
+            return ShadecodeSpeechRecognitionFailure.WordLevelEvidenceUnavailable
+        }
+        return null
+    }
 }
