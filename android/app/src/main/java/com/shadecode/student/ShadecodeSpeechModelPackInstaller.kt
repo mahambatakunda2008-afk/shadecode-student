@@ -13,6 +13,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 internal data class ShadecodeSpeechModelPackManifest(
     val packId: String,
@@ -47,10 +49,15 @@ internal sealed interface ShadecodeSpeechModelInstallResult {
 
 /** Caller must obtain explicit user consent before invoking install(). */
 internal class ShadecodeSpeechModelPackInstaller(private val modelRoot: File) {
+    companion object {
+        // Protect shared partial archives and active model directories across installer instances.
+        private val installMutex = Mutex()
+    }
     suspend fun install(
         manifest: ShadecodeSpeechModelPackManifest,
         onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> },
     ): ShadecodeSpeechModelInstallResult = withContext(Dispatchers.IO) {
+        installMutex.withLock {
         val suffix = UUID.randomUUID().toString()
         val staging = File(modelRoot, "." + manifest.packId + ".staging-" + suffix)
         val archive = File(modelRoot, "." + manifest.packId + "." + manifest.version + ".download.part")
@@ -83,6 +90,7 @@ internal class ShadecodeSpeechModelPackInstaller(private val modelRoot: File) {
             staging.deleteRecursively()
             if (backup.exists() && !target.exists()) backup.renameTo(target)
             if (backup.exists() && target.exists()) backup.deleteRecursively()
+        }
         }
     }
 
@@ -135,7 +143,16 @@ internal class ShadecodeSpeechModelPackInstaller(private val modelRoot: File) {
             val append = code == HttpURLConnection.HTTP_PARTIAL && existingBytes > 0L
             if (append) {
                 val range = active.getHeaderField("Content-Range") ?: ""
-                require(range.startsWith("bytes " + existingBytes + "-")) { "Model server returned an invalid resume range." }
+                val parsedRange = Regex("^bytes (\\d+)-(\\d+)/(\\d+)$").matchEntire(range)
+                    ?: error("Model server returned an invalid resume range.")
+                val rangeStart = parsedRange.groupValues[1].toLong()
+                val rangeEnd = parsedRange.groupValues[2].toLong()
+                val rangeTotal = parsedRange.groupValues[3].toLong()
+                require(
+                    rangeStart == existingBytes &&
+                        rangeEnd == manifest.archiveBytes - 1L &&
+                        rangeTotal == manifest.archiveBytes,
+                ) { "Model server returned a range that did not match the manifest size." }
             }
             val declaredLength = active.contentLengthLong
             val expectedResponseBytes = if (append) manifest.archiveBytes - existingBytes else manifest.archiveBytes
