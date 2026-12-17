@@ -151,6 +151,7 @@ fun LearningWorkspace(accountEmail: String, accountId: String, database: Desktop
                         "Home" -> HomeContent(onContinue = { selected = "Learn" }, onPlan = { selected = "Study plan" })
                         "Learn" -> NativeLearnScreen(database = database, accountId = accountId, contentRevision = contentRevision, onProgressSaved = onSyncProgress, onRefreshContent = onRefreshContent)
                         "Tasks" -> NativeTasksScreen(database = database, contentRevision = contentRevision)
+                        "Focus" -> DesktopFocusScreen(database = database)
                         "Calendar" -> NativeCalendarScreen(database = database)
                         else -> DestinationContent(selected)
                     }
