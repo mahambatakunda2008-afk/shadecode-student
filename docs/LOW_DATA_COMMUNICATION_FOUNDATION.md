@@ -51,6 +51,39 @@ A live session must continuously adapt and must not infer quality from Wi-Fi sta
 - Offline lessons and local progress remain usable.
 - Tests cover metered, unmetered, Data Saver, offline and explicit-download cases.
 
+## Future classroom visual broadcasting direction
+
+The planned ASCII/vector animation engine should become the visual foundation for live classroom broadcasting, rather than a standalone animation feature.
+
+### One lesson stream, several renderings
+
+A teacher publishes a sequenced stream of semantic classroom events: text, board strokes, shapes, arrows, equations, chart updates, object positions, animation state changes, polls and annotations. Students subscribe to the same lesson timeline. Their native clients render the events using the richest representation that their current connection, device and data budget permit:
+
+- **Text/ASCII:** compact character grids, symbols, labels and simple diagrams for very weak or metered connections.
+- **Vector:** lines, paths, shapes, graphs and animated objects for a clearer visual experience at low bandwidth.
+- **Still images / sampled visual frames:** optional for demonstrations where a diagram or real-world scene carries information that cannot be expressed cleanly as vectors.
+- **Audio:** optional and adaptive, with text captions/transcripts as the fallback.
+- **Conventional video:** optional, explicitly enabled and never required to follow the lesson.
+
+The stream should describe meaning and state changes, not repeatedly transmit complete rendered frames. Use compact event deltas, periodic state snapshots, sequence numbers and replay from the last acknowledged event. A late or disconnected student can recover the latest snapshot and continue without restarting the whole class.
+
+### Adaptation happens per student
+
+The teacher should not have to create separate lessons for different network speeds. Each student client independently chooses a rendering and media profile based on measured throughput, metering, Data Saver, recent loss/latency, device capability and the learner's data budget. The class remains synchronized to one authoritative lesson timeline even when students receive different visual fidelity.
+
+ASCII is especially useful for schematic teaching: equations, circuit states, coordinate plots, labelled experiments and simple motion. It is not a universal replacement for camera footage. Where visual detail matters, the system should offer a sampled still, vector reconstruction, audio explanation or explicitly requested video instead of pretending an ASCII conversion preserves everything.
+
+### Delivery and classroom behavior
+
+- Prefer one compact classroom event stream with per-student rendering decisions, not a separate teacher broadcast for every quality tier.
+- Keep the board and lesson state useful offline; queue learner annotations, answers and reactions for reconnect.
+- Use bounded event batches, compression, deduplication and back-pressure.
+- Support live follow mode and independent replay/pause without losing the teacher's current position.
+- Never let a video/audio upgrade silently consume a learner's mobile bundle.
+- Add local-network relay later as an optional transport, while retaining the same event protocol.
+
+This direction belongs to the existing roadmap: efficient content delivery first, then the ASCII/vector engine, then live classroom messaging and broadcasting. It is an architectural target only; no classroom broadcast implementation is claimed by the current data-budget milestone.
+
 ## Not included in this first increment
 
 - Carrier zero-rating / WhatsApp bundle access (requires operator approval).
