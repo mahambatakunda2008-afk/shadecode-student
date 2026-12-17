@@ -75,7 +75,7 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                 !snapshot.supported -> error = "Android cannot measure this app data use reliably, so optional paper downloads are paused. Essential sync still works."
                 snapshot.budgetReached -> error = "Your daily data budget has been reached. Try again after the daily reset."
                 snapshot.warningReached -> {
-                    dataBudgetWarningText = "You have used " + snapshot.usagePercent + "% of today data budget (" + formatNativeBytes(snapshot.remainingBytes) + " remaining). Continue with this optional paper download?"
+                    dataBudgetWarningText = "You have used " + snapshot.usagePercent + "% of today data budget (" + String.format(java.util.Locale.ROOT, "%.1f MB", snapshot.remainingBytes / (1024.0 * 1024.0)) + " remaining). Continue with this optional paper download?"
                     pendingDataBudgetAction = action
                     showDataBudgetWarning = true
                 }
@@ -403,7 +403,7 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
             }
         )
     }
-        paperPendingDeletion?.let { pending ->
+    paperPendingDeletion?.let { pending ->
         AlertDialog(
             onDismissRequest = { paperPendingDeletion = null },
             title = { Text("Remove saved paper?") },
@@ -791,7 +791,11 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                                 }
                             },
                             onOpen = {
-                                runWithDataBudgetWarning { scope.launch { openNativePaper(paper, syllabus!!.subject, syllabus!!.board) } }
+                                if (saved) {
+                                    scope.launch { openNativePaper(paper, syllabus!!.subject, syllabus!!.board) }
+                                } else {
+                                    runWithDataBudgetWarning { scope.launch { openNativePaper(paper, syllabus!!.subject, syllabus!!.board) } }
+                                }
                             },
                             onDownload = {
                                 runWithDataBudgetWarning {
