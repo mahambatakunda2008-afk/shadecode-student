@@ -82,3 +82,12 @@ This migration intentionally does not modify `lesson_library`, publish any tutor
 - The published index compares the server version with the locally cached version and labels a newer publication as an update. Opening the tutorial fetches the current published detail and atomically replaces the local copy only when a supported detail is returned.
 - If the network request fails, the existing offline copy remains readable. A successful empty/unauthorized response still does not expose stale cached content.
 - Existing cached rows without version metadata are treated as version 0 and are refreshed the next time they are opened online.
+
+
+## Private media access for learners
+
+- Teacher assets use the existing private Supabase Storage bucket `teacher-media`; the bucket is not made public.
+- Storage object paths use the author ID as the first folder and tutorial ID as the second folder. Learners may read an object only when the path owner matches the tutorial author, the tutorial is published, and its normalized subject matches one of the learner's configured profile subjects.
+- Existing author, teacher-reviewer and admin access is retained. The learner policy grants read access only and does not grant upload, update or delete permissions.
+- The current bucket permits JPEG, PNG, WebP and AVIF images (along with other existing media types) and has a 50 MiB object limit. Native low-data delivery will still need learner-controlled downloads and smaller image budgets; the bucket limit is not a recommended download size.
+- At the time this access slice was verified, the bucket contained zero teacher-media objects and the teacher tutorial table contained zero rows. Policy infrastructure is live, but no real learner media transfer has yet been demonstrated.
