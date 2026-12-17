@@ -19,6 +19,8 @@ class NativeDataBudgetPolicyTest {
         assertTrue(snapshot.warningReached)
         assertFalse(snapshot.budgetReached)
         assertEquals(20L, snapshot.remainingBytes)
+        assertTrue(NativeDataBudgetPolicy.mayStartOptionalLargeTransfer(snapshot, explicitlyApproved = true))
+        assertFalse(NativeDataBudgetPolicy.mayStartOptionalLargeTransfer(snapshot, explicitlyApproved = false))
         assertTrue(NativeDataBudgetPolicy.mayRunEssentialSync(snapshot))
     }
 
