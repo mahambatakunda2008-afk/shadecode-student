@@ -16,7 +16,7 @@ The Android lesson reader can render small, structured educational visuals witho
 - Animation duration is bounded to 60 seconds.
 - `NativeVectorSceneView.kt` renders primitives using Jetpack Compose Canvas and reveals elements progressively.
 - `nativeVectorAnimationProgress` provides deterministic timing and a reduced-motion final-frame path.
-- `renderNativeVectorAscii` creates a bounded 12..80 column, 6..32 row text rendering.
+- `renderNativeVectorAscii` creates a bounded 12..80 column, 6..32 row text rendering. The lesson reader now exposes it through a learner-controlled **Text diagram / Show visual** switch, so the fallback is available in the actual lesson flow rather than only as an internal helper.
 - Existing lesson blocks remain valid. A block may optionally include a `visual` object; malformed or absent visuals do not prevent the text lesson from loading.
 
 ## Lesson block contract
@@ -61,7 +61,7 @@ The scene is descriptive educational content, never executable code. A renderer 
 - The animation clock is deterministic and bounded.
 - Reduced-motion mode resolves immediately to the final scene.
 - Static content remains understandable without animation.
-- The ASCII representation is deterministic and bounded.
+- The ASCII representation is deterministic and bounded; a golden-grid unit test locks down diagonal line rasterization.
 - Future motion presets should be authored as named, declarative transitions, not arbitrary frame scripts.
 - Avoid continuous frame work when the reader is not visible.
 - Keep vector rendering local and avoid adding image or media network dependencies.
@@ -76,6 +76,6 @@ Teacher authoring and generation must emit validated scene objects before learne
 
 1. Continue expanding and reviewing the preset library against curriculum diagrams, including lenses, more circuit configurations, and additional chemistry apparatus.
 2. Add authoring-side validation shared with the native parser and teacher preview support.
-3. Add interactive controls for pause/replay and a learner-controlled motion preference.
+3. Add a persistent learner motion preference and review screen-reader announcements for animated scenes.
 4. Add per-scene size accounting and optional pack inclusion.
-5. Add screenshot/golden tests and device profiling before enabling animation by default on constrained hardware.
+5. Add screenshot tests and device profiling before enabling animation by default on constrained hardware.
