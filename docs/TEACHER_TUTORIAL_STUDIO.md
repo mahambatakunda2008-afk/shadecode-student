@@ -40,7 +40,7 @@ A reviewer may instead return `changes_requested` or `rejected`. A changed tutor
 ## Implementation sequence
 1. Schema, RLS and private bucket (this migration).
 2. Server-side validation for block payloads and provider URLs.
-3. Teacher draft CRUD API and editor shell.
+3. Teacher draft CRUD API and editor shell, including curated native presets and custom vector-scene preview.
 4. Authenticated media upload + signed preview URLs.
 5. Video provider parsers and click-to-play renderer.
 6. Review queue, version-bound verdicts and admin publication.
