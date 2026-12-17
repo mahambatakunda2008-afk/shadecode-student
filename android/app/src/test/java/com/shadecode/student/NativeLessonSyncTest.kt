@@ -83,4 +83,11 @@ class NativeLessonSyncTest {
         assertEquals(0f, nativeLessonRestoredProgress(-0.5f, 0.2f), 0.0001f)
         assertEquals(1f, nativeLessonRestoredProgress(1.5f, 0.2f), 0.0001f)
     }
+
+    @Test fun reviewingEarlierSectionsNeverRegressesSavedLessonProgress() {
+        assertEquals(0.6f, nativeLessonNextProgress(0.6f, 0.2f), 0.0001f)
+        assertEquals(0.8f, nativeLessonNextProgress(0.6f, 0.8f), 0.0001f)
+        assertEquals(1f, nativeLessonNextProgress(0.8f, 1.5f), 0.0001f)
+        assertEquals(0f, nativeLessonNextProgress(-0.2f, -0.5f), 0.0001f)
+    }
 }
