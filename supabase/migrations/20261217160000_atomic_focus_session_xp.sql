@@ -31,6 +31,12 @@ begin
   if v_mode not in ('25 min', '5 min', '15 min', '45 min', 'Custom', 'Focus', 'Short Break', 'Long Break') then
     raise exception 'Invalid focus session mode' using errcode = '22023';
   end if;
+  if (v_mode = '5 min' and p_duration_minutes <> 5)
+     or (v_mode = '15 min' and p_duration_minutes <> 15)
+     or (v_mode = '25 min' and p_duration_minutes <> 25)
+     or (v_mode = '45 min' and p_duration_minutes <> 45) then
+    raise exception 'Focus preset duration does not match its mode' using errcode = '22023';
+  end if;
   if p_duration_seconds not between (p_duration_minutes * 60 - 59) and (p_duration_minutes * 60 + 59) then
     raise exception 'Focus duration fields do not agree' using errcode = '22023';
   end if;
