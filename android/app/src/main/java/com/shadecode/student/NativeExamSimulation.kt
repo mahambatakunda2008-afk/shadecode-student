@@ -95,6 +95,7 @@ fun NativeExamSimulationScreen(
                 }
                 if (parsed.isNotEmpty()) {
                     paper = exam
+                    report = saved.reportJson?.let { JSONObject(it) }
                     attemptId = saved.attemptId
                     submissionPending = saved.submissionPending
                     questions = parsed
@@ -130,7 +131,7 @@ fun NativeExamSimulationScreen(
 
     LaunchedEffect(session.userId, paper, questions, answers, selectedSubject, secondsLeft, taking, deadlineMillis, report, attemptRestored, attemptId, submissionPending, currentQuestionIndex) {
         if (!attemptRestored) return@LaunchedEffect
-        if (paper == null || report != null) {
+        if (paper == null) {
             NativeExamAttemptStore.clear(context, session.userId)
         } else if (questions.isNotEmpty()) {
             NativeExamAttemptStore.write(
@@ -146,6 +147,7 @@ fun NativeExamSimulationScreen(
                 deadlineMillis = deadlineMillis,
                 submissionPending = submissionPending,
                 currentQuestionIndex = currentQuestionIndex,
+                reportJson = report?.toString(),
             )
         }
     }
@@ -247,7 +249,25 @@ fun NativeExamSimulationScreen(
                 val response = withContext(Dispatchers.IO) {
                     api.markNativeExam(session, selectedSubject, subjects.firstOrNull { it.name == selectedSubject }?.id, paper?.optString("_paperId").orEmpty(), answerObject, attemptId, (paper?.optInt("durationMinutes", 30)?.times(60) ?: 0) - secondsLeft)
                 }
-                report = response.optJSONObject("report") ?: throw IllegalStateException("The marking service returned no report.")
+                val completedReport = response.optJSONObject("report") ?: throw IllegalStateException("The marking service returned no report.")
+                withContext(Dispatchers.IO) {
+                    NativeExamAttemptStore.write(
+                        context = context,
+                        userId = session.userId,
+                        attemptId = attemptId,
+                        subject = selectedSubject,
+                        paperJson = paper?.toString().orEmpty(),
+                        questionsJson = questionsJson.toString(),
+                        answersJson = answerObject.toString(),
+                        secondsLeft = secondsLeft,
+                        taking = false,
+                        deadlineMillis = 0L,
+                        submissionPending = false,
+                        currentQuestionIndex = currentQuestionIndex,
+                        reportJson = completedReport.toString(),
+                    )
+                }
+                report = completedReport
                 submissionPending = false
                 status = if (response.optBoolean("evidenceRecorded")) "Attempt securely recorded. Cortex has updated your exam history and eligible topic mastery evidence." else "Marking report received. Cortex confirmed this attempt was already recorded."
             } catch (e: Exception) {
@@ -386,7 +406,7 @@ fun NativeExamSimulationScreen(
                         }
                     }
                 }
-                Button(onClick = { paper = null; questions = emptyList(); report = null; taking = false; deadlineMillis = 0L; answers = emptyMap(); status = null; error = null }, modifier = Modifier.fillMaxWidth()) { Text("Start another exam") }
+                Button(onClick = { paper = null; questions = emptyList(); report = null; attemptId = ""; submissionPending = false; currentQuestionIndex = 0; taking = false; deadlineMillis = 0L; answers = emptyMap(); status = null; error = null }, modifier = Modifier.fillMaxWidth()) { Text("Start another exam") }
             }
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
