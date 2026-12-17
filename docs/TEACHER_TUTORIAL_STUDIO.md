@@ -64,3 +64,13 @@ This migration intentionally does not modify `lesson_library`, publish any tutor
 - The teacher review screen now renders custom vector scenes using the same bounded scene model and shows named presets as offline native references.
 - Android lesson-block parsing already accepts an optional `visual` object. Instrumentation-independent unit tests now cover a teacher-shaped custom graph scene and a named offline preset, including preservation of the surrounding lesson text.
 - This verifies payload compatibility between the authoring format and native parser. It does not publish teacher tutorials into learner accounts or make the teacher tutorial table a learner content source. That integration needs a deliberate shared-curriculum access model and subject authorization, rather than copying reviewed content into individual `learn_lessons` rows.
+
+
+## Native learner delivery
+
+- Published tutorials are now readable by the native Android client through the authenticated Supabase Data API. A database RLS policy exposes only rows with `status = 'published'` whose subject matches the signed-in learner's own `profiles.subjects` array. Learners receive read-only access; draft, review, verification and publication permissions remain unchanged.
+- Native Learn requests a compact published-tutorial index for the selected subject. Opening an item fetches its current published version, stores its supported text/vector blocks in the account's local Room database, and opens it in the existing native lesson reader.
+- Downloaded teacher tutorials use a distinct local ID namespace, remain separate from generated/learner lessons, and are not sent to the learner lesson-create or progress-sync endpoints. Their reading progress is device-local.
+- If a later network request fails, a previously downloaded tutorial remains readable. A successful response that says the tutorial is no longer available does not fall back to stale cached content.
+- The first native delivery slice supports text and validated graph blocks carrying a native `visual` scene. Other media types are deliberately not represented as downloaded assets yet; the reader adds a clear note when a tutorial includes unsupported media. This does not claim video, audio, image or external file offline delivery.
+- New database contract test: `supabase/tests/native_teacher_tutorial_access.test.sql`.
