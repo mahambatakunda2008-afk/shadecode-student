@@ -75,7 +75,7 @@ object NativeExamAttemptStore {
 
     suspend fun clear(context: Context, userId: String) {
         if (userId.isBlank()) return
-        NativeDatabase.get(context, userId).examAttempts().clear(userId)
+        NativeDatabase.get(context, userId).examAttempts().clearUnfinished(userId)
         legacyPrefs(context).edit().remove(legacyKey(userId)).commit()
     }
 }
