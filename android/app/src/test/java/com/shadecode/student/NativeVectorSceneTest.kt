@@ -149,7 +149,7 @@ class NativeVectorSceneTest {
     }
 
     @Test fun namedCurriculumPresetsResolveToBoundedScenes() {
-        val names = listOf("forces", "waves", "graphs", "linear-graph", "quadratic-graph", "electrolysis", "refraction", "circuits", "particles", "flowchart", "cells", "optics", "chemistry", "computing", "plant-cell", "titration", "series-circuit", "parallel-circuit", "convex-lens", "projectile-motion", "algorithm-trace")
+        val names = listOf("forces", "waves", "graphs", "linear-graph", "quadratic-graph", "electrolysis", "refraction", "wave-interference", "circuits", "particles", "flowchart", "cells", "optics", "chemistry", "computing", "plant-cell", "titration", "series-circuit", "parallel-circuit", "convex-lens", "projectile-motion", "algorithm-trace")
         names.forEach { name ->
             val scene = nativeVectorPreset(name)
                 ?: throw AssertionError("Missing preset: $name")
@@ -179,6 +179,15 @@ class NativeVectorSceneTest {
         assertTrue(nativeVectorPreset("electrolysis")!!.elements.any { it.id == "cathode-label" })
         assertTrue(nativeVectorPreset("refraction")!!.elements.any { it.id == "incident-ray" })
         assertTrue(nativeVectorPreset("refraction")!!.elements.any { it.id == "refracted-ray" })
+        val interference = nativeVectorPreset("constructive-interference")!!
+        val waveOne = interference.elements.first { it.id == "wave-one" }
+        val waveTwo = interference.elements.first { it.id == "wave-two" }
+        val resultant = interference.elements.first { it.id == "resultant" }
+        assertEquals(waveOne.points, waveTwo.points)
+        assertEquals(36f, waveOne.points[2].y)
+        assertEquals(20f, resultant.points[2].y)
+        assertEquals(68f, waveOne.points[6].y)
+        assertEquals(84f, resultant.points[6].y)
         assertTrue(nativeVectorPreset("electrolysis")!!.elements.any { it.id == "electrolyte" })
         assertNull(nativeVectorPreset("invented-diagram"))
     }
