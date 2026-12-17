@@ -136,6 +136,9 @@ export async function POST(request: NextRequest) {
     const { data: inserted, error: insertError } = await supabase
       .from("study_plans")
       .insert({
+        // The plan's stable id is also the database row id. Progress sync and
+        // local-first caches key against plan.id, so these identities must match.
+        id: plan.id,
         user_id: user.id,
         target_grade: targetGrade,
         exam_date: examDate,
