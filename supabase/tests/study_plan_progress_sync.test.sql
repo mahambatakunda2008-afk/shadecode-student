@@ -38,6 +38,25 @@ begin
     raise exception 'Repeated sync rewrote the original completion timestamp';
   end if;
 
+  begin
+    perform public.merge_study_plan_progress(
+      'plan-a', '[]'::jsonb, '{"not-completed":12}'::jsonb, '{}'::jsonb
+    );
+    raise exception 'Duration map accepted a session that was not completed';
+  exception when others then
+    if sqlerrm = 'Duration map accepted a session that was not completed' then raise; end if;
+  end;
+
+  begin
+    perform public.merge_study_plan_progress(
+      'plan-a', '["session-invalid-time"]'::jsonb, '{}'::jsonb,
+      '{"session-invalid-time":"not-a-timestamp"}'::jsonb
+    );
+    raise exception 'Invalid completion timestamp was accepted';
+  exception when others then
+    if sqlerrm = 'Invalid completion timestamp was accepted' then raise; end if;
+  end;
+
   select * into v_row from public.study_plan_progress where user_id = v_user and plan_id = 'plan-a';
   if v_row is null then raise exception 'Merged progress was not persisted'; end if;
 
