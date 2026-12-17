@@ -53,6 +53,12 @@ class NativeTeacherTutorialsTest {
         assertTrue(blocks[2].content.contains("not yet supported"))
     }
 
+
+    @Test fun detailParserDoesNotPretendUnsupportedMediaIsReadableContent() {
+        val json = """[{"id":"11111111-1111-4111-8111-111111111111","title":"Video only","subject":"Physics","blocks":[{"type":"video","provider":"youtube","providerId":"abcdefghijk"}]}]"""
+        assertEquals(null, parseNativeTeacherTutorialDetail(json, "Physics", "subject-physics"))
+    }
+
     @Test fun detailParserRejectsAChangedOrUnauthorizedSubject() {
         val json = """[{"id":"11111111-1111-4111-8111-111111111111","title":"Algebra","subject":"Mathematics","blocks":[{"type":"text","content":"Only for maths."}]}]"""
         assertEquals(null, parseNativeTeacherTutorialDetail(json, "Physics", "subject-physics"))
