@@ -67,7 +67,12 @@ Deno.serve(async (request: Request) => {
     if (!encoded || encoded.length > 7_200_000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) {
       return json({ error: "Audio payload is invalid or too large." }, 413);
     }
-    const wav = decodeBase64(encoded);
+    let wav: Uint8Array;
+    try {
+      wav = decodeBase64(encoded);
+    } catch {
+      return json({ error: "Audio payload is not valid base64." }, 400);
+    }
     if (wav.length > 5 * 1024 * 1024 || !validWav(wav)) {
       return json({ error: "Audio must be a WAV recording with mono 16 kHz PCM16 samples under 5 MB." }, 400);
     }
@@ -111,8 +116,9 @@ The recording may contain Shona and Zimbabwean English.`;
       model: result.model,
       audioStored: false,
     });
-  } catch (error) {
-    console.error("[native-speech-transcribe]", error);
+  } catch {
+    // Never log request bodies, audio bytes, or provider payloads.
+    console.error("[native-speech-transcribe] unexpected_failure");
     return json({ error: "Speech recognition could not be completed." }, 500);
   }
 });
