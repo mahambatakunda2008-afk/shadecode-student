@@ -8,7 +8,7 @@ declare
   v_second jsonb;
   v_row public.study_plan_progress;
 begin
-  insert into auth.users(id) values (v_user);
+  insert into auth.users(id) values (v_user), (v_other_user);
   perform set_config('request.jwt.claim.sub', v_user::text, true);
   execute 'set local role authenticated';
 
@@ -60,7 +60,6 @@ begin
   select * into v_row from public.study_plan_progress where user_id = v_user and plan_id = 'plan-a';
   if v_row is null then raise exception 'Merged progress was not persisted'; end if;
 
-  insert into auth.users(id) values (v_other_user);
   perform set_config('request.jwt.claim.sub', v_other_user::text, true);
   v_first := public.merge_study_plan_progress(
     'plan-a', '["other-session"]'::jsonb, '{}'::jsonb, '{}'::jsonb
