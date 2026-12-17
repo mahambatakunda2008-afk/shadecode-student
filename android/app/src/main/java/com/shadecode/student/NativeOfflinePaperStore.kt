@@ -175,13 +175,15 @@ object NativeOfflinePaperStore {
         subject: String,
         board: String,
         signedUrl: String,
+        explicitlyApproved: Boolean = false,
     ): SavedPaper {
         require(userId.isNotBlank()) { "Sign in to save papers to this device." }
         require(signedUrl.startsWith("https://")) { "The paper download must use a secure HTTPS connection." }
-        // Opening/downloading a paper is an explicit learner action. Enforce
-        // the daily cap centrally so every screen and bundle uses the same guard.
+        // Require the caller to prove that a learner explicitly initiated or
+        // confirmed this optional transfer. Keep the daily cap central so every
+        // screen and bundle uses the same guard.
         val budgetAtStart = NativeDataUsageTracker.sample(context)
-        check(NativeDataBudgetPolicy.mayStartOptionalLargeTransfer(budgetAtStart, explicitlyApproved = true)) {
+        check(NativeDataBudgetPolicy.mayStartOptionalLargeTransfer(budgetAtStart, explicitlyApproved)) {
             when {
                 !budgetAtStart.supported -> "Android cannot measure this app data use reliably, so optional paper downloads are paused. Essential sync still works."
                 budgetAtStart.budgetReached -> "Your daily data budget has been reached. Try again after the daily reset."
