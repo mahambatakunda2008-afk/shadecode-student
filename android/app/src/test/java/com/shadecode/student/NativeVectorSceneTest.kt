@@ -102,6 +102,27 @@ class NativeVectorSceneTest {
         assertEquals(first, renderNativeVectorAscii(scene, columns = 12, rows = 6))
     }
 
+    @Test fun asciiArrowsPreserveTheirDirection() {
+        val directions = listOf(
+            Triple(NativeVectorPoint(10f, 50f), NativeVectorPoint(90f, 50f), '>'),
+            Triple(NativeVectorPoint(90f, 50f), NativeVectorPoint(10f, 50f), '<'),
+            Triple(NativeVectorPoint(50f, 90f), NativeVectorPoint(50f, 10f), '^'),
+            Triple(NativeVectorPoint(50f, 10f), NativeVectorPoint(50f, 90f), 'v'),
+        )
+        directions.forEach { (start, end, glyph) ->
+            val scene = NativeVectorScene(
+                width = 100f,
+                height = 100f,
+                description = "Directional arrow",
+                elements = listOf(NativeVectorElement("arrow", "arrow", listOf(start, end))),
+            )
+            assertTrue(
+                "Missing arrowhead $glyph",
+                renderNativeVectorAscii(scene, columns = 20, rows = 10).contains(glyph),
+            )
+        }
+    }
+
     @Test fun namedCurriculumPresetsResolveToBoundedScenes() {
         val names = listOf("forces", "waves", "graphs", "circuits", "particles", "flowchart", "cells", "optics", "chemistry", "computing", "plant-cell", "titration", "series-circuit", "parallel-circuit", "algorithm-trace")
         names.forEach { name ->
