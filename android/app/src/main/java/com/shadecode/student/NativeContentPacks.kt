@@ -203,12 +203,7 @@ internal fun NativeContentPacksScreen(
             val activeWork = workInfos.firstOrNull {
                 it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.BLOCKED
             }
-            val completedWork = workInfos.firstOrNull { it.state == WorkInfo.State.SUCCEEDED }
-            val failedWork = workInfos.firstOrNull { it.state == WorkInfo.State.FAILED }
             val queuedOrRunning = activeWork != null
-            LaunchedEffect(completedWork?.id, selectedSubject?.id) {
-                if (completedWork != null) refreshSavedCounts(selectedSubject)
-            }
             Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(topic, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -227,10 +222,6 @@ internal fun NativeContentPacksScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                    } else if (completedWork != null) {
-                        Text("Pack download completed. $saved lesson(s) are stored on this device.", color = MaterialTheme.colorScheme.primary)
-                    } else if (failedWork != null) {
-                        Text("The download could not finish. Your previous offline copy was kept. You can retry.", color = MaterialTheme.colorScheme.error)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
