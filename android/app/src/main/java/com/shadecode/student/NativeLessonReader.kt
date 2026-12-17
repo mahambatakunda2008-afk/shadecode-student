@@ -141,6 +141,7 @@ fun NativeLessonReader(
     var progress by remember { mutableStateOf(lesson.progress.coerceIn(0f, 1f)) }
     var saved by remember { mutableStateOf(false) }
     var confirmMeteredMediaPack by remember { mutableStateOf(false) }
+    var mediaPackNotice by remember { mutableStateOf<String?>(null) }
     val tutorialMediaPaths = remember(lesson.blocksJson) {
         blocks.mapNotNull { it.mediaPath }
             .filter(::isSafeNativeTeacherMediaObjectPath)
@@ -286,18 +287,22 @@ fun NativeLessonReader(
                                 onClick = {
                                     val network = NativeConnectionMonitor.current(context)
                                     when {
-                                        !network.connected -> Unit
-                                        network.dataSaverEnabled -> Unit
+                                        !network.connected -> mediaPackNotice = "Connect to the internet to save tutorial images."
+                                        network.dataSaverEnabled -> mediaPackNotice = "Data Saver is enabled. Optional image downloads are paused."
                                         network.metered -> confirmMeteredMediaPack = true
-                                        else -> NativeTeacherMediaPackWorker.enqueue(
-                                            context, session.userId, lesson.id, tutorialMediaPaths, false,
-                                        )
+                                        else -> {
+                                            mediaPackNotice = "Image pack queued. You can leave this lesson."
+                                            NativeTeacherMediaPackWorker.enqueue(
+                                                context, session.userId, lesson.id, tutorialMediaPaths, false,
+                                            )
+                                        }
                                     }
                                 },
                             ) {
                                 Text(if (activeMediaPack != null) "Saving images…" else "Save tutorial images")
                             }
                             activeMediaPack?.let { Text("Downloading images in the background…", style = MaterialTheme.typography.labelMedium) }
+                            mediaPackNotice?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             completedMediaPack?.let { info ->
                                 Text(
                                     info.outputData.getString(NativeTeacherMediaPackWorker.KEY_MESSAGE)
@@ -314,6 +319,7 @@ fun NativeLessonReader(
                                     confirmButton = {
                                         TextButton(onClick = {
                                             confirmMeteredMediaPack = false
+                                            mediaPackNotice = "Image pack queued using your approved mobile data."
                                             NativeTeacherMediaPackWorker.enqueue(
                                                 context, session.userId, lesson.id, tutorialMediaPaths, true,
                                             )
