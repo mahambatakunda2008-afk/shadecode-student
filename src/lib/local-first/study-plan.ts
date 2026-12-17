@@ -106,15 +106,45 @@ export async function completeStudyPlanSession(
   if (actualDurationMinutes !== undefined && (!Number.isFinite(actualDurationMinutes) || actualDurationMinutes <= 0 || actualDurationMinutes > 1440)) {
     throw new Error("Actual study duration must be between 1 and 1440 minutes");
   }
+
   const id = studyPlanProgressRecordId(userId, plan.id);
-  const existing = await readStudyPlanProgress(userId, plan.id);
-  const completedSessionIds = [...new Set([...(existing?.completedSessionIds ?? []), sessionId])];
-  const actualDurationMinutesBySession = { ...(existing?.actualDurationMinutesBySession ?? {}) };
-  const completedAtBySession = { ...(existing?.completedAtBySession ?? {}) };
-  if (actualDurationMinutes !== undefined) actualDurationMinutesBySession[sessionId] = actualDurationMinutes;
   const updatedAt = new Date().toISOString();
-  if (!completedAtBySession[sessionId]) completedAtBySession[sessionId] = updatedAt;
-  const payload: StudyPlanProgressRecord = { planId: plan.id, completedSessionIds, actualDurationMinutesBySession, completedAtBySession, updatedAt };
-  await localFirstStore.upsert({ id, entity: "study_state", entityId: id, userId, payload });
-  return payload;
+  const saved = await localFirstStore.upsert<StudyPlanProgressRecord>({
+    id,
+    entity: "study_state",
+    entityId: id,
+    userId,
+    payload: {
+      planId: plan.id,
+      completedSessionIds: [sessionId],
+      actualDurationMinutesBySession: actualDurationMinutes === undefined ? {} : { [sessionId]: actualDurationMinutes },
+      completedAtBySession: { [sessionId]: updatedAt },
+      updatedAt,
+    },
+    // IndexedDB performs this merge inside the same read-write transaction as
+    // the record and operation writes, so simultaneous completions cannot
+    // overwrite one another with stale read-modify-write snapshots.
+    mergePayload: (previous) => {
+      const existing = previous?.planId === plan.id ? previous : null;
+      const completedSessionIds = Array.isArray(existing?.completedSessionIds)
+        ? existing.completedSessionIds
+        : [];
+      const actualDurations = existing?.actualDurationMinutesBySession ?? {};
+      const completedAt = existing?.completedAtBySession ?? {};
+      return {
+        planId: plan.id,
+        completedSessionIds: [...new Set([...completedSessionIds, sessionId])],
+        actualDurationMinutesBySession: {
+          ...actualDurations,
+          ...(actualDurationMinutes === undefined ? {} : { [sessionId]: actualDurationMinutes }),
+        },
+        completedAtBySession: {
+          ...completedAt,
+          [sessionId]: completedAt[sessionId] ?? updatedAt,
+        },
+        updatedAt,
+      };
+    },
+  });
+  return saved.payload;
 }
