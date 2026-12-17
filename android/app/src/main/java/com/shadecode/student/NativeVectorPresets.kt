@@ -126,6 +126,17 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
             ve("bubble-2", "circle", vp(55f, 33f), radius = 2f, palette = "accent"),
             ve("label", "text", vp(35f, 94f), label = "solution"),
         )
+        "refraction" -> listOf(
+            ve("boundary", "line", vp(8f, 50f), vp(92f, 50f), palette = "secondary"),
+            ve("normal", "line", vp(50f, 8f), vp(50f, 92f), palette = "muted"),
+            ve("incident-ray", "arrow", vp(14f, 12f), vp(50f, 50f), palette = "accent"),
+            ve("refracted-ray", "arrow", vp(50f, 50f), vp(72f, 92f), palette = "accent"),
+            ve("incident-label", "text", vp(8f, 8f), label = "incident ray"),
+            ve("normal-label", "text", vp(53f, 14f), label = "normal"),
+            ve("refracted-label", "text", vp(72f, 78f), label = "refracted"),
+            ve("medium-one", "text", vp(8f, 42f), label = "air"),
+            ve("medium-two", "text", vp(8f, 60f), label = "glass"),
+        )
         "electrolysis", "electrolytic-cell" -> listOf(
             ve("beaker-left", "line", vp(24f, 34f), vp(24f, 82f)),
             ve("beaker-bottom", "line", vp(24f, 82f), vp(76f, 82f)),
@@ -257,6 +268,7 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
         "optics", "reflection" -> "A plane-mirror ray diagram showing the incident ray, normal and reflected ray."
         "chemistry", "beaker" -> "A beaker containing a solution with a visible liquid level and bubbles."
         "electrolysis", "electrolytic-cell" -> "An electrolytic cell showing electrodes, electrolyte and gas bubbles."
+        "refraction" -> "A ray bends towards the normal as it enters a more optically dense medium."
         "computing", "logic-gate" -> "A simple AND logic gate with two inputs and one output."
         "plant-cell" -> "A simplified plant cell showing its cell wall, membrane, large vacuole and chloroplasts."
         "titration" -> "A simplified titration setup with a burette above a conical flask."
