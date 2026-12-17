@@ -977,13 +977,11 @@ internal fun LearnNativeScreen(
         lessons = withContext(Dispatchers.IO) { database.lessons().forSubject(subjectId) }; refreshing = true
         try {
             val remote = withContext(Dispatchers.IO) { api.loadLessons(session, subjectId) }
-            if (remote.isNotEmpty()) {
-                withContext(Dispatchers.IO) {
-                    // Replace the remote snapshot atomically. If the process is
-                    // interrupted, Room rolls back instead of leaving this subject
-                    // with a partially refreshed offline library.
-                    database.lessons().replaceRemoteSubject(subjectId, remote)
-                }
+            withContext(Dispatchers.IO) {
+                // Replace the remote snapshot atomically, including an authoritative
+                // empty response. Local lessons survive; failed requests never reach
+                // this point and leave the existing cache untouched.
+                database.lessons().replaceRemoteSubject(subjectId, remote)
             }
             lessons = withContext(Dispatchers.IO) { database.lessons().forSubject(subjectId) }
             offline = false
