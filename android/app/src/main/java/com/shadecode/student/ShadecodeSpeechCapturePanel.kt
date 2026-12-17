@@ -1,0 +1,246 @@
+package com.shadecode.student
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * Shadecode-owned microphone capture and bundled ASR path. No Android speech
+ * service is used. Captured PCM stays in memory and is discarded after use.
+ */
+@Composable
+internal fun ShadecodeSpeechCapturePanel(onTranscript: (String) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val modelDirectory = remember(context) {
+        File(context.filesDir, "speech/models/shadecode-omnilingual-en-shona")
+    }
+    val recognizer = remember(modelDirectory) {
+        ShadecodeSherpaOmnilingualRecognizer(modelDirectory)
+    }
+    val service = remember(recognizer) {
+        ShadecodeSpeechRecognitionService(listOf(recognizer)) { false }
+    }
+    var permissionGranted by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED,
+        )
+    }
+    var recording by remember { mutableStateOf(false) }
+    var processing by remember { mutableStateOf(false) }
+    var status by remember {
+        mutableStateOf(
+            if (recognizer.isReady) "Shadecode offline speech model is ready."
+            else "Speech model not installed yet. Captured speech is never sent to a cloud service.",
+        )
+    }
+    var transcript by remember { mutableStateOf("") }
+    var captureJob by remember { mutableStateOf<Job?>(null) }
+    var activeRecorder by remember { mutableStateOf<AudioRecord?>(null) }
+    val stopRequested = remember { AtomicBoolean(false) }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        permissionGranted = granted
+        status = if (granted) "Microphone ready." else "Microphone permission is required."
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            stopRequested.set(true)
+            runCatching { activeRecorder?.stop() }
+            activeRecorder?.release()
+            captureJob?.cancel()
+        }
+    }
+
+    fun stopAndRecognize() {
+        if (!recording) return
+        recording = false
+        processing = true
+        stopRequested.set(true)
+        runCatching { activeRecorder?.stop() }
+        status = "Processing locally on this device…"
+    }
+
+    fun beginCapture() {
+        if (!permissionGranted) {
+            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            return
+        }
+        if (!recognizer.isReady) {
+            status = "Install the verified Shadecode Speech model pack before recording."
+            return
+        }
+        stopRequested.set(false)
+        transcript = ""
+        recording = true
+        status = "Listening. Tap Stop when the speaker finishes."
+        captureJob = scope.launch {
+            val pcm = withContext(Dispatchers.IO) {
+                val sampleRate = 16_000
+                val minimum = AudioRecord.getMinBufferSize(
+                    sampleRate,
+                    AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT,
+                )
+                require(minimum > 0) { "This device cannot open a 16 kHz microphone stream." }
+                val recorder = AudioRecord(
+                    MediaRecorder.AudioSource.MIC,
+                    sampleRate,
+                    AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT,
+                    maxOf(minimum * 2, 8_192),
+                )
+                activeRecorder = recorder
+                val output = ByteArrayOutputStream()
+                val buffer = ByteArray(4_096)
+                try {
+                    check(recorder.state == AudioRecord.STATE_INITIALIZED) {
+                        "The microphone could not be initialized."
+                    }
+                    recorder.startRecording()
+                    val maximumBytes = 10 * 1024 * 1024
+                    while (!stopRequested.get() && output.size() < maximumBytes) {
+                        val count = recorder.read(buffer, 0, buffer.size)
+                        if (count > 0) output.write(buffer, 0, count)
+                        else if (count < 0) error("Microphone capture stopped unexpectedly.")
+                    }
+                    output.toByteArray()
+                } finally {
+                    if (recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
+                        runCatching { recorder.stop() }
+                    }
+                    recorder.release()
+                    activeRecorder = null
+                }
+            }
+            try {
+                val bytes = pcm
+                if (bytes.isEmpty()) {
+                    status = "No speech audio was captured."
+                } else {
+                    val outcome = service.recognize(
+                        audio = ShadecodeSpeechAudioInput(bytes, 16_000),
+                        request = ShadecodeSpeechRecognitionRequest(
+                            preferredLanguages = listOf(
+                                ShadecodeSpeechLanguage.SHONA,
+                                ShadecodeSpeechLanguage.ENGLISH_ZIMBABWE,
+                            ),
+                            requireOffline = true,
+                        ),
+                    )
+                    when (outcome) {
+                        is ShadecodeSpeechRecognitionOutcome.Success -> {
+                            transcript = outcome.result.transcript.verbatimText
+                            status = if (transcript.isBlank()) "No speech detected." else "Recognized locally. Original wording preserved."
+                        }
+                        is ShadecodeSpeechRecognitionOutcome.Failure -> {
+                            status = when (val reason = outcome.reason) {
+                                is ShadecodeSpeechRecognitionFailure.ModelNotInstalled ->
+                                    "Speech model file missing: ${reason.requiredFile}"
+                                ShadecodeSpeechRecognitionFailure.OfflineEngineUnavailable ->
+                                    "The offline speech engine is unavailable."
+                                ShadecodeSpeechRecognitionFailure.NoSpeechDetected ->
+                                    "No speech detected. Try a clearer or longer recording."
+                                else -> "Speech recognition could not complete. Check the installed model pack."
+                            }
+                        }
+                    }
+                }
+            } catch (error: Exception) {
+                status = error.message ?: "Speech capture failed."
+            } finally {
+                processing = false
+            }
+        }
+    }
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = ShadeSurface),
+        shape = MaterialTheme.shapes.large,
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("Shadecode Speech", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(
+                "App-owned microphone capture with bundled offline recognition for Shona and Zimbabwean English. Audio is processed locally and is not uploaded.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(
+                    onClick = { if (recording) stopAndRecognize() else beginCapture() },
+                    enabled = !processing && (recording || recognizer.isReady),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(if (recording) "Stop and transcribe" else "Record speech")
+                }
+                OutlinedButton(
+                    onClick = { transcript = ""; status = "Transcript cleared." },
+                    enabled = transcript.isNotBlank() && !recording && !processing,
+                ) { Text("Clear") }
+            }
+            if (processing) {
+                Text("Running offline recognition…", color = MaterialTheme.colorScheme.primary)
+            }
+            Text(status, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+            Column(
+                Modifier.fillMaxWidth().background(
+                    MaterialTheme.colorScheme.surfaceVariant,
+                    RoundedCornerShape(14.dp),
+                ).padding(14.dp),
+            ) {
+                Text(
+                    transcript.ifBlank { "Recognized speech will appear here." },
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
+            OutlinedButton(
+                onClick = { onTranscript(transcript) },
+                enabled = transcript.isNotBlank() && !recording && !processing,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Save transcript") }
+        }
+    }
+}
