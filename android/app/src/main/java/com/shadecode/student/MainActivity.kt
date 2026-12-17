@@ -963,6 +963,8 @@ internal fun LearnNativeScreen(
     val cortex = remember { NativeCortexOrchestrator() }
     var selectedSubjectId by remember { mutableStateOf<String?>(null) }
     var lessons by remember { mutableStateOf<List<NativeLessonEntity>>(emptyList()) }
+    var teacherTutorials by remember { mutableStateOf<List<NativeTeacherTutorialSummary>>(emptyList()) }
+    var openingTeacherTutorialId by remember { mutableStateOf<String?>(null) }
     var activeLesson by remember { mutableStateOf<NativeLessonEntity?>(null) }
     var refreshing by remember { mutableStateOf(false) }; var offline by remember { mutableStateOf(false) }
     var localAvailable by remember { mutableStateOf(false) }
@@ -981,7 +983,22 @@ internal fun LearnNativeScreen(
     LaunchedEffect(subjects) { if (selectedSubjectId == null || subjects.none { it.id == selectedSubjectId }) selectedSubjectId = subjects.firstOrNull()?.id }
     LaunchedEffect(selectedSubjectId) {
         val subjectId = selectedSubjectId ?: return@LaunchedEffect
-        lessons = withContext(Dispatchers.IO) { database.lessons().forSubject(subjectId) }; refreshing = true
+        lessons = withContext(Dispatchers.IO) { database.lessons().forSubject(subjectId) }
+        val cachedTeacherTutorials = withContext(Dispatchers.IO) {
+            database.lessons().teacherTutorialsForSubject(subjectId)
+        }
+        teacherTutorials = cachedTeacherTutorials.map { cached ->
+            NativeTeacherTutorialSummary(
+                id = cached.id.removePrefix("local:teacher-tutorial:"),
+                title = cached.title,
+                subject = subjects.firstOrNull { it.id == subjectId }?.name.orEmpty(),
+                topic = cached.topic,
+                summary = cached.description,
+                publishedAt = cached.updatedAt,
+                version = 0,
+            )
+        }
+        refreshing = true
         try {
             val remote = withContext(Dispatchers.IO) { api.loadLessons(session, subjectId) }
             withContext(Dispatchers.IO) {
@@ -991,9 +1008,48 @@ internal fun LearnNativeScreen(
                 database.lessons().replaceRemoteSubject(subjectId, remote)
             }
             lessons = withContext(Dispatchers.IO) { database.lessons().forSubject(subjectId) }
+            val selectedSubject = subjects.firstOrNull { it.id == subjectId }
+            if (selectedSubject != null) {
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        api.loadTeacherTutorialSummaries(session, selectedSubject.name)
+                    }
+                }.onSuccess { teacherTutorials = it }
+            }
             offline = false
         } catch (_: Exception) { offline = true } finally { refreshing = false }
     }
+    fun openTeacherTutorial(tutorial: NativeTeacherTutorialSummary) {
+        if (openingTeacherTutorialId != null) return
+        val selectedSubject = subjects.firstOrNull { it.id == selectedSubjectId } ?: return
+        openingTeacherTutorialId = tutorial.id
+        generationMessage = null
+        scope.launch {
+            try {
+                val remote = withContext(Dispatchers.IO) {
+                    runCatching {
+                        api.loadTeacherTutorial(session, tutorial.id, selectedSubject.name, selectedSubject.id)
+                    }.getOrNull()
+                }
+                val lesson = if (remote != null) {
+                    withContext(Dispatchers.IO) { database.lessons().replaceAll(listOf(remote)) }
+                    remote
+                } else {
+                    withContext(Dispatchers.IO) {
+                        database.lessons().teacherTutorialById("local:teacher-tutorial:${tutorial.id}")
+                    }
+                }
+                if (lesson == null) {
+                    generationMessage = "This tutorial could not be downloaded. Connect and try again."
+                } else {
+                    activeLesson = lesson
+                }
+            } finally {
+                openingTeacherTutorialId = null
+            }
+        }
+    }
+
     if (activeLesson != null) {
         val currentLesson = activeLesson!!
         NativeLessonReader(
@@ -1215,6 +1271,48 @@ internal fun LearnNativeScreen(
             }
             if (lessons.isEmpty()) item { Text(if (offline) "No cached lessons for this subject yet." else "No saved lessons for this subject yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             else items(lessons) { lesson -> NativeLessonRow(lesson) { activeLesson = lesson } }
+            item {
+                Spacer(Modifier.height(8.dp))
+                Text("Teacher tutorials", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("Reviewed explanations and offline-ready diagrams for this subject.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            }
+            if (teacherTutorials.isEmpty()) {
+                item {
+                    Text(
+                        if (offline) "No downloaded teacher tutorials for this subject yet."
+                        else "No verified teacher tutorials for this subject yet.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else items(teacherTutorials, key = { "teacher-tutorial:${it.id}" }) { tutorial ->
+                NativeTeacherTutorialRow(
+                    tutorial = tutorial,
+                    opening = openingTeacherTutorialId == tutorial.id,
+                    onOpen = { openTeacherTutorial(tutorial) },
+                )
+            }
+            generationMessage?.let { message -> item { Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
+        }
+    }
+}
+
+@Composable
+private fun NativeTeacherTutorialRow(
+    tutorial: NativeTeacherTutorialSummary,
+    opening: Boolean,
+    onOpen: () -> Unit,
+) {
+    Card(onClick = onOpen, enabled = !opening, colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = RoundedCornerShape(18.dp)) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("TEACHER VERIFIED", style = MaterialTheme.typography.labelSmall, color = ShadePrimary, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(4.dp))
+                Text(tutorial.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                if (tutorial.topic.isNotBlank()) Text(tutorial.topic, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (tutorial.summary.isNotBlank()) Text(tutorial.summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+            }
+            if (opening) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            else Icon(Icons.Default.Book, contentDescription = "Open teacher tutorial", tint = ShadePrimary)
         }
     }
 }
