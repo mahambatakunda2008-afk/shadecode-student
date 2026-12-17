@@ -6,6 +6,54 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NativeLessonSyncTest {
+    @Test fun coalescesLessonUpdatesAndRetainsDeletionTombstones() {
+        val rows = org.json.JSONArray()
+            .put(org.json.JSONObject()
+                .put("revision", 4).put("lesson_id", "lesson-a").put("deleted", false)
+                .put("lesson", org.json.JSONObject()
+                    .put("id", "lesson-a").put("subject_id", "subject-a")
+                    .put("title", "Older title").put("topic", "Topic")
+                    .put("difficulty", "easy").put("progress", 20)
+                    .put("updated_at", "2026-12-17T10:00:00Z")
+                    .put("blocks", org.json.JSONArray().put(org.json.JSONObject().put("content", "Readable lesson")))))
+            .put(org.json.JSONObject()
+                .put("revision", 7).put("lesson_id", "lesson-a").put("deleted", false)
+                .put("lesson", org.json.JSONObject()
+                    .put("id", "lesson-a").put("subject_id", "subject-a")
+                    .put("title", "Latest title").put("topic", "Topic")
+                    .put("difficulty", "hard").put("progress", 55)
+                    .put("updated_at", "2026-12-17T10:05:00Z")
+                    .put("blocks", org.json.JSONArray().put(org.json.JSONObject().put("content", "Latest readable lesson")))))
+            .put(org.json.JSONObject().put("revision", 9).put("lesson_id", "lesson-gone").put("deleted", true))
+        val page = parseNativeLessonChanges(rows, "subject-a", 3)
+        assertEquals(9L, page.nextRevision)
+        assertEquals(3, page.rowCount)
+        assertEquals(1, page.lessons.size)
+        assertEquals("Latest title", page.lessons.single().title)
+        assertEquals(0.55f, page.lessons.single().progress, 0.001f)
+        assertEquals(listOf("lesson-gone"), page.deletedIds)
+    }
+
+    @Test fun missingOrUnreadableLessonContentDoesNotBecomeAFalseUpsert() {
+        val rows = org.json.JSONArray()
+            .put(org.json.JSONObject().put("revision", 2).put("lesson_id", "missing-row").put("deleted", false))
+            .put(org.json.JSONObject()
+                .put("revision", 3).put("lesson_id", "unreadable").put("deleted", false)
+                .put("lesson", org.json.JSONObject().put("id", "unreadable").put("blocks", org.json.JSONArray())))
+        val page = parseNativeLessonChanges(rows, "subject-a", 1)
+        assertEquals(listOf("missing-row"), page.deletedIds)
+        assertTrue(page.lessons.isEmpty())
+    }
+
+    @Test fun rejectsNonMonotonicLessonChangeRevisions() {
+        val rows = org.json.JSONArray()
+            .put(org.json.JSONObject().put("revision", 4).put("lesson_id", "lesson-a"))
+            .put(org.json.JSONObject().put("revision", 4).put("lesson_id", "lesson-b"))
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            parseNativeLessonChanges(rows, "subject-a", 3)
+        }
+    }
+
     @Test fun incrementalLessonPageSizeIsBounded() {
         assertEquals(100, NATIVE_LESSON_CHANGE_PAGE_SIZE)
     }
