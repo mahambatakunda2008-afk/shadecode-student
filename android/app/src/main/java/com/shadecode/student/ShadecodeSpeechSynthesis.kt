@@ -4,15 +4,19 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -194,31 +198,62 @@ internal fun ShadecodeSpeechSynthesisControls(
     var speaking by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Offline English baseline or optional online neural voice. Online text is sent only after consent.") }
     var speechJob by remember { mutableStateOf<Job?>(null) }
-    val currentSpeechJob by rememberUpdatedState(speechJob)
+    var selectedLanguage by remember { mutableStateOf(ShadecodeSpeechLanguage.ENGLISH_ZIMBABWE) }
+    var languageMenuOpen by remember { mutableStateOf(false) }
+    val currentSpeechJob = rememberUpdatedState(speechJob)
+    val selectedVoiceRoute = ShadecodeSpeechVoicePolicy.route(selectedLanguage, preferOnline = false)
+    val languageSupported = selectedVoiceRoute != ShadecodeSpeechVoiceRoute.UNSUPPORTED_LANGUAGE
 
     DisposableEffect(player, offlinePlayer) {
         onDispose {
             player.stop()
             offlinePlayer.stop()
-            currentSpeechJob?.cancel()
+            currentSpeechJob.value?.cancel()
         }
     }
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { languageMenuOpen = true }, enabled = !speaking) {
+                Text("Language: ${ShadecodeSpeechVoicePolicy.displayName(selectedLanguage)}")
+            }
+            Box {
+                DropdownMenu(
+                    expanded = languageMenuOpen,
+                    onDismissRequest = { languageMenuOpen = false },
+                ) {
+                    ShadecodeSpeechLanguage.values().forEach { language ->
+                        DropdownMenuItem(
+                            text = { Text(ShadecodeSpeechVoicePolicy.displayName(language)) },
+                            onClick = {
+                                selectedLanguage = language
+                                languageMenuOpen = false
+                                textConsent = false
+                                status = if (language == ShadecodeSpeechLanguage.ENGLISH_ZIMBABWE) {
+                                    "English voice options are available."
+                                } else {
+                                    "No verified ${ShadecodeSpeechVoicePolicy.displayName(language)} voice is available yet. No English voice will be substituted."
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(
                 checked = textConsent,
                 onCheckedChange = { textConsent = it },
-                enabled = !speaking,
+                enabled = !speaking && selectedLanguage == ShadecodeSpeechLanguage.ENGLISH_ZIMBABWE,
             )
             Text(
-                "Allow this text to be sent to Google for neural speech generation.",
+                "Allow this English text to be sent to Google for neural speech generation.",
                 style = MaterialTheme.typography.bodySmall,
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
-                enabled = text.isNotBlank() && !speaking,
+                enabled = languageSupported && text.isNotBlank() && !speaking,
                 onClick = {
                     speechJob = scope.launch {
                         speaking = true
@@ -240,7 +275,7 @@ internal fun ShadecodeSpeechSynthesisControls(
                 },
             ) { Text("Offline English") }
             Button(
-                enabled = textConsent && text.isNotBlank() && text.length <= 30_000 && !speaking,
+                enabled = selectedLanguage == ShadecodeSpeechLanguage.ENGLISH_ZIMBABWE && textConsent && text.isNotBlank() && text.length <= 30_000 && !speaking,
                 onClick = {
                     speechJob = scope.launch {
                         speaking = true
@@ -279,6 +314,13 @@ internal fun ShadecodeSpeechSynthesisControls(
                     status = "Playback stopped."
                 },
             ) { Text("Stop") }
+        }
+        if (!languageSupported) {
+            Text(
+                "A verified voice for this language is not available in this build. The original text is preserved; choose English only when the text is actually English.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
         }
         Text(status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (text.length > 30_000) {
