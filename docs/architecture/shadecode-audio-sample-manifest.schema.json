@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shadecode.example/schemas/audio-sample-manifest-v1.json",
+  "title": "Shadecode Audio Consent and Provenance Manifest",
+  "description": "Metadata contract only. Audio bytes and direct identifiers must be stored separately in access-controlled storage.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "sample_id",
+    "speaker_pseudonym",
+    "recording_id",
+    "recorded_at",
+    "source_context",
+    "language_spans",
+    "consent",
+    "dataset_split",
+    "provenance"
+  ],
+  "properties": {
+    "sample_id": { "type": "string", "pattern": "^[a-zA-Z0-9_-]{8,80}$" },
+    "speaker_pseudonym": { "type": "string", "pattern": "^[a-zA-Z0-9_-]{8,80}$" },
+    "recording_id": { "type": "string", "pattern": "^[a-zA-Z0-9_-]{8,80}$" },
+    "recorded_at": { "type": "string", "format": "date-time" },
+    "source_context": {
+      "enum": ["studio_reading", "conversation", "classroom", "public_service", "other"]
+    },
+    "device_class": { "enum": ["phone", "tablet", "laptop", "studio", "other"] },
+    "environment": { "enum": ["quiet", "classroom", "outdoor", "vehicle", "mixed", "unknown"] },
+    "language_spans": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["start_ms", "end_ms", "language_tag", "verbatim_text", "review_status"],
+        "properties": {
+          "start_ms": { "type": "integer", "minimum": 0 },
+          "end_ms": { "type": "integer", "minimum": 0 },
+          "language_tag": { "type": ["string", "null"], "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$" },
+          "variety_label": { "type": ["string", "null"], "maxLength": 80 },
+          "verbatim_text": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "normalized_text": { "type": ["string", "null"], "maxLength": 2000 },
+          "review_status": { "enum": ["unreviewed", "single_review", "double_review", "adjudicated"] }
+        }
+      }
+    },
+    "consent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["consent_record_id", "adult_or_guardian_authority_verified", "purposes", "withdrawal_contact_provided", "status"],
+      "properties": {
+        "consent_record_id": { "type": "string", "minLength": 8, "maxLength": 100 },
+        "adult_or_guardian_authority_verified": { "type": "boolean" },
+        "purposes": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "enum": ["asr_research", "tts_training", "product_inference", "internal_evaluation", "public_release"] }
+        },
+        "withdrawal_contact_provided": { "type": "boolean" },
+        "status": { "enum": ["active", "withdrawn", "under_review"] },
+        "consented_at": { "type": ["string", "null"], "format": "date-time" },
+        "expires_at": { "type": ["string", "null"], "format": "date-time" }
+      }
+    },
+    "dataset_split": { "enum": ["train", "validation", "test", "excluded"] },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["collection_method", "collector_version", "annotation_version", "license_review_status"],
+      "properties": {
+        "collection_method": { "enum": ["consented_direct_recording", "licensed_partner", "other_approved"] },
+        "collector_version": { "type": "string", "maxLength": 80 },
+        "annotation_version": { "type": "string", "maxLength": 80 },
+        "license_review_status": { "enum": ["pending", "approved_internal_use", "approved_public_release", "rejected"] },
+        "source_license": { "type": ["string", "null"], "maxLength": 300 },
+        "reviewer_ids": { "type": "array", "items": { "type": "string", "maxLength": 80 }, "uniqueItems": true }
+      }
+    }
+  }
+}
