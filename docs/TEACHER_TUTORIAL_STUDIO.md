@@ -91,3 +91,12 @@ This migration intentionally does not modify `lesson_library`, publish any tutor
 - Existing author, teacher-reviewer and admin access is retained. The learner policy grants read access only and does not grant upload, update or delete permissions.
 - The current bucket permits JPEG, PNG, WebP and AVIF images (along with other existing media types) and has a 50 MiB object limit. Native low-data delivery will still need learner-controlled downloads and smaller image budgets; the bucket limit is not a recommended download size.
 - At the time this access slice was verified, the bucket contained zero teacher-media objects and the teacher tutorial table contained zero rows. Policy infrastructure is live, but no real learner media transfer has yet been demonstrated.
+
+
+## Native image delivery slice
+
+- Native parsing accepts only image/diagram/sketch blocks whose storage path is nested under the exact tutorial author and tutorial IDs. Supported native formats are JPEG, PNG and WebP; unsafe paths and unsupported formats remain explicit unsupported-media notes.
+- Learners can download each image individually. Each transfer is capped at 2 MiB, requires a connected network, respects Data Saver and the local daily data budget, and asks before using a metered connection.
+- Downloaded images are stored in app-private, account-scoped storage and rendered from the local cache on later opens. No public Storage URL or external image host is used.
+- Images are decoded with dimension/pixel bounds and downsampled for display. Video, audio, PDF, AVIF and remote streaming remain outside this initial native image slice.
+- The current live teacher-media bucket has no objects and the tutorial table has no rows, so end-to-end transfer awaits a real published tutorial with an uploaded image.
