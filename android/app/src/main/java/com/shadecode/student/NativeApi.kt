@@ -151,10 +151,10 @@ class NativeApi {
         session: NativeSession,
         subjectId: String,
         afterRevision: Long,
-        pageSize: Int = LESSON_CHANGE_PAGE_SIZE,
+        pageSize: Int = NATIVE_LESSON_CHANGE_PAGE_SIZE,
     ): NativeLessonChangePage {
         require(afterRevision >= 0)
-        require(pageSize in 1..LESSON_CHANGE_PAGE_SIZE)
+        require(pageSize in 1..NATIVE_LESSON_CHANGE_PAGE_SIZE)
         val response = request(
             "POST",
             "/rest/v1/rpc/get_native_lesson_changes",
@@ -216,7 +216,6 @@ class NativeApi {
 
     private companion object {
         const val LESSON_PAGE_SIZE = 100
-        const val LESSON_CHANGE_PAGE_SIZE = 100
         // PostgREST commonly caps a response at 1,000 rows. Keep the native
         // snapshot bounded and predictable; larger libraries can be split by topic later.
         const val MAX_LESSON_ROWS = 1_000
