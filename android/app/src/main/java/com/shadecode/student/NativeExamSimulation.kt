@@ -131,6 +131,14 @@ fun NativeExamSimulationScreen(
         attemptRestored = true
     }
 
+    LaunchedEffect(session.userId, report) {
+        if (report != null) {
+            examHistory = withContext(Dispatchers.IO) {
+                NativeDatabase.get(context, session.userId).examHistory().recent()
+            }
+        }
+    }
+
     LaunchedEffect(session.userId, paper, questions, answers, selectedSubject, secondsLeft, taking, deadlineMillis, report, attemptRestored, attemptId, submissionPending, currentQuestionIndex) {
         if (!attemptRestored) return@LaunchedEffect
         if (paper == null) {
