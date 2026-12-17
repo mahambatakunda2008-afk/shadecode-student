@@ -89,7 +89,12 @@ ExternalProject_Add(flitetts_external
         --with-langvox=scstudent
         --disable-shared
     BUILD_IN_SOURCE TRUE
-    BUILD_COMMAND ${FLITE_MAKE_EXECUTABLE} -j2
+    # Flite generates flite_voice_list.c as a side effect of its main
+    # executable target. Its legacy Makefile also lists that generated file
+    # as a top-level goal, so parallel make can race and report no rule for it.
+    # Keep this small runtime build serial; the parent Android build still
+    # parallelizes independent native targets and ABIs.
+    BUILD_COMMAND ${FLITE_MAKE_EXECUTABLE} -j1
     INSTALL_COMMAND ${FLITE_MAKE_EXECUTABLE} install
     BUILD_BYPRODUCTS
         "${FLITE_INSTALL_DIR}/lib/libflite_cmu_us_kal.a"
