@@ -42,6 +42,8 @@ internal data class ShadecodeSpeechRecognitionRequest(
     val requireWordLevelEvidence: Boolean = false,
     /** Online engines may be considered only when this explicit preference is enabled. */
     val allowOnlineEnhancement: Boolean = false,
+    /** Opt into online-first quality when connectivity and consent are available. */
+    val preferOnlineEnhancement: Boolean = false,
     /** Explicit per-request consent before raw audio may leave the device. */
     val allowAudioUpload: Boolean = false,
     /** Separate consent for transcript/context processing by online services. */
@@ -52,6 +54,7 @@ internal data class ShadecodeSpeechRecognitionRequest(
         require(preferredLanguages.isNotEmpty())
         require(preferredLanguages.distinct().size == preferredLanguages.size)
         require(ShadecodeSpeechLanguage.UNKNOWN !in preferredLanguages)
+        require(!preferOnlineEnhancement || allowOnlineEnhancement)
         require(contextHint == null || contextHint.length <= 240)
     }
 }
