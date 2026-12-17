@@ -1,0 +1,38 @@
+-- Contract check for the verified lesson quiz -> revision queue transaction.
+-- Run with psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/verified_quiz_revision_queue_handoff.test.sql
+begin;
+do $$
+declare
+  v_definition text;
+  v_source_check text;
+begin
+  select pg_get_functiondef(
+    'public.complete_lesson_quiz_attempt(uuid)'::regprocedure
+  ) into v_definition;
+
+  if position('insert into public.revision_queue' in lower(v_definition)) = 0 then
+    raise exception 'Verified lesson quiz completion does not enqueue weak topics';
+  end if;
+  if position('v_topic_key is not null' in lower(v_definition)) = 0
+     or position('v_topic_label is not null' in lower(v_definition)) = 0 then
+    raise exception 'Revision queue handoff is not gated on a verified topic mapping';
+  end if;
+  if position('v_score < 50' in lower(v_definition)) = 0 then
+    raise exception 'Revision queue handoff is missing the weak-quiz threshold';
+  end if;
+  if position('revision_queue_user_topic_subject_unique' in lower(v_definition)) = 0 then
+    raise exception 'Revision queue handoff is not conflict-safe';
+  end if;
+  if position('if v_attempt.status = ''completed'' then return v_attempt.result' in lower(v_definition)) = 0 then
+    raise exception 'Completed-attempt idempotency guard is missing';
+  end if;
+
+  select pg_get_constraintdef(oid) into v_source_check
+  from pg_constraint
+  where conrelid = 'public.revision_queue'::regclass
+    and conname = 'revision_queue_source_check';
+  if v_source_check is null or position('lesson_quiz' in lower(v_source_check)) = 0 then
+    raise exception 'Revision queue source constraint does not allow lesson_quiz';
+  end if;
+end $$;
+rollback;
