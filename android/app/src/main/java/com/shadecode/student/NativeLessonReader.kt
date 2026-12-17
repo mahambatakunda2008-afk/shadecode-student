@@ -295,7 +295,7 @@ fun NativeLessonReader(
                     activeBlock.answer?.let(::add)
                 }.filter { it.isNotBlank() }.joinToString(". ")
                 ShadecodeSpeechSynthesisControls(
-                    text = neuralSpeechText.take(3000),
+                    text = neuralSpeechText,
                     session = session,
                     api = api,
                     modifier = Modifier.padding(top = 8.dp),
