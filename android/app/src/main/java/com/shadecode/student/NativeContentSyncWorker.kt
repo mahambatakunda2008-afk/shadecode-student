@@ -46,7 +46,7 @@ class NativeContentSyncWorker(
             if (!profile.onboardingCompleted || profile.subjects.isEmpty()) return
             val subjects = api.loadSubjects(activeSession, profile)
             if (NativeDataUsageTracker.sample(applicationContext).budgetReached) return
-            suspend fun canDownloadNextPage(): Boolean {
+            fun canDownloadNextPage(): Boolean {
                 if (isStopped) return false
                 val currentUsage = NativeDataUsageTracker.sample(applicationContext)
                 return currentUsage.supported && !currentUsage.budgetReached
@@ -85,7 +85,7 @@ class NativeContentSyncWorker(
                         page.nextRevision,
                     )
                     cursor = page.nextRevision
-                    if (page.rowCount < NativeApi.LESSON_CHANGE_PAGE_SIZE) break
+                    if (page.rowCount < NATIVE_LESSON_CHANGE_PAGE_SIZE) break
                 }
             }
         }
