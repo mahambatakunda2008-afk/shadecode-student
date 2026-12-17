@@ -76,6 +76,89 @@ class NativePracticePersistenceTest {
     }
 
     @Test
+    fun completedExamIsArchivedWhenRetakeStartsAndSurvivesRestart() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val accountId = "exam-history-${UUID.randomUUID()}"
+        val databaseName = NativeDatabase.databaseName(accountId)
+        val completed = NativeExamAttemptEntity(
+            accountId = accountId,
+            attemptId = "completed-${UUID.randomUUID()}",
+            subject = "Physics",
+            paperJson = """{"title":"Forces"}""",
+            questionsJson = """[{"id":"q1","question":"Define force."}]""",
+            answersJson = """{"q1":"A push or pull"}""",
+            secondsLeft = 0,
+            taking = false,
+            savedAt = System.currentTimeMillis(),
+            deadlineMillis = 0L,
+            reportJson = """{"percentage":82,"totalScore":41,"totalMaxMarks":50}""",
+        )
+        val retake = completed.copy(
+            attemptId = "retake-${UUID.randomUUID()}",
+            answersJson = "{}",
+            secondsLeft = 1200,
+            taking = true,
+            savedAt = System.currentTimeMillis() + 1,
+            reportJson = null,
+        )
+        try {
+            val firstOpen = Room.databaseBuilder(context, NativeDatabase::class.java, databaseName).build()
+            firstOpen.examAttempts().save(completed)
+            firstOpen.examAttempts().clearUnfinished(accountId)
+            firstOpen.examAttempts().savePreservingCompletedHistory(retake)
+            firstOpen.close()
+
+            val reopened = Room.databaseBuilder(context, NativeDatabase::class.java, databaseName).build()
+            try {
+                val active = reopened.examAttempts().get(accountId)
+                val history = reopened.examHistory().recent()
+                assertEquals(retake.attemptId, active?.attemptId)
+                assertEquals(1, history.size)
+                assertEquals(completed.attemptId, history.single().attemptId)
+                assertEquals(completed.reportJson, history.single().reportJson)
+                assertEquals(completed.answersJson, history.single().answersJson)
+            } finally {
+                reopened.close()
+            }
+        } finally {
+            context.deleteDatabase(databaseName)
+        }
+    }
+
+    @Test
+    fun savingSameCompletedExamDoesNotDuplicateItsHistoryEntry() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val accountId = "exam-history-idempotent-${UUID.randomUUID()}"
+        val databaseName = NativeDatabase.databaseName(accountId)
+        val completed = NativeExamAttemptEntity(
+            accountId = accountId,
+            attemptId = "same-${UUID.randomUUID()}",
+            subject = "Mathematics",
+            paperJson = """{"title":"Algebra"}""",
+            questionsJson = "[]",
+            answersJson = "{}",
+            secondsLeft = 0,
+            taking = false,
+            savedAt = System.currentTimeMillis(),
+            deadlineMillis = 0L,
+            reportJson = """{"percentage":90}""",
+        )
+        try {
+            val database = Room.databaseBuilder(context, NativeDatabase::class.java, databaseName).build()
+            try {
+                database.examAttempts().savePreservingCompletedHistory(completed)
+                database.examAttempts().savePreservingCompletedHistory(completed.copy(savedAt = completed.savedAt + 1))
+                assertTrue(database.examHistory().recent().isEmpty())
+                assertEquals(completed.attemptId, database.examAttempts().get(accountId)?.attemptId)
+            } finally {
+                database.close()
+            }
+        } finally {
+            context.deleteDatabase(databaseName)
+        }
+    }
+
+    @Test
     fun unfinishedAttemptSurvivesDatabaseCloseAndReopen() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val databaseName = "practice-recovery-${UUID.randomUUID()}.db"
