@@ -38,7 +38,7 @@ class NativeCloudCortexTest {
                 .put("content", "A complete practice question block for the native learner.")
                 .put("question", "Which law relates force, mass and acceleration?")
                 .put("prompt", "Choose the correct law.")
-                .put("options", JSONArray().put("Newton's first law").put("Newton's second law"))
+                .put("options", JSONArray().put("Newton's first law").put(42).put(" ").put("Newton's second law"))
                 .put("correctAnswer", "B")
                 .put("explanation", "Newton's second law states that resultant force equals mass times acceleration.")
                 .put("reasoning", "Rearrange F = ma to identify the relationship.")
@@ -49,10 +49,33 @@ class NativeCloudCortexTest {
         assertEquals("Which law relates force, mass and acceleration?", block.getString("question"))
         assertEquals("Choose the correct law.", block.getString("prompt"))
         assertEquals(2, block.getJSONArray("options").length())
+        assertEquals("Newton's first law", block.getJSONArray("options").getString(0))
+        assertEquals("Newton's second law", block.getJSONArray("options").getString(1))
         assertEquals("B", block.getString("correctAnswer"))
         assertTrue(block.getString("explanation").contains("resultant force"))
         assertTrue(block.getString("reasoning").contains("Rearrange"))
         assertEquals("Select Newton's second law.", block.getString("solution"))
+    }
+
+    @Test fun preservesAndBoundsNestedWorkedExampleOptions() {
+        val input = JSONArray().put(
+            JSONObject()
+                .put("type", "practice")
+                .put("content", "A practice block with a nested multiple-choice worked example.")
+                .put(
+                    "example",
+                    JSONObject()
+                        .put("question", "Which value is correct?")
+                        .put("options", JSONArray().put(" A ").put(7).put(" ").put("B").put("C").put("D").put("E").put("F").put("G").put("H").put("I")),
+                ),
+        )
+
+        val block = JSONArray(NativeCloudCortex().normalizeBlocks(input)).getJSONObject(0)
+        val options = block.getJSONObject("example").getJSONArray("options")
+        assertEquals(6, options.length())
+        assertEquals("A", options.getString(0))
+        assertEquals("B", options.getString(1))
+        assertEquals("F", options.getString(5))
     }
 
     @Test fun skipsBlankTeachingStepsAndEmptyExampleFields() {
