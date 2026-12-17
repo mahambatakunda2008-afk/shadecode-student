@@ -305,6 +305,8 @@ internal fun ShadecodeSpeechCapturePanel(session: NativeSession, onTranscript: (
                                     }
                                     is ShadecodeSpeechModelInstallResult.Failed -> status = result.safeMessage
                                 }
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
                             } catch (error: Exception) {
                                 status = error.message ?: "Model download was interrupted."
                             } finally {
