@@ -167,7 +167,7 @@ class DesktopDatabase private constructor(
             Class.forName("org.sqlite.JDBC")
             val accountDirectory = applicationDataDirectory.resolve("accounts")
             Files.createDirectories(accountDirectory)
-            val databasePath = accountDirectory.resolve("\${sha256(accountId)}.db")
+            val databasePath = accountDirectory.resolve(sha256(accountId) + ".db")
             val connection = DriverManager.getConnection("jdbc:sqlite:$databasePath")
             try {
                 connection.createStatement().use { s ->
@@ -199,24 +199,33 @@ class DesktopDatabase private constructor(
                 "Database schema $version is newer than this application supports ($SCHEMA_VERSION)."
             }
             if (version == 0) {
-                connection.createStatement().use { s ->
-                    s.execute("""CREATE TABLE subjects (
-                        id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL,
-                        normalized_name TEXT NOT NULL, updated_at INTEGER NOT NULL)""")
-                    s.execute("""CREATE TABLE lessons (
-                        id TEXT PRIMARY KEY NOT NULL, subject_id TEXT NOT NULL, topic TEXT NOT NULL,
-                        title TEXT NOT NULL, description TEXT NOT NULL, difficulty TEXT NOT NULL,
-                        blocks_json TEXT NOT NULL, progress REAL NOT NULL, updated_at INTEGER NOT NULL)""")
-                    s.execute("""CREATE TABLE lesson_progress (
-                        account_id TEXT NOT NULL, lesson_id TEXT NOT NULL, subject_id TEXT NOT NULL,
-                        progress REAL NOT NULL, completed INTEGER NOT NULL, updated_at INTEGER NOT NULL,
-                        PRIMARY KEY(account_id, lesson_id))""")
-                    s.execute("""CREATE TABLE pending_sync (
-                        operation_id TEXT PRIMARY KEY NOT NULL, account_id TEXT NOT NULL,
-                        operation TEXT NOT NULL, payload TEXT NOT NULL, created_at INTEGER NOT NULL)""")
-                    s.execute("CREATE INDEX idx_lessons_subject_updated ON lessons(subject_id, updated_at DESC)")
-                    s.execute("CREATE INDEX idx_pending_sync_account_created ON pending_sync(account_id, created_at, operation_id)")
-                    s.execute("PRAGMA user_version=$SCHEMA_VERSION")
+                connection.autoCommit = false
+                try {
+                    connection.createStatement().use { s ->
+                        s.execute("""CREATE TABLE subjects (
+                            id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL,
+                            normalized_name TEXT NOT NULL, updated_at INTEGER NOT NULL)""")
+                        s.execute("""CREATE TABLE lessons (
+                            id TEXT PRIMARY KEY NOT NULL, subject_id TEXT NOT NULL, topic TEXT NOT NULL,
+                            title TEXT NOT NULL, description TEXT NOT NULL, difficulty TEXT NOT NULL,
+                            blocks_json TEXT NOT NULL, progress REAL NOT NULL, updated_at INTEGER NOT NULL)""")
+                        s.execute("""CREATE TABLE lesson_progress (
+                            account_id TEXT NOT NULL, lesson_id TEXT NOT NULL, subject_id TEXT NOT NULL,
+                            progress REAL NOT NULL, completed INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+                            PRIMARY KEY(account_id, lesson_id))""")
+                        s.execute("""CREATE TABLE pending_sync (
+                            operation_id TEXT PRIMARY KEY NOT NULL, account_id TEXT NOT NULL,
+                            operation TEXT NOT NULL, payload TEXT NOT NULL, created_at INTEGER NOT NULL)""")
+                        s.execute("CREATE INDEX idx_lessons_subject_updated ON lessons(subject_id, updated_at DESC)")
+                        s.execute("CREATE INDEX idx_pending_sync_account_created ON pending_sync(account_id, created_at, operation_id)")
+                        s.execute("PRAGMA user_version=$SCHEMA_VERSION")
+                    }
+                    connection.commit()
+                } catch (error: Throwable) {
+                    connection.rollback()
+                    throw error
+                } finally {
+                    connection.autoCommit = true
                 }
             }
         }
