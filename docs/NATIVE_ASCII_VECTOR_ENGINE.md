@@ -1,0 +1,79 @@
+# Native ASCII and vector scene engine
+
+## Purpose
+
+The Android lesson reader can render small, structured educational visuals without downloading raster images, opening a web view, or contacting a rendering service. The same scene has a compact ASCII fallback for low-end devices, accessibility/debug output, and future text-only surfaces.
+
+## Current implementation
+
+- `NativeVectorScene.kt` defines a bounded scene model and parser.
+- Supported primitives: line, arrow, polyline, circle, rectangle and text.
+- Scene dimensions are bounded to 1..4096 units; a scene is limited to 128 elements, 64 points per element, and 120 characters per label.
+- Coordinates must be finite and inside the declared scene bounds.
+- Palette values are tokens, not arbitrary colors or executable styling.
+- Animation duration is bounded to 60 seconds.
+- `NativeVectorSceneView.kt` renders primitives using Jetpack Compose Canvas and reveals elements progressively.
+- `nativeVectorAnimationProgress` provides deterministic timing and a reduced-motion final-frame path.
+- `renderNativeVectorAscii` creates a bounded 12..80 column, 6..32 row text rendering.
+- Existing lesson blocks remain valid. A block may optionally include a `visual` object; malformed or absent visuals do not prevent the text lesson from loading.
+
+## Lesson block contract
+
+A block may carry an optional `visual` object:
+
+```json
+{
+  "type": "concept",
+  "title": "A force vector",
+  "content": "A force has magnitude and direction.",
+  "visual": {
+    "width": 100,
+    "height": 60,
+    "description": "A rightward force acting on an object",
+    "durationMs": 900,
+    "elements": [
+      {
+        "id": "force-arrow",
+        "type": "arrow",
+        "points": [{"x": 10, "y": 30}, {"x": 90, "y": 30}],
+        "label": "F",
+        "palette": "accent"
+      },
+      {
+        "id": "object",
+        "type": "circle",
+        "points": [{"x": 50, "y": 30}],
+        "radius": 8,
+        "palette": "primary"
+      }
+    ]
+  }
+}
+```
+
+The scene is descriptive educational content, never executable code. A renderer must not evaluate expressions, load remote scripts, or trust arbitrary colors, URLs, or HTML.
+
+## Animation and device policy
+
+- Animation is a one-shot progressive reveal, not a looping attention trap.
+- The animation clock is deterministic and bounded.
+- Reduced-motion mode resolves immediately to the final scene.
+- Static content remains understandable without animation.
+- The ASCII representation is deterministic and bounded.
+- Future motion presets should be authored as named, declarative transitions, not arbitrary frame scripts.
+- Avoid continuous frame work when the reader is not visible.
+- Keep vector rendering local and avoid adding image or media network dependencies.
+
+## Compatibility and current data
+
+The existing cloud lesson records inspected during implementation contain structured text blocks (including concepts, examples, formulas, maps, mechanisms, checkpoints and related types). The current records do not yet carry a `visual` field or media URLs. The optional contract is therefore additive and backward-compatible; it does not pretend existing lessons already contain vector scenes.
+
+Teacher authoring and generation must later emit validated scene objects before learners see them. Existing prose remains the fallback when a visual is absent or invalid.
+
+## Next work
+
+1. Add semantic scene presets for common curriculum diagrams (graphs, forces, waves, circuits, flowcharts, cells and particle models).
+2. Add authoring-side validation shared with the native parser.
+3. Add interactive controls for pause/replay and a learner-controlled motion preference.
+4. Add per-scene size accounting and optional pack inclusion.
+5. Add screenshot/golden tests and device profiling before enabling animation by default on constrained hardware.
