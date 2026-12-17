@@ -57,6 +57,16 @@ internal fun NativeContentPacksScreen(
     var confirmationMessage by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
 
+    suspend fun refreshSavedCounts(subject: NativeSubjectEntity?) {
+        if (subject == null) {
+            savedCounts = emptyMap()
+            return
+        }
+        savedCounts = withContext(Dispatchers.IO) {
+            database.lessons().forSubject(subject.id).groupingBy { it.topic }.eachCount()
+        }
+    }
+
     suspend fun refreshCatalog(subject: NativeSubjectEntity?) {
         if (subject == null) {
             topics = emptyList()
@@ -197,7 +207,7 @@ internal fun NativeContentPacksScreen(
             val failedWork = workInfos.firstOrNull { it.state == WorkInfo.State.FAILED }
             val queuedOrRunning = activeWork != null
             LaunchedEffect(completedWork?.id, selectedSubject?.id) {
-                if (completedWork != null) refreshCatalog(selectedSubject)
+                if (completedWork != null) refreshSavedCounts(selectedSubject)
             }
             Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
