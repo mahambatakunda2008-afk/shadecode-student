@@ -21,9 +21,9 @@ internal fun nativeLessonSnapshotOverflowed(offset: Int, returnedRows: Int, maxR
 /** Build a PostgREST keyset filter for order=updated_at.desc,id.asc. */
 internal fun nativeLessonKeysetFilter(updatedAt: String, id: String): String {
     require(updatedAt.isNotBlank() && id.isNotBlank())
-    val timestamp = java.net.URLEncoder.encode(updatedAt, Charsets.UTF_8.name())
-    val lessonId = java.net.URLEncoder.encode(id, Charsets.UTF_8.name())
-    val expression = "(updated_at.lt.$timestamp,and(updated_at.eq.$timestamp,id.gt.$lessonId))"
+    // Encode the complete PostgREST filter exactly once. Pre-encoding the
+    // timestamp here would double-encode percent escapes and break offset cursors.
+    val expression = "(updated_at.lt.$updatedAt,and(updated_at.eq.$updatedAt,id.gt.$id))"
     return "&or=" + java.net.URLEncoder.encode(expression, Charsets.UTF_8.name())
 }
 
