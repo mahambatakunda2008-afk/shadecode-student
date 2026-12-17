@@ -59,6 +59,17 @@ data class NativeExamAttemptEntity(
     val reportJson: String? = null,
 )
 
+@Entity(tableName = "exam_attempt_history", indices = [Index(value = ["completedAt"])])
+data class NativeExamHistoryEntity(
+    @PrimaryKey val attemptId: String,
+    val subject: String,
+    val paperJson: String,
+    val questionsJson: String,
+    val answersJson: String,
+    val reportJson: String,
+    val completedAt: Long,
+)
+
 @Entity(tableName = "practice_attempts", indices = [Index(value = ["subjectId", "startedAt"])])
 data class NativePracticeAttemptEntity(
     @PrimaryKey val attemptId: String,
@@ -146,6 +157,34 @@ interface NativeExamAttemptDao {
     suspend fun save(attempt: NativeExamAttemptEntity)
     @androidx.room.Query("DELETE FROM exam_attempts WHERE accountId = :accountId")
     suspend fun clear(accountId: String)
+
+    @androidx.room.Transaction
+    suspend fun savePreservingCompletedHistory(attempt: NativeExamAttemptEntity) {
+        val previous = get(attempt.accountId)
+        if (previous != null && previous.attemptId != attempt.attemptId && !previous.reportJson.isNullOrBlank()) {
+            archive(
+                NativeExamHistoryEntity(
+                    attemptId = previous.attemptId,
+                    subject = previous.subject,
+                    paperJson = previous.paperJson,
+                    questionsJson = previous.questionsJson,
+                    answersJson = previous.answersJson,
+                    reportJson = previous.reportJson,
+                    completedAt = previous.savedAt,
+                ),
+            )
+        }
+        save(attempt)
+    }
+
+    @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.IGNORE)
+    suspend fun archive(attempt: NativeExamHistoryEntity)
+}
+
+@androidx.room.Dao
+interface NativeExamHistoryDao {
+    @androidx.room.Query("SELECT * FROM exam_attempt_history ORDER BY completedAt DESC LIMIT 30")
+    suspend fun recent(): List<NativeExamHistoryEntity>
 }
 
 @androidx.room.Dao
@@ -161,8 +200,8 @@ interface NativePracticeAttemptDao {
 }
 
 @Database(
-    entities = [NativeSubjectEntity::class, NativeLessonEntity::class, NativeLessonProgressEntity::class, NativePendingSyncEntity::class, NativeExamAttemptEntity::class, NativePracticeAttemptEntity::class],
-    version = 9,
+    entities = [NativeSubjectEntity::class, NativeLessonEntity::class, NativeLessonProgressEntity::class, NativePendingSyncEntity::class, NativeExamAttemptEntity::class, NativeExamHistoryEntity::class, NativePracticeAttemptEntity::class],
+    version = 10,
     exportSchema = false,
 )
 abstract class NativeDatabase : RoomDatabase() {
@@ -171,6 +210,7 @@ abstract class NativeDatabase : RoomDatabase() {
     abstract fun progress(): NativeProgressDao
     abstract fun sync(): NativeSyncDao
     abstract fun examAttempts(): NativeExamAttemptDao
+    abstract fun examHistory(): NativeExamHistoryDao
     abstract fun practiceAttempts(): NativePracticeAttemptDao
 
     companion object {
@@ -288,6 +328,24 @@ abstract class NativeDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS exam_attempt_history (
+                        attemptId TEXT NOT NULL,
+                        subject TEXT NOT NULL,
+                        paperJson TEXT NOT NULL,
+                        questionsJson TEXT NOT NULL,
+                        answersJson TEXT NOT NULL,
+                        reportJson TEXT NOT NULL,
+                        completedAt INTEGER NOT NULL,
+                        PRIMARY KEY(attemptId)
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_exam_attempt_history_completedAt ON exam_attempt_history(completedAt)")
+            }
+        }
+
         private val instances = java.util.concurrent.ConcurrentHashMap<String, NativeDatabase>()
         @Volatile private var applicationContext: Context? = null
 
@@ -319,7 +377,7 @@ abstract class NativeDatabase : RoomDatabase() {
                 Room.databaseBuilder(app, NativeDatabase::class.java, name)
                     // Version 1 already contains subjects, lesson_progress and pending_sync.
                     // Add the lesson cache without wiping offline progress or queued work.
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
                     .build()
             }
         }
