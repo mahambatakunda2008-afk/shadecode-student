@@ -74,7 +74,6 @@ class NativeTeacherTutorialsTest {
         assertTrue(isNativeTeacherTutorialId("local:teacher-tutorial:11111111-1111-4111-8111-111111111111"))
         assertFalse(isNativeTeacherTutorialId("local:lesson:123"))
     }
-}
 
     @Test fun teacherMediaPathsMustBelongToTheTutorialAndUseSupportedImageTypes() {
         val author = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
@@ -85,3 +84,4 @@ class NativeTeacherTutorialsTest {
         assertFalse(isSafeNativeTeacherMediaPath("$author/$tutorial/recording.mp4", author, tutorial))
         assertFalse(isSafeNativeTeacherMediaObjectPath("https://example.com/image.png"))
     }
+}
