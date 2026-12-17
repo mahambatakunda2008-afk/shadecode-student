@@ -95,7 +95,7 @@ class LocalFirstDB {
 
   async putRecord(record: LocalRecord): Promise<void> { await this.transaction<void>(STORES.records, "readwrite", (store, resolve, reject) => { const request = store.put(record); request.onsuccess = () => resolve(); request.onerror = () => reject(request.error); }); }
 
-  async mutateRecord<T>(input: { id: string; entity: LocalRecord["entity"]; entityId?: string; userId: string; payload: T; deviceId: string; deletedAt?: number }): Promise<LocalRecord<T>> {
+  async mutateRecord<T>(input: { id: string; entity: LocalRecord["entity"]; entityId?: string; userId: string; payload: T; mergePayload?: (existingPayload: T | null) => T; deviceId: string; deletedAt?: number }): Promise<LocalRecord<T>> {
     if (!input.userId) throw new Error("Local mutation requires an authenticated user");
     await this.init();
     return new Promise<LocalRecord<T>>((resolve, reject) => {
@@ -109,8 +109,9 @@ class LocalFirstDB {
         const finishClock = () => {
           ready += 1; if (ready !== 2) return; lamport += 1; sequence += 1; const now = Date.now();
           const baseVersion = existing?.syncVersion ?? 0;
-          result = { id: input.id, entity: input.entity, entityId: input.entityId ?? input.id, userId: input.userId, payload: input.payload, updatedAt: now, deviceId: input.deviceId, version: lamport, syncVersion: baseVersion, ...(input.deletedAt === undefined ? {} : { deletedAt: input.deletedAt }) };
-          const operation: LocalOperation<T> = { id: createOperationId(input.deviceId, sequence), recordId: input.id, entity: input.entity, entityId: input.entityId ?? input.id, userId: input.userId, deviceId: input.deviceId, kind: input.deletedAt === undefined ? (existing && !existing.deletedAt ? "update" : "create") : "delete", ...(input.deletedAt === undefined ? { payload: input.payload } : {}), timestamp: new Date(now).toISOString(), sequence, lamport, baseVersion };
+          const payload = input.mergePayload ? input.mergePayload((existing?.payload as T | undefined) ?? null) : input.payload;
+          result = { id: input.id, entity: input.entity, entityId: input.entityId ?? input.id, userId: input.userId, payload, updatedAt: now, deviceId: input.deviceId, version: lamport, syncVersion: baseVersion, ...(input.deletedAt === undefined ? {} : { deletedAt: input.deletedAt }) };
+          const operation: LocalOperation<T> = { id: createOperationId(input.deviceId, sequence), recordId: input.id, entity: input.entity, entityId: input.entityId ?? input.id, userId: input.userId, deviceId: input.deviceId, kind: input.deletedAt === undefined ? (existing && !existing.deletedAt ? "update" : "create") : "delete", ...(input.deletedAt === undefined ? { payload } : {}), timestamp: new Date(now).toISOString(), sequence, lamport, baseVersion };
           records.put(result); operations.put(operation); meta.put({ key: LAMPORT_KEY, value: lamport }); meta.put({ key: sequenceKey, value: sequence });
         };
         lamportRequest.onsuccess = () => { lamport = typeof lamportRequest.result?.value === "number" ? lamportRequest.result.value : 0; finishClock(); };
