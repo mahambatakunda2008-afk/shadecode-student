@@ -53,7 +53,7 @@ internal class ShadecodeSpeechModelPackInstaller(private val modelRoot: File) {
     ): ShadecodeSpeechModelInstallResult = withContext(Dispatchers.IO) {
         val suffix = UUID.randomUUID().toString()
         val staging = File(modelRoot, "." + manifest.packId + ".staging-" + suffix)
-        val archive = File(modelRoot, "." + manifest.packId + ".download.part")
+        val archive = File(modelRoot, "." + manifest.packId + "." + manifest.version + ".download.part")
         val target = File(modelRoot, manifest.packId)
         val backup = File(modelRoot, "." + manifest.packId + ".backup-" + suffix)
         try {
@@ -131,6 +131,7 @@ internal class ShadecodeSpeechModelPackInstaller(private val modelRoot: File) {
             require(code == HttpURLConnection.HTTP_OK || code == HttpURLConnection.HTTP_PARTIAL) {
                 "Model server did not return a successful response."
             }
+            require(code != HttpURLConnection.HTTP_PARTIAL || existingBytes > 0L) { "Model server returned a partial response without a resume request." }
             val append = code == HttpURLConnection.HTTP_PARTIAL && existingBytes > 0L
             if (append) {
                 val range = active.getHeaderField("Content-Range") ?: ""
