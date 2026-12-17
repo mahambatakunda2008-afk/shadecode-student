@@ -102,9 +102,7 @@ class NativeApi {
             val cursorFilter = if (cursorUpdatedAt != null && cursorId != null) {
                 nativeLessonKeysetFilter(cursorUpdatedAt, cursorId)
             } else ""
-            val topicFilter = topic?.takeIf { it.isNotBlank() }?.let {
-                "&topic=eq." + java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20")
-            }.orEmpty()
+            val topicFilter = topic?.takeIf { it.isNotBlank() }?.let(::nativeLessonTopicFilter).orEmpty()
             val path = "/rest/v1/learn_lessons?select=id,subject_id,topic,title,description,difficulty,blocks,progress,updated_at" +
                 "&user_id=eq.${session.userId}&subject_id=eq.$subjectId$topicFilter&order=updated_at.desc,id.asc&limit=$pageLimit$cursorFilter"
             val array = JSONArray(request("GET", path, accessToken = session.accessToken))
