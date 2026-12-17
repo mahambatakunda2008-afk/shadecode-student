@@ -74,7 +74,7 @@ class NativeApi {
         subjectId: String,
     ): NativeLessonEntity? {
         require(tutorialId.matches(Regex("^[0-9a-fA-F-]{36}$"))) { "Invalid teacher tutorial ID." }
-        val path = "/rest/v1/teacher_tutorials?select=id,title,subject,topic,summary,blocks,published_at&status=eq.published&id=eq.$tutorialId&limit=1"
+        val path = "/rest/v1/teacher_tutorials?select=id,title,subject,topic,summary,blocks,version,published_at&status=eq.published&id=eq.$tutorialId&limit=1"
         return parseNativeTeacherTutorialDetail(
             request("GET", path, accessToken = session.accessToken),
             selectedSubject,
