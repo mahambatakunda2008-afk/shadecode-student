@@ -121,6 +121,52 @@ export function mergeStudyPlanProgress(
   };
 }
 
+export function mergeStudyPlanProgressSnapshots(
+  local: StudyPlanProgressRecord | null,
+  remote: StudyPlanProgressRecord | null,
+  planId: string,
+): StudyPlanProgressRecord {
+  const localRecord = local?.planId === planId ? local : null;
+  const remoteRecord = remote?.planId === planId ? remote : null;
+  const ids = [...new Set([
+    ...(localRecord?.completedSessionIds ?? []),
+    ...(remoteRecord?.completedSessionIds ?? []),
+  ])];
+  const durations = {
+    ...(remoteRecord?.actualDurationMinutesBySession ?? {}),
+    ...(localRecord?.actualDurationMinutesBySession ?? {}),
+  };
+  const timestamps = {
+    ...(remoteRecord?.completedAtBySession ?? {}),
+    ...(localRecord?.completedAtBySession ?? {}),
+  };
+  return {
+    planId,
+    completedSessionIds: ids,
+    actualDurationMinutesBySession: durations,
+    completedAtBySession: timestamps,
+    updatedAt: [localRecord?.updatedAt, remoteRecord?.updatedAt].filter(Boolean).sort().at(-1) ?? new Date().toISOString(),
+  };
+}
+
+export async function mergeRemoteStudyPlanProgress(
+  userId: string,
+  planId: string,
+  remote: StudyPlanProgressRecord,
+): Promise<StudyPlanProgressRecord> {
+  if (!userId || !planId || remote.planId !== planId) throw new Error("Remote study progress identity mismatch");
+  const id = studyPlanProgressRecordId(userId, planId);
+  const saved = await localFirstStore.upsert<StudyPlanProgressRecord>({
+    id,
+    entity: "study_state",
+    entityId: id,
+    userId,
+    payload: remote,
+    mergePayload: (previous) => mergeStudyPlanProgressSnapshots(previous, remote, planId),
+  });
+  return saved.payload;
+}
+
 export async function completeStudyPlanSession(
   userId: string,
   plan: StudyPlan,
