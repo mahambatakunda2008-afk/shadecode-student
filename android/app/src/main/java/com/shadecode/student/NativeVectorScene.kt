@@ -119,7 +119,7 @@ internal fun validateNativeVectorScene(json: String): NativeVectorValidationResu
                 "polyline" -> points.length() in 2..64
                 else -> false
             }
-            if (!pointCountValid) {
+            if (points == null || !pointCountValid) {
                 val requirement = when (type) {
                     "circle", "text" -> "exactly 1 point"
                     "line", "arrow", "rect" -> "exactly 2 points"
