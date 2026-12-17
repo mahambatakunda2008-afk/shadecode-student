@@ -6,6 +6,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NativeLessonSyncTest {
+    @Test fun incrementalLessonPageSizeIsBounded() {
+        assertEquals(100, NATIVE_LESSON_CHANGE_PAGE_SIZE)
+    }
+
     @Test fun lessonPagingUsesBoundedPagesAndDetectsOverflow() {
         assertEquals(100, nativeLessonPageLimit(0, 100, 1_000))
         assertEquals(100, nativeLessonPageLimit(900, 100, 1_000))
