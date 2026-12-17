@@ -108,4 +108,23 @@ class DesktopDatabaseTest {
         }
         root.toFile().deleteRecursively()
     }
+
+    @Test
+    fun tasksPersistAcrossRestartAndCanBeCompletedOrDeleted() {
+        val root = Files.createTempDirectory("shadecode-task-test")
+        val task = DesktopTask("task-1", "Revise vectors", "Complete the textbook questions", null, false, 100L, 100L)
+        DesktopDatabase.open(root, "learner-a").use { database ->
+            database.saveTask(task)
+            assertEquals(1, database.tasks(includeCompleted = false).size)
+            database.saveTask(task.copy(completed = true, updatedAt = 200L))
+            assertEquals(0, database.tasks(includeCompleted = false).size)
+        }
+        DesktopDatabase.open(root, "learner-a").use { reopened ->
+            assertEquals(task.copy(completed = true, updatedAt = 200L), reopened.tasks().single())
+            reopened.deleteTask("task-1")
+            assertEquals(0, reopened.tasks().size)
+        }
+        root.toFile().deleteRecursively()
+    }
+
 }
