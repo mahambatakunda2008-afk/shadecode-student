@@ -57,6 +57,31 @@ class NativeApi {
         return result
     }
 
+    /** Read only published teacher tutorials. RLS limits rows to this learner's configured subjects. */
+    fun loadTeacherTutorialSummaries(session: NativeSession, selectedSubject: String): List<NativeTeacherTutorialSummary> {
+        val path = "/rest/v1/teacher_tutorials?select=id,title,subject,topic,summary,version,published_at&status=eq.published&order=published_at.desc&limit=200"
+        return parseNativeTeacherTutorialSummaries(
+            request("GET", path, accessToken = session.accessToken),
+            selectedSubject,
+        )
+    }
+
+    /** Fetch a single published tutorial. RLS rechecks the learner's subject access on every request. */
+    fun loadTeacherTutorial(
+        session: NativeSession,
+        tutorialId: String,
+        selectedSubject: String,
+        subjectId: String,
+    ): NativeLessonEntity? {
+        require(tutorialId.matches(Regex("^[0-9a-fA-F-]{36}$"))) { "Invalid teacher tutorial ID." }
+        val path = "/rest/v1/teacher_tutorials?select=id,title,subject,topic,summary,blocks,published_at&status=eq.published&id=eq.$tutorialId&limit=1"
+        return parseNativeTeacherTutorialDetail(
+            request("GET", path, accessToken = session.accessToken),
+            selectedSubject,
+            subjectId,
+        )
+    }
+
     /** Update only learner-editable profile fields; the database trigger synchronizes the subject catalog. */
     fun saveLearnerProfile(session: NativeSession, profile: NativeProfile) {
         val body = JSONObject()
