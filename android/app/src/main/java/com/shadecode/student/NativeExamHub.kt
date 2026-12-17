@@ -382,7 +382,6 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                                 }
                                 }
                             }
-                            }
                         },
                         enabled = !starterPackBusy && subjects.isNotEmpty(),
                         modifier = Modifier.fillMaxWidth().height(54.dp)
