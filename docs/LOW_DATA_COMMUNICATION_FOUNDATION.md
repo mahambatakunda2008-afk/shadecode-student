@@ -179,6 +179,13 @@ The native client now includes a device-local daily usage estimate and a configu
 Verification: unit tests cover budget warnings, optional-transfer approval, unsupported counters, and the essential-sync exception. GitHub Actions run 3271 passed Android project validation, all unit tests, instrumentation-test compilation, debug APK assembly, and ARMv7 runtime packaging. Emulator launch was skipped because the optional emulator smoke test is not enabled.
 
 
+### Topic-pack background status
+
+- Each requested account/subject/topic has a deterministic unique WorkManager identity, and unit tests verify stable identity plus isolation across all three dimensions.
+- The native topic-pack screen observes WorkManager state and distinguishes queued, running, succeeded and failed jobs after navigation or process recreation.
+- Successful completion refreshes the local saved-topic counts from Room only; it does not make another network request. A failed job reports that the previous saved copy was retained and offers a retry path.
+- The status indicator is intentionally indeterminate: the worker currently does not expose trustworthy byte or page progress, so the UI does not invent a percentage.
+
 ## Milestone 4: native ASCII and vector scene engine
 
 The first native rendering increment is now in the Android app.
