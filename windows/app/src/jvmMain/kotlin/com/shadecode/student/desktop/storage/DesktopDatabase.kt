@@ -230,6 +230,50 @@ class DesktopDatabase private constructor(
     }
 
     @Synchronized
+    fun studyTimerState(): DesktopStudyTimerState? =
+        connection.prepareStatement(
+            "SELECT session_id, state, accumulated_ms, started_monotonic_nanos, updated_at FROM study_timer_state WHERE slot=1",
+        ).use { statement ->
+            statement.executeQuery().use { rows ->
+                if (!rows.next()) null else DesktopStudyTimerState(
+                    rows.getString("session_id"),
+                    rows.getString("state"),
+                    rows.getLong("accumulated_ms"),
+                    rows.getLong("started_monotonic_nanos"),
+                    rows.getLong("updated_at"),
+                )
+            }
+        }
+
+    @Synchronized
+    fun saveStudyTimerState(state: DesktopStudyTimerState) {
+        require(state.sessionId.isNotBlank())
+        require(state.state in setOf("RUNNING", "PAUSED"))
+        require(state.accumulatedMillis >= 0L)
+        connection.prepareStatement(
+            """
+            INSERT INTO study_timer_state(slot, session_id, state, accumulated_ms, started_monotonic_nanos, updated_at)
+            VALUES(1, ?, ?, ?, ?, ?)
+            ON CONFLICT(slot) DO UPDATE SET session_id=excluded.session_id, state=excluded.state,
+                accumulated_ms=excluded.accumulated_ms,
+                started_monotonic_nanos=excluded.started_monotonic_nanos, updated_at=excluded.updated_at
+            """.trimIndent(),
+        ).use { statement ->
+            statement.setString(1, state.sessionId)
+            statement.setString(2, state.state)
+            statement.setLong(3, state.accumulatedMillis)
+            statement.setLong(4, state.startedMonotonicNanos)
+            statement.setLong(5, state.updatedAt)
+            statement.executeUpdate()
+        }
+    }
+
+    @Synchronized
+    fun clearStudyTimerState() {
+        connection.createStatement().use { it.executeUpdate("DELETE FROM study_timer_state WHERE slot=1") }
+    }
+
+    @Synchronized
     fun saveTask(task: DesktopTask) {
         require(task.id.isNotBlank() && task.title.isNotBlank()) { "A task needs an ID and title." }
         connection.prepareStatement(
@@ -302,7 +346,7 @@ class DesktopDatabase private constructor(
     )
 
     companion object {
-        private const val SCHEMA_VERSION = 3
+        private const val SCHEMA_VERSION = 4
 
         /** The account identifier is hashed for the filename, not stored in directory names. */
         fun open(applicationDataDirectory: Path, accountId: String): DesktopDatabase {
@@ -408,6 +452,28 @@ class DesktopDatabase private constructor(
                 }
             }
 
+            if (version < 4) {
+                connection.autoCommit = false
+                try {
+                    connection.createStatement().use { statement ->
+                        statement.execute("""CREATE TABLE study_timer_state (
+                            slot INTEGER PRIMARY KEY CHECK(slot=1),
+                            session_id TEXT NOT NULL,
+                            state TEXT NOT NULL CHECK(state IN ('RUNNING', 'PAUSED')),
+                            accumulated_ms INTEGER NOT NULL CHECK(accumulated_ms >= 0),
+                            started_monotonic_nanos INTEGER NOT NULL,
+                            updated_at INTEGER NOT NULL)""")
+                        statement.execute("PRAGMA user_version=4")
+                    }
+                    connection.commit()
+                } catch (error: Throwable) {
+                    connection.rollback()
+                    throw error
+                } finally {
+                    connection.autoCommit = true
+                }
+            }
+
             if (version == 1) {
                 connection.autoCommit = false
                 try {
@@ -479,5 +545,13 @@ data class DesktopTask(
     val dueAt: Long? = null,
     val completed: Boolean = false,
     val createdAt: Long,
+    val updatedAt: Long,
+)
+
+data class DesktopStudyTimerState(
+    val sessionId: String,
+    val state: String,
+    val accumulatedMillis: Long,
+    val startedMonotonicNanos: Long,
     val updatedAt: Long,
 )
