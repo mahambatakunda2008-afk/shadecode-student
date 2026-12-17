@@ -238,6 +238,9 @@ object NativeOfflinePaperStore {
                 ?: connection.getHeaderField("Last-Modified")?.takeIf { it.isNotBlank() }.orEmpty()
             val declaredLength = connection.contentLengthLong
             val isPartialResponse = code == HttpURLConnection.HTTP_PARTIAL
+            if (resumeOffset == 0L && isPartialResponse) {
+                throw IllegalStateException("The paper server returned an unexpected partial response. Retry the download.")
+            }
             if (resumeOffset > 0L && !isPartialResponse) {
                 // The server ignored Range or the representation changed. Treat this
                 // as a fresh response; never append a full body to an old partial file.
