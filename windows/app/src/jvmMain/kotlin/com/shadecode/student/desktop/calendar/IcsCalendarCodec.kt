@@ -50,7 +50,7 @@ object IcsCalendarCodec {
         for (event in events) {
             val zone = ZoneId.of(event.timeZoneId)
             output.append("BEGIN:VEVENT\r\n")
-            output.append("UID:").append(escape(event.externalId ?: event.id)).append("@shadecode.local\r\n")
+            output.append("UID:").append(escape(event.externalId ?: event.id)).append("\r\n")
             output.append("DTSTAMP:").append(DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC).format(Instant.ofEpochMilli(event.updatedAt))).append("\r\n")
             if (event.allDay) {
                 output.append("DTSTART;VALUE=DATE:").append(date.format(Instant.ofEpochMilli(event.startAt).atZone(zone).toLocalDate())).append("\r\n")
