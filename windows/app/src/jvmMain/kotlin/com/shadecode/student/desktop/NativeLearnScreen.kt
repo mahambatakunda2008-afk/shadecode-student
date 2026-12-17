@@ -46,11 +46,11 @@ private data class LessonSection(
 )
 
 @Composable
-fun NativeLearnScreen(database: DesktopDatabase, accountId: String) {
-    var subjects by remember { mutableStateOf(database.subjects()) }
+fun NativeLearnScreen(database: DesktopDatabase, accountId: String, contentRevision: Int) {
+    var subjects by remember(database, contentRevision) { mutableStateOf(database.subjects()) }
     var selectedSubject by remember { mutableStateOf<String?>(null) }
     var selectedLesson by remember { mutableStateOf<DesktopLesson?>(null) }
-    var lessons by remember(selectedSubject, subjects) {
+    var lessons by remember(selectedSubject, subjects, contentRevision) {
         mutableStateOf(selectedSubject?.let(database::lessonsForSubject).orEmpty())
     }
     var sectionIndex by remember(selectedLesson?.id) { mutableStateOf(0) }
