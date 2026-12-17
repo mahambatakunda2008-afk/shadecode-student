@@ -41,16 +41,20 @@ fun DesktopEntry() {
             account = restored
             loading = false
             if (restored != null) {
-                syncMessage = "Using local learning cache"
-                runCatching { accountManager.refreshLearningSnapshot() }
-                    .onSuccess { snapshot ->
-                        contentRevision++
-                        val synced = runCatching { accountManager.syncPendingProgress() }.getOrDefault(0)
-                        syncMessage = "${snapshot.subjects.size} subjects · ${snapshot.lessonCount} lessons · $synced updates synced"
-                    }
-                    .onFailure { failure ->
-                        syncMessage = "Offline cache · ${failure.message ?: "sync unavailable"}"
-                    }
+                val cachedSubjects = accountManager.cachedSubjects().size
+                syncMessage = if (cachedSubjects > 0) "$cachedSubjects subjects available offline" else "No lessons downloaded yet"
+                if (cachedSubjects == 0) {
+                    runCatching { accountManager.refreshLearningSnapshot() }
+                        .onSuccess { snapshot ->
+                            contentRevision++
+                            syncMessage = "${snapshot.subjects.size} subjects · ${snapshot.lessonCount} lessons downloaded"
+                        }
+                        .onFailure { failure ->
+                            syncMessage = "Offline cache · ${failure.message ?: "content not downloaded yet"}"
+                        }
+                }
+                runCatching { accountManager.syncPendingProgress() }
+                    .onSuccess { count -> if (count > 0) syncMessage = "$count progress updates synced" }
             }
         }, "shadecode-session-restore").apply { isDaemon = true }.start()
         onDispose { accountManager.close() }
@@ -74,6 +78,17 @@ fun DesktopEntry() {
                         .onSuccess { count -> syncMessage = if (count > 0) "$count progress updates synced" else "Progress saved locally · sync current" }
                         .onFailure { syncMessage = "Progress saved locally · waiting for connection" }
                 }, "shadecode-progress-sync").apply { isDaemon = true }.start()
+            },
+            onRefreshContent = {
+                Thread({
+                    runCatching { accountManager.refreshLearningSnapshot() }
+                        .onSuccess { snapshot ->
+                            contentRevision++
+                            val synced = runCatching { accountManager.syncPendingProgress() }.getOrDefault(0)
+                            syncMessage = "${snapshot.subjects.size} subjects · ${snapshot.lessonCount} lessons · $synced updates synced"
+                        }
+                        .onFailure { syncMessage = "Refresh paused · local lessons remain available" }
+                }, "shadecode-content-refresh").apply { isDaemon = true }.start()
             },
         )
         else -> SignInScreen(
