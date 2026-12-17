@@ -43,7 +43,64 @@ endif()
 
 FetchContent_MakeAvailable(llama_cpp)
 
-add_library(shadecode_cortex_native SHARED shadecode_cortex_jni.cpp)
+# Build a minimal, pinned Flite runtime as part of this ABI's native build.
+# The upstream project uses Autoconf/Make, so keep it in an isolated
+# ExternalProject and expose only its installed static libraries to JNI.
+include(ExternalProject)
+find_program(FLITE_MAKE_EXECUTABLE make REQUIRED)
+
+if(ANDROID_ABI STREQUAL "arm64-v8a")
+    set(FLITE_HOST "aarch64-linux-android")
+    set(FLITE_CLANG_TARGET "aarch64-linux-android")
+elseif(ANDROID_ABI STREQUAL "armeabi-v7a")
+    set(FLITE_HOST "armv7a-linux-androideabi")
+    set(FLITE_CLANG_TARGET "armv7a-linux-androideabi")
+elseif(ANDROID_ABI STREQUAL "x86_64")
+    set(FLITE_HOST "x86_64-linux-android")
+    set(FLITE_CLANG_TARGET "x86_64-linux-android")
+else()
+    message(FATAL_ERROR "Flite is not configured for ABI: ${ANDROID_ABI}")
+endif()
+
+set(FLITE_INSTALL_DIR "${CMAKE_CURRENT_BINARY_DIR}/flite-install")
+set(FLITE_SOURCE_DIR "${CMAKE_CURRENT_BINARY_DIR}/flite-src")
+set(FLITE_CFLAGS "-O2 -fPIC --target=${FLITE_CLANG_TARGET}${CMAKE_SYSTEM_VERSION} --sysroot=${CMAKE_SYSROOT}")
+
+ExternalProject_Add(flitetts_external
+    GIT_REPOSITORY https://github.com/grammatek/Flite.git
+    GIT_TAG f794935bb1134fbdea5e21064448ec17cb5ee316
+    GIT_SHALLOW FALSE
+    SOURCE_DIR "${FLITE_SOURCE_DIR}"
+    UPDATE_COMMAND ""
+    PATCH_COMMAND ${CMAKE_COMMAND} -E copy
+        "${CMAKE_CURRENT_SOURCE_DIR}/flite/scstudent.lv"
+        "${FLITE_SOURCE_DIR}/config/scstudent.lv"
+    CONFIGURE_COMMAND ${CMAKE_COMMAND} -E env
+        CC=${CMAKE_C_COMPILER}
+        AR=${CMAKE_AR}
+        RANLIB=${CMAKE_RANLIB}
+        "CFLAGS=${FLITE_CFLAGS}"
+        "${FLITE_SOURCE_DIR}/configure"
+        --host=${FLITE_HOST}
+        --prefix=${FLITE_INSTALL_DIR}
+        --with-audio=none
+        --with-langvox=scstudent
+        --disable-shared
+    BUILD_IN_SOURCE TRUE
+    BUILD_COMMAND ${FLITE_MAKE_EXECUTABLE} -j2
+    INSTALL_COMMAND ${FLITE_MAKE_EXECUTABLE} install
+    BUILD_BYPRODUCTS
+        "${FLITE_INSTALL_DIR}/lib/libflite_cmu_us_kal.a"
+        "${FLITE_INSTALL_DIR}/lib/libflite_usenglish.a"
+        "${FLITE_INSTALL_DIR}/lib/libflite_cmulex.a"
+        "${FLITE_INSTALL_DIR}/lib/libflite.a"
+)
+
+add_library(shadecode_cortex_native SHARED
+    shadecode_cortex_jni.cpp
+    shadecode_speech_jni.cpp
+)
+add_dependencies(shadecode_cortex_native flitetts_external)
 
 target_include_directories(shadecode_cortex_native PRIVATE
     ${llama_cpp_SOURCE_DIR}
@@ -51,11 +108,17 @@ target_include_directories(shadecode_cortex_native PRIVATE
     ${llama_cpp_SOURCE_DIR}/common
     ${llama_cpp_SOURCE_DIR}/ggml/include
     ${llama_cpp_SOURCE_DIR}/ggml/src
+    "${FLITE_INSTALL_DIR}/include"
 )
 
 target_link_libraries(shadecode_cortex_native PRIVATE
     llama
     llama-common
+    "${FLITE_INSTALL_DIR}/lib/libflite_cmu_us_kal.a"
+    "${FLITE_INSTALL_DIR}/lib/libflite_usenglish.a"
+    "${FLITE_INSTALL_DIR}/lib/libflite_cmulex.a"
+    "${FLITE_INSTALL_DIR}/lib/libflite.a"
+    m
     android
     log
 )
