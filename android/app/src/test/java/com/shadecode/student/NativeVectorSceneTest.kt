@@ -56,4 +56,21 @@ class NativeVectorSceneTest {
         assertFalse(output.lines().any { it.length > 32 })
         assertTrue(renderNativeVectorAscii(scene, 1, 1).lines().size <= 32)
     }
+
+    @Test fun lessonBlocksCanCarryAnOptionalValidatedVectorScene() {
+        val blocks = parseNativeLessonBlocks(
+            """[{"type":"concept","title":"Forces","content":"A force changes motion.","visual":{
+                "width":100,"height":60,"description":"Force acting on a body",
+                "elements":[{"type":"arrow","points":[{"x":10,"y":30},{"x":90,"y":30}],"label":"F"}]
+            }}]""",
+        )
+        assertEquals(1, blocks.size)
+        assertNotNull(blocks.single().visual)
+        assertEquals("Force acting on a body", blocks.single().visual!!.description)
+        val legacy = parseNativeLessonBlocks(
+            """[{"type":"concept","content":"A force changes motion."}]""",
+        )
+        assertEquals(null, legacy.single().visual)
+    }
+
 }
