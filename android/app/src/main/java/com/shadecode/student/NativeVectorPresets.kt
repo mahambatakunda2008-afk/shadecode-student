@@ -126,6 +126,24 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
             ve("bubble-2", "circle", vp(55f, 33f), radius = 2f, palette = "accent"),
             ve("label", "text", vp(35f, 94f), label = "solution"),
         )
+        "wave-interference", "constructive-interference" -> listOf(
+            ve("equilibrium", "line", vp(8f, 52f), vp(92f, 52f), palette = "muted"),
+            ve("wave-one", "polyline",
+                vp(10f, 52f), vp(20f, 44f), vp(30f, 36f), vp(40f, 44f),
+                vp(50f, 52f), vp(60f, 60f), vp(70f, 68f), vp(80f, 60f),
+                vp(90f, 52f), palette = "secondary"),
+            ve("wave-two", "polyline",
+                vp(10f, 52f), vp(20f, 44f), vp(30f, 36f), vp(40f, 44f),
+                vp(50f, 52f), vp(60f, 60f), vp(70f, 68f), vp(80f, 60f),
+                vp(90f, 52f), palette = "secondary"),
+            ve("resultant", "polyline",
+                vp(10f, 52f), vp(20f, 36f), vp(30f, 20f), vp(40f, 36f),
+                vp(50f, 52f), vp(60f, 68f), vp(70f, 84f), vp(80f, 68f),
+                vp(90f, 52f), palette = "accent"),
+            ve("wave-one-label", "text", vp(12f, 29f), label = "wave 1"),
+            ve("wave-two-label", "text", vp(12f, 39f), label = "wave 2"),
+            ve("result-label", "text", vp(60f, 15f), label = "resultant"),
+        )
         "refraction" -> listOf(
             ve("boundary", "line", vp(8f, 50f), vp(92f, 50f), palette = "secondary"),
             ve("normal", "line", vp(50f, 8f), vp(50f, 92f), palette = "muted"),
@@ -269,6 +287,7 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
         "chemistry", "beaker" -> "A beaker containing a solution with a visible liquid level and bubbles."
         "electrolysis", "electrolytic-cell" -> "An electrolytic cell showing electrodes, electrolyte and gas bubbles."
         "refraction" -> "A ray bends towards the normal as it enters a more optically dense medium."
+        "wave-interference", "constructive-interference" -> "Two in-phase waves combine to produce a resultant wave with greater amplitude."
         "computing", "logic-gate" -> "A simple AND logic gate with two inputs and one output."
         "plant-cell" -> "A simplified plant cell showing its cell wall, membrane, large vacuole and chloroplasts."
         "titration" -> "A simplified titration setup with a burette above a conical flask."
