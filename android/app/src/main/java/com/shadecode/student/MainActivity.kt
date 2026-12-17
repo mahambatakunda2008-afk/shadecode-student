@@ -1001,14 +1001,24 @@ internal fun LearnNativeScreen(
         }
         refreshing = true
         try {
-            val remote = withContext(Dispatchers.IO) { api.loadLessons(session, subjectId) }
-            withContext(Dispatchers.IO) {
-                // Replace the remote snapshot atomically, including an authoritative
-                // empty response. Local lessons survive; failed requests never reach
-                // this point and leave the existing cache untouched.
-                database.lessons().replaceRemoteSubject(subjectId, remote)
+            try {
+                val remote = withContext(Dispatchers.IO) { api.loadLessons(session, subjectId) }
+                withContext(Dispatchers.IO) {
+                    // Replace the remote snapshot atomically, including an authoritative
+                    // empty response. Local lessons survive; failed requests never reach
+                    // this point and leave the existing cache untouched.
+                    database.lessons().replaceRemoteSubject(subjectId, remote)
+                }
+                lessons = withContext(Dispatchers.IO) {
+                    database.lessons().forSubject(subjectId).filterNot { isNativeTeacherTutorialId(it.id) }
+                }
+                offline = false
+            } catch (_: Exception) {
+                offline = true
             }
-            lessons = withContext(Dispatchers.IO) { database.lessons().forSubject(subjectId).filterNot { isNativeTeacherTutorialId(it.id) } }
+
+            // Teacher tutorials are an independent curriculum source. A failure in
+            // the generated-lesson endpoint must not prevent this feed from loading.
             val selectedSubject = subjects.firstOrNull { it.id == subjectId }
             if (selectedSubject != null) {
                 runCatching {
@@ -1017,8 +1027,9 @@ internal fun LearnNativeScreen(
                     }
                 }.onSuccess { teacherTutorials = it }
             }
-            offline = false
-        } catch (_: Exception) { offline = true } finally { refreshing = false }
+        } finally {
+            refreshing = false
+        }
     }
     fun openTeacherTutorial(tutorial: NativeTeacherTutorialSummary) {
         if (openingTeacherTutorialId != null) return
