@@ -45,7 +45,8 @@ fun DesktopEntry() {
                 runCatching { accountManager.refreshLearningSnapshot() }
                     .onSuccess { snapshot ->
                         contentRevision++
-                        syncMessage = "${snapshot.subjects.size} subjects · ${snapshot.lessonCount} lessons refreshed"
+                        val synced = runCatching { accountManager.syncPendingProgress() }.getOrDefault(0)
+                        syncMessage = "${snapshot.subjects.size} subjects · ${snapshot.lessonCount} lessons · $synced updates synced"
                     }
                     .onFailure { failure ->
                         syncMessage = "Offline cache · ${failure.message ?: "sync unavailable"}"
@@ -67,6 +68,13 @@ fun DesktopEntry() {
             database = requireNotNull(accountManager.currentDatabase()),
             contentRevision = contentRevision,
             syncMessage = syncMessage,
+            onSyncProgress = {
+                Thread({
+                    runCatching { accountManager.syncPendingProgress() }
+                        .onSuccess { count -> syncMessage = if (count > 0) "$count progress updates synced" else "Progress saved locally · sync current" }
+                        .onFailure { syncMessage = "Progress saved locally · waiting for connection" }
+                }, "shadecode-progress-sync").apply { isDaemon = true }.start()
+            },
         )
         else -> SignInScreen(
             initialConfig = config,
@@ -92,7 +100,8 @@ fun DesktopEntry() {
                         runCatching { accountManager.refreshLearningSnapshot() }
                             .onSuccess { snapshot ->
                                 contentRevision++
-                                syncMessage = "${snapshot.subjects.size} subjects · ${snapshot.lessonCount} lessons downloaded"
+                                val synced = runCatching { accountManager.syncPendingProgress() }.getOrDefault(0)
+                                syncMessage = "${snapshot.subjects.size} subjects · ${snapshot.lessonCount} lessons · $synced updates synced"
                             }
                             .onFailure { failure ->
                                 syncMessage = "Signed in · local workspace ready · ${failure.message ?: "content sync unavailable"}"
