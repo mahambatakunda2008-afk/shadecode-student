@@ -64,9 +64,42 @@ Deno.serve(async (request: Request) => {
     const { data: { user }, error: authError } = await userClient.auth.getUser(token);
     if (authError || !user) return json({ error: "Invalid or expired session." }, 401);
     const declaredLength = Number(request.headers.get("content-length") ?? "0");
-    if (declaredLength > 20_000) return json({ error: "Speech request is too large." }, 413);
-    const body = await request.json().catch(() => null);
-    if (!body || body.textConsent !== true) return json({ error: "Explicit text-processing consent is required." }, 403);
+    if (Number.isFinite(declaredLength) && declaredLength > 20_000) {
+      return json({ error: "Speech request is too large." }, 413);
+    }
+    // Enforce the limit while reading, not only from Content-Length: callers
+    // may omit that header or use a streamed request body.
+    const reader = request.body?.getReader();
+    if (!reader) return json({ error: "A speech request body is required." }, 400);
+    const bodyChunks: Uint8Array[] = [];
+    let bodyLength = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bodyLength += value.byteLength;
+      if (bodyLength > 20_000) {
+        await reader.cancel();
+        return json({ error: "Speech request is too large." }, 413);
+      }
+      bodyChunks.push(value);
+    }
+    const bodyBytes = new Uint8Array(bodyLength);
+    let bodyOffset = 0;
+    for (const chunk of bodyChunks) {
+      bodyBytes.set(chunk, bodyOffset);
+      bodyOffset += chunk.byteLength;
+    }
+    let body: Record<string, unknown>;
+    try {
+      const parsed: unknown = JSON.parse(new TextDecoder().decode(bodyBytes));
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return json({ error: "Invalid speech request." }, 400);
+      }
+      body = parsed as Record<string, unknown>;
+    } catch {
+      return json({ error: "Invalid speech request." }, 400);
+    }
+    if (body.textConsent !== true) return json({ error: "Explicit text-processing consent is required." }, 403);
     const text = typeof body.text === "string" ? body.text.trim() : "";
     if (!text || text.length > 3000) return json({ error: "Text must contain 1 to 3000 characters." }, 400);
     const voice = typeof body.voice === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(body.voice) ? body.voice : "Kore";
