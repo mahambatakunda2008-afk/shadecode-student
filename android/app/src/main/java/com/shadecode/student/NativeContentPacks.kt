@@ -89,51 +89,26 @@ internal fun NativeContentPacksScreen(
     fun beginDownload(topic: String) {
         val subject = selectedSubject ?: return
         if (busyTopic != null) return
-        scope.launch {
-            val connection = NativeConnectionMonitor.current(context)
-            if (!connection.connected) {
-                message = "Connect to the internet before downloading a lesson pack."
-                return@launch
-            }
-            if (connection.dataSaverEnabled) {
-                message = "Android Data Saver is restricting background data. Turn it off for Shadecode Student, then retry this pack."
-                return@launch
-            }
-            val before = NativeDataUsageTracker.sample(context)
-            if (!NativeDataBudgetPolicy.mayStartOptionalLargeTransfer(before, explicitlyApproved = true)) {
-                message = if (!before.supported) {
-                    "Android cannot measure this app's data use reliably, so optional lesson-pack downloads are paused."
-                } else {
-                    "Your daily data budget has been reached. Increase the budget or try again after the local-day reset."
-                }
-                return@launch
-            }
-            busyTopic = topic
-            message = "Preparing $topic…"
-            try {
-                val downloaded = withContext(Dispatchers.IO) {
-                    val lessons = api.loadLessons(session, subject.id, topic, 10) {
-                        val usage = NativeDataUsageTracker.sample(context)
-                        usage.supported && !usage.budgetReached
-                    }
-                    val after = NativeDataUsageTracker.sample(context)
-                    if (!after.supported || after.budgetReached) throw NativeContentSyncPausedException()
-                    if (lessons.isEmpty()) {
-                        throw IllegalStateException("No readable lessons were returned for this topic. Your existing offline copy was kept.")
-                    }
-                    database.lessons().replaceRemoteTopic(subject.id, topic, lessons)
-                    lessons.size
-                }
-                message = "$downloaded lessons saved offline for $topic."
-                refreshCatalog(subject)
-            } catch (_: NativeContentSyncPausedException) {
-                message = "The daily data budget was reached during this download. The previous offline pack was left unchanged."
-            } catch (error: Exception) {
-                message = error.message ?: "The pack could not be downloaded. Your previous offline copy was kept."
-            } finally {
-                busyTopic = null
-            }
+        val connection = NativeConnectionMonitor.current(context)
+        if (!connection.connected) {
+            message = "Connect to the internet before downloading a lesson pack."
+            return
         }
+        if (connection.dataSaverEnabled) {
+            message = "Android Data Saver is restricting background data. Turn it off for Shadecode Student, then retry this pack."
+            return
+        }
+        val usage = NativeDataUsageTracker.sample(context)
+        if (!NativeDataBudgetPolicy.mayStartOptionalLargeTransfer(usage, explicitlyApproved = true)) {
+            message = if (!usage.supported) {
+                "Android cannot measure this app's data use reliably, so optional lesson-pack downloads are paused."
+            } else {
+                "Your daily data budget has been reached. Increase the budget or try again after the local-day reset."
+            }
+            return
+        }
+        NativeLessonPackWorker.enqueue(context, session.userId, subject.id, topic)
+        message = "Download queued for $topic. Shadecode Student will continue it in the background when the connection and data budget allow."
     }
 
     if (pendingDownload != null) {
@@ -251,12 +226,12 @@ internal fun NativeContentPacksScreen(
             }
         }
         if (busyTopic != null) {
-            item { Text("Downloading $busyTopic in small pages. Keep Shadecode Student open for this first version.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item { Text("A lesson-pack download is being prepared in the background. You can leave this screen while it runs.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         message?.let { current -> item { Text(current, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
         item {
             Text(
-                "Downloads are explicit and use small paged requests. If the connection or daily budget stops the transfer, the existing saved topic remains intact. Topic-pack refreshes currently fetch a fresh snapshot; incremental background refresh continues to use the subject change feed.",
+                "Downloads are explicit and use small paged requests. If the connection or daily budget stops the transfer, the existing saved topic remains intact. Topic-pack downloads run as durable background work. If the connection, Data Saver, or daily budget pauses a transfer, the previous saved topic remains intact; retry when conditions allow.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
