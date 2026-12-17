@@ -1,5 +1,7 @@
 package com.shadecode.student
 
+import android.graphics.Paint
+import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -16,12 +18,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
-import android.graphics.Paint
-import android.provider.Settings
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.Role
 import kotlin.math.atan2
 import kotlin.math.min
 
@@ -30,6 +29,8 @@ internal fun NativeVectorSceneView(
     scene: NativeVectorScene,
     modifier: Modifier = Modifier,
     reducedMotion: Boolean? = null,
+    playing: Boolean = true,
+    replayKey: Int = 0,
 ) {
     val context = LocalContext.current
     val systemAnimationsEnabled = remember(context) {
@@ -38,13 +39,19 @@ internal fun NativeVectorSceneView(
         }.getOrDefault(true)
     }
     val skipAnimation = reducedMotion ?: !systemAnimationsEnabled
-    val progress = remember(scene) { Animatable(if (skipAnimation || scene.durationMillis == 0L) 1f else 0f) }
-    LaunchedEffect(scene, skipAnimation) {
+    // A changed replay key creates a fresh clock. Pausing cancels the effect without
+    // resetting Animatable, so resuming continues from the exact visible frame.
+    val progress = remember(scene, replayKey) {
+        Animatable(if (skipAnimation || scene.durationMillis == 0L) 1f else 0f)
+    }
+    LaunchedEffect(scene, progress, playing, skipAnimation) {
         if (skipAnimation || scene.durationMillis == 0L) {
             progress.snapTo(1f)
-        } else {
-            progress.snapTo(0f)
-            progress.animateTo(1f, tween(scene.durationMillis.toInt().coerceIn(250, 10_000)))
+        } else if (playing && progress.value < 1f) {
+            val remaining = nativeVectorRemainingDurationMillis(scene.durationMillis, progress.value)
+            if (remaining > 0L) {
+                progress.animateTo(1f, tween(remaining.toInt().coerceIn(1, 60_000)))
+            }
         }
     }
     Canvas(
