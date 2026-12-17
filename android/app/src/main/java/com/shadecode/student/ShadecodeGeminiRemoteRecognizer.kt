@@ -1,5 +1,8 @@
 package com.shadecode.student
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
 /**
  * Optional online recognition adapter. The server owns provider credentials;
  * the Android client never receives or stores a Gemini API key.
@@ -35,11 +38,13 @@ internal class ShadecodeGeminiRemoteRecognizer(
                 ShadecodeSpeechRecognitionFailure.DataUploadNotPermitted,
             )
         }
-        val response = api.transcribeSpeechOnline(
-            session = session,
-            pcm16Mono = audio.pcm16Mono,
-            audioConsent = request.allowAudioUpload,
-        )
+        val response = withContext(Dispatchers.IO) {
+            api.transcribeSpeechOnline(
+                session = session,
+                pcm16Mono = audio.pcm16Mono,
+                audioConsent = request.allowAudioUpload,
+            )
+        }
         val text = response.optString("transcript").trim()
         if (text.isBlank()) {
             return ShadecodeSpeechRecognitionOutcome.Failure(
