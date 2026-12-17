@@ -64,7 +64,9 @@ endif()
 
 set(FLITE_INSTALL_DIR "${CMAKE_CURRENT_BINARY_DIR}/flite-install")
 set(FLITE_SOURCE_DIR "${CMAKE_CURRENT_BINARY_DIR}/flite-src")
-set(FLITE_CFLAGS "-O2 -fPIC --target=${FLITE_CLANG_TARGET}${CMAKE_SYSTEM_VERSION} --sysroot=${CMAKE_SYSROOT}")
+# Compile Flite against the app minimum API. The parent Android toolchain may target a newer compile SDK that the installed NDK does not expose as an Android platform API.
+set(FLITE_ANDROID_API 26)
+set(FLITE_CFLAGS "-O2 -fPIC --target=${FLITE_CLANG_TARGET}${FLITE_ANDROID_API} --sysroot=${CMAKE_SYSROOT}")
 
 ExternalProject_Add(flitetts_external
     GIT_REPOSITORY https://github.com/grammatek/Flite.git
