@@ -111,7 +111,7 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.10.1")
     implementation("com.google.firebase:firebase-messaging:24.1.2")
     // Offline speech recognition runtime. Model weights are installed separately, never bundled in the APK.
-    implementation("com.github.k2-fsa:sherpa-onnx:v2.0.1")
+    implementation("com.github.k2-fsa:sherpa-onnx:v2.0.1") {\n        // The AAR already contains the JVM API classes; exclude the duplicate JAR.\n        exclude(group = "com.github.k2-fsa", module = "sherpa-onnx-jvm")\n    }
     // BZip2/TAR reader for the official compressed Omnilingual ASR model pack.
     implementation("org.apache.commons:commons-compress:1.28.0")
     implementation("com.google.mlkit:genai-prompt:1.0.0-beta4")
