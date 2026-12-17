@@ -102,7 +102,9 @@ internal fun decodeNativePracticeAnswers(encoded: String, questions: List<Native
         if (index >= array.length() || array.isNull(index)) {
             null
         } else {
-            array.optInt(index).takeIf { it in questions[index].options.indices }
+            val raw = array.opt(index)
+            val optionIndex = (raw as? Number)?.toInt()?.takeIf { raw.toDouble() == it.toDouble() }
+            optionIndex?.takeIf { it in questions[index].options.indices }
         }
     }
 }.getOrDefault(List(questions.size) { null })
