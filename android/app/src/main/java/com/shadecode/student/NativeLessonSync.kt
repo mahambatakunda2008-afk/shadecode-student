@@ -102,14 +102,18 @@ internal fun parseNativeLessonTopicCatalog(rows: org.json.JSONArray): List<Strin
     return topics.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it })
 }
 
+internal fun nativePostgrestQuotedValue(value: String): String =
+    "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
 internal fun nativeLessonTopicCatalogCursorFilter(topic: String, id: String): String {
     require(id.isNotBlank())
-    val expression = "(topic.gt.$topic,and(topic.eq.$topic,id.gt.$id))"
+    val quotedTopic = nativePostgrestQuotedValue(topic)
+    val expression = "(topic.gt.$quotedTopic,and(topic.eq.$quotedTopic,id.gt.$id))"
     return "&or=" + java.net.URLEncoder.encode(expression, "UTF-8").replace("+", "%20")
 }
 
 internal fun nativeLessonTopicFilter(topic: String): String =
-    "&topic=eq." + java.net.URLEncoder.encode(topic, "UTF-8").replace("+", "%20")
+    "&topic=eq." + java.net.URLEncoder.encode(nativePostgrestQuotedValue(topic), "UTF-8").replace("+", "%20")
 
 internal data class NativeLessonChangePage(
     val nextRevision: Long,
