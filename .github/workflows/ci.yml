@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, fix/exam-hub-subject-access, fix/library-subject-access-followup]
+    branches: [main, feat/low-data-foundation, fix/exam-hub-subject-access, fix/library-subject-access-followup]
   pull_request:
     branches: [main, fix/exam-hub-subject-access]
 
