@@ -1,3 +1,5 @@
+import { validateNativeVectorScene, type NativeVectorScene } from "./native-vector-scene";
+
 export type TutorialBlockType = "text" | "image" | "diagram" | "sketch" | "video" | "audio" | "graph" | "table";
 
 export interface TutorialBlock {
@@ -12,6 +14,7 @@ export interface TutorialBlock {
   providerId?: string;
   transcript?: string;
   data?: Record<string, unknown>;
+  visual?: NativeVectorScene;
 }
 
 const BLOCK_TYPES = new Set<TutorialBlockType>(["text", "image", "diagram", "sketch", "video", "audio", "graph", "table"]);
@@ -89,6 +92,12 @@ export function validateTutorialBlocks(value: unknown, authorId: string): { ok: 
         block.provider = "drive";
         block.providerId = id;
       } else return { ok: false, error: "Only YouTube and Google Drive video links are supported." };
+    }
+
+    if (item.visual !== undefined) {
+      const visual = validateNativeVectorScene(item.visual);
+      if (!visual.ok) return { ok: false, error: visual.error };
+      block.visual = visual.scene;
     }
 
     if (block.type === "graph" || block.type === "table") {
