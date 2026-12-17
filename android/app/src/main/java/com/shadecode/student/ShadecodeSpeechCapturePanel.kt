@@ -5,6 +5,8 @@ import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -17,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -46,7 +49,7 @@ import kotlinx.coroutines.withContext
  * service is used. Captured PCM stays in memory and is discarded after use.
  */
 @Composable
-internal fun ShadecodeSpeechCapturePanel(onTranscript: (String) -> Unit) {
+internal fun ShadecodeSpeechCapturePanel(session: NativeSession, onTranscript: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val modelDirectory = remember(context) {
@@ -55,8 +58,17 @@ internal fun ShadecodeSpeechCapturePanel(onTranscript: (String) -> Unit) {
     val recognizer = remember(modelDirectory) {
         ShadecodeSherpaOmnilingualRecognizer(modelDirectory)
     }
-    val service = remember(recognizer) {
-        ShadecodeSpeechRecognitionService(listOf(recognizer)) { false }
+    val remoteRecognizer = remember(session.accessToken) {
+        ShadecodeGeminiRemoteRecognizer(session, NativeApi())
+    }
+    val service = remember(recognizer, remoteRecognizer) {
+        ShadecodeSpeechRecognitionService(listOf(recognizer, remoteRecognizer)) {
+            val manager = context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val network = manager.activeNetwork
+            val capabilities = network?.let(manager::getNetworkCapabilities)
+            capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
+                capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        }
     }
     var permissionGranted by remember {
         mutableStateOf(
@@ -66,10 +78,11 @@ internal fun ShadecodeSpeechCapturePanel(onTranscript: (String) -> Unit) {
     }
     var recording by remember { mutableStateOf(false) }
     var processing by remember { mutableStateOf(false) }
+    var onlineAudioConsent by remember { mutableStateOf(false) }
     var status by remember {
         mutableStateOf(
             if (recognizer.isReady) "Shadecode offline speech model is ready."
-            else "Speech model not installed yet. Captured speech is never sent to a cloud service.",
+            else "Offline model not installed. Online recognition is available only when you explicitly allow audio upload.",
         )
     }
     var transcript by remember { mutableStateOf("") }
@@ -168,7 +181,9 @@ internal fun ShadecodeSpeechCapturePanel(onTranscript: (String) -> Unit) {
                                 ShadecodeSpeechLanguage.SHONA,
                                 ShadecodeSpeechLanguage.ENGLISH_ZIMBABWE,
                             ),
-                            requireOffline = true,
+                            requireOffline = !onlineAudioConsent,
+                            allowOnlineEnhancement = onlineAudioConsent,
+                            allowAudioUpload = onlineAudioConsent,
                         ),
                     )
                     when (outcome) {
@@ -184,7 +199,13 @@ internal fun ShadecodeSpeechCapturePanel(onTranscript: (String) -> Unit) {
                                     "The offline speech engine is unavailable."
                                 ShadecodeSpeechRecognitionFailure.NoSpeechDetected ->
                                     "No speech detected. Try a clearer or longer recording."
-                                else -> "Speech recognition could not complete. Check the installed model pack."
+                                ShadecodeSpeechRecognitionFailure.NetworkUnavailable ->
+                                    "No validated internet connection. The recording was not uploaded."
+                                ShadecodeSpeechRecognitionFailure.OnlineRecognitionNotPermitted ->
+                                    "Online recognition is not enabled. Allow audio upload or install the offline model."
+                                ShadecodeSpeechRecognitionFailure.DataUploadNotPermitted ->
+                                    "Audio upload was not permitted. The recording stayed on this device."
+                                else -> "Speech recognition could not complete. Check the installed model pack or online service."
                             }
                         }
                     }
@@ -207,14 +228,14 @@ internal fun ShadecodeSpeechCapturePanel(onTranscript: (String) -> Unit) {
         ) {
             Text("Shadecode Speech", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(
-                "App-owned microphone capture with bundled offline recognition for Shona and Zimbabwean English. Audio is processed locally and is not uploaded.",
+                "App-owned recording for Shona and Zimbabwean English. Local recognition is preferred; cloud transcription is used only with the separate consent above.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(
                     onClick = { if (recording) stopAndRecognize() else beginCapture() },
-                    enabled = !processing && (recording || recognizer.isReady),
+                    enabled = !processing && (recording || recognizer.isReady || onlineAudioConsent),
                     modifier = Modifier.weight(1f),
                 ) {
                     Text(if (recording) "Stop and transcribe" else "Record speech")
