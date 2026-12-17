@@ -13,6 +13,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +36,7 @@ import kotlinx.coroutines.withContext
 internal fun NativeDataUsageScreen(padding: PaddingValues) {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
     var snapshot by remember { mutableStateOf<NativeDataUsageSnapshot?>(null) }
     var budgetMb by remember { mutableStateOf("50") }
     var warningPercent by remember { mutableStateOf("80") }
@@ -43,6 +48,13 @@ internal fun NativeDataUsageScreen(padding: PaddingValues) {
             budgetMb = (it.dailyBudgetBytes / (1024L * 1024L)).toString()
             warningPercent = it.warningPercent.toString()
         }
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) scope.launch { refresh() }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     LaunchedEffect(Unit) { refresh() }
 
