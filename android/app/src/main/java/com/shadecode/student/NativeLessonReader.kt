@@ -148,6 +148,9 @@ fun NativeLessonReader(
             .distinct()
             .take(NativeTeacherMediaPackWorker.MAX_IMAGES)
     }
+    // Each optional image is capped at 2 MiB. Show the actual pack's upper bound,
+    // rather than the four-image global ceiling when this tutorial has fewer images.
+    val tutorialMediaPackMaxMiB = tutorialMediaPaths.size * 2
     val mediaPackWorkName = remember(session.userId, lesson.id) {
         NativeTeacherMediaPackWorker.uniqueWorkName(session.userId, lesson.id)
     }
@@ -278,7 +281,7 @@ fun NativeLessonReader(
                         ) {
                             Text("Tutorial images", fontWeight = FontWeight.Bold)
                             Text(
-                                "Save up to ${tutorialMediaPaths.size} images in the background for offline reading. Maximum pack size: 8 MiB.",
+                                "Save up to ${tutorialMediaPaths.size} images in the background for offline reading. Maximum download: ${tutorialMediaPackMaxMiB} MiB.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -315,7 +318,7 @@ fun NativeLessonReader(
                                 AlertDialog(
                                     onDismissRequest = { confirmMeteredMediaPack = false },
                                     title = { Text("Use mobile data?") },
-                                    text = { Text("Save up to 8 MiB of tutorial images using mobile data. Your daily data budget still applies.") },
+                                    text = { Text("Save up to ${tutorialMediaPackMaxMiB} MiB of tutorial images using mobile data. Your daily data budget still applies.") },
                                     confirmButton = {
                                         TextButton(onClick = {
                                             confirmMeteredMediaPack = false
@@ -495,14 +498,6 @@ private fun NativeLessonBlockCard(
                     }
                     mediaError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 }
-                block.caption?.takeIf { it.isNotBlank() }?.let {
-                    Spacer(Modifier.height(5.dp))
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
                 if (confirmMeteredMedia) {
                     AlertDialog(
                         onDismissRequest = { confirmMeteredMedia = false },
@@ -564,6 +559,16 @@ private fun NativeLessonBlockCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+            }
+            // Captions belong to the content block, not only to its downloaded image.
+            // This keeps teacher explanations visible for offline images and vector diagrams.
+            block.caption?.takeIf { it.isNotBlank() }?.let {
+                Spacer(Modifier.height(5.dp))
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             if (block.formula != null) {
                 Spacer(Modifier.height(12.dp))
