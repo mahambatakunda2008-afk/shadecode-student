@@ -486,8 +486,7 @@ private fun StudentShell(session: NativeSession, onSignOut: () -> Unit, sessionS
                     try {
                         val remoteSubjects = withContext(Dispatchers.IO) { api.loadSubjects(session, updated) }
                         withContext(Dispatchers.IO) {
-                            database.subjects().clear()
-                            if (remoteSubjects.isNotEmpty()) database.subjects().replaceAll(remoteSubjects)
+                            database.subjects().replaceSnapshot(remoteSubjects)
                         }
                         subjects = withContext(Dispatchers.IO) { database.subjects().all() }
                     } catch (e: Exception) {
