@@ -20,6 +20,7 @@ class NativeTeacherTutorialsTest {
         assertEquals(1, summaries.size)
         assertEquals("Forces", summaries.single().title)
         assertEquals("11111111-1111-4111-8111-111111111111", summaries.single().id)
+        assertEquals(2, summaries.single().version)
     }
 
     @Test fun detailParserKeepsTextAndNativeVectorBlocksForOfflineReading() {
@@ -32,6 +33,7 @@ class NativeTeacherTutorialsTest {
                 "topic":"Forces",
                 "summary":"Representing forces",
                 "published_at":"2026-12-17T10:00:00Z",
+                "version":3,
                 "blocks":[
                   {"id":"a","type":"text","title":"What is a force?","content":"A force is a push or pull."},
                   {"id":"b","type":"graph","title":"Force vector","content":"The arrow shows direction.","data":{"points":[]},"visual":{"width":100,"height":60,"description":"Force to the right","elements":[{"id":"force","type":"arrow","points":[{"x":10,"y":30},{"x":90,"y":30}],"label":"F"}]}},
@@ -46,6 +48,7 @@ class NativeTeacherTutorialsTest {
         assertNotNull(lesson)
         assertEquals("local:teacher-tutorial:11111111-1111-4111-8111-111111111111", lesson?.id)
         assertEquals("subject-physics", lesson?.subjectId)
+        assertEquals(3, lesson?.teacherTutorialVersion)
         val blocks = parseNativeLessonBlocks(lesson!!.blocksJson)
         assertEquals(3, blocks.size)
         assertEquals("A force is a push or pull.", blocks[0].content)
