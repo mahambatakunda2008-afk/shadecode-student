@@ -129,6 +129,44 @@ interface NativeLessonDao {
     }
 }
 
+@Entity(tableName = "lesson_sync_state")
+data class NativeLessonSyncStateEntity(
+    @PrimaryKey val subjectId: String,
+    val revision: Long,
+)
+
+@androidx.room.Dao
+interface NativeLessonSyncDao {
+    @androidx.room.Query("SELECT * FROM lesson_sync_state WHERE subjectId = :subjectId LIMIT 1")
+    suspend fun state(subjectId: String): NativeLessonSyncStateEntity?
+
+    @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun saveState(state: NativeLessonSyncStateEntity)
+
+    @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun upsertLessons(lessons: List<NativeLessonEntity>)
+
+    @androidx.room.Query("DELETE FROM lessons WHERE subjectId = :subjectId AND id IN (:lessonIds) AND id NOT LIKE 'local:%'")
+    suspend fun deleteRemoteIds(subjectId: String, lessonIds: List<String>)
+
+    @androidx.room.Query("DELETE FROM lessons WHERE subjectId = :subjectId AND id NOT LIKE 'local:%'")
+    suspend fun clearRemoteSubject(subjectId: String)
+
+    @androidx.room.Transaction
+    suspend fun replaceSnapshot(subjectId: String, lessons: List<NativeLessonEntity>, revision: Long) {
+        clearRemoteSubject(subjectId)
+        if (lessons.isNotEmpty()) upsertLessons(lessons)
+        saveState(NativeLessonSyncStateEntity(subjectId, revision))
+    }
+
+    @androidx.room.Transaction
+    suspend fun applyDelta(subjectId: String, lessons: List<NativeLessonEntity>, deletedIds: List<String>, revision: Long) {
+        if (lessons.isNotEmpty()) upsertLessons(lessons)
+        if (deletedIds.isNotEmpty()) deleteRemoteIds(subjectId, deletedIds)
+        saveState(NativeLessonSyncStateEntity(subjectId, revision))
+    }
+}
+
 @androidx.room.Dao
 interface NativeProgressDao {
     @androidx.room.Query("SELECT * FROM lesson_progress WHERE accountId = :accountId AND lessonId = :lessonId LIMIT 1")
@@ -213,13 +251,14 @@ interface NativePracticeAttemptDao {
 }
 
 @Database(
-    entities = [NativeSubjectEntity::class, NativeLessonEntity::class, NativeLessonProgressEntity::class, NativePendingSyncEntity::class, NativeExamAttemptEntity::class, NativeExamHistoryEntity::class, NativePracticeAttemptEntity::class],
-    version = 10,
+    entities = [NativeSubjectEntity::class, NativeLessonEntity::class, NativeLessonSyncStateEntity::class, NativeLessonProgressEntity::class, NativePendingSyncEntity::class, NativeExamAttemptEntity::class, NativeExamHistoryEntity::class, NativePracticeAttemptEntity::class],
+    version = 11,
     exportSchema = false,
 )
 abstract class NativeDatabase : RoomDatabase() {
     abstract fun subjects(): NativeSubjectDao
     abstract fun lessons(): NativeLessonDao
+    abstract fun lessonSync(): NativeLessonSyncDao
     abstract fun progress(): NativeProgressDao
     abstract fun sync(): NativeSyncDao
     abstract fun examAttempts(): NativeExamAttemptDao
@@ -359,6 +398,18 @@ abstract class NativeDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS lesson_sync_state (
+                        subjectId TEXT NOT NULL,
+                        revision INTEGER NOT NULL,
+                        PRIMARY KEY(subjectId)
+                    )
+                """.trimIndent())
+            }
+        }
+
         private val instances = java.util.concurrent.ConcurrentHashMap<String, NativeDatabase>()
         @Volatile private var applicationContext: Context? = null
 
@@ -390,7 +441,7 @@ abstract class NativeDatabase : RoomDatabase() {
                 Room.databaseBuilder(app, NativeDatabase::class.java, name)
                     // Version 1 already contains subjects, lesson_progress and pending_sync.
                     // Add the lesson cache without wiping offline progress or queued work.
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
                     .build()
             }
         }
