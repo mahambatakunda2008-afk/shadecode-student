@@ -128,14 +128,19 @@ internal class NativeLessonPackWorker(
                 )
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
                 .build()
-            val workKey = java.security.MessageDigest.getInstance("SHA-256")
-                .digest("$subjectId\u0000$topic".toByteArray(Charsets.UTF_8))
-                .joinToString("") { byte -> (byte.toInt() and 0xff).toString(16).padStart(2, '0') }
             WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
-                "shadecode-topic-pack-${NativeDatabase.accountStorageKey(accountId)}-$workKey",
+                uniqueWorkName(accountId, subjectId, topic),
                 ExistingWorkPolicy.REPLACE,
                 request,
             )
+        }
+
+        fun uniqueWorkName(accountId: String, subjectId: String, topic: String): String {
+            require(accountId.isNotBlank() && subjectId.isNotBlank() && topic.isNotBlank())
+            val workKey = java.security.MessageDigest.getInstance("SHA-256")
+                .digest("$subjectId\u0000$topic".toByteArray(Charsets.UTF_8))
+                .joinToString("") { byte -> (byte.toInt() and 0xff).toString(16).padStart(2, '0') }
+            return "shadecode-topic-pack-${NativeDatabase.accountStorageKey(accountId)}-$workKey"
         }
     }
 }
