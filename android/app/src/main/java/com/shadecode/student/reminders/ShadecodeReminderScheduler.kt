@@ -100,7 +100,7 @@ object ShadecodeReminderScheduler {
         return AlarmResult.SCHEDULED
     }
 
-    private fun nextOccurrence(
+    internal fun nextOccurrence(
         afterMillis: Long,
         localTime: LocalTime,
         daysOfWeek: Set<Int>,
