@@ -8,15 +8,15 @@ import kotlin.test.assertTrue
 class NativeSubjectMatcherTest {
     @Test
     fun aliasesResolveToCanonicalSubjects() {
-        assertEquals("mathematics", NativeSubjectMatcher.key(" Maths "))
-        assertEquals("computer-science", NativeSubjectMatcher.key("Coding"))
-        assertEquals("ict", NativeSubjectMatcher.key("Information Technology"))
+        assertEquals("mathematics", NativeSubjectMatcherShared.key(" Maths "))
+        assertEquals("computer-science", NativeSubjectMatcherShared.key("Coding"))
+        assertEquals("ict", NativeSubjectMatcherShared.key("Information Technology"))
     }
 
     @Test
     fun matchingIsExactRatherThanSubstringBased() {
-        assertTrue(NativeSubjectMatcher.matchesAny("Mathematics", listOf("Maths")))
-        assertFalse(NativeSubjectMatcher.matchesAny("Mathematics", listOf("Additional Mathematics")))
-        assertFalse(NativeSubjectMatcher.matchesAny("", listOf("Mathematics")))
+        assertTrue(NativeSubjectMatcherShared.matchesAny("Mathematics", listOf("Maths")))
+        assertFalse(NativeSubjectMatcherShared.matchesAny("Mathematics", listOf("Additional Mathematics")))
+        assertFalse(NativeSubjectMatcherShared.matchesAny("", listOf("Mathematics")))
     }
 }
