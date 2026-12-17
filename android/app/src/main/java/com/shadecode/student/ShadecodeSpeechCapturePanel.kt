@@ -35,6 +35,7 @@ import androidx.core.content.ContextCompat
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -73,7 +74,7 @@ internal fun ShadecodeSpeechCapturePanel(onTranscript: (String) -> Unit) {
     }
     var transcript by remember { mutableStateOf("") }
     var captureJob by remember { mutableStateOf<Job?>(null) }
-    var activeRecorder by remember { mutableStateOf<AudioRecord?>(null) }
+    val activeRecorder = remember { AtomicReference<AudioRecord?>(null) }
     val stopRequested = remember { AtomicBoolean(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -86,8 +87,8 @@ internal fun ShadecodeSpeechCapturePanel(onTranscript: (String) -> Unit) {
     DisposableEffect(Unit) {
         onDispose {
             stopRequested.set(true)
-            runCatching { activeRecorder?.stop() }
-            activeRecorder?.release()
+            runCatching { activeRecorder.get()?.stop() }
+            activeRecorder.getAndSet(null)?.release()
             captureJob?.cancel()
         }
     }
@@ -97,7 +98,7 @@ internal fun ShadecodeSpeechCapturePanel(onTranscript: (String) -> Unit) {
         recording = false
         processing = true
         stopRequested.set(true)
-        runCatching { activeRecorder?.stop() }
+        runCatching { activeRecorder.get()?.stop() }
         status = "Processing locally on this device…"
     }
 
@@ -130,7 +131,7 @@ internal fun ShadecodeSpeechCapturePanel(onTranscript: (String) -> Unit) {
                     AudioFormat.ENCODING_PCM_16BIT,
                     maxOf(minimum * 2, 8_192),
                 )
-                activeRecorder = recorder
+                activeRecorder.set(recorder)
                 val output = ByteArrayOutputStream()
                 val buffer = ByteArray(4_096)
                 try {
@@ -142,7 +143,7 @@ internal fun ShadecodeSpeechCapturePanel(onTranscript: (String) -> Unit) {
                     while (!stopRequested.get() && output.size() < maximumBytes) {
                         val count = recorder.read(buffer, 0, buffer.size)
                         if (count > 0) output.write(buffer, 0, count)
-                        else if (count < 0) error("Microphone capture stopped unexpectedly.")
+                        else if (count < 0 && !stopRequested.get()) error("Microphone capture stopped unexpectedly.")
                     }
                     output.toByteArray()
                 } finally {
@@ -150,9 +151,11 @@ internal fun ShadecodeSpeechCapturePanel(onTranscript: (String) -> Unit) {
                         runCatching { recorder.stop() }
                     }
                     recorder.release()
-                    activeRecorder = null
+                    activeRecorder.compareAndSet(recorder, null)
                 }
             }
+            recording = false
+            processing = true
             try {
                 val bytes = pcm
                 if (bytes.isEmpty()) {
