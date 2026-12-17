@@ -39,6 +39,26 @@ class NativePracticeEngineTest {
         assertEquals("Mitochondrion", questions.single().answer)
     }
 
+    @Test fun extractsNestedWorkedReasoningForPracticeFeedback() {
+        val lesson = NativeLessonEntity(
+            id = "lesson-example",
+            subjectId = "subject-id",
+            topic = "Algebra",
+            title = "Linear equations",
+            description = "",
+            difficulty = "medium",
+            blocksJson = """[
+                {"type":"checkpoint","content":"Use the worked example to check your understanding.","example":{"question":"Solve 2x = 8","answer":"x = 4","reasoning":"Divide both sides by two to isolate x."}}
+            ]""",
+            progress = 0f,
+        )
+
+        val extracted = extractNativePractice(lesson).single()
+        assertEquals("Solve 2x = 8", extracted.prompt)
+        assertEquals("x = 4", extracted.answer)
+        assertEquals("Divide both sides by two to isolate x.", extracted.explanation)
+    }
+
     @Test fun snapshotsAndAnswersSurviveSerialization() {
         val original = listOf(question("B"), question("1"))
         val restored = decodeNativePracticeQuestions(encodeNativePracticeQuestions(original))
