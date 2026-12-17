@@ -48,6 +48,9 @@ begin
   if v_payload->>'title' <> 'Updated title' then
     raise exception 'Change feed did not return the latest lesson representation';
   end if;
+  if v_payload ? 'user_id' then
+    raise exception 'Change feed included an unnecessary ownership field';
+  end if;
 
   select max(revision) into v_revision
   from public.get_native_lesson_changes(v_subject,0,100);
