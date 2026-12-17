@@ -37,6 +37,7 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.shadecode.student.NativeSubjectMatcherShared
+import com.shadecode.student.desktop.storage.DesktopDatabase
 
 private val Ink = Color(0xFF0A1020)
 private val Panel = Color(0xFF111B30)
@@ -73,7 +74,7 @@ fun main() = application {
 }
 
 @Composable
-fun LearningWorkspace(accountEmail: String) {
+fun LearningWorkspace(accountEmail: String, accountId: String, database: DesktopDatabase, contentRevision: Int, syncMessage: String) {
     var selected by remember { mutableStateOf("Home") }
     MaterialTheme(
         colorScheme = darkColorScheme(
@@ -131,7 +132,7 @@ fun LearningWorkspace(accountEmail: String) {
                             Text(selected, color = White, style = MaterialTheme.typography.headlineMedium)
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("●  $accountEmail · Local workspace ready", color = Muted, style = MaterialTheme.typography.labelMedium)
+                            Column(horizontalAlignment = Alignment.End) { Text(accountEmail, color = White, style = MaterialTheme.typography.labelMedium); Text(syncMessage, color = Muted, style = MaterialTheme.typography.labelSmall) }
                             Spacer(Modifier.width(18.dp))
                             OutlinedButton(onClick = { selected = "Settings" }) { Text("Settings") }
                         }
@@ -141,6 +142,7 @@ fun LearningWorkspace(accountEmail: String) {
                     Spacer(Modifier.height(26.dp))
                     when (selected) {
                         "Home" -> HomeContent(onContinue = { selected = "Learn" }, onPlan = { selected = "Study plan" })
+                        "Learn" -> NativeLearnScreen(database = database, accountId = accountId, contentRevision = contentRevision)
                         else -> DestinationContent(selected)
                     }
                 }
