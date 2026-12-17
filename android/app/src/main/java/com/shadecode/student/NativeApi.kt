@@ -48,6 +48,7 @@ class NativeApi {
         val body = JSONObject()
             .put("text", text)
             .put("textConsent", true)
+            .put("language", "en-ZW")
             .put("voice", voice)
             .put("style", style)
         val response = JSONObject(
