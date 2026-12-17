@@ -20,6 +20,9 @@ begin
   insert into public.subjects(id,user_id,name) values
     (v_subject,v_user,'Feed subject'),
     (v_other_subject,v_other_user,'Other learner subject');
+  -- Seed another learner's event before switching to the authenticated test role.
+  insert into public.learn_lessons(id,user_id,subject_id,topic,title,description,difficulty,progress,blocks)
+  values(gen_random_uuid(),v_other_user,v_other_subject,'Private topic','Private title','Private','easy',0,'[]'::jsonb);
 
   perform set_config('request.jwt.claim.sub',v_user::text,true);
   perform set_config('request.jwt.claims',jsonb_build_object('sub',v_user::text,'role','authenticated')::text,true);
@@ -60,5 +63,9 @@ begin
   select count(*) into v_count
   from public.get_native_lesson_changes(v_other_subject,0,100);
   if v_count <> 0 then raise exception 'Cross-learner lesson changes were visible'; end if;
+
+  if public.get_native_lesson_change_watermark(v_subject) < 1 then
+    raise exception 'Lesson change watermark did not include the initial snapshot baseline';
+  end if;
 end $$;
 rollback;
