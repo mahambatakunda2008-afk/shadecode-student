@@ -128,7 +128,6 @@ fun NativeLearnScreen(database: DesktopDatabase, accountId: String) {
                     Spacer(Modifier.width(12.dp))
                     Text(subjects.firstOrNull { it.id == selectedSubject }?.name.orEmpty(), color = Color(0xFFF4F7FC), style = MaterialTheme.typography.titleLarge)
                 }
-                lessons = database.lessonsForSubject(selectedSubject!!)
                 if (lessons.isEmpty()) {
                     Text("No readable lessons are cached for this subject yet. Connect to the internet and refresh the learner content to download them.", color = Color(0xFF9AAAC2))
                 } else {
