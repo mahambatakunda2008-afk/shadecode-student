@@ -58,8 +58,7 @@ object NativeExamAttemptStore {
     ) {
         if (userId.isBlank()) return
         val dao = NativeDatabase.get(context, userId).examAttempts()
-        val previous = dao.get(userId)
-        dao.save(
+        dao.savePreservingCompletedHistory(
             NativeExamAttemptEntity(
                 accountId = userId,
                 attemptId = attemptId.ifBlank { previous?.attemptId ?: UUID.randomUUID().toString() },
