@@ -360,6 +360,6 @@ function WeekCard({ schedule, isCurrent, isExpanded, onToggle, completedSessions
 function getCurrentWeekNumber(plan: StudyPlan): number {
   const now = new Date();
   const start = new Date(plan.startDate);
-  const weekNumber = Math.ceil((now.getTime() - start.getTime()) / (7 * 24 * 60 * 60 * 1000));
+  const weekNumber = Math.floor((now.getTime() - start.getTime()) / (7 * 24 * 60 * 60 * 1000)) + 1;
   return Math.max(1, Math.min(weekNumber, plan.weeklySchedules.length));
 }
