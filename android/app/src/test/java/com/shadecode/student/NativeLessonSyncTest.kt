@@ -76,4 +76,11 @@ class NativeLessonSyncTest {
         assertEquals(2, nativeLessonResumeIndex(1f, 3))
         assertEquals(0, nativeLessonResumeIndex(0.5f, 0))
     }
+
+    @Test fun restoredLessonProgressPrefersAccountCacheAndClampsFallback() {
+        assertEquals(0.75f, nativeLessonRestoredProgress(0.75f, 0.2f), 0.0001f)
+        assertEquals(0.2f, nativeLessonRestoredProgress(null, 0.2f), 0.0001f)
+        assertEquals(0f, nativeLessonRestoredProgress(-0.5f, 0.2f), 0.0001f)
+        assertEquals(1f, nativeLessonRestoredProgress(1.5f, 0.2f), 0.0001f)
+    }
 }
