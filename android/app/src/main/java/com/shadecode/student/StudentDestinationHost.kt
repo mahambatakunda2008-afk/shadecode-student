@@ -56,6 +56,7 @@ internal fun StudentDestinationHost(
     var showExamSimulation by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showVirtualLab by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showTasks by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var showCalendar by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showNotifications by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showAnnouncements by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showSchoolMessages by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
@@ -66,6 +67,7 @@ internal fun StudentDestinationHost(
     androidx.compose.runtime.LaunchedEffect(initialRoute) {
         val route = initialRoute?.substringBefore("?")?.substringBefore("#")?.trimEnd('/')?.lowercase().orEmpty()
         showTasks = route == "tasks" || route.startsWith("tasks/")
+        showCalendar = route == "calendar" || route.startsWith("calendar/")
         showExamHub = route == "past-papers" || route.startsWith("past-papers/") ||
             route == "exam" || route.startsWith("exam/")
         showExamSimulation = route == "exam-sim" || route.startsWith("exam-sim/")
@@ -89,13 +91,14 @@ internal fun StudentDestinationHost(
         }
     }
 
-    androidx.activity.compose.BackHandler(enabled = showNotifications || showAnnouncements || showSchoolMessages || showExamHub || showExamSimulation || showVirtualLab || showTasks) {
+    androidx.activity.compose.BackHandler(enabled = showNotifications || showAnnouncements || showSchoolMessages || showExamHub || showExamSimulation || showVirtualLab || showTasks || showCalendar) {
         when {
             showNotifications -> showNotifications = false
             showAnnouncements -> { showAnnouncements = false; selectedAnnouncementId = null }
             showSchoolMessages -> { showSchoolMessages = false; selectedConversationId = null }
             showVirtualLab -> showVirtualLab = false
             showTasks -> showTasks = false
+            showCalendar -> showCalendar = false
             showExamSimulation -> showExamSimulation = false
             else -> showExamHub = false
         }
@@ -104,7 +107,7 @@ internal fun StudentDestinationHost(
     Scaffold(
         containerColor = ShadeBackground,
         topBar = {
-            if (!showNotifications && !showAnnouncements && !showSchoolMessages && !showExamHub && !showExamSimulation && !showVirtualLab && !showTasks) {
+            if (!showNotifications && !showAnnouncements && !showSchoolMessages && !showExamHub && !showExamSimulation && !showVirtualLab && !showTasks && !showCalendar) {
                 Row(
                     modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 18.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -112,6 +115,9 @@ internal fun StudentDestinationHost(
                 ) {
                     Text("Shadecode Student", style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.weight(1f))
+                    IconButton(onClick = { showCalendar = true }) {
+                        Icon(Icons.Default.DateRange, contentDescription = "Calendar")
+                    }
                     IconButton(onClick = { showSchoolMessages = true; selectedConversationId = null }) {
                         Icon(Icons.Default.Email, contentDescription = "Teacher messages")
                     }
@@ -165,6 +171,7 @@ internal fun StudentDestinationHost(
                             showAnnouncements = true
                         }
                         path == "/tasks" || path.startsWith("/tasks/") -> showTasks = true
+                        path == "/calendar" || path.startsWith("/calendar/") -> showCalendar = true
                         path == "/exam-sim" || path.startsWith("/exam-sim/") -> showExamSimulation = true
                         path == "/exam" || path.startsWith("/exam/") ||
                             path == "/past-papers" || path.startsWith("/past-papers/") -> showExamHub = true
@@ -176,6 +183,7 @@ internal fun StudentDestinationHost(
             )
             showVirtualLab -> NativeVirtualLabScreen(padding, onBack = { showVirtualLab = false })
             showTasks -> NativeTasksScreen(padding, session, api, subjects)
+            showCalendar -> NativeCalendarScreen(padding, onBack = { showCalendar = false })
             showExamHub -> NativeExamHubScreen(padding, session, api, subjects, onBack = { showExamHub = false })
             showExamSimulation -> NativeExamSimulationScreen(
                 padding, session, api, subjects,
