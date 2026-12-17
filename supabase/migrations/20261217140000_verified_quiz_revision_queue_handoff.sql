@@ -1,3 +1,130 @@
+-- Verified retrieval progress for the revision queue.
+-- The quiz completion function remains the sole caller of the private helper.
+-- Idempotent ledger for verified spaced-retrieval progress.
+-- Only server-authored lesson_quiz question events are eligible.
+create table if not exists public.revision_queue_retrieval_progress (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  subject text not null,
+  topic text not null,
+  attempt_id uuid not null references public.lesson_quiz_attempts(id) on delete cascade,
+  applied_at timestamptz not null,
+  primary key (user_id, subject, topic, attempt_id)
+);
+create index if not exists revision_queue_retrieval_progress_recent_idx
+  on public.revision_queue_retrieval_progress(user_id, subject, topic, applied_at desc);
+alter table public.revision_queue_retrieval_progress enable row level security;
+revoke all on public.revision_queue_retrieval_progress from public, anon, authenticated;
+
+create or replace function public.apply_verified_spaced_revision_progress(
+  p_user_id uuid,
+  p_subject text,
+  p_topic text,
+  p_attempt_id uuid,
+  p_expected_question_count integer
+) returns boolean
+language plpgsql
+security definer
+set search_path = public, pg_catalog
+as $function$
+declare
+  v_attempt_count integer := 0;
+  v_first_at timestamptz;
+  v_last_at timestamptz;
+  v_current_at timestamptz;
+  v_current_questions integer := 0;
+  v_current_all_correct boolean := false;
+  v_last_applied_at timestamptz;
+  v_queue_id uuid;
+  v_rows integer;
+begin
+  if p_user_id is null or nullif(trim(p_subject), '') is null
+     or nullif(trim(p_topic), '') is null or p_attempt_id is null
+     or p_expected_question_count is null or p_expected_question_count < 1 then
+    return false;
+  end if;
+
+  -- One observation per distinct server-issued quiz attempt. Every question
+  -- in an attempt must be correct; a mixed or failed attempt cannot reduce
+  -- revision priority.
+  with attempt_evidence as (
+    select
+      data->>'attemptId' as attempt_id,
+      max(created_at) as observed_at,
+      count(*)::integer as question_count,
+      bool_and(data#>>'{metadata,correct}' = 'true') as all_correct
+    from public.cortex_events
+    where user_id = p_user_id
+      and type = 'question_attempted'
+      and source = 'lesson_quiz'
+      and data->>'subjectId' = trim(p_subject)
+      and data->>'topicId' = trim(p_topic)
+      and nullif(data->>'attemptId', '') is not null
+      and data#>>'{metadata,correct}' in ('true', 'false')
+    group by data->>'attemptId'
+  )
+  select
+    count(*) filter (where all_correct)::integer,
+    min(observed_at) filter (where all_correct),
+    max(observed_at) filter (where all_correct),
+    max(question_count) filter (where attempt_id = p_attempt_id::text),
+    coalesce(bool_or(attempt_id = p_attempt_id::text and all_correct), false),
+    max(observed_at) filter (where attempt_id = p_attempt_id::text and all_correct)
+  into v_attempt_count, v_first_at, v_last_at, v_current_questions, v_current_all_correct, v_current_at
+  from attempt_evidence;
+
+  if not v_current_all_correct
+     or v_current_questions <> p_expected_question_count
+     or v_attempt_count < 3
+     or v_first_at is null
+     or v_last_at is null
+     or v_current_at is distinct from v_last_at
+     or v_last_at < v_first_at + interval '2 days' then
+    return false;
+  end if;
+
+  -- The queue row is locked per learner/topic before applying a decrement.
+  select id into v_queue_id
+  from public.revision_queue
+  where user_id = p_user_id
+    and subject = trim(p_subject)
+    and topic = trim(p_topic)
+  for update;
+  if not found then return false; end if;
+
+  select max(applied_at) into v_last_applied_at
+  from public.revision_queue_retrieval_progress
+  where user_id = p_user_id
+    and subject = trim(p_subject)
+    and topic = trim(p_topic);
+
+  -- At most one priority step per day. An early same-day quiz is not consumed,
+  -- so a later spaced attempt can still provide the next step.
+  if v_last_applied_at is not null
+     and v_current_at < v_last_applied_at + interval '1 day' then
+    return false;
+  end if;
+
+  insert into public.revision_queue_retrieval_progress(
+    user_id, subject, topic, attempt_id, applied_at
+  ) values (
+    p_user_id, trim(p_subject), trim(p_topic), p_attempt_id, v_current_at
+  )
+  on conflict do nothing;
+  get diagnostics v_rows = row_count;
+  if v_rows = 0 then return false; end if;
+
+  update public.revision_queue
+  set priority = greatest(priority - 1, 1),
+      last_seen = v_current_at
+  where id = v_queue_id and user_id = p_user_id;
+
+  return found;
+end;
+$function$;
+
+revoke all on function public.apply_verified_spaced_revision_progress(uuid,text,text,uuid,integer)
+  from public, anon, authenticated;
+
 -- Server-verified lesson quiz results may seed the revision queue.
 -- Only a uniquely mapped verified curriculum topic and a score below 50%
 -- qualify. The write is in the same transaction as quiz completion.
@@ -226,6 +353,15 @@ begin
     do update set
       priority = revision_queue.priority + 1,
       last_seen = now();
+  end if;
+
+  -- Reduce revision pressure only after three fully correct, distinct quiz
+  -- attempts span at least two days. The helper also enforces a one-day
+  -- cooldown between reductions for this learner/topic.
+  if v_topic_key is not null and v_topic_label is not null then
+    perform public.apply_verified_spaced_revision_progress(
+      v_user_id, v_curriculum_subject, v_topic_label, v_attempt.id, v_question_count
+    );
   end if;
 
   update public.lesson_quiz_attempts
