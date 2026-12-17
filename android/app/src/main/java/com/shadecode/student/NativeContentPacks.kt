@@ -19,6 +19,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,6 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -183,6 +186,18 @@ internal fun NativeContentPacksScreen(
         }
         items(topics, key = { it }) { topic ->
             val saved = savedCounts[topic] ?: 0
+            val workName = remember(session.userId, selectedSubject?.id, topic) {
+                selectedSubject?.id?.let { NativeLessonPackWorker.uniqueWorkName(session.userId, it, topic) }
+            }
+            val workInfos = workName?.let {
+                WorkManager.getInstance(context).getWorkInfosForUniqueWorkLiveData(it).observeAsState(emptyList()).value
+            }.orEmpty()
+            val activeWork = workInfos.firstOrNull {
+                it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.BLOCKED
+            }
+            val completedWork = workInfos.firstOrNull { it.state == WorkInfo.State.SUCCEEDED }
+            val failedWork = workInfos.firstOrNull { it.state == WorkInfo.State.FAILED }
+            val queuedOrRunning = activeWork != null
             Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(topic, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -192,9 +207,23 @@ internal fun NativeContentPacksScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall,
                     )
+                    if (queuedOrRunning) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CircularProgressIndicator()
+                            Text(
+                                if (activeWork?.state == WorkInfo.State.ENQUEUED) "Queued. Waiting for an eligible connection."
+                                else "Downloading in the background.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    } else if (completedWork != null) {
+                        Text("Pack download completed. $saved lesson(s) are stored on this device.", color = MaterialTheme.colorScheme.primary)
+                    } else if (failedWork != null) {
+                        Text("The download could not finish. Your previous offline copy was kept. You can retry.", color = MaterialTheme.colorScheme.error)
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
-                            enabled = busyTopic == null,
+                            enabled = !queuedOrRunning,
                             onClick = {
                                 val usage = NativeDataUsageTracker.sample(context)
                                 val connection = NativeConnectionMonitor.current(context)
@@ -215,10 +244,10 @@ internal fun NativeContentPacksScreen(
                                     beginDownload(topic)
                                 }
                             },
-                        ) { Text(if (busyTopic == topic) "Downloading…" else if (saved > 0) "Refresh pack" else "Download pack") }
+                        ) { Text(if (queuedOrRunning) "In progress…" else if (saved > 0) "Refresh pack" else "Download pack") }
                         if (saved > 0) {
                             TextButton(
-                                enabled = busyTopic == null,
+                                enabled = !queuedOrRunning,
                                 onClick = {
                                     scope.launch {
                                         withContext(Dispatchers.IO) { database.lessons().clearRemoteTopic(selectedSubject!!.id, topic) }
@@ -231,9 +260,6 @@ internal fun NativeContentPacksScreen(
                     }
                 }
             }
-        }
-        if (busyTopic != null) {
-            item { Text("A lesson-pack download is being prepared in the background. You can leave this screen while it runs.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         message?.let { current -> item { Text(current, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
         item {
