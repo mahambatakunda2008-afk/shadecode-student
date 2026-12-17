@@ -23,6 +23,10 @@ begin
   if position('update public.profiles' in v_definition) = 0 then
     raise exception 'Focus XP is not updated in the completion transaction';
   end if;
+  if position('p_started_at' in v_definition) = 0
+     or position('make_interval(secs =>' in v_definition) = 0 then
+    raise exception 'Focus completion does not verify elapsed session time';
+  end if;
   if position('p_xp' in v_definition) > 0 then
     raise exception 'Focus completion must not accept a client-supplied XP amount';
   end if;
