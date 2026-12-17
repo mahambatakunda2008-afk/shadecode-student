@@ -13,6 +13,8 @@ kotlin {
             implementation(compose.material3)
             implementation(compose.materialIconsExtended)
             implementation("org.xerial:sqlite-jdbc:3.50.3.0")
+            implementation("org.json:json:20250517")
+            implementation("net.java.dev.jna:jna-platform:5.17.0")
         }
         jvmTest.dependencies { implementation(kotlin("test")) }
     }
