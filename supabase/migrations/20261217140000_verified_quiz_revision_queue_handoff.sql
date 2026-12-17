@@ -48,27 +48,35 @@ begin
   -- revision priority.
   with attempt_evidence as (
     select
-      data->>'attemptId' as attempt_id,
-      max(created_at) as observed_at,
+      lqa.id::text as attempt_id,
+      max(ce.created_at) as observed_at,
       count(*)::integer as question_count,
-      bool_and(data#>>'{metadata,correct}' = 'true') as all_correct
-    from public.cortex_events
-    where user_id = p_user_id
-      and type = 'question_attempted'
-      and source = 'lesson_quiz'
-      and data->>'subjectId' = trim(p_subject)
-      and data->>'topicId' = trim(p_topic)
-      and nullif(data->>'attemptId', '') is not null
-      and data#>>'{metadata,correct}' in ('true', 'false')
-    group by data->>'attemptId'
+      jsonb_array_length(lqa.questions)::integer as expected_question_count,
+      bool_and(ce.data#>>'{metadata,correct}' = 'true') as all_correct
+    from public.cortex_events ce
+    join public.lesson_quiz_attempts lqa
+      on lqa.id::text = ce.data->>'attemptId'
+     and lqa.user_id = p_user_id
+     and lqa.status = 'completed'
+    where ce.user_id = p_user_id
+      and ce.type = 'question_attempted'
+      and ce.source = 'lesson_quiz'
+      and ce.data->>'subjectId' = trim(p_subject)
+      and ce.data->>'topicId' = trim(p_topic)
+      and ce.data->>'source' = 'lesson_quiz'
+      and ce.data->>'aggregateOnly' is distinct from 'true'
+      and ce.data#>>'{metadata,correct}' in ('true', 'false')
+    group by lqa.id, lqa.questions
   )
   select
-    count(*) filter (where all_correct)::integer,
-    min(observed_at) filter (where all_correct),
-    max(observed_at) filter (where all_correct),
+    count(*) filter (where all_correct and question_count = expected_question_count)::integer,
+    min(observed_at) filter (where all_correct and question_count = expected_question_count),
+    max(observed_at) filter (where all_correct and question_count = expected_question_count),
     max(question_count) filter (where attempt_id = p_attempt_id::text),
-    coalesce(bool_or(attempt_id = p_attempt_id::text and all_correct), false),
-    max(observed_at) filter (where attempt_id = p_attempt_id::text and all_correct)
+    coalesce(bool_or(attempt_id = p_attempt_id::text
+      and all_correct and question_count = expected_question_count), false),
+    max(observed_at) filter (where attempt_id = p_attempt_id::text
+      and all_correct and question_count = expected_question_count)
   into v_attempt_count, v_first_at, v_last_at, v_current_questions, v_current_all_correct, v_current_at
   from attempt_evidence;
 
