@@ -40,8 +40,9 @@ internal fun extractNativePractice(lesson: NativeLessonEntity): List<NativePract
             val type = firstText(block, "type", "kind").lowercase()
             if (type !in setOf("practice", "checkpoint", "exam", "question")) continue
             val example = block.optJSONObject("example")
-            val prompt = firstText(block, "question", "prompt", "content", "text")
+            val prompt = firstText(block, "question", "prompt")
                 .ifBlank { example?.let { firstText(it, "question", "prompt") }.orEmpty() }
+                .ifBlank { firstText(block, "content", "text") }
             if (prompt.isBlank()) continue
             val options = stringList(block.opt("options"))
                 .ifEmpty { example?.let { stringList(it.opt("options")) }.orEmpty() }
