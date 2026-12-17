@@ -31,6 +31,13 @@ begin
   if v_mode not in ('25 min', '5 min', '15 min', '45 min', 'Custom', 'Focus', 'Short Break', 'Long Break') then
     raise exception 'Invalid focus session mode' using errcode = '22023';
   end if;
+  if p_duration_seconds not between (p_duration_minutes * 60 - 59) and (p_duration_minutes * 60 + 59) then
+    raise exception 'Focus duration fields do not agree' using errcode = '22023';
+  end if;
+  if p_started_at is null or p_started_at > now()
+     or now() - p_started_at < make_interval(secs => greatest(p_duration_seconds - 15, 1)) then
+    raise exception 'Focus session has not elapsed for the recorded duration' using errcode = '22023';
+  end if;
 
   v_xp := case
     when v_mode in ('5 min', '15 min', 'Short Break', 'Long Break') then 0
