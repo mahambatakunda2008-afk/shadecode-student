@@ -93,11 +93,11 @@ class NativeApi {
             // Probe one row beyond the supported snapshot cap. If more content
             // exists, fail closed instead of replacing a complete offline cache
             // with a silently truncated subject.
-            val pageLimit = if (offset == MAX_LESSON_ROWS) 1 else minOf(LESSON_PAGE_SIZE, MAX_LESSON_ROWS - offset)
+            val pageLimit = nativeLessonPageLimit(offset, LESSON_PAGE_SIZE, MAX_LESSON_ROWS)
             val path = "/rest/v1/learn_lessons?select=id,subject_id,topic,title,description,difficulty,blocks,progress,updated_at" +
                 "&user_id=eq.${session.userId}&subject_id=eq.$subjectId&order=updated_at.desc,id.asc&limit=$pageLimit&offset=$offset"
             val array = JSONArray(request("GET", path, accessToken = session.accessToken))
-            if (offset == MAX_LESSON_ROWS && array.length() > 0) {
+            if (nativeLessonSnapshotOverflowed(offset, array.length(), MAX_LESSON_ROWS)) {
                 throw IllegalStateException("This subject has more than 1,000 lessons. The offline snapshot was left unchanged.")
             }
             for (i in 0 until array.length()) {
