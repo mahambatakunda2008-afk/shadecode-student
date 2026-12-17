@@ -5,6 +5,9 @@ import java.util.UUID
 
 internal class NativeContentSyncPausedException : Exception()
 
+internal fun nativeLessonUpdatedAtMillis(value: String, fallback: Long): Long =
+    runCatching { java.time.Instant.parse(value).toEpochMilli() }.getOrDefault(fallback)
+
 private val CANONICAL_UUID = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
 internal fun isCloudBackedNativeLessonId(value: String): Boolean =
