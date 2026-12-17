@@ -57,16 +57,6 @@ internal fun NativeContentPacksScreen(
     var confirmationMessage by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
 
-    suspend fun refreshSavedCounts(subject: NativeSubjectEntity?) {
-        if (subject == null) {
-            savedCounts = emptyMap()
-            return
-        }
-        savedCounts = withContext(Dispatchers.IO) {
-            database.lessons().forSubject(subject.id).groupingBy { it.topic }.eachCount()
-        }
-    }
-
     suspend fun refreshCatalog(subject: NativeSubjectEntity?) {
         if (subject == null) {
             topics = emptyList()
