@@ -61,6 +61,7 @@ class NativeApi {
             ),
         )
         val encoded = response.optString("audioBase64")
+        require(encoded.length <= 12_000_000) { "Generated speech exceeded the response size limit." }
         require(encoded.isNotBlank()) { response.optString("error", "Online speech returned no audio.") }
         return Base64.decode(encoded, Base64.DEFAULT)
     }
