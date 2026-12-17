@@ -148,9 +148,9 @@ interface NativeExamAttemptDao {
 
 @androidx.room.Dao
 interface NativePracticeAttemptDao {
-    @androidx.room.Query("SELECT * FROM practice_attempts WHERE subjectId = :subjectId ORDER BY startedAt DESC LIMIT 1")
+    @androidx.room.Query("SELECT * FROM practice_attempts WHERE subjectId = :subjectId ORDER BY startedAt DESC, updatedAt DESC, attemptId DESC LIMIT 1")
     suspend fun latest(subjectId: String): NativePracticeAttemptEntity?
-    @androidx.room.Query("SELECT * FROM practice_attempts WHERE subjectId = :subjectId ORDER BY startedAt DESC LIMIT 20")
+    @androidx.room.Query("SELECT * FROM practice_attempts WHERE subjectId = :subjectId ORDER BY startedAt DESC, updatedAt DESC, attemptId DESC LIMIT 20")
     suspend fun history(subjectId: String): List<NativePracticeAttemptEntity>
     @androidx.room.Query("SELECT * FROM practice_attempts ORDER BY updatedAt DESC LIMIT 40")
     suspend fun recentActivity(): List<NativePracticeAttemptEntity>
