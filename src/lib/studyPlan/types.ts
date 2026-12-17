@@ -22,6 +22,7 @@ export interface StudySession {
   durationMinutes: number;
   type: "learn" | "practice" | "revision" | "exam" | "catchup";
   completed: boolean;
+  completedAt?: string;
   actualDurationMinutes?: number; // If different from planned
   notes?: string;
 }
