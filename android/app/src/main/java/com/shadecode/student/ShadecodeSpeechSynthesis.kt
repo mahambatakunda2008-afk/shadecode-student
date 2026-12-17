@@ -34,7 +34,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private data class ShadecodeWavPcm(
+internal data class ShadecodeWavPcm(
     val sampleRateHz: Int,
     val channels: Int,
     val samples: ShortArray,
