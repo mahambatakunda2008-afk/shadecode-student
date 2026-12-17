@@ -51,6 +51,7 @@ internal fun NativeContentPacksScreen(
     var loading by remember { mutableStateOf(false) }
     var busyTopic by remember { mutableStateOf<String?>(null) }
     var pendingDownload by remember { mutableStateOf<String?>(null) }
+    var pendingMeteredApproval by remember { mutableStateOf(false) }
     var confirmationMessage by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
 
@@ -86,12 +87,16 @@ internal fun NativeContentPacksScreen(
         refreshCatalog(selectedSubject)
     }
 
-    fun beginDownload(topic: String) {
+    fun beginDownload(topic: String, allowMetered: Boolean = false) {
         val subject = selectedSubject ?: return
         if (busyTopic != null) return
         val connection = NativeConnectionMonitor.current(context)
         if (!connection.connected) {
             message = "Connect to the internet before downloading a lesson pack."
+            return
+        }
+        if (connection.metered && !allowMetered) {
+            message = "This connection is metered. Confirm the data-use prompt before starting this pack."
             return
         }
         if (connection.dataSaverEnabled) {
@@ -107,7 +112,7 @@ internal fun NativeContentPacksScreen(
             }
             return
         }
-        NativeLessonPackWorker.enqueue(context, session.userId, subject.id, topic)
+        NativeLessonPackWorker.enqueue(context, session.userId, subject.id, topic, allowMetered)
         message = "Download queued for $topic. Shadecode Student will continue it in the background when the connection and data budget allow."
     }
 
@@ -120,7 +125,8 @@ internal fun NativeContentPacksScreen(
                 TextButton(onClick = {
                     val topic = pendingDownload
                     pendingDownload = null
-                    if (topic != null) beginDownload(topic)
+                    if (topic != null) beginDownload(topic, pendingMeteredApproval)
+                    pendingMeteredApproval = false
                 }) { Text("Download pack") }
             },
             dismissButton = {
@@ -203,6 +209,7 @@ internal fun NativeContentPacksScreen(
                                         if (usage.warningReached) append("Your daily data warning threshold has been reached. ")
                                         append("Continue only if you are comfortable using this data.")
                                     }
+                                    pendingMeteredApproval = connection.metered
                                     pendingDownload = topic
                                 } else {
                                     beginDownload(topic)
