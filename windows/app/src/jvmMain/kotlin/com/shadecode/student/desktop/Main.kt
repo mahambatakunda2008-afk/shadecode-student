@@ -74,7 +74,7 @@ fun main() = application {
 }
 
 @Composable
-fun LearningWorkspace(accountEmail: String, accountId: String, database: DesktopDatabase, contentRevision: Int, syncMessage: String) {
+fun LearningWorkspace(accountEmail: String, accountId: String, database: DesktopDatabase, contentRevision: Int, syncMessage: String, onSyncProgress: () -> Unit) {
     var selected by remember { mutableStateOf("Home") }
     MaterialTheme(
         colorScheme = darkColorScheme(
@@ -142,7 +142,7 @@ fun LearningWorkspace(accountEmail: String, accountId: String, database: Desktop
                     Spacer(Modifier.height(26.dp))
                     when (selected) {
                         "Home" -> HomeContent(onContinue = { selected = "Learn" }, onPlan = { selected = "Study plan" })
-                        "Learn" -> NativeLearnScreen(database = database, accountId = accountId, contentRevision = contentRevision)
+                        "Learn" -> NativeLearnScreen(database = database, accountId = accountId, contentRevision = contentRevision, onProgressSaved = onSyncProgress)
                         else -> DestinationContent(selected)
                     }
                 }
