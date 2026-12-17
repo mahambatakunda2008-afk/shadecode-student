@@ -10,13 +10,30 @@ import StudyGoalInput from "@/components/StudyGoalInput";
 import type { StudyPlan, StudyGoals, StudySession } from "@/lib/studyPlan/types";
 import { getAcademicExperience, normalizeStudyLevel } from "@/lib/academic/experience";
 import { useUser } from "@/contexts/UserContext";
-import { cacheStudyPlan, clearLocalStudyPlan, completeStudyPlanSession, completedStudyPlanSessions, readLocalStudyPlan, readStudyPlanProgress } from "@/lib/local-first/study-plan";
+import { cacheStudyPlan, clearLocalStudyPlan, completeStudyPlanSession, completedStudyPlanSessions, mergeRemoteStudyPlanProgress, readLocalStudyPlan, readStudyPlanProgress, type StudyPlanProgressRecord } from "@/lib/local-first/study-plan";
 
 const COPY = {
   foundation: { title: "Your learning routine", subtitle: "Choose a few things to practise and build into your day. Keep it realistic.", button: "Build my routine", loading: "Putting your routine together..." },
   school: { title: "Study plan", subtitle: "Turn your subjects, weak topics and goals into a focused revision routine.", button: "Build my study plan", loading: "Building your study plan..." },
   "beyond-school": { title: "Learning plan", subtitle: "Organise courses, skills, assignments and practical goals around the time you have.", button: "Build my learning plan", loading: "Building your learning plan..." },
 } as const;
+
+async function syncStudyPlanProgress(userId: string, planId: string): Promise<StudyPlanProgressRecord | null> {
+  const local = await readStudyPlanProgress(userId, planId);
+  const response = await fetchWithTimeout(
+    local ? "/api/study-plan/progress" : `/api/study-plan/progress?planId=${encodeURIComponent(planId)}`,
+    local ? {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(local),
+    } : {},
+    15000,
+  );
+  if (!response.ok) throw new Error("Study progress could not sync across devices");
+  const body = await response.json();
+  if (!body.progress) return local;
+  return mergeRemoteStudyPlanProgress(userId, planId, body.progress as StudyPlanProgressRecord);
+}
 
 export default function ExperienceStudyPlan() {
   const router = useRouter();
@@ -70,8 +87,14 @@ export default function ExperienceStudyPlan() {
       if (body.plan) {
         await cacheStudyPlan(user.id, body.plan as StudyPlan);
         setPlan(body.plan as StudyPlan);
-        const savedProgress = await readStudyPlanProgress(user.id, (body.plan as StudyPlan).id);
+        let savedProgress = await readStudyPlanProgress(user.id, (body.plan as StudyPlan).id);
         setCompletedSessions(completedStudyPlanSessions(body.plan as StudyPlan, savedProgress));
+        try {
+          savedProgress = await syncStudyPlanProgress(user.id, (body.plan as StudyPlan).id);
+          setCompletedSessions(completedStudyPlanSessions(body.plan as StudyPlan, savedProgress));
+        } catch {
+          // The device copy remains authoritative until a connection is available.
+        }
       } else if (!cachedPlan) {
         setPlan(null);
       }
@@ -112,6 +135,12 @@ export default function ExperienceStudyPlan() {
       if (!session?.user) { router.push("/auth/login"); return; }
       const saved = await completeStudyPlanSession(session.user.id, plan, sessionId);
       setCompletedSessions(completedStudyPlanSessions(plan, saved));
+      try {
+        const synced = await syncStudyPlanProgress(session.user.id, plan.id);
+        if (synced) setCompletedSessions(completedStudyPlanSessions(plan, synced));
+      } catch {
+        setProgressError("Saved on this device. Cross-device sync will retry when you reconnect.");
+      }
     } catch (err) {
       setProgressError(err instanceof Error ? err.message : "Could not save this study session");
     }
