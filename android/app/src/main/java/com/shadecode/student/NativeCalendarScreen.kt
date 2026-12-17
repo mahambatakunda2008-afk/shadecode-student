@@ -61,6 +61,8 @@ internal fun NativeCalendarScreen(
                         val now = System.currentTimeMillis()
                         provider.events(now - 7L * 86_400_000L, now + 90L * 86_400_000L)
                     }
+                    com.shadecode.student.reminders.ShadecodeCalendarReminders
+                        .reconcileDeviceEvents(context.applicationContext, events)
                     message = "Calendar access is read-only. Changes in other calendar apps appear after their provider syncs."
                 } catch (error: Exception) {
                     message = error.message ?: "Calendars could not be read."
@@ -82,6 +84,8 @@ internal fun NativeCalendarScreen(
                     val now = System.currentTimeMillis()
                     provider.events(now - 7L * 86_400_000L, now + 90L * 86_400_000L)
                 }
+                com.shadecode.student.reminders.ShadecodeCalendarReminders
+                    .reconcileDeviceEvents(context.applicationContext, events)
                 message = "Showing events available on this device."
             } catch (error: Exception) {
                 message = error.message ?: "Calendar refresh failed."
