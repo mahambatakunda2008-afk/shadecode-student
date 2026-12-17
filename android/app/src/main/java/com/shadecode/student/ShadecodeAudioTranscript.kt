@@ -12,6 +12,7 @@ internal data class ShadecodeAudioSpan(
     val languageTag: String?,
     val confidence: Float?,
     val normalizedText: String? = null,
+    val speechStyle: ShadecodeSpeechStyle = ShadecodeSpeechStyle(),
 ) {
     init {
         require(text.isNotBlank()) { "Transcript span text must not be blank." }
