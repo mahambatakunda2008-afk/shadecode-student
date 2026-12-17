@@ -25,7 +25,28 @@ internal object NativeFliteEngine {
     external fun nativeSynthesize(text: String): ShortArray?
 }
 
-internal class NativeFliteSpeechPlayer {
+internal interface ShadecodeAudioEngine {
+    val engineId: String
+    val sampleRateHz: Int
+    fun synthesizePcm(text: String): ShortArray?
+}
+
+/**
+ * Temporary English-only integration adapter. This is not a production
+ * Zimbabwean-language voice and must be replaced by evaluated neural voices.
+ */
+internal class FliteEnglishBaselineEngine : ShadecodeAudioEngine {
+    override val engineId: String = "flite-cmu-us-kal-baseline"
+    override val sampleRateHz: Int
+        get() = NativeFliteEngine.nativeSampleRate()
+
+    override fun synthesizePcm(text: String): ShortArray? =
+        NativeFliteEngine.nativeSynthesize(text)
+}
+
+internal class NativeFliteSpeechPlayer(
+    private val engine: ShadecodeAudioEngine = FliteEnglishBaselineEngine(),
+) {
     private val playbackMutex = Mutex()
 
     @Volatile
@@ -33,7 +54,7 @@ internal class NativeFliteSpeechPlayer {
 
     suspend fun speak(chunks: List<String>) = playbackMutex.withLock {
         withContext(Dispatchers.IO) {
-            val sampleRate = NativeFliteEngine.nativeSampleRate()
+            val sampleRate = engine.sampleRateHz
             require(sampleRate in 4_000..48_000) { "Embedded speech voice is unavailable." }
             val minBuffer = AudioTrack.getMinBufferSize(
                 sampleRate,
@@ -67,7 +88,7 @@ internal class NativeFliteSpeechPlayer {
                 for (chunk in chunks) {
                     currentCoroutineContext().ensureActive()
                     if (chunk.isBlank()) continue
-                    val pcm = NativeFliteEngine.nativeSynthesize(chunk)
+                    val pcm = engine.synthesizePcm(chunk)
                         ?: throw IllegalStateException("The embedded voice could not synthesize this lesson section.")
                     var offset = 0
                     while (offset < pcm.size) {
