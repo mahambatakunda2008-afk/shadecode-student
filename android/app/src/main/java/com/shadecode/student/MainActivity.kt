@@ -343,7 +343,7 @@ private fun StudentShell(session: NativeSession, onSignOut: () -> Unit, sessionS
     var focusSessionId by remember(session.userId) { mutableStateOf(UUID.randomUUID().toString()) }
     var focusRemaining by remember(session.userId) { mutableStateOf(focusTimer.snapshot().remainingSeconds) }
     var focusRunning by remember(session.userId) { mutableStateOf(focusTimer.snapshot().running) }
-    var focusCompletionHandled by remember { mutableStateOf(false) }
+    var focusCompletionHandled by remember(session.userId) { mutableStateOf(focusTimer.snapshot().remainingSeconds == 0) }
     var focusStatus by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
