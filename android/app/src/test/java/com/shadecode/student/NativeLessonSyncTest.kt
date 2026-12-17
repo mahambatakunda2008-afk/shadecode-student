@@ -214,4 +214,15 @@ class NativeLessonSyncTest {
         assertEquals(1f, nativeLessonNextProgress(0.8f, 1.5f), 0.0001f)
         assertEquals(0f, nativeLessonNextProgress(-0.2f, -0.5f), 0.0001f)
     }
+
+    @Test fun topicPackTransferRequiresLiveConnectionSupportedCountersAndBudget() {
+        assertTrue(nativeLessonPackMayContinue(true, false, false, false, true, false))
+        assertFalse(nativeLessonPackMayContinue(false, false, false, false, true, false))
+        assertFalse(nativeLessonPackMayContinue(true, true, false, false, true, false))
+        assertTrue(nativeLessonPackMayContinue(true, true, false, true, true, false))
+        assertFalse(nativeLessonPackMayContinue(true, true, true, true, true, false))
+        assertFalse(nativeLessonPackMayContinue(true, false, false, false, false, false))
+        assertFalse(nativeLessonPackMayContinue(true, false, false, false, true, true))
+    }
+
 }
