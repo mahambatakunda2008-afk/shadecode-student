@@ -2,7 +2,7 @@ package com.shadecode.student
 
 import android.Manifest
 import android.content.Context
-import android.content.Intent
+import android.content.Intent\nimport android.content.ClipData\nimport android.content.ClipboardManager
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.padding\nimport androidx.compose.foundation.rememberScrollState\nimport androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -209,19 +209,29 @@ internal fun NativeLiveCaptionsPanel() {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(
                     onClick = { if (listening) stopCaptions() else startCaptions() },
-                    enabled = recognizer != null || !listening,
+                    enabled = recognizer != null,
                     modifier = Modifier.weight(1f),
-                ) { Text(if (listening) "Stop captions" else if (permissionGranted) "Start captions" else "Allow microphone") }
+                ) { Text(if (listening) "Stop captions" else if (recognizer == null) "Unavailable" else if (permissionGranted) "Start captions" else "Allow microphone") }
                 OutlinedButton(
                     onClick = { transcript = ""; partial = ""; status = "Captions cleared." },
                     enabled = transcript.isNotBlank() || partial.isNotBlank(),
                 ) { Text("Clear") }
             }
+            OutlinedButton(
+                onClick = {
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("Shadecode live captions", transcript))
+                    status = "Captions copied."
+                },
+                enabled = transcript.isNotBlank(),
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Copy captions") }
             Text(status, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
             Column(
                 Modifier.fillMaxWidth()
                     .heightIn(min = 110.dp, max = 260.dp)
                     .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(14.dp))
+                    .verticalScroll(rememberScrollState())
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
