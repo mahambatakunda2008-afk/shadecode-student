@@ -1,0 +1,24 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Shadecode.Student.Core", "src\Shadecode.Student.Core\Shadecode.Student.Core.csproj", "{D2A2E36B-8C18-4F64-9A1D-7A01A80B0001}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Shadecode.Student.App", "src\Shadecode.Student.App\Shadecode.Student.App.csproj", "{D2A2E36B-8C18-4F64-9A1D-7A01A80B0002}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{D2A2E36B-8C18-4F64-9A1D-7A01A80B0001}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D2A2E36B-8C18-4F64-9A1D-7A01A80B0001}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D2A2E36B-8C18-4F64-9A1D-7A01A80B0001}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D2A2E36B-8C18-4F64-9A1D-7A01A80B0001}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D2A2E36B-8C18-4F64-9A1D-7A01A80B0002}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D2A2E36B-8C18-4F64-9A1D-7A01A80B0002}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D2A2E36B-8C18-4F64-9A1D-7A01A80B0002}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D2A2E36B-8C18-4F64-9A1D-7A01A80B0002}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal
