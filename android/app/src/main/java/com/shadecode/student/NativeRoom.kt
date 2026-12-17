@@ -155,8 +155,8 @@ interface NativeExamAttemptDao {
     suspend fun get(accountId: String): NativeExamAttemptEntity?
     @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
     suspend fun save(attempt: NativeExamAttemptEntity)
-    @androidx.room.Query("DELETE FROM exam_attempts WHERE accountId = :accountId")
-    suspend fun clear(accountId: String)
+    @androidx.room.Query("DELETE FROM exam_attempts WHERE accountId = :accountId AND reportJson IS NULL")
+    suspend fun clearUnfinished(accountId: String)
 
     @androidx.room.Transaction
     suspend fun savePreservingCompletedHistory(attempt: NativeExamAttemptEntity) {
