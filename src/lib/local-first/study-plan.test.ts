@@ -53,7 +53,7 @@ describe("local study plan progress contract", () => {
     expect(repeated.completedAtBySession?.["session-1"]).toBe("2026-11-26T10:00:00.000Z");
   });
 
-  it("restores only completed sessions belonging to the current plan", () =>
+  it("restores only completed sessions belonging to the current plan", () => {
     const scheduled = {
       ...plan("user-a"),
       weeklySchedules: [{
