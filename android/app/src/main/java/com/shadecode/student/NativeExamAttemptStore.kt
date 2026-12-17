@@ -9,7 +9,7 @@ object NativeExamAttemptStore {
     data class SavedAttempt(
         val attemptId: String, val subject: String, val paperJson: String, val questionsJson: String,
         val answersJson: String, val secondsLeft: Int, val taking: Boolean,
-        val savedAt: Long, val deadlineMillis: Long, val submissionPending: Boolean,
+        val savedAt: Long, val deadlineMillis: Long, val submissionPending: Boolean, val currentQuestionIndex: Int,
     )
 
     private fun legacyPrefs(context: Context) =
@@ -17,7 +17,7 @@ object NativeExamAttemptStore {
     private fun legacyKey(userId: String) = "attempt_" + userId
 
     private fun NativeExamAttemptEntity.toSavedAttempt() = SavedAttempt(
-        attemptId, subject, paperJson, questionsJson, answersJson, secondsLeft, taking, savedAt, deadlineMillis, submissionPending,
+        attemptId, subject, paperJson, questionsJson, answersJson, secondsLeft, taking, savedAt, deadlineMillis, submissionPending, currentQuestionIndex,
     )
 
     /** Imports the matching account's old snapshot, deleting it only after Room commits it. */
@@ -40,6 +40,7 @@ object NativeExamAttemptStore {
                 taking = json.optBoolean("taking", false),
                 savedAt = json.optLong("savedAt", System.currentTimeMillis()),
                 deadlineMillis = json.optLong("deadlineMillis", 0L),
+                currentQuestionIndex = json.optInt("currentQuestionIndex", 0).coerceAtLeast(0),
             )
         }.getOrNull() ?: return null
         dao.save(imported)
@@ -50,7 +51,7 @@ object NativeExamAttemptStore {
     suspend fun write(
         context: Context, userId: String, attemptId: String, subject: String, paperJson: String,
         questionsJson: String, answersJson: String, secondsLeft: Int,
-        taking: Boolean, deadlineMillis: Long, submissionPending: Boolean = false,
+        taking: Boolean, deadlineMillis: Long, submissionPending: Boolean = false, currentQuestionIndex: Int = 0,
     ) {
         if (userId.isBlank()) return
         val dao = NativeDatabase.get(context, userId).examAttempts()
@@ -64,6 +65,7 @@ object NativeExamAttemptStore {
                 taking = taking, savedAt = System.currentTimeMillis(),
                 deadlineMillis = if (taking) deadlineMillis.coerceAtLeast(0L) else 0L,
                 submissionPending = submissionPending,
+                currentQuestionIndex = currentQuestionIndex.coerceAtLeast(0),
             ),
         )
     }
