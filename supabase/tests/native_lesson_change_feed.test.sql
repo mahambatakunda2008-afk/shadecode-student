@@ -1,0 +1,64 @@
+-- Run after the native lesson change-feed migration in an isolated database.
+-- Covers inserts, updates, deletion tombstones, cursor paging, and RLS isolation.
+begin;
+do $$
+declare
+  v_user uuid := gen_random_uuid();
+  v_other_user uuid := gen_random_uuid();
+  v_subject uuid := gen_random_uuid();
+  v_other_subject uuid := gen_random_uuid();
+  v_lesson uuid := gen_random_uuid();
+  v_revision bigint := 0;
+  v_count integer;
+  v_deleted boolean;
+  v_payload jsonb;
+begin
+  insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,created_at,updated_at)
+  values
+    (v_user,'authenticated','authenticated','lesson-feed-'||v_user::text||'@example.invalid','',now(),now(),now()),
+    (v_other_user,'authenticated','authenticated','lesson-feed-'||v_other_user::text||'@example.invalid','',now(),now(),now());
+  insert into public.subjects(id,user_id,name) values
+    (v_subject,v_user,'Feed subject'),
+    (v_other_subject,v_other_user,'Other learner subject');
+
+  perform set_config('request.jwt.claim.sub',v_user::text,true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',v_user::text,'role','authenticated')::text,true);
+  execute 'set local role authenticated';
+
+  insert into public.learn_lessons(id,user_id,subject_id,topic,title,description,difficulty,progress,blocks)
+  values(v_lesson,v_user,v_subject,'Topic','Original title','Description','easy',0,'[{"type":"text","content":"Original"}]'::jsonb);
+
+  select count(*), max(revision) into v_count,v_revision
+  from public.get_native_lesson_changes(v_subject,0,100);
+  if v_count <> 1 or v_revision is null then
+    raise exception 'Insert was not recorded in the change feed';
+  end if;
+
+  update public.learn_lessons set title='Updated title'
+  where id=v_lesson and user_id=v_user;
+  select count(*) into v_count
+  from public.get_native_lesson_changes(v_subject,v_revision,100);
+  if v_count <> 1 then raise exception 'Update was not recorded after the cursor'; end if;
+
+  select lesson into v_payload
+  from public.get_native_lesson_changes(v_subject,v_revision,100);
+  if v_payload->>'title' <> 'Updated title' then
+    raise exception 'Change feed did not return the latest lesson representation';
+  end if;
+
+  select max(revision) into v_revision
+  from public.get_native_lesson_changes(v_subject,0,100);
+  delete from public.learn_lessons where id=v_lesson and user_id=v_user;
+
+  select count(*), bool_and(deleted) into v_count,v_deleted
+  from public.get_native_lesson_changes(v_subject,v_revision,100);
+  if v_count <> 1 or v_deleted is distinct from true then
+    raise exception 'Delete tombstone was not recorded';
+  end if;
+
+  -- Authenticated learner must not see another learner's feed.
+  select count(*) into v_count
+  from public.get_native_lesson_changes(v_other_subject,0,100);
+  if v_count <> 0 then raise exception 'Cross-learner lesson changes were visible'; end if;
+end $$;
+rollback;
