@@ -9,7 +9,9 @@ class ShadecodeSpeechEngineRouterTest {
     private class FakeRecognizer(
         override val capabilities: ShadecodeSpeechRecognitionCapabilities,
         override val isReady: Boolean = true,
-    ) : ShadecodeSpeechRecognizer, ShadecodeSpeechEngineReadiness {
+    ) : ShadecodeSpeechRecognizer, ShadecodeSpeechEngineReadiness, ShadecodeSpeechRemoteDataRequirement {
+        override val remoteInput = ShadecodeSpeechRemoteInput.AUDIO
+
         override suspend fun recognize(
             audio: ShadecodeSpeechAudioInput,
             request: ShadecodeSpeechRecognitionRequest,
@@ -34,10 +36,12 @@ class ShadecodeSpeechEngineRouterTest {
     private fun request(
         requireOffline: Boolean = true,
         allowOnline: Boolean = false,
+        allowAudioUpload: Boolean = false,
     ) = ShadecodeSpeechRecognitionRequest(
         preferredLanguages = listOf(ShadecodeSpeechLanguage.SHONA),
         requireOffline = requireOffline,
         allowOnlineEnhancement = allowOnline,
+        allowAudioUpload = allowAudioUpload,
     )
 
     @Test
@@ -46,7 +50,7 @@ class ShadecodeSpeechEngineRouterTest {
         val online = engine(ShadecodeSpeechRecognitionRuntime.REMOTE)
 
         val result = ShadecodeSpeechEngineRouter.select(
-            request(requireOffline = false, allowOnline = true),
+            request(requireOffline = false, allowOnline = true, allowAudioUpload = true),
             listOf(online, local),
             networkAvailable = true,
         )
@@ -63,7 +67,7 @@ class ShadecodeSpeechEngineRouterTest {
         val online = engine(ShadecodeSpeechRecognitionRuntime.REMOTE)
 
         val result = ShadecodeSpeechEngineRouter.select(
-            request(requireOffline = false, allowOnline = true),
+            request(requireOffline = false, allowOnline = true, allowAudioUpload = true),
             listOf(local, online),
             networkAvailable = true,
         )
@@ -96,12 +100,12 @@ class ShadecodeSpeechEngineRouterTest {
     fun onlinePermissionAndConnectivityAreBothRequired() {
         val online = engine(ShadecodeSpeechRecognitionRuntime.REMOTE)
         val noPermission = ShadecodeSpeechEngineRouter.select(
-            request(requireOffline = false, allowOnline = false),
+            request(requireOffline = false, allowOnline = false, allowAudioUpload = true),
             listOf(online),
             networkAvailable = true,
         )
         val noNetwork = ShadecodeSpeechEngineRouter.select(
-            request(requireOffline = false, allowOnline = true),
+            request(requireOffline = false, allowOnline = true, allowAudioUpload = true),
             listOf(online),
             networkAvailable = false,
         )
@@ -119,4 +123,20 @@ class ShadecodeSpeechEngineRouterTest {
             noNetwork,
         )
     }
+    @Test
+    fun onlineAudioRecognitionRequiresSeparateAudioUploadConsent() {
+        val online = engine(ShadecodeSpeechRecognitionRuntime.REMOTE)
+        val result = ShadecodeSpeechEngineRouter.select(
+            request(requireOffline = false, allowOnline = true, allowAudioUpload = false),
+            listOf(online),
+            networkAvailable = true,
+        )
+        assertEquals(
+            ShadecodeSpeechEngineSelectionOutcome.Rejected(
+                ShadecodeSpeechRecognitionFailure.DataUploadNotPermitted,
+            ),
+            result,
+        )
+    }
+
 }
