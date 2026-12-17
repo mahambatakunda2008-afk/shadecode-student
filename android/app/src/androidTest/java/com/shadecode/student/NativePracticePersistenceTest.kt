@@ -40,31 +40,35 @@ class NativePracticePersistenceTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val accountId = "exam-position-${UUID.randomUUID()}"
         val databaseName = NativeDatabase.databaseName(accountId)
-        val attemptId = UUID.randomUUID().toString()
-        val paper = """{"title":"Algebra paper"}"""
-        val questions = """[{"id":"q1","question":"First"},{"id":"q2","question":"Second"},{"id":"q3","question":"Third"}]"""
+        val attempt = NativeExamAttemptEntity(
+            accountId = accountId,
+            attemptId = UUID.randomUUID().toString(),
+            subject = "Mathematics",
+            paperJson = """{"title":"Algebra paper"}""",
+            questionsJson = """[{"id":"q1","question":"First"},{"id":"q2","question":"Second"},{"id":"q3","question":"Third"}]""",
+            answersJson = """{"q1":"A","q2":"B"}""",
+            secondsLeft = 900,
+            taking = true,
+            savedAt = System.currentTimeMillis(),
+            deadlineMillis = System.currentTimeMillis() + 900_000,
+            currentQuestionIndex = 2,
+        )
         try {
-            NativeExamAttemptStore.write(
-                context = context,
-                userId = accountId,
-                attemptId = attemptId,
-                subject = "Mathematics",
-                paperJson = paper,
-                questionsJson = questions,
-                answersJson = """{"q1":"A","q2":"B"}""",
-                secondsLeft = 900,
-                taking = true,
-                deadlineMillis = System.currentTimeMillis() + 900_000,
-                currentQuestionIndex = 2,
-            )
-            NativeDatabase.get(context, accountId).close()
-            val restored = NativeExamAttemptStore.read(context, accountId)
-            assertNotNull(restored)
-            assertEquals(attemptId, restored?.attemptId)
-            assertEquals(2, restored?.currentQuestionIndex)
-            assertEquals("""{"q1":"A","q2":"B"}""", restored?.answersJson)
+            val firstOpen = Room.databaseBuilder(context, NativeDatabase::class.java, databaseName).build()
+            firstOpen.examAttempts().save(attempt)
+            firstOpen.close()
+
+            val reopened = Room.databaseBuilder(context, NativeDatabase::class.java, databaseName).build()
+            try {
+                val restored = reopened.examAttempts().get(accountId)
+                assertNotNull(restored)
+                assertEquals(attempt.attemptId, restored?.attemptId)
+                assertEquals(2, restored?.currentQuestionIndex)
+                assertEquals(attempt.answersJson, restored?.answersJson)
+            } finally {
+                reopened.close()
+            }
         } finally {
-            NativeDatabase.get(context, accountId).close()
             context.deleteDatabase(databaseName)
         }
     }
