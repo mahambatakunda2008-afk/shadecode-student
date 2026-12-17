@@ -95,6 +95,7 @@ export function validateTutorialBlocks(value: unknown, authorId: string): { ok: 
     }
 
     if (item.visual !== undefined) {
+      if (block.type !== "graph") return { ok: false, error: "Native vector scenes can only be attached to graph blocks." };
       const visual = validateNativeVectorScene(item.visual);
       if (!visual.ok) return { ok: false, error: visual.error };
       block.visual = visual.scene;
