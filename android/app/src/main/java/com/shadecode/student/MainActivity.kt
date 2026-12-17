@@ -983,7 +983,7 @@ internal fun LearnNativeScreen(
     LaunchedEffect(subjects) { if (selectedSubjectId == null || subjects.none { it.id == selectedSubjectId }) selectedSubjectId = subjects.firstOrNull()?.id }
     LaunchedEffect(selectedSubjectId) {
         val subjectId = selectedSubjectId ?: return@LaunchedEffect
-        lessons = withContext(Dispatchers.IO) { database.lessons().forSubject(subjectId) }
+        lessons = withContext(Dispatchers.IO) { database.lessons().forSubject(subjectId).filterNot { isNativeTeacherTutorialId(it.id) } }
         val cachedTeacherTutorials = withContext(Dispatchers.IO) {
             database.lessons().teacherTutorialsForSubject(subjectId)
         }
@@ -1026,15 +1026,21 @@ internal fun LearnNativeScreen(
         generationMessage = null
         scope.launch {
             try {
-                val remote = withContext(Dispatchers.IO) {
+                val remoteResult = withContext(Dispatchers.IO) {
                     runCatching {
                         api.loadTeacherTutorial(session, tutorial.id, selectedSubject.name, selectedSubject.id)
-                    }.getOrNull()
+                    }
                 }
-                val lesson = if (remote != null) {
-                    withContext(Dispatchers.IO) { database.lessons().replaceAll(listOf(remote)) }
-                    remote
+                val lesson = if (remoteResult.isSuccess) {
+                    val downloaded = remoteResult.getOrNull()
+                    if (downloaded != null) {
+                        withContext(Dispatchers.IO) { database.lessons().replaceAll(listOf(downloaded)) }
+                    }
+                    downloaded
                 } else {
+                    // A transport failure may use a previously downloaded copy.
+                    // A successful empty response is an authorization/not-found result,
+                    // so it must never fall back to stale cached content.
                     withContext(Dispatchers.IO) {
                         database.lessons().teacherTutorialById("local:teacher-tutorial:${tutorial.id}")
                     }
@@ -1215,7 +1221,7 @@ internal fun LearnNativeScreen(
                                         }
                                         if (syncState.second) NativeSyncWorker.schedule(context)
                                         retryLessonSync = if (syncState.first && !syncState.second) saved else null
-                                        lessons = withContext(Dispatchers.IO) { database.lessons().forSubject(subject.id) }
+                                        lessons = withContext(Dispatchers.IO) { database.lessons().forSubject(subject.id).filterNot { isNativeTeacherTutorialId(it.id) } }
                                         generationMessage = when {
                                             syncState.second -> "Lesson saved on this device. Cloud sync is queued and will retry safely."
                                             syncState.first -> "Lesson saved on this device, but cloud sync could not be queued. Use Retry cloud sync below."
