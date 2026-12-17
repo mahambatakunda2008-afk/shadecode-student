@@ -1,0 +1,67 @@
+package com.shadecode.student.desktop.auth
+
+import com.shadecode.student.desktop.storage.DesktopDatabase
+import java.nio.file.Path
+import java.time.Instant
+
+/** Owns the verified account's local database for the lifetime of the signed-in desktop session. */
+class DesktopAccountSession(
+    private val dataDirectory: Path = DesktopDatabase.defaultDataDirectory(),
+) : AutoCloseable {
+    private val configPath = dataDirectory.resolve("desktop.properties")
+    private val vault = WindowsSessionVault(dataDirectory.resolve("auth"))
+    private var database: DesktopDatabase? = null
+
+    fun config(): DesktopAppConfig = DesktopAppConfig.load(configPath)
+
+    fun saveConfig(config: DesktopAppConfig) = config.save(configPath)
+
+    @Synchronized
+    fun restore(): RestoredAccount? {
+        val saved = vault.load() ?: return null
+        val active = refreshIfNeeded(saved)
+        openLearnerDatabase(active.userId)
+        return RestoredAccount(active, active !== saved)
+    }
+
+    @Synchronized
+    fun signIn(email: String, password: CharArray): RestoredAccount {
+        val config = config()
+        check(config.isConfigured) { "Configure the Supabase project URL and public anon key first." }
+        val session = SupabaseAuthClient(config.supabaseUrl, config.supabaseAnonKey).signIn(email, password)
+        vault.save(session)
+        openLearnerDatabase(session.userId)
+        return RestoredAccount(session, false)
+    }
+
+    @Synchronized
+    fun currentDatabase(): DesktopDatabase? = database
+
+    @Synchronized
+    private fun refreshIfNeeded(saved: DesktopAuthSession): DesktopAuthSession {
+        val now = Instant.now().epochSecond
+        if (saved.expiresAtEpochSeconds > now + 120) return saved
+        val config = config()
+        if (!config.isConfigured) return saved
+        return try {
+            SupabaseAuthClient(config.supabaseUrl, config.supabaseAnonKey).refresh(saved).also(vault::save)
+        } catch (_: Exception) {
+            // A transient network failure must not lock the learner out of their cached work.
+            saved
+        }
+    }
+
+    private fun openLearnerDatabase(userId: String) {
+        require(userId.isNotBlank()) { "Supabase did not provide a verified learner identity." }
+        database?.close()
+        database = DesktopDatabase.open(dataDirectory, userId)
+    }
+
+    @Synchronized
+    override fun close() {
+        database?.close()
+        database = null
+    }
+}
+
+data class RestoredAccount(val session: DesktopAuthSession, val refreshed: Boolean)
