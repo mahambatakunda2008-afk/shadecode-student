@@ -18,7 +18,7 @@ function localClock(timeZone: string, now: Date) {
   return { date: `${value("year")}-${value("month")}-${value("day")}`, minutes: Number(value("hour")) * 60 + Number(value("minute")) };
 }
 function minutesOf(value: string, fallback: number) {
-  const match = /^(\\d{2}):(\\d{2})$/.exec(value || "");
+  const match = /^(\d{2}):(\d{2})$/.exec(value || "");
   if (!match) return fallback;
   const hour = Number(match[1]), minute = Number(match[2]);
   return hour <= 23 && minute <= 59 ? hour * 60 + minute : fallback;
