@@ -66,6 +66,25 @@ class NativeVectorSceneTest {
         assertTrue(renderNativeVectorAscii(scene, 1, 1).lines().size <= 32)
     }
 
+    @Test fun asciiLineRenderingMatchesStableGoldenGrid() {
+        val scene = parseNativeVectorScene(
+            """{"width":100,"height":100,"elements":[
+                {"id":"diagonal","type":"line","points":[{"x":0,"y":0},{"x":100,"y":100}]}
+            ]}""",
+        )!!
+        val expected = listOf(
+            "**          ",
+            "  **        ",
+            "    **      ",
+            "      **    ",
+            "        **  ",
+            "          **",
+        )
+        val first = renderNativeVectorAscii(scene, columns = 12, rows = 6)
+        assertEquals(expected, first.lines())
+        assertEquals(first, renderNativeVectorAscii(scene, columns = 12, rows = 6))
+    }
+
     @Test fun namedCurriculumPresetsResolveToBoundedScenes() {
         val names = listOf("forces", "waves", "graphs", "circuits", "particles", "flowchart", "cells", "optics", "chemistry", "computing", "plant-cell", "titration", "series-circuit", "parallel-circuit", "algorithm-trace")
         names.forEach { name ->
