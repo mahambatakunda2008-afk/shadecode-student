@@ -338,10 +338,11 @@ private fun StudentShell(session: NativeSession, onSignOut: () -> Unit, sessionS
     val api = remember { NativeApi() }; val database = remember(session.userId) { NativeDatabase.get(sessionStore.context(), session.userId) }
     var profile by remember { mutableStateOf<NativeProfile?>(null) }; var subjects by remember { mutableStateOf<List<NativeSubjectEntity>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }; var error by remember { mutableStateOf<String?>(null) }; var selected by remember(initialDestination) { mutableStateOf(initialDestination.toNativeDestinationIndex()) }
-    var focusDuration by remember { mutableStateOf(25 * 60) }
+    val focusTimer = remember(session.userId) { com.shadecode.student.reminders.ShadecodeFocusCountdown(appContext, session.userId) }
+    var focusDuration by remember(session.userId) { mutableStateOf(focusTimer.snapshot().durationSeconds) }
     var focusSessionId by remember(session.userId) { mutableStateOf(UUID.randomUUID().toString()) }
-    var focusRemaining by remember { mutableStateOf(25 * 60) }
-    var focusRunning by remember { mutableStateOf(false) }
+    var focusRemaining by remember(session.userId) { mutableStateOf(focusTimer.snapshot().remainingSeconds) }
+    var focusRunning by remember(session.userId) { mutableStateOf(focusTimer.snapshot().running) }
     var focusCompletionHandled by remember { mutableStateOf(false) }
     var focusStatus by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -371,15 +372,16 @@ private fun StudentShell(session: NativeSession, onSignOut: () -> Unit, sessionS
     LaunchedEffect(focusRunning) {
         while (focusRunning && focusRemaining > 0) {
             delay(1_000)
-            if (focusRunning && focusRemaining > 0) focusRemaining -= 1
+            if (focusRunning && focusRemaining > 0) focusRemaining = focusTimer.snapshot().remainingSeconds
         }
-        if (focusRemaining == 0) focusRunning = false
+        if (focusRemaining == 0) { focusRunning = false; focusTimer.finish() }
     }
 
     LaunchedEffect(focusRemaining) {
         if (focusRemaining == 0 && !focusCompletionHandled) {
             focusCompletionHandled = true
             focusRunning = false
+            focusTimer.finish()
             val minutes = (focusDuration / 60).coerceIn(1, 120)
             val earnedXp = if (minutes == 5 || minutes == 15) 0 else kotlin.math.round(minutes * 0.5).toInt()
             focusStatus = "Session complete. Saving progress…"
@@ -458,6 +460,7 @@ private fun StudentShell(session: NativeSession, onSignOut: () -> Unit, sessionS
             onSelectDestination = { selected = it },
             onFocusDurationSelected = { seconds ->
                 focusRunning = false
+                focusTimer.setDuration(seconds)
                 focusCompletionHandled = false
                 focusStatus = null
                 focusDuration = seconds
@@ -465,16 +468,26 @@ private fun StudentShell(session: NativeSession, onSignOut: () -> Unit, sessionS
                 focusSessionId = UUID.randomUUID().toString()
             },
             onFocusToggle = {
-                if (focusRemaining == 0) {
-                    focusRemaining = focusDuration
-                    focusCompletionHandled = false
-                    focusStatus = null
-                    focusSessionId = UUID.randomUUID().toString()
+                if (focusRunning) {
+                    val paused = focusTimer.pause()
+                    focusRemaining = paused.remainingSeconds
+                    focusRunning = false
+                } else {
+                    if (focusRemaining == 0) {
+                        focusRemaining = focusDuration
+                        focusCompletionHandled = false
+                        focusStatus = null
+                        focusSessionId = UUID.randomUUID().toString()
+                        focusTimer.start(focusDuration)
+                    } else {
+                        focusTimer.resume()
+                    }
+                    focusRunning = true
                 }
-                focusRunning = !focusRunning
             },
             onFocusReset = {
                 focusRunning = false
+                focusTimer.setDuration(focusDuration)
                 focusCompletionHandled = false
                 focusStatus = null
                 focusRemaining = focusDuration
