@@ -73,8 +73,9 @@ class ShadecodeSpeechEngineRouterTest {
         )
 
         assertTrue(result is ShadecodeSpeechEngineSelectionOutcome.Selected)
-        assertTrue((result as ShadecodeSpeechEngineSelectionOutcome.Selected).value.usesNetwork)
-        assertEquals(online, result.value.recognizer)
+        val selected = (result as ShadecodeSpeechEngineSelectionOutcome.Selected).value
+        assertTrue(selected.usesNetwork)
+        assertEquals(online, selected.recognizer)
     }
 
     @Test
