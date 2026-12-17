@@ -144,14 +144,17 @@ class NativeApi {
         var scannedRows = 0
         var cursorTopic: String? = null
         var cursorId: String? = null
-        while (scannedRows < MAX_TOPIC_CATALOG_ROWS) {
+        while (scannedRows <= MAX_TOPIC_CATALOG_ROWS) {
             val cursorFilter = if (cursorTopic != null && cursorId != null) {
                 nativeLessonTopicCatalogCursorFilter(cursorTopic, cursorId)
             } else ""
-            val pageLimit = minOf(TOPIC_CATALOG_PAGE_SIZE, MAX_TOPIC_CATALOG_ROWS - scannedRows)
+            val pageLimit = if (scannedRows == MAX_TOPIC_CATALOG_ROWS) 1 else minOf(TOPIC_CATALOG_PAGE_SIZE, MAX_TOPIC_CATALOG_ROWS - scannedRows)
             val path = "/rest/v1/learn_lessons?select=id,topic&user_id=eq.${session.userId}&subject_id=eq.$subjectId" +
                 "&topic=not.is.null&order=topic.asc,id.asc&limit=$pageLimit$cursorFilter"
             val rows = JSONArray(request("GET", path, accessToken = session.accessToken))
+            if (scannedRows == MAX_TOPIC_CATALOG_ROWS && rows.length() > 0) {
+                throw IllegalStateException("This subject has an unusually large topic catalogue. Narrow the subject selection and retry.")
+            }
             parseNativeLessonTopicCatalog(rows).forEach(topics::add)
             scannedRows += rows.length()
             if (rows.length() < pageLimit) {
@@ -164,7 +167,7 @@ class NativeApi {
             cursorId = last.optString("id").takeIf { it.isNotBlank() && it != "null" }
                 ?: throw IllegalStateException("A lesson topic is missing its cursor ID.")
         }
-        throw IllegalStateException("This subject has an unusually large topic catalogue. Narrow the subject selection and retry.")
+        return topics.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it })
     }
 
     /** Capture a per-subject change-feed watermark before the first full snapshot. */
