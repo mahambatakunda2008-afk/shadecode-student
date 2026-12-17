@@ -5,7 +5,7 @@
 The Android capture panel now has two distinct recognition lanes:
 
 1. Bundled Sherpa-ONNX on-device recognition, preferred whenever its verified model pack is installed and ready.
-2. Gemini audio transcription through the authenticated `native-speech-transcribe` Supabase Edge Function, considered only when the learner explicitly enables audio upload for that recording and the local recognizer is unavailable.
+2. Gemini audio transcription through the authenticated `native-speech-transcribe` Supabase Edge Function, considered only when the learner explicitly enables audio upload for that recording and the local recognizer is unavailable or returns an engine failure.
 
 The app never sends audio merely because connectivity exists. The checkbox is per capture and defaults off. The server independently requires `audioConsent: true`, validates the WAV container, validates the authenticated Supabase user, and consumes the existing server-side AI request limit.
 
@@ -13,7 +13,8 @@ The app never sends audio merely because connectivity exists. The checkbox is pe
 
 - PCM: signed 16-bit little-endian, mono, 16 kHz.
 - Android wraps PCM in a canonical 44-byte RIFF/WAVE header.
-- Maximum raw PCM payload: 5 MiB.
+- Maximum complete WAV payload: 5 MiB (raw PCM is capped 44 bytes below that for the WAV header).
+- Local CTC inference splits longer recordings into 30-second chunks with a half-second overlap, staying below the upstream model's 40-second per-input limit; exact repeated boundary words are removed before spans are joined.
 - Server validates RIFF size, WAVE/fmt/data chunks, PCM format, channels, sample rate, byte rate, block alignment, bit depth and data length.
 - The Edge Function forwards the WAV as `audio/wav` inline media to the existing Gemini provider helper.
 - Prompt policy prioritizes verbatim Shona, Zimbabwean English and natural code-switching. It explicitly forbids translation, formalization and invented words.
