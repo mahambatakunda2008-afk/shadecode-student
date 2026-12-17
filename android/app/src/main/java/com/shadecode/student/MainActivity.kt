@@ -1103,7 +1103,7 @@ internal fun LearnNativeScreen(
                                 database.lessons().replaceAll(listOf(saved))
                             }
                             lessons = withContext(Dispatchers.IO) {
-                                database.lessons().forSubject(saved.subjectId)
+                                database.lessons().forSubject(saved.subjectId).filterNot { isNativeTeacherTutorialId(it.id) }
                             }
                             activeLesson = saved
                             generationMessage = if (cloudBacked) {
