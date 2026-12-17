@@ -246,7 +246,9 @@ class NativeApi {
         }
         val blocks = runCatching { JSONArray(payload.optString("blocksJson", "[]")) }
             .getOrElse { throw IllegalArgumentException("The saved lesson content is invalid.") }
-        require(blocks.length() > 0) { "The saved lesson has no content and cannot sync." }
+        require(nativeLessonHasReadableContent(blocks.toString())) {
+            "The saved lesson has no readable teaching content and cannot sync."
+        }
         val row = JSONObject()
             .put("id", lessonId)
             .put("user_id", session.userId)
