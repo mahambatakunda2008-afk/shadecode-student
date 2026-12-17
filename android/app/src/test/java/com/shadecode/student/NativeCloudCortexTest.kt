@@ -31,6 +31,30 @@ class NativeCloudCortexTest {
         assertTrue(block.getJSONObject("example").getString("reasoning").contains("Newton"))
     }
 
+    @Test fun preservesNativePracticeQuestionAnswerAndFeedbackFields() {
+        val input = JSONArray().put(
+            JSONObject()
+                .put("type", "practice")
+                .put("content", "A complete practice question block for the native learner.")
+                .put("question", "Which law relates force, mass and acceleration?")
+                .put("prompt", "Choose the correct law.")
+                .put("options", JSONArray().put("Newton's first law").put("Newton's second law"))
+                .put("correctAnswer", "B")
+                .put("explanation", "Newton's second law states that resultant force equals mass times acceleration.")
+                .put("reasoning", "Rearrange F = ma to identify the relationship.")
+                .put("solution", "Select Newton's second law."),
+        )
+
+        val block = JSONArray(NativeCloudCortex().normalizeBlocks(input)).getJSONObject(0)
+        assertEquals("Which law relates force, mass and acceleration?", block.getString("question"))
+        assertEquals("Choose the correct law.", block.getString("prompt"))
+        assertEquals(2, block.getJSONArray("options").length())
+        assertEquals("B", block.getString("correctAnswer"))
+        assertTrue(block.getString("explanation").contains("resultant force"))
+        assertTrue(block.getString("reasoning").contains("Rearrange"))
+        assertEquals("Select Newton's second law.", block.getString("solution"))
+    }
+
     @Test fun skipsBlankTeachingStepsAndEmptyExampleFields() {
         val input = JSONArray().put(
             JSONObject()
