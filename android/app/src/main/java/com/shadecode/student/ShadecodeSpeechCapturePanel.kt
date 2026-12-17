@@ -152,7 +152,7 @@ internal fun ShadecodeSpeechCapturePanel(session: NativeSession, onTranscript: (
                         "The microphone could not be initialized."
                     }
                     recorder.startRecording()
-                    val maximumBytes = 10 * 1024 * 1024
+                    val maximumBytes = 5 * 1024 * 1024
                     while (!stopRequested.get() && output.size() < maximumBytes) {
                         val count = recorder.read(buffer, 0, buffer.size)
                         if (count > 0) output.write(buffer, 0, count)
@@ -189,7 +189,14 @@ internal fun ShadecodeSpeechCapturePanel(session: NativeSession, onTranscript: (
                     when (outcome) {
                         is ShadecodeSpeechRecognitionOutcome.Success -> {
                             transcript = outcome.result.transcript.verbatimText
-                            status = if (transcript.isBlank()) "No speech detected." else "Recognized locally. Original wording preserved."
+                            status = if (transcript.isBlank()) "No speech detected." else {
+                                val mode = if (outcome.result.runtime == ShadecodeSpeechRecognitionRuntime.REMOTE) {
+                                    "Recognized by the consented online provider"
+                                } else {
+                                    "Recognized locally"
+                                }
+                                "$mode. Original wording preserved."
+                            }
                         }
                         is ShadecodeSpeechRecognitionOutcome.Failure -> {
                             status = when (val reason = outcome.reason) {
