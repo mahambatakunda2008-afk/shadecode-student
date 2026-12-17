@@ -32,6 +32,7 @@ internal class ShadecodeSpeechRecognitionService(
         val primary = execute(selection.recognizer, audio, request, partialResults)
         if (primary !is ShadecodeSpeechRecognitionOutcome.Failure ||
             selection.usesNetwork ||
+            request.requireOffline ||
             !request.allowOnlineEnhancement ||
             !request.allowAudioUpload ||
             !isNetworkAvailable()
