@@ -178,6 +178,17 @@ object NativeOfflinePaperStore {
     ): SavedPaper {
         require(userId.isNotBlank()) { "Sign in to save papers to this device." }
         require(signedUrl.startsWith("https://")) { "The paper download must use a secure HTTPS connection." }
+        // Opening/downloading a paper is an explicit learner action. Enforce
+        // the daily cap centrally so every screen and bundle uses the same guard.
+        val budgetAtStart = NativeDataUsageTracker.sample(context)
+        check(NativeDataBudgetPolicy.mayStartOptionalLargeTransfer(budgetAtStart, explicitlyApproved = true)) {
+            when {
+                !budgetAtStart.supported -> "Android cannot measure this app data use reliably, so optional paper downloads are paused. Essential sync still works."
+                budgetAtStart.budgetReached -> "Your daily data budget has been reached. Try again after the daily reset."
+                else -> "This paper download is not permitted by the current data budget."
+            }
+        }
+        val remainingBudgetBytes = budgetAtStart.remainingBytes
         val fileName = digest("$userId:${paper.id}") + ".pdf"
         val target = File(root(context), fileName)
         val temp = File(root(context), fileName + ".part")
@@ -212,6 +223,9 @@ object NativeOfflinePaperStore {
                         }
                         total += count
                         if (total > MAX_PAPER_BYTES) throw IllegalStateException("This paper is larger than the 50 MB offline limit.")
+                        if (total > remainingBudgetBytes) {
+                            throw IllegalStateException("This paper exceeds the remaining daily data budget. Increase your budget or try again after the daily reset.")
+                        }
                         output.write(buffer, 0, count)
                     }
                     output.fd.sync()
@@ -257,6 +271,8 @@ object NativeOfflinePaperStore {
             throw e
         } finally {
             connection?.disconnect()
+            // Fold completed or partial network activity into today local estimate.
+            runCatching { NativeDataUsageTracker.sample(context) }
         }
     }
 
