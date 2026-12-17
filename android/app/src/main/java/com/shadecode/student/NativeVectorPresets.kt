@@ -126,6 +126,26 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
             ve("bubble-2", "circle", vp(55f, 33f), radius = 2f, palette = "accent"),
             ve("label", "text", vp(35f, 94f), label = "solution"),
         )
+        "electrolysis", "electrolytic-cell" -> listOf(
+            ve("beaker-left", "line", vp(24f, 34f), vp(24f, 82f)),
+            ve("beaker-bottom", "line", vp(24f, 82f), vp(76f, 82f)),
+            ve("beaker-right", "line", vp(76f, 82f), vp(76f, 34f)),
+            ve("electrolyte", "line", vp(25f, 56f), vp(75f, 56f), palette = "accent"),
+            ve("left-electrode", "line", vp(40f, 20f), vp(40f, 68f), palette = "secondary"),
+            ve("right-electrode", "line", vp(60f, 20f), vp(60f, 68f), palette = "secondary"),
+            ve("left-wire", "line", vp(40f, 20f), vp(40f, 9f)),
+            ve("right-wire", "line", vp(60f, 20f), vp(60f, 9f)),
+            ve("battery-top", "line", vp(40f, 9f), vp(52f, 9f)),
+            ve("battery-long", "line", vp(52f, 4f), vp(52f, 14f), palette = "secondary"),
+            ve("battery-short", "line", vp(57f, 6f), vp(57f, 12f), palette = "secondary"),
+            ve("bubble-left-1", "circle", vp(36f, 48f), radius = 2f, palette = "accent"),
+            ve("bubble-left-2", "circle", vp(35f, 39f), radius = 2f, palette = "accent"),
+            ve("bubble-right-1", "circle", vp(64f, 46f), radius = 2f, palette = "accent"),
+            ve("bubble-right-2", "circle", vp(65f, 36f), radius = 2f, palette = "accent"),
+            ve("anode-label", "text", vp(26f, 27f), label = "anode (+)"),
+            ve("cathode-label", "text", vp(62f, 27f), label = "cathode (-)"),
+            ve("electrolyte-label", "text", vp(29f, 66f), label = "electrolyte"),
+        )
         "computing", "logic-gate" -> listOf(
             ve("input-a", "text", vp(5f, 33f), label = "A"),
             ve("input-b", "text", vp(5f, 68f), label = "B"),
@@ -236,6 +256,7 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
         "cells", "animal-cell" -> "A simplified animal cell showing its membrane, nucleus and selected organelles."
         "optics", "reflection" -> "A plane-mirror ray diagram showing the incident ray, normal and reflected ray."
         "chemistry", "beaker" -> "A beaker containing a solution with a visible liquid level and bubbles."
+        "electrolysis", "electrolytic-cell" -> "An electrolytic cell showing electrodes, electrolyte and gas bubbles."
         "computing", "logic-gate" -> "A simple AND logic gate with two inputs and one output."
         "plant-cell" -> "A simplified plant cell showing its cell wall, membrane, large vacuole and chloroplasts."
         "titration" -> "A simplified titration setup with a burette above a conical flask."
