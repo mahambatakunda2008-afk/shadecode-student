@@ -24,6 +24,12 @@ describe("native generated lesson recovery contract", () => {
     expect(nativeClient).toContain('block.optJSONArray("steps")');
     expect(nativeClient).toContain('block.optJSONObject("example")');
     expect(edgeFunction).toContain('b.correctAnswer==="string"');
+    expect(edgeFunction).toContain('Array.isArray(rawExample.options)');
+    expect(edgeFunction).toContain('Array.isArray(b.options)');
+    expect(nativeClient).toContain('normalizeOptions(example.opt("options"))');
+    expect(nativeClient).toContain('normalizeOptions(block.opt("options"))');
+    expect(nativeClient).toContain('minOf(source.length(), 8)');
+    expect(nativeClient).toContain('option.trim().takeIf { it.isNotBlank() }?.take(500)');
     expect(edgeFunction).toContain('b.explanation==="string"');
     expect(nativeClient).toContain('"correctAnswer", "explanation", "reasoning", "solution"');
   });
