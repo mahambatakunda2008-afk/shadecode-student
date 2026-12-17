@@ -82,8 +82,9 @@ internal object ShadecodeSpeechCodeSwitchDetector {
             )
         }
 
-        val resolvedLanguages = segments.filterNot { it.isUncertain }.map { it.language }
-        val transitions = resolvedLanguages.zipWithNext().count { (a, b) -> a != b }
+        val transitions = segments.zipWithNext().count { (a, b) ->
+            !a.isUncertain && !b.isUncertain && a.language != b.language
+        }
         return ShadecodeCodeSwitchAnalysis(
             originalText = tokens.joinToString(separator = "") { it.surface + it.whitespaceAfter }.trimEnd(),
             segments = segments,
