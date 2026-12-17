@@ -73,6 +73,7 @@ fun NativeExamSimulationScreen(
     var attemptId by remember(session.userId) { mutableStateOf("") }
     var submissionPending by remember(session.userId) { mutableStateOf(false) }
     var currentQuestionIndex by remember(session.userId) { mutableIntStateOf(0) }
+    var examHistory by remember(session.userId) { mutableStateOf<List<NativeExamHistoryEntity>>(emptyList()) }
 
     // Restore an unfinished attempt before enabling autosave, so initial empty Compose state
     // cannot overwrite a saved attempt when Android recreates the activity.
@@ -126,6 +127,7 @@ fun NativeExamSimulationScreen(
                 }
             }
         }
+        examHistory = withContext(Dispatchers.IO) { NativeDatabase.get(context, session.userId).examHistory().recent() }
         attemptRestored = true
     }
 
@@ -407,6 +409,29 @@ fun NativeExamSimulationScreen(
                     }
                 }
                 Button(onClick = { paper = null; questions = emptyList(); report = null; attemptId = ""; submissionPending = false; currentQuestionIndex = 0; taking = false; deadlineMillis = 0L; answers = emptyMap(); status = null; error = null }, modifier = Modifier.fillMaxWidth()) { Text("Start another exam") }
+            }
+        }
+        if (examHistory.isNotEmpty()) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Recent exam history", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    examHistory.forEach { item ->
+                        val result = JSONObject(item.reportJson)
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(item.subject, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                                Text("${result.optDouble("percentage", 0.0).toInt()}%", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                            }
+                            Text(
+                                java.text.DateFormat.getDateTimeInstance().format(java.util.Date(item.completedAt)) +
+                                    " · ${result.optDouble("totalScore", 0.0)} / ${result.optDouble("totalMaxMarks", 0.0)} marks",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (item != examHistory.last()) HorizontalDivider()
+                    }
+                }
             }
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
