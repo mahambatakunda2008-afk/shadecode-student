@@ -31,11 +31,12 @@ internal class NativeLessonPackWorker(
             ?: return@withContext Result.failure()
         val topic = inputData.getString(KEY_TOPIC)?.takeIf(String::isNotBlank)
             ?: return@withContext Result.failure()
+        val allowMetered = inputData.getBoolean(KEY_ALLOW_METERED, false)
 
         fun canContinue(): Boolean {
             if (isStopped) return false
             val connection = NativeConnectionMonitor.current(applicationContext)
-            if (!connection.connected || connection.dataSaverEnabled) return false
+            if (!connection.connected || connection.dataSaverEnabled || (connection.metered && !allowMetered)) return false
             val usage = NativeDataUsageTracker.sample(applicationContext)
             return usage.supported && !usage.budgetReached
         }
@@ -81,6 +82,7 @@ internal class NativeLessonPackWorker(
                     Data.Builder()
                         .putInt(KEY_SAVED_COUNT, lessons.size)
                         .putString(KEY_TOPIC, topic)
+                        .putBoolean(KEY_ALLOW_METERED, allowMetered)
                         .build()
                 )
             } catch (_: NativeContentSyncPausedException) {
@@ -97,8 +99,9 @@ internal class NativeLessonPackWorker(
         private const val KEY_TOPIC = "topic"
         private const val KEY_ERROR = "error"
         private const val KEY_SAVED_COUNT = "saved_count"
+        private const val KEY_ALLOW_METERED = "allow_metered"
 
-        fun enqueue(context: Context, accountId: String, subjectId: String, topic: String) {
+        fun enqueue(context: Context, accountId: String, subjectId: String, topic: String, allowMetered: Boolean) {
             if (accountId.isBlank() || subjectId.isBlank() || topic.isBlank()) return
             val request = OneTimeWorkRequestBuilder<NativeLessonPackWorker>()
                 // A learner has explicitly requested this pack. CONNECTED permits
@@ -118,8 +121,11 @@ internal class NativeLessonPackWorker(
                 )
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
                 .build()
+            val workKey = java.security.MessageDigest.getInstance("SHA-256")
+                .digest("$subjectId\u0000$topic".toByteArray(Charsets.UTF_8))
+                .joinToString("") { byte -> (byte.toInt() and 0xff).toString(16).padStart(2, '0') }
             WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
-                "shadecode-topic-pack-${NativeDatabase.accountStorageKey(accountId)}-${subjectId.hashCode()}-${topic.hashCode()}",
+                "shadecode-topic-pack-${NativeDatabase.accountStorageKey(accountId)}-$workKey",
                 ExistingWorkPolicy.REPLACE,
                 request,
             )
