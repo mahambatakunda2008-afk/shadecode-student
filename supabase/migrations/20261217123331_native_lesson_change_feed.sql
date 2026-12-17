@@ -104,7 +104,17 @@ as $$
     c.revision,
     c.lesson_id,
     c.deleted,
-    case when c.deleted then null else to_jsonb(l) end as lesson
+    case when c.deleted then null else jsonb_build_object(
+      'id', l.id,
+      'subject_id', l.subject_id,
+      'topic', l.topic,
+      'title', l.title,
+      'description', l.description,
+      'difficulty', l.difficulty,
+      'blocks', l.blocks,
+      'progress', l.progress,
+      'updated_at', l.updated_at
+    ) end as lesson
   from public.native_lesson_changes c
   left join public.learn_lessons l
     on l.id = c.lesson_id
