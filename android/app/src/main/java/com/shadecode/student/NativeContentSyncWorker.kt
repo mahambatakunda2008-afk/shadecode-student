@@ -19,7 +19,8 @@ import java.util.concurrent.TimeUnit
 /**
  * Preloads every selected subject's lesson library without requiring the learner
  * to open each subject first. The same worker refreshes the offline library twice
- * a day when a network connection is available.
+ * a day only on an unmetered connection. Bulk library refreshes must never
+ * consume a learner's metered mobile bundle in the background.
  */
 class NativeContentSyncWorker(
     context: Context,
@@ -79,7 +80,7 @@ class NativeContentSyncWorker(
         fun schedule(context: Context, accountId: String) {
             if (accountId.isBlank()) return
             val constraints = Constraints.Builder()
-                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .setRequiredNetworkType(NetworkType.UNMETERED)
                 .build()
             val input = Data.Builder().putString(KEY_ACCOUNT_ID, accountId).build()
             val initial = OneTimeWorkRequestBuilder<NativeContentSyncWorker>()
