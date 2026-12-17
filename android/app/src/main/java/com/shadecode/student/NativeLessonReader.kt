@@ -129,6 +129,13 @@ fun NativeLessonReader(
             speechJob?.cancel()
         }
     }
+    LaunchedEffect(lesson.id, current) {
+        // Changing lesson sections interrupts the previous section's audio.
+        speechPlayer.stop()
+        speechJob?.cancel()
+        speechJob = null
+        speechPlaying = false
+    }
     val blocks = remember(lesson.blocksJson) { parseNativeLessonBlocks(lesson.blocksJson) }
     var current by remember { mutableStateOf(0) }
     var progress by remember { mutableStateOf(lesson.progress.coerceIn(0f, 1f)) }
@@ -234,12 +241,12 @@ fun NativeLessonReader(
                                     block.answer?.let(::add)
                                 }.filter { it.isNotBlank() }.joinToString(". ")
                                 val chunks = prepareNativeSpeechText(
-                                    title = block.title.ifBlank { "Section ${current + 1}" },
+                                    title = listOf(lesson.title, block.title.ifBlank { "Section ${current + 1}" }).filter { it.isNotBlank() }.joinToString(". "),
                                     content = spokenContent,
                                     formula = block.formula,
                                 )
+                                speechPlaying = true
                                 speechJob = scope.launch {
-                                    speechPlaying = true
                                     speechStatus = "Preparing the embedded offline voice…"
                                     try {
                                         speechPlayer.speak(chunks)
