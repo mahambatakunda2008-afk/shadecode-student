@@ -21,6 +21,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,9 +54,11 @@ import kotlinx.coroutines.withContext
 internal fun ShadecodeSpeechCapturePanel(session: NativeSession, onTranscript: (String, String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val modelDirectory = remember(context) {
-        File(context.filesDir, "speech/models/shadecode-omnilingual-en-shona")
+    val modelRoot = remember(context) { File(context.filesDir, "speech/models") }
+    val modelDirectory = remember(modelRoot) {
+        File(modelRoot, "shadecode-omnilingual-en-shona")
     }
+    val modelInstaller = remember(modelRoot) { ShadecodeSpeechModelPackInstaller(modelRoot) }
     val recognizer = remember(modelDirectory) {
         ShadecodeSherpaOmnilingualRecognizer(modelDirectory)
     }
@@ -80,6 +83,10 @@ internal fun ShadecodeSpeechCapturePanel(session: NativeSession, onTranscript: (
     var recording by remember { mutableStateOf(false) }
     var processing by remember { mutableStateOf(false) }
     var onlineAudioConsent by remember { mutableStateOf(false) }
+    var modelInstalled by remember { mutableStateOf(recognizer.isReady) }
+    var modelDownloading by remember { mutableStateOf(false) }
+    var modelDownloadBytes by remember { mutableStateOf(0L) }
+    var modelDownloadTotal by remember { mutableStateOf(292_571_207L) }
     var status by remember {
         mutableStateOf(
             if (recognizer.isReady) "Shadecode offline speech model is ready."
@@ -265,6 +272,66 @@ internal fun ShadecodeSpeechCapturePanel(session: NativeSession, onTranscript: (
             }
             if (processing) {
                 Text("Running speech recognition…", color = MaterialTheme.colorScheme.primary)
+            }
+            if (!modelInstalled) {
+                Text(
+                    "Optional offline model: about 293 MB. Download only when you choose; Wi-Fi is recommended.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                OutlinedButton(
+                    onClick = {
+                        if (modelDownloading) return@OutlinedButton
+                        modelDownloading = true
+                        modelDownloadBytes = 0L
+                        status = "Downloading the verified offline speech model…"
+                        scope.launch {
+                            try {
+                                when (val result = modelInstaller.install(
+                                    ShadecodeSpeechModelCatalog.omnilingualShonaEnglish,
+                                ) { downloaded, total ->
+                                    scope.launch(Dispatchers.Main) {
+                                        modelDownloadBytes = downloaded
+                                        modelDownloadTotal = total
+                                    }
+                                }) {
+                                    is ShadecodeSpeechModelInstallResult.Installed -> {
+                                        modelInstalled = recognizer.isReady
+                                        status = if (modelInstalled) {
+                                            "Offline speech model installed and verified."
+                                        } else {
+                                            "Model files were installed but the recognizer is not ready."
+                                        }
+                                    }
+                                    is ShadecodeSpeechModelInstallResult.Failed -> status = result.safeMessage
+                                }
+                            } catch (error: Exception) {
+                                status = error.message ?: "Model download was interrupted."
+                            } finally {
+                                modelDownloading = false
+                            }
+                        }
+                    },
+                    enabled = !modelDownloading,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(if (modelDownloading) "Downloading model…" else "Download offline model · 293 MB")
+                }
+                if (modelDownloading) {
+                    LinearProgressIndicator(
+                        progress = {
+                            if (modelDownloadTotal > 0L) {
+                                (modelDownloadBytes.toFloat() / modelDownloadTotal.toFloat()).coerceIn(0f, 1f)
+                            } else 0f
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        "${modelDownloadBytes / (1024 * 1024)} MB / ${modelDownloadTotal / (1024 * 1024)} MB",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             Text(status, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
             Column(
