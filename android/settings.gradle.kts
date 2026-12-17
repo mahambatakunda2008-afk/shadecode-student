@@ -15,4 +15,5 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "ShadecodeStudent"
-include(":app", ":shared")
+include(":app", ":shared", ":windowsApp")
+project(":windowsApp").projectDir = file("../windows/app")
