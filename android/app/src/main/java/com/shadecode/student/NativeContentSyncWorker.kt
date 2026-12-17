@@ -74,8 +74,10 @@ class NativeContentSyncWorker(
 
     companion object {
         private const val KEY_ACCOUNT_ID = "account_id"
-        private const val INITIAL_WORK_PREFIX = "shadecode-content-initial-"
-        private const val PERIODIC_WORK_PREFIX = "shadecode-content-refresh-"
+        private const val LEGACY_INITIAL_WORK_PREFIX = "shadecode-content-initial-"
+        private const val INITIAL_WORK_PREFIX = "shadecode-content-initial-v2-"
+        private const val LEGACY_PERIODIC_WORK_PREFIX = "shadecode-content-refresh-"
+        private const val PERIODIC_WORK_PREFIX = "shadecode-content-refresh-v2-"
 
         fun schedule(context: Context, accountId: String) {
             if (accountId.isBlank()) return
@@ -94,6 +96,10 @@ class NativeContentSyncWorker(
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
                 .build()
             val manager = WorkManager.getInstance(context.applicationContext)
+            // Cancel pre-v2 jobs that could still run the old CONNECTED-only
+            // constraint and bulk-download lessons over mobile data.
+            manager.cancelUniqueWork(LEGACY_INITIAL_WORK_PREFIX + accountId)
+            manager.cancelUniqueWork(LEGACY_PERIODIC_WORK_PREFIX + accountId)
             manager.enqueueUniqueWork(
                 INITIAL_WORK_PREFIX + accountId,
                 ExistingWorkPolicy.KEEP,
