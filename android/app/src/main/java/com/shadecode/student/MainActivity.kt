@@ -1885,6 +1885,28 @@ internal fun SnapExtractScreen(padding: PaddingValues, session: NativeSession, s
             Text("Snipping Tool-inspired capture, local OCR and text cleanup.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         item {
+            ShadecodeSpeechCapturePanel { captions ->
+                scope.launch {
+                    try {
+                        withContext(Dispatchers.IO) {
+                            extractStore.save(
+                                id = null,
+                                title = "Shadecode Speech transcript",
+                                rawOcr = captions,
+                                editedText = captions,
+                                sourceUri = null,
+                                extractionEngine = "Shadecode Speech bundled offline ASR",
+                            )
+                        }
+                        savedArtifacts = withContext(Dispatchers.IO) { extractStore.list() }
+                        message = "Shadecode Speech transcript saved privately on this device."
+                    } catch (error: Exception) {
+                        message = error.message ?: "Could not save the transcript."
+                    }
+                }
+            }
+        }
+        item {
             NativeLiveCaptionsPanel { captions ->
                 scope.launch {
                     try {
