@@ -50,7 +50,7 @@ import kotlinx.coroutines.withContext
  * service is used. Captured PCM stays in memory and is discarded after use.
  */
 @Composable
-internal fun ShadecodeSpeechCapturePanel(session: NativeSession, onTranscript: (String) -> Unit) {
+internal fun ShadecodeSpeechCapturePanel(session: NativeSession, onTranscript: (String, String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val modelDirectory = remember(context) {
@@ -87,6 +87,7 @@ internal fun ShadecodeSpeechCapturePanel(session: NativeSession, onTranscript: (
         )
     }
     var transcript by remember { mutableStateOf("") }
+    var recognitionEngine by remember { mutableStateOf("Shadecode Speech") }
     var captureJob by remember { mutableStateOf<Job?>(null) }
     val activeRecorder = remember { AtomicReference<AudioRecord?>(null) }
     val stopRequested = remember { AtomicBoolean(false) }
@@ -190,6 +191,11 @@ internal fun ShadecodeSpeechCapturePanel(session: NativeSession, onTranscript: (
                     when (outcome) {
                         is ShadecodeSpeechRecognitionOutcome.Success -> {
                             transcript = outcome.result.transcript.verbatimText
+                            recognitionEngine = if (outcome.result.runtime == ShadecodeSpeechRecognitionRuntime.REMOTE) {
+                                "Gemini online ASR (audio upload consented)"
+                            } else {
+                                "Shadecode Speech Sherpa-ONNX (offline)"
+                            }
                             status = if (transcript.isBlank()) "No speech detected." else {
                                 val mode = if (outcome.result.runtime == ShadecodeSpeechRecognitionRuntime.REMOTE) {
                                     "Recognized by the consented online provider"
@@ -273,7 +279,7 @@ internal fun ShadecodeSpeechCapturePanel(session: NativeSession, onTranscript: (
                 )
             }
             OutlinedButton(
-                onClick = { onTranscript(transcript) },
+                onClick = { onTranscript(transcript, recognitionEngine) },
                 enabled = transcript.isNotBlank() && !recording && !processing,
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("Save transcript") }
