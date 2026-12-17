@@ -2,12 +2,55 @@ package com.shadecode.student
 
 import org.json.JSONArray
 import org.json.JSONObject
+import android.util.Base64
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.net.HttpURLConnection
 import java.net.URL
 
 class NativeApi {
     private val baseUrl = BuildConfig.SUPABASE_URL.trimEnd('/')
     private val anonKey = BuildConfig.SUPABASE_ANON_KEY
+
+    /**
+     * Upload a WAV-wrapped PCM recording only after the caller has explicit
+     * per-recording consent. The server does not persist the audio.
+     */
+    fun transcribeSpeechOnline(session: NativeSession, pcm16Mono: ByteArray, audioConsent: Boolean): JSONObject {
+        require(audioConsent) { "Explicit audio-upload consent is required." }
+        require(pcm16Mono.isNotEmpty() && pcm16Mono.size <= 5 * 1024 * 1024 && pcm16Mono.size % 2 == 0) {
+            "Online speech requests must contain up to 5 MB of PCM16 audio."
+        }
+        val wav = ByteBuffer.allocate(44 + pcm16Mono.size).order(ByteOrder.LITTLE_ENDIAN).apply {
+            put("RIFF".toByteArray(Charsets.US_ASCII))
+            putInt(36 + pcm16Mono.size)
+            put("WAVE".toByteArray(Charsets.US_ASCII))
+            put("fmt ".toByteArray(Charsets.US_ASCII))
+            putInt(16)
+            putShort(1)
+            putShort(1)
+            putInt(16_000)
+            putInt(32_000)
+            putShort(2)
+            putShort(16)
+            put("data".toByteArray(Charsets.US_ASCII))
+            putInt(pcm16Mono.size)
+            put(pcm16Mono)
+        }.array()
+        val body = JSONObject()
+            .put("audioBase64", Base64.encodeToString(wav, Base64.NO_WRAP))
+            .put("audioConsent", true)
+        return JSONObject(
+            request(
+                "POST",
+                "/functions/v1/native-speech-transcribe",
+                body.toString(),
+                accessToken = session.accessToken,
+                connectTimeoutMs = 15_000,
+                readTimeoutMs = 45_000,
+            )
+        )
+    }
 
     fun signIn(email: String, password: String): NativeSession {
         require(baseUrl.isNotBlank() && anonKey.isNotBlank()) { "Native Supabase configuration is missing." }
