@@ -31,6 +31,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
@@ -300,7 +303,10 @@ private fun NativeLessonBlockCard(number: Int, block: NativeLessonBlock, active:
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(MaterialTheme.colorScheme.background, MaterialTheme.shapes.small)
-                            .padding(10.dp),
+                            .padding(10.dp)
+                            .semantics {
+                                contentDescription = nativeVectorAccessibilityDescription(scene)
+                            },
                         style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                     )
                 } else {
@@ -326,8 +332,12 @@ private fun NativeLessonBlockCard(number: Int, block: NativeLessonBlock, active:
                     }
                 }
                 if (scene.description.isNotBlank()) {
-                    Text(scene.description, style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        scene.description,
+                        modifier = Modifier.clearAndSetSemantics {},
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
             if (block.formula != null) {
