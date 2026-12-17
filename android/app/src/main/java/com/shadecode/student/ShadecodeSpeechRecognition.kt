@@ -42,6 +42,10 @@ internal data class ShadecodeSpeechRecognitionRequest(
     val requireWordLevelEvidence: Boolean = false,
     /** Online engines may be considered only when this explicit preference is enabled. */
     val allowOnlineEnhancement: Boolean = false,
+    /** Explicit per-request consent before raw audio may leave the device. */
+    val allowAudioUpload: Boolean = false,
+    /** Separate consent for transcript/context processing by online services. */
+    val allowTranscriptUpload: Boolean = false,
     val contextHint: String? = null,
 ) {
     init {
@@ -108,6 +112,7 @@ internal sealed interface ShadecodeSpeechRecognitionFailure {
     data object OfflineEngineUnavailable : ShadecodeSpeechRecognitionFailure
     data object OnlineRecognitionNotPermitted : ShadecodeSpeechRecognitionFailure
     data object NetworkUnavailable : ShadecodeSpeechRecognitionFailure
+    data object DataUploadNotPermitted : ShadecodeSpeechRecognitionFailure
     data class ModelNotInstalled(val requiredFile: String) : ShadecodeSpeechRecognitionFailure
     data object NoSpeechDetected : ShadecodeSpeechRecognitionFailure
     data object WordLevelEvidenceUnavailable : ShadecodeSpeechRecognitionFailure
