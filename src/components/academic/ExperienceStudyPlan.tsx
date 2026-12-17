@@ -26,7 +26,9 @@ export default function ExperienceStudyPlan() {
   const [supabase] = useState(() => createClient());
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [plan, setPlan] = useState<StudyPlan | null>(null);\n  const [completedSessions, setCompletedSessions] = useState<StudySession[]>([]);\n  const [progressError, setProgressError] = useState<string | null>(null);
+  const [plan, setPlan] = useState<StudyPlan | null>(null);
+  const [completedSessions, setCompletedSessions] = useState<StudySession[]>([]);
+  const [progressError, setProgressError] = useState<string | null>(null);
   const [prefillSubjects, setPrefillSubjects] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
