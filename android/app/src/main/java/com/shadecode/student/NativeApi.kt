@@ -76,26 +76,52 @@ class NativeApi {
         }
     }
 
-    fun loadLessons(session: NativeSession, subjectId: String): List<NativeLessonEntity> {
-        val rows = request("GET", "/rest/v1/learn_lessons?select=id,subject_id,topic,title,description,difficulty,blocks,progress,updated_at&user_id=eq.${session.userId}&subject_id=eq.$subjectId&order=updated_at.desc&limit=100", accessToken = session.accessToken)
-        val array = JSONArray(rows)
+    /**
+     * Fetch a complete subject snapshot in bounded pages. The caller must not
+     * replace the local snapshot until this method returns successfully: an
+     * interrupted page sequence must never erase lessons already available offline.
+     */
+    fun loadLessons(
+        session: NativeSession,
+        subjectId: String,
+        canContinue: () -> Boolean = { true },
+    ): List<NativeLessonEntity> {
         val result = mutableListOf<NativeLessonEntity>()
-        for (i in 0 until array.length()) {
-            val row = array.getJSONObject(i)
-            val rawProgress = row.optDouble("progress", 0.0)
-            val normalizedProgress = if (rawProgress > 1.0) rawProgress / 100.0 else rawProgress
-            val blocksJson = row.opt("blocks")?.toString() ?: "[]"
-            // A remote row is not an offline lesson unless at least one teaching
-            // block survives parsing. Keep older, shorter but readable lessons.
-            if (!nativeLessonHasReadableContent(blocksJson)) continue
-            result += NativeLessonEntity(
-                id = row.getString("id"), subjectId = row.getString("subject_id"), topic = row.optString("topic"),
-                title = row.optString("title").ifBlank { row.optString("topic") }, description = row.optString("description"),
-                difficulty = row.optString("difficulty").ifBlank { "standard" }, blocksJson = blocksJson,
-                progress = normalizedProgress.toFloat().coerceIn(0f, 1f), updatedAt = System.currentTimeMillis(),
-            )
+        var offset = 0
+        while (offset < MAX_LESSON_ROWS) {
+            if (!canContinue()) throw NativeContentSyncPausedException()
+            val path = "/rest/v1/learn_lessons?select=id,subject_id,topic,title,description,difficulty,blocks,progress,updated_at" +
+                "&user_id=eq.${session.userId}&subject_id=eq.$subjectId&order=updated_at.desc,id.asc&limit=$LESSON_PAGE_SIZE&offset=$offset"
+            val array = JSONArray(request("GET", path, accessToken = session.accessToken))
+            for (i in 0 until array.length()) {
+                val row = array.getJSONObject(i)
+                val rawProgress = row.optDouble("progress", 0.0)
+                val normalizedProgress = if (rawProgress > 1.0) rawProgress / 100.0 else rawProgress
+                val blocksJson = row.opt("blocks")?.toString() ?: "[]"
+                // A remote row is not an offline lesson unless at least one teaching
+                // block survives parsing. Keep older, shorter but readable lessons.
+                if (!nativeLessonHasReadableContent(blocksJson)) continue
+                val remoteUpdatedAt = runCatching {
+                    java.time.Instant.parse(row.optString("updated_at")).toEpochMilli()
+                }.getOrDefault(System.currentTimeMillis())
+                result += NativeLessonEntity(
+                    id = row.getString("id"), subjectId = row.getString("subject_id"), topic = row.optString("topic"),
+                    title = row.optString("title").ifBlank { row.optString("topic") }, description = row.optString("description"),
+                    difficulty = row.optString("difficulty").ifBlank { "standard" }, blocksJson = blocksJson,
+                    progress = normalizedProgress.toFloat().coerceIn(0f, 1f), updatedAt = remoteUpdatedAt,
+                )
+            }
+            if (array.length() < LESSON_PAGE_SIZE) return result
+            offset += LESSON_PAGE_SIZE
         }
         return result
+    }
+
+    private companion object {
+        const val LESSON_PAGE_SIZE = 100
+        // PostgREST commonly caps a response at 1,000 rows. Keep the native
+        // snapshot bounded and predictable; larger libraries can be split by topic later.
+        const val MAX_LESSON_ROWS = 1_000
     }
 
     /** Atomically replace the authenticated learner's timetable using the existing RLS-protected RPC. */
