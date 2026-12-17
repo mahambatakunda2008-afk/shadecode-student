@@ -93,6 +93,18 @@ internal fun buildNativeLessonSyncPayload(lesson: NativeLessonEntity): NativeLes
 }
 
 
+internal fun parseNativeLessonTopicCatalog(rows: org.json.JSONArray): List<String> {
+    val topics = linkedSetOf<String>()
+    for (index in 0 until rows.length()) {
+        val topic = rows.optJSONObject(index)?.optString("topic")?.trim().orEmpty()
+        if (topic.isNotBlank() && topic != "null") topics += topic
+    }
+    return topics.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it })
+}
+
+internal fun nativeLessonTopicFilter(topic: String): String =
+    "&topic=eq." + java.net.URLEncoder.encode(topic, "UTF-8").replace("+", "%20")
+
 internal data class NativeLessonChangePage(
     val nextRevision: Long,
     val rowCount: Int,
