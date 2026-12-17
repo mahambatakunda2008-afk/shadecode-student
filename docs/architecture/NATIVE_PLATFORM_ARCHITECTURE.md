@@ -117,14 +117,16 @@ A shared Rust inference/core library is **not** an initial prerequisite. Revisit
 - Establish shared contracts and offline invariants.
 - Preserve the existing Next.js and Android implementations.
 
-### Stage 1 — Android native hardening and parity
+### Stage 1 — Android native hardening and parity (continues in parallel)
+
+Android hardening remains active, but Windows foundation work is no longer blocked on Android completion.
 - Audit the 93 KB MainActivity and split by feature, state, repository, and platform service.
 - Map every web product capability against the native Android client.
 - Prioritise student-critical flows: onboarding/auth, profile and subject setup, dashboard, lessons, exam attempts, answer persistence/recovery, timetable/focus, Cortex memory, settings/customisation.
 - Verify offline behavior and conflict handling on real Android devices.
 - Verify signed APK/AAB and release provenance separately from build success.
 
-### Stage 2 — Windows native client
+### Stage 2 — Windows native client (starts in parallel with Android hardening)
 - Create a dedicated `windows/` WinUI 3 solution.
 - Implement native shell, navigation, local database/outbox, authentication, settings, and student-critical workflows.
 - Reuse the versioned backend contracts, not the web UI.
@@ -174,4 +176,4 @@ It must have:
 - Do not promise identical hardware access or unrestricted background execution across operating systems.
 - Do not mark a platform complete based only on a successful CI build.
 
-**Immediate next implementation:** Stage 1, Android native architecture and feature-parity audit, followed by the Windows native client foundation.
+**Current implementation direction (2026-12-17):** Continue Android native hardening while starting the Windows native client foundation on its own branch. Neither platform is required to wait for the other; shared contracts and offline invariants remain the coordination boundary.
