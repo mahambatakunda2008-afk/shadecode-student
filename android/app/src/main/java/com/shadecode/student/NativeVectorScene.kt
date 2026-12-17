@@ -64,7 +64,7 @@ internal fun validateNativeVectorScene(json: String): NativeVectorValidationResu
     val description = root.opt("description")
     if (description != null && description != JSONObject.NULL && description !is String) {
         errors += "Description must be text."
-    } else if ((description as? String)?.length ?: 0 > 500) {
+    } else if (((description as? String)?.length ?: 0) > 500) {
         errors += "Description must be 500 characters or fewer."
     }
     val durationValue = root.opt("durationMs")
@@ -100,7 +100,7 @@ internal fun validateNativeVectorScene(json: String): NativeVectorValidationResu
             val label = item.opt("label")
             if (label != null && label != JSONObject.NULL && label !is String) {
                 errors += "Element '$id' label must be text."
-            } else if ((label as? String)?.length ?: 0 > 120) {
+            } else if (((label as? String)?.length ?: 0) > 120) {
                 errors += "Element '$id' label must be 120 characters or fewer."
             }
             val palette = item.opt("palette")
@@ -113,12 +113,12 @@ internal fun validateNativeVectorScene(json: String): NativeVectorValidationResu
                 errors += "Element '$id' has an invalid number of points."
                 continue
             }
-            points.forEachIndexed { pointIndex, rawPoint ->
-                val point = rawPoint as? JSONObject
+            for (pointIndex in 0 until points.length()) {
+                val point = points.opt(pointIndex) as? JSONObject
                 val x = point?.opt("x") as? Number
                 val y = point?.opt("y") as? Number
-                val validX = x?.toDouble()?.takeIf { it.isFinite() && width != null && it in 0.0..width }
-                val validY = y?.toDouble()?.takeIf { it.isFinite() && height != null && it in 0.0..height }
+                val validX = x?.toDouble()?.takeIf { value -> value.isFinite() && width != null && value >= 0.0 && value <= width }
+                val validY = y?.toDouble()?.takeIf { value -> value.isFinite() && height != null && value >= 0.0 && value <= height }
                 if (validX == null || validY == null) {
                     errors += "Element '$id' point ${pointIndex + 1} is outside the scene or invalid."
                 }
