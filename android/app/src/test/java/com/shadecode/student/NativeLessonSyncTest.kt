@@ -225,4 +225,44 @@ class NativeLessonSyncTest {
         assertFalse(nativeLessonPackMayContinue(true, false, false, false, true, true))
     }
 
+    @Test fun topicPackWorkIdentityIsStableAndIsolatedByAccountSubjectAndTopic() {
+        val first = NativeLessonPackWorker.uniqueWorkName(
+            "account-a",
+            "550e8400-e29b-41d4-a716-446655440001",
+            "Quadratic equations",
+        )
+        assertEquals(
+            first,
+            NativeLessonPackWorker.uniqueWorkName(
+                "account-a",
+                "550e8400-e29b-41d4-a716-446655440001",
+                "Quadratic equations",
+            ),
+        )
+        assertNotEquals(
+            first,
+            NativeLessonPackWorker.uniqueWorkName(
+                "account-b",
+                "550e8400-e29b-41d4-a716-446655440001",
+                "Quadratic equations",
+            ),
+        )
+        assertNotEquals(
+            first,
+            NativeLessonPackWorker.uniqueWorkName(
+                "account-a",
+                "550e8400-e29b-41d4-a716-446655440002",
+                "Quadratic equations",
+            ),
+        )
+        assertNotEquals(
+            first,
+            NativeLessonPackWorker.uniqueWorkName(
+                "account-a",
+                "550e8400-e29b-41d4-a716-446655440001",
+                "Linear equations",
+            ),
+        )
+    }
+
 }
