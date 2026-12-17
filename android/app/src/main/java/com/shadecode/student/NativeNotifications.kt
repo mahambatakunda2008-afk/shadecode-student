@@ -114,12 +114,13 @@ internal object NativeNotifications {
 
     internal fun deferReminder(context: Context, data: Data, triggerAtMillis: Long) {
         val id = data.getString(KEY_ID)?.takeIf { it.isNotBlank() } ?: return
+        val accountId = data.getString(KEY_USER_ID)?.takeIf { it.isNotBlank() } ?: return
         val delay = (triggerAtMillis - System.currentTimeMillis()).coerceAtLeast(0L)
         val request = OneTimeWorkRequestBuilder<NativeReminderWorker>()
             .setInitialDelay(delay, TimeUnit.MILLISECONDS)
             .setInputData(data)
             .addTag(reminderWorkTag(id))
-            .addTag(data.getString(KEY_USER_ID)?.takeIf { it.isNotBlank() }?.let(::reminderAccountWorkTag) ?: "shadecode-reminder-account-unknown")
+            .addTag(reminderAccountWorkTag(accountId))
             .build()
         WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
             "shadecode-reminder-deferred-$id-$triggerAtMillis",
