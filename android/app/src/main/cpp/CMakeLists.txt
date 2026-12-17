@@ -124,7 +124,7 @@ target_include_directories(shadecode_cortex_native PRIVATE
     ${llama_cpp_SOURCE_DIR}/common
     ${llama_cpp_SOURCE_DIR}/ggml/include
     ${llama_cpp_SOURCE_DIR}/ggml/src
-    "${FLITE_INSTALL_DIR}/include"
+    "${FLITE_INSTALL_DIR}/include/flite"
 )
 
 target_link_libraries(shadecode_cortex_native PRIVATE
