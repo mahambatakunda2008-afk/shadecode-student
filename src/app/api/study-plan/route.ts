@@ -131,57 +131,22 @@ export async function POST(request: NextRequest) {
       topicHints,
     });
 
-    // Persist the replacement before retiring the current plan. If generation or
-    // insertion fails, the learner's last working plan remains active and recoverable.
-    const { data: inserted, error: insertError } = await supabase
-      .from("study_plans")
-      .insert({
-        // The plan's stable id is also the database row id. Progress sync and
-        // local-first caches key against plan.id, so these identities must match.
-        id: plan.id,
-        user_id: user.id,
-        target_grade: targetGrade,
-        exam_date: examDate,
-        available_hours_per_week: availableHoursPerWeek,
-        subjects: canonicalSubjects,
-        priority_subjects: canonicalPriorities ?? null,
-        plan,
-        is_active: true,
-      })
-      .select("id, plan, created_at")
-      .single();
+    // The database function inserts the replacement and retires older active
+    // plans in one serialized transaction for this learner.
+    const { data: saved, error: saveError } = await supabase.rpc("replace_study_plan", {
+      p_plan: plan,
+    });
 
-    if (insertError) return NextResponse.json({ error: insertError.message }, { status: 500 });
-
-    const { error: deactivateError } = await supabase
-      .from("study_plans")
-      .update({ is_active: false, updated_at: new Date().toISOString() })
-      .eq("user_id", user.id)
-      .eq("is_active", true)
-      .neq("id", inserted.id);
-
-    if (deactivateError) {
-      // Best-effort rollback keeps the previous active plan untouched when possible.
-      const { error: rollbackError } = await supabase
-        .from("study_plans")
-        .delete()
-        .eq("user_id", user.id)
-        .eq("id", inserted.id);
-      if (rollbackError) {
-        console.error("[study-plan] Replacement saved but previous-plan retirement failed", {
-          userId: user.id,
-          planId: inserted.id,
-          deactivateError: deactivateError.message,
-          rollbackError: rollbackError.message,
-        });
-        // The newly saved plan is valid and is the newest active row, so keep it
-        // rather than risk deleting the learner's only usable plan.
-        return NextResponse.json({ plan: inserted.plan, warning: "Previous plan could not be archived." }, { status: 201 });
-      }
-      return NextResponse.json({ error: "Your previous plan is safe, but the new plan could not be activated. Please retry." }, { status: 500 });
+    if (saveError) {
+      console.error("[study-plan] Atomic replacement failed", {
+        userId: user.id,
+        planId: plan.id,
+        error: saveError.message,
+      });
+      return NextResponse.json({ error: "Your existing study plan was kept. The new plan could not be saved, so please retry." }, { status: 500 });
     }
 
-    return NextResponse.json({ plan: inserted.plan }, { status: 201 });
+    return NextResponse.json({ plan: saved?.plan ?? plan }, { status: 201 });
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Failed to generate study plan" },
