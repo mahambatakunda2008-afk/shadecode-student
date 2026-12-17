@@ -1,6 +1,7 @@
 package com.shadecode.student.desktop.storage
 
 import java.nio.file.Files
+import java.sql.DriverManager
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -123,6 +124,53 @@ class DesktopDatabaseTest {
             assertEquals(task.copy(completed = true, updatedAt = 200L), reopened.tasks().single())
             reopened.deleteTask("task-1")
             assertEquals(0, reopened.tasks().size)
+        }
+        root.toFile().deleteRecursively()
+    }
+
+
+    @Test
+    fun calendarEventsPersistAndQueryByOverlappingTimeRange() {
+        val root = Files.createTempDirectory("shadecode-calendar-test")
+        val event = DesktopCalendarEvent(
+            id = "event-1", source = "shadecode", externalId = null,
+            title = "Physics revision", description = "Vectors and motion",
+            location = "Study desk", startAt = 1_000L, endAt = 2_000L,
+            timeZoneId = "Africa/Harare", updatedAt = 900L,
+        )
+        DesktopDatabase.open(root, "learner-a").use { database ->
+            database.saveCalendarEvent(event)
+            assertEquals(listOf(event), database.calendarEvents(1_500L, 2_500L))
+            assertEquals(emptyList(), database.calendarEvents(2_000L, 3_000L))
+        }
+        DesktopDatabase.open(root, "learner-a").use { reopened ->
+            assertEquals(listOf(event), reopened.calendarEvents(0L, 3_000L))
+            reopened.deleteCalendarEvent("event-1")
+            assertEquals(emptyList(), reopened.calendarEvents(0L, 3_000L))
+        }
+        root.toFile().deleteRecursively()
+    }
+
+    @Test
+    fun versionTwoDatabaseMigratesToCalendarSchemaWithoutLosingVersion() {
+        val root = Files.createTempDirectory("shadecode-calendar-migration-test")
+        val accountDirectory = root.resolve("accounts")
+        Files.createDirectories(accountDirectory)
+        val accountId = "learner-v2"
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(accountId.toByteArray(Charsets.UTF_8))
+            .joinToString("") { byte -> "%02x".format(byte) }
+        Class.forName("org.sqlite.JDBC")
+        DriverManager.getConnection("jdbc:sqlite:${accountDirectory.resolve(digest)}.db").use { connection ->
+            connection.createStatement().use { it.execute("PRAGMA user_version=2") }
+        }
+        DesktopDatabase.open(root, accountId).use { database ->
+            val event = DesktopCalendarEvent(
+                id = "migrated-event", title = "Study session", startAt = 10L, endAt = 20L,
+                timeZoneId = "Africa/Harare", updatedAt = 5L,
+            )
+            database.saveCalendarEvent(event)
+            assertEquals(listOf(event), database.calendarEvents(0L, 30L))
         }
         root.toFile().deleteRecursively()
     }
