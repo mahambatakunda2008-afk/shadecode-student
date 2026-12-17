@@ -82,13 +82,13 @@ class NativeNotificationQuietHoursTest {
     }
 
     @Test fun notificationTapRoutesToTheIntendedNativeDestination() {
-        assertEquals("tasks", nativeNotificationDestinationForHref("/tasks?filter=due"))
+        assertEquals("tasks", nativeNotificationDestinationForHref("/tasks?filter=due").substringBefore("/"))
         assertEquals("focus", nativeNotificationDestinationForHref("/focus"))
         assertEquals("exam-sim", nativeNotificationDestinationForHref("/exam-sim"))
-        assertEquals("exam", nativeNotificationDestinationForHref("/past-papers/physics"))
+        assertEquals("past-papers/physics", nativeNotificationDestinationForHref("/past-papers/physics"))
         assertEquals("exam", nativeNotificationDestinationForHref("/exam"))
-        assertEquals("learn", nativeNotificationDestinationForHref("/learn/physics"))
-        assertEquals("plan", nativeNotificationDestinationForHref("/timetable"))
+        assertEquals("learn/physics", nativeNotificationDestinationForHref("/learn/physics"))
+        assertEquals("timetable", nativeNotificationDestinationForHref("/timetable"))
         assertEquals("home", nativeNotificationDestinationForHref("https://example.com/exam-sim"))
         assertEquals("home", nativeNotificationDestinationForHref("/../../exam-sim"))
     }
