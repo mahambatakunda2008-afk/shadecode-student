@@ -5,96 +5,98 @@
 **Branch:** `native/windows-foundation`  
 **Product:** Shadecode Student / Cortex OS
 
-## Product constraints
+## Architecture decision
 
-- Build a genuinely native Windows 10/11 application with C#, WinUI 3, and the Windows App SDK.
-- Do not use WebView2, Electron, Tauri, or the Next.js UI as the application shell.
-- Keep the existing web client intact. The website is for public information, downloads, and documentation, not a runtime dependency.
-- Work in parallel with Android hardening; do not block Windows foundation work on emulator availability.
-- Keep the Windows client offline-first: local content and student work remain usable without network access after initial sign-in/content acquisition.
-- Never put provider API secrets in the distributed client.
-- Reuse versioned product/API/data contracts. Do not duplicate business rules in platform-specific UI code.
-- Native Windows must have its own release, installer, update, and verification process.
+Use **Kotlin Multiplatform (KMP) with Compose Multiplatform** for the shared application foundation and Windows desktop client. Keep Android as a native Android application and Windows as an independently installable desktop application.
+
+This replaces the initial WinUI 3/C# proposal. The WinUI scaffold on this branch is a superseded experiment, not a second product target. Do not continue feature development in both stacks.
+
+Why this is the selected direction:
+- The existing Android client is already Kotlin + Jetpack Compose, with Kotlin 2.3.21, AGP 8.12.1 and Gradle 8.13.
+- Kotlin 2.3.21 is documented as compatible with Gradle 7.6.3–9.3.0 and AGP 8.2.2–9.0.0, so the current Android toolchain is within the supported range for a careful KMP introduction. Compose Multiplatform supports stable desktop targets, including Windows.
+- Shared Kotlin domain logic, data contracts, validation, Cortex orchestration interfaces and selected Compose UI reduce platform drift.
+- Android and Windows retain platform-specific services, lifecycle, permissions, notifications, file access, background execution and packaging.
+
+Official compatibility references:
+- https://kotlinlang.org/docs/gradle-configure-project.html
+- https://kotlinlang.org/docs/multiplatform/compose-compatibility-and-versioning.html
+- https://kotlinlang.org/docs/multiplatform/faq.html
+
+## Non-negotiable product constraints
+
+- Windows must be an independently installable desktop application. No WebView2, Electron, Tauri, browser shell or hosted website runtime.
+- The official website is for public information and downloads, not a runtime dependency.
+- Keep the Windows client offline-first. Student work must be persisted locally before network operations.
+- Never put provider API secrets in a distributed client.
+- Use versioned contracts and shared business rules. Do not fork Cortex or curriculum logic by platform.
+- Windows must have its own release, installer, update and verification process.
+- Android hardening continues. Do not destabilize the existing Android release path to accelerate Windows.
 
 ## Target architecture
 
-- **UI:** WinUI 3 with XAML, MVVM, accessible controls, keyboard-first navigation, adaptive window layouts, and Windows system integration.
-- **Language/runtime:** C# on a supported .NET LTS release, pinned consistently in the solution and CI.
-- **Application packaging:** MSIX for installation and distribution; signing and update provenance must be verified before release.
-- **Local persistence:** SQLite with schema migrations; repository layer; transactional outbox for mutations.
-- **Settings:** Windows app-local settings with explicit export/import behavior where appropriate.
-- **Networking:** typed API clients behind interfaces; cancellation, bounded retries, idempotency keys, and explicit sync state.
-- **Cortex:** provider-neutral contracts and local-first orchestration. Cloud model calls go through trusted server routes.
-- **Notifications:** Windows App SDK / Windows notification facilities with user-controlled categories and quiet hours.
-- **Files/media:** native file pickers, camera/microphone permissions, import/export, and local media processing where supported.
+- **Shared Kotlin modules:** domain models, use cases, validation, learning rules, Cortex contracts/orchestration, sync protocol and portable repository interfaces.
+- **Shared UI:** Compose Multiplatform components and screens where platform UX remains appropriate. Do not force identical navigation or interaction where desktop and mobile differ.
+- **Android:** existing Kotlin/Jetpack Compose app remains the production entry point. Keep Room, DataStore, WorkManager, Android notifications, camera/media APIs and Android lifecycle platform-owned initially.
+- **Windows:** Compose Multiplatform desktop application packaged as a Windows installer. Add Windows-specific notifications, file workflows, keyboard shortcuts, window management, printing and OS integration behind platform adapters.
+- **Persistence:** preserve the existing Android Room database and all migrations. Do not replace or migrate learner data as part of the first KMP milestone. Evaluate a shared persistence layer only after schema, migration and account-isolation audits.
+- **Sync:** durable local writes, transactional outbox, stable operation IDs, idempotency, retry state and conflict handling.
+- **Cortex:** provider-neutral interfaces and local-first orchestration. Remote model calls go through trusted server routes.
 
-## Proposed solution layout
+## Existing toolchain baseline
 
-```
-windows/
-  ShadecodeStudent.sln
-  Directory.Build.props
-  README.md
-  src/
-    Shadecode.Student.App/          # WinUI 3 shell, pages, app lifecycle
-    Shadecode.Student.Core/         # Domain models, use cases, contracts
-    Shadecode.Student.Data/         # SQLite, migrations, repositories, outbox
-    Shadecode.Student.Platform/     # Notifications, files, permissions, OS adapters
-  tests/
-    Shadecode.Student.Core.Tests/
-    Shadecode.Student.Data.Tests/
-  docs/
-    WINDOWS_VERIFICATION.md
-```
+Repository inspection on 2026-12-17 found:
+- Kotlin Android plugin: 2.3.21
+- Kotlin Compose compiler plugin: 2.3.21
+- Android Gradle Plugin: 8.12.1
+- Gradle wrapper: 8.13
+- Android app currently uses Jetpack Compose and Room 2.7.0.
+- Android is currently a single `:app` Gradle module. There is no existing KMP module or Windows target.
 
-Keep platform services behind interfaces so domain and data behavior can be tested without a Windows UI session.
+The versions are compatible with Kotlin 2.3.21's documented Gradle/AGP range. This is a compatibility check, not proof that a newly added KMP build already compiles.
 
 ## Delivery stages
 
-### W0 - Repository and toolchain baseline
-- Confirm the current Windows project conventions and supported Windows minimum version.
-- Pin the .NET SDK and Windows App SDK versions after checking the available build environment.
-- Add the solution, build properties, app project, and test projects.
-- Add Windows CI that restores, builds, and runs platform-independent tests.
+### K0 - Shared foundation (next)
+- Introduce a dedicated KMP shared module without moving or rewriting the existing Android application.
+- Start with pure Kotlin domain types, validation, learning contracts and platform-neutral interfaces.
+- Add unit tests that run without Android or Windows UI.
+- Keep the Android app build and Room schema unchanged; consume the shared module only after parity tests pass.
 
-### W1 - Native shell
-- Create a WinUI 3 application with a real native window and navigation.
-- Establish the visual system, app identity, theme, typography, icons, responsive window behavior, and keyboard navigation.
-- Add shell destinations for Home, Learn, Courses, Study Plan, Past Papers, Exam Sim, Tasks, Focus, Timetable, Insights, and Settings.
-- Clearly distinguish implemented screens from placeholders. No fake functionality.
+### K1 - Windows desktop shell
+- Add a Compose Multiplatform desktop target for Windows.
+- Create a real desktop window, adaptive navigation, keyboard-first interaction and desktop layouts.
+- Establish app identity, theme, typography, icons and accessibility.
+- Build an installable Windows distribution. No fake feature screens presented as complete.
 
-### W2 - Local-first foundation
-- Add SQLite migrations and durable repositories.
-- Add a transactional outbox with stable operation IDs, idempotency keys, retry state, server revision, and conflict metadata.
-- Persist student work before attempting network calls.
-- Add restart/force-close recovery tests and schema migration tests.
+### K2 - Windows local-first foundation
+- Implement durable local storage and schema migrations for Windows.
+- Add a transactional outbox and recovery tests.
+- Verify app restart, force termination, interrupted writes, offline launch and safe sync.
+- Keep storage adapters separate from shared domain logic.
 
-### W3 - Identity and curriculum
-- Implement authentication using the existing trusted backend contracts.
-- Keep previously downloaded learning content and local work available after token expiry or loss of connectivity.
-- Reuse the canonical curriculum, subject, lesson, and student identity contracts.
+### K3 - Shared learning features
+- Bring across curriculum, lesson reading, notes, progress, assessments, tasks, study planning, focus and Cortex capabilities incrementally.
+- Share business logic and suitable UI components, while retaining platform-native interaction patterns.
+- Require feature parity tests against the Android behavior before sharing critical rules.
 
-### W4 - Student-critical learning
-- Deliver lesson catalogue and lesson reader, notes, progress, assessments, exam attempts and recovery, study planning, focus, timetable, and Cortex learning support.
-- Keep each feature independently testable and genuinely usable offline when its data is present.
+### K4 - Windows integration
+- Add Windows notifications, file import/export, printing, keyboard shortcuts, scaling, accessibility and supported background work.
+- Handle permission denial and unsupported hardware gracefully.
 
-### W5 - Windows integration
-- Add Windows notifications, file import/export, camera and microphone capture, printing, accessibility, scaling, keyboard shortcuts, and supported background work.
-- Permission-denied and unsupported-device paths must be graceful.
-
-### W6 - Distribution and verification
-- Build and validate MSIX packages.
-- Verify signing, install, launch, upgrade, rollback, uninstall, data retention, and clean reinstall behavior.
-- Test offline launch, interrupted sync/download, duplicate delivery, conflicts, low disk space, and app termination during writes.
-- Record actual Windows versions and hardware used. A successful CI build alone is not release verification.
+### K5 - Distribution and verification
+- Produce a signed Windows installer.
+- Verify clean install, upgrade, rollback, uninstall, data retention and clean reinstall.
+- Test offline launch, interrupted sync/download, duplicate delivery, conflicts, low disk space and app termination during writes.
+- Record actual Windows versions and hardware. CI success alone is not release verification.
 
 ## Definition of done
 
-The Windows edition is not complete until it is a native application, stores student work durably, opens downloaded learning material offline, recovers after termination, synchronises safely, exposes native notifications and file workflows, passes accessibility and keyboard checks, and ships as a verified signed Windows package.
+Windows is not complete until it is an independently installable desktop application, stores student work durably, opens downloaded learning material offline, recovers after termination, synchronises safely, exposes Windows notifications and file workflows, passes keyboard/accessibility checks and ships as a verified signed installer.
 
 ## Immediate implementation order
 
-1. Inspect the current repository contracts and Windows build environment.
-2. Establish the WinUI 3 solution and CI baseline on this branch.
-3. Build the native shell and SQLite/outbox foundation before adding feature screens.
-4. Keep Android work moving independently.
+1. Add a small KMP shared module alongside the existing Android app.
+2. Prove the shared module can be consumed by Android without changing Room or the current app shell.
+3. Add the Compose Multiplatform Windows desktop target.
+4. Build and verify the desktop shell on Windows CI and a real Windows machine.
+5. Move domain behavior into shared code gradually. Do not rewrite working Android features wholesale.
