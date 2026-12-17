@@ -91,7 +91,7 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                 NativeOfflinePaperStore.find(context, session.userId, paper.id)
                     ?: run {
                         val signedUrl = api.createSignedExamPaperUrl(session, paper.id)
-                        NativeOfflinePaperStore.download(context, session.userId, paper, subjectName, boardName, signedUrl)
+                        NativeOfflinePaperStore.download(context, session.userId, paper, subjectName, boardName, signedUrl, explicitlyApproved = true)
                     }
             }
             offlinePapers = withContext(Dispatchers.IO) { NativeOfflinePaperStore.list(context, session.userId) }
@@ -343,7 +343,7 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                                             try {
                                                 val signed = withContext(Dispatchers.IO) { api.createSignedExamPaperUrl(session, paper.id) }
                                                 withContext(Dispatchers.IO) {
-                                                    NativeOfflinePaperStore.download(context, session.userId, paper, subjectItem.subject, subjectItem.board, signed)
+                                                    NativeOfflinePaperStore.download(context, session.userId, paper, subjectItem.subject, subjectItem.board, signed, explicitlyApproved = true)
                                                 }
                                                 savedCount++
                                             } catch (_: Exception) {
@@ -764,7 +764,8 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                                             withContext(Dispatchers.IO) {
                                                 NativeOfflinePaperStore.download(
                                                     context, session.userId, bundlePaper,
-                                                    syllabus!!.subject, syllabus!!.board, signedUrl
+                                                    syllabus!!.subject, syllabus!!.board, signedUrl,
+                                                    explicitlyApproved = true
                                                 )
                                             }
                                             savedCount++
@@ -805,7 +806,7 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                                     try {
                                         val signedUrl = withContext(Dispatchers.IO) { api.createSignedExamPaperUrl(session, paper.id) }
                                         val savedPaper = withContext(Dispatchers.IO) {
-                                            NativeOfflinePaperStore.download(context, session.userId, paper, syllabus!!.subject, syllabus!!.board, signedUrl)
+                                            NativeOfflinePaperStore.download(context, session.userId, paper, syllabus!!.subject, syllabus!!.board, signedUrl, explicitlyApproved = true)
                                         }
                                         offlinePapers = NativeOfflinePaperStore.list(context, session.userId)
                                         status = "Saved ${savedPaper.title} for offline use on this device."
