@@ -16,7 +16,7 @@ const paletteClass: Record<NonNullable<NativeVectorElement["palette"]>, string> 
   muted: "stroke-slate-300 fill-slate-300",
 };
 
-function ScenePreview({ scene }: { scene: NativeVectorScene }) {
+export function NativeVectorScenePreview({ scene }: { scene: NativeVectorScene }) {
   if (scene.preset) {
     return <div className="rounded-xl border border-[var(--card-border)] bg-[var(--surface)] p-4 text-sm">
       <p className="font-medium">Native preset selected</p>
@@ -102,7 +102,7 @@ export function NativeVectorSceneEditor({ value, disabled = false, onChange }: P
     {validation.empty ? <p className="text-xs text-[var(--muted-foreground)]">No custom scene is attached.</p>
       : validation.ok ? <div className="space-y-2">
         <p className="text-xs font-medium text-green-700">Scene passes authoring validation.</p>
-        <ScenePreview scene={validation.scene} />
+        <NativeVectorScenePreview scene={validation.scene} />
       </div>
       : <p role="alert" className="text-xs text-red-600">{validation.error}</p>}
     <div className="flex flex-wrap gap-2">
