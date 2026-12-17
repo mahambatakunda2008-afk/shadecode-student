@@ -11,6 +11,37 @@ function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: cors });
 }
 
+function pcm24kMono16ToWavBase64(pcmBase64: string): string {
+  const raw = atob(pcmBase64);
+  if (!raw.length || raw.length % 2 !== 0 || raw.length > 8_000_000) {
+    throw new Error("Invalid PCM audio payload.");
+  }
+  const wav = new Uint8Array(44 + raw.length);
+  const view = new DataView(wav.buffer);
+  const writeTag = (offset: number, tag: string) => {
+    for (let i = 0; i < tag.length; i++) wav[offset + i] = tag.charCodeAt(i);
+  };
+  writeTag(0, "RIFF");
+  view.setUint32(4, 36 + raw.length, true);
+  writeTag(8, "WAVE");
+  writeTag(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, 24_000, true);
+  view.setUint32(28, 48_000, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeTag(36, "data");
+  view.setUint32(40, raw.length, true);
+  for (let i = 0; i < raw.length; i++) wav[44 + i] = raw.charCodeAt(i);
+  let binary = "";
+  for (let i = 0; i < wav.length; i += 0x8000) {
+    binary += String.fromCharCode(...wav.subarray(i, Math.min(i + 0x8000, wav.length)));
+  }
+  return btoa(binary);
+}
+
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
@@ -60,11 +91,13 @@ Deno.serve(async (request: Request) => {
     if (!keys.length) return json({ error: "Online voice is not configured." }, 503);
 
     const prompt = {
-      contents: [{ role: "user", parts: [{ text, speechMetadata: { style } }] }],
-      generationConfig: {
-        responseModalities: ["AUDIO"],
-        speechConfig: { voiceConfig: { voice } },
-      },
+      model: "gemini-3.1-flash-tts-preview",
+      input: `${style}
+
+Read exactly the following text. Do not translate, summarize, correct, or add words:
+${text}`,
+      response_format: { type: "audio" },
+      generation_config: { speech_config: [{ voice }] },
     };
     let audioBase64 = "";
     let providerStatus = 0;
@@ -73,7 +106,7 @@ Deno.serve(async (request: Request) => {
       const timer = setTimeout(() => controller.abort(), 45_000);
       try {
         const response = await fetch(
-          "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-lite-tts:generateContent",
+          "https://generativelanguage.googleapis.com/v1beta/interactions",
           {
             method: "POST",
             headers: { "content-type": "application/json", "x-goog-api-key": key },
@@ -87,12 +120,10 @@ Deno.serve(async (request: Request) => {
           break;
         }
         const payload = await response.json();
-        const parts = payload?.candidates?.[0]?.content?.parts ?? [];
-        const audio = parts.find((part: { inlineData?: { mimeType?: string; data?: string } }) =>
-          typeof part.inlineData?.data === "string" &&
-          (part.inlineData.mimeType ?? "").toLowerCase().startsWith("audio/wav")
-        );
-        if (audio?.inlineData?.data) audioBase64 = audio.inlineData.data;
+        const pcmBase64 = payload?.output_audio?.data;
+        if (typeof pcmBase64 === "string" && pcmBase64.length > 0) {
+          audioBase64 = pcm24kMono16ToWavBase64(pcmBase64);
+        }
         break;
       } catch {
         providerStatus = 0;
@@ -107,7 +138,7 @@ Deno.serve(async (request: Request) => {
       return json({ error: "Online voice generation is temporarily unavailable." }, 503);
     }
     // No prompt/audio logging, storage, or cache. The returned audio is transient.
-    return json({ audioBase64, mimeType: "audio/wav", provider: "gemini", model: "gemini-3.8-flash-lite-tts" });
+    return json({ audioBase64, mimeType: "audio/wav", provider: "gemini", model: "gemini-3.1-flash-tts-preview" });
   } catch {
     console.error("[native-speech-synthesize] unexpected_failure");
     return json({ error: "Speech could not be generated." }, 500);
