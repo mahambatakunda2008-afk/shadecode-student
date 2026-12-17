@@ -104,6 +104,8 @@ internal sealed interface ShadecodeSpeechRecognitionFailure {
         ShadecodeSpeechRecognitionFailure
 
     data object OfflineEngineUnavailable : ShadecodeSpeechRecognitionFailure
+    data class ModelNotInstalled(val requiredFile: String) : ShadecodeSpeechRecognitionFailure
+    data object NoSpeechDetected : ShadecodeSpeechRecognitionFailure
     data object WordLevelEvidenceUnavailable : ShadecodeSpeechRecognitionFailure
     data class EngineFailure(val safeMessage: String) : ShadecodeSpeechRecognitionFailure
 }
