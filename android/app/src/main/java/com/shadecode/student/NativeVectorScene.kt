@@ -27,6 +27,9 @@ internal data class NativeVectorScene(
 
 internal fun parseNativeVectorScene(json: String): NativeVectorScene? = runCatching {
     val root = JSONObject(json)
+    root.optString("preset").takeIf { it.isNotBlank() }?.let { preset ->
+        return@runCatching nativeVectorPreset(preset) ?: error("Unknown vector preset")
+    }
     val width = root.optDouble("width", 100.0).toFloat()
     val height = root.optDouble("height", 100.0).toFloat()
     require(width in 1f..4096f && height in 1f..4096f)
