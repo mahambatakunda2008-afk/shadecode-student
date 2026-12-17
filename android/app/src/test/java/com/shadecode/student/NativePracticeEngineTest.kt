@@ -59,6 +59,42 @@ class NativePracticeEngineTest {
         assertEquals("Divide both sides by two to isolate x.", extracted.explanation)
     }
 
+    @Test fun explicitPracticeQuestionWinsOverNestedExampleAndExampleOptionsAreKept() {
+        val lesson = NativeLessonEntity(
+            id = "lesson-priority",
+            subjectId = "subject-id",
+            topic = "Algebra",
+            title = "Linear equations",
+            description = "",
+            difficulty = "medium",
+            blocksJson = """[
+                {"type":"checkpoint","question":"What is the next step?","content":"Read the worked example.","example":{"question":"Solve 2x = 8","options":["Divide by 2","Add 2"],"answer":"A","reasoning":"Isolate x by dividing both sides by two."}}
+            ]""",
+            progress = 0f,
+        )
+
+        val extracted = extractNativePractice(lesson).single()
+        assertEquals("What is the next step?", extracted.prompt)
+        assertEquals(listOf("Divide by 2", "Add 2"), extracted.options)
+        assertEquals("A", extracted.answer)
+        assertEquals("Isolate x by dividing both sides by two.", extracted.explanation)
+    }
+
+    @Test fun instructionalContentRemainsFallbackWhenNoQuestionOrExamplePromptExists() {
+        val lesson = NativeLessonEntity(
+            id = "lesson-fallback",
+            subjectId = "subject-id",
+            topic = "Biology",
+            title = "Cells",
+            description = "",
+            difficulty = "easy",
+            blocksJson = """[{"type":"practice","content":"Explain the function of the nucleus."}]""",
+            progress = 0f,
+        )
+
+        assertEquals("Explain the function of the nucleus.", extractNativePractice(lesson).single().prompt)
+    }
+
     @Test fun snapshotsAndAnswersSurviveSerialization() {
         val original = listOf(question("B"), question("1"))
         val restored = decodeNativePracticeQuestions(encodeNativePracticeQuestions(original))
