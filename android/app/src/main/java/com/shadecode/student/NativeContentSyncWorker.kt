@@ -30,7 +30,11 @@ class NativeContentSyncWorker(
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val accountId = inputData.getString(KEY_ACCOUNT_ID)
             ?: return@withContext Result.failure()
-        // Bulk background prefetch is optional. Pause it when the local daily\n        // budget is exhausted or Android cannot provide a trustworthy counter.\n        val usage = NativeDataUsageTracker.sample(applicationContext)\n        if (!usage.supported || usage.budgetReached) return@withContext Result.success()\n        val store = NativeStore(applicationContext)
+        // Bulk background prefetch is optional. Pause it when the local daily
+        // budget is exhausted or Android cannot provide a trustworthy counter.
+        val usage = NativeDataUsageTracker.sample(applicationContext)
+        if (!usage.supported || usage.budgetReached) return@withContext Result.success()
+        val store = NativeStore(applicationContext)
         var session = store.readSession()?.takeIf { it.userId == accountId }
             ?: return@withContext Result.success()
         val api = NativeApi()
