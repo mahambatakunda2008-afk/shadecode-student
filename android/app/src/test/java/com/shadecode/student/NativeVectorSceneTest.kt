@@ -72,6 +72,8 @@ class NativeVectorSceneTest {
             val scene = nativeVectorPreset(name)
                 ?: throw AssertionError("Missing preset: $name")
             assertNotNull(scene)
+            val validation = validateNativeVectorScene("""{"preset":"$name"}""")
+            assertTrue("Preset validation failed for $name: ${validation.errors}", validation.isValid)
             assertTrue(scene.elements.isNotEmpty())
             assertTrue(scene.elements.size <= 128)
             val ascii = renderNativeVectorAscii(scene, 40, 16)
