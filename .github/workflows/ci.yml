@@ -211,6 +211,40 @@ jobs:
       - name: Verify merge, timestamp stability and learner isolation
         run: docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 < supabase/tests/study_plan_progress_sync.test.sql
 
+  atomic_study_plan_replacement_contract:
+    name: Atomic study plan replacement database contract
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: shadecode_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d shadecode_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+      - name: Locate PostgreSQL client in service container
+        run: |
+          POSTGRES_CONTAINER="$(docker ps -q --filter ancestor=postgres:17 | head -n 1)"
+          test -n "$POSTGRES_CONTAINER"
+          echo "POSTGRES_CONTAINER=$POSTGRES_CONTAINER" >> "$GITHUB_ENV"
+          docker exec "$POSTGRES_CONTAINER" psql --version
+      - name: Prepare isolated study plan schema
+        run: docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 < supabase/tests/fixtures/atomic_study_plan_replacement_schema.sql
+      - name: Apply atomic replacement migration
+        run: docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 < supabase/migrations/20261217190000_atomic_study_plan_replacement.sql
+      - name: Verify atomic replacement, serialization contract and learner isolation
+        run: docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 < supabase/tests/atomic_study_plan_replacement.test.sql
+
   verify:
     name: Typecheck, lint, test, build
     runs-on: ubuntu-latest
