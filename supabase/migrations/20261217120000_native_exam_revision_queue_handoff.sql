@@ -57,7 +57,7 @@ begin
     and nullif(trim(evidence.value->>'topic'),'') is not null
   on conflict on constraint revision_queue_user_topic_subject_unique
   do update set
-    priority = public.revision_queue.priority + 1,
+    priority = revision_queue.priority + 1,
     last_seen = now();
 
   perform public.record_exam_completion_analytics(p_user_id,p_event_id,trim(p_attempt_id),p_subject,p_percentage,p_time_taken,
