@@ -161,10 +161,10 @@ internal fun ShadecodeSpeechSynthesisControls(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    val player = remember { ShadecodeSpeechAudioPlayer() }
+    val player = remember { ShadecodeSpeechAudioPlayer() }\n    val offlinePlayer = remember { NativeFliteSpeechPlayer() }
     var textConsent by remember { mutableStateOf(false) }
     var speaking by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("Online neural voice is optional. Text is sent only after consent.") }
+    var status by remember { mutableStateOf("Offline English baseline or optional online neural voice. Online text is sent only after consent.") }
     var speechJob by remember { mutableStateOf<Job?>(null) }
 
     DisposableEffect(Unit) {
@@ -187,6 +187,28 @@ internal fun ShadecodeSpeechSynthesisControls(
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                enabled = text.isNotBlank() && !speaking,
+                onClick = {
+                    speechJob = scope.launch {
+                        speaking = true
+                        status = "Preparing the built-in English baseline voice…"
+                        try {
+                            val chunks = prepareNativeSpeechText(title = "", content = text)
+                            offlinePlayer.speak(chunks)
+                            status = "Finished with the offline English baseline voice."
+                        } catch (cancelled: CancellationException) {
+                            status = "Playback stopped."
+                            throw cancelled
+                        } catch (error: Throwable) {
+                            status = error.message?.take(140) ?: "Offline voice is unavailable."
+                        } finally {
+                            speaking = false
+                            speechJob = null
+                        }
+                    }
+                },
+            ) { Text("Offline English") }
             Button(
                 enabled = textConsent && text.isNotBlank() && text.length <= 3000 && !speaking,
                 onClick = {
