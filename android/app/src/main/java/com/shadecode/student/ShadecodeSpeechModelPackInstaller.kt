@@ -180,6 +180,7 @@ internal class ShadecodeSpeechModelPackInstaller(private val modelRoot: File) {
                 "Model archive size did not match its manifest."
             }
             var received = if (append) existingBytes else 0L
+            var lastProgress = received
             BufferedInputStream(active.inputStream).use { input ->
                 FileOutputStream(destination, append).use { output ->
                     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
@@ -192,7 +193,10 @@ internal class ShadecodeSpeechModelPackInstaller(private val modelRoot: File) {
                             "Model archive exceeded its declared size."
                         }
                         output.write(buffer, 0, count)
-                        onProgress(received, manifest.archiveBytes)
+                        if (received - lastProgress >= 1024L * 1024L || received == manifest.archiveBytes) {
+                            onProgress(received, manifest.archiveBytes)
+                            lastProgress = received
+                        }
                     }
                     output.fd.sync()
                 }
