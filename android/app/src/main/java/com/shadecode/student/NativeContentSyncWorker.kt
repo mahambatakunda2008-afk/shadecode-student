@@ -42,11 +42,10 @@ class NativeContentSyncWorker(
             for (subject in subjects) {
                 if (isStopped) return
                 val remoteLessons = api.loadLessons(activeSession, subject.id)
-                if (remoteLessons.isNotEmpty()) {
-                    // Remove stale cloud rows only. Locally generated lessons remain
-                    // available and are never deleted by a remote refresh.
-                    database.lessons().replaceRemoteSubject(subject.id, remoteLessons)
-                }
+                // A successful empty response is authoritative too: remove stale
+                // cloud rows while retaining locally generated lessons. Network
+                // failures throw before this point and therefore keep the cache.
+                database.lessons().replaceRemoteSubject(subject.id, remoteLessons)
             }
         }
 
