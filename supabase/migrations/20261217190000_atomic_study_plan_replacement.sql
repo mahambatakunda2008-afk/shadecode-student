@@ -52,9 +52,9 @@ begin
     raise exception 'Study plan must contain between 1 and 30 subjects' using errcode = '22023';
   end if;
   if exists (
-    select 1 from jsonb_array_elements(v_goal->'subjects') item
-    where jsonb_typeof(item) <> 'string'
-       or length(trim(item #>> '{}')) = 0
+    select 1 from jsonb_array_elements(v_goal->'subjects') as items(value)
+    where jsonb_typeof(items.value) <> 'string'
+       or length(trim(items.value #>> '{}')) = 0
   ) then
     raise exception 'Study plan subjects must be non-empty strings' using errcode = '22023';
   end if;
