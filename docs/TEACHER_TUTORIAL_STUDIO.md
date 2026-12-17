@@ -100,3 +100,14 @@ This migration intentionally does not modify `lesson_library`, publish any tutor
 - Downloaded images are stored in app-private, account-scoped storage and rendered from the local cache on later opens. No public Storage URL or external image host is used.
 - Images are decoded with dimension/pixel bounds and downsampled for display. Video, audio, PDF, AVIF and remote streaming remain outside this initial native image slice.
 - The current live teacher-media bucket has no objects and the tutorial table has no rows, so end-to-end transfer awaits a real published tutorial with an uploaded image.
+
+
+## Background offline image packs in the native reader
+
+- The lesson reader checks the private image cache and decodes cached images on an IO dispatcher; it does not perform file validation or bitmap decoding during Compose state initialization on the UI thread.
+- For a published teacher tutorial, learners can request a background image pack from the lesson reader. The pack is limited to four distinct image paths, with each image capped at 2 MiB (maximum theoretical pack size: 8 MiB).
+- WorkManager persists the account, approved metered-data choice and bounded path list. Work has a deterministic identity per account/tutorial, so leaving the lesson does not cancel it and repeated taps do not create duplicate concurrent jobs.
+- The worker rechecks connection, Data Saver and the local daily data budget before each image. Metered access is used only after explicit learner confirmation. It skips already-cached valid images.
+- Each image is validated and committed independently to the app-private account cache. If the job pauses or fails part-way through, completed images remain usable offline; the worker does not claim an all-or-nothing pack transaction. The reader observes background work and reports the terminal result.
+- The pack worker and cache use only authenticated private Storage access. No public bucket, signed public URL or third-party image host is introduced.
+- Live content is still empty at the time of this implementation: the published tutorial table and private bucket previously contained no rows/objects. This feature is infrastructure ready for the first real published tutorial with images; it is not an end-to-end content test.
