@@ -93,6 +93,9 @@ internal fun nativeLessonResumeIndex(progress: Float, blockCount: Int): Int =
     if (blockCount <= 0) 0 else
         (progress.coerceIn(0f, 1f) * blockCount).toInt().coerceIn(0, blockCount - 1)
 
+internal fun nativeLessonRestoredProgress(cachedProgress: Float?, lessonProgress: Float): Float =
+    (cachedProgress ?: lessonProgress).coerceIn(0f, 1f)
+
 @Composable
 fun NativeLessonReader(
     context: Context,
@@ -111,12 +114,18 @@ fun NativeLessonReader(
     var progress by remember { mutableStateOf(lesson.progress.coerceIn(0f, 1f)) }
     var saved by remember { mutableStateOf(false) }
 
-    LaunchedEffect(lesson.id, lesson.blocksJson) {
-        val cached = withContext(Dispatchers.IO) { database.progress().get(session.userId, lesson.id) }
-        if (cached != null) {
-            progress = cached.progress.coerceIn(0f, 1f)
-            current = nativeLessonResumeIndex(progress, blocks.size)
+    LaunchedEffect(session.userId, lesson.id, lesson.blocksJson, lesson.progress) {
+        // Reset the reader before loading another account's snapshot. The effect key
+        // includes the account so switching learners cannot leave the previous
+        // learner's in-memory progress visible when the new account has no cache.
+        current = 0
+        progress = lesson.progress.coerceIn(0f, 1f)
+        val cached = withContext(Dispatchers.IO) {
+            database.progress().get(session.userId, lesson.id)
         }
+        val restored = nativeLessonRestoredProgress(cached?.progress, lesson.progress)
+        progress = restored
+        current = nativeLessonResumeIndex(restored, blocks.size)
     }
 
     fun saveProgress(value: Float) {
