@@ -179,6 +179,14 @@ class NativeNotificationSyncWorker(
                 periodic,
             )
         }
+
+        fun cancel(context: Context, accountId: String) {
+            if (accountId.isBlank()) return
+            WorkManager.getInstance(context.applicationContext).apply {
+                cancelUniqueWork(ONE_TIME_PREFIX + accountId)
+                cancelUniqueWork(PERIODIC_PREFIX + accountId)
+            }
+        }
     }
 }
 
