@@ -33,7 +33,7 @@ internal object PushDeviceRegistrar {
         val quietStart = runCatching { java.time.LocalTime.parse(preferences.quietHoursStart) }.getOrDefault(java.time.LocalTime.of(21, 0))
         val quietEnd = runCatching { java.time.LocalTime.parse(preferences.quietHoursEnd) }.getOrDefault(java.time.LocalTime.of(8, 0))
         if (isWithinNativeQuietHours(now, quietStart, quietEnd)) return
-        val destination = nativeDestinationForNotification(notification.href)
+        val destination = nativeNotificationDestinationForHref(notification.href)
         val channel = when (notification.type.lowercase().replace('-', '_')) {
             "deadline", "task_deadline", "task-deadline" -> NativeNotifications.CHANNEL_TASKS
             "exam_ready", "exam-ready", "exam_result", "exam_results", "exam-result" -> NativeNotifications.CHANNEL_EXAMS
@@ -54,18 +54,4 @@ internal object PushDeviceRegistrar {
         }
     }
 
-    private fun nativeDestinationForNotification(href: String?): String {
-        val path = href?.takeIf(::isSafeNativeNotificationHref)?.lowercase().orEmpty()
-        return when {
-            path.startsWith("/tasks") -> "tasks"
-            path.startsWith("/focus") || path.startsWith("/study-session") -> "focus"
-            path.startsWith("/past-papers") || path.startsWith("/exams") -> "past-papers"
-            path.startsWith("/exam-sim") -> "exam-sim"
-            path.startsWith("/learn") || path.startsWith("/courses") || path.startsWith("/tutorials") -> "learn"
-            path.startsWith("/notifications") -> "notifications"
-            path.startsWith("/announcements") -> "announcements"
-            path.startsWith("/school-messages") -> "school-messages"
-            else -> "home"
-        }
-    }
 }
