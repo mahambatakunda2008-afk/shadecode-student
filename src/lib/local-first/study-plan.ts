@@ -70,7 +70,6 @@ export function completedStudyPlanSessions(
   if (!progress || progress.planId !== plan.id) return [];
   const completedIds = new Set(progress.completedSessionIds);
   const actualDurations = progress.actualDurationMinutesBySession ?? {};
-  const completedAt = progress.completedAtBySession ?? {};
   return plan.weeklySchedules.flatMap((week) => week.sessions)
     .filter((session) => completedIds.has(session.id))
     .map((session) => ({
@@ -92,6 +91,34 @@ export async function readStudyPlanProgress(
   if (!record || record.userId !== userId || record.entity !== "study_state" || record.deletedAt) return null;
   if (record.payload?.planId !== planId || !Array.isArray(record.payload.completedSessionIds)) return null;
   return record.payload;
+}
+
+export function mergeStudyPlanProgress(
+  previous: StudyPlanProgressRecord | null,
+  planId: string,
+  sessionId: string,
+  updatedAt: string,
+  actualDurationMinutes?: number,
+): StudyPlanProgressRecord {
+  const existing = previous?.planId === planId ? previous : null;
+  const completedSessionIds = Array.isArray(existing?.completedSessionIds)
+    ? existing.completedSessionIds
+    : [];
+  const actualDurations = existing?.actualDurationMinutesBySession ?? {};
+  const completedAt = existing?.completedAtBySession ?? {};
+  return {
+    planId,
+    completedSessionIds: [...new Set([...completedSessionIds, sessionId])],
+    actualDurationMinutesBySession: {
+      ...actualDurations,
+      ...(actualDurationMinutes === undefined ? {} : { [sessionId]: actualDurationMinutes }),
+    },
+    completedAtBySession: {
+      ...completedAt,
+      [sessionId]: completedAt[sessionId] ?? updatedAt,
+    },
+    updatedAt,
+  };
 }
 
 export async function completeStudyPlanSession(
@@ -124,27 +151,13 @@ export async function completeStudyPlanSession(
     // IndexedDB performs this merge inside the same read-write transaction as
     // the record and operation writes, so simultaneous completions cannot
     // overwrite one another with stale read-modify-write snapshots.
-    mergePayload: (previous) => {
-      const existing = previous?.planId === plan.id ? previous : null;
-      const completedSessionIds = Array.isArray(existing?.completedSessionIds)
-        ? existing.completedSessionIds
-        : [];
-      const actualDurations = existing?.actualDurationMinutesBySession ?? {};
-      const completedAt = existing?.completedAtBySession ?? {};
-      return {
-        planId: plan.id,
-        completedSessionIds: [...new Set([...completedSessionIds, sessionId])],
-        actualDurationMinutesBySession: {
-          ...actualDurations,
-          ...(actualDurationMinutes === undefined ? {} : { [sessionId]: actualDurationMinutes }),
-        },
-        completedAtBySession: {
-          ...completedAt,
-          [sessionId]: completedAt[sessionId] ?? updatedAt,
-        },
-        updatedAt,
-      };
-    },
+    mergePayload: (previous) => mergeStudyPlanProgress(
+      previous,
+      plan.id,
+      sessionId,
+      updatedAt,
+      actualDurationMinutes,
+    ),
   });
   return saved.payload;
 }
