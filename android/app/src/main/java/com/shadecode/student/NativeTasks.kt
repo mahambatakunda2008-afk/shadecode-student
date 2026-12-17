@@ -310,6 +310,17 @@ internal fun NativeTasksScreen(
                             fontWeight = FontWeight.SemiBold,
                             color = if (task.completed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                         )
+                        ShadecodeSpeechSynthesisControls(
+                            text = buildList {
+                                add(task.title)
+                                if (task.description.isNotBlank()) add(task.description)
+                                task.dueDate?.let { add("Due ${taskDeadlineLabel(it)}") }
+                                subjects.firstOrNull { it.id == task.subjectId }?.let { add("Subject: ${it.name}") }
+                            }.joinToString(". "),
+                            session = session,
+                            api = api,
+                            modifier = Modifier.padding(top = 6.dp),
+                        )
                         if (task.description.isNotBlank()) {
                             Text(task.description, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         }
