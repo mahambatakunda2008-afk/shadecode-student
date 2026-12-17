@@ -32,6 +32,39 @@ class NativeApi {
         )
     }
 
+    /**
+     * Request neural speech only after the learner explicitly agrees to send
+     * this text to the online provider. Audio is returned transiently.
+     */
+    fun synthesizeSpeechOnline(
+        session: NativeSession,
+        text: String,
+        textConsent: Boolean,
+        voice: String = "Kore",
+        style: String = "Clear, natural educational narration. Speak the supplied text exactly.",
+    ): ByteArray {
+        require(textConsent) { "Explicit text-processing consent is required." }
+        require(text.isNotBlank() && text.length <= 3000) { "Speech text must contain 1 to 3000 characters." }
+        val body = JSONObject()
+            .put("text", text)
+            .put("textConsent", true)
+            .put("voice", voice)
+            .put("style", style)
+        val response = JSONObject(
+            request(
+                "POST",
+                "/functions/v1/native-speech-synthesize",
+                body.toString(),
+                accessToken = session.accessToken,
+                connectTimeoutMs = 15_000,
+                readTimeoutMs = 60_000,
+            ),
+        )
+        val encoded = response.optString("audioBase64")
+        require(encoded.isNotBlank()) { response.optString("error", "Online speech returned no audio.") }
+        return Base64.decode(encoded, Base64.DEFAULT)
+    }
+
     fun signIn(email: String, password: String): NativeSession {
         require(baseUrl.isNotBlank() && anonKey.isNotBlank()) { "Native Supabase configuration is missing." }
         val response = request("POST", "/auth/v1/token?grant_type=password", JSONObject().put("email", email).put("password", password).toString())
