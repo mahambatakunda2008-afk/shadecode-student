@@ -17,6 +17,11 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import android.graphics.Paint
+import android.provider.Settings
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import kotlin.math.atan2
 import kotlin.math.min
 
@@ -24,18 +29,30 @@ import kotlin.math.min
 internal fun NativeVectorSceneView(
     scene: NativeVectorScene,
     modifier: Modifier = Modifier,
-    reducedMotion: Boolean = false,
+    reducedMotion: Boolean? = null,
 ) {
-    val progress = remember(scene) { Animatable(if (reducedMotion || scene.durationMillis == 0L) 1f else 0f) }
-    LaunchedEffect(scene, reducedMotion) {
-        if (reducedMotion || scene.durationMillis == 0L) {
+    val context = LocalContext.current
+    val systemAnimationsEnabled = remember(context) {
+        runCatching {
+            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+        }.getOrDefault(true)
+    }
+    val skipAnimation = reducedMotion ?: !systemAnimationsEnabled
+    val progress = remember(scene) { Animatable(if (skipAnimation || scene.durationMillis == 0L) 1f else 0f) }
+    LaunchedEffect(scene, skipAnimation) {
+        if (skipAnimation || scene.durationMillis == 0L) {
             progress.snapTo(1f)
         } else {
             progress.snapTo(0f)
             progress.animateTo(1f, tween(scene.durationMillis.toInt().coerceIn(250, 10_000)))
         }
     }
-    Canvas(modifier.fillMaxWidth().aspectRatio(scene.width / scene.height)) {
+    Canvas(
+        modifier.fillMaxWidth().aspectRatio(scene.width / scene.height)
+            .semantics {
+                contentDescription = scene.description.ifBlank { "Educational vector diagram" }
+            },
+    ) {
         val scaleX = size.width / scene.width
         val scaleY = size.height / scene.height
         val scale = min(scaleX, scaleY)
