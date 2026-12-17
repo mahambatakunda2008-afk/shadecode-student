@@ -230,4 +230,55 @@ class NativePracticePersistenceTest {
         }
     }
 
+
+    @Test
+    fun practiceAttemptsRemainIsolatedBetweenLearnerDatabasesAfterRestart() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val accountA = "practice-account-a-${UUID.randomUUID()}"
+        val accountB = "practice-account-b-${UUID.randomUUID()}"
+        val databaseAName = NativeDatabase.databaseName(accountA)
+        val databaseBName = NativeDatabase.databaseName(accountB)
+        val subjectId = "shared-subject-id"
+        val now = System.currentTimeMillis()
+
+        fun attempt(answer: Int, startedAt: Long) = NativePracticeAttemptEntity(
+            attemptId = UUID.randomUUID().toString(),
+            subjectId = subjectId,
+            questionsJson = """[{"id":"lesson:1","lessonTitle":"Algebra","prompt":"Solve x + 2 = 5","options":["2","3"],"answer":"3","explanation":"Subtract two."}]""",
+            answersJson = "[$answer]",
+            confirmedJson = "[false]",
+            currentIndex = 0,
+            status = "in_progress",
+            startedAt = startedAt,
+            updatedAt = startedAt,
+        )
+
+        val attemptA = attempt(1, now)
+        val attemptB = attempt(0, now + 1)
+
+        try {
+            val firstA = Room.databaseBuilder(context, NativeDatabase::class.java, databaseAName).build()
+            val firstB = Room.databaseBuilder(context, NativeDatabase::class.java, databaseBName).build()
+            firstA.practiceAttempts().save(attemptA)
+            firstB.practiceAttempts().save(attemptB)
+            firstA.close()
+            firstB.close()
+
+            val reopenedA = Room.databaseBuilder(context, NativeDatabase::class.java, databaseAName).build()
+            val reopenedB = Room.databaseBuilder(context, NativeDatabase::class.java, databaseBName).build()
+            try {
+                assertEquals(attemptA, reopenedA.practiceAttempts().latest(subjectId))
+                assertEquals(attemptB, reopenedB.practiceAttempts().latest(subjectId))
+                assertEquals(listOf(attemptA), reopenedA.practiceAttempts().history(subjectId))
+                assertEquals(listOf(attemptB), reopenedB.practiceAttempts().history(subjectId))
+            } finally {
+                reopenedA.close()
+                reopenedB.close()
+            }
+        } finally {
+            context.deleteDatabase(databaseAName)
+            context.deleteDatabase(databaseBName)
+        }
+    }
+
 }
