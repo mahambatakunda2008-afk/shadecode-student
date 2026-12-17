@@ -46,7 +46,7 @@ begin
     'public.apply_verified_spaced_revision_progress(uuid,text,text,uuid,integer)'::regprocedure
   ) into v_progress_definition;
 
-  if position('bool_and(data#>>''{metadata,correct}'' = ''true'')' in lower(v_progress_definition)) = 0 then
+  if position('bool_and(ce.data#>>''{metadata,correct}'' = ''true'')' in lower(v_progress_definition)) = 0 then
     raise exception 'Revision progression does not require every question in an attempt to be correct';
   end if;
   if position('v_attempt_count < 3' in lower(v_progress_definition)) = 0
