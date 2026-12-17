@@ -271,13 +271,16 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                                 return@Button
                             }
                             if (starterPackBusy) return@Button
-                            starterPackBusy = true
-                            scope.launch {
+                            runWithDataBudgetWarning {
+                                starterPackBusy = true
+                                scope.launch {
                                 var savedCount = 0
                                 var attemptedCount = 0
                                 try {
                                     for (subjectItem in syllabi) {
                                         if (savedCount >= 12) break
+                                        val currentBudget = withContext(Dispatchers.IO) { NativeDataUsageTracker.sample(context) }
+                                        if (!currentBudget.supported || currentBudget.budgetReached) break
                                         val available = withContext(Dispatchers.IO) { api.loadExamPaperFacets(session, subjectItem.id) }
                                         val candidateLevels = (available.levels + subjectItem.levels).distinct()
                                         if (candidateLevels.isEmpty()) continue
@@ -338,6 +341,8 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                                         // question paper, mark scheme, insert and/or data/formula booklet.
                                         for (paper in (listOf(questionPaper) + matchingComponents).distinctBy { it.id }) {
                                             if (savedCount >= 12) break
+                                            val transferBudget = withContext(Dispatchers.IO) { NativeDataUsageTracker.sample(context) }
+                                            if (!transferBudget.supported || transferBudget.budgetReached) break
                                             if (NativeOfflinePaperStore.find(context, session.userId, paper.id) != null) continue
                                             attemptedCount++
                                             try {
@@ -366,6 +371,8 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                                 } finally {
                                     starterPackBusy = false
                                 }
+                                }
+                            }
                             }
                         },
                         enabled = !starterPackBusy && subjects.isNotEmpty(),
