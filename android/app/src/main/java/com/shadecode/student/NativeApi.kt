@@ -138,14 +138,33 @@ class NativeApi {
         return result
     }
 
-    /** List topic names only; lesson bodies are fetched only after a learner chooses a pack. */
+    /** Page lightweight topic metadata; lesson bodies are fetched only after a learner chooses a pack. */
     fun loadLessonTopics(session: NativeSession, subjectId: String): List<String> {
-        val response = request(
-            "GET",
-            "/rest/v1/learn_lessons?select=topic&user_id=eq.${session.userId}&subject_id=eq.$subjectId&topic=not.is.null&order=topic.asc&limit=1000",
-            accessToken = session.accessToken,
-        )
-        return parseNativeLessonTopicCatalog(JSONArray(response))
+        val topics = linkedSetOf<String>()
+        var scannedRows = 0
+        var cursorTopic: String? = null
+        var cursorId: String? = null
+        while (scannedRows < MAX_TOPIC_CATALOG_ROWS) {
+            val cursorFilter = if (cursorTopic != null && cursorId != null) {
+                nativeLessonTopicCatalogCursorFilter(cursorTopic, cursorId)
+            } else ""
+            val pageLimit = minOf(TOPIC_CATALOG_PAGE_SIZE, MAX_TOPIC_CATALOG_ROWS - scannedRows)
+            val path = "/rest/v1/learn_lessons?select=id,topic&user_id=eq.${session.userId}&subject_id=eq.$subjectId" +
+                "&topic=not.is.null&order=topic.asc,id.asc&limit=$pageLimit$cursorFilter"
+            val rows = JSONArray(request("GET", path, accessToken = session.accessToken))
+            parseNativeLessonTopicCatalog(rows).forEach(topics::add)
+            scannedRows += rows.length()
+            if (rows.length() < pageLimit) {
+                return topics.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it })
+            }
+            val last = rows.optJSONObject(rows.length() - 1)
+                ?: throw IllegalStateException("The lesson topic catalogue returned an invalid page.")
+            cursorTopic = last.optString("topic").takeIf { it != "null" }
+                ?: throw IllegalStateException("A lesson topic is missing its cursor value.")
+            cursorId = last.optString("id").takeIf { it.isNotBlank() && it != "null" }
+                ?: throw IllegalStateException("A lesson topic is missing its cursor ID.")
+        }
+        throw IllegalStateException("This subject has an unusually large topic catalogue. Narrow the subject selection and retry.")
     }
 
     /** Capture a per-subject change-feed watermark before the first full snapshot. */
@@ -187,6 +206,8 @@ class NativeApi {
         // PostgREST commonly caps a response at 1,000 rows. Keep the native
         // snapshot bounded and predictable; larger libraries can be split by topic later.
         const val MAX_LESSON_ROWS = 1_000
+        const val TOPIC_CATALOG_PAGE_SIZE = 100
+        const val MAX_TOPIC_CATALOG_ROWS = 10_000
     }
 
     /** Atomically replace the authenticated learner's timetable using the existing RLS-protected RPC. */
