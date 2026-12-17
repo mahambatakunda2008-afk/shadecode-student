@@ -39,7 +39,8 @@ class DesktopAccountSession(
     /** Fetch the authenticated account's profile, enrolled subjects and readable lessons into local SQLite. */
     @Synchronized
     fun refreshLearningSnapshot(): DesktopLearningSnapshot {
-        val active = vault.load() ?: throw IllegalStateException("Sign in to load learner content.")
+        val saved = vault.load() ?: throw IllegalStateException("Sign in to load learner content.")
+        val active = refreshIfNeeded(saved)
         val local = database ?: openLearnerDatabase(active.userId).let { database!! }
         val settings = config()
         check(settings.isConfigured) { "Configure the Supabase project before syncing learner content." }
@@ -48,7 +49,8 @@ class DesktopAccountSession(
 
     @Synchronized
     fun syncPendingProgress(): Int {
-        val active = vault.load() ?: return 0
+        val saved = vault.load() ?: return 0
+        val active = refreshIfNeeded(saved)
         val local = database ?: return 0
         val settings = config()
         check(settings.isConfigured) { "Configure the Supabase project before syncing progress." }
