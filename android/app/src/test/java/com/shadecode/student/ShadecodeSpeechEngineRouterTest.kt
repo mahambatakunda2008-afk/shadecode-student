@@ -1,0 +1,121 @@
+package com.shadecode.student
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ShadecodeSpeechEngineRouterTest {
+    private class FakeRecognizer(
+        override val capabilities: ShadecodeSpeechRecognitionCapabilities,
+        override val isReady: Boolean = true,
+    ) : ShadecodeSpeechRecognizer, ShadecodeSpeechEngineReadiness {
+        override suspend fun recognize(
+            audio: ShadecodeSpeechAudioInput,
+            request: ShadecodeSpeechRecognitionRequest,
+            partialResults: ShadecodeSpeechPartialResultListener?,
+        ): ShadecodeSpeechRecognitionOutcome =
+            ShadecodeSpeechRecognitionOutcome.Failure(ShadecodeSpeechRecognitionFailure.NoSpeechDetected)
+    }
+
+    private val languages = setOf(ShadecodeSpeechLanguage.SHONA, ShadecodeSpeechLanguage.ENGLISH_ZIMBABWE)
+
+    private fun engine(runtime: ShadecodeSpeechRecognitionRuntime, ready: Boolean = true) = FakeRecognizer(
+        ShadecodeSpeechRecognitionCapabilities(
+            runtime = runtime,
+            supportedLanguages = languages,
+            supportsPartialResults = runtime == ShadecodeSpeechRecognitionRuntime.REMOTE,
+            supportsWordTimestamps = false,
+            supportsWordLanguageHypotheses = false,
+        ),
+        ready,
+    )
+
+    private fun request(
+        requireOffline: Boolean = true,
+        allowOnline: Boolean = false,
+    ) = ShadecodeSpeechRecognitionRequest(
+        preferredLanguages = listOf(ShadecodeSpeechLanguage.SHONA),
+        requireOffline = requireOffline,
+        allowOnlineEnhancement = allowOnline,
+    )
+
+    @Test
+    fun readyLocalEngineWinsEvenWhenOnlineEnhancementIsAllowed() {
+        val local = engine(ShadecodeSpeechRecognitionRuntime.BUNDLED_ON_DEVICE)
+        val online = engine(ShadecodeSpeechRecognitionRuntime.REMOTE)
+
+        val result = ShadecodeSpeechEngineRouter.select(
+            request(requireOffline = false, allowOnline = true),
+            listOf(online, local),
+            networkAvailable = true,
+        )
+
+        assertTrue(result is ShadecodeSpeechEngineSelectionOutcome.Selected)
+        assertFalse((result as ShadecodeSpeechEngineSelectionOutcome.Selected).value.usesNetwork)
+        assertEquals(local, result.value.recognizer)
+    }
+
+    @Test
+    fun onlineEngineIsSelectedOnlyWithExplicitPermissionAndNetwork() {
+        val local = engine(ShadecodeSpeechRecognitionRuntime.BUNDLED_ON_DEVICE, ready = false)
+        val online = engine(ShadecodeSpeechRecognitionRuntime.REMOTE)
+
+        val result = ShadecodeSpeechEngineRouter.select(
+            request(requireOffline = false, allowOnline = true),
+            listOf(local, online),
+            networkAvailable = true,
+        )
+
+        assertTrue(result is ShadecodeSpeechEngineSelectionOutcome.Selected)
+        assertTrue((result as ShadecodeSpeechEngineSelectionOutcome.Selected).value.usesNetwork)
+        assertEquals(online, result.value.recognizer)
+    }
+
+    @Test
+    fun noSilentCloudFallbackForOfflineRequest() {
+        val local = engine(ShadecodeSpeechRecognitionRuntime.BUNDLED_ON_DEVICE, ready = false)
+        val online = engine(ShadecodeSpeechRecognitionRuntime.REMOTE)
+
+        val result = ShadecodeSpeechEngineRouter.select(
+            request(requireOffline = true, allowOnline = true),
+            listOf(local, online),
+            networkAvailable = true,
+        )
+
+        assertEquals(
+            ShadecodeSpeechEngineSelectionOutcome.Rejected(
+                ShadecodeSpeechRecognitionFailure.OfflineEngineUnavailable,
+            ),
+            result,
+        )
+    }
+
+    @Test
+    fun onlinePermissionAndConnectivityAreBothRequired() {
+        val online = engine(ShadecodeSpeechRecognitionRuntime.REMOTE)
+        val noPermission = ShadecodeSpeechEngineRouter.select(
+            request(requireOffline = false, allowOnline = false),
+            listOf(online),
+            networkAvailable = true,
+        )
+        val noNetwork = ShadecodeSpeechEngineRouter.select(
+            request(requireOffline = false, allowOnline = true),
+            listOf(online),
+            networkAvailable = false,
+        )
+
+        assertEquals(
+            ShadecodeSpeechEngineSelectionOutcome.Rejected(
+                ShadecodeSpeechRecognitionFailure.OnlineRecognitionNotPermitted,
+            ),
+            noPermission,
+        )
+        assertEquals(
+            ShadecodeSpeechEngineSelectionOutcome.Rejected(
+                ShadecodeSpeechRecognitionFailure.NetworkUnavailable,
+            ),
+            noNetwork,
+        )
+    }
+}
