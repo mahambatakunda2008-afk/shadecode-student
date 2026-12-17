@@ -110,6 +110,8 @@ dependencies {
     implementation("androidx.room:room-ktx:2.7.0")
     implementation("androidx.work:work-runtime-ktx:2.10.1")
     implementation("com.google.firebase:firebase-messaging:24.1.2")
+    // Offline speech recognition runtime. Model weights are installed separately, never bundled in the APK.
+    implementation("com.github.k2-fsa.sherpa-onnx:sherpa-onnx:v2.0.1")
     implementation("com.google.mlkit:genai-prompt:1.0.0-beta4")
     // Bundled Latin text-recognition model: image OCR runs on-device after installation.
     implementation("com.google.mlkit:text-recognition:16.0.1")
