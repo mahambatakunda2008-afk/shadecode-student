@@ -201,8 +201,9 @@ class DesktopDatabase private constructor(
                 buildList {
                     while (r.next()) {
                         val due = r.getLong("due_at")
+                        val dueAt = if (r.wasNull()) null else due
                         add(DesktopTask(r.getString("id"), r.getString("title"), r.getString("notes"),
-                            if (r.wasNull()) null else due, r.getInt("completed") == 1,
+                            dueAt, r.getInt("completed") == 1,
                             r.getLong("created_at"), r.getLong("updated_at")))
                     }
                 }
