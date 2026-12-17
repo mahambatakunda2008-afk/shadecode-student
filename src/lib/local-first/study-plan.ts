@@ -68,7 +68,7 @@ export function completedStudyPlanSessions(
 ): StudySession[] {
   if (!progress || progress.planId !== plan.id) return [];
   const completedIds = new Set(progress.completedSessionIds);
-  const actualDurations = progress.actualDurationMinutesBySession ?? {};
+  const actualDurations = progress.actualDurationMinutesBySession ?? {};\n  const completedAt = progress.completedAtBySession ?? {};
   return plan.weeklySchedules.flatMap((week) => week.sessions)
     .filter((session) => completedIds.has(session.id))
     .map((session) => ({
