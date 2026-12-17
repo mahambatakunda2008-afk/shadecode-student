@@ -113,9 +113,9 @@ interface NativeSubjectDao {
 
 @androidx.room.Dao
 interface NativeLessonDao {
-    @androidx.room.Query("SELECT * FROM lessons WHERE subjectId = :subjectId ORDER BY updatedAt DESC")
+    @androidx.room.Query("SELECT * FROM lessons WHERE subjectId = :subjectId AND id NOT LIKE 'local:teacher-tutorial:%' ORDER BY updatedAt DESC")
     suspend fun forSubject(subjectId: String): List<NativeLessonEntity>
-    @androidx.room.Query("SELECT * FROM lessons ORDER BY updatedAt DESC")
+    @androidx.room.Query("SELECT * FROM lessons WHERE id NOT LIKE 'local:teacher-tutorial:%' ORDER BY updatedAt DESC")
     suspend fun all(): List<NativeLessonEntity>
     @androidx.room.Query("SELECT * FROM lessons WHERE subjectId = :subjectId AND id LIKE 'local:teacher-tutorial:%' ORDER BY updatedAt DESC")
     suspend fun teacherTutorialsForSubject(subjectId: String): List<NativeLessonEntity>
@@ -123,7 +123,7 @@ interface NativeLessonDao {
     @androidx.room.Query("SELECT * FROM lessons WHERE id = :id AND id LIKE 'local:teacher-tutorial:%' LIMIT 1")
     suspend fun teacherTutorialById(id: String): NativeLessonEntity?
 
-    @androidx.room.Query("SELECT * FROM lessons WHERE subjectId = :subjectId AND topic = :topic ORDER BY updatedAt DESC")
+    @androidx.room.Query("SELECT * FROM lessons WHERE subjectId = :subjectId AND topic = :topic AND id NOT LIKE 'local:teacher-tutorial:%' ORDER BY updatedAt DESC")
     suspend fun forTopic(subjectId: String, topic: String): List<NativeLessonEntity>
     @androidx.room.Query("DELETE FROM lessons WHERE subjectId = :subjectId AND topic = :topic AND id NOT LIKE 'local:%'")
     suspend fun clearRemoteTopic(subjectId: String, topic: String)
