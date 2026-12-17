@@ -24,7 +24,18 @@ type Tutorial = {
   blocks: Block[]; status: string; version: number; updated_at: string;
 };
 
-const nativeVisualPresets = [\n  ["forces", "Force vectors"], ["transverse-wave", "Transverse wave"], ["coordinate-graph", "Coordinate graph"],\n  ["simple-circuit", "Simple circuit"], ["particle-model", "Particle model"], ["process-flow", "Process flow"],\n  ["animal-cell", "Animal cell"], ["reflection", "Reflection"], ["beaker", "Beaker"], ["logic-gate", "Logic gate"],\n  ["plant-cell", "Plant cell"], ["titration", "Titration"], ["series-circuit", "Series circuit"],\n  ["parallel-circuit", "Parallel circuit"], ["algorithm-trace", "Algorithm trace"], ["convex-lens", "Convex lens"],\n  ["projectile-motion", "Projectile motion"], ["linear-graph", "Linear graph"], ["quadratic-graph", "Quadratic graph"],\n  ["electrolysis", "Electrolysis"], ["refraction", "Refraction"], ["wave-interference", "Constructive interference"],\n  ["destructive-interference", "Destructive interference"],\n] as const;\n\nconst statusLabel: Record<string, string> = {
+const nativeVisualPresets = [
+  ["forces", "Force vectors"], ["transverse-wave", "Transverse wave"], ["coordinate-graph", "Coordinate graph"],
+  ["simple-circuit", "Simple circuit"], ["particle-model", "Particle model"], ["process-flow", "Process flow"],
+  ["animal-cell", "Animal cell"], ["reflection", "Reflection"], ["beaker", "Beaker"], ["logic-gate", "Logic gate"],
+  ["plant-cell", "Plant cell"], ["titration", "Titration"], ["series-circuit", "Series circuit"],
+  ["parallel-circuit", "Parallel circuit"], ["algorithm-trace", "Algorithm trace"], ["convex-lens", "Convex lens"],
+  ["projectile-motion", "Projectile motion"], ["linear-graph", "Linear graph"], ["quadratic-graph", "Quadratic graph"],
+  ["electrolysis", "Electrolysis"], ["refraction", "Refraction"], ["wave-interference", "Constructive interference"],
+  ["destructive-interference", "Destructive interference"],
+] as const;
+
+const statusLabel: Record<string, string> = {
   draft: "Draft", in_review: "In review", verified: "Verified", published: "Published",
   changes_requested: "Changes requested", rejected: "Rejected",
 };
