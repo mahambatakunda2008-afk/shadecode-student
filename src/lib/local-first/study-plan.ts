@@ -56,6 +56,7 @@ export interface StudyPlanProgressRecord {
   planId: string;
   completedSessionIds: string[];
   actualDurationMinutesBySession: Record<string, number>;
+  completedAtBySession: Record<string, string>;
   updatedAt: string;
 }
 
@@ -74,6 +75,7 @@ export function completedStudyPlanSessions(
     .map((session) => ({
       ...session,
       completed: true,
+      ...(progress.completedAtBySession?.[session.id] ? { completedAt: progress.completedAtBySession[session.id] } : {}),
       ...(Number.isFinite(actualDurations[session.id]) && actualDurations[session.id] > 0
         ? { actualDurationMinutes: actualDurations[session.id] }
         : {}),
@@ -107,9 +109,11 @@ export async function completeStudyPlanSession(
   const existing = await readStudyPlanProgress(userId, plan.id);
   const completedSessionIds = [...new Set([...(existing?.completedSessionIds ?? []), sessionId])];
   const actualDurationMinutesBySession = { ...(existing?.actualDurationMinutesBySession ?? {}) };
+  const completedAtBySession = { ...(existing?.completedAtBySession ?? {}) };
   if (actualDurationMinutes !== undefined) actualDurationMinutesBySession[sessionId] = actualDurationMinutes;
   const updatedAt = new Date().toISOString();
-  const payload: StudyPlanProgressRecord = { planId: plan.id, completedSessionIds, actualDurationMinutesBySession, updatedAt };
+  if (!completedAtBySession[sessionId]) completedAtBySession[sessionId] = updatedAt;
+  const payload: StudyPlanProgressRecord = { planId: plan.id, completedSessionIds, actualDurationMinutesBySession, completedAtBySession, updatedAt };
   await localFirstStore.upsert({ id, entity: "study_state", entityId: id, userId, payload });
   return payload;
 }
