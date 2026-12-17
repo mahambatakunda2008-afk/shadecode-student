@@ -170,6 +170,61 @@ class DesktopDatabase private constructor(
     }
 
 
+
+    /** Store native and imported calendar events in the learner's local calendar cache. */
+    @Synchronized
+    fun saveCalendarEvent(event: DesktopCalendarEvent) {
+        require(event.id.isNotBlank() && event.title.isNotBlank()) { "A calendar event needs an ID and title." }
+        require(event.endAt >= event.startAt) { "An event cannot end before it starts." }
+        connection.prepareStatement(
+            """
+            INSERT INTO calendar_events(id, source, external_id, title, description, location,
+                start_at, end_at, all_day, time_zone_id, updated_at)
+            VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET source=excluded.source, external_id=excluded.external_id,
+                title=excluded.title, description=excluded.description, location=excluded.location,
+                start_at=excluded.start_at, end_at=excluded.end_at, all_day=excluded.all_day,
+                time_zone_id=excluded.time_zone_id, updated_at=excluded.updated_at
+            """.trimIndent(),
+        ).use { s ->
+            s.setString(1, event.id); s.setString(2, event.source); s.setString(3, event.externalId)
+            s.setString(4, event.title); s.setString(5, event.description); s.setString(6, event.location)
+            s.setLong(7, event.startAt); s.setLong(8, event.endAt)
+            s.setInt(9, if (event.allDay) 1 else 0); s.setString(10, event.timeZoneId)
+            s.setLong(11, event.updatedAt); s.executeUpdate()
+        }
+    }
+
+    @Synchronized
+    fun calendarEvents(fromInclusive: Long, toExclusive: Long): List<DesktopCalendarEvent> {
+        require(toExclusive >= fromInclusive) { "Calendar range is invalid." }
+        return connection.prepareStatement(
+            """
+            SELECT id, source, external_id, title, description, location, start_at, end_at,
+                all_day, time_zone_id, updated_at
+            FROM calendar_events WHERE start_at < ? AND end_at >= ?
+            ORDER BY start_at ASC, title COLLATE NOCASE ASC
+            """.trimIndent(),
+        ).use { s ->
+            s.setLong(1, toExclusive); s.setLong(2, fromInclusive)
+            s.executeQuery().use { r -> buildList {
+                while (r.next()) add(DesktopCalendarEvent(
+                    r.getString("id"), r.getString("source"), r.getString("external_id"),
+                    r.getString("title"), r.getString("description"), r.getString("location"),
+                    r.getLong("start_at"), r.getLong("end_at"), r.getInt("all_day") == 1,
+                    r.getString("time_zone_id"), r.getLong("updated_at"),
+                ))
+            } }
+        }
+    }
+
+    @Synchronized
+    fun deleteCalendarEvent(eventId: String) {
+        connection.prepareStatement("DELETE FROM calendar_events WHERE id=?").use { s ->
+            s.setString(1, eventId); s.executeUpdate()
+        }
+    }
+
     @Synchronized
     fun saveTask(task: DesktopTask) {
         require(task.id.isNotBlank() && task.title.isNotBlank()) { "A task needs an ID and title." }
@@ -243,7 +298,7 @@ class DesktopDatabase private constructor(
     )
 
     companion object {
-        private const val SCHEMA_VERSION = 2
+        private const val SCHEMA_VERSION = 3
 
         /** The account identifier is hashed for the filename, not stored in directory names. */
         fun open(applicationDataDirectory: Path, accountId: String): DesktopDatabase {
@@ -307,7 +362,38 @@ class DesktopDatabase private constructor(
                             due_at INTEGER NULL, completed INTEGER NOT NULL DEFAULT 0,
                             created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)""")
                         s.execute("CREATE INDEX idx_tasks_completed_due ON tasks(completed, due_at, created_at)")
-                        s.execute("PRAGMA user_version=2")
+                        s.execute("""CREATE TABLE calendar_events (
+                            id TEXT PRIMARY KEY NOT NULL, source TEXT NOT NULL DEFAULT 'shadecode',
+                            external_id TEXT NULL, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
+                            location TEXT NOT NULL DEFAULT '', start_at INTEGER NOT NULL, end_at INTEGER NOT NULL,
+                            all_day INTEGER NOT NULL DEFAULT 0, time_zone_id TEXT NOT NULL,
+                            updated_at INTEGER NOT NULL, CHECK(end_at >= start_at))""")
+                        s.execute("CREATE INDEX idx_calendar_events_start_end ON calendar_events(start_at, end_at)")
+                        s.execute("CREATE UNIQUE INDEX idx_calendar_events_source_external ON calendar_events(source, external_id) WHERE external_id IS NOT NULL")
+                        s.execute("PRAGMA user_version=3")
+                    }
+                    connection.commit()
+                } catch (error: Throwable) {
+                    connection.rollback()
+                    throw error
+                } finally {
+                    connection.autoCommit = true
+                }
+            }
+
+            if (version == 2) {
+                connection.autoCommit = false
+                try {
+                    connection.createStatement().use { s ->
+                        s.execute("""CREATE TABLE calendar_events (
+                            id TEXT PRIMARY KEY NOT NULL, source TEXT NOT NULL DEFAULT 'shadecode',
+                            external_id TEXT NULL, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
+                            location TEXT NOT NULL DEFAULT '', start_at INTEGER NOT NULL, end_at INTEGER NOT NULL,
+                            all_day INTEGER NOT NULL DEFAULT 0, time_zone_id TEXT NOT NULL,
+                            updated_at INTEGER NOT NULL, CHECK(end_at >= start_at))""")
+                        s.execute("CREATE INDEX idx_calendar_events_start_end ON calendar_events(start_at, end_at)")
+                        s.execute("CREATE UNIQUE INDEX idx_calendar_events_source_external ON calendar_events(source, external_id) WHERE external_id IS NOT NULL")
+                        s.execute("PRAGMA user_version=3")
                     }
                     connection.commit()
                 } catch (error: Throwable) {
@@ -327,7 +413,7 @@ class DesktopDatabase private constructor(
                             due_at INTEGER NULL, completed INTEGER NOT NULL DEFAULT 0,
                             created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)""")
                         s.execute("CREATE INDEX idx_tasks_completed_due ON tasks(completed, due_at, created_at)")
-                        s.execute("PRAGMA user_version=2")
+                        s.execute("PRAGMA user_version=3")
                     }
                     connection.commit()
                 } catch (error: Throwable) {
@@ -358,6 +444,20 @@ data class DesktopLessonProgress(
 data class PendingSyncOperation(
     val operationId: String, val accountId: String, val operation: String,
     val payload: String, val createdAt: Long,
+)
+
+data class DesktopCalendarEvent(
+    val id: String,
+    val source: String = "shadecode",
+    val externalId: String? = null,
+    val title: String,
+    val description: String = "",
+    val location: String = "",
+    val startAt: Long,
+    val endAt: Long,
+    val allDay: Boolean = false,
+    val timeZoneId: String,
+    val updatedAt: Long,
 )
 
 data class DesktopTask(
