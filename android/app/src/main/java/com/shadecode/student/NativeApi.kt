@@ -84,8 +84,11 @@ class NativeApi {
     fun loadLessons(
         session: NativeSession,
         subjectId: String,
+        topic: String? = null,
+        pageSize: Int = LESSON_PAGE_SIZE,
         canContinue: () -> Boolean = { true },
     ): List<NativeLessonEntity> {
+        require(pageSize in 1..LESSON_PAGE_SIZE)
         val result = mutableListOf<NativeLessonEntity>()
         var scannedRows = 0
         var cursorUpdatedAt: String? = null
@@ -95,12 +98,15 @@ class NativeApi {
             // Keyset pagination prevents inserts or timestamp changes ahead of the
             // current page from shifting later rows as they would with OFFSET.
             // Probe one row beyond the cap and fail closed if the snapshot is larger.
-            val pageLimit = nativeLessonPageLimit(scannedRows, LESSON_PAGE_SIZE, MAX_LESSON_ROWS)
+            val pageLimit = nativeLessonPageLimit(scannedRows, pageSize, MAX_LESSON_ROWS)
             val cursorFilter = if (cursorUpdatedAt != null && cursorId != null) {
                 nativeLessonKeysetFilter(cursorUpdatedAt, cursorId)
             } else ""
+            val topicFilter = topic?.takeIf { it.isNotBlank() }?.let {
+                "&topic=eq." + java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20")
+            }.orEmpty()
             val path = "/rest/v1/learn_lessons?select=id,subject_id,topic,title,description,difficulty,blocks,progress,updated_at" +
-                "&user_id=eq.${session.userId}&subject_id=eq.$subjectId&order=updated_at.desc,id.asc&limit=$pageLimit$cursorFilter"
+                "&user_id=eq.${session.userId}&subject_id=eq.$subjectId$topicFilter&order=updated_at.desc,id.asc&limit=$pageLimit$cursorFilter"
             val array = JSONArray(request("GET", path, accessToken = session.accessToken))
             if (nativeLessonSnapshotOverflowed(scannedRows, array.length(), MAX_LESSON_ROWS)) {
                 throw IllegalStateException("This subject has more than 1,000 lessons. The offline snapshot was left unchanged.")
@@ -132,6 +138,16 @@ class NativeApi {
                 ?: throw IllegalStateException("Lesson page is missing its ID. Offline snapshot was left unchanged.")
         }
         return result
+    }
+
+    /** List topic names only; lesson bodies are fetched only after a learner chooses a pack. */
+    fun loadLessonTopics(session: NativeSession, subjectId: String): List<String> {
+        val response = request(
+            "GET",
+            "/rest/v1/learn_lessons?select=topic&user_id=eq.${session.userId}&subject_id=eq.$subjectId&topic=not.is.null&order=topic.asc&limit=1000",
+            accessToken = session.accessToken,
+        )
+        return parseNativeLessonTopicCatalog(JSONArray(response))
     }
 
     /** Capture a per-subject change-feed watermark before the first full snapshot. */
