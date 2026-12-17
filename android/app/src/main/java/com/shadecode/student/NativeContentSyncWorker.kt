@@ -46,21 +46,47 @@ class NativeContentSyncWorker(
             if (!profile.onboardingCompleted || profile.subjects.isEmpty()) return
             val subjects = api.loadSubjects(activeSession, profile)
             if (NativeDataUsageTracker.sample(applicationContext).budgetReached) return
+            suspend fun canDownloadNextPage(): Boolean {
+                if (isStopped) return false
+                val currentUsage = NativeDataUsageTracker.sample(applicationContext)
+                return currentUsage.supported && !currentUsage.budgetReached
+            }
+
             for (subject in subjects) {
-                if (isStopped || NativeDataUsageTracker.sample(applicationContext).budgetReached) return
-                val remoteLessons = api.loadLessons(activeSession, subject.id) {
-                    if (isStopped) false else {
-                        val currentUsage = NativeDataUsageTracker.sample(applicationContext)
-                        currentUsage.supported && !currentUsage.budgetReached
+                if (!canDownloadNextPage()) throw NativeContentSyncPausedException()
+                val savedCursor = database.lessonSync().state(subject.id)
+                if (savedCursor == null) {
+                    // Establish the cursor before the snapshot. Any change committed
+                    // during the snapshot is replayed on the next incremental pass.
+                    val watermark = api.loadLessonChangeWatermark(activeSession, subject.id)
+                    val remoteLessons = api.loadLessons(activeSession, subject.id) {
+                        canDownloadNextPage()
                     }
+                    val completedUsage = NativeDataUsageTracker.sample(applicationContext)
+                    if (!completedUsage.supported || completedUsage.budgetReached) return
+                    database.lessonSync().replaceSnapshot(subject.id, remoteLessons, watermark)
+                    continue
                 }
-                // Recheck after the complete snapshot before replacing the local copy.
-                val completedUsage = NativeDataUsageTracker.sample(applicationContext)
-                if (!completedUsage.supported || completedUsage.budgetReached) return
-                // A successful empty response is authoritative too: remove stale
-                // cloud rows while retaining locally generated lessons. Network
-                // failures or a budget pause leave the previous offline snapshot intact.
-                database.lessons().replaceRemoteSubject(subject.id, remoteLessons)
+
+                var cursor = savedCursor.revision
+                while (true) {
+                    if (!canDownloadNextPage()) throw NativeContentSyncPausedException()
+                    val page = api.loadLessonChanges(activeSession, subject.id, cursor)
+                    if (page.rowCount == 0) break
+                    if (page.nextRevision <= cursor) {
+                        throw IllegalStateException("Lesson change feed did not advance its cursor.")
+                    }
+                    // Apply each complete page and its cursor in one Room transaction.
+                    // A crash can replay a page, but can never skip unapplied changes.
+                    database.lessonSync().applyDelta(
+                        subject.id,
+                        page.lessons,
+                        page.deletedIds,
+                        page.nextRevision,
+                    )
+                    cursor = page.nextRevision
+                    if (page.rowCount < NativeApi.LESSON_CHANGE_PAGE_SIZE) break
+                }
             }
         }
 
