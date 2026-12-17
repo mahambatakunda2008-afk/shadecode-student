@@ -67,6 +67,10 @@ class NativeContentSyncWorker(
         try {
             refreshLibrary(session)
             Result.success()
+        } catch (_: NativeContentSyncPausedException) {
+            // Budget or cancellation pauses are intentional. Preserve the existing
+            // offline snapshot and do not turn a learner's budget choice into a retry loop.
+            Result.success()
         } catch (firstFailure: Exception) {
             val isAuthFailure = firstFailure.message.orEmpty().let {
                 it.contains("Request failed (401)") || it.contains("Request failed (403)")
@@ -79,6 +83,8 @@ class NativeContentSyncWorker(
                 if (session.userId != accountId) return@withContext Result.success()
                 store.saveSession(session)
                 refreshLibrary(session)
+                Result.success()
+            } catch (_: NativeContentSyncPausedException) {
                 Result.success()
             } catch (_: Exception) {
                 Result.retry()
