@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.graphics.Bitmap
+import android.media.ExifInterface
 import android.net.Uri
 import android.os.Bundle
 import android.os.Build
@@ -1695,6 +1696,12 @@ internal fun SnapExtractScreen(padding: PaddingValues, session: NativeSession, s
         val decoded = withContext(Dispatchers.IO) {
             try {
                 val resolver = context.contentResolver
+                val orientation = resolver.openInputStream(uri)?.use { stream ->
+                    ExifInterface(stream).getAttributeInt(
+                        ExifInterface.TAG_ORIENTATION,
+                        ExifInterface.ORIENTATION_NORMAL,
+                    )
+                } ?: ExifInterface.ORIENTATION_NORMAL
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
                 if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
@@ -1702,9 +1709,13 @@ internal fun SnapExtractScreen(padding: PaddingValues, session: NativeSession, s
                 while (bounds.outWidth / previewSample > 1200 || bounds.outHeight / previewSample > 1200) previewSample *= 2
                 var cropSample = 1
                 while (bounds.outWidth / cropSample > 4096 || bounds.outHeight / cropSample > 4096) cropSample *= 2
-                val preview = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = previewSample }) }?.asImageBitmap()
-                val cropSource = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = cropSample }) }
-                if (preview == null || cropSource == null) null else preview to cropSource
+                val previewBitmap = resolver.openInputStream(uri)?.use {
+                    BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = previewSample })
+                }?.let { orientNativeBitmap(it, orientation) }
+                val cropSource = resolver.openInputStream(uri)?.use {
+                    BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = cropSample })
+                }?.let { orientNativeBitmap(it, orientation) }
+                if (previewBitmap == null || cropSource == null) null else previewBitmap.asImageBitmap() to cropSource
             } catch (_: Exception) { null }
         }
         imagePreview = decoded?.first
