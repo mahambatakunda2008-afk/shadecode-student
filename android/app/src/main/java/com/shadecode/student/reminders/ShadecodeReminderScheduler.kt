@@ -17,7 +17,12 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import org.json.JSONArray
 import org.json.JSONObject
+import java.time.DayOfWeek
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.util.concurrent.TimeUnit
 
 /**
@@ -48,12 +53,68 @@ object ShadecodeReminderScheduler {
 
         val appContext = context.applicationContext
         val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val payload = JSONObject().put("title", title).put("trigger", triggerAtMillis)
+        val payload = JSONObject().put("type", "once").put("title", title).put("trigger", triggerAtMillis)
         check(prefs.edit().putString(id, payload.toString()).commit()) {
             "The alarm could not be saved locally."
         }
         schedulePersistedAlarm(appContext, id, title, triggerAtMillis)
         return AlarmResult.SCHEDULED
+    }
+
+    /**
+     * Schedules a recurring wall-clock alarm in an IANA time zone.
+     * daysOfWeek uses ISO-8601 values: Monday=1 through Sunday=7.
+     * The next occurrence is recalculated after delivery and after reboot,
+     * so daylight-saving transitions do not turn the reminder into a fixed UTC time.
+     */
+    fun scheduleRecurringAlarm(
+        context: Context,
+        id: String,
+        title: String,
+        localTime: LocalTime,
+        daysOfWeek: Set<Int>,
+        zoneId: String = ZoneId.systemDefault().id,
+    ): AlarmResult {
+        if (id.isBlank() || title.isBlank() || daysOfWeek.isEmpty() ||
+            daysOfWeek.any { it !in 1..7 }
+        ) return AlarmResult.INVALID_TIME
+        if (!canScheduleExactAlarms(context)) return AlarmResult.EXACT_ALARM_ACCESS_REQUIRED
+        val zone = runCatching { ZoneId.of(zoneId) }.getOrNull() ?: return AlarmResult.INVALID_TIME
+        val now = System.currentTimeMillis()
+        val next = nextOccurrence(now, localTime, daysOfWeek, zone)
+            ?: return AlarmResult.INVALID_TIME
+        val payload = JSONObject()
+            .put("type", "recurring")
+            .put("title", title)
+            .put("hour", localTime.hour)
+            .put("minute", localTime.minute)
+            .put("days", JSONArray(daysOfWeek.sorted()))
+            .put("zoneId", zone.id)
+            .put("trigger", next)
+        val appContext = context.applicationContext
+        check(appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(id, payload.toString()).commit()) {
+            "The recurring alarm could not be saved locally."
+        }
+        schedulePersistedAlarm(appContext, id, title, next)
+        return AlarmResult.SCHEDULED
+    }
+
+    private fun nextOccurrence(
+        afterMillis: Long,
+        localTime: LocalTime,
+        daysOfWeek: Set<Int>,
+        zone: ZoneId,
+    ): Long? {
+        val now = java.time.Instant.ofEpochMilli(afterMillis).atZone(zone)
+        for (offset in 0L..7L) {
+            val date = now.toLocalDate().plusDays(offset)
+            if (date.dayOfWeek.value !in daysOfWeek) continue
+            val candidate = ZonedDateTime.of(date, localTime, zone)
+            val trigger = candidate.toInstant().toEpochMilli()
+            if (trigger > afterMillis) return trigger
+        }
+        return null
     }
 
     fun cancelAlarm(context: Context, id: String) {
@@ -118,11 +179,24 @@ object ShadecodeReminderScheduler {
             if (raw !is String) return@forEach
             runCatching {
                 val value = JSONObject(raw)
-                val trigger = value.getLong("trigger")
-                if (trigger <= now) {
-                    prefs.edit().remove(id).apply()
+                val title = value.getString("title")
+                if (value.optString("type") == "recurring") {
+                    val daysJson = value.getJSONArray("days")
+                    val days = (0 until daysJson.length()).map { daysJson.getInt(it) }.toSet()
+                    val zone = ZoneId.of(value.getString("zoneId"))
+                    val time = LocalTime.of(value.getInt("hour"), value.getInt("minute"))
+                    val next = nextOccurrence(now, time, days, zone)
+                        ?: error("No next recurring alarm occurrence.")
+                    value.put("trigger", next)
+                    prefs.edit().putString(id, value.toString()).apply()
+                    schedulePersistedAlarm(context, id, title, next)
                 } else {
-                    schedulePersistedAlarm(context, id, value.getString("title"), trigger)
+                    val trigger = value.getLong("trigger")
+                    if (trigger <= now) {
+                        prefs.edit().remove(id).apply()
+                    } else {
+                        schedulePersistedAlarm(context, id, title, trigger)
+                    }
                 }
             }.onFailure { prefs.edit().remove(id).apply() }
         }
@@ -164,7 +238,27 @@ object ShadecodeReminderScheduler {
 
     internal fun consumeAlarm(context: Context, id: String, title: String) {
         showNotification(context, id, title, "Your scheduled Shadecode alarm.")
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(id).apply()
+        val appContext = context.applicationContext
+        val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val raw = prefs.getString(id, null) ?: return
+        runCatching {
+            val value = JSONObject(raw)
+            if (value.optString("type") != "recurring") {
+                prefs.edit().remove(id).apply()
+                return
+            }
+            val daysJson = value.getJSONArray("days")
+            val days = (0 until daysJson.length()).map { daysJson.getInt(it) }.toSet()
+            val zone = ZoneId.of(value.getString("zoneId"))
+            val time = LocalTime.of(value.getInt("hour"), value.getInt("minute"))
+            val next = nextOccurrence(System.currentTimeMillis(), time, days, zone)
+                ?: error("No next recurring alarm occurrence.")
+            value.put("trigger", next)
+            check(prefs.edit().putString(id, value.toString()).commit())
+            schedulePersistedAlarm(appContext, id, title, next)
+        }.onFailure {
+            prefs.edit().remove(id).apply()
+        }
     }
 }
 
