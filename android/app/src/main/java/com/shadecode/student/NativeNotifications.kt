@@ -95,6 +95,7 @@ internal object NativeNotifications {
             .setInitialDelay(delay, TimeUnit.MILLISECONDS)
             .setInputData(input)
             .addTag(reminderWorkTag(id))
+            .addTag(reminderAccountWorkTag(accountId))
             .build()
         WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
             "shadecode-reminder-$id",
@@ -118,6 +119,7 @@ internal object NativeNotifications {
             .setInitialDelay(delay, TimeUnit.MILLISECONDS)
             .setInputData(data)
             .addTag(reminderWorkTag(id))
+            .addTag(data.getString(KEY_USER_ID)?.takeIf { it.isNotBlank() }?.let(::reminderAccountWorkTag) ?: "shadecode-reminder-account-unknown")
             .build()
         WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
             "shadecode-reminder-deferred-$id-$triggerAtMillis",
@@ -127,6 +129,12 @@ internal object NativeNotifications {
     }
 
     private fun reminderWorkTag(id: String) = "shadecode-reminder-tag-$id"
+    private fun reminderAccountWorkTag(accountId: String) = "shadecode-reminder-account-$accountId"
+
+    fun cancelAccountReminders(context: Context, accountId: String) {
+        if (accountId.isBlank()) return
+        WorkManager.getInstance(context.applicationContext).cancelAllWorkByTag(reminderAccountWorkTag(accountId))
+    }
 
     internal fun deliver(context: Context, data: Data): Boolean {
         if (!notificationsAllowed(context)) return false
