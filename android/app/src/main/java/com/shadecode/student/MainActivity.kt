@@ -1810,6 +1810,54 @@ internal fun SnapExtractScreen(padding: PaddingValues, session: NativeSession, s
         message = "Copied the selected text representation. The source image was not changed."
     }
 
+    fun readVisualCrop(regionId: String) {
+        if (processing) return
+        processing = true
+        message = "Reading the selected board region locally…"
+        scope.launch {
+            val bitmap = withContext(Dispatchers.IO) {
+                val bytes = visualCropBytes[regionId]
+                    ?: activeArtifactId?.let { extractStore.loadVisualCrop(it, regionId) }
+                    ?: return@withContext null
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            }
+            if (bitmap == null) {
+                processing = false
+                message = "The selected crop is not available. Save the extract or select the region again."
+                return@launch
+            }
+            val image = InputImage.fromBitmap(bitmap, 0)
+            val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+            activeRecognizer.getAndSet(recognizer)?.close()
+            recognizer.process(image)
+                .addOnSuccessListener { result ->
+                    if (screenActive.get()) {
+                        val extracted = result.text.trim()
+                        if (extracted.isNotBlank()) {
+                            if (!rawOcr.contains(extracted, ignoreCase = true)) {
+                                rawOcr = listOf(rawOcr.trim(), extracted).filter { it.isNotBlank() }.joinToString("\n\n")
+                            }
+                            if (!editableText.contains(extracted, ignoreCase = true)) {
+                                editableText = listOf(editableText.trim(), extracted).filter { it.isNotBlank() }.joinToString("\n\n")
+                            }
+                            message = "Added text from the selected region. Review the equations and labels before using them."
+                        } else {
+                            message = "No readable text found in this crop. Keep it as visual evidence instead."
+                        }
+                        processing = false
+                    }
+                    if (activeRecognizer.compareAndSet(recognizer, null)) recognizer.close()
+                }
+                .addOnFailureListener { error ->
+                    if (screenActive.get()) {
+                        processing = false
+                        message = "Could not read this crop: ${error.localizedMessage ?: "OCR failed"}"
+                    }
+                    if (activeRecognizer.compareAndSet(recognizer, null)) recognizer.close()
+                }
+        }
+    }
+
     LazyColumn(
         Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -1930,6 +1978,7 @@ internal fun SnapExtractScreen(padding: PaddingValues, session: NativeSession, s
                                 OutlinedTextField(value=region.annotation, onValueChange={value -> visualRegions=visualRegions.map { if(it.id==region.id) it.copy(annotation=value.take(1000)) else it }}, label={Text("Visual interpretation notes")}, modifier=Modifier.fillMaxWidth())
                                 val linkedLabels = region.linkedOcrRegionIndices.mapNotNull { extractionRegions.getOrNull(it)?.text?.takeIf { text -> text.isNotBlank() } }
                                 Text(if(linkedLabels.isEmpty()) "No OCR labels linked." else "Linked OCR labels: " + linkedLabels.joinToString(" · "), style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                TextButton(onClick={readVisualCrop(region.id)}, enabled={!processing && (visualCropBytes.containsKey(region.id) || region.cropFile != null)}) { Text("Read text from this crop") }
                                 TextButton(onClick={visualRegions=visualRegions.filterNot{it.id==region.id}; selectedVisualRegionIds=selectedVisualRegionIds-region.id; cloudVerifyConsent=false; visualCropBytes=visualCropBytes-region.id; visualCropPreviews=visualCropPreviews-region.id}) { Text("Remove region") }
                             }
                         }
