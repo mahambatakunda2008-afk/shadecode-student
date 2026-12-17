@@ -34,13 +34,7 @@ internal object PushDeviceRegistrar {
         val quietEnd = runCatching { java.time.LocalTime.parse(preferences.quietHoursEnd) }.getOrDefault(java.time.LocalTime.of(8, 0))
         if (isWithinNativeQuietHours(now, quietStart, quietEnd)) return
         val destination = nativeNotificationDestinationForHref(notification.href)
-        val channel = when (notification.type.lowercase().replace('-', '_')) {
-            "deadline", "task_deadline", "task-deadline" -> NativeNotifications.CHANNEL_TASKS
-            "exam_ready", "exam-ready", "exam_result", "exam_results", "exam-result" -> NativeNotifications.CHANNEL_EXAMS
-            "announcement", "announcements", "teacher_feedback", "teacher_message", "attendance" -> NativeNotifications.CHANNEL_ANNOUNCEMENTS
-            "system" -> NativeNotifications.CHANNEL_SYSTEM
-            else -> NativeNotifications.CHANNEL_STUDY
-        }
+        val channel = nativeNotificationChannelForType(notification.type)
         val data = Data.Builder()
             .putString(NativeNotifications.KEY_ID, notification.id)
             .putString(NativeNotifications.KEY_TITLE, notification.title)
