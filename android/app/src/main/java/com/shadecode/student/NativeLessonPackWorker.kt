@@ -117,6 +117,7 @@ internal class NativeLessonPackWorker(
                         .putString(KEY_ACCOUNT_ID, accountId)
                         .putString(KEY_SUBJECT_ID, subjectId)
                         .putString(KEY_TOPIC, topic)
+                        .putBoolean(KEY_ALLOW_METERED, allowMetered)
                         .build()
                 )
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
