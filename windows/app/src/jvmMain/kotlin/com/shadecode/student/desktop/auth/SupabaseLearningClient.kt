@@ -125,7 +125,7 @@ class SupabaseLearningClient(
     private fun loadLessons(subjectId: String): List<DesktopLesson> {
         val query = "/rest/v1/learn_lessons?select=id,subject_id,topic,title,description,difficulty,blocks,progress,updated_at" +
             "&user_id=eq.${enc(session.userId)}&subject_id=eq.${enc(subjectId)}&order=updated_at.desc&limit=100"
-        val rows = JSONArray(request(query))
+        val rows = JSONArray(request("GET", query))
         return buildList {
             for (i in 0 until rows.length()) {
                 val row = rows.getJSONObject(i)
