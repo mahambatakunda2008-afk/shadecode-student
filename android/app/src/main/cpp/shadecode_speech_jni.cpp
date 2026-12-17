@@ -26,8 +26,8 @@ Java_com_shadecode_student_NativeFliteEngine_nativeSampleRate(JNIEnv *, jobject)
     std::lock_guard<std::mutex> guard(g_flite_mutex);
     cst_voice *v = voice();
     if (!v) return 0;
-    const cst_val *rate = feat_val(v->features, "sample_rate");
-    return rate ? val_int(rate) : 8000;
+    // The selected cmu_us_kal diphone database is authored at 8 kHz.
+    return 8000;
 }
 
 extern "C" JNIEXPORT jshortArray JNICALL
