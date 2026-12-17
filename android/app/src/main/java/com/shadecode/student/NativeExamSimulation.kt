@@ -128,7 +128,7 @@ fun NativeExamSimulationScreen(
         attemptRestored = true
     }
 
-    LaunchedEffect(session.userId, paper, questions, answers, selectedSubject, secondsLeft, taking, deadlineMillis, report, attemptRestored, attemptId, submissionPending) {
+    LaunchedEffect(session.userId, paper, questions, answers, selectedSubject, secondsLeft, taking, deadlineMillis, report, attemptRestored, attemptId, submissionPending, currentQuestionIndex) {
         if (!attemptRestored) return@LaunchedEffect
         if (paper == null || report != null) {
             NativeExamAttemptStore.clear(context, session.userId)
