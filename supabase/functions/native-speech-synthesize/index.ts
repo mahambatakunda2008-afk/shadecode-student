@@ -32,7 +32,7 @@ Deno.serve(async (request: Request) => {
   try {
     const { data: { user }, error: authError } = await userClient.auth.getUser(token);
     if (authError || !user) return json({ error: "Invalid or expired session." }, 401);
-    const body = await request.json().catch(() => null);
+    const declaredLength = Number(request.headers.get("content-length") ?? "0");\n    if (declaredLength > 20_000) return json({ error: "Speech request is too large." }, 413);\n    const body = await request.json().catch(() => null);
     if (!body || body.textConsent !== true) return json({ error: "Explicit text-processing consent is required." }, 403);
     const text = typeof body.text === "string" ? body.text.trim() : "";
     if (!text || text.length > 3000) return json({ error: "Text must contain 1 to 3000 characters." }, 400);
@@ -99,7 +99,7 @@ Deno.serve(async (request: Request) => {
         clearTimeout(timer);
       }
     }
-    if (!audioBase64) {
+    if (audioBase64.length > 12_000_000) return json({ error: "Generated speech exceeded the response size limit." }, 502);\n    if (!audioBase64) {
       console.warn("[native-speech-synthesize] provider unavailable:", providerStatus || "network_or_empty_response");
       return json({ error: "Online voice generation is temporarily unavailable." }, 503);
     }
