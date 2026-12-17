@@ -58,6 +58,7 @@ internal fun parseNativeTeacherTutorialDetail(
     val subject = row.optString("subject").trim()
     if (NativeSubjectMatcher.key(subject) != NativeSubjectMatcher.key(expectedSubject)) return null
 
+    val authorId = row.optString("author_id").trim()
     val sourceBlocks = row.optJSONArray("blocks") ?: JSONArray()
     val supported = JSONArray()
     var skippedMedia = false
@@ -65,8 +66,11 @@ internal fun parseNativeTeacherTutorialDetail(
         val block = sourceBlocks.optJSONObject(index) ?: continue
         val type = block.optString("type")
         val hasVisual = block.optJSONObject("visual") != null
+        val storagePath = block.optString("storagePath").takeUnless { it == "null" }.orEmpty()
+        val supportedImage = type in setOf("image", "diagram", "sketch") &&
+            isSafeNativeTeacherMediaPath(storagePath, authorId, id)
         if (type == "text" || type == "concept" || type == "explanation" ||
-            (type == "graph" && hasVisual)) {
+            (type == "graph" && hasVisual) || supportedImage) {
             supported.put(block)
         } else if (type in setOf("image", "diagram", "sketch", "video", "audio", "table", "graph")) {
             skippedMedia = true
@@ -99,6 +103,22 @@ internal fun parseNativeTeacherTutorialDetail(
         teacherTutorialVersion = row.optInt("version", 1).coerceAtLeast(1),
     )
 }.getOrNull()
+
+internal fun isSafeNativeTeacherMediaObjectPath(path: String): Boolean {
+    if (path.length !in 1..500 || path.contains('\\') || path.contains('?') || path.contains('#')) return false
+    val parts = path.split('/')
+    if (parts.size < 3 || parts.any { it.isBlank() || it == "." || it == ".." }) return false
+    if (!parts[0].matches(Regex("^[0-9a-fA-F-]{36}$")) ||
+        !parts[1].matches(Regex("^[0-9a-fA-F-]{36}$"))) return false
+    val extension = parts.last().substringAfterLast('.', "").lowercase()
+    return extension in setOf("jpg", "jpeg", "png", "webp")
+}
+
+internal fun isSafeNativeTeacherMediaPath(path: String, authorId: String, tutorialId: String): Boolean =
+    isSafeNativeTeacherMediaObjectPath(path) &&
+        path.startsWith("$authorId/$tutorialId/") &&
+        authorId.matches(Regex("^[0-9a-fA-F-]{36}$")) &&
+        tutorialId.matches(Regex("^[0-9a-fA-F-]{36}$"))
 
 internal fun nativeTeacherTutorialQueryValue(value: String): String =
     URLEncoder.encode(value, StandardCharsets.UTF_8.toString()).replace("+", "%20")
