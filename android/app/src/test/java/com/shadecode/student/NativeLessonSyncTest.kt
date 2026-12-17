@@ -17,7 +17,7 @@ class NativeLessonSyncTest {
     }
 
     @Test fun lessonTopicFilterEncodesReservedCharactersExactlyOnce() {
-        assertEquals("&topic=eq.Trigonometry%20%26%20Graphs%2FFunctions", nativeLessonTopicFilter("Trigonometry & Graphs/Functions"))
+        assertEquals("&topic=eq.%22Trigonometry%20%26%20Graphs%2FFunctions%22", nativeLessonTopicFilter("Trigonometry & Graphs/Functions"))
         assertFalse(nativeLessonTopicFilter("A+B").contains("%252B"))
     }
 
@@ -25,7 +25,7 @@ class NativeLessonSyncTest {
         val encoded = nativeLessonTopicCatalogCursorFilter("Graphs & Functions", "550e8400-e29b-41d4-a716-446655440000")
         val decoded = java.net.URLDecoder.decode(encoded.removePrefix("&or="), Charsets.UTF_8.name())
         assertEquals(
-            "(topic.gt.Graphs & Functions,and(topic.eq.Graphs & Functions,id.gt.550e8400-e29b-41d4-a716-446655440000))",
+            "(topic.gt.\\"Graphs & Functions\\",and(topic.eq.\\"Graphs & Functions\\",id.gt.550e8400-e29b-41d4-a716-446655440000))",
             decoded,
         )
         assertFalse(encoded.contains("%2526"))
