@@ -99,9 +99,9 @@ object IcsCalendarCodec {
         val startValue = parseDate(startProperty, defaultZone)
         val endProperty = properties["DTEND"]
         val endValue = endProperty?.let { parseDate(it, defaultZone) }
-            ?: if (startValue.allDay) startValue.dateTimeInstant.plusMillis(86_400_000L)
-            else startValue.dateTimeInstant.plusMillis(3_600_000L)
-        require(endValue.dateTimeInstant > startValue.dateTimeInstant) { "An imported event must have a positive duration." }
+            ?: if (startValue.allDay) startValue.instant.plusMillis(86_400_000L)
+            else startValue.instant.plusMillis(3_600_000L)
+        require(endValue.instant > startValue.instant) { "An imported event must have a positive duration." }
         val uid = properties["UID"]?.value?.let(::unescape)?.takeIf { it.isNotBlank() }
         val zoneId = startValue.zone.id
         return DesktopCalendarEvent(
@@ -111,15 +111,15 @@ object IcsCalendarCodec {
             title = properties["SUMMARY"]?.value?.let(::unescape)?.ifBlank { "Untitled event" } ?: "Untitled event",
             description = properties["DESCRIPTION"]?.value?.let(::unescape) ?: "",
             location = properties["LOCATION"]?.value?.let(::unescape) ?: "",
-            startAt = startValue.dateTimeInstant.toEpochMilli(),
-            endAt = endValue.dateTimeInstant.toEpochMilli(),
+            startAt = startValue.instant.toEpochMilli(),
+            endAt = endValue.instant.toEpochMilli(),
             allDay = startValue.allDay,
             timeZoneId = zoneId,
             updatedAt = System.currentTimeMillis(),
         )
     }
 
-    private data class ParsedDate(val dateTimeInstant: Instant, val allDay: Boolean, val zone: ZoneId)
+    private data class ParsedDate(val instant: Instant, val allDay: Boolean, val zone: ZoneId)
 
     private fun parseDate(property: Property, defaultZone: ZoneId): ParsedDate {
         val value = property.value
