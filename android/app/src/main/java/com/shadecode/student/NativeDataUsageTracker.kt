@@ -49,7 +49,7 @@ object NativeDataUsageTracker {
             // Start a new baseline instead of adding a huge or negative delta.
             if (storedDate == today && previousRx >= 0L && previousTx >= 0L && rx >= previousRx && tx >= previousTx) {
                 used += (rx - previousRx) + (tx - previousTx)
-            } else if (storedDate != today || previousRx < 0L || previousTx < 0L) {
+            } else if (storedDate != today) {
                 // First sample of the day: use the current counters as today's best available baseline.
                 used = 0L
             }
