@@ -177,6 +177,40 @@ jobs:
           docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
             < supabase/tests/atomic_focus_session_xp.test.sql
 
+  study_plan_progress_sync_contract:
+    name: Study plan progress sync database contract
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: shadecode_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d shadecode_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+      - name: Locate PostgreSQL client in service container
+        run: |
+          POSTGRES_CONTAINER="$(docker ps -q --filter ancestor=postgres:17 | head -n 1)"
+          test -n "$POSTGRES_CONTAINER"
+          echo "POSTGRES_CONTAINER=$POSTGRES_CONTAINER" >> "$GITHUB_ENV"
+          docker exec "$POSTGRES_CONTAINER" psql --version
+      - name: Prepare isolated study progress schema
+        run: docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 < supabase/tests/fixtures/study_plan_progress_schema.sql
+      - name: Apply cross-device progress merge migration
+        run: docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 < supabase/migrations/20261217180000_sync_study_plan_progress.sql
+      - name: Verify merge, timestamp stability and learner isolation
+        run: docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 < supabase/tests/study_plan_progress_sync.test.sql
+
   verify:
     name: Typecheck, lint, test, build
     runs-on: ubuntu-latest
