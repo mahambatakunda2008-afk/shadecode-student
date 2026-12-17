@@ -47,6 +47,9 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
     var status by remember { mutableStateOf<String?>(null) }
     var openingPaperId by remember { mutableStateOf<String?>(null) }
     var downloadingPaperId by remember { mutableStateOf<String?>(null) }
+    var showDataBudgetWarning by remember { mutableStateOf(false) }
+    var dataBudgetWarningText by remember { mutableStateOf("") }
+    var pendingDataBudgetAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     var offlinePapers by remember(session.userId) { mutableStateOf(NativeOfflinePaperStore.list(context, session.userId)) }
     var offlineQuery by remember(session.userId) { mutableStateOf("") }
     var offlineKindFilter by remember(session.userId) { mutableStateOf("All") }
@@ -65,6 +68,21 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
     val attemptPrefs = remember(session.userId) { context.getSharedPreferences("past_paper_attempts_v1", android.content.Context.MODE_PRIVATE) }
     var viewerPaper by remember(session.userId) { mutableStateOf<NativeOfflinePaperStore.SavedPaper?>(null) }
     fun load(block:suspend ()->Unit) { loading=true; error=null; scope.launch { try { block() } catch(e:Exception) { error=e.message ?: "Could not load papers." } finally { loading=false } } }
+    fun runWithDataBudgetWarning(action: () -> Unit) {
+        scope.launch {
+            val snapshot = withContext(Dispatchers.IO) { NativeDataUsageTracker.sample(context) }
+            when {
+                !snapshot.supported -> error = "Android cannot measure this app data use reliably, so optional paper downloads are paused. Essential sync still works."
+                snapshot.budgetReached -> error = "Your daily data budget has been reached. Try again after the daily reset."
+                snapshot.warningReached -> {
+                    dataBudgetWarningText = "You have used " + snapshot.usagePercent + "% of today data budget (" + formatNativeBytes(snapshot.remainingBytes) + " remaining). Continue with this optional paper download?"
+                    pendingDataBudgetAction = action
+                    showDataBudgetWarning = true
+                }
+                else -> action()
+            }
+        }
+    }
     suspend fun openNativePaper(paper: NativeExamPaper, subjectName: String, boardName: String) {
         openingPaperId = paper.id
         error = null
@@ -367,7 +385,25 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
             }
         }
     }
-    paperPendingDeletion?.let { pending ->
+    if (showDataBudgetWarning) {
+        AlertDialog(
+            onDismissRequest = { showDataBudgetWarning = false; pendingDataBudgetAction = null },
+            title = { Text("Data budget warning") },
+            text = { Text(dataBudgetWarningText) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDataBudgetWarning = false
+                    val action = pendingDataBudgetAction
+                    pendingDataBudgetAction = null
+                    action?.invoke()
+                }) { Text("Continue download") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDataBudgetWarning = false; pendingDataBudgetAction = null }) { Text("Cancel") }
+            }
+        )
+    }
+        paperPendingDeletion?.let { pending ->
         AlertDialog(
             onDismissRequest = { paperPendingDeletion = null },
             title = { Text("Remove saved paper?") },
@@ -696,7 +732,8 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                             isQuestionPaper = paper.kind.lowercase() in listOf("qp", "question_paper", "question-paper"),
                             onStartAttempt = { beginAttempt(paper) },
                             onDownloadBundle = {
-                                scope.launch {
+                                runWithDataBudgetWarning {
+                                    scope.launch {
                                     downloadingPaperId = paper.id
                                     error = null
                                     var savedCount = 0
@@ -750,13 +787,15 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                                     } finally {
                                         downloadingPaperId = null
                                     }
+                                    }
                                 }
                             },
                             onOpen = {
-                                scope.launch { openNativePaper(paper, syllabus!!.subject, syllabus!!.board) }
+                                runWithDataBudgetWarning { scope.launch { openNativePaper(paper, syllabus!!.subject, syllabus!!.board) } }
                             },
                             onDownload = {
-                                scope.launch {
+                                runWithDataBudgetWarning {
+                                    scope.launch {
                                     downloadingPaperId = paper.id
                                     error = null
                                     try {
@@ -769,6 +808,7 @@ fun NativeExamHubScreen(padding: PaddingValues, session: NativeSession, api: Nat
                                     } catch (e: Exception) {
                                         error = e.message ?: "Could not save this paper offline."
                                     } finally { downloadingPaperId = null }
+                                    }
                                 }
                             }
                         )
