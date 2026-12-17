@@ -171,11 +171,12 @@ export async function markRevised(
     return false;
   }
 
-  log.revisionInvalidInput({
+  log.revisionUpsertFailed({
     userId,
+    topic: "(markRevised)",
     subject: "(markRevised)",
-    rawInput: { itemId },
-    reason: "priority changes require server-verified spaced retrieval evidence",
+    code: "EVIDENCE_REQUIRED",
+    message: "Priority changes require server-verified spaced retrieval evidence.",
   });
   return false;
 }
