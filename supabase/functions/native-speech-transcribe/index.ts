@@ -17,9 +17,13 @@ function validWav(bytes: Uint8Array): boolean {
       String.fromCharCode(...bytes.subarray(12, 16)) !== "fmt " ||
       String.fromCharCode(...bytes.subarray(36, 40)) !== "data") return false;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  return view.getUint16(20, true) === 1 &&
+  return view.getUint32(4, true) === bytes.length - 8 &&
+    view.getUint32(16, true) === 16 &&
+    view.getUint16(20, true) === 1 &&
     view.getUint16(22, true) === 1 &&
     view.getUint32(24, true) === 16000 &&
+    view.getUint32(28, true) === 32000 &&
+    view.getUint16(32, true) === 2 &&
     view.getUint16(34, true) === 16 &&
     view.getUint32(40, true) === bytes.length - 44;
 }
