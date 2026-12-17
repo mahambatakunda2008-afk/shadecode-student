@@ -6,7 +6,7 @@ package com.shadecode.student
  * Uses exact canonical keys, never substring matching. Server-side authorization
  * remains the security boundary.
  */
-object NativeSubjectMatcher {
+object NativeSubjectMatcherShared {
     fun key(value: String): String {
         val normalized = value.trim().lowercase()
             .replace(Regex("[^a-z0-9]+"), "-")
