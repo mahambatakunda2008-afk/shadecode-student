@@ -102,6 +102,31 @@ class NativeVectorSceneTest {
         assertEquals(first, renderNativeVectorAscii(scene, columns = 12, rows = 6))
     }
 
+    @Test fun asciiCircleUsesIndependentHorizontalAndVerticalScale() {
+        val scene = NativeVectorScene(
+            width = 400f,
+            height = 100f,
+            description = "Wide scene circle",
+            elements = listOf(
+                NativeVectorElement(
+                    "circle",
+                    "circle",
+                    listOf(NativeVectorPoint(200f, 50f)),
+                    radius = 20f,
+                ),
+            ),
+        )
+        val grid = renderNativeVectorAscii(scene, columns = 40, rows = 20).lines()
+        val marked = grid.flatMapIndexed { y, line ->
+            line.mapIndexedNotNull { x, char -> if (char == 'o') x to y else null }
+        }
+        assertTrue("Circle should have visible raster points", marked.isNotEmpty())
+        val horizontalSpan = marked.maxOf { it.first } - marked.minOf { it.first }
+        val verticalSpan = marked.maxOf { it.second } - marked.minOf { it.second }
+        assertEquals(4, horizontalSpan)
+        assertEquals(8, verticalSpan)
+    }
+
     @Test fun asciiArrowsPreserveTheirDirection() {
         val directions = listOf(
             Triple(NativeVectorPoint(10f, 50f), NativeVectorPoint(90f, 50f), '>'),
