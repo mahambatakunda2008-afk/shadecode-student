@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { NativeVectorScenePreview } from "../NativeVectorSceneEditor";
+import type { NativeVectorScene } from "@/lib/teacher/native-vector-scene";
 
-type Block = { id: string; type: string; content?: string; title?: string; caption?: string; alt?: string; storagePath?: string; provider?: string; providerId?: string };
+type Block = { id: string; type: string; content?: string; title?: string; caption?: string; alt?: string; storagePath?: string; provider?: string; providerId?: string; visual?: NativeVectorScene; data?: Record<string, unknown> };
 type Tutorial = { id: string; author_id: string; title: string; subject: string; topic: string | null; summary: string; blocks: Block[]; status: string; version: number; updated_at: string };
 const label: Record<string, string> = { in_review: "Awaiting review", verified: "Verified · awaiting publication", published: "Published" };
 
@@ -106,6 +108,7 @@ export function TutorialReviewClient({ isAdmin }: { isAdmin: boolean }) {
             {selected.blocks.map((block, index) => <article key={block.id} className="space-y-2 rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-4">
               <p className="text-xs font-semibold uppercase text-[var(--muted-foreground)]">{index + 1}. {block.type}</p>
               {block.type === "text" && <p className="whitespace-pre-wrap text-sm leading-relaxed">{block.content}</p>}
+              {block.type === "graph" && block.visual && <div className="space-y-2"><p className="text-xs font-medium">Native learner illustration</p><NativeVectorScenePreview scene={block.visual} /><p className="text-xs text-[var(--muted-foreground)]">This is the teacher-side preview. The Android renderer performs its own final validation and rendering.</p></div>}
               {["image","diagram","sketch"].includes(block.type) && <div className="space-y-2">
                 {block.storagePath && media[block.storagePath] ? <img src={media[block.storagePath]} alt={block.alt ?? ""} className="max-h-96 max-w-full rounded-xl object-contain" /> : <p className="text-xs text-[var(--muted-foreground)]">Loading private visual preview…</p>}
                 <p className="text-sm font-medium">{block.alt}</p>{block.caption && <p className="text-sm text-[var(--muted-foreground)]">{block.caption}</p>}
