@@ -25,7 +25,7 @@ import kotlinx.coroutines.withContext
 internal class ShadecodeSherpaOmnilingualRecognizer(
     private val modelDirectory: File,
     private val numThreads: Int = 2,
-) : ShadecodeSpeechRecognizer {
+) : ShadecodeSpeechRecognizer, ShadecodeSpeechEngineReadiness {
     init {
         require(numThreads in 1..8)
     }
@@ -40,6 +40,10 @@ internal class ShadecodeSherpaOmnilingualRecognizer(
         supportsWordTimestamps = false,
         supportsWordLanguageHypotheses = false,
     )
+
+    override val isReady: Boolean
+        get() = File(modelDirectory, MODEL_FILENAME).isFile &&
+            File(modelDirectory, TOKENS_FILENAME).isFile
 
     private val inferenceMutex = Mutex()
     private var recognizer: OfflineRecognizer? = null
