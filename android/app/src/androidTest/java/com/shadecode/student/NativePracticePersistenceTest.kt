@@ -148,7 +148,8 @@ class NativePracticePersistenceTest {
             try {
                 database.examAttempts().savePreservingCompletedHistory(completed)
                 database.examAttempts().savePreservingCompletedHistory(completed.copy(savedAt = completed.savedAt + 1))
-                assertTrue(database.examHistory().recent().isEmpty())
+                assertEquals(1, database.examHistory().recent().size)
+                assertEquals(completed.attemptId, database.examHistory().recent().single().attemptId)
                 assertEquals(completed.attemptId, database.examAttempts().get(accountId)?.attemptId)
             } finally {
                 database.close()
