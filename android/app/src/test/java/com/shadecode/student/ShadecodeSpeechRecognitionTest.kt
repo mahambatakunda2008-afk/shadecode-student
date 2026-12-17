@@ -67,6 +67,62 @@ class ShadecodeSpeechRecognitionTest {
     }
 
 
+
+    @Test
+    fun resultCannotClaimWordLevelEvidenceNotDeclaredByEngine() {
+        val sentenceOnly = capableOfflineEngine.copy(
+            supportsWordTimestamps = false,
+            supportsWordLanguageHypotheses = false,
+        )
+        val result = ShadecodeSpeechRecognitionResult(
+            transcript = ShadecodeAudioTranscript(
+                spans = listOf(
+                    ShadecodeAudioSpan(
+                        text = "mhoroi",
+                        startMs = 0,
+                        endMs = 500,
+                        languageTag = "sn",
+                        confidence = 0.9f,
+                    ),
+                ),
+            ),
+            runtime = ShadecodeSpeechRecognitionRuntime.BUNDLED_ON_DEVICE,
+            engineId = "test-sentence-engine",
+            wordLevelEvidenceAvailable = true,
+        )
+        org.junit.Assert.assertTrue(
+            ShadecodeSpeechRecognitionPolicy.validateResult(
+                request.copy(requireWordLevelEvidence = false),
+                sentenceOnly,
+                result,
+            ) is ShadecodeSpeechRecognitionFailure.EngineFailure,
+        )
+    }
+
+    @Test
+    fun requestForWordEvidenceRejectsResultWithoutIt() {
+        val result = ShadecodeSpeechRecognitionResult(
+            transcript = ShadecodeAudioTranscript(
+                spans = listOf(
+                    ShadecodeAudioSpan(
+                        text = "mhoroi",
+                        startMs = 0,
+                        endMs = 500,
+                        languageTag = "sn",
+                        confidence = 0.9f,
+                    ),
+                ),
+            ),
+            runtime = ShadecodeSpeechRecognitionRuntime.BUNDLED_ON_DEVICE,
+            engineId = "test-sentence-engine",
+            wordLevelEvidenceAvailable = false,
+        )
+        assertEquals(
+            ShadecodeSpeechRecognitionFailure.WordLevelEvidenceUnavailable,
+            ShadecodeSpeechRecognitionPolicy.validateResult(request, capableOfflineEngine, result),
+        )
+    }
+
     @Test
     fun pcmInputRequiresSupportedSampleRateAndComplete16BitSamples() {
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
