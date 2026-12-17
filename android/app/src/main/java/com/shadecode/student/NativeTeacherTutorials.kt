@@ -71,6 +71,7 @@ internal fun parseNativeTeacherTutorialDetail(
             skippedMedia = true
         }
     }
+    if (supported.length() == 0) return null
     if (skippedMedia) {
         supported.put(
             JSONObject()
