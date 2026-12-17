@@ -89,6 +89,7 @@ as $$
   left join public.learn_lessons l
     on l.id = c.lesson_id
    and l.user_id = c.user_id
+   and l.subject_id = c.subject_id
   where c.user_id = (select auth.uid())
     and c.subject_id = p_subject_id
     and c.revision > greatest(coalesce(p_after_revision, 0), 0)
