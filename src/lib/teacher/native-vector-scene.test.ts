@@ -19,7 +19,7 @@ describe("native vector scene authoring validation", () => {
     if (result.ok) {
       expect(result.scene.width).toBe(100);
       expect(result.scene.elements).toHaveLength(2);
-      expect(result.scene.elements[1].label).toBe("F");
+      expect(result.scene.elements?.[1]?.label).toBe("F");
     }
   });
 
