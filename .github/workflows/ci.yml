@@ -253,6 +253,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
 
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Test speech synthesis request policy
+        run: deno test supabase/functions/native-speech-synthesize/policy_test.ts
+
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
