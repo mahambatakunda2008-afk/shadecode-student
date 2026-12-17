@@ -996,7 +996,8 @@ internal fun LearnNativeScreen(
                 topic = cached.topic,
                 summary = cached.description,
                 publishedAt = cached.updatedAt,
-                version = 0,
+                version = cached.teacherTutorialVersion,
+                cachedVersion = cached.teacherTutorialVersion,
             )
         }
         refreshing = true
@@ -1025,7 +1026,14 @@ internal fun LearnNativeScreen(
                     withContext(Dispatchers.IO) {
                         api.loadTeacherTutorialSummaries(session, selectedSubject.name)
                     }
-                }.onSuccess { teacherTutorials = it }
+                }.onSuccess { remoteTutorials ->
+                    val cachedVersions = cachedTeacherTutorials.associate {
+                        it.id.removePrefix("local:teacher-tutorial:") to it.teacherTutorialVersion
+                    }
+                    teacherTutorials = remoteTutorials.map { remote ->
+                        remote.copy(cachedVersion = cachedVersions[remote.id] ?: 0)
+                    }
+                }
             }
         } finally {
             refreshing = false
@@ -1324,6 +1332,11 @@ private fun NativeTeacherTutorialRow(
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("TEACHER VERIFIED", style = MaterialTheme.typography.labelSmall, color = ShadePrimary, fontWeight = FontWeight.Bold)
+                if (tutorial.version > tutorial.cachedVersion) {
+                    Text("UPDATE AVAILABLE · v${tutorial.version}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.Bold)
+                } else if (tutorial.cachedVersion > 0) {
+                    Text("SAVED OFFLINE · v${tutorial.cachedVersion}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Spacer(Modifier.height(4.dp))
                 Text(tutorial.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 if (tutorial.topic.isNotBlank()) Text(tutorial.topic, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
