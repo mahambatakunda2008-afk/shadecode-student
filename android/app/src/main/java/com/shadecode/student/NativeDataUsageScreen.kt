@@ -33,7 +33,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun NativeDataUsageScreen(padding: PaddingValues) {
+internal fun NativeDataUsageScreen(padding: PaddingValues, onOpenContentPacks: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -94,6 +94,15 @@ internal fun NativeDataUsageScreen(padding: PaddingValues) {
                     Button(onClick = { scope.launch { refresh() } }, modifier = Modifier.fillMaxWidth()) {
                         Text("Refresh estimate")
                     }
+                }
+            }
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface)) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Offline lesson packs", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("Choose individual topics to download or remove without replacing the rest of your offline library.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Button(onClick = onOpenContentPacks, modifier = Modifier.fillMaxWidth()) { Text("Manage lesson packs") }
                 }
             }
         }
