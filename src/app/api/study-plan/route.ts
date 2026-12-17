@@ -131,14 +131,8 @@ export async function POST(request: NextRequest) {
       topicHints,
     });
 
-    const { error: deactivateError } = await supabase
-      .from("study_plans")
-      .update({ is_active: false, updated_at: new Date().toISOString() })
-      .eq("user_id", user.id)
-      .eq("is_active", true);
-
-    if (deactivateError) return NextResponse.json({ error: deactivateError.message }, { status: 500 });
-
+    // Persist the replacement before retiring the current plan. If generation or
+    // insertion fails, the learner's last working plan remains active and recoverable.
     const { data: inserted, error: insertError } = await supabase
       .from("study_plans")
       .insert({
@@ -155,6 +149,35 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (insertError) return NextResponse.json({ error: insertError.message }, { status: 500 });
+
+    const { error: deactivateError } = await supabase
+      .from("study_plans")
+      .update({ is_active: false, updated_at: new Date().toISOString() })
+      .eq("user_id", user.id)
+      .eq("is_active", true)
+      .neq("id", inserted.id);
+
+    if (deactivateError) {
+      // Best-effort rollback keeps the previous active plan untouched when possible.
+      const { error: rollbackError } = await supabase
+        .from("study_plans")
+        .delete()
+        .eq("user_id", user.id)
+        .eq("id", inserted.id);
+      if (rollbackError) {
+        console.error("[study-plan] Replacement saved but previous-plan retirement failed", {
+          userId: user.id,
+          planId: inserted.id,
+          deactivateError: deactivateError.message,
+          rollbackError: rollbackError.message,
+        });
+        // The newly saved plan is valid and is the newest active row, so keep it
+        // rather than risk deleting the learner's only usable plan.
+        return NextResponse.json({ plan: inserted.plan, warning: "Previous plan could not be archived." }, { status: 201 });
+      }
+      return NextResponse.json({ error: "Your previous plan is safe, but the new plan could not be activated. Please retry." }, { status: 500 });
+    }
+
     return NextResponse.json({ plan: inserted.plan }, { status: 201 });
   } catch (err) {
     return NextResponse.json(
