@@ -55,6 +55,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import java.io.File
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -1704,71 +1706,84 @@ internal fun SnapExtractScreen(padding: PaddingValues, session: NativeSession, s
         imagePreview = decoded?.first
         visualSourceBitmap = decoded?.second
     }
-    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) {
-            selectedImage = uri
-            activeArtifactId = null
-            artifactTitle = ""
-            rawOcr = ""
-            editableText = ""
-            extractionRegions = emptyList()
-            visualRegions = emptyList()
-            selectedVisualRegionIds = emptySet()
-            visualCropBytes = emptyMap()
-            visualCropPreviews = emptyMap()
-            extractionEngine = null
-            processing = true
-            message = "Reading image locally…"
-            var recognizerToClose: com.google.mlkit.vision.text.TextRecognizer? = null
-            try {
-                val image = InputImage.fromFilePath(context, uri)
-                val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-                recognizerToClose = recognizer
-                activeRecognizer.getAndSet(recognizer)?.close()
-                recognizer.process(image)
-                    .addOnSuccessListener { result ->
-                        if (screenActive.get()) {
-                            rawOcr = result.text
-                            editableText = result.text
-                            extractionEngine = "Google ML Kit Text Recognition (bundled Latin model)"
-                            extractionRegions = result.textBlocks.flatMap { block ->
-                                block.lines.mapNotNull { line ->
-                                    val bounds = line.boundingBox ?: return@mapNotNull null
-                                    NativeExtractRegion(
-                                        text = line.text,
-                                        left = (bounds.left.toFloat() / image.width).coerceIn(0f, 1f),
-                                        top = (bounds.top.toFloat() / image.height).coerceIn(0f, 1f),
-                                        right = (bounds.right.toFloat() / image.width).coerceIn(0f, 1f),
-                                        bottom = (bounds.bottom.toFloat() / image.height).coerceIn(0f, 1f),
-                                    )
-                                }
+    fun processSelectedImage(uri: Uri) {
+        selectedImage = uri
+        activeArtifactId = null
+        artifactTitle = ""
+        rawOcr = ""
+        editableText = ""
+        extractionRegions = emptyList()
+        visualRegions = emptyList()
+        selectedVisualRegionIds = emptySet()
+        visualCropBytes = emptyMap()
+        visualCropPreviews = emptyMap()
+        extractionEngine = null
+        processing = true
+        message = "Reading image locally…"
+        var recognizerToClose: com.google.mlkit.vision.text.TextRecognizer? = null
+        try {
+            val image = InputImage.fromFilePath(context, uri)
+            val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+            recognizerToClose = recognizer
+            activeRecognizer.getAndSet(recognizer)?.close()
+            recognizer.process(image)
+                .addOnSuccessListener { result ->
+                    if (screenActive.get()) {
+                        rawOcr = result.text
+                        editableText = result.text
+                        extractionEngine = "Google ML Kit Text Recognition (bundled Latin model)"
+                        extractionRegions = result.textBlocks.flatMap { block ->
+                            block.lines.mapNotNull { line ->
+                                val bounds = line.boundingBox ?: return@mapNotNull null
+                                NativeExtractRegion(
+                                    text = line.text,
+                                    left = (bounds.left.toFloat() / image.width).coerceIn(0f, 1f),
+                                    top = (bounds.top.toFloat() / image.height).coerceIn(0f, 1f),
+                                    right = (bounds.right.toFloat() / image.width).coerceIn(0f, 1f),
+                                    bottom = (bounds.bottom.toFloat() / image.height).coerceIn(0f, 1f),
+                                )
                             }
-                            message = if (result.text.isBlank()) {
-                                "No readable text found. This OCR pass does not interpret diagrams or graphs."
-                            } else {
-                                "Extracted locally. Check equations, handwriting, tables and diagram labels before relying on them."
-                            }
-                            processing = false
                         }
-                        if (activeRecognizer.compareAndSet(recognizer, null)) recognizer.close()
-                    }
-                    .addOnFailureListener { error ->
-                        if (screenActive.get()) {
-                            message = "Could not read this image: ${error.localizedMessage ?: "OCR failed"}"
-                            processing = false
+                        message = if (result.text.isBlank()) {
+                            "No readable text found. You can still crop and save visual evidence."
+                        } else {
+                            "Extracted locally. Check equations, handwriting, tables and diagram labels before relying on them."
                         }
-                        if (activeRecognizer.compareAndSet(recognizer, null)) recognizer.close()
+                        processing = false
                     }
-            } catch (error: Exception) {
-                recognizerToClose?.let {
-                    if (activeRecognizer.compareAndSet(it, null)) it.close()
+                    if (activeRecognizer.compareAndSet(recognizer, null)) recognizer.close()
                 }
-                if (screenActive.get()) {
-                    message = "Could not open image: ${error.localizedMessage ?: "unsupported image"}"
-                    processing = false
+                .addOnFailureListener { error ->
+                    if (screenActive.get()) {
+                        message = "Could not read this image: ${error.localizedMessage ?: "OCR failed"}"
+                        processing = false
+                    }
+                    if (activeRecognizer.compareAndSet(recognizer, null)) recognizer.close()
                 }
+        } catch (error: Exception) {
+            recognizerToClose?.let {
+                if (activeRecognizer.compareAndSet(it, null)) it.close()
+            }
+            if (screenActive.get()) {
+                message = "Could not open image: ${error.localizedMessage ?: "unsupported image"}"
+                processing = false
             }
         }
+    }
+
+    var cameraCaptureUri by remember { mutableStateOf<Uri?>(null) }
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { captured ->
+        val uri = cameraCaptureUri
+        if (captured && uri != null) {
+            processSelectedImage(uri)
+        } else {
+            uri?.let { runCatching { context.contentResolver.delete(it, null, null) } }
+            message = "Camera capture cancelled. Your existing extract is unchanged."
+        }
+        cameraCaptureUri = null
+    }
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) processSelectedImage(uri)
     }
 
     val redactedPreview = remember(editableText, redactionTerms) {
@@ -1948,8 +1963,27 @@ internal fun SnapExtractScreen(padding: PaddingValues, session: NativeSession, s
                         Text("Preview unavailable, but you can still retry OCR or choose another image.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
                     Spacer(Modifier.height(12.dp))
-                    Button(onClick = { imagePicker.launch("image/*") }, enabled = !processing, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (processing) "Extracting locally…" else "Choose image")
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                runCatching {
+                                    val directory = File(context.cacheDir, "camera-captures").apply { mkdirs() }
+                                    val file = File.createTempFile("board-capture-", ".jpg", directory)
+                                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+                                    cameraCaptureUri = uri
+                                    cameraLauncher.launch(uri)
+                                }.onFailure { error ->
+                                    message = "Could not start the camera: ${error.localizedMessage ?: "camera unavailable"}"
+                                }
+                            },
+                            enabled = !processing,
+                            modifier = Modifier.weight(1f),
+                        ) { Text("Take photo") }
+                        Button(
+                            onClick = { imagePicker.launch("image/*") },
+                            enabled = !processing,
+                            modifier = Modifier.weight(1f),
+                        ) { Text("Choose image") }
                     }
                     if (processing) { Spacer(Modifier.height(8.dp)); CircularProgressIndicator(Modifier.size(24.dp)) }
                 }
