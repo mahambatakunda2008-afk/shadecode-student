@@ -95,7 +95,16 @@ ExternalProject_Add(flitetts_external
     # Keep this small runtime build serial; the parent Android build still
     # parallelizes independent native targets and ABIs.
     BUILD_COMMAND ${FLITE_MAKE_EXECUTABLE} -j1
-    INSTALL_COMMAND ${FLITE_MAKE_EXECUTABLE} install
+    # Upstream make install also installs optional command-line utilities.
+    # Cross-compiling for Android does not produce every host utility (for
+    # example flite_time), so install only the headers and static libraries
+    # that the app links. The helper fails loudly if any required archive is
+    # missing rather than producing a partially usable native runtime.
+    INSTALL_COMMAND ${CMAKE_COMMAND}
+        -DFLITE_SOURCE_DIR=${FLITE_SOURCE_DIR}
+        -DFLITE_INSTALL_DIR=${FLITE_INSTALL_DIR}
+        -DFLITE_HOST=${FLITE_HOST}
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/flite/install.cmake
     BUILD_BYPRODUCTS
         "${FLITE_INSTALL_DIR}/lib/libflite_cmu_us_kal.a"
         "${FLITE_INSTALL_DIR}/lib/libflite_usenglish.a"
