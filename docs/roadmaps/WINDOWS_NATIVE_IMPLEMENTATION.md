@@ -56,13 +56,23 @@ The versions are compatible with Kotlin 2.3.21's documented Gradle/AGP range. Th
 
 ## Delivery stages
 
-### K0 - Shared foundation (next)
+### K0 - Shared foundation (implemented; Android CI passed on initial integration commit)
+- Added `android/shared` as a Kotlin Multiplatform module with Android and JVM targets.
+- Extracted canonical subject matching into shared Kotlin and retained an Android compatibility facade.
+- Added common tests for aliases and exact subject matching.
+- Connected `:app` to `:shared` without changing Room entities, schema or migrations.
+- Initial GitHub Actions run for the shared tests and Android Kotlin compilation passed. The expanded build including the Windows app remains under verification.
 - Introduce a dedicated KMP shared module without moving or rewriting the existing Android application.
 - Start with pure Kotlin domain types, validation, learning contracts and platform-neutral interfaces.
 - Add unit tests that run without Android or Windows UI.
 - Keep the Android app build and Room schema unchanged; consume the shared module only after parity tests pass.
 
-### K1 - Windows desktop shell
+### K1 - Windows desktop shell (initial shell implemented; installer verification in progress)
+- Added `:windowsApp`, a Compose Multiplatform JVM desktop application under `windows/app`.
+- Added a desktop window, navigation rail, first-pass learning workspace and Cortex loop overview.
+- Configured MSI and EXE packaging and a Windows CI workflow.
+- Removed the superseded C#/WinUI scaffold to leave one Windows implementation path.
+- This is a foundation shell only. Feature screens, persistence and OS integrations are not complete.
 - Add a Compose Multiplatform desktop target for Windows.
 - Create a real desktop window, adaptive navigation, keyboard-first interaction and desktop layouts.
 - Establish app identity, theme, typography, icons and accessibility.
@@ -92,6 +102,12 @@ The versions are compatible with Kotlin 2.3.21's documented Gradle/AGP range. Th
 ## Definition of done
 
 Windows is not complete until it is an independently installable desktop application, stores student work durably, opens downloaded learning material offline, recovers after termination, synchronises safely, exposes Windows notifications and file workflows, passes keyboard/accessibility checks and ships as a verified signed installer.
+
+## Current verification state
+
+- Shared Kotlin tests and Android `compileDebugKotlin` passed in GitHub Actions for the initial KMP integration commit.
+- The Windows desktop compilation and MSI/EXE packaging workflow has been started. Its result must be checked before calling the Windows shell build-verified.
+- The later combined Gradle build also needs to pass with `:windowsApp` included.
 
 ## Immediate implementation order
 
