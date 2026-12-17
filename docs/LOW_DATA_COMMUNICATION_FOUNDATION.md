@@ -133,9 +133,15 @@ The native lesson transport retrieves a subject snapshot in bounded pages for fi
 - Local lesson ordering now uses the server's `updated_at` timestamp rather than the time the student happened to download the lesson.
 - The worker still prefetches all selected subjects only on an unmetered connection. Essential sync remains separate and available on connected metered networks.
 
-Current scope: bounded compressed initial snapshots and trigger-backed incremental lesson metadata/content synchronization are implemented. Per-lesson asset manifests, resumable large media downloads, and finer-grained learner-controlled content packs remain later improvements.
+Current scope: bounded compressed initial snapshots, trigger-backed incremental lesson synchronization, resumable offline paper transfers, and learner-controlled topic packs are implemented. The native Data screen opens a topic-pack manager: it fetches a lightweight topic catalogue, downloads only the selected topic in small pages, and atomically replaces that topic while preserving every other cached topic. A learner can also remove one topic's remote offline copy without deleting local lessons or other topics. Pack downloads are explicit, respect the daily budget and Data Saver, request confirmation on metered connections or after the warning threshold, and leave the previous pack intact if a page fails or the budget is reached. Topic packs currently refresh as complete topic snapshots; the background subject feed remains the incremental refresh path. Per-lesson asset manifests and resumable large media downloads remain later improvements.
 
 Acceptance checks:
+- The topic catalogue contains topic names only; lesson bodies are fetched only after a learner chooses a pack.
+- A topic pack request is filtered by authenticated user, subject and exact topic, and uses bounded keyset pages.
+- Replacing a topic pack is atomic and cannot delete other topics or locally created lessons.
+- A failed, interrupted or budget-paused topic transfer leaves the previous saved topic unchanged.
+- Metered pack downloads require an explicit confirmation; Data Saver and unsupported or exhausted usage counters pause optional downloads.
+- Removing one topic pack does not remove another topic or local lesson.
 - A subject with multiple pages is assembled before the local snapshot and initial revision cursor are replaced.
 - Incremental changes include inserts, updates, subject moves and deletion tombstones.
 - Every applied delta page and its revision cursor commit atomically in Room.
