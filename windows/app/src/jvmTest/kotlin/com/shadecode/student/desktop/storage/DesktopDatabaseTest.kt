@@ -152,6 +152,33 @@ class DesktopDatabaseTest {
     }
 
     @Test
+    fun reimportingExternalEventUpdatesExistingRecordInsteadOfDuplicating() {
+        val root = Files.createTempDirectory("shadecode-calendar-upsert-test")
+        DesktopDatabase.open(root, "learner-a").use { database ->
+            database.saveCalendarEvent(
+                DesktopCalendarEvent(
+                    id = "google-local-1", source = "google", externalId = "provider-event-42",
+                    title = "Original title", startAt = 1_000L, endAt = 2_000L,
+                    timeZoneId = "Africa/Harare", updatedAt = 10L,
+                ),
+            )
+            database.saveCalendarEvent(
+                DesktopCalendarEvent(
+                    id = "new-random-local-id", source = "google", externalId = "provider-event-42",
+                    title = "Updated title", startAt = 3_000L, endAt = 4_000L,
+                    timeZoneId = "Africa/Harare", updatedAt = 20L,
+                ),
+            )
+            val events = database.calendarEvents(0L, 5_000L)
+            assertEquals(1, events.size)
+            assertEquals("google-local-1", events.single().id)
+            assertEquals("Updated title", events.single().title)
+            assertEquals(20L, events.single().updatedAt)
+        }
+        root.toFile().deleteRecursively()
+    }
+
+    @Test
     fun versionTwoDatabaseMigratesToCalendarSchemaWithoutLosingVersion() {
         val root = Files.createTempDirectory("shadecode-calendar-migration-test")
         val accountDirectory = root.resolve("accounts")
