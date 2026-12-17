@@ -1885,7 +1885,7 @@ internal fun SnapExtractScreen(padding: PaddingValues, session: NativeSession, s
             Text("Snipping Tool-inspired capture, local OCR and text cleanup.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         item {
-            ShadecodeSpeechCapturePanel { captions ->
+            ShadecodeSpeechCapturePanel(session) { captions ->
                 scope.launch {
                     try {
                         withContext(Dispatchers.IO) {
