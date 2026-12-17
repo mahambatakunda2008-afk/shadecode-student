@@ -7,7 +7,7 @@ The Android lesson reader can render small, structured educational visuals witho
 ## Current implementation
 
 - `NativeVectorScene.kt` defines a bounded scene model, strict authoring validator and parser. `validateNativeVectorScene` returns actionable diagnostics for malformed JSON, unsupported primitives/palettes, duplicate IDs, invalid geometry and exceeded limits. The parser uses this same validation gate rather than silently dropping malformed authored elements.
-- `NativeVectorPresets.kt` provides named, deterministic offline presets for forces, transverse waves, coordinate graphs, simple circuits, particle models, process flowcharts, animal-cell structure, plane-mirror reflection, a beaker and an AND logic gate.
+- `NativeVectorPresets.kt` provides named, deterministic offline presets for forces, transverse waves, coordinate graphs, simple circuits, particle models, process flowcharts, animal-cell structure, plane-mirror reflection, a beaker, an AND logic gate, plant-cell structure, titration apparatus, series and parallel circuits, and a simple algorithm trace.
 - Lesson blocks can use `"visual": {"preset": "transverse-wave"}` instead of repeating raw geometry. Unknown preset names are ignored safely, leaving lesson text intact.
 - Supported primitives: line, arrow, polyline, circle, rectangle and text.
 - Scene dimensions are bounded to 1..4096 units; a scene is limited to 128 elements, 64 points per element, 64-character IDs, 120-character labels, and a 500-character description.
@@ -74,7 +74,7 @@ Teacher authoring and generation must emit validated scene objects before learne
 
 ## Next work
 
-1. Expand the preset library with more curriculum-accurate structures: plant cells, lenses, circuit variants, titration apparatus, logic gates and algorithm traces.
+1. Continue expanding and reviewing the preset library against curriculum diagrams, including lenses, more circuit configurations, and additional chemistry apparatus.
 2. Add authoring-side validation shared with the native parser and teacher preview support.
 3. Add interactive controls for pause/replay and a learner-controlled motion preference.
 4. Add per-scene size accounting and optional pack inclusion.
