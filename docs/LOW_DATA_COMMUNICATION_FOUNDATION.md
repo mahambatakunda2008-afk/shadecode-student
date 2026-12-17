@@ -1,0 +1,61 @@
+# SC Student Low-Data Communication Foundation
+
+## Product rule
+
+Low-data operation is a first-class product requirement, not a separate Lite edition. Existing native/offline capabilities remain the foundation. This work extends them with explicit data-cost policy and adaptive content delivery.
+
+## Transport-independent architecture
+
+Feature code submits typed operations to a communication layer. The layer selects an available transport and policy:
+
+- local device storage for offline reads and queued writes;
+- authenticated HTTPS/Supabase for cloud synchronization;
+- future local-network and peer transports for permitted educational resources;
+- live-classroom transports added only after their bandwidth and reconnect behavior are measured.
+
+Feature code must not assume that internet connectivity is always available.
+
+## Data classes
+
+1. Essential mutations: small task/progress/message changes. May sync on a metered connection.
+2. Interactive requests: user-initiated lookups or submissions. Allowed on a connected network, with compact payloads.
+3. Bulk content: lesson-library prefetch, media, large models and course packs. Unmetered by default; metered transfer requires an explicit user action/override.
+4. Live media: starts text/vector-first. Audio is opt-in/adaptive. Video is never autoplayed and requires an explicit request.
+
+## Native Android policy
+
+NativeDataPolicy is a pure policy layer with unit tests. NativeContentSyncWorker is bulk background prefetch and therefore requires NetworkType.UNMETERED. NativeSyncWorker remains available on connected networks for queued essential changes.
+
+Do not change small mutation sync to UNMETERED. That would strand user-created work on mobile data.
+
+## Initial media adaptation thresholds
+
+These are conservative starting heuristics, not guarantees:
+
+- offline: cached text and vector content;
+- metered or Data Saver: text/vector by default;
+- unmetered below 96 kbps measured downstream: text/vector;
+- 96–511 kbps: text plus optional compressed audio;
+- 512 kbps and above: video may be offered, but only after explicit learner action.
+
+A live session must continuously adapt and must not infer quality from Wi-Fi status alone.
+
+## Acceptance criteria
+
+- Background lesson-library refresh never runs on metered mobile data.
+- Essential queued mutations can still synchronize on metered data.
+- Large downloads require an explicit metered-data override.
+- Video never autoplays.
+- Offline lessons and local progress remain usable.
+- Tests cover metered, unmetered, Data Saver, offline and explicit-download cases.
+
+## Not included in this first increment
+
+- Carrier zero-rating / WhatsApp bundle access (requires operator approval).
+- Live classroom signaling/media server.
+- ASCII/vector animation wire protocol.
+- Adaptive audio encoding.
+- Native data-usage dashboard.
+- Peer-to-peer transport.
+
+These are subsequent increments built on the policy and transport boundaries above.
