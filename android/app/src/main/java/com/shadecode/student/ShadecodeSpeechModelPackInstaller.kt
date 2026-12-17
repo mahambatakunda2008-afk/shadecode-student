@@ -53,16 +53,16 @@ internal class ShadecodeSpeechModelPackInstaller(private val modelRoot: File) {
     ): ShadecodeSpeechModelInstallResult = withContext(Dispatchers.IO) {
         val suffix = UUID.randomUUID().toString()
         val staging = File(modelRoot, "." + manifest.packId + ".staging-" + suffix)
-        val archive = File(modelRoot, "." + manifest.packId + ".download-" + suffix)
+        val archive = File(modelRoot, "." + manifest.packId + ".download.part")
         val target = File(modelRoot, manifest.packId)
         val backup = File(modelRoot, "." + manifest.packId + ".backup-" + suffix)
         try {
             if (!modelRoot.exists() && !modelRoot.mkdirs()) return@withContext ShadecodeSpeechModelInstallResult.Failed("Could not prepare private model storage.")
             require(modelRoot.isDirectory && modelRoot.canonicalFile != File("/").canonicalFile)
             downloadArchive(manifest, archive, onProgress)
-            require(sha256(archive).equals(manifest.archiveSha256, ignoreCase = true)) { "Downloaded model failed its integrity check." }
+            if (!sha256(archive).equals(manifest.archiveSha256, ignoreCase = true)) { archive.delete(); error("Downloaded model failed its integrity check.") }
             require(staging.mkdir()) { "Could not prepare model installation." }
-            extractAndVerify(manifest, archive, staging)
+            try { extractAndVerify(manifest, archive, staging) } catch (failure: Exception) { archive.delete(); throw failure }
             var movedOld = false
             if (target.exists()) {
                 require(target.renameTo(backup)) { "Could not safely replace the existing model." }
@@ -73,45 +73,96 @@ internal class ShadecodeSpeechModelPackInstaller(private val modelRoot: File) {
                 error("Could not activate the verified model.")
             }
             if (movedOld) backup.deleteRecursively()
+            archive.delete()
             ShadecodeSpeechModelInstallResult.Installed(target, manifest.fileSha256.keys.sumOf { File(target, it).length() })
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (_: Exception) {
             ShadecodeSpeechModelInstallResult.Failed("Model download or installation failed. The previous installation was left untouched.")
         } finally {
-            archive.delete()
             staging.deleteRecursively()
             if (backup.exists() && !target.exists()) backup.renameTo(target)
             if (backup.exists() && target.exists()) backup.deleteRecursively()
         }
     }
 
-    private suspend fun downloadArchive(manifest: ShadecodeSpeechModelPackManifest, destination: File, onProgress: (Long, Long) -> Unit) {
-        val connection = (URL(manifest.archiveUrl).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"; connectTimeout = 15_000; readTimeout = 30_000
-            instanceFollowRedirects = false; setRequestProperty("Accept", "application/zip")
+    private suspend fun downloadArchive(
+        manifest: ShadecodeSpeechModelPackManifest,
+        destination: File,
+        onProgress: (Long, Long) -> Unit,
+    ) {
+        val existingBytes = if (destination.isFile) destination.length() else 0L
+        require(existingBytes <= manifest.archiveBytes) { "Partial model download is larger than its manifest." }
+        if (existingBytes == manifest.archiveBytes) {
+            onProgress(existingBytes, manifest.archiveBytes)
+            return
+        }
+        var currentUrl = URL(manifest.archiveUrl)
+        var redirects = 0
+        var connection: HttpURLConnection? = null
+        while (true) {
+            val candidate = (currentUrl.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 15_000
+                readTimeout = 30_000
+                instanceFollowRedirects = false
+                setRequestProperty("Accept", "application/zip")
+                if (existingBytes > 0L) setRequestProperty("Range", "bytes=" + existingBytes + "-")
+            }
+            candidate.connect()
+            val code = candidate.responseCode
+            if (code in 300..399) {
+                val location = candidate.getHeaderField("Location")
+                candidate.disconnect()
+                require(!location.isNullOrBlank() && redirects < 4) { "Too many or invalid model download redirects." }
+                val redirected = URL(currentUrl, location)
+                require(redirected.protocol.equals("https", ignoreCase = true)) { "Model download redirect must remain HTTPS." }
+                currentUrl = redirected
+                redirects += 1
+                continue
+            }
+            connection = candidate
+            break
         }
         try {
-            connection.connect()
-            require(connection.responseCode == HttpURLConnection.HTTP_OK)
-            val declaredLength = connection.contentLengthLong
-            require(declaredLength <= 0L || declaredLength == manifest.archiveBytes)
-            var total = 0L
-            BufferedInputStream(connection.inputStream).use { input ->
-                FileOutputStream(destination).use { output ->
+            val active = requireNotNull(connection)
+            val code = active.responseCode
+            if (code == 416 && destination.length() == manifest.archiveBytes) return
+            require(code == HttpURLConnection.HTTP_OK || code == HttpURLConnection.HTTP_PARTIAL) {
+                "Model server did not return a successful response."
+            }
+            val append = code == HttpURLConnection.HTTP_PARTIAL && existingBytes > 0L
+            if (append) {
+                val range = active.getHeaderField("Content-Range") ?: ""
+                require(range.startsWith("bytes " + existingBytes + "-")) { "Model server returned an invalid resume range." }
+            }
+            val declaredLength = active.contentLengthLong
+            val expectedResponseBytes = if (append) manifest.archiveBytes - existingBytes else manifest.archiveBytes
+            require(declaredLength <= 0L || declaredLength == expectedResponseBytes) {
+                "Model archive size did not match its manifest."
+            }
+            var received = if (append) existingBytes else 0L
+            BufferedInputStream(active.inputStream).use { input ->
+                FileOutputStream(destination, append).use { output ->
                     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                     while (true) {
                         currentCoroutineContext().ensureActive()
-                        val count = input.read(buffer); if (count < 0) break
-                        total += count
-                        require(total <= manifest.archiveBytes && total <= ShadecodeSpeechModelPackManifest.MAX_ARCHIVE_BYTES)
-                        output.write(buffer, 0, count); onProgress(total, manifest.archiveBytes)
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        received += count
+                        require(received <= manifest.archiveBytes && received <= ShadecodeSpeechModelPackManifest.MAX_ARCHIVE_BYTES) {
+                            "Model archive exceeded its declared size."
+                        }
+                        output.write(buffer, 0, count)
+                        onProgress(received, manifest.archiveBytes)
                     }
                     output.fd.sync()
                 }
             }
-            require(total == manifest.archiveBytes)
-        } finally { connection.disconnect() }
+            require(destination.length() == manifest.archiveBytes) { "Model archive is incomplete." }
+        } finally {
+            connection?.disconnect()
+        }
     }
 
     private suspend fun extractAndVerify(manifest: ShadecodeSpeechModelPackManifest, archive: File, destination: File) {
