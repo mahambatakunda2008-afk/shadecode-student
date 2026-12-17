@@ -96,7 +96,7 @@ export default function RevisionQueue({ userId }: { userId: string }) {
               onClick={() => handleRevise(item)}
               style={{ flexShrink: 0, background: "var(--primary)", color: "white", border: "none", borderRadius: "8px", padding: "6px 12px", fontSize: "12px", fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap", boxShadow: "0 0 8px rgba(99,102,241,0.3)" }}
             >
-              "Start revision →"
+              Start revision →
             </button>
           </div>
         ))}
