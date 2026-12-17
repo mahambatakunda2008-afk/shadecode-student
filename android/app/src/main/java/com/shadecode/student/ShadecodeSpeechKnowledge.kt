@@ -125,6 +125,7 @@ internal object ShadecodeSpeechKnowledgeResolver {
     fun resolve(
         expression: String,
         entries: List<ShadecodeSpeechExpressionEntry>,
+        language: ShadecodeSpeechLanguage? = null,
         contextTags: Set<String> = emptySet(),
         regionHint: String? = null,
         register: ShadecodeSpeechRegister? = null,
@@ -141,6 +142,7 @@ internal object ShadecodeSpeechKnowledgeResolver {
             .flatMap { entry ->
                 entry.variants.asSequence()
                     .filter { it.text.normalizedSpeechKey() == key }
+                    .filter { language == null || it.language == language }
                     .filter { variant ->
                         regionHint == null || variant.regionTags.isEmpty() ||
                             variant.regionTags.any { it.equals(regionHint, ignoreCase = true) }
