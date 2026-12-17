@@ -48,12 +48,18 @@ class NativeContentSyncWorker(
             if (NativeDataUsageTracker.sample(applicationContext).budgetReached) return
             for (subject in subjects) {
                 if (isStopped || NativeDataUsageTracker.sample(applicationContext).budgetReached) return
-                val remoteLessons = api.loadLessons(activeSession, subject.id)
-                // Recheck after each response before requesting another subject.
-                if (NativeDataUsageTracker.sample(applicationContext).budgetReached) return
+                val remoteLessons = api.loadLessons(activeSession, subject.id) {
+                    if (isStopped) false else {
+                        val currentUsage = NativeDataUsageTracker.sample(applicationContext)
+                        currentUsage.supported && !currentUsage.budgetReached
+                    }
+                }
+                // Recheck after the complete snapshot before replacing the local copy.
+                val completedUsage = NativeDataUsageTracker.sample(applicationContext)
+                if (!completedUsage.supported || completedUsage.budgetReached) return
                 // A successful empty response is authoritative too: remove stale
                 // cloud rows while retaining locally generated lessons. Network
-                // failures throw before this point and therefore keep the cache.
+                // failures or a budget pause leave the previous offline snapshot intact.
                 database.lessons().replaceRemoteSubject(subject.id, remoteLessons)
             }
         }
