@@ -467,9 +467,6 @@ private fun NativeLessonBlockCard(
                         modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
                         contentScale = ContentScale.Fit,
                     )
-                    block.caption?.takeIf { it.isNotBlank() }?.let {
-                        Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
                     Text("Saved on this device", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     Text(
@@ -497,6 +494,14 @@ private fun NativeLessonBlockCard(
                         else Text("Download image · up to 2 MiB")
                     }
                     mediaError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                }
+                block.caption?.takeIf { it.isNotBlank() }?.let {
+                    Spacer(Modifier.height(5.dp))
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 if (confirmMeteredMedia) {
                     AlertDialog(
