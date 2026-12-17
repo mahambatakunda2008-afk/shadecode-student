@@ -52,7 +52,6 @@ internal fun NativeContentPacksScreen(
     var topics by remember { mutableStateOf<List<String>>(emptyList()) }
     var savedCounts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
     var loading by remember { mutableStateOf(false) }
-    var busyTopic by remember { mutableStateOf<String?>(null) }
     var pendingDownload by remember { mutableStateOf<String?>(null) }
     var pendingMeteredApproval by remember { mutableStateOf(false) }
     var confirmationMessage by remember { mutableStateOf("") }
@@ -92,7 +91,6 @@ internal fun NativeContentPacksScreen(
 
     fun beginDownload(topic: String, allowMetered: Boolean = false) {
         val subject = selectedSubject ?: return
-        if (busyTopic != null) return
         val connection = NativeConnectionMonitor.current(context)
         if (!connection.connected) {
             message = "Connect to the internet before downloading a lesson pack."
@@ -198,6 +196,9 @@ internal fun NativeContentPacksScreen(
             val completedWork = workInfos.firstOrNull { it.state == WorkInfo.State.SUCCEEDED }
             val failedWork = workInfos.firstOrNull { it.state == WorkInfo.State.FAILED }
             val queuedOrRunning = activeWork != null
+            LaunchedEffect(completedWork?.id, selectedSubject?.id) {
+                if (completedWork != null) refreshCatalog(selectedSubject)
+            }
             Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(topic, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
