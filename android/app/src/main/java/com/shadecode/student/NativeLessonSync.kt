@@ -8,6 +8,14 @@ internal class NativeContentSyncPausedException : Exception()
 internal fun nativeLessonUpdatedAtMillis(value: String, fallback: Long): Long =
     runCatching { java.time.Instant.parse(value).toEpochMilli() }.getOrDefault(fallback)
 
+internal fun nativeLessonPageLimit(offset: Int, pageSize: Int, maxRows: Int): Int {
+    require(offset >= 0 && pageSize > 0 && maxRows > 0 && offset <= maxRows)
+    return if (offset == maxRows) 1 else minOf(pageSize, maxRows - offset)
+}
+
+internal fun nativeLessonSnapshotOverflowed(offset: Int, returnedRows: Int, maxRows: Int): Boolean =
+    offset == maxRows && returnedRows > 0
+
 private val CANONICAL_UUID = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
 internal fun isCloudBackedNativeLessonId(value: String): Boolean =
