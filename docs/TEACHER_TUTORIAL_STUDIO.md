@@ -74,3 +74,11 @@ This migration intentionally does not modify `lesson_library`, publish any tutor
 - If a later network request fails, a previously downloaded tutorial remains readable. A successful response that says the tutorial is no longer available does not fall back to stale cached content.
 - The first native delivery slice supports text and validated graph blocks carrying a native `visual` scene. Other media types are deliberately not represented as downloaded assets yet; the reader adds a clear note when a tutorial includes unsupported media. This does not claim video, audio, image or external file offline delivery.
 - New database contract test: `supabase/tests/native_teacher_tutorial_access.test.sql`.
+
+
+## Version-aware native cache
+
+- The native Room lesson row stores the teacher tutorial's published version separately from the publication timestamp. Database migration 11→12 adds the version column with a safe default for existing cached rows.
+- The published index compares the server version with the locally cached version and labels a newer publication as an update. Opening the tutorial fetches the current published detail and atomically replaces the local copy only when a supported detail is returned.
+- If the network request fails, the existing offline copy remains readable. A successful empty/unauthorized response still does not expose stale cached content.
+- Existing cached rows without version metadata are treated as version 0 and are refreshed the next time they are opened online.
