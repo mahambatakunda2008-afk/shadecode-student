@@ -1007,7 +1007,7 @@ internal fun LearnNativeScreen(
                 // this point and leave the existing cache untouched.
                 database.lessons().replaceRemoteSubject(subjectId, remote)
             }
-            lessons = withContext(Dispatchers.IO) { database.lessons().forSubject(subjectId) }
+            lessons = withContext(Dispatchers.IO) { database.lessons().forSubject(subjectId).filterNot { isNativeTeacherTutorialId(it.id) } }
             val selectedSubject = subjects.firstOrNull { it.id == subjectId }
             if (selectedSubject != null) {
                 runCatching {
