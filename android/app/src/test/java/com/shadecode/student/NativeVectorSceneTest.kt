@@ -214,7 +214,7 @@ class NativeVectorSceneTest {
         assertTrue(validateNativeVectorScene(malformedLine).errors.any { it.contains("exactly 2 points") })
         val tooManyPoints = (0..64).joinToString(",") { """{"x":1,"y":1}""" }
         val excessive = """{"elements":[{"type":"polyline","points":[$tooManyPoints]}]}"""
-        assertTrue(validateNativeVectorScene(excessive).errors.any { it.contains("number of points") })
+        assertTrue(validateNativeVectorScene(excessive).errors.any { it.contains("2 to 64 points") })
     }
 
 }
