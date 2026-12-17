@@ -152,43 +152,30 @@ export async function getRevisionQueue(
 
 // ─── markRevised ─────────────────────────────────────────────────────────────
 
+/**
+ * @deprecated Revision priority is changed only by server-verified spaced
+ * retrieval evidence. Opening or manually marking a topic as revised is not
+ * sufficient evidence to lower its priority.
+ */
 export async function markRevised(
   itemId: string,
   userId: string
 ): Promise<boolean> {
   if (!itemId?.trim() || !validateUserId(userId)) {
     log.revisionInvalidInput({
-      userId:   String(userId),
-      subject:  "(markRevised)",
-      rawInput: { itemId },
-      reason:   "itemId or userId is empty",
-    });
-    return false;
-  }
-
-  const supabase = createClient();
-
-  const { error } = await supabase
-    .from("revision_queue")
-    .update({
-      priority:  1,
-      // last_seen omitted — let DB trigger or RPC handle if needed.
-      // For a simple update this is fine client-side since it's not
-      // used in ordering logic during the reset path.
-      last_seen: new Date().toISOString(),
-    })
-    .eq("id",      itemId)
-    .eq("user_id", userId);
-
-  if (error) {
-    log.revisionUpsertFailed({
-      userId,
-      topic:   "(markRevised)",
+      userId: String(userId),
       subject: "(markRevised)",
-      code:    error.code,
-      message: error.message,
+      rawInput: { itemId },
+      reason: "itemId or userId is empty",
     });
     return false;
   }
-  return true;
+
+  log.revisionInvalidInput({
+    userId,
+    subject: "(markRevised)",
+    rawInput: { itemId },
+    reason: "priority changes require server-verified spaced retrieval evidence",
+  });
+  return false;
 }
