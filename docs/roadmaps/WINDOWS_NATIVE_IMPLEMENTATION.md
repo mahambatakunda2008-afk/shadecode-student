@@ -78,10 +78,16 @@ The versions are compatible with Kotlin 2.3.21's documented Gradle/AGP range. Th
 - Establish app identity, theme, typography, icons and accessibility.
 - Build an installable Windows distribution. No fake feature screens presented as complete.
 
-### K2 - Windows local-first foundation
-- Implement durable local storage and schema migrations for Windows.
-- Add a transactional outbox and recovery tests.
-- Verify app restart, force termination, interrupted writes, offline launch and safe sync.
+### K2 - Windows local-first foundation (initial SQLite adapter implemented; CI tests pending)
+- Added a Windows/JVM SQLite adapter under windows/app/src/jvmMain.
+- Database files are stored under the current Windows user's LocalAppData directory, in an account-specific file named with a SHA-256 account identifier.
+- Initial versioned schema includes subjects, lessons, lesson progress and pending sync operations.
+- Progress writes and their sync outbox records commit in one SQLite transaction.
+- Added stable operation IDs, idempotent outbox insertion, ordered batch reads and acknowledgement.
+- Added tests for close/reopen durability, account separation, cross-account write rejection and duplicate operation handling.
+- Added the Windows CI step to run :windowsApp:jvmTest; do not call this verified until that workflow completes.
+- This first adapter is not yet wired to a Windows sign-in flow or feature screens. No account identity is fabricated.
+- SQLite is not encrypted in this milestone. Windows user-profile access controls apply; local database encryption and recovery/export policy require a separate security design.
 - Keep storage adapters separate from shared domain logic.
 
 ### K3 - Shared learning features
@@ -106,13 +112,16 @@ Windows is not complete until it is an independently installable desktop applica
 ## Current verification state
 
 - Shared Kotlin tests and Android `compileDebugKotlin` passed in GitHub Actions for the initial KMP integration commit.
-- The Windows desktop compilation and MSI/EXE packaging workflow has been started. Its result must be checked before calling the Windows shell build-verified.
-- The later combined Gradle build also needs to pass with `:windowsApp` included.
+- The expanded Android/shared workflow passed: shared Kotlin tests and Android compileDebugKotlin succeeded, including shared Cortex routing tests.
+- Windows desktop compilation, MSI packaging, EXE packaging and artifact upload all passed in run 50062287307.
+- The Windows CI workflow now includes the SQLite persistence test task. Its first result is pending.
+- Installer artifacts are unsigned CI artifacts, not production-signed releases or real-machine install verification.
 
 ## Immediate implementation order
 
-1. Add a small KMP shared module alongside the existing Android app.
-2. Prove the shared module can be consumed by Android without changing Room or the current app shell.
-3. Add the Compose Multiplatform Windows desktop target.
-4. Build and verify the desktop shell on Windows CI and a real Windows machine.
-5. Move domain behavior into shared code gradually. Do not rewrite working Android features wholesale.
+1. Finish CI verification of the Windows SQLite adapter and its recovery tests.
+2. Add Windows account/session integration without fabricating learner identities.
+3. Connect locally cached subjects and lessons to the desktop UI.
+4. Add exam/practice attempt persistence and restart recovery.
+5. Add a sync worker around the durable outbox, with idempotency and conflict handling.
+6. Keep moving domain behavior into shared code gradually. Do not rewrite working Android features wholesale.
