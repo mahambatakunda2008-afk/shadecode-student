@@ -40,3 +40,17 @@ Do not use the third-party Flite Android TTS service wrapper. That design instal
 ## Current gap
 
 The repository has a native CMake build for Cortex inference, but Flite has not yet been vendored, cross-compiled, linked, or exposed through JNI. This note records the implementation decision, not a claim that speech synthesis is already working.
+
+## Native build investigation
+
+Reviewed the Android-adapted Flite branch at immutable commit
+`f794935bb1134fbdea5e21064448ec17cb5ee316`.
+
+- The branch is built with its Autoconf/Make build, not CMake. The Android helper script cross-compiles four targets, including `i686`; SC Student should build only its declared `armeabi-v7a`, `arm64-v8a`, and `x86_64` ABIs.
+- The helper script defaults to a macOS NDK toolchain path. Linux CI and WSL builds must explicitly select the Linux NDK host toolchain rather than inheriting that default.
+- The branch includes an `android.lv` profile that deliberately lists no voices. A minimal application profile must explicitly select the required English language, lexicon, and one voice; do not accidentally package every default voice.
+- The public C API provides `flite_text_to_wave`; the returned waveform exposes signed 16-bit samples, sample count, channel count, and sample rate. This is the intended JNI boundary for app-owned playback.
+- The existing Android module already has a single CMake entry point for Cortex. Android Gradle supports one native build script per module, so Flite must be built as a dependency of that CMake graph or as a deterministic Gradle pre-build task, not by adding a second independent native build.
+- License review must include the exact selected voice and lexicon sources, not just the top-level core license. Preserve the upstream notices and clearly mark any local modifications.
+
+These findings narrow the next implementation step to a reproducible per-ABI Flite build and JNI adapter. They do not change the status above: no Flite binary is currently linked into the APK.
