@@ -7,6 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -19,6 +20,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import kotlin.math.atan2
@@ -55,7 +57,7 @@ internal fun NativeVectorSceneView(
         }
     }
     Canvas(
-        modifier.fillMaxWidth().aspectRatio(scene.width / scene.height)
+        modifier.fillMaxWidth().aspectRatio(scene.width / scene.height).heightIn(max = 360.dp)
             .semantics {
                 contentDescription = nativeVectorAccessibilityDescription(scene)
             },
@@ -132,7 +134,7 @@ internal fun NativeVectorSceneView(
                     drawIntoCanvas { canvas ->
                         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                             color = paint.toArgb()
-                            textSize = 12f * scale
+                            textSize = (12f * scale).coerceIn(10f, 24f)
                         }
                         canvas.nativeCanvas.drawText(element.label, x(points.first().x), y(points.first().y), textPaint)
                     }
