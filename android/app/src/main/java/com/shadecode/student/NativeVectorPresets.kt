@@ -144,6 +144,24 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
             ve("wave-two-label", "text", vp(12f, 39f), label = "wave 2"),
             ve("result-label", "text", vp(60f, 15f), label = "resultant"),
         )
+        "destructive-interference", "wave-cancellation" -> listOf(
+            ve("equilibrium", "line", vp(8f, 52f), vp(92f, 52f), palette = "muted"),
+            ve("wave-one", "polyline",
+                vp(10f, 52f), vp(20f, 44f), vp(30f, 36f), vp(40f, 44f),
+                vp(50f, 52f), vp(60f, 60f), vp(70f, 68f), vp(80f, 60f),
+                vp(90f, 52f), palette = "secondary"),
+            ve("wave-two", "polyline",
+                vp(10f, 52f), vp(20f, 60f), vp(30f, 68f), vp(40f, 60f),
+                vp(50f, 52f), vp(60f, 44f), vp(70f, 36f), vp(80f, 44f),
+                vp(90f, 52f), palette = "secondary"),
+            ve("resultant", "polyline",
+                vp(10f, 52f), vp(20f, 52f), vp(30f, 52f), vp(40f, 52f),
+                vp(50f, 52f), vp(60f, 52f), vp(70f, 52f), vp(80f, 52f),
+                vp(90f, 52f), palette = "accent"),
+            ve("wave-one-label", "text", vp(12f, 29f), label = "wave 1"),
+            ve("wave-two-label", "text", vp(12f, 72f), label = "wave 2"),
+            ve("result-label", "text", vp(60f, 43f), label = "zero resultant"),
+        )
         "refraction" -> listOf(
             ve("boundary", "line", vp(8f, 50f), vp(92f, 50f), palette = "secondary"),
             ve("normal", "line", vp(50f, 8f), vp(50f, 92f), palette = "muted"),
@@ -288,6 +306,7 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
         "electrolysis", "electrolytic-cell" -> "An electrolytic cell showing electrodes, electrolyte and gas bubbles."
         "refraction" -> "A ray bends towards the normal as it enters a more optically dense medium."
         "wave-interference", "constructive-interference" -> "Two in-phase waves combine to produce a resultant wave with greater amplitude."
+        "destructive-interference", "wave-cancellation" -> "Two equal waves in antiphase combine to produce zero resultant displacement."
         "computing", "logic-gate" -> "A simple AND logic gate with two inputs and one output."
         "plant-cell" -> "A simplified plant cell showing its cell wall, membrane, large vacuole and chloroplasts."
         "titration" -> "A simplified titration setup with a burette above a conical flask."
