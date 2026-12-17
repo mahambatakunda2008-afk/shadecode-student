@@ -157,7 +157,6 @@ Acceptance checks:
 
 - Carrier zero-rating / WhatsApp bundle access (requires operator approval).
 - Live classroom signaling/media server.
-- ASCII/vector animation wire protocol.
 - Adaptive audio encoding.
 
 - Peer-to-peer transport.
@@ -178,3 +177,18 @@ The native client now includes a device-local daily usage estimate and a configu
 - UI entry: the native app header's **Data** control. Exam Hub shows a confirmation warning before optional paper downloads, bundles, and the offline starter pack when the configured warning threshold has been reached; already-saved offline papers open without a network-budget prompt.
 
 Verification: unit tests cover budget warnings, optional-transfer approval, unsupported counters, and the essential-sync exception. GitHub Actions run 3271 passed Android project validation, all unit tests, instrumentation-test compilation, debug APK assembly, and ARMv7 runtime packaging. Emulator launch was skipped because the optional emulator smoke test is not enabled.
+
+
+## Milestone 4: native ASCII and vector scene engine
+
+The first native rendering increment is now in the Android app.
+
+- `NativeVectorScene` defines a declarative, non-executable scene model with line, arrow, polyline, circle, rectangle and text primitives.
+- The parser bounds scene dimensions, element count, points per element, labels, coordinates, palette tokens and animation duration. Invalid or empty scenes are rejected safely.
+- `NativeVectorSceneView` renders the scene locally with Jetpack Compose Canvas and progressively reveals its elements. It does not require a web view, raster asset, remote renderer or network request.
+- A deterministic animation clock supports a reduced-motion final-frame mode.
+- `renderNativeVectorAscii` produces a bounded text-only fallback for constrained surfaces.
+- Lesson blocks accept an optional `visual` object. Existing lesson content remains compatible and readable when no visual exists or the visual is invalid.
+- Unit tests cover scene validation, coordinate bounds, animation timing, ASCII rendering and optional lesson-block integration.
+
+The current production lesson records do not yet contain visual objects or media URLs. The new contract is additive; no existing lesson is falsely marked as illustrated. Authoring-side scene generation, semantic diagram presets, pause/replay controls, system motion preference integration, golden rendering tests and device profiling remain follow-up work. See `docs/NATIVE_ASCII_VECTOR_ENGINE.md` for the scene contract and constraints.
