@@ -46,6 +46,16 @@ begin
   if position('interval ''1 day''' in lower(v_progress_definition)) = 0 then
     raise exception 'Revision progression is missing its daily decrement cooldown';
   end if;
+  if position('join public.lesson_quiz_attempts' in lower(v_progress_definition)) = 0
+     or position('lqa.status = ''completed''' in lower(v_progress_definition)) = 0 then
+    raise exception 'Spaced revision evidence is not restricted to completed, owned quiz attempts';
+  end if;
+  if position('question_count = expected_question_count' in lower(v_progress_definition)) = 0 then
+    raise exception 'Spaced revision evidence does not require complete question coverage';
+  end if;
+  if position('ce.data#>>''{metadata,aggregateonly}''' in lower(v_progress_definition)) = 0 then
+    raise exception 'Aggregate quiz events are not excluded from per-question evidence';
+  end if;
   if position('greatest(priority - 1, 1)' in lower(v_progress_definition)) = 0 then
     raise exception 'Revision priority does not decrease gradually';
   end if;
