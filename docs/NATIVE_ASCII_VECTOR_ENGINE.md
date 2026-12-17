@@ -11,7 +11,7 @@ The Android lesson reader can render small, structured educational visuals witho
 - Lesson blocks can use `"visual": {"preset": "transverse-wave"}` instead of repeating raw geometry. Unknown preset names are ignored safely, leaving lesson text intact.
 - Supported primitives: line, arrow, polyline, circle, rectangle and text.
 - Scene dimensions are bounded to 1..4096 units; a scene is limited to 128 elements, 64 points per element, 64-character IDs, 120-character labels, and a 500-character description.
-- Coordinates must be finite and inside the declared scene bounds.
+- Coordinates must be finite and inside the declared scene bounds. Lines, arrows and rectangles require exactly two points; circles and text require exactly one; polylines require 2..64.
 - Palette values are tokens, not arbitrary colors or executable styling.
 - Animation duration is bounded to 60 seconds.
 - `NativeVectorSceneView.kt` renders primitives using Jetpack Compose Canvas and reveals elements progressively. Its accessibility description includes the scene summary and distinct authored labels, so screen-reader users receive more than a generic 'diagram' announcement.
