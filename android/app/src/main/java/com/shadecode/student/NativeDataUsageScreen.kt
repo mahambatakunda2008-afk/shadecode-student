@@ -138,7 +138,7 @@ internal fun NativeDataUsageScreen(padding: PaddingValues) {
         }
         item {
             Text(
-                "How it works: Android reports cumulative bytes for the whole app. Shadecode stores daily deltas locally. The estimate can reset after a device restart, and it cannot separate lessons, messages, or individual features. Essential sync and notifications are never blocked by this budget.",
+                "How it works: Android reports cumulative bytes for the whole app. Shadecode stores daily deltas locally. The estimate may undercount traffic before the first sample of a new day or immediately after a device restart, and it cannot separate lessons, messages, or individual features. Essential sync and notifications are never blocked by this budget.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,
             )
