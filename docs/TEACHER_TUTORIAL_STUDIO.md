@@ -57,3 +57,10 @@ This migration intentionally does not modify `lesson_library`, publish any tutor
 - The API validates every optional `visual` object using `src/lib/teacher/native-vector-scene.ts`. Preset names, dimensions, primitive types, point counts, coordinates, IDs, palette tokens, labels, and animation duration are bounded before persistence.
 - The teacher editor offers preset selection; the server validator also accepts valid custom geometry for future authoring tools. Native Android validation remains the final rendering gate.
 - This is authoring infrastructure only. It does not automatically publish teacher tutorials into the learner lesson library or claim that existing production lessons now contain these illustrations.
+
+
+## Native learner compatibility
+
+- The teacher review screen now renders custom vector scenes using the same bounded scene model and shows named presets as offline native references.
+- Android lesson-block parsing already accepts an optional `visual` object. Instrumentation-independent unit tests now cover a teacher-shaped custom graph scene and a named offline preset, including preservation of the surrounding lesson text.
+- This verifies payload compatibility between the authoring format and native parser. It does not publish teacher tutorials into learner accounts or make the teacher tutorial table a learner content source. That integration needs a deliberate shared-curriculum access model and subject authorization, rather than copying reviewed content into individual `learn_lessons` rows.
