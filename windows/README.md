@@ -1,23 +1,29 @@
 # Shadecode Student for Windows
 
-## Selected technology
+The selected Windows client is a **Kotlin Multiplatform + Compose Multiplatform desktop application**. It is a JVM desktop program, packaged as Windows MSI and EXE installers.
 
-The Windows client will use **Kotlin Multiplatform and Compose Multiplatform Desktop**. It will be a separately installable Windows desktop application, not a website wrapper.
+It is not a web application, WebView2 wrapper, Electron shell or Tauri wrapper.
 
-The initial C#/WinUI 3 scaffold on this branch is superseded and must not receive feature work. We are consolidating on one Kotlin application foundation rather than maintaining two competing Windows clients.
+## Build
 
-## Platform boundaries
+Run from the `android/` Gradle root:
 
-- Shared Kotlin: domain rules, learning contracts, Cortex interfaces, sync protocol and suitable Compose UI.
-- Android: existing Jetpack Compose app, Room database, DataStore, WorkManager, Android notifications, permissions and device APIs.
-- Windows: desktop windowing, keyboard-first navigation, Windows notifications, file workflows, printing, local persistence adapter and installer.
-- Shared business rules must not force identical mobile and desktop interaction patterns.
-- No WebView2, Electron, Tauri or hosted website runtime.
+```powershell
+gradle :windowsApp:run
+gradle :windowsApp:packageMsi
+gradle :windowsApp:packageExe
+```
 
-## Data safety
+Requires JDK 17 or later and the repository's Gradle 8.13 toolchain.
 
-The Android Room database and its migrations remain authoritative for the existing Android client. The first KMP milestone must not rewrite, replace or migrate that database. Shared modules are introduced alongside the current app and adopted incrementally after tests.
+## Architecture boundaries
+
+- Shared Kotlin domain logic and contracts live in `android/shared`.
+- Android remains the existing Jetpack Compose app with Room, DataStore, WorkManager and Android device integrations.
+- Windows has its own desktop UI, installer, local storage adapter, Windows notifications, file workflows, keyboard shortcuts and window integration.
+- The first desktop shell is a foundation only. Placeholder destination screens are not represented as finished features.
+- Existing Android Room data and migrations must not be rewritten as part of the initial Windows work.
 
 ## Build status
 
-The Compose Multiplatform Windows target has **not yet been implemented or build-verified**. The current branch contains an earlier WinUI experiment that is superseded. Follow the [Windows implementation roadmap](../docs/roadmaps/WINDOWS_NATIVE_IMPLEMENTATION.md) for the staged migration and verification gates.
+The desktop target has been added and awaits CI compilation and Windows packaging verification. It is not yet a release-ready client.
