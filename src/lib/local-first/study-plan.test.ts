@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StudyPlan } from "@/lib/studyPlan/types";
-import { isStudyPlanOwnedBy, studyPlanRecordId } from "./study-plan";
+import { completedStudyPlanSessions, isStudyPlanOwnedBy, studyPlanProgressRecordId, studyPlanRecordId } from "./study-plan";
 
 const plan = (userId: string): StudyPlan => ({
   id: "plan-1",
@@ -25,5 +25,45 @@ describe("local study plan cache contract", () => {
     expect(isStudyPlanOwnedBy(plan("user-a"), "user-a")).toBe(true);
     expect(isStudyPlanOwnedBy(plan("user-a"), "user-b")).toBe(false);
     expect(isStudyPlanOwnedBy(null, "user-a")).toBe(false);
+  });
+});
+
+
+describe("local study plan progress contract", () => {
+  it("scopes progress records to both learner and plan", () => {
+    expect(studyPlanProgressRecordId("user-a", "plan-1")).not.toBe(studyPlanProgressRecordId("user-b", "plan-1"));
+    expect(studyPlanProgressRecordId("user-a", "plan-1")).not.toBe(studyPlanProgressRecordId("user-a", "plan-2"));
+  });
+
+  it("restores only completed sessions belonging to the current plan", () => {
+    const scheduled = {
+      ...plan("user-a"),
+      weeklySchedules: [{
+        weekNumber: 1,
+        startDate: "2026-11-25",
+        endDate: "2026-12-01",
+        sessions: [
+          { id: "session-1", date: "2026-11-26", subject: "Mathematics", topic: "Algebra", durationMinutes: 45, type: "practice" as const, completed: false },
+          { id: "session-2", date: "2026-11-27", subject: "Physics", topic: "Forces", durationMinutes: 30, type: "learn" as const, completed: false },
+        ],
+        totalPlannedMinutes: 75,
+        totalCompletedMinutes: 0,
+        progress: 0,
+      }],
+    };
+    const restored = completedStudyPlanSessions(scheduled, {
+      planId: "plan-1",
+      completedSessionIds: ["session-1", "not-in-this-plan"],
+      actualDurationMinutesBySession: { "session-1": 38 },
+      updatedAt: "2026-11-26T10:00:00.000Z",
+    });
+    expect(restored).toHaveLength(1);
+    expect(restored[0]).toMatchObject({ id: "session-1", completed: true, actualDurationMinutes: 38 });
+    expect(completedStudyPlanSessions(scheduled, {
+      planId: "different-plan",
+      completedSessionIds: ["session-1"],
+      actualDurationMinutesBySession: {},
+      updatedAt: "2026-11-26T10:00:00.000Z",
+    })).toEqual([]);
   });
 });
