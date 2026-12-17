@@ -63,6 +63,7 @@ internal class NativeFliteSpeechPlayer {
             activeTrack = track
             try {
                 track.play()
+                var submittedFrames = 0L
                 for (chunk in chunks) {
                     currentCoroutineContext().ensureActive()
                     if (chunk.isBlank()) continue
@@ -79,10 +80,11 @@ internal class NativeFliteSpeechPlayer {
                         )
                         check(written > 0) { "Audio playback stopped unexpectedly." }
                         offset += written
+                        submittedFrames += written.toLong()
                     }
                 }
-                // Wait until queued PCM has drained before releasing the track.
-                while (track.playbackHeadPosition.toLong() < trackBufferFrames(track)) {
+                // Wait until all submitted mono PCM frames have played before release.
+                while (track.playbackHeadPosition.toLong() < submittedFrames) {
                     currentCoroutineContext().ensureActive()
                     kotlinx.coroutines.yield()
                 }
@@ -105,7 +107,4 @@ internal class NativeFliteSpeechPlayer {
         runCatching { track.flush() }
         runCatching { track.stop() }
     }
-
-    private fun trackBufferFrames(track: AudioTrack): Long =
-        track.playbackHeadPosition.toLong() + track.bufferSizeInFrames.toLong()
 }
