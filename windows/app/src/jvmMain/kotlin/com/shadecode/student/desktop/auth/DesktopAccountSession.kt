@@ -47,6 +47,15 @@ class DesktopAccountSession(
     }
 
     @Synchronized
+    fun syncPendingProgress(): Int {
+        val active = vault.load() ?: return 0
+        val local = database ?: return 0
+        val settings = config()
+        check(settings.isConfigured) { "Configure the Supabase project before syncing progress." }
+        return SupabaseLearningClient(settings, active).syncPendingProgress(local)
+    }
+
+    @Synchronized
     fun cachedSubjects(): List<DesktopSubject> = database?.subjects().orEmpty()
 
     @Synchronized
