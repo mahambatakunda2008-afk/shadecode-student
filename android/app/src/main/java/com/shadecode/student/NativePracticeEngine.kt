@@ -96,12 +96,16 @@ internal fun encodeNativePracticeAnswers(answers: List<Int?>): String =
         answers.forEach { answer -> if (answer == null) put(JSONObject.NULL) else put(answer) }
     }.toString()
 
-internal fun decodeNativePracticeAnswers(encoded: String, expectedSize: Int): List<Int?> = runCatching {
+internal fun decodeNativePracticeAnswers(encoded: String, questions: List<NativePracticeQuestion>): List<Int?> = runCatching {
     val array = JSONArray(encoded)
-    List(expectedSize) { index ->
-        if (index >= array.length() || array.isNull(index)) null else array.optInt(index).takeIf { it >= 0 }
+    List(questions.size) { index ->
+        if (index >= array.length() || array.isNull(index)) {
+            null
+        } else {
+            array.optInt(index).takeIf { it in questions[index].options.indices }
+        }
     }
-}.getOrDefault(List(expectedSize) { null })
+}.getOrDefault(List(questions.size) { null })
 
 internal fun encodeNativePracticeConfirmed(confirmed: List<Boolean>): String =
     JSONArray(confirmed).toString()
