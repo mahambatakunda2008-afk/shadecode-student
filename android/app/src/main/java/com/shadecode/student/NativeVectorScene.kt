@@ -202,6 +202,15 @@ private fun parseNativeVectorSceneUnchecked(json: String): NativeVectorScene? = 
     )
 }.getOrNull()
 
+/** Accessible spoken summary, including visible diagram labels for screen-reader users. */
+internal fun nativeVectorAccessibilityDescription(scene: NativeVectorScene): String {
+    val summary = scene.description.ifBlank { "Educational vector diagram" }
+    val labels = scene.elements.map { it.label.trim() }
+        .filter { it.isNotBlank() }
+        .distinct()
+    return if (labels.isEmpty()) summary else summary + ". Diagram labels: " + labels.joinToString(", ") + "."
+}
+
 /** A bounded, deterministic animation clock. Reduced-motion mode always resolves to its final frame. */
 internal fun nativeVectorAnimationProgress(elapsedMillis: Long, durationMillis: Long, reducedMotion: Boolean): Float {
     if (reducedMotion || durationMillis <= 0L) return 1f
