@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { calculateStudyProgress, selectSessionTopic } from "../generator";\nimport type { StudyPlan, StudySession } from "../types";
+import { calculateStudyProgress, selectSessionTopic } from "../generator";
+import type { StudyPlan, StudySession } from "../types";
 
 describe("selectSessionTopic", () => {
   it("exam sessions use a fixed activity-type pool regardless of hints (not a personalized topic claim)", () => {
