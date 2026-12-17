@@ -162,7 +162,7 @@ internal fun ShadecodeSpeechCapturePanel(session: NativeSession, onTranscript: (
                         "The microphone could not be initialized."
                     }
                     recorder.startRecording()
-                    val maximumBytes = 5 * 1024 * 1024
+                    val maximumBytes = 5 * 1024 * 1024 - 44
                     while (!stopRequested.get() && output.size() < maximumBytes) {
                         val count = recorder.read(buffer, 0, buffer.size)
                         if (count > 0) output.write(buffer, 0, count)
