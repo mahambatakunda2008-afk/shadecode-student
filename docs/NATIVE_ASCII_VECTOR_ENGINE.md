@@ -61,7 +61,7 @@ The scene is descriptive educational content, never executable code. A renderer 
 - The animation clock is deterministic and bounded.
 - Reduced-motion mode resolves immediately to the final scene.
 - Static content remains understandable without animation. Learners can switch to the ASCII text diagram, and Android accessibility services receive the scene summary plus its authored labels.
-- The ASCII representation is deterministic and bounded; golden-grid tests lock down diagonal line rasterization and directional arrowheads.
+- The ASCII representation is deterministic and bounded; golden-grid tests lock down diagonal line rasterization and directional arrowheads. Non-square scenes scale circle radii independently across horizontal and vertical character-grid dimensions, with a regression test for the resulting ellipse raster.
 - Future motion presets should be authored as named, declarative transitions, not arbitrary frame scripts.
 - Avoid continuous frame work when the reader is not visible.
 - Keep vector rendering local and avoid adding image or media network dependencies.
