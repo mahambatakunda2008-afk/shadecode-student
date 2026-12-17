@@ -72,6 +72,9 @@ class NativePracticeEngineTest {
         assertEquals(1, nativePracticeCorrectOption(question("B")))
         assertEquals(0, nativePracticeCorrectOption(question("1")))
         assertEquals(2, nativePracticeCorrectOption(question("Gamma")))
+        assertEquals(4, nativePracticeCorrectOption(question("E", options = listOf("A", "B", "C", "D", "E"))))
+        assertEquals(2, nativePracticeCorrectOption(question("Option C. Gamma")))
+        assertEquals(2, nativePracticeCorrectOption(question("C: Gamma")))
         assertNull(nativePracticeCorrectOption(question("Not in the options")))
     }
 
