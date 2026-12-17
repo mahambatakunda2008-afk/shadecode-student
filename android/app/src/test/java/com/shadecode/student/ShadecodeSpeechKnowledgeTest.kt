@@ -158,6 +158,22 @@ class ShadecodeSpeechKnowledgeTest {
         assertTrue(result.candidates.isEmpty())
     }
 
+
+    @Test
+    fun duplicateReviewerAliasesDoNotSatisfyTwoReviewerGate() {
+        val duplicateReviewers = entry("duplicate-reviewers", "unverified meaning").copy(
+            provenance = ShadecodeSpeechAnnotationProvenance(
+                sourceReference = "licensed-annotation-batch-003",
+                consentBasis = ShadecodeSpeechConsentBasis.TEXT_ONLY,
+                rightsReview = ShadecodeSpeechRightsReview.CLEARED,
+                nativeSpeakerReviewerIds = setOf("reviewer-a", "REVIEWER-A"),
+            ),
+        )
+        val result = ShadecodeSpeechKnowledgeResolver.resolve("mhoroi", listOf(duplicateReviewers))
+
+        assertTrue(result.candidates.isEmpty())
+    }
+
     @Test
     fun normalizedKeyUsesUnicodeCompatibilityAndWhitespace() {
         assertEquals("hello world", "  HELLO   WORLD ".normalizedSpeechKey())
