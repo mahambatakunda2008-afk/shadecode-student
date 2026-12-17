@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StudyPlan } from "@/lib/studyPlan/types";
-import { completedStudyPlanSessions, isStudyPlanOwnedBy, mergeStudyPlanProgress, studyPlanProgressRecordId, studyPlanRecordId } from "./study-plan";
+import { completedStudyPlanSessions, isStudyPlanOwnedBy, mergeStudyPlanProgress, mergeStudyPlanProgressSnapshots, studyPlanProgressRecordId, studyPlanRecordId } from "./study-plan";
 
 const plan = (userId: string): StudyPlan => ({
   id: "plan-1",
@@ -43,6 +43,18 @@ describe("local study plan progress contract", () => {
     expect(second.completedAtBySession).toEqual({
       "session-1": "2026-11-26T10:00:00.000Z",
       "session-2": "2026-11-27T10:00:00.000Z",
+    });
+  });
+
+  it("merges server and device progress without dropping completed sessions", () => {
+    const local = mergeStudyPlanProgress(null, "plan-1", "session-local", "2026-11-26T10:00:00.000Z", 38);
+    const remote = mergeStudyPlanProgress(null, "plan-1", "session-remote", "2026-11-27T10:00:00.000Z", 29);
+    const merged = mergeStudyPlanProgressSnapshots(local, remote, "plan-1");
+    expect(merged.completedSessionIds.sort()).toEqual(["session-local", "session-remote"]);
+    expect(merged.actualDurationMinutesBySession).toEqual({ "session-remote": 29, "session-local": 38 });
+    expect(merged.completedAtBySession).toEqual({
+      "session-remote": "2026-11-27T10:00:00.000Z",
+      "session-local": "2026-11-26T10:00:00.000Z",
     });
   });
 
