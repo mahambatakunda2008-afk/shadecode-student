@@ -6,6 +6,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NativeLessonSyncTest {
+    @Test fun parsesServerLessonTimestampsAndUsesFallbackForInvalidValues() {
+        assertEquals(1_767_225_600_000L, nativeLessonUpdatedAtMillis("2026-01-01T00:00:00Z", -1L))
+        assertEquals(42L, nativeLessonUpdatedAtMillis("not-a-timestamp", 42L))
+    }
+
     @Test fun onlyCanonicalCloudIdsCanBeQueued() {
         assertTrue(isCloudBackedNativeLessonId("550e8400-e29b-41d4-a716-446655440000"))
         assertFalse(isCloudBackedNativeLessonId("local:gguf:550e8400-e29b-41d4-a716-446655440000"))
