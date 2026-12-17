@@ -49,6 +49,13 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
             ve("negative-y-grid", "line", vp(10f, 25f), vp(90f, 25f), palette = "muted"),
             ve("positive-y-grid", "line", vp(10f, 75f), vp(90f, 75f), palette = "muted"),
             ve("linear-function", "polyline", vp(12f, 88f), vp(22f, 78f), vp(32f, 68f), vp(42f, 58f), vp(50f, 50f), vp(62f, 38f), vp(72f, 28f), vp(82f, 18f), vp(90f, 10f), palette = "accent"),
+            // The grid spacing represents one unit in each direction. Numeric
+            // tick labels make the straight-line example readable as a graph,
+            // rather than a decorative pair of axes.
+            ve("negative-x-value", "text", vp(20f, 59f), label = "-1", palette = "secondary"),
+            ve("positive-x-value", "text", vp(72f, 59f), label = "1", palette = "secondary"),
+            ve("positive-y-value", "text", vp(37f, 28f), label = "1", palette = "secondary"),
+            ve("negative-y-value", "text", vp(34f, 78f), label = "-1", palette = "secondary"),
             ve("origin-label", "text", vp(52f, 56f), label = "O"),
             ve("x-label", "text", vp(94f, 54f), label = "x"),
             ve("y-label", "text", vp(53f, 8f), label = "y"),

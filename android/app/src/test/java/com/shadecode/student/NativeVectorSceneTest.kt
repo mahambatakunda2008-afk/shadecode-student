@@ -193,7 +193,12 @@ class NativeVectorSceneTest {
         assertTrue(nativeVectorPreset("logic-gate")!!.elements.any { it.label == "AND" })
         assertTrue(nativeVectorPreset("convex-lens")!!.elements.any { it.id == "refracted-ray" })
         assertTrue(nativeVectorPreset("projectile-motion")!!.elements.any { it.id == "trajectory" })
-        assertTrue(nativeVectorPreset("linear-function")!!.elements.any { it.id == "linear-function" })
+        val linear = nativeVectorPreset("linear-function")!!
+        assertTrue(linear.elements.any { it.id == "linear-function" })
+        assertEquals(setOf("-1", "1"), linear.elements.filter {
+            it.id.endsWith("-value")
+        }.map { it.label }.toSet())
+        assertTrue(linear.elements.any { it.id == "origin-label" && it.label == "O" })
         assertTrue(nativeVectorPreset("parabola")!!.elements.any { it.id == "parabola" })
         assertTrue(nativeVectorPreset("parabola")!!.elements.any { it.id == "vertex-label" })
         assertTrue(nativeVectorPreset("electrolytic-cell")!!.elements.any { it.id == "anode-label" })
