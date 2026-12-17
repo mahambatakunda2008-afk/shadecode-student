@@ -34,7 +34,6 @@ function PriorityBar({ priority }: { priority: number }) {
 function RevisionSkeleton() {
   return (
     <div style={{ background: "var(--card)", border: "1px solid var(--card-border)", borderRadius: "12px", padding: "16px" }}>
-      {actionError && <p role="status" style={{ color: "var(--danger)", fontSize: "12px", margin: "0 0 10px" }}>{actionError}</p>}
       <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
         <div style={{ height: "11px", width: "100px", borderRadius: "6px", background: "var(--muted)", animation: "rq-pulse 1.5s ease-in-out infinite" }} />
         {[1, 2, 3].map((i) => (
@@ -87,7 +86,7 @@ export default function RevisionQueue({ userId }: { userId: string }) {
   };
 
   if (loading) return <RevisionSkeleton />;
-  if (items.length === 0) return null;
+  if (items.length === 0) return actionError ? <p role="status" style={{ color: "var(--danger)", fontSize: "12px" }}>{actionError}</p> : null;
 
   return (
     <div style={{ background: "var(--card)", border: "1px solid var(--card-border)", borderRadius: "12px", padding: "16px" }}>
@@ -100,6 +99,7 @@ export default function RevisionQueue({ userId }: { userId: string }) {
         </span>
       </div>
 
+      {actionError && <p role="status" style={{ color: "var(--danger)", fontSize: "12px", margin: "0 0 10px" }}>{actionError}</p>}
       <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
         {items.map(item => (
           <div key={item.id} style={{ display: "flex", alignItems: "center", gap: "12px", padding: "10px 12px", borderRadius: "10px", background: "var(--muted)" }}>
