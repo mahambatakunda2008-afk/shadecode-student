@@ -251,15 +251,25 @@ object NativeOfflinePaperStore {
             }
             if (resumeOffset > 0L && isPartialResponse) {
                 val range = connection.getHeaderField("Content-Range")
-                    ?: throw IllegalStateException("The paper server returned an invalid resume response. Retry the download.")
+                if (range == null) {
+                    temp.delete()
+                    metadataFile.delete()
+                    throw IllegalStateException("The paper server returned an invalid resume response. Retry the download.")
+                }
                 val match = Regex("^bytes (\\d+)-(\\d+)/(\\d+)$").matchEntire(range.trim())
-                    ?: throw IllegalStateException("The paper server returned an invalid resume range. Retry the download.")
+                if (match == null) {
+                    temp.delete()
+                    metadataFile.delete()
+                    throw IllegalStateException("The paper server returned an invalid resume range. Retry the download.")
+                }
                 val rangeStart = match.groupValues[1].toLong()
                 val rangeEnd = match.groupValues[2].toLong()
                 val rangeTotal = match.groupValues[3].toLong()
                 if (rangeStart != resumeOffset || rangeEnd < rangeStart || rangeTotal <= rangeEnd ||
                     (expectedTotal > 0L && expectedTotal != rangeTotal) ||
                     (resumeValidator.isNotBlank() && responseValidator.isNotBlank() && resumeValidator != responseValidator)) {
+                    temp.delete()
+                    metadataFile.delete()
                     throw IllegalStateException("The paper changed while resuming. Retry the download from the beginning.")
                 }
                 expectedTotal = rangeTotal
@@ -268,7 +278,7 @@ object NativeOfflinePaperStore {
                 expectedTotal = declaredLength
             }
             if (expectedTotal > MAX_PAPER_BYTES) throw IllegalStateException("This paper is larger than the 50 MB offline limit.")
-            if (responseValidator.isNotBlank() && expectedTotal > 0L) {
+            if (responseValidator.isNotBlank()) {
                 check(metadataFile.writeText(
                     JSONObject().put("validator", responseValidator).put("total", expectedTotal).toString()
                 ).let { true }) { "Could not save download recovery information." }
