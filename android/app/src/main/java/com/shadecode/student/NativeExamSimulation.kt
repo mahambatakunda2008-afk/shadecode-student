@@ -354,6 +354,16 @@ fun NativeExamSimulationScreen(
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("Question ${safeQuestionIndex + 1} of ${questions.size} · ${q.marks} mark${if (q.marks == 1) "" else "s"}", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
                         Text(q.prompt, style = MaterialTheme.typography.bodyLarge)
+                        ShadecodeSpeechSynthesisControls(
+                            text = buildList {
+                                add(q.prompt)
+                                if (q.topic.isNotBlank()) add("Topic: ${q.topic}")
+                                addAll(q.options)
+                            }.joinToString(". "),
+                            session = session,
+                            api = api,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
                         if (q.topic.isNotBlank()) Text(q.topic, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (q.type == "multiple_choice" && q.options.isNotEmpty()) {
                             q.options.forEach { option ->
