@@ -32,23 +32,49 @@ internal object ShadecodeSpeechEngineRouter {
         networkAvailable: Boolean,
     ): ShadecodeSpeechEngineSelectionOutcome {
         val eligible = engines.filter { engine ->
-            ShadecodeSpeechRecognitionPolicy.validate(request.copy(
-                requireOffline = false,
-                allowOnlineEnhancement = true,
-            ), engine.capabilities) == null &&
+            ShadecodeSpeechRecognitionPolicy.validate(
+                request.copy(requireOffline = false, allowOnlineEnhancement = true, preferOnlineEnhancement = false),
+                engine.capabilities,
+            ) == null &&
                 (!request.requireWordLevelEvidence || engine.capabilities.supportsWordLevelCodeSwitching)
         }
-
         val local = eligible.firstOrNull { engine ->
             engine.capabilities.isFullyOffline &&
                 ((engine as? ShadecodeSpeechEngineReadiness)?.isReady ?: true)
+        }
+        val online = eligible.firstOrNull {
+            it.capabilities.runtime == ShadecodeSpeechRecognitionRuntime.REMOTE
+        }
+
+        fun selectOnline(): ShadecodeSpeechEngineSelectionOutcome? {
+            if (!request.allowOnlineEnhancement || !networkAvailable || online == null) return null
+            val remoteInput = (online as? ShadecodeSpeechRemoteDataRequirement)?.remoteInput
+                ?: return ShadecodeSpeechEngineSelectionOutcome.Rejected(
+                    ShadecodeSpeechRecognitionFailure.DataUploadNotPermitted,
+                )
+            val uploadAllowed = when (remoteInput) {
+                ShadecodeSpeechRemoteInput.AUDIO -> request.allowAudioUpload
+                ShadecodeSpeechRemoteInput.TRANSCRIPT_ONLY -> request.allowTranscriptUpload
+            }
+            if (!uploadAllowed) {
+                return ShadecodeSpeechEngineSelectionOutcome.Rejected(
+                    ShadecodeSpeechRecognitionFailure.DataUploadNotPermitted,
+                )
+            }
+            return ShadecodeSpeechEngineSelectionOutcome.Selected(
+                ShadecodeSpeechEngineSelection(online, usesNetwork = true),
+            )
+        }
+
+        if (request.preferOnlineEnhancement) {
+            val enhanced = selectOnline()
+            if (enhanced is ShadecodeSpeechEngineSelectionOutcome.Selected) return enhanced
         }
         if (local != null) {
             return ShadecodeSpeechEngineSelectionOutcome.Selected(
                 ShadecodeSpeechEngineSelection(local, usesNetwork = false),
             )
         }
-
         if (request.requireOffline) {
             return ShadecodeSpeechEngineSelectionOutcome.Rejected(
                 ShadecodeSpeechRecognitionFailure.OfflineEngineUnavailable,
@@ -64,28 +90,8 @@ internal object ShadecodeSpeechEngineRouter {
                 ShadecodeSpeechRecognitionFailure.NetworkUnavailable,
             )
         }
-
-        val online = eligible.firstOrNull {
-            it.capabilities.runtime == ShadecodeSpeechRecognitionRuntime.REMOTE
-        } ?: return ShadecodeSpeechEngineSelectionOutcome.Rejected(
+        return selectOnline() ?: ShadecodeSpeechEngineSelectionOutcome.Rejected(
             ShadecodeSpeechRecognitionFailure.OfflineEngineUnavailable,
-        )
-
-        val remoteInput = (online as? ShadecodeSpeechRemoteDataRequirement)?.remoteInput
-            ?: return ShadecodeSpeechEngineSelectionOutcome.Rejected(
-                ShadecodeSpeechRecognitionFailure.DataUploadNotPermitted,
-            )
-        val uploadAllowed = when (remoteInput) {
-            ShadecodeSpeechRemoteInput.AUDIO -> request.allowAudioUpload
-            ShadecodeSpeechRemoteInput.TRANSCRIPT_ONLY -> request.allowTranscriptUpload
-        }
-        if (!uploadAllowed) {
-            return ShadecodeSpeechEngineSelectionOutcome.Rejected(
-                ShadecodeSpeechRecognitionFailure.DataUploadNotPermitted,
-            )
-        }
-        return ShadecodeSpeechEngineSelectionOutcome.Selected(
-            ShadecodeSpeechEngineSelection(online, usesNetwork = true),
         )
     }
 }
