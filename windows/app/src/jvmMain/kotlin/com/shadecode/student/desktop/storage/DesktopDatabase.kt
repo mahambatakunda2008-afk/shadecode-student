@@ -33,6 +33,22 @@ class DesktopDatabase private constructor(
         }
     }
 
+    /** Replace the server's authoritative subject snapshot for this learner. */
+    @Synchronized
+    fun replaceSubjectsSnapshot(subjects: List<DesktopSubject>) {
+        connection.autoCommit = false
+        try {
+            connection.createStatement().use { it.executeUpdate("DELETE FROM subjects") }
+            subjects.forEach { saveSubject(it) }
+            connection.commit()
+        } catch (error: Throwable) {
+            connection.rollback()
+            throw error
+        } finally {
+            connection.autoCommit = true
+        }
+    }
+
     @Synchronized
     fun subjects(): List<DesktopSubject> =
         connection.prepareStatement("SELECT id, name, normalized_name, updated_at FROM subjects ORDER BY name COLLATE NOCASE").use { s ->
@@ -54,6 +70,25 @@ class DesktopDatabase private constructor(
             s.setString(4, lesson.title); s.setString(5, lesson.description); s.setString(6, lesson.difficulty)
             s.setString(7, lesson.blocksJson); s.setFloat(8, lesson.progress); s.setLong(9, lesson.updatedAt)
             s.executeUpdate()
+        }
+    }
+
+    /** Refresh remote lessons without touching learner progress or local-only lessons. */
+    @Synchronized
+    fun replaceRemoteLessonsForSubject(subjectId: String, lessons: List<DesktopLesson>) {
+        connection.autoCommit = false
+        try {
+            connection.prepareStatement("DELETE FROM lessons WHERE subject_id=? AND id NOT LIKE 'local:%'").use { statement ->
+                statement.setString(1, subjectId)
+                statement.executeUpdate()
+            }
+            lessons.forEach { saveLesson(it) }
+            connection.commit()
+        } catch (error: Throwable) {
+            connection.rollback()
+            throw error
+        } finally {
+            connection.autoCommit = true
         }
     }
 
