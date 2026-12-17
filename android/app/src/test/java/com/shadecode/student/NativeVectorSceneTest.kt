@@ -149,7 +149,7 @@ class NativeVectorSceneTest {
     }
 
     @Test fun namedCurriculumPresetsResolveToBoundedScenes() {
-        val names = listOf("forces", "waves", "graphs", "linear-graph", "quadratic-graph", "electrolysis", "refraction", "wave-interference", "circuits", "particles", "flowchart", "cells", "optics", "chemistry", "computing", "plant-cell", "titration", "series-circuit", "parallel-circuit", "convex-lens", "projectile-motion", "algorithm-trace")
+        val names = listOf("forces", "waves", "graphs", "linear-graph", "quadratic-graph", "electrolysis", "refraction", "wave-interference", "destructive-interference", "circuits", "particles", "flowchart", "cells", "optics", "chemistry", "computing", "plant-cell", "titration", "series-circuit", "parallel-circuit", "convex-lens", "projectile-motion", "algorithm-trace")
         names.forEach { name ->
             val scene = nativeVectorPreset(name)
                 ?: throw AssertionError("Missing preset: $name")
@@ -188,6 +188,12 @@ class NativeVectorSceneTest {
         assertEquals(20f, resultant.points[2].y)
         assertEquals(68f, waveOne.points[6].y)
         assertEquals(84f, resultant.points[6].y)
+        val cancellation = nativeVectorPreset("wave-cancellation")!!
+        val cancellationResult = cancellation.elements.first { it.id == "resultant" }
+        assertTrue(cancellationResult.points.all { it.y == 52f })
+        val inverseWave = cancellation.elements.first { it.id == "wave-two" }
+        assertEquals(68f, inverseWave.points[2].y)
+        assertEquals(36f, inverseWave.points[6].y)
         assertTrue(nativeVectorPreset("electrolysis")!!.elements.any { it.id == "electrolyte" })
         assertNull(nativeVectorPreset("invented-diagram"))
     }
