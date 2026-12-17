@@ -27,6 +27,32 @@ begin
     raise exception 'Completed-attempt idempotency guard is missing';
   end if;
 
+  if position('apply_verified_spaced_revision_progress' in lower(v_definition)) = 0 then
+    raise exception 'Quiz completion does not invoke verified spaced-retrieval progression';
+  end if;
+
+  declare
+    v_progress_definition text;
+  begin
+    select pg_get_functiondef(
+      'public.apply_verified_spaced_revision_progress(uuid,text,text,uuid,integer)'::regprocedure
+    ) into v_progress_definition;
+
+    if position('bool_and(data#>>''{metadata,correct}'' = ''true'')' in lower(v_progress_definition)) = 0 then
+      raise exception 'Revision progression does not require every question in an attempt to be correct';
+    end if;
+    if position('v_attempt_count < 3' in lower(v_progress_definition)) = 0
+       or position('interval ''2 days''' in lower(v_progress_definition)) = 0 then
+      raise exception 'Revision progression is missing the three-attempt/two-day threshold';
+    end if;
+    if position('interval ''1 day''' in lower(v_progress_definition)) = 0 then
+      raise exception 'Revision progression is missing its daily decrement cooldown';
+    end if;
+    if position('greatest(priority - 1, 1)' in lower(v_progress_definition)) = 0 then
+      raise exception 'Revision priority does not decrease gradually';
+    end if;
+  end;
+
   select pg_get_constraintdef(oid) into v_source_check
   from pg_constraint
   where conrelid = 'public.revision_queue'::regclass
