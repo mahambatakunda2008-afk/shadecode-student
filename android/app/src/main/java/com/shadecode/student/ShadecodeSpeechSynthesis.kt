@@ -161,7 +161,8 @@ internal fun ShadecodeSpeechSynthesisControls(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    val player = remember { ShadecodeSpeechAudioPlayer() }\n    val offlinePlayer = remember { NativeFliteSpeechPlayer() }
+    val player = remember { ShadecodeSpeechAudioPlayer() }
+    val offlinePlayer = remember { NativeFliteSpeechPlayer() }
     var textConsent by remember { mutableStateOf(false) }
     var speaking by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Offline English baseline or optional online neural voice. Online text is sent only after consent.") }
