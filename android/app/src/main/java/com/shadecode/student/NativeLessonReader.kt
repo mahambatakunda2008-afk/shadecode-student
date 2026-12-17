@@ -282,6 +282,24 @@ fun NativeLessonReader(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                val activeBlock = blocks[current.coerceIn(blocks.indices)]
+                val neuralSpeechText = buildList {
+                    add(lesson.title)
+                    add(activeBlock.title)
+                    add(activeBlock.content)
+                    activeBlock.formula?.let { add("Formula: ${speakMathNotation(it)}") }
+                    activeBlock.exampleQuestion?.let(::add)
+                    activeBlock.exampleAnswer?.let(::add)
+                    addAll(activeBlock.steps)
+                    addAll(activeBlock.options)
+                    activeBlock.answer?.let(::add)
+                }.filter { it.isNotBlank() }.joinToString(". ")
+                ShadecodeSpeechSynthesisControls(
+                    text = neuralSpeechText.take(3000),
+                    session = session,
+                    api = api,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
             }
         }
 
