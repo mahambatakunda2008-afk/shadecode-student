@@ -357,7 +357,7 @@ fun NativeExamSimulationScreen(
                     ) { Text("Next") }
                 }
                 Text(
-                    "${answers.size} of ${questions.size} questions answered",
+                    "${answers.values.count { it.isNotBlank() }} of ${questions.size} questions answered",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                 )
