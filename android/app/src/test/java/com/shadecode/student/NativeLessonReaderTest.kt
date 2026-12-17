@@ -60,6 +60,47 @@ class NativeLessonReaderTest {
         assertTrue(parseNativeLessonBlocks("""[null, 7, "text"]""").isEmpty())
     }
 
+
+    @Test fun readsTeacherAuthoredNativeVectorScenesWithoutLosingLessonText() {
+        val custom = parseNativeLessonBlocks(
+            """[
+              {
+                "type":"graph",
+                "title":"A force vector",
+                "content":"The arrow shows the direction of the applied force.",
+                "visual":{
+                  "width":100,
+                  "height":60,
+                  "description":"A force acting to the right",
+                  "durationMs":0,
+                  "elements":[
+                    {"id":"object","type":"circle","points":[{"x":25,"y":30}],"radius":7,"palette":"primary"},
+                    {"id":"force","type":"arrow","points":[{"x":35,"y":30},{"x":90,"y":30}],"label":"F","palette":"accent"}
+                  ]
+                }
+              }
+            ]""",
+        ).single()
+
+        assertEquals("graph", custom.type)
+        assertEquals("A force vector", custom.title)
+        assertEquals("The arrow shows the direction of the applied force.", custom.content)
+        assertTrue(custom.visual != null)
+        assertEquals(2, custom.visual?.elements?.size)
+        assertEquals("force", custom.visual?.elements?.get(1)?.id)
+        assertEquals("F", custom.visual?.elements?.get(1)?.label)
+    }
+
+    @Test fun resolvesTeacherAuthoredNamedPresetThroughTheBundledOfflineLibrary() {
+        val block = parseNativeLessonBlocks(
+            """[{"type":"graph","title":"Wave interference","content":"Two waves combine.","visual":{"preset":"destructive-interference"}}]""",
+        ).single()
+
+        assertTrue(block.visual != null)
+        assertTrue(block.visual?.elements?.isNotEmpty() == true)
+        assertTrue(block.visual?.description?.contains("Destructive", ignoreCase = true) == true)
+    }
+
     @Test fun blankOptionalExampleFieldsAreNotRenderedAsEmptyValues() {
         val block = parseNativeLessonBlocks(
             """[{"content":"A complete explanation.","example":{"question":" ","answer":"Useful reasoning"}}]""",
