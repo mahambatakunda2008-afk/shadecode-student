@@ -36,10 +36,10 @@ begin
   if not has_function_privilege('authenticated', v_signature, 'EXECUTE') then
     raise exception 'Authenticated users cannot execute focus completion';
   end if;
-end $;
+end $$;
 
 -- Prove that a retry cannot duplicate XP and break modes award none.
-do $
+do $$
 declare
   v_user_id uuid := gen_random_uuid();
   v_session_id uuid := gen_random_uuid();
@@ -71,5 +71,5 @@ begin
   if v_break->>'xpAwarded' <> '0' or v_xp <> 1 then
     raise exception 'Break session incorrectly awarded XP';
   end if;
-end $;
+end $$;
 rollback;
