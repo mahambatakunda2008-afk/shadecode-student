@@ -188,7 +188,7 @@ The first native rendering increment is now in the Android app.
 - `NativeVectorSceneView` renders the scene locally with Jetpack Compose Canvas and progressively reveals its elements. It does not require a web view, raster asset, remote renderer or network request.
 - A deterministic animation clock supports a reduced-motion final-frame mode.
 - `renderNativeVectorAscii` produces a bounded text-only fallback for constrained surfaces.
-- Lesson blocks accept an optional `visual` object. Existing lesson content remains compatible and readable when no visual exists or the visual is invalid.
-- Unit tests cover scene validation, coordinate bounds, animation timing, ASCII rendering and optional lesson-block integration.
+- `NativeVectorPresets` now supplies named offline diagrams for forces, waves, graphs, circuits, particle models, flowcharts, animal-cell structure, plane-mirror reflection, a beaker and an AND logic gate. Lesson blocks can reference a preset by name or carry explicit validated geometry.
+- Unit tests cover scene validation, coordinate bounds, animation timing, ASCII rendering for every preset, and optional lesson-block integration.
 
-The current production lesson records do not yet contain visual objects or media URLs. The new contract is additive; no existing lesson is falsely marked as illustrated. Authoring-side scene generation, semantic diagram presets, pause/replay controls, system motion preference integration, golden rendering tests and device profiling remain follow-up work. See `docs/NATIVE_ASCII_VECTOR_ENGINE.md` for the scene contract and constraints.
+The current production lesson records do not yet contain visual objects or media URLs. The new contract is additive; no existing lesson is falsely marked as illustrated. Teacher authoring and shared authoring-side validation, pause/replay controls, system motion preference integration, golden rendering tests and device profiling remain follow-up work. See `docs/NATIVE_ASCII_VECTOR_ENGINE.md` for the scene contract and constraints.
