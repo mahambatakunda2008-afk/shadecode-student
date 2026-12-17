@@ -112,6 +112,70 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
             ve("output-wire", "arrow", vp(68f, 53f), vp(91f, 53f)),
             ve("output-label", "text", vp(91f, 43f), label = "Y"),
         )
+        "plant-cell" -> listOf(
+            ve("cell-wall", "rect", vp(8f, 8f), vp(92f, 92f), palette = "secondary"),
+            ve("cell-membrane", "rect", vp(14f, 14f), vp(86f, 86f)),
+            ve("central-vacuole", "rect", vp(34f, 28f), vp(72f, 74f), palette = "muted"),
+            ve("nucleus", "circle", vp(25f, 35f), radius = 9f, palette = "accent"),
+            ve("chloroplast-1", "circle", vp(24f, 70f), radius = 5f, palette = "accent"),
+            ve("chloroplast-2", "circle", vp(77f, 24f), radius = 5f, palette = "accent"),
+            ve("chloroplast-3", "circle", vp(78f, 78f), radius = 5f, palette = "accent"),
+            ve("wall-label", "text", vp(4f, 5f), label = "cell wall"),
+            ve("vacuole-label", "text", vp(40f, 53f), label = "vacuole"),
+        )
+        "titration" -> listOf(
+            ve("stand-base", "line", vp(8f, 88f), vp(48f, 88f), palette = "secondary"),
+            ve("stand-rod", "line", vp(24f, 12f), vp(24f, 88f), palette = "secondary"),
+            ve("clamp", "line", vp(24f, 22f), vp(54f, 22f)),
+            ve("burette", "rect", vp(48f, 10f), vp(55f, 59f), palette = "accent"),
+            ve("tap", "line", vp(51f, 59f), vp(62f, 59f)),
+            ve("tip", "line", vp(55f, 59f), vp(55f, 68f)),
+            ve("drop", "circle", vp(55f, 72f), radius = 2f, palette = "accent"),
+            ve("flask-neck", "line", vp(46f, 78f), vp(64f, 78f)),
+            ve("flask-left", "line", vp(46f, 78f), vp(38f, 94f)),
+            ve("flask-right", "line", vp(64f, 78f), vp(72f, 94f)),
+            ve("flask-base", "line", vp(38f, 94f), vp(72f, 94f)),
+            ve("burette-label", "text", vp(59f, 18f), label = "burette"),
+            ve("flask-label", "text", vp(73f, 90f), label = "flask"),
+        )
+        "series-circuit" -> listOf(
+            ve("top-wire", "line", vp(18f, 20f), vp(38f, 20f)),
+            ve("lamp-1", "circle", vp(45f, 20f), radius = 7f, palette = "accent"),
+            ve("wire-1", "line", vp(52f, 20f), vp(72f, 20f)),
+            ve("lamp-2", "circle", vp(79f, 20f), radius = 7f, palette = "accent"),
+            ve("right-wire", "line", vp(79f, 27f), vp(79f, 72f)),
+            ve("bottom-wire", "line", vp(79f, 72f), vp(18f, 72f)),
+            ve("left-wire-top", "line", vp(18f, 20f), vp(18f, 43f)),
+            ve("cell-long", "line", vp(10f, 43f), vp(26f, 43f), palette = "secondary"),
+            ve("cell-short", "line", vp(13f, 50f), vp(23f, 50f), palette = "secondary"),
+            ve("left-wire-bottom", "line", vp(18f, 50f), vp(18f, 72f)),
+            ve("lamp-1-label", "text", vp(38f, 9f), label = "L1"),
+            ve("lamp-2-label", "text", vp(73f, 9f), label = "L2"),
+        )
+        "parallel-circuit" -> listOf(
+            ve("left-rail", "line", vp(20f, 18f), vp(20f, 82f)),
+            ve("right-rail", "line", vp(82f, 18f), vp(82f, 82f)),
+            ve("top-rail", "line", vp(20f, 18f), vp(82f, 18f)),
+            ve("bottom-rail", "line", vp(20f, 82f), vp(82f, 82f)),
+            ve("branch-1-left", "line", vp(20f, 38f), vp(38f, 38f)),
+            ve("lamp-1", "circle", vp(48f, 38f), radius = 7f, palette = "accent"),
+            ve("branch-1-right", "line", vp(55f, 38f), vp(82f, 38f)),
+            ve("branch-2-left", "line", vp(20f, 62f), vp(38f, 62f)),
+            ve("lamp-2", "circle", vp(48f, 62f), radius = 7f, palette = "accent"),
+            ve("branch-2-right", "line", vp(55f, 62f), vp(82f, 62f)),
+            ve("label-1", "text", vp(43f, 27f), label = "L1"),
+            ve("label-2", "text", vp(43f, 75f), label = "L2"),
+        )
+        "algorithm-trace" -> listOf(
+            ve("input", "rect", vp(30f, 5f), vp(70f, 20f), palette = "secondary"),
+            ve("input-label", "text", vp(39f, 15f), label = "Input n"),
+            ve("arrow-1", "arrow", vp(50f, 20f), vp(50f, 31f)),
+            ve("process", "rect", vp(26f, 31f), vp(74f, 49f), palette = "accent"),
+            ve("process-label", "text", vp(32f, 42f), label = "n = n + 1"),
+            ve("arrow-2", "arrow", vp(50f, 49f), vp(50f, 60f)),
+            ve("output", "rect", vp(30f, 60f), vp(70f, 78f), palette = "secondary"),
+            ve("output-label", "text", vp(38f, 71f), label = "Output n"),
+        )
         else -> return null
     }
     val description = when (key) {
@@ -124,6 +188,11 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
         "optics", "reflection" -> "A plane-mirror ray diagram showing the incident ray, normal and reflected ray."
         "chemistry", "beaker" -> "A beaker containing a solution with a visible liquid level and bubbles."
         "computing", "logic-gate" -> "A simple AND logic gate with two inputs and one output."
+        "plant-cell" -> "A simplified plant cell showing its cell wall, membrane, large vacuole and chloroplasts."
+        "titration" -> "A simplified titration setup with a burette above a conical flask."
+        "series-circuit" -> "A series circuit with two lamps in one continuous path."
+        "parallel-circuit" -> "A parallel circuit with two lamp branches across the same rails."
+        "algorithm-trace" -> "A simple input, process and output sequence for tracing an algorithm."
         else -> "A simple process flowchart from start through a process to end."
     }
     return NativeVectorScene(100f, 100f, description, elements)
