@@ -1,4 +1,4 @@
-import type { StudyPlan } from "@/lib/studyPlan/types";
+import type { StudyPlan, StudySession } from "@/lib/studyPlan/types";
 import { localFirstStore } from "@/lib/local-first/store";
 
 export interface LocalStudyPlanRecord {
