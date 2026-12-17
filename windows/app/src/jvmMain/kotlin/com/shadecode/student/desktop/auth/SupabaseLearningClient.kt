@@ -47,9 +47,34 @@ class SupabaseLearningClient(
         return DesktopLearningSnapshot(profile, subjects, lessonCount)
     }
 
+    /** Drain understood progress operations and acknowledge only confirmed server writes. */
+    fun syncPendingProgress(database: DesktopDatabase, limit: Int = 50): Int {
+        var synced = 0
+        database.pendingSync(limit).forEach { operation ->
+            if (operation.accountId != session.userId || operation.operation != "lesson_progress") return@forEach
+            val payload = runCatching { JSONObject(operation.payload) }.getOrNull() ?: return@forEach
+            val lessonId = payload.optString("lessonId")
+            if (!lessonId.matches(Regex("[0-9a-fA-F-]{36}"))) return@forEach
+            val requested = payload.optDouble("progress", -1.0)
+            if (requested !in 0.0..1.0) return@forEach
+            val percentage = (requested * 100.0).toInt().coerceIn(0, 100)
+            val response = request(
+                "PATCH",
+                "/rest/v1/learn_lessons?id=eq.${enc(lessonId)}&user_id=eq.${enc(session.userId)}",
+                JSONObject().put("progress", percentage).toString(),
+                "return=representation",
+            )
+            if (JSONArray(response).length() > 0) {
+                database.acknowledgeSync(operation.operationId)
+                synced++
+            }
+        }
+        return synced
+    }
+
     fun loadProfile(): DesktopLearnerProfile {
         val query = "/rest/v1/profiles?select=id,display_name,study_level,subjects,onboarding_completed&id=eq.${enc(session.userId)}&limit=1"
-        val rows = JSONArray(request(query))
+        val rows = JSONArray(request("GET", query))
         if (rows.length() == 0) {
             return DesktopLearnerProfile(session.userId, session.email, "Student", "upper-secondary", emptyList(), false)
         }
@@ -73,7 +98,7 @@ class SupabaseLearningClient(
     private fun loadSubjects(profile: DesktopLearnerProfile): List<DesktopSubject> {
         if (profile.subjects.isEmpty()) return emptyList()
         val rows = JSONArray(request(
-            "/rest/v1/subjects?select=id,name&user_id=eq.${enc(session.userId)}&order=name.asc",
+            "GET", "/rest/v1/subjects?select=id,name&user_id=eq.${enc(session.userId)}&order=name.asc",
         ))
         val allowed = profile.subjects.flatMap { code ->
             val normalized = code.trim().lowercase().replace('_', '-')
@@ -137,16 +162,20 @@ class SupabaseLearningClient(
         }
     }.getOrDefault(false)
 
-    private fun request(path: String): String {
+    private fun request(method: String, path: String, body: String? = null, prefer: String? = null): String {
         val connection = (URL(config.supabaseUrl.trimEnd('/') + path).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
+            requestMethod = method
             connectTimeout = connectTimeoutMs
             readTimeout = readTimeoutMs
             setRequestProperty("apikey", config.supabaseAnonKey)
             setRequestProperty("Authorization", "Bearer ${session.accessToken}")
             setRequestProperty("Accept", "application/json")
+            setRequestProperty("Content-Type", "application/json")
+            prefer?.let { setRequestProperty("Prefer", it) }
+            if (body != null) doOutput = true
         }
         try {
+            if (body != null) connection.outputStream.use { it.write(body.toByteArray(StandardCharsets.UTF_8)) }
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val payload = stream?.bufferedReader(StandardCharsets.UTF_8)?.use { it.readText() }.orEmpty()
