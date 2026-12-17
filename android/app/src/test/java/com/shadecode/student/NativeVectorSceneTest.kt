@@ -22,7 +22,7 @@ class NativeVectorSceneTest {
         assertEquals("arrow", scene.elements.first().type)
     }
 
-    @Test fun rejectsOversizedOrEmptyScenesAndDropsInvalidCoordinates() {
+    @Test fun rejectsOversizedOrEmptyScenesAndInvalidCoordinates() {
         assertNull(parseNativeVectorScene("""{"width":99999,"height":10,"elements":[{"type":"circle","points":[{"x":1,"y":1}]}]}"""))
         assertNull(parseNativeVectorScene("""{"width":100,"height":100,"elements":[]}"""))
         val scene = parseNativeVectorScene(
@@ -31,8 +31,12 @@ class NativeVectorSceneTest {
                 {"type":"line","points":[{"x":5,"y":5},{"x":90,"y":90}]}
             ]}""",
         )
-        assertNotNull(scene)
-        assertEquals(1, scene!!.elements.size)
+        assertNull(scene)
+        val diagnostics = validateNativeVectorScene(
+            """{"width":100,"height":100,"elements":[{"type":"line","points":[{"x":-1,"y":2},{"x":20,"y":20}]}]}""",
+        )
+        assertFalse(diagnostics.isValid)
+        assertTrue(diagnostics.errors.any { it.contains("outside the scene") })
     }
 
     @Test fun animationClockIsBoundedAndHonoursReducedMotion() {
@@ -108,6 +112,45 @@ class NativeVectorSceneTest {
             """[{"type":"concept","content":"A force changes motion."}]""",
         )
         assertEquals(null, legacy.single().visual)
+    }
+
+
+    @Test fun strictAuthoringValidationRejectsMalformedScenesWithActionableErrors() {
+        val valid = """{"width":100,"height":80,"description":"Valid diagram","elements":[
+            {"id":"axis","type":"line","points":[{"x":0,"y":40},{"x":100,"y":40}],"palette":"primary"}
+        ]}"""
+        val result = validateNativeVectorScene(valid)
+        assertTrue(result.isValid)
+        assertNotNull(result.scene)
+        assertTrue(result.errors.isEmpty())
+
+        val invalid = """{"width":100,"height":80,"elements":[
+            {"id":"axis","type":"line","points":[{"x":0,"y":40},{"x":120,"y":40}],"palette":"neon"},
+            {"id":"axis","type":"circle","points":[{"x":50,"y":40}],"radius":0}
+        ]}"""
+        val rejected = validateNativeVectorScene(invalid)
+        assertFalse(rejected.isValid)
+        assertNull(rejected.scene)
+        assertTrue(rejected.errors.any { it.contains("outside the scene") })
+        assertTrue(rejected.errors.any { it.contains("palette") })
+        assertTrue(rejected.errors.any { it.contains("duplicated") })
+        assertTrue(rejected.errors.any { it.contains("radius") })
+        assertNull(parseNativeVectorScene(invalid))
+    }
+
+    @Test fun strictAuthoringValidationAcceptsPresetsAndRejectsMalformedPresetNames() {
+        assertTrue(validateNativeVectorScene("""{"preset":"waves"}""").isValid)
+        val unknown = validateNativeVectorScene("""{"preset":"not-a-preset"}""")
+        assertFalse(unknown.isValid)
+        assertTrue(unknown.errors.single().contains("Unknown vector preset"))
+    }
+
+    @Test fun strictAuthoringValidationEnforcesSceneAndElementLimits() {
+        val tooLongLabel = """{"elements":[{"type":"text","label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","points":[{"x":5,"y":5}]}]}"""
+        assertTrue(validateNativeVectorScene(tooLongLabel).errors.any { it.contains("120 characters") })
+        val tooManyPoints = (0..64).joinToString(",") { """{"x":1,"y":1}""" }
+        val excessive = """{"elements":[{"type":"polyline","points":[$tooManyPoints]}]}"""
+        assertTrue(validateNativeVectorScene(excessive).errors.any { it.contains("number of points") })
     }
 
 }
