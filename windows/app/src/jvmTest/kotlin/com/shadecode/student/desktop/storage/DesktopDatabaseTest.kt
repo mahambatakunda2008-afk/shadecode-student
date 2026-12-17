@@ -66,6 +66,32 @@ class DesktopDatabaseTest {
     }
 
     @Test
+    fun remoteLessonRefreshPreservesProgressAndLocalLessons() {
+        val root = Files.createTempDirectory("shadecode-refresh-test")
+        DesktopDatabase.open(root, "learner-a").use { database ->
+            database.saveSubject(DesktopSubject("physics", "Physics", "physics", 1L))
+            database.saveLesson(
+                DesktopLesson("remote-1", "physics", "Motion", "Velocity", "", "standard", """[{"content":"Velocity is displacement per time."}]""", updatedAt = 2L),
+            )
+            database.saveLesson(
+                DesktopLesson("local:note-1", "physics", "Notes", "My revision note", "", "local", """[{"content":"Remember the vector direction."}]""", updatedAt = 3L),
+            )
+            database.saveProgressAndEnqueue(
+                DesktopLessonProgress("learner-a", "remote-1", "physics", 0.75f, false, 4L),
+                PendingSyncOperation("progress-1", "learner-a", "lesson_progress", """{"lessonId":"remote-1","progress":0.75}""", 4L),
+            )
+            database.replaceRemoteLessonsForSubject(
+                "physics",
+                listOf(DesktopLesson("remote-2", "physics", "Forces", "Newton's laws", "", "standard", """[{"content":"A resultant force changes momentum."}]""", updatedAt = 5L)),
+            )
+            assertEquals(listOf("remote-2", "local:note-1"), database.lessonsForSubject("physics").map { it.id }.sorted())
+            assertEquals(0.75f, database.progressForLesson("remote-1")?.progress)
+            assertEquals(1, database.pendingSync().size)
+        }
+        root.toFile().deleteRecursively()
+    }
+
+    @Test
     fun duplicateOutboxOperationIsIdempotent() {
         val root = Files.createTempDirectory("shadecode-outbox-test")
         val operation = PendingSyncOperation("stable-op", "learner-a", "lesson.updated", """{"v":1}""", 10L)
