@@ -45,7 +45,7 @@ object NativeExamAttemptStore {
                 reportJson = json.optString("reportJson").takeIf { it.isNotBlank() },
             )
         }.getOrNull() ?: return null
-        dao.save(imported)
+        dao.savePreservingCompletedHistory(imported)
         prefs.edit().remove(legacyKey(userId)).commit()
         return imported.toSavedAttempt()
     }
@@ -61,7 +61,7 @@ object NativeExamAttemptStore {
         dao.savePreservingCompletedHistory(
             NativeExamAttemptEntity(
                 accountId = userId,
-                attemptId = attemptId.ifBlank { previous?.attemptId ?: UUID.randomUUID().toString() },
+                attemptId = attemptId.ifBlank { UUID.randomUUID().toString() },
                 subject = subject, paperJson = paperJson, questionsJson = questionsJson,
                 answersJson = answersJson, secondsLeft = secondsLeft.coerceAtLeast(0),
                 taking = taking, savedAt = System.currentTimeMillis(),
