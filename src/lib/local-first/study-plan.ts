@@ -50,3 +50,66 @@ export async function clearLocalStudyPlan(userId: string): Promise<void> {
     deletedAt: Date.now(),
   });
 }
+
+
+export interface StudyPlanProgressRecord {
+  planId: string;
+  completedSessionIds: string[];
+  actualDurationMinutesBySession: Record<string, number>;
+  updatedAt: string;
+}
+
+export const studyPlanProgressRecordId = (userId: string, planId: string) =>
+  `study-plan-progress:${userId}:${planId}`;
+
+export function completedStudyPlanSessions(
+  plan: StudyPlan,
+  progress: StudyPlanProgressRecord | null,
+): StudySession[] {
+  if (!progress || progress.planId !== plan.id) return [];
+  const completedIds = new Set(progress.completedSessionIds);
+  const actualDurations = progress.actualDurationMinutesBySession ?? {};
+  return plan.weeklySchedules.flatMap((week) => week.sessions)
+    .filter((session) => completedIds.has(session.id))
+    .map((session) => ({
+      ...session,
+      completed: true,
+      ...(Number.isFinite(actualDurations[session.id]) && actualDurations[session.id] > 0
+        ? { actualDurationMinutes: actualDurations[session.id] }
+        : {}),
+    }));
+}
+
+export async function readStudyPlanProgress(
+  userId: string,
+  planId: string,
+): Promise<StudyPlanProgressRecord | null> {
+  if (!userId || !planId) return null;
+  const record = await localFirstStore.get<StudyPlanProgressRecord>(studyPlanProgressRecordId(userId, planId));
+  if (!record || record.userId !== userId || record.entity !== "study_state" || record.deletedAt) return null;
+  if (record.payload?.planId !== planId || !Array.isArray(record.payload.completedSessionIds)) return null;
+  return record.payload;
+}
+
+export async function completeStudyPlanSession(
+  userId: string,
+  plan: StudyPlan,
+  sessionId: string,
+  actualDurationMinutes?: number,
+): Promise<StudyPlanProgressRecord> {
+  if (!userId || !isStudyPlanOwnedBy(plan, userId)) throw new Error("Study session completion requires the authenticated plan owner");
+  const exists = plan.weeklySchedules.some((week) => week.sessions.some((session) => session.id === sessionId));
+  if (!exists) throw new Error("Study session does not belong to this plan");
+  if (actualDurationMinutes !== undefined && (!Number.isFinite(actualDurationMinutes) || actualDurationMinutes <= 0 || actualDurationMinutes > 1440)) {
+    throw new Error("Actual study duration must be between 1 and 1440 minutes");
+  }
+  const id = studyPlanProgressRecordId(userId, plan.id);
+  const existing = await readStudyPlanProgress(userId, plan.id);
+  const completedSessionIds = [...new Set([...(existing?.completedSessionIds ?? []), sessionId])];
+  const actualDurationMinutesBySession = { ...(existing?.actualDurationMinutesBySession ?? {}) };
+  if (actualDurationMinutes !== undefined) actualDurationMinutesBySession[sessionId] = actualDurationMinutes;
+  const updatedAt = new Date().toISOString();
+  const payload: StudyPlanProgressRecord = { planId: plan.id, completedSessionIds, actualDurationMinutesBySession, updatedAt };
+  await localFirstStore.upsert({ id, entity: "study_state", entityId: id, userId, payload });
+  return payload;
+}
