@@ -229,7 +229,7 @@ object NativeOfflinePaperStore {
                 }
             }
             val code = connection.responseCode
-            if (code == HttpURLConnection.HTTP_REQUESTED_RANGE_NOT_SATISFIABLE && resumeOffset > 0L) {
+            if (code == 416 && resumeOffset > 0L) {
                 temp.delete()
                 metadataFile.delete()
                 throw IllegalStateException("The saved partial no longer matches the paper source. Retry the download.")
