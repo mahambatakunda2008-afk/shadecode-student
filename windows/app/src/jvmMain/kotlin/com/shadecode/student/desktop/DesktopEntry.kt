@@ -1,0 +1,82 @@
+package com.shadecode.student.desktop
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import com.shadecode.student.desktop.auth.DesktopAccountSession
+import com.shadecode.student.desktop.auth.DesktopAppConfig
+import com.shadecode.student.desktop.auth.RestoredAccount
+import com.shadecode.student.desktop.auth.SignInScreen
+
+@Composable
+fun DesktopEntry() {
+    val accountManager = remember { DesktopAccountSession() }
+    var account by remember { mutableStateOf<RestoredAccount?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var config by remember { mutableStateOf(DesktopAppConfig("", "")) }
+
+    DisposableEffect(accountManager) {
+        config = runCatching { accountManager.config() }.getOrDefault(DesktopAppConfig("", ""))
+        val restoreThread = Thread({
+            try {
+                account = accountManager.restore()
+            } catch (failure: Exception) {
+                error = failure.message ?: "The saved session could not be restored."
+            } finally {
+                loading = false
+            }
+        }, "shadecode-session-restore").apply { isDaemon = true }
+        restoreThread.start()
+        onDispose { accountManager.close() }
+    }
+
+    when {
+        loading -> Surface(Modifier.fillMaxSize(), color = Color(0xFF0A1020)) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = Color(0xFF62D9F5))
+            }
+        }
+        account != null -> LearningWorkspace(accountEmail = account!!.session.email)
+        else -> SignInScreen(
+            initialConfig = config,
+            busy = busy,
+            error = error,
+            onSaveConfig = { updated ->
+                try {
+                    accountManager.saveConfig(updated)
+                    config = updated
+                    error = null
+                } catch (failure: Exception) {
+                    error = failure.message ?: "Could not save the service connection."
+                }
+            },
+            onSignIn = { email, password ->
+                busy = true
+                error = null
+                Thread({
+                    try {
+                        account = accountManager.signIn(email, password)
+                    } catch (failure: Exception) {
+                        error = failure.message ?: "Sign-in failed. Check your connection and details."
+                    } finally {
+                        busy = false
+                    }
+                }, "shadecode-sign-in").apply { isDaemon = true }.start()
+            },
+        )
+    }
+}
