@@ -1687,7 +1687,11 @@ internal fun SnapExtractScreen(padding: PaddingValues, session: NativeSession, s
         }
     }
     LaunchedEffect(selectedImage) {
-        val uri = selectedImage ?: run { imagePreview = null; visualSourceBitmap = null; return@LaunchedEffect }
+        val uri = selectedImage ?: run {
+            imagePreview = null
+            visualSourceBitmap = null
+            return@LaunchedEffect
+        }
         val decoded = withContext(Dispatchers.IO) {
             try {
                 val resolver = context.contentResolver
@@ -1705,30 +1709,19 @@ internal fun SnapExtractScreen(padding: PaddingValues, session: NativeSession, s
         }
         imagePreview = decoded?.first
         visualSourceBitmap = decoded?.second
-    }
-    fun processSelectedImage(uri: Uri) {
-        selectedImage = uri
-        activeArtifactId = null
-        artifactTitle = ""
-        rawOcr = ""
-        editableText = ""
-        extractionRegions = emptyList()
-        visualRegions = emptyList()
-        selectedVisualRegionIds = emptySet()
-        visualCropBytes = emptyMap()
-        visualCropPreviews = emptyMap()
-        extractionEngine = null
-        processing = true
-        message = "Reading image locally…"
-        var recognizerToClose: com.google.mlkit.vision.text.TextRecognizer? = null
+        val sourceBitmap = decoded?.second
+        if (sourceBitmap == null) {
+            processing = false
+            message = "Could not decode this image. Choose another photo or screenshot."
+            return@LaunchedEffect
+        }
         try {
-            val image = InputImage.fromFilePath(context, uri)
+            val image = InputImage.fromBitmap(sourceBitmap, 0)
             val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-            recognizerToClose = recognizer
             activeRecognizer.getAndSet(recognizer)?.close()
             recognizer.process(image)
                 .addOnSuccessListener { result ->
-                    if (screenActive.get()) {
+                    if (screenActive.get() && selectedImage == uri) {
                         rawOcr = result.text
                         editableText = result.text
                         extractionEngine = "Google ML Kit Text Recognition (bundled Latin model)"
@@ -1754,24 +1747,37 @@ internal fun SnapExtractScreen(padding: PaddingValues, session: NativeSession, s
                     if (activeRecognizer.compareAndSet(recognizer, null)) recognizer.close()
                 }
                 .addOnFailureListener { error ->
-                    if (screenActive.get()) {
+                    if (screenActive.get() && selectedImage == uri) {
                         message = "Could not read this image: ${error.localizedMessage ?: "OCR failed"}"
                         processing = false
                     }
                     if (activeRecognizer.compareAndSet(recognizer, null)) recognizer.close()
                 }
         } catch (error: Exception) {
-            recognizerToClose?.let {
-                if (activeRecognizer.compareAndSet(it, null)) it.close()
-            }
-            if (screenActive.get()) {
-                message = "Could not open image: ${error.localizedMessage ?: "unsupported image"}"
+            if (screenActive.get() && selectedImage == uri) {
+                message = "Could not start local OCR: ${error.localizedMessage ?: "OCR unavailable"}"
                 processing = false
             }
         }
     }
 
-    var cameraCaptureUri by remember { mutableStateOf<Uri?>(null) }
+    fun processSelectedImage(uri: Uri) {
+        selectedImage = uri
+        activeArtifactId = null
+        artifactTitle = ""
+        rawOcr = ""
+        editableText = ""
+        extractionRegions = emptyList()
+        visualRegions = emptyList()
+        selectedVisualRegionIds = emptySet()
+        visualCropBytes = emptyMap()
+        visualCropPreviews = emptyMap()
+        extractionEngine = null
+        processing = true
+        message = "Preparing image and reading it locally…"
+    }
+
+        var cameraCaptureUri by remember { mutableStateOf<Uri?>(null) }
     val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { captured ->
         val uri = cameraCaptureUri
         if (captured && uri != null) {
