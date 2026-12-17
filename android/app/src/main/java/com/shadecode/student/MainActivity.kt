@@ -116,6 +116,16 @@ private fun ShadecodeStudentNative(context: Context, initialDestination: String?
         Surface(Modifier.fillMaxSize(), color = ShadeBackground) {
             val store = remember { NativeStore(context) }
             val scope = rememberCoroutineScope()
+            val lifecycleOwner = LocalLifecycleOwner.current
+            DisposableEffect(lifecycleOwner) {
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_RESUME) {
+                        scope.launch(Dispatchers.IO) { NativeDataUsageTracker.sample(context) }
+                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+            }
             var session by remember { mutableStateOf<NativeSession?>(null) }
             var restoring by remember { mutableStateOf(true) }
             LaunchedEffect(Unit) {
