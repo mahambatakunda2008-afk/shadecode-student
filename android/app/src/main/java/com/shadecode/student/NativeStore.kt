@@ -25,6 +25,17 @@ class NativeStore(private val context: Context) {
 
     fun context(): Context = context
 
+    /** Device-local preferred time for study-plan reminders. Blank means reminders are not scheduled. */
+    suspend fun saveStudyPlanReminderTime(accountId: String, time: String) {
+        require(accountId.isNotBlank())
+        val normalized = time.trim()
+        if (normalized.isNotBlank()) java.time.LocalTime.parse(normalized)
+        context.nativeStore.edit { it[stringPreferencesKey("study_plan_reminder_time_$accountId")] = normalized }
+    }
+
+    suspend fun readStudyPlanReminderTime(accountId: String): String =
+        context.nativeStore.data.first()[stringPreferencesKey("study_plan_reminder_time_$accountId")].orEmpty()
+
     suspend fun saveNotificationCache(accountId: String, notifications: List<NativeNotificationItem>) {
         val encoded = JSONArray().apply {
             notifications.take(100).forEach { item ->
