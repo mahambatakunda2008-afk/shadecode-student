@@ -19,10 +19,10 @@ create table if not exists public.speech_pronunciation_contributions (
     written_form !~ '[[:space:]]'
   ),
   engine_form text not null check (length(engine_form) between 1 and 160),
-  language text not null check (language in ('SHONA','NDEBELE','NDAU','TONGA','KALANGA','ENGLISH')),
+  language text not null check (language in ('SHONA','NDEBELE','NDAU','TONGA','KALANGA','ENGLISH_ZIMBABWE')),
   region_tags text[] not null default '{}',
   register text not null default 'UNKNOWN' check (
-    register in ('UNKNOWN','FORMAL','CONVERSATIONAL','URBAN','YOUTH','ACADEMIC')
+    register in ('UNKNOWN','FORMAL','CONVERSATIONAL','URBAN','YOUTH_SLANG','ACADEMIC')
   ),
   source_reference text not null check (length(source_reference) between 1 and 240),
   rights_basis text not null check (rights_basis in ('TEXT_ONLY','PUBLIC_LICENSE','SPEAKER_CONSENTED')),
