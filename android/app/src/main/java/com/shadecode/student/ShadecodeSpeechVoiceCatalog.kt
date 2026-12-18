@@ -56,6 +56,12 @@ internal object ShadecodeSpeechVoiceCatalog {
     fun availableFor(language: ShadecodeSpeechLanguage): List<ShadecodeSpeechVoicePack> =
         approvedPacks.filter { it.language == language && it.releaseEligible }
 
+    fun createInstalledOfflinePlayer(
+        packId: String,
+        modelRoot: File,
+    ): NativeOfflineSpeechPlayer? =
+        createInstalledVitsEngine(packId, modelRoot)?.let(::NativeOfflineSpeechPlayer)
+
     fun createInstalledVitsEngine(
         packId: String,
         modelRoot: File,
