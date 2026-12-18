@@ -107,6 +107,7 @@ Deno.serve(async (request: Request) => {
           .eq("id", contributionId)
           .eq("contributor_user_id", user.id)
           .eq("revision", existing.revision)
+          .eq("status", "NEEDS_CHANGES")
           .select("id, status, revision, created_at, updated_at")
           .maybeSingle();
         if (updateError) throw updateError;
