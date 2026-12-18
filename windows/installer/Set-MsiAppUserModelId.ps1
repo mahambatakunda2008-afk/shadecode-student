@@ -59,14 +59,14 @@ try {
     $stage = 'read MSI Shortcut table'
     $shortcutRows = @(Export-MsiTableRows 'Shortcut')
     $shortcutMatches = @($shortcutRows | Where-Object {
-        $shortcutName = [string]$_.PSObject.Properties['Name'].Value
+        $shortcutName = [string]$_.Name
         -not [string]::IsNullOrWhiteSpace($shortcutName) -and
             ($shortcutName -eq 'Shadecode Student' -or $shortcutName.StartsWith('Shadecode Student|', [StringComparison]::OrdinalIgnoreCase))
     })
     if ($shortcutMatches.Count -ne 1) {
         $names = ($shortcutRows | ForEach-Object {
-            $nameProperty = $_.PSObject.Properties['Name']
-            if ($null -eq $nameProperty) { '<Name column missing>' } elseif ([string]::IsNullOrWhiteSpace([string]$nameProperty.Value)) { '<empty Name>' } else { [string]$nameProperty.Value }
+            $nameValue = [string]$_.Name
+            if ([string]::IsNullOrWhiteSpace($nameValue)) { '<empty Name>' } else { $nameValue }
         }) -join ', '
         $columns = if ($shortcutRows.Count -gt 0) { ($shortcutRows[0].PSObject.Properties.Name) -join ', ' } else { '<no rows exported>' }
         throw "Expected exactly one 'Shadecode Student' Start Menu shortcut; found $($shortcutMatches.Count). MSI shortcut names: $names. Exported columns: $columns"
