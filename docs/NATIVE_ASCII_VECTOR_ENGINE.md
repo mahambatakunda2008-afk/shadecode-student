@@ -7,7 +7,7 @@ The Android lesson reader can render small, structured educational visuals witho
 ## Current implementation
 
 - `NativeVectorScene.kt` defines a bounded scene model, strict authoring validator and parser. `docs/native-vector-scene.schema.json` publishes the same primitive, preset and size contract for future teacher-side authoring tools. `validateNativeVectorScene` returns actionable diagnostics for malformed JSON, unsupported primitives/palettes, duplicate IDs, invalid geometry and exceeded limits. The parser uses this same validation gate rather than silently dropping malformed authored elements.
-- `NativeVectorPresets.kt` provides named, deterministic offline presets for forces, transverse waves, coordinate graphs, simple circuits, particle models, process flowcharts, animal-cell structure, plane-mirror reflection, a beaker, an AND logic gate, plant-cell structure, titration apparatus, an electrolytic cell, refraction, constructive and destructive wave interference, series and parallel circuits, a convex-lens ray diagram, projectile motion, and a simple algorithm trace. It also includes explicit linear-function and quadratic/parabola graph presets with axes, reference grids and curve labels.
+- `NativeVectorPresets.kt` provides named, deterministic offline presets for forces, transverse waves, coordinate graphs, simple circuits, particle models, process flowcharts, animal-cell structure, plane-mirror reflection, a beaker, an AND logic gate, plant-cell structure, titration apparatus, an electrolytic cell, refraction, coherent point sources, constructive and destructive wave interference, series and parallel circuits, a convex-lens ray diagram, projectile motion, and a simple algorithm trace. It also includes explicit linear-function and quadratic/parabola graph presets with axes, reference grids and curve labels.
 - Lesson blocks can use `"visual": {"preset": "transverse-wave"}` instead of repeating raw geometry. Unknown preset names are ignored safely, leaving lesson text intact.
 - Supported primitives: line, arrow, polyline, circle, rectangle and text.
 - Scene dimensions are bounded to 1..4096 units; a scene is limited to 128 elements, 64 points per element, 64-character IDs, 120-character labels, and a 500-character description.
@@ -85,3 +85,8 @@ Teacher authoring and generation must emit validated scene objects before learne
 ### Diffraction preset
 
 The `diffraction` preset shows incoming plane wavefronts passing through a narrow opening and spreading beyond a barrier. It is intentionally available for explicit authoring rather than auto-attached to the mixed reflection/refraction/diffraction concept block.
+
+
+### Coherent wave sources
+
+The `coherent-sources` preset is available for explicit teacher authoring. It shows two point sources emitting matched circular wavefronts, with labels for equal frequency and constant phase difference. It does not claim to plot nodal lines or a measured interference intensity map. The live waves lesson's superposition paragraph explains coherent sources, constructive interference and destructive interference together, so the preset is deliberately not auto-attached to that mixed paragraph.

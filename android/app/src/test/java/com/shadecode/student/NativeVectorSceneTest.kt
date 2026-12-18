@@ -517,6 +517,34 @@ class NativeVectorSceneTest {
         assertNull(nativeCurriculumVisualForBlock("concept", exact.replace("compressions and rarefactions", "compressions")))
     }
 
+    @Test fun coherentSourcesPresetShowsMatchedWavefrontsAndSourceConditions() {
+        val scene = nativeVectorPreset("coherent-sources")!!
+        val elements = scene.elements.associateBy { it.id }
+        val sourceOne = elements.getValue("source-one").points.single()
+        val sourceTwo = elements.getValue("source-two").points.single()
+        assertEquals(28f, sourceOne.x)
+        assertEquals(72f, sourceTwo.x)
+        assertEquals(sourceOne.y, sourceTwo.y)
+        assertEquals(14f, elements.getValue("source-one-front-near").radius)
+        assertEquals(14f, elements.getValue("source-two-front-near").radius)
+        assertEquals(27f, elements.getValue("source-one-front-far").radius)
+        assertEquals(27f, elements.getValue("source-two-front-far").radius)
+        assertEquals("same frequency", elements.getValue("frequency-label").label)
+        assertEquals("constant phase difference", elements.getValue("phase-label").label)
+        assertTrue(scene.description.contains("coherent point sources"))
+        assertTrue(renderNativeVectorAscii(scene, 48, 18).isNotBlank())
+    }
+
+    @Test fun coherentSourcesPresetRemainsExplicitForMixedSuperpositionExplanation() {
+        val mixed = "When waves overlap, the resultant displacement is the algebraic sum of their individual displacements. Constructive interference occurs when displacements reinforce; destructive interference occurs when they oppose. For sustained clear interference, the sources should be coherent, meaning they have the same frequency and a constant phase difference."
+        assertNull(nativeCurriculumVisualForBlock("concept", mixed))
+        val authored = parseNativeLessonBlocks(
+            """[{"type":"graph","content":"Two coherent sources emit waves.","visual":{"preset":"coherent-sources"}}]""",
+        ).single()
+        assertNotNull(authored.visual)
+        assertTrue(authored.visual!!.elements.any { it.id == "source-one-front-near" })
+    }
+
     @Test fun diffractionPresetShowsIncomingPlaneFrontsAndSpreadingBeyondTheGap() {
         val scene = nativeVectorPreset("diffraction")!!
         val elements = scene.elements.associateBy { it.id }

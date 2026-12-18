@@ -49,6 +49,20 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
             ve("rarefaction", "text", vp(40f, 82f), label = "rarefaction", palette = "secondary"),
             ve("compression-right", "text", vp(76f, 82f), label = "compression", palette = "secondary"),
         )
+        "coherent-sources", "coherent-wave-sources" -> listOf(
+            // Equal-radius wavefronts are emitted in step by two sources with
+            // the same frequency and a fixed phase relationship.
+            ve("source-one", "circle", vp(28f, 52f), radius = 3f, palette = "accent"),
+            ve("source-two", "circle", vp(72f, 52f), radius = 3f, palette = "accent"),
+            ve("source-one-front-near", "circle", vp(28f, 52f), radius = 14f, palette = "secondary"),
+            ve("source-one-front-far", "circle", vp(28f, 52f), radius = 27f, palette = "secondary"),
+            ve("source-two-front-near", "circle", vp(72f, 52f), radius = 14f, palette = "secondary"),
+            ve("source-two-front-far", "circle", vp(72f, 52f), radius = 27f, palette = "secondary"),
+            ve("source-one-label", "text", vp(20f, 64f), label = "S1"),
+            ve("source-two-label", "text", vp(76f, 64f), label = "S2"),
+            ve("frequency-label", "text", vp(8f, 8f), label = "same frequency"),
+            ve("phase-label", "text", vp(8f, 91f), label = "constant phase difference", palette = "secondary"),
+        )
         "diffraction", "diffraction-wave" -> listOf(
             // Plane wavefronts approach a narrow opening in a barrier. Beyond
             // the opening, curved fronts spread into the region behind it.
@@ -424,6 +438,7 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
         "forces", "force-vector" -> "A body with force, weight and normal reaction vectors."
         "longitudinal-wave", "longitudinal" -> "A longitudinal particle model showing compressions and rarefactions along the direction of energy transfer."
         "diffraction", "diffraction-wave" -> "Plane wavefronts pass through a narrow gap and spread into the region beyond the barrier."
+        "coherent-sources", "coherent-wave-sources" -> "Two coherent point sources emit equal-frequency wavefronts with a constant phase difference."
         "waves", "transverse-wave" -> "A transverse wave showing its equilibrium line, crest and amplitude."
         "graphs", "coordinate-graph" -> "A coordinate graph with labelled axes and a rising curve."
         "linear-graph", "line-graph", "linear-function" -> "A straight-line graph crossing the origin, with axes and a reference grid."
