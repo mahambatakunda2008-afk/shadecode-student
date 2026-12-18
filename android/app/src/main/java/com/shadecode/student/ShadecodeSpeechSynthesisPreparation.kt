@@ -37,3 +37,60 @@ internal fun prepareShadecodeSpeechSynthesis(
         unmatchedWordCount = pronunciation.unmatchedWordCount,
     )
 }
+
+
+/**
+ * Prepares transcript tokens using only decisive word-level language evidence.
+ * Uncertain and differently labelled spans are copied byte-for-byte at the
+ * Kotlin String level. Whitespace is carried by each token, not reconstructed.
+ */
+internal fun prepareShadecodeSpeechSynthesisFromTokens(
+    originalText: String,
+    tokens: List<ShadecodeSpeechTokenEvidence>,
+    entries: List<ShadecodeSpeechPronunciationEntry> = emptyList(),
+    maxChunkLength: Int = 220,
+): ShadecodeSpeechSynthesisPreparation {
+    require(tokens.joinToString(separator = "") { it.surface + it.whitespaceAfter } == originalText) {
+        "Speech token evidence must cover the original text exactly."
+    }
+    // Also validates ordering and the same confidence/ambiguity policy used by
+    // transcript interpretation.
+    ShadecodeSpeechCodeSwitchDetector.analyze(tokens)
+
+    val appliedIds = linkedSetOf<String>()
+    var unmatched = 0
+    val engineText = buildString {
+        tokens.forEach { token ->
+            val decision = ShadecodeSpeechLanguageRouter.route(token.hypotheses)
+            val replacement = if (decision.isUncertain ||
+                decision.language == ShadecodeSpeechLanguage.UNKNOWN
+            ) {
+                token.surface
+            } else {
+                val result = ShadecodeSpeechPronunciation.prepare(
+                    originalText = token.surface,
+                    entries = entries,
+                    language = decision.language,
+                    style = token.style,
+                )
+                appliedIds += result.appliedEntryIds
+                unmatched += result.unmatchedWordCount
+                result.engineText
+            }
+            append(replacement)
+            append(token.whitespaceAfter)
+        }
+    }
+
+    return ShadecodeSpeechSynthesisPreparation(
+        originalText = originalText,
+        engineText = engineText,
+        chunks = prepareNativeSpeechText(
+            title = "",
+            content = engineText,
+            maxChunkLength = maxChunkLength,
+        ),
+        appliedPronunciationEntryIds = appliedIds.toList(),
+        unmatchedWordCount = unmatched,
+    )
+}
