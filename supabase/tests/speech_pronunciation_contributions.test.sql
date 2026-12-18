@@ -284,8 +284,72 @@ begin
 end
 $$;
 
+-- The quota RPC is private to the server role and atomically caps each
+-- authenticated user at eight submissions and thirty reviews per hour.
+do $
+declare
+  allowed boolean;
+  i integer;
+begin
+  if has_function_privilege('anon', 'public.consume_speech_pronunciation_quota(uuid,text)', 'EXECUTE') then
+    raise exception 'anon unexpectedly has quota RPC access';
+  end if;
+  if has_function_privilege('authenticated', 'public.consume_speech_pronunciation_quota(uuid,text)', 'EXECUTE') then
+    raise exception 'authenticated unexpectedly has quota RPC access';
+  end if;
+  if not has_function_privilege('service_role', 'public.consume_speech_pronunciation_quota(uuid,text)', 'EXECUTE') then
+    raise exception 'service_role is missing quota RPC access';
+  end if;
+
+  for i in 1..8 loop
+    select public.consume_speech_pronunciation_quota(
+      '00000000-0000-4000-8000-000000000001', 'submit'
+    ) into allowed;
+    if not allowed then raise exception 'Submission quota blocked before limit'; end if;
+  end loop;
+  select public.consume_speech_pronunciation_quota(
+    '00000000-0000-4000-8000-000000000001', 'submit'
+  ) into allowed;
+  if allowed then raise exception 'Submission quota exceeded its limit'; end if;
+
+  for i in 1..30 loop
+    select public.consume_speech_pronunciation_quota(
+      '00000000-0000-4000-8000-000000000002', 'review'
+    ) into allowed;
+    if not allowed then raise exception 'Review quota blocked before limit'; end if;
+  end loop;
+  select public.consume_speech_pronunciation_quota(
+    '00000000-0000-4000-8000-000000000002', 'review'
+  ) into allowed;
+  if allowed then raise exception 'Review quota exceeded its limit'; end if;
+end
+$;
+update public.speech_pronunciation_usage
+   set window_started_at = now() - interval '2 hours',
+       submissions_count = 8,
+       reviews_count = 30
+ where user_id = '00000000-0000-4000-8000-000000000001';
+do $
+declare
+  allowed boolean;
+begin
+  select public.consume_speech_pronunciation_quota(
+    '00000000-0000-4000-8000-000000000001', 'submit'
+  ) into allowed;
+  if not allowed then raise exception 'Expired quota window did not reset'; end if;
+  if (select submissions_count from public.speech_pronunciation_usage
+      where user_id = '00000000-0000-4000-8000-000000000001') <> 1 then
+    raise exception 'Submission counter did not reset';
+  end if;
+  if (select reviews_count from public.speech_pronunciation_usage
+      where user_id = '00000000-0000-4000-8000-000000000001') <> 0 then
+    raise exception 'Review counter did not reset';
+  end if;
+end
+$;
+
 -- Audit content cannot be edited or deleted.
-do $$
+do $
 begin
   begin
     update public.speech_pronunciation_audit
