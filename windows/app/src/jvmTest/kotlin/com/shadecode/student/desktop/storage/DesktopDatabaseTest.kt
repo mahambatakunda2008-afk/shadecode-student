@@ -127,4 +127,32 @@ class DesktopDatabaseTest {
         root.toFile().deleteRecursively()
     }
 
+    @Test
+    fun dashboardSummariesReflectAccountScopedLocalState() {
+        val root = Files.createTempDirectory("shadecode-dashboard-summary-test")
+        DesktopDatabase.open(root, "learner-a").use { database ->
+            database.saveSubject(DesktopSubject("maths", "Mathematics", "mathematics", 1L))
+            database.saveLesson(
+                DesktopLesson("lesson-1", "maths", "Algebra", "Quadratics", "", "O Level", "[]", updatedAt = 2L),
+            )
+            database.saveProgressAndEnqueue(
+                DesktopLessonProgress("learner-a", "lesson-1", "maths", 1f, true, 3L),
+                PendingSyncOperation("progress-1", "learner-a", "lesson.completed", "{}", 3L),
+            )
+            database.saveTask(DesktopTask("task-open", "Revise algebra", createdAt = 4L, updatedAt = 4L))
+            database.saveTask(DesktopTask("task-done", "Read notes", completed = true, createdAt = 5L, updatedAt = 5L))
+
+            assertEquals(1, database.subjects().size)
+            assertEquals(1, database.lessonCount())
+            assertEquals(1, database.completedLessonCount())
+            assertEquals(1, database.openTaskCount())
+        }
+        DesktopDatabase.open(root, "learner-b").use { otherAccount ->
+            assertEquals(0, otherAccount.lessonCount())
+            assertEquals(0, otherAccount.completedLessonCount())
+            assertEquals(0, otherAccount.openTaskCount())
+        }
+        root.toFile().deleteRecursively()
+    }
+
 }
