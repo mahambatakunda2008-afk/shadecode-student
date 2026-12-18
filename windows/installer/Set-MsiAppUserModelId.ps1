@@ -15,18 +15,12 @@ $stage = 'open MSI database in transaction mode'
 $database = $installer.OpenDatabase($resolvedMsi, 1)
 if ($null -eq $database) { throw "Windows Installer did not open MSI database: $resolvedMsi" }
 
-function Invoke-MsiSql([object]$Db, [string]$Sql) {
-    $script:stage = "open MSI SQL view: $Sql"
+function Get-MsiRows([object]$Db, [string]$Sql) {
+    $script:stage = "open and execute MSI SQL view: $Sql"
     $view = $Db.OpenView($Sql)
     if ($null -eq $view) { throw "Windows Installer returned no view for SQL: $Sql" }
-    $script:stage = "execute MSI SQL view: $Sql"
-    $view.Execute()
-    return ,$view
-}
-
-function Get-MsiRows([object]$Db, [string]$Sql) {
-    $view = Invoke-MsiSql $Db $Sql
     try {
+        $view.Execute()
         while ($true) {
             $script:stage = "fetch MSI SQL rows: $Sql"
             $record = $view.Fetch()
@@ -39,6 +33,17 @@ function Get-MsiRows([object]$Db, [string]$Sql) {
         }
     } finally {
         if ($null -ne $view) { $view.Close() }
+    }
+}
+
+function Invoke-MsiNonQuery([object]$Db, [string]$Sql) {
+    $script:stage = "open and execute MSI SQL statement: $Sql"
+    $view = $Db.OpenView($Sql)
+    if ($null -eq $view) { throw "Windows Installer returned no view for SQL: $Sql" }
+    try {
+        $view.Execute()
+    } finally {
+        $view.Close()
     }
 }
 
@@ -56,17 +61,14 @@ try {
     $tableRows = @(Get-MsiRows $database "SELECT `Name` FROM `_Tables` WHERE `Name`='MsiShortcutProperty'")
     if ($tableRows.Count -eq 0) {
         $create = 'CREATE TABLE `MsiShortcutProperty` (`MsiShortcutProperty` CHAR(72) NOT NULL, `Shortcut_` CHAR(72) NOT NULL, `PropertyKey` CHAR(72) NOT NULL, `PropVariantValue` CHAR(255) NOT NULL, PRIMARY KEY `MsiShortcutProperty`)'
-        $view = Invoke-MsiSql $database $create
-        $view.Close()
+        Invoke-MsiNonQuery $database $create
     }
 
     $stage = 'remove any existing AppUserModelID row'
-    $delete = Invoke-MsiSql $database "DELETE FROM `MsiShortcutProperty` WHERE `Shortcut_`='$shortcutKey' AND `PropertyKey`='System.AppUserModel.ID'"
-    $delete.Close()
+    Invoke-MsiNonQuery $database "DELETE FROM `MsiShortcutProperty` WHERE `Shortcut_`='$shortcutKey' AND `PropertyKey`='System.AppUserModel.ID'"
 
     $stage = 'insert AppUserModelID row'
-    $insert = Invoke-MsiSql $database "INSERT INTO `MsiShortcutProperty` (`MsiShortcutProperty`, `Shortcut_`, `PropertyKey`, `PropVariantValue`) VALUES ('ShadecodeStudentAppUserModelId', '$shortcutKey', 'System.AppUserModel.ID', 'com.shadecode.student.desktop')"
-    $insert.Close()
+    Invoke-MsiNonQuery $database "INSERT INTO `MsiShortcutProperty` (`MsiShortcutProperty`, `Shortcut_`, `PropertyKey`, `PropVariantValue`) VALUES ('ShadecodeStudentAppUserModelId', '$shortcutKey', 'System.AppUserModel.ID', 'com.shadecode.student.desktop')"
 
     $stage = 'commit MSI database transaction'
     $database.Commit()
