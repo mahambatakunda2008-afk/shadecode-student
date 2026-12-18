@@ -240,10 +240,13 @@ export class ProgressService {
    */
   private calculateWeightedCompletion(lessonProgress: LessonProgress[]): number {
     if (lessonProgress.length === 0) return 0;
-    // Example weighting: give higher weight to lessons with higher progress
-    const totalWeight = lessonProgress.reduce((sum, l) => sum + (l.progress / 100), 0);
-    const weightedSum = lessonProgress.reduce((sum, l) => sum + l.progress * (l.progress / 100), 0);
-    return Math.round(weightedSum / totalWeight);
+
+    // No curriculum-defined lesson weights exist in the current contract.
+    // Weighting a lesson by its own progress excludes untouched lessons and
+    // overstates completion (for example, [0, 100] incorrectly becomes 100%).
+    // Use an equal-weight mean until authoritative lesson weights are available.
+    const totalProgress = lessonProgress.reduce((sum, lesson) => sum + lesson.progress, 0);
+    return Math.round(totalProgress / lessonProgress.length);
   }
 
   /**

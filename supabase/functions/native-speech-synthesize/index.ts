@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.103.3";
+import { validateSpeechSynthesisInput } from "./policy.ts";
 
 const cors = {
   "access-control-allow-origin": "*",
@@ -100,10 +101,9 @@ Deno.serve(async (request: Request) => {
       return json({ error: "Invalid speech request." }, 400);
     }
     if (body.textConsent !== true) return json({ error: "Explicit text-processing consent is required." }, 403);
-    const text = typeof body.text === "string" ? body.text.trim() : "";
-    if (!text || text.length > 3000) return json({ error: "Text must contain 1 to 3000 characters." }, 400);
-    const voice = typeof body.voice === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(body.voice) ? body.voice : "Kore";
-    const style = typeof body.style === "string" ? body.style.slice(0, 240) : "Clear, natural educational narration. Speak the supplied text exactly.";
+    const validation = validateSpeechSynthesisInput(body);
+    if (!validation.ok) return json({ error: validation.error }, validation.status);
+    const { text, voice, style } = validation.value;
 
     const { data: allowed, error: limitError } = await admin.rpc(
       "consume_native_ai_generation_slot",

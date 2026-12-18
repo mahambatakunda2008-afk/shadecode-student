@@ -1,0 +1,7 @@
+# Local Supabase project identifier. This is not a remote project reference.
+project_id = "shadecode-student"
+
+# Keep the platform JWT gate enabled as the first authentication layer.
+# @supabase/server performs a second, request-scoped user verification.
+[functions.native-speech-pronunciation]
+verify_jwt = true

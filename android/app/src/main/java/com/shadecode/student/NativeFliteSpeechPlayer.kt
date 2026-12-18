@@ -4,6 +4,7 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -11,11 +12,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/**
- * App-owned offline Flite synthesis and PCM playback.
- *
- * No Android TextToSpeech service or network voice provider is used.
- */
+/** App-owned offline PCM synthesis and playback. No Android TextToSpeech service is used. */
 internal object NativeFliteEngine {
     init {
         System.loadLibrary("shadecode_cortex_native")
@@ -24,6 +21,18 @@ internal object NativeFliteEngine {
     external fun nativeSampleRate(): Int
     external fun nativeSynthesize(text: String): ShortArray?
 }
+
+internal const val MAX_NATIVE_SPEECH_CHUNK_CHARS = 500
+internal const val MAX_NATIVE_SPEECH_CHUNK_SECONDS = 30
+
+internal fun validateNativeSpeechChunks(chunks: List<String>): Boolean =
+    chunks.all { it.length <= MAX_NATIVE_SPEECH_CHUNK_CHARS }
+
+internal fun shadecodeUnsignedPlaybackHeadFrames(position: Int): Long =
+    position.toLong() and 0xffff_ffffL
+
+internal fun isBoundedNativeSpeechPcm(sampleCount: Int, sampleRateHz: Int): Boolean =
+    sampleRateHz in 4_000..48_000 && sampleCount in 1..(sampleRateHz * MAX_NATIVE_SPEECH_CHUNK_SECONDS)
 
 internal interface ShadecodeAudioEngine {
     val engineId: String
@@ -44,16 +53,20 @@ internal class FliteEnglishBaselineEngine : ShadecodeAudioEngine {
         NativeFliteEngine.nativeSynthesize(text)
 }
 
-internal class NativeFliteSpeechPlayer(
+internal class NativeOfflineSpeechPlayer(
     private val engine: ShadecodeAudioEngine = FliteEnglishBaselineEngine(),
-) {
+) : AutoCloseable {
     private val playbackMutex = Mutex()
 
     @Volatile
     private var activeTrack: AudioTrack? = null
 
-    suspend fun speak(chunks: List<String>) = playbackMutex.withLock {
-        withContext(Dispatchers.IO) {
+    suspend fun speak(chunks: List<String>) {
+        require(validateNativeSpeechChunks(chunks)) {
+            "Offline speech sections must be split into bounded chunks."
+        }
+        playbackMutex.withLock {
+            withContext(Dispatchers.IO) {
             val sampleRate = engine.sampleRateHz
             require(sampleRate in 4_000..48_000) { "Embedded speech voice is unavailable." }
             val minBuffer = AudioTrack.getMinBufferSize(
@@ -90,6 +103,9 @@ internal class NativeFliteSpeechPlayer(
                     if (chunk.isBlank()) continue
                     val pcm = engine.synthesizePcm(chunk)
                         ?: throw IllegalStateException("The embedded voice could not synthesize this lesson section.")
+                    check(isBoundedNativeSpeechPcm(pcm.size, sampleRate)) {
+                        "The voice generated an unexpectedly long audio section."
+                    }
                     var offset = 0
                     while (offset < pcm.size) {
                         currentCoroutineContext().ensureActive()
@@ -105,9 +121,9 @@ internal class NativeFliteSpeechPlayer(
                     }
                 }
                 // Wait until all submitted mono PCM frames have played before release.
-                while (track.playbackHeadPosition.toLong() < submittedFrames) {
+                while (shadecodeUnsignedPlaybackHeadFrames(track.playbackHeadPosition) < submittedFrames) {
                     currentCoroutineContext().ensureActive()
-                    kotlinx.coroutines.yield()
+                    delay(12)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -117,6 +133,7 @@ internal class NativeFliteSpeechPlayer(
                 runCatching { track.flush() }
                 runCatching { track.stop() }
                 track.release()
+            }
             }
         }
     }
@@ -128,4 +145,12 @@ internal class NativeFliteSpeechPlayer(
         runCatching { track.flush() }
         runCatching { track.stop() }
     }
+
+    override fun close() {
+        stop()
+        (engine as? AutoCloseable)?.close()
+    }
 }
+
+/** Compatibility name for existing Student screens while engines are migrated. */
+internal typealias NativeFliteSpeechPlayer = NativeOfflineSpeechPlayer

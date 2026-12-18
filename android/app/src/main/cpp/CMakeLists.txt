@@ -95,14 +95,16 @@ ExternalProject_Add(flitetts_external
     # Keep this small runtime build serial; the parent Android build still
     # parallelizes independent native targets and ABIs.
     BUILD_COMMAND ${FLITE_MAKE_EXECUTABLE} -j1
-    # Flite's legacy install target unconditionally copies the optional
-    # flite_time host utility, which the Android runtime does not use and the
-    # configured voice build does not produce. The install helper removes only
-    # that copy command, retaining headers, libraries and the configured voice.
+    # Upstream make install also installs optional command-line utilities.
+    # Cross-compiling for Android does not produce every host utility (for
+    # example flite_time), so install only the headers and static libraries
+    # that the app links. The helper fails loudly if any required archive is
+    # missing rather than producing a partially usable native runtime.
     INSTALL_COMMAND ${CMAKE_COMMAND}
-        -DMAKE_EXECUTABLE=${FLITE_MAKE_EXECUTABLE}
         -DFLITE_SOURCE_DIR=${FLITE_SOURCE_DIR}
-        -P "${CMAKE_CURRENT_SOURCE_DIR}/flite/install-android.cmake"
+        -DFLITE_INSTALL_DIR=${FLITE_INSTALL_DIR}
+        -DFLITE_HOST=${FLITE_HOST}
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/flite/install.cmake
     BUILD_BYPRODUCTS
         "${FLITE_INSTALL_DIR}/lib/libflite_cmu_us_kal.a"
         "${FLITE_INSTALL_DIR}/lib/libflite_usenglish.a"
@@ -122,7 +124,7 @@ target_include_directories(shadecode_cortex_native PRIVATE
     ${llama_cpp_SOURCE_DIR}/common
     ${llama_cpp_SOURCE_DIR}/ggml/include
     ${llama_cpp_SOURCE_DIR}/ggml/src
-    "${FLITE_INSTALL_DIR}/include"
+    "${FLITE_INSTALL_DIR}/include/flite"
 )
 
 target_link_libraries(shadecode_cortex_native PRIVATE

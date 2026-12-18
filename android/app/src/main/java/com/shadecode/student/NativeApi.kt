@@ -48,6 +48,7 @@ class NativeApi {
         val body = JSONObject()
             .put("text", text)
             .put("textConsent", true)
+            .put("language", "en-ZW")
             .put("voice", voice)
             .put("style", style)
         val response = JSONObject(
@@ -64,6 +65,86 @@ class NativeApi {
         require(encoded.length <= 12_000_000) { "Generated speech exceeded the response size limit." }
         require(encoded.isNotBlank()) { response.optString("error", "Online speech returned no audio.") }
         return Base64.decode(encoded, Base64.DEFAULT)
+    }
+
+
+    /** Submit or revise a text-only pronunciation suggestion through the authenticated review API. */
+    internal fun submitSpeechPronunciation(
+        session: NativeSession,
+        submission: NativeSpeechPronunciationSubmission,
+        existingContributionId: String? = null,
+    ): JSONObject {
+        val body = NativeSpeechPronunciationApiPayload.submission(
+            submission,
+            existingContributionId,
+        )
+        return JSONObject(
+            request(
+                "POST",
+                "/functions/v1/native-speech-pronunciation",
+                body.toString(),
+                accessToken = session.accessToken,
+                connectTimeoutMs = 10_000,
+                readTimeoutMs = 20_000,
+            ),
+        )
+    }
+
+    /** Lists only the signed-in learner's own pronunciation contributions. */
+    fun loadMySpeechPronunciationContributions(session: NativeSession): JSONArray {
+        val body = JSONObject().put("action", "list_mine")
+        val response = JSONObject(
+            request(
+                "POST",
+                "/functions/v1/native-speech-pronunciation",
+                body.toString(),
+                accessToken = session.accessToken,
+                connectTimeoutMs = 10_000,
+                readTimeoutMs = 15_000,
+            ),
+        )
+        return response.optJSONArray("contributions") ?: JSONArray()
+    }
+
+    /** Returns the authenticated reviewer's pending queue; non-reviewers receive 403. */
+    fun loadSpeechPronunciationReviewerQueue(session: NativeSession): JSONObject {
+        val body = JSONObject().put("action", "reviewer_queue")
+        return JSONObject(
+            request(
+                "POST",
+                "/functions/v1/native-speech-pronunciation",
+                body.toString(),
+                accessToken = session.accessToken,
+                connectTimeoutMs = 10_000,
+                readTimeoutMs = 15_000,
+            ),
+        )
+    }
+
+    /** Record one independent reviewer decision for the current contribution revision. */
+    internal fun reviewSpeechPronunciationContribution(
+        session: NativeSession,
+        contributionId: String,
+        decision: ShadecodeSpeechReviewDecision,
+        rightsDecision: ShadecodeSpeechRightsReview,
+        noteCode: String,
+    ): JSONObject {
+        val body = NativeSpeechPronunciationApiPayload.review(
+            contributionId,
+            decision,
+            rightsDecision,
+            noteCode,
+        )
+        return JSONObject(
+            request(
+                "POST",
+                "/functions/v1/native-speech-pronunciation",
+                body.toString(),
+                accessToken = session.accessToken,
+                connectTimeoutMs = 10_000,
+                readTimeoutMs = 20_000,
+            ),
+        )
     }
 
     fun signIn(email: String, password: String): NativeSession {
