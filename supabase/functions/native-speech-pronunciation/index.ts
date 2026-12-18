@@ -218,6 +218,17 @@ const authenticatedHandler = withSupabase({ auth: "user" }, async (request, ctx)
       if (contribution.contributor_user_id === user.id) {
         return json({ error: "You cannot review your own contribution." }, 403);
       }
+      const { data: priorReview, error: priorReviewError } = await admin
+        .from("speech_pronunciation_reviews")
+        .select("id")
+        .eq("contribution_id", contributionId)
+        .eq("revision", contribution.revision)
+        .eq("reviewer_user_id", user.id)
+        .maybeSingle();
+      if (priorReviewError) throw priorReviewError;
+      if (priorReview) {
+        return json({ error: "You have already reviewed this contribution revision." }, 409);
+      }
       const { data: reviewAllowed, error: reviewQuotaError } = await admin.rpc(
         "consume_speech_pronunciation_quota",
         { p_user_id: user.id, p_action: "review" },
