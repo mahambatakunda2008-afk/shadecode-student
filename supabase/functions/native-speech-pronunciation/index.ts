@@ -1,5 +1,9 @@
 import { withSupabase } from "npm:@supabase/server@1";
-import { validateSpeechPronunciationReview, validateSpeechPronunciationSubmission } from "./policy.ts";
+import {
+  filterPendingSpeechPronunciationRevisions,
+  validateSpeechPronunciationReview,
+  validateSpeechPronunciationSubmission,
+} from "./policy.ts";
 
 const corsHeaders = {
   "access-control-allow-origin": "*",
@@ -177,10 +181,7 @@ const authenticatedHandler = withSupabase({ auth: "user" }, async (request, ctx)
           .in("contribution_id", ids)
         : { data: [], error: null };
       if (existingReviewError) throw existingReviewError;
-      const reviewedRevisions = new Set(
-        (existingReviews ?? []).map((item) => `${item.contribution_id}:${item.revision}`),
-      );
-      const pending = queue.filter((item) => !reviewedRevisions.has(`${item.id}:${item.revision}`));
+      const pending = filterPendingSpeechPronunciationRevisions(queue, existingReviews ?? []);
       return json({ reviewerCode: reviewer.reviewer_code, contributions: pending });
     }
 
