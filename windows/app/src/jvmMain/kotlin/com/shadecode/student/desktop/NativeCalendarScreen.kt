@@ -93,7 +93,7 @@ fun NativeCalendarScreen(database: DesktopDatabase) {
         ) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Study-plan reminders", color = CalendarWhite, style = MaterialTheme.typography.titleMedium)
-                Text("Choose a local time (HH:MM). Windows schedules one reminder for each unfinished session, up to 90 days ahead. The computer must be awake and the app installed.", color = CalendarMuted)
+                Text("Choose a local time (HH:MM). Windows schedules one reminder for each unfinished session, up to 90 days ahead. The computer must be awake, you must be signed in, and the app must remain installed.", color = CalendarMuted)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
