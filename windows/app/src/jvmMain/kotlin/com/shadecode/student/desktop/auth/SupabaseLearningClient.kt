@@ -78,6 +78,48 @@ class SupabaseLearningClient(
         return synced
     }
 
+    /** Generate a curriculum-gated lesson through the same cloud Cortex service used by Android. */
+    fun generateLesson(subjectId: String, subject: String, topic: String): DesktopLesson {
+        val cleanTopic = topic.trim().take(300)
+        require(cleanTopic.isNotBlank()) { "Enter a lesson topic." }
+        val profile = loadProfile()
+        val generationId = java.util.UUID.randomUUID().toString()
+        val payload = JSONObject()
+            .put("id", generationId)
+            .put("subjectId", subjectId)
+            .put("subject", subject)
+            .put("topic", cleanTopic)
+            .put("level", profile.studyLevel.ifBlank { "student" })
+            .put("prompt", "Teach $cleanTopic clearly and practically.")
+        val response = JSONObject(request(
+            "POST",
+            "/functions/v1/native-learn-generate",
+            payload.toString(),
+            timeoutMs = 75_000,
+        ))
+        check(response.optString("id") == generationId) { "The learning service returned a mismatched lesson ID." }
+        check(response.optString("subjectId") == subjectId) { "The learning service returned a lesson for a different subject." }
+        val blocks = response.optJSONArray("blocks")
+            ?: throw IllegalStateException("The learning service returned no lesson content.")
+        check(blocks.length() >= 8) { "The generated lesson did not pass the minimum teaching-content check." }
+        val readable = (0 until blocks.length()).count { index ->
+            val block = blocks.optJSONObject(index) ?: return@count false
+            block.optString("content").isNotBlank()
+        }
+        check(readable >= 8) { "The generated lesson contains too little readable teaching content." }
+        return DesktopLesson(
+            id = generationId,
+            subjectId = subjectId,
+            topic = response.optString("topic").ifBlank { cleanTopic }.take(500),
+            title = response.optString("title").ifBlank { cleanTopic }.take(255),
+            description = response.optString("description").ifBlank { "A Cortex lesson on $cleanTopic" }.take(1000),
+            difficulty = response.optString("difficulty").ifBlank { "medium" }.take(40),
+            blocksJson = blocks.toString(),
+            progress = 0f,
+            updatedAt = Instant.now().epochSecond,
+        )
+    }
+
     fun loadCortexInsights(limit: Int = 10): List<DesktopCortexInsight> {
         val rows = JSONArray(request(
             "GET",
@@ -230,12 +272,12 @@ class SupabaseLearningClient(
         }
     }.getOrDefault(false)
 
-    private fun request(method: String, path: String, body: String? = null, prefer: String? = null): String {
+    private fun request(method: String, path: String, body: String? = null, prefer: String? = null, timeoutMs: Int = readTimeoutMs): String {
         val client = HttpClient.newBuilder()
             .connectTimeout(Duration.ofMillis(connectTimeoutMs.toLong()))
             .build()
         val builder = HttpRequest.newBuilder(URI.create(config.supabaseUrl.trimEnd('/') + path))
-            .timeout(Duration.ofMillis(readTimeoutMs.toLong()))
+            .timeout(Duration.ofMillis(timeoutMs.coerceIn(1_000, 90_000).toLong()))
             .header("apikey", config.supabaseAnonKey)
             .header("Authorization", "Bearer ${session.accessToken}")
             .header("Accept", "application/json")
