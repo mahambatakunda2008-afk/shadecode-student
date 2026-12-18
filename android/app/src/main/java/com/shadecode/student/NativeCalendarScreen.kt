@@ -47,12 +47,18 @@ internal fun NativeCalendarScreen(
     var permissionGranted by remember { mutableStateOf(provider.hasReadPermission()) }
     var events by remember { mutableStateOf<List<com.shadecode.student.calendar.AndroidCalendarProvider.Event>>(emptyList()) }
     var taskDeadlines by remember { mutableStateOf<List<NativeTask>>(emptyList()) }
+    var studyPlanSessions by remember { mutableStateOf<List<NativeStudyPlanSession>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
 
     suspend fun loadTaskDeadlines() {
         val session = runCatching { store.readSession() }.getOrNull()
-        taskDeadlines = if (session == null) emptyList() else runCatching {
+        if (session == null) {
+            taskDeadlines = emptyList()
+            studyPlanSessions = emptyList()
+            return
+        }
+        taskDeadlines = runCatching {
             withContext(Dispatchers.IO) { store.readTasks(session.userId) }
                 .filter { !it.completed && !it.dueDate.isNullOrBlank() }
                 .filter { task ->
@@ -64,6 +70,12 @@ internal fun NativeCalendarScreen(
                 }
                 .sortedBy { it.dueDate }
         }.getOrDefault(emptyList())
+        studyPlanSessions = withContext(Dispatchers.IO) { store.readStudyPlanSessions(session.userId) }
+        runCatching {
+            val latest = withContext(Dispatchers.IO) { NativeApi().loadStudyPlanSessions(session) }
+            withContext(Dispatchers.IO) { store.saveStudyPlanSessions(session.userId, latest) }
+            studyPlanSessions = latest
+        }
     }
 
     fun refresh() {
@@ -91,8 +103,7 @@ internal fun NativeCalendarScreen(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         permissionGranted = granted
-        if (granted) refresh()
-        else message = "Calendar access was not granted. Shadecode deadlines remain available here."
+        if (!granted) message = "Calendar access was not granted. Shadecode deadlines remain available here."
     }
 
     LaunchedEffect(permissionGranted) {
@@ -148,6 +159,38 @@ internal fun NativeCalendarScreen(
                                 style = MaterialTheme.typography.labelSmall,
                             )
                         }
+                    }
+                }
+            }
+        }
+
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("STUDY PLAN", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Text("${studyPlanSessions.count { !it.completed }} planned", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+        val visibleStudySessions = studyPlanSessions.filter { session ->
+            runCatching {
+                val date = LocalDate.parse(session.date)
+                val today = LocalDate.now(zone)
+                !date.isBefore(today.minusDays(7)) && !date.isAfter(today.plusDays(90))
+            }.getOrDefault(false)
+        }
+        if (visibleStudySessions.isEmpty()) {
+            item {
+                Text("No study-plan sessions in this range. Your saved plan will appear here when available.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            }
+        } else {
+            items(visibleStudySessions, key = { "study-plan:${it.planId}:${it.id}" }) { study ->
+                val date = LocalDate.parse(study.date)
+                Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(study.subject + if (study.topic.isBlank()) "" else " · ${study.topic}", style = MaterialTheme.typography.titleMedium)
+                        Text(date.format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale.getDefault())) + " · ${study.durationMinutes} min · ${study.type.replaceFirstChar { it.uppercase() }}",
+                            color = MaterialTheme.colorScheme.primary)
+                        Text(if (study.completed) "Completed study-plan session" else "Planned study session · reminder settings remain with Study Plan",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
