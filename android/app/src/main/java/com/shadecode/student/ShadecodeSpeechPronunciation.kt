@@ -50,6 +50,12 @@ internal object ShadecodeSpeechPronunciation {
     private val tokenPattern = Regex("[\\p{L}\\p{M}\\p{N}]+|[^\\p{L}\\p{M}\\p{N}]+")
     private val wordPattern = Regex("[\\p{L}\\p{M}\\p{N}]+")
 
+    private fun preserveTokenCase(source: String, replacement: String): String = when {
+        source.all { !it.isLetter() || it.isUpperCase() } -> replacement.uppercase(java.util.Locale.ROOT)
+        source.firstOrNull()?.isUpperCase() == true -> replacement.replaceFirstChar { it.uppercaseChar() }
+        else -> replacement
+    }
+
     fun prepare(
         originalText: String,
         entries: List<ShadecodeSpeechPronunciationEntry>,
@@ -83,7 +89,7 @@ internal object ShadecodeSpeechPronunciation {
                     forms.size == 1 -> {
                         candidates.filter { it.engineForm == forms.single() }
                             .forEach { appliedIds += it.entryId }
-                        forms.single()
+                        preserveTokenCase(token, forms.single())
                     }
                     else -> {
                         unmatched += 1
