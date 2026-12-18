@@ -128,14 +128,6 @@ Deno.serve(async (request: Request) => {
           .maybeSingle();
         if (updateError) throw updateError;
         if (!updated) return json({ error: "Contribution changed. Refresh and try again." }, 409);
-        const { error: auditError } = await admin.from("speech_pronunciation_audit").insert({
-          contribution_id: contributionId,
-          actor_user_id: user.id,
-          event_type: "RESUBMITTED",
-          revision: updated.revision,
-          detail_code: "CONTRIBUTOR_RIGHTS_ATTESTED",
-        });
-        if (auditError) throw auditError;
         return json({ contribution: updated }, 200);
       }
 
@@ -157,14 +149,6 @@ Deno.serve(async (request: Request) => {
         .select("id, status, revision, created_at, updated_at")
         .single();
       if (insertError) throw insertError;
-      const { error: auditError } = await admin.from("speech_pronunciation_audit").insert({
-        contribution_id: inserted.id,
-        actor_user_id: user.id,
-        event_type: "SUBMITTED",
-        revision: 1,
-        detail_code: "CONTRIBUTOR_RIGHTS_ATTESTED",
-      });
-      if (auditError) throw auditError;
       return json({ contribution: inserted }, 201);
     }
 
@@ -243,14 +227,6 @@ Deno.serve(async (request: Request) => {
         return json({ error: "You have already reviewed this contribution revision." }, 409);
       }
       if (insertError) throw insertError;
-      const { error: auditError } = await admin.from("speech_pronunciation_audit").insert({
-        contribution_id: contributionId,
-        actor_user_id: user.id,
-        event_type: "REVIEWED",
-        revision: contribution.revision,
-        detail_code: decision + "_" + rightsDecision,
-      });
-      if (auditError) throw auditError;
       const { data: updated, error: updatedError } = await admin
         .from("speech_pronunciation_contributions")
         .select("id, status, revision, updated_at")
