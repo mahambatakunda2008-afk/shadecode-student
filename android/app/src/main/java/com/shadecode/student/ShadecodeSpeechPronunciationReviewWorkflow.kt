@@ -126,7 +126,17 @@ internal object ShadecodeSpeechPronunciationReviewWorkflow {
             approvals >= 2 && rightsCleared -> ShadecodeSpeechContributionStatus.APPROVED
             else -> ShadecodeSpeechContributionStatus.SUBMITTED
         }
-        return contribution.copy(status = nextStatus, reviews = nextReviews)
+        val aggregateRights = when {
+            nextReviews.any { it.rightsReview == ShadecodeSpeechRightsReview.RESTRICTED } ->
+                ShadecodeSpeechRightsReview.RESTRICTED
+            rightsCleared -> ShadecodeSpeechRightsReview.CLEARED
+            else -> ShadecodeSpeechRightsReview.PENDING
+        }
+        return contribution.copy(
+            status = nextStatus,
+            rightsReview = aggregateRights,
+            reviews = nextReviews,
+        )
     }
 
     /** Convert only a fully approved contribution into a runtime catalogue entry. */
