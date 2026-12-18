@@ -27,7 +27,7 @@ class AndroidStudyCalendarAdapter(private val context: Context) : StudyCalendarA
                 putExtra(CalendarContract.Events.DESCRIPTION, event.description)
                 putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, event.startEpochMillis)
                 putExtra(CalendarContract.EXTRA_EVENT_END_TIME, event.endEpochMillis)
-                putExtra(CalendarContract.EXTRA_EVENT_TIMEZONE, event.timeZoneId)
+                putExtra(CalendarContract.Events.EVENT_TIMEZONE, event.timeZoneId)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             if (intent.resolveActivity(context.packageManager) == null) {
