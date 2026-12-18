@@ -15,6 +15,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,6 +32,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -48,8 +50,54 @@ internal fun NativeCalendarScreen(
     var events by remember { mutableStateOf<List<com.shadecode.student.calendar.AndroidCalendarProvider.Event>>(emptyList()) }
     var taskDeadlines by remember { mutableStateOf<List<NativeTask>>(emptyList()) }
     var studyPlanSessions by remember { mutableStateOf<List<NativeStudyPlanSession>>(emptyList()) }
+    var studyPlanReminderTime by remember { mutableStateOf("") }
+    var studyReminderCategoryEnabled by remember { mutableStateOf(true) }
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+
+    suspend fun reconcileStudyPlanReminders(
+        session: NativeSession,
+        previous: List<NativeStudyPlanSession>,
+        latest: List<NativeStudyPlanSession>,
+    ) {
+        val preferences = runCatching {
+            withContext(Dispatchers.IO) { NativeApi().loadNotificationPreferences(session) }
+        }.getOrElse {
+            withContext(Dispatchers.IO) { store.readNotificationPreferencesCache(session.userId) }
+        }
+        withContext(Dispatchers.IO) { store.saveNotificationPreferencesCache(session.userId, preferences) }
+        studyReminderCategoryEnabled = preferences.enabled && preferences.studyReminders
+        val configuredTime = withContext(Dispatchers.IO) { store.readStudyPlanReminderTime(session.userId) }
+        studyPlanReminderTime = configuredTime
+        val localTime = runCatching { LocalTime.parse(configuredTime) }.getOrNull()
+        val zone = ZoneId.systemDefault()
+        val now = Instant.now()
+        val desired = if (studyReminderCategoryEnabled && localTime != null) {
+            latest.filter { study ->
+                if (study.completed) return@filter false
+                val trigger = runCatching { LocalDate.parse(study.date).atTime(localTime).atZone(zone).toInstant() }.getOrNull()
+                trigger != null && trigger.isAfter(now) && !trigger.isAfter(now.plusSeconds(90L * 24L * 60L * 60L))
+            }
+        } else emptyList()
+        val desiredIds = desired.mapTo(mutableSetOf()) { "study-plan:${it.planId}:${it.id}" }
+        (previous + latest).distinctBy { "${it.planId}:${it.id}" }.forEach { study ->
+            val id = "study-plan:${study.planId}:${study.id}"
+            if (id !in desiredIds) NativeNotifications.cancelReminder(context, id)
+        }
+        desired.forEach { study ->
+            val trigger = LocalDate.parse(study.date).atTime(localTime!!).atZone(zone).toInstant().toEpochMilli()
+            NativeNotifications.scheduleReminder(
+                context = context,
+                id = "study-plan:${study.planId}:${study.id}",
+                title = "Study session · ${study.subject}",
+                body = listOf(study.topic, "${study.durationMinutes} minutes").filter { it.isNotBlank() }.joinToString(" · "),
+                triggerAtMillis = trigger,
+                channel = NativeNotifications.CHANNEL_STUDY,
+                destination = "study-plan",
+                accountId = session.userId,
+            )
+        }
+    }
 
     suspend fun loadTaskDeadlines() {
         val session = runCatching { store.readSession() }.getOrNull()
@@ -70,11 +118,15 @@ internal fun NativeCalendarScreen(
                 }
                 .sortedBy { it.dueDate }
         }.getOrDefault(emptyList())
-        studyPlanSessions = withContext(Dispatchers.IO) { store.readStudyPlanSessions(session.userId) }
+        val cachedStudyPlan = withContext(Dispatchers.IO) { store.readStudyPlanSessions(session.userId) }
+        studyPlanSessions = cachedStudyPlan
         runCatching {
             val latest = withContext(Dispatchers.IO) { NativeApi().loadStudyPlanSessions(session) }
+            reconcileStudyPlanReminders(session, cachedStudyPlan, latest)
             withContext(Dispatchers.IO) { store.saveStudyPlanSessions(session.userId, latest) }
             studyPlanSessions = latest
+        }.onFailure {
+            // Cached calendar data remains usable offline. Existing scheduled reminders are left intact.
         }
     }
 
@@ -160,6 +212,56 @@ internal fun NativeCalendarScreen(
                             )
                         }
                     }
+                }
+            }
+        }
+
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Study-plan reminders", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        if (!studyReminderCategoryEnabled) "Study reminders are switched off in your notification preferences."
+                        else "Choose a local time for unfinished study sessions. This setting applies on this device and respects notification quiet hours.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    OutlinedTextField(
+                        value = studyPlanReminderTime,
+                        onValueChange = { studyPlanReminderTime = it.take(5) },
+                        label = { Text("Reminder time (HH:mm)") },
+                        placeholder = { Text("16:00") },
+                        singleLine = true,
+                        enabled = studyReminderCategoryEnabled,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Button(
+                        onClick = {
+                            val parsed = runCatching { LocalTime.parse(studyPlanReminderTime.trim()) }.getOrNull()
+                            if (parsed == null) {
+                                message = "Enter a valid 24-hour time, such as 16:00. Leave it blank only if you want to disable reminders."
+                            } else {
+                                scope.launch {
+                                    val session = runCatching { store.readSession() }.getOrNull()
+                                    if (session == null) {
+                                        message = "Sign in to configure study-plan reminders."
+                                    } else {
+                                        withContext(Dispatchers.IO) {
+                                            store.saveStudyPlanReminderTime(session.userId, parsed.toString())
+                                        }
+                                        message = "Study-plan reminder time saved. Refreshing scheduled sessions."
+                                        refresh()
+                                    }
+                                }
+                            }
+                        },
+                        enabled = studyReminderCategoryEnabled,
+                    ) { Text("Save reminder time") }
+                    Text(
+                        "Clear the time in this field and save is not available yet. To stop reminders, switch off Study reminders in notification preferences.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall,
+                    )
                 }
             }
         }
