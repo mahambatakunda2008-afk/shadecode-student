@@ -76,6 +76,41 @@ internal object DesktopReminderRegistry {
         writeAtomically(file, properties)
     }
 
+
+    @Synchronized
+    fun studyPlanReminderTime(): String? =
+        runCatching { loadProperties(registryFile()).getProperty("studyPlanReminderTime") }.getOrNull()
+
+    @Synchronized
+    fun saveStudyPlanReminderTime(value: String?) {
+        val file = registryFile()
+        Files.createDirectories(file.parent)
+        val properties = loadProperties(file)
+        if (value.isNullOrBlank()) properties.remove("studyPlanReminderTime")
+        else {
+            java.time.LocalTime.parse(value)
+            properties.setProperty("studyPlanReminderTime", value)
+        }
+        writeAtomically(file, properties)
+    }
+
+    @Synchronized
+    fun studyPlanReminderIds(): Set<String> =
+        loadProperties(registryFile()).stringPropertyNames()
+            .filter { it.startsWith("studyPlanId.") }
+            .mapNotNull { key -> runCatching { decode(loadProperties(registryFile()).getProperty(key)) }.getOrNull() }
+            .toSet()
+
+    @Synchronized
+    fun replaceStudyPlanReminderIds(ids: Set<String>) {
+        val file = registryFile()
+        Files.createDirectories(file.parent)
+        val properties = loadProperties(file)
+        properties.stringPropertyNames().filter { it.startsWith("studyPlanId.") }.forEach(properties::remove)
+        ids.forEach { id -> properties.setProperty("studyPlanId.${keyFor(id)}", encode(id)) }
+        writeAtomically(file, properties)
+    }
+
     private fun loadProperties(file: Path): Properties = Properties().also { properties ->
         if (Files.isRegularFile(file)) Files.newInputStream(file).use(properties::load)
     }
