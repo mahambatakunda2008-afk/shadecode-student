@@ -25,19 +25,8 @@ internal class ShadecodeSpeechVoicePackInstaller(
         require(pack.releaseEligible) {
             "This voice pack has not passed rights, consent and native-speaker review."
         }
-        require(archive.packId == pack.packId) {
-            "The voice archive does not match the approved pack."
-        }
-        require(archive.requiredFiles == setOf(
-            pack.modelFileName,
-            pack.tokensFileName,
-            pack.lexiconFileName,
-            pack.licenseFileName,
-        )) {
-            "The voice archive does not contain the exact approved runtime files."
-        }
-        require(archive.fileSha256.keys.all { it in archive.requiredFiles }) {
-            "The voice archive contains an invalid integrity manifest."
+        require(pack.matchesApprovedArchive(archive)) {
+            "The voice archive does not match the pinned, reviewed artifact."
         }
         return installer.install(archive, onProgress)
     }
