@@ -23,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -32,6 +33,9 @@ import com.shadecode.student.desktop.storage.DesktopDatabase
 import java.awt.Desktop
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private data class DesktopExamSyllabus(val id: String, val subject: String, val board: String, val levels: List<String>)
 private data class DesktopExamPaper(val id: String, val level: String, val session: String, val year: Int, val paperNumber: Int, val variant: Int, val kind: String, val filePath: String)
@@ -158,20 +162,24 @@ fun NativeExamHubScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf("Choose a subject to browse its available papers.") }
     var query by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
 
-    fun background(work: () -> Unit) {
-        busy = true; error = null
-        Thread({
-            try { work() } catch (e: Exception) { error = e.message ?: "Exam Hub could not complete that action." }
+    fun background(work: suspend () -> Unit) {
+        scope.launch {
+            busy = true
+            error = null
+            try { work() }
+            catch (e: Exception) { error = e.message ?: "Exam Hub could not complete that action." }
             finally { busy = false }
-        }, "shadecode-exam-hub").apply { isDaemon = true }.start()
+        }
     }
 
     LaunchedEffect(session.userId, database) {
         background {
-            val result = client.syllabi(database.subjects().map { it.name })
+            val result = withContext(Dispatchers.IO) { client.syllabi(database.subjects().map { it.name }) }
+            val local = withContext(Dispatchers.IO) { client.localPapers() }
             syllabi = result
-            saved = client.localPapers()
+            saved = local
             status = "${result.size} subject syllabi available · ${saved.size} papers saved on this PC."
         }
     }
@@ -182,7 +190,7 @@ fun NativeExamHubScreen(
                 Text("Exam Hub", style = MaterialTheme.typography.headlineSmall)
                 Text("Authenticated paper catalogue with local PDF storage.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            OutlinedButton(onClick = { background { saved = client.localPapers() } }, enabled = !busy) { Text("Refresh saved") }
+            OutlinedButton(onClick = { background { saved = withContext(Dispatchers.IO) { client.localPapers() } } }, enabled = !busy) { Text("Refresh saved") }
         }
         if (busy) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { CircularProgressIndicator(); Text("Working…") }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -196,7 +204,7 @@ fun NativeExamHubScreen(
                         OutlinedButton(onClick = {
                             selected = item; papers = emptyList(); level = ""; examSession = ""; year = ""
                             background {
-                                val f = client.facets(item.id)
+                                val f = withContext(Dispatchers.IO) { client.facets(item.id) }
                                 levels = (f.first + item.levels).distinct().sorted()
                                 sessions = f.second; years = f.third
                                 level = levels.firstOrNull().orEmpty()
@@ -211,7 +219,7 @@ fun NativeExamHubScreen(
                     Spacer(Modifier.height(8.dp))
                     Text("FILTER PAPERS · ${chosen.subject}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        levels.forEach { value -> OutlinedButton(onClick = { level = value; background { val f=client.facets(chosen.id,value); sessions=f.second; years=f.third; examSession=sessions.firstOrNull().orEmpty(); year=years.firstOrNull()?.toString().orEmpty() } }) { Text(value) } }
+                        levels.forEach { value -> OutlinedButton(onClick = { level = value; background { val f=withContext(Dispatchers.IO) { client.facets(chosen.id,value) }; sessions=f.second; years=f.third; examSession=sessions.firstOrNull().orEmpty(); year=years.firstOrNull()?.toString().orEmpty() } }) { Text(value) } }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         sessions.forEach { value -> OutlinedButton(onClick = { examSession=value }) { Text(value) } }
@@ -222,7 +230,7 @@ fun NativeExamHubScreen(
                     Button(onClick = {
                         val selectedLevel=level; val selectedSession=examSession; val selectedYear=year.toIntOrNull()
                         if (selectedLevel.isBlank() || selectedSession.isBlank() || selectedYear==null) error="Choose a level, session and year first."
-                        else background { papers=client.papers(chosen.id,selectedLevel,selectedSession,selectedYear); status="${papers.size} catalogue entries found." }
+                        else background { val result=withContext(Dispatchers.IO) { client.papers(chosen.id,selectedLevel,selectedSession,selectedYear) }; papers=result; status="${result.size} catalogue entries found." }
                     }, enabled = !busy) { Text("Load papers") }
                 }
                 items(papers, key = { it.id }) { paper ->
@@ -231,8 +239,8 @@ fun NativeExamHubScreen(
                             Text("${paper.kind.uppercase()} · Paper ${paper.paperNumber} · Variant ${paper.variant}", style = MaterialTheme.typography.titleMedium)
                             Text("${paper.level} · ${paper.session} ${paper.year}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = { background { val path=client.download(paper); saved=client.localPapers(); status="Saved offline: ${path.fileName}" } }, enabled = !busy) { Text("Download for offline") }
-                                OutlinedButton(onClick = { background { val path=client.download(paper); client.open(path); saved=client.localPapers(); status="Opened ${path.fileName}" } }, enabled = !busy) { Text("Open PDF") }
+                                Button(onClick = { background { val path=withContext(Dispatchers.IO) { client.download(paper) }; saved=withContext(Dispatchers.IO) { client.localPapers() }; status="Saved offline: ${path.fileName}" } }, enabled = !busy) { Text("Download for offline") }
+                                OutlinedButton(onClick = { background { val path=withContext(Dispatchers.IO) { client.download(paper) }; withContext(Dispatchers.IO) { client.open(path) }; saved=withContext(Dispatchers.IO) { client.localPapers() }; status="Opened ${path.fileName}" } }, enabled = !busy) { Text("Open PDF") }
                             }
                         }
                     }
