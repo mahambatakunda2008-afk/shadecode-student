@@ -372,6 +372,12 @@ private fun StudentShell(session: NativeSession, onSignOut: () -> Unit, sessionS
                 com.shadecode.student.reminders.ShadecodeCalendarReminders
                     .reconcileDeviceEvents(appContext, deviceEvents)
             }
+        } else {
+            // Permission may have been revoked in Android settings since the
+            // last launch. Remove stale provider-derived reminders rather than
+            // continuing to notify from a calendar Shadecode can no longer read.
+            com.shadecode.student.reminders.ShadecodeCalendarReminders
+                .cancelDeviceCalendarReminders(appContext)
         }
     }
 
