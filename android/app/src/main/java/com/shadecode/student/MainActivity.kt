@@ -532,6 +532,15 @@ internal fun NativeTimetableScreen(
     val context = uiContext.applicationContext
     val store = remember(context) { NativeStore(context) }
     val calendarAdapter = remember(context) { AndroidStudyCalendarAdapter(context) }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        calendarMessage = if (granted) {
+            "Notifications enabled. Tap Remind me again to save this study reminder."
+        } else {
+            "Notifications are off. You can enable them in Android Settings to receive study reminders."
+        }
+    }
 
     LaunchedEffect(session.accessToken) {
         loading = true
@@ -780,24 +789,31 @@ internal fun NativeTimetableScreen(
                                 .onFailure { calendarMessage = it.message ?: "Could not prepare this calendar event." }
                         }) { Text("Add to calendar") }
                         OutlinedButton(onClick = {
-                            runCatching {
-                                val startTimeValue = LocalTime.parse(slot.startTime.take(5))
-                                val zone = ZoneId.systemDefault()
-                                val start = calendarDate.atTime(startTimeValue).atZone(zone).toInstant().toEpochMilli()
-                                StudyReminderScheduler.schedule(
-                                    context = context,
-                                    reminderId = "${slot.id}-${calendarDate}",
-                                    title = "${slot.subject} study session",
-                                    subject = "Your scheduled study session starts in 10 minutes.",
-                                    triggerAtEpochMillis = start - 10 * 60 * 1000L,
-                                )
-                            }.onSuccess { scheduled ->
-                                calendarMessage = if (scheduled) {
-                                    "Study reminder saved on this device for 10 minutes before the session."
-                                } else {
-                                    "Could not schedule this reminder. Check notification permission and choose a future session."
-                                }
-                            }.onFailure { calendarMessage = it.message ?: "Could not schedule this reminder." }
+                            if (Build.VERSION.SDK_INT >= 33 &&
+                                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                                android.content.pm.PackageManager.PERMISSION_GRANTED
+                            ) {
+                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                runCatching {
+                                    val startTimeValue = LocalTime.parse(slot.startTime.take(5))
+                                    val zone = ZoneId.systemDefault()
+                                    val start = calendarDate.atTime(startTimeValue).atZone(zone).toInstant().toEpochMilli()
+                                    StudyReminderScheduler.schedule(
+                                        context = context,
+                                        reminderId = "${slot.id}-${calendarDate}",
+                                        title = "${slot.subject} study session",
+                                        subject = "Your scheduled study session starts in 10 minutes.",
+                                        triggerAtEpochMillis = start - 10 * 60 * 1000L,
+                                    )
+                                }.onSuccess { scheduled ->
+                                    calendarMessage = if (scheduled) {
+                                        "Study reminder saved on this device for 10 minutes before the session."
+                                    } else {
+                                        "Could not schedule this reminder. Choose a session at least 10 minutes in the future."
+                                    }
+                                }.onFailure { calendarMessage = it.message ?: "Could not schedule this reminder." }
+                            }
                         }) { Text("Remind me") }
                     }
                 }
