@@ -54,7 +54,7 @@ internal data class ShadecodeSpeechPronunciationContribution(
     val independentApprovalCount: Int
         get() = reviews.count {
             it.decision == ShadecodeSpeechReviewDecision.APPROVE &&
-                !it.reviewerPseudonym.equals(contributorPseudonym, ignoreCase = true)
+                !it.reviewerPseudonym.trim().equals(contributorPseudonym.trim(), ignoreCase = true)
         }
 
     val releaseEligible: Boolean
@@ -100,7 +100,7 @@ internal object ShadecodeSpeechPronunciationReviewWorkflow {
         noteCode: String,
     ): ShadecodeSpeechPronunciationContribution {
         require(contribution.status == ShadecodeSpeechContributionStatus.SUBMITTED)
-        require(!reviewerPseudonym.equals(contribution.contributorPseudonym, ignoreCase = true)) {
+        require(!reviewerPseudonym.trim().equals(contribution.contributorPseudonym.trim(), ignoreCase = true)) {
             "Contributors cannot review their own submissions."
         }
         require(contribution.reviews.none {
@@ -148,7 +148,7 @@ internal object ShadecodeSpeechPronunciationReviewWorkflow {
         }
         val reviewerIds = contribution.reviews
             .filter { it.decision == ShadecodeSpeechReviewDecision.APPROVE }
-            .map { it.reviewerPseudonym }
+            .map { it.reviewerPseudonym.trim() }
             .toSet()
         return ShadecodeSpeechPronunciationEntry(
             entryId = contribution.contributionId,
