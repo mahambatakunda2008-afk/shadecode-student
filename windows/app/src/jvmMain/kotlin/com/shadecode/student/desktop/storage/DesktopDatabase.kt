@@ -222,6 +222,24 @@ class DesktopDatabase private constructor(
         }
     }
 
+
+    /** Atomically replace only the study-plan-owned calendar projection. */
+    @Synchronized
+    fun replaceStudyPlanCalendarEvents(events: List<DesktopCalendarEvent>) {
+        require(events.all { it.source == "study_plan" }) { "Only study-plan events may be reconciled here." }
+        connection.autoCommit = false
+        try {
+            connection.prepareStatement("DELETE FROM calendar_events WHERE source='study_plan'").use { it.executeUpdate() }
+            events.forEach(::saveCalendarEvent)
+            connection.commit()
+        } catch (error: Throwable) {
+            connection.rollback()
+            throw error
+        } finally {
+            connection.autoCommit = true
+        }
+    }
+
     @Synchronized
     fun deleteCalendarEvent(eventId: String) {
         connection.prepareStatement("DELETE FROM calendar_events WHERE id=?").use { s ->
