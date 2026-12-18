@@ -25,12 +25,13 @@ Language and register identifiers match the native app enums, including `ENGLISH
 
 ## Database enforcement
 
-The draft SQL defines:
+The draft SQL defines five tables:
 
 - a server-managed reviewer registry keyed by Auth user ID;
 - contribution rows with owner, revision, status and rights attestation;
 - review rows unique per contribution revision and reviewer identity;
 - an append-only audit ledger;
+- per-user rolling-window usage counters and a server-only quota RPC (8 submissions and 30 reviews per hour);
 - RLS enabled on every table, with no direct `anon` or `authenticated` table grants;
 - service-role-only table grants for the Edge Function;
 - a row-locking trigger that serializes review decisions and changes status only after independent approvals;
