@@ -72,6 +72,14 @@ const authenticatedHandler = withSupabase({ auth: "user" }, async (request, ctx)
         writtenForm, engineForm, language, register,
         sourceReference, rightsBasis, regionTags,
       } = parsedSubmission.value;
+      const { data: submitAllowed, error: submitQuotaError } = await admin.rpc(
+        "consume_speech_pronunciation_quota",
+        { p_user_id: user.id, p_action: "submit" },
+      );
+      if (submitQuotaError) throw submitQuotaError;
+      if (submitAllowed !== true) {
+        return json({ error: "Submission limit reached. Try again after the rolling hourly window resets." }, 429);
+      }
 
       if (body.contributionId !== undefined &&
           (typeof body.contributionId !== "string" || !UUID_RE.test(body.contributionId))) {
@@ -201,6 +209,14 @@ const authenticatedHandler = withSupabase({ auth: "user" }, async (request, ctx)
       }
       if (contribution.contributor_user_id === user.id) {
         return json({ error: "You cannot review your own contribution." }, 403);
+      }
+      const { data: reviewAllowed, error: reviewQuotaError } = await admin.rpc(
+        "consume_speech_pronunciation_quota",
+        { p_user_id: user.id, p_action: "review" },
+      );
+      if (reviewQuotaError) throw reviewQuotaError;
+      if (reviewAllowed !== true) {
+        return json({ error: "Review limit reached. Try again after the rolling hourly window resets." }, 429);
       }
       const { error: insertError } = await admin.from("speech_pronunciation_reviews").insert({
         contribution_id: contributionId,
