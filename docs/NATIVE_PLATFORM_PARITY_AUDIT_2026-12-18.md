@@ -97,6 +97,18 @@ The Windows Home screen now reads account-scoped subject, lesson, completed-less
 
 This brings the latest mainline speech pronunciation APIs, voice-pack lifecycle, Supabase functions/schema/tests, current progress-service changes and exam workspace update into the native branch while preserving the native Android/Windows implementation. The merge is structurally complete; CI and end-to-end verification remain required.
 
+## Live Supabase backend verification
+
+Read-only inspection of the connected `shadecode-student` project found:
+- Project status is `ACTIVE_HEALTHY`.
+- The database has 238 recorded migrations, latest `20261217152733`.
+- No public speech-pronunciation contribution tables are present.
+- No deployed Edge Functions named `native-speech-pronunciation`, `native-speech-synthesize` or `native-speech-transcribe` are present.
+- The repository contains speech function code and a pronunciation schema SQL file, but the pronunciation schema is not yet represented by an applied migration. The Android contribution/reviewer panels are intentionally disabled by default. Do not enable them until the migration, Edge Functions, reviewer identities and security checks are in place.
+- No Supabase schema or function deployment was performed during this pass.
+
+The Supabase security advisor also reports `public.leaderboard_profiles` as a critical SECURITY DEFINER view and reports leaked-password protection disabled. Repository migration `20261116000200_profiles_private_read_leaderboard_projection.sql` deliberately restores an owner-executed, narrow six-column leaderboard projection because an invoker view would require anonymous access to the base `profiles` table. The advisor finding is therefore a known, documented design trade-off that needs deliberate security review, not an automatic instruction to flip the view to invoker mode. No security changes were made. Other SECURITY DEFINER function warnings were left untouched pending function-by-function authorization review.
+
 ## Release acceptance gates
 
 A native release is not parity-complete until:
