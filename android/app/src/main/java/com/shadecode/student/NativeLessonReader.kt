@@ -145,7 +145,7 @@ internal fun nativeCurriculumVisualForBlock(type: String, content: String): Nati
             normalized.contains("2500") &&
             normalized.contains("1750") &&
             normalized.contains("750") &&
-            normalized.contains("30%") &&
+            (normalized.contains("30%") || normalized.contains("30\\\\%") || normalized.contains("30\\\\\\\\%")) &&
             normalized.contains("thermal efficiency") -> "heat-engine-energy-flow"
         type == "mechanism" &&
             normalized.contains("internal energy change") &&
