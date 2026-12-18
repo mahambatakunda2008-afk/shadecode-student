@@ -129,8 +129,23 @@ try {
     # Windows Installer rejects that operation for this generated table.
 
     $stage = 'insert AppUserModelID row'
-    $insert = "INSERT INTO $tick" + "MsiShortcutProperty" + "$tick ($tick" + "MsiShortcutProperty" + "$tick, $tick" + "Shortcut_" + "$tick, $tick" + "PropertyKey" + "$tick, $tick" + "PropVariantValue" + "$tick) VALUES ('ShadecodeStudentAppUserModelId', '$shortcutKey', 'System.AppUserModel.ID', 'com.shadecode.student.desktop')"
-    Invoke-MsiNonQuery $insert
+    # Use the Windows Installer view API for row insertion. Its COM Modify
+    # operation avoids SQL INSERT parser differences in generated MSI databases.
+    $select = "SELECT $tick" + "MsiShortcutProperty" + "$tick, $tick" + "Shortcut_" + "$tick, $tick" + "PropertyKey" + "$tick, $tick" + "PropVariantValue" + "$tick FROM $tick" + "MsiShortcutProperty" + "$tick"
+    $view = $database.OpenView($select)
+    if ($null -eq $view) { throw "Windows Installer returned no view for SQL: $select" }
+    try {
+        $view.Execute()
+        $record = $installer.CreateRecord(4)
+        $record.StringData(1) = 'ShadecodeStudentAppUserModelId'
+        $record.StringData(2) = $shortcutKey
+        $record.StringData(3) = 'System.AppUserModel.ID'
+        $record.StringData(4) = 'com.shadecode.student.desktop'
+        # msiViewModifyInsert = 1
+        $view.Modify(1, $record)
+    } finally {
+        $view.Close()
+    }
 
     $stage = 'commit MSI database transaction'
     $database.Commit()
