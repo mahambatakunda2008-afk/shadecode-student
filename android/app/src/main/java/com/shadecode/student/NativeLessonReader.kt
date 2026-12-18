@@ -94,6 +94,11 @@ internal fun nativeCurriculumVisualForBlock(type: String, content: String): Nati
             normalized.contains("plant cells additionally possess chloroplasts") &&
             normalized.contains("large central vacuole") &&
             normalized.contains("cell wall") -> "plant-cell"
+        type == "text" &&
+            normalized.contains("voltaic cells") &&
+            normalized.contains("two half-cells") &&
+            normalized.contains("salt bridge to maintain electrical neutrality") &&
+            normalized.contains("electrons flow spontaneously from the anode to the cathode") -> "voltaic-cell"
         else -> return null
     }
     return nativeVectorPreset(preset)

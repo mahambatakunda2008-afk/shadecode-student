@@ -200,6 +200,27 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
             ve("medium-one", "text", vp(8f, 42f), label = "air"),
             ve("medium-two", "text", vp(8f, 60f), label = "glass"),
         )
+        "voltaic-cell", "galvanic-cell" -> listOf(
+            ve("left-vessel-left", "line", vp(10f, 43f), vp(10f, 82f)),
+            ve("left-vessel-bottom", "line", vp(10f, 82f), vp(44f, 82f)),
+            ve("left-vessel-right", "line", vp(44f, 82f), vp(43f, 43f)),
+            ve("right-vessel-left", "line", vp(57f, 43f), vp(56f, 82f)),
+            ve("right-vessel-bottom", "line", vp(56f, 82f), vp(90f, 82f)),
+            ve("right-vessel-right", "line", vp(90f, 82f), vp(90f, 43f)),
+            ve("left-solution", "line", vp(11f, 61f), vp(43f, 61f), palette = "accent"),
+            ve("right-solution", "line", vp(57f, 61f), vp(89f, 61f), palette = "accent"),
+            ve("magnesium-electrode", "line", vp(25f, 27f), vp(25f, 72f), palette = "secondary"),
+            ve("copper-electrode", "line", vp(75f, 27f), vp(75f, 72f), palette = "secondary"),
+            ve("salt-bridge", "polyline", vp(25f, 48f), vp(25f, 19f), vp(75f, 19f), vp(75f, 48f), palette = "muted"),
+            ve("wire-left", "line", vp(25f, 27f), vp(25f, 8f)),
+            ve("electron-flow", "arrow", vp(25f, 8f), vp(75f, 8f), label = "e-", palette = "accent"),
+            ve("wire-right", "line", vp(75f, 8f), vp(75f, 27f)),
+            ve("anode-label", "text", vp(3f, 30f), label = "anode (-)"),
+            ve("cathode-label", "text", vp(68f, 30f), label = "cathode (+)"),
+            ve("magnesium-label", "text", vp(12f, 70f), label = "Mg / Mg2+"),
+            ve("copper-label", "text", vp(65f, 70f), label = "Cu2+ / Cu"),
+            ve("salt-bridge-label", "text", vp(37f, 14f), label = "salt bridge"),
+        )
         "electrolysis", "electrolytic-cell" -> listOf(
             ve("beaker-left", "line", vp(24f, 34f), vp(24f, 82f)),
             ve("beaker-bottom", "line", vp(24f, 82f), vp(76f, 82f)),
@@ -342,6 +363,7 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
         "cells", "animal-cell" -> "A simplified animal cell showing its membrane, nucleus and selected organelles."
         "optics", "reflection" -> "A plane-mirror ray diagram showing the incident ray, normal and reflected ray."
         "chemistry", "beaker" -> "A beaker containing a solution with a visible liquid level and bubbles."
+        "voltaic-cell", "galvanic-cell" -> "A magnesium-copper voltaic cell with two half-cells, a salt bridge and electron flow from anode to cathode."
         "electrolysis", "electrolytic-cell" -> "An electrolytic cell showing electrodes, electrolyte and gas bubbles."
         "refraction" -> "A ray bends towards the normal as it enters a more optically dense medium."
         "wave-interference", "constructive-interference" -> "Two in-phase waves combine to produce a resultant wave with greater amplitude."

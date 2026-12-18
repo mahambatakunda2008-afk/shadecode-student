@@ -266,6 +266,7 @@ class NativeVectorSceneTest {
         assertTrue(parabola.description.contains("y = x squared"))
         assertTrue(nativeVectorPreset("electrolytic-cell")!!.elements.any { it.id == "anode-label" })
         assertTrue(nativeVectorPreset("electrolysis")!!.elements.any { it.id == "cathode-label" })
+        assertTrue(nativeVectorPreset("voltaic-cell")!!.elements.any { it.id == "salt-bridge" })
         val electrolysis = nativeVectorPreset("electrolysis")!!
         val batteryRightLead = electrolysis.elements.first { it.id == "battery-right-lead" }
         assertEquals(listOf(NativeVectorPoint(57f, 9f), NativeVectorPoint(60f, 9f)), batteryRightLead.points)
@@ -346,6 +347,16 @@ class NativeVectorSceneTest {
         assertTrue(plantCell.single().visual!!.elements.any { it.id == "chloroplast-1" })
         assertTrue(plantCell.single().visual!!.elements.any { it.id == "central-vacuole" })
         assertTrue(plantCell.single().visual!!.elements.any { it.id == "cell-wall" })
+
+        val voltaicCell = parseNativeLessonBlocks(
+            """[{"type":"text","content":"Voltaic cells, such as standard batteries, consist of two half-cells, each containing an electrode immersed in an electrolyte. These half-cells are connected by an external circuit for electron flow and a salt bridge to maintain electrical neutrality. Oxidation always occurs at the anode (the negative terminal in a voltaic cell), and reduction always occurs at the cathode (the positive terminal). Electrons flow spontaneously from the anode to the cathode through the external circuit, creating an electric current."}]""",
+        )
+        assertNotNull(voltaicCell.single().visual)
+        assertTrue(voltaicCell.single().visual!!.elements.any { it.id == "salt-bridge" })
+        assertTrue(voltaicCell.single().visual!!.elements.any { it.id == "electron-flow" })
+        assertTrue(voltaicCell.single().visual!!.elements.any { it.id == "anode-label" })
+        assertTrue(voltaicCell.single().visual!!.elements.any { it.id == "cathode-label" })
+        assertNull(nativeVectorPreset("voltaic-cell")?.takeIf { it.elements.size < 10 })
 
         val unrelatedCellText = parseNativeLessonBlocks(
             """[{"type":"text","content":"Cells are the fundamental structural and functional units of all known living organisms."}]""",
