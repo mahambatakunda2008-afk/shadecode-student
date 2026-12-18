@@ -219,6 +219,25 @@ class DesktopDatabase private constructor(
     }
 
     @Synchronized
+    fun lessonCount(): Int =
+        connection.createStatement().use { statement ->
+            statement.executeQuery("SELECT COUNT(*) FROM lessons").use { rows -> rows.next(); rows.getInt(1) }
+        }
+
+    @Synchronized
+    fun completedLessonCount(): Int =
+        connection.prepareStatement("SELECT COUNT(*) FROM lesson_progress WHERE account_id=? AND completed=1").use { statement ->
+            statement.setString(1, accountId)
+            statement.executeQuery().use { rows -> rows.next(); rows.getInt(1) }
+        }
+
+    @Synchronized
+    fun openTaskCount(): Int =
+        connection.createStatement().use { statement ->
+            statement.executeQuery("SELECT COUNT(*) FROM tasks WHERE completed=0").use { rows -> rows.next(); rows.getInt(1) }
+        }
+
+    @Synchronized
     fun acknowledgeSync(operationId: String) {
         connection.prepareStatement("DELETE FROM pending_sync WHERE account_id=? AND operation_id=?").use { s ->
             s.setString(1, accountId); s.setString(2, operationId); s.executeUpdate()
