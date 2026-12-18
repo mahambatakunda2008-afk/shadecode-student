@@ -17,16 +17,6 @@ function json(body: unknown, status = 200): Response {
 function clean(value: unknown, max: number): string {
   return typeof value === "string" ? value.replace(/\u0000/g, "").trim().slice(0, max) : "";
 }
-function secretFromJson(name: string): string {
-  const raw = Deno.env.get(name);
-  if (!raw) return "";
-  try {
-    const value = JSON.parse(raw);
-    return typeof value?.default === "string" ? value.default : "";
-  } catch {
-    return "";
-  }
-}
 async function readBody(request: Request): Promise<Record<string, unknown> | null> {
   const declared = Number(request.headers.get("content-length") ?? "0");
   if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return null;
