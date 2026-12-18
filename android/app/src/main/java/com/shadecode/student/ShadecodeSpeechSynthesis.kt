@@ -194,6 +194,12 @@ internal fun ShadecodeSpeechSynthesisControls(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
+    var textConsent by remember { mutableStateOf(false) }
+    var speaking by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("Offline English baseline or optional online neural voice. Online text is sent only after consent.") }
+    var speechJob by remember { mutableStateOf<Job?>(null) }
+    var selectedLanguage by remember { mutableStateOf(ShadecodeSpeechLanguage.ENGLISH_ZIMBABWE) }
+    var languageMenuOpen by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val modelRoot = remember { File(context.filesDir, "speech/models") }
     val player = remember { ShadecodeSpeechAudioPlayer() }
@@ -210,12 +216,6 @@ internal fun ShadecodeSpeechSynthesisControls(
             }
         }
     }
-    var textConsent by remember { mutableStateOf(false) }
-    var speaking by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("Offline English baseline or optional online neural voice. Online text is sent only after consent.") }
-    var speechJob by remember { mutableStateOf<Job?>(null) }
-    var selectedLanguage by remember { mutableStateOf(ShadecodeSpeechLanguage.ENGLISH_ZIMBABWE) }
-    var languageMenuOpen by remember { mutableStateOf(false) }
     val currentSpeechJob = rememberUpdatedState(speechJob)
     val selectedVoiceRoute = ShadecodeSpeechVoicePolicy.route(
         selectedLanguage,
