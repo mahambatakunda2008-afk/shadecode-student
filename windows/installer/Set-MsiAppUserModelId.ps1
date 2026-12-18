@@ -101,8 +101,10 @@ try {
     }
 
     $stage = 'check for MsiShortcutProperty table'
-    $tableRows = @(Export-MsiTableRows '_Tables')
-    if (-not (@($tableRows | Where-Object { $_.Name -eq 'MsiShortcutProperty' }).Count)) {
+    # IsTablePersistent is the Windows Installer database API for checking
+    # whether a table exists. Export() cannot export the internal _Tables catalog.
+    $hasShortcutPropertyTable = [bool]$database.IsTablePersistent('MsiShortcutProperty')
+    if (-not $hasShortcutPropertyTable) {
         $create = "CREATE TABLE $tick" + "MsiShortcutProperty" + "$tick ($tick" + "MsiShortcutProperty" + "$tick CHAR(72) NOT NULL, $tick" + "Shortcut_" + "$tick CHAR(72) NOT NULL, $tick" + "PropertyKey" + "$tick CHAR(72) NOT NULL, $tick" + "PropVariantValue" + "$tick CHAR(255) NOT NULL, PRIMARY KEY $tick" + "MsiShortcutProperty" + "$tick)"
         Invoke-MsiNonQuery $create
     }
