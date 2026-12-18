@@ -219,6 +219,18 @@ update public.speech_pronunciation_contributions
    set revision = 2, status = 'SUBMITTED', rights_attested_at = now()
  where id = '10000000-0000-4000-8000-000000000003'
    and status = 'NEEDS_CHANGES';
+do $
+begin
+  if not exists (
+    select 1 from public.speech_pronunciation_audit
+     where contribution_ref = '10000000-0000-4000-8000-000000000003'
+       and event_type = 'RESUBMITTED'
+       and revision = 2
+  ) then
+    raise exception 'Resubmission audit event or stable contribution reference is missing';
+  end if;
+end
+$;
 insert into public.speech_pronunciation_reviews(
   contribution_id, revision, reviewer_user_id, reviewer_code,
   decision, rights_decision, note_code
