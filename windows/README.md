@@ -28,7 +28,8 @@ Requires JDK 17 or later and the repository's Gradle 8.13 toolchain.
 - The Tasks area supports creating, completing and deleting learner tasks entirely offline; task records persist across application restarts.
 - The Study plan can register one-shot reminders with Windows Task Scheduler, so the app does not need to remain open. Reminders can be cancelled from the same session row.
 - Windows reminders use an interactive-user scheduled task and a local PowerShell toast script. Windows may defer delivery while the PC is asleep or the user is signed out; Task Scheduler has minute-level trigger precision.
-- The current toast is branded in its content as Shadecode Student, but Windows attributes its notification sender identity to Windows PowerShell. A registered Shadecode app identity and real-device notification acceptance test remain open.
+- The desktop process now assigns the stable `com.shadecode.student.desktop` AppUserModelID during startup, before Compose creates the first window. This gives the running app an explicit Windows process identity for taskbar grouping.
+- The current toast is still raised through `Microsoft.Windows.PowerShell`. The installer-created Start Menu shortcut does not yet carry the matching `System.AppUserModel.ID` property, so toast sender identity is not yet registered as Shadecode. A matching shortcut property and real-device notification acceptance test remain open.
 - Lesson progress is committed locally with a durable, account-scoped outbox operation in the same SQLite transaction.
 - Supported lesson-progress outbox operations retry through the authenticated Supabase REST API. An operation is removed only after the server confirms the learner's lesson row was updated.
 - Content refresh is learner-triggered after the initial download, avoiding a full lesson download every time the desktop app starts.
