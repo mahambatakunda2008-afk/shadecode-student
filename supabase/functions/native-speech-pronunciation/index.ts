@@ -8,8 +8,8 @@ const corsHeaders = {
   "content-type": "application/json; charset=utf-8",
 };
 const MAX_BODY_BYTES = 12_000;
-const LANGUAGES = new Set(["SHONA", "NDEBELE", "NDAU", "TONGA", "KALANGA", "ENGLISH"]);
-const REGISTERS = new Set(["UNKNOWN", "FORMAL", "CONVERSATIONAL", "URBAN", "YOUTH", "ACADEMIC"]);
+const LANGUAGES = new Set(["SHONA", "NDEBELE", "NDAU", "TONGA", "KALANGA", "ENGLISH_ZIMBABWE"]);
+const REGISTERS = new Set(["UNKNOWN", "FORMAL", "CONVERSATIONAL", "URBAN", "YOUTH_SLANG", "ACADEMIC"]);
 const RIGHTS_BASES = new Set(["TEXT_ONLY", "PUBLIC_LICENSE", "SPEAKER_CONSENTED"]);
 const DECISIONS = new Set(["APPROVE", "REQUEST_CHANGES", "REJECT"]);
 const RIGHTS_DECISIONS = new Set(["CLEARED", "RESTRICTED", "PENDING"]);
