@@ -131,6 +131,16 @@ begin
    where id = new.contribution_id
      and revision = new.revision;
 
+  insert into public.speech_pronunciation_audit (
+    contribution_id, actor_user_id, event_type, revision, detail_code
+  ) values (
+    new.contribution_id,
+    new.reviewer_user_id,
+    'REVIEWED',
+    new.revision,
+    new.decision || '_' || new.rights_decision
+  );
+
   return new;
 end;
 $$;
@@ -156,3 +166,36 @@ drop trigger if exists speech_pronunciation_audit_immutable on public.speech_pro
 create trigger speech_pronunciation_audit_immutable
 before update or delete on public.speech_pronunciation_audit
 for each row execute function public.reject_speech_pronunciation_audit_mutation();
+
+
+-- Submission and resubmission audit events are written in the same transaction
+-- as the contribution row, so a failed audit write rolls back the mutation.
+create or replace function public.audit_speech_pronunciation_contribution()
+returns trigger
+language plpgsql
+set search_path = pg_catalog, public
+as $$
+begin
+  if tg_op = 'INSERT' then
+    insert into public.speech_pronunciation_audit (
+      contribution_id, actor_user_id, event_type, revision, detail_code
+    ) values (
+      new.id, new.contributor_user_id, 'SUBMITTED', new.revision,
+      'CONTRIBUTOR_RIGHTS_ATTESTED'
+    );
+  elsif new.revision > old.revision then
+    insert into public.speech_pronunciation_audit (
+      contribution_id, actor_user_id, event_type, revision, detail_code
+    ) values (
+      new.id, new.contributor_user_id, 'RESUBMITTED', new.revision,
+      'CONTRIBUTOR_RIGHTS_ATTESTED'
+    );
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists speech_pronunciation_contribution_audit on public.speech_pronunciation_contributions;
+create trigger speech_pronunciation_contribution_audit
+after insert or update of revision on public.speech_pronunciation_contributions
+for each row execute function public.audit_speech_pronunciation_contribution();
