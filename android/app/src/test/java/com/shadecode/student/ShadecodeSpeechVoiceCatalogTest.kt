@@ -58,6 +58,30 @@ class ShadecodeSpeechVoiceCatalogTest {
     }
 
     @Test
+    fun unapprovedOrIncompleteVoicePackIsNeverReportedAsInstalled() {
+        val pack = eligiblePack()
+        val root = createTempDir(prefix = "shadecode-voice-test")
+        try {
+            assertFalse(shadecodeSpeechVoicePackIsInstalled(pack, root))
+            val packDirectory = File(root, pack.packId).apply { mkdirs() }
+            File(packDirectory, pack.modelFileName).writeText("model")
+            File(packDirectory, pack.tokensFileName).writeText("tokens")
+            assertFalse(shadecodeSpeechVoicePackIsInstalled(pack, root))
+            File(packDirectory, pack.lexiconFileName).writeText("lexicon")
+            assertTrue(shadecodeSpeechVoicePackIsInstalled(pack, root))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun unsafeVoicePackFileNamesAreRejected() {
+        assertFalse("../model.onnx".isSafeVoicePackFileName())
+        assertFalse("nested/model.onnx".isSafeVoicePackFileName())
+        assertTrue("model.onnx".isSafeVoicePackFileName())
+    }
+
+    @Test
     fun reviewerCountCannotBeNegative() {
         val result = runCatching { eligiblePack(reviewerCount = -1) }
         assertTrue(result.isFailure)
