@@ -58,6 +58,11 @@ fun DesktopRemindersScreen() {
     var feedback by remember { mutableStateOf<String?>(null) }
     val zone = remember { ZoneId.systemDefault() }
     val reminders = remember(refresh) { DesktopReminderRegistry.all() }
+    val reminderStatuses = remember(refresh) {
+        reminders.associate { reminder ->
+            reminder.id to runCatching { DesktopReminderScheduler.isScheduled(reminder.id) }.getOrDefault(false)
+        }
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF182640))) {
@@ -190,6 +195,11 @@ fun DesktopRemindersScreen() {
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(reminder.title, color = Color(0xFFF4F7FC), style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            if (reminderStatuses[reminder.id] == true) "Scheduled in Windows" else "Not found in Windows Task Scheduler · edit and save to recreate",
+                            color = if (reminderStatuses[reminder.id] == true) Color(0xFF62D9F5) else Color(0xFFFFC078),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                         Text(
                             reminder.localTime.toString() + " · " +
                                 ReminderDays.filter { it.first in reminder.days }.joinToString(", ") { it.second },
