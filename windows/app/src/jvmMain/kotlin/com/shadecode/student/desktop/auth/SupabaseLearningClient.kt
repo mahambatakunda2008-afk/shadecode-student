@@ -39,6 +39,7 @@ class SupabaseLearningClient(
 ) {
     fun refreshLocalSnapshot(database: DesktopDatabase): DesktopLearningSnapshot {
         val profile = loadProfile()
+        syncStudyPlanCalendar(database)
         val subjects = loadSubjects(profile)
         // An incomplete profile or empty server response must never erase a
         // learner's only offline copy of their subjects and lessons.
@@ -51,6 +52,71 @@ class SupabaseLearningClient(
             lessonCount += database.lessonsForSubject(subject.id).size
         }
         return DesktopLearningSnapshot(profile, availableSubjects, lessonCount)
+    }
+
+
+    /**
+     * Reconcile the active plan into the local calendar. Study-plan sessions
+     * have dates but no start times, so they are deliberately stored as all-day
+     * events rather than inventing clock times.
+     */
+    private fun syncStudyPlanCalendar(database: DesktopDatabase) {
+        val planRows = JSONArray(request(
+            "GET",
+            "/rest/v1/study_plans?select=id,plan&user_id=eq.${enc(session.userId)}&is_active=eq.true&order=created_at.desc&limit=1",
+        ))
+        if (planRows.length() == 0) {
+            database.replaceStudyPlanCalendarEvents(emptyList())
+            return
+        }
+        val row = planRows.getJSONObject(0)
+        val plan = row.optJSONObject("plan") ?: run {
+            database.replaceStudyPlanCalendarEvents(emptyList())
+            return
+        }
+        val planId = plan.optString("id").ifBlank { row.optString("id") }
+        if (planId.isBlank()) return
+        val progressRows = JSONArray(request(
+            "GET",
+            "/rest/v1/study_plan_progress?select=completed_session_ids&user_id=eq.${enc(session.userId)}&plan_id=eq.${enc(planId)}&limit=1",
+        ))
+        val completed = mutableSetOf<String>()
+        if (progressRows.length() > 0) {
+            val ids = progressRows.getJSONObject(0).optJSONArray("completed_session_ids")
+            if (ids != null) for (index in 0 until ids.length()) completed += ids.optString(index)
+        }
+        val zone = java.time.ZoneId.systemDefault()
+        val events = mutableListOf<com.shadecode.student.desktop.storage.DesktopCalendarEvent>()
+        val weeks = plan.optJSONArray("weeklySchedules") ?: JSONArray()
+        for (weekIndex in 0 until weeks.length()) {
+            val sessions = weeks.optJSONObject(weekIndex)?.optJSONArray("sessions") ?: continue
+            for (sessionIndex in 0 until sessions.length()) {
+                val item = sessions.optJSONObject(sessionIndex) ?: continue
+                val sessionId = item.optString("id").trim()
+                val date = runCatching { java.time.LocalDate.parse(item.optString("date").take(10)) }.getOrNull() ?: continue
+                val subject = item.optString("subject").trim()
+                val topic = item.optString("topic").trim()
+                val duration = item.optInt("durationMinutes", 0)
+                if (sessionId.isBlank() || subject.isBlank() || duration !in 1..1440) continue
+                val start = date.atStartOfDay(zone).toInstant().toEpochMilli()
+                val end = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+                val done = item.optBoolean("completed", false) || sessionId in completed
+                events += com.shadecode.student.desktop.storage.DesktopCalendarEvent(
+                    id = "study-plan:$planId:$sessionId",
+                    source = "study_plan",
+                    externalId = "$planId:$sessionId",
+                    title = subject + if (topic.isBlank()) " study session" else " · $topic",
+                    description = "${duration} minutes · ${item.optString("type").ifBlank { "learn" }} · " +
+                        if (done) "Completed" else "Planned",
+                    startAt = start,
+                    endAt = end,
+                    allDay = true,
+                    timeZoneId = zone.id,
+                    updatedAt = Instant.now().toEpochMilli(),
+                )
+            }
+        }
+        database.replaceStudyPlanCalendarEvents(events)
     }
 
     /** Drain understood progress operations and acknowledge only confirmed server writes. */
