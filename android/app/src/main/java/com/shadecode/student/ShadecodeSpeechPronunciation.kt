@@ -69,10 +69,10 @@ internal object ShadecodeSpeechPronunciation {
         val approved = entries.filter { entry ->
             entry.releaseEligible &&
                 entry.language == language &&
-                (style.regionHint == null || entry.regionTags.isEmpty() ||
+                (entry.regionTags.isEmpty() || style.regionHint != null &&
                     entry.regionTags.any { it.equals(style.regionHint, ignoreCase = true) }) &&
-                (style.register == ShadecodeSpeechRegister.UNKNOWN ||
-                    entry.register == ShadecodeSpeechRegister.UNKNOWN ||
+                (entry.register == ShadecodeSpeechRegister.UNKNOWN ||
+                    style.register != ShadecodeSpeechRegister.UNKNOWN &&
                     entry.register == style.register)
         }.groupBy { it.writtenForm.normalizedSpeechKey() }
 
