@@ -56,6 +56,7 @@ private val destinations = listOf(
     Destination("Past papers", "▧"),
     Destination("Exam simulation", "✎"),
     Destination("Tasks", "✓"),
+    Destination("Reminders", "◷"),
     Destination("Focus", "◉"),
     Destination("Timetable", "▦"),
     Destination("Calendar", "◫"),
@@ -151,6 +152,7 @@ fun LearningWorkspace(accountEmail: String, accountId: String, database: Desktop
                         "Home" -> HomeContent(onContinue = { selected = "Learn" }, onPlan = { selected = "Study plan" })
                         "Learn" -> NativeLearnScreen(database = database, accountId = accountId, contentRevision = contentRevision, onProgressSaved = onSyncProgress, onRefreshContent = onRefreshContent)
                         "Tasks" -> NativeTasksScreen(database = database, contentRevision = contentRevision)
+                        "Reminders" -> DesktopRemindersScreen()
                         "Focus" -> DesktopFocusScreen(database = database)
                         "Calendar" -> NativeCalendarScreen(database = database)
                         else -> DestinationContent(selected)
