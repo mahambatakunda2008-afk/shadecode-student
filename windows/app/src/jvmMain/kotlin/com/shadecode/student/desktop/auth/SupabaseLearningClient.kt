@@ -101,6 +101,27 @@ class SupabaseLearningClient(
         )
     }
 
+    /** Update only profile fields already read by this authenticated learner client. */
+    fun updateProfile(displayName: String, studyLevel: String, subjects: List<String>): DesktopLearnerProfile {
+        val cleanName = displayName.trim().take(80)
+        val cleanLevel = studyLevel.trim().take(80)
+        val cleanSubjects = subjects.map { it.trim().take(80) }.filter { it.isNotBlank() }.distinct().take(30)
+        require(cleanName.isNotBlank()) { "Enter a display name." }
+        require(cleanLevel.isNotBlank()) { "Enter a study level." }
+        val payload = JSONObject()
+            .put("display_name", cleanName)
+            .put("study_level", cleanLevel)
+            .put("subjects", JSONArray(cleanSubjects))
+        val response = JSONArray(request(
+            "PATCH",
+            "/rest/v1/profiles?id=eq.${enc(session.userId)}",
+            payload.toString(),
+            "return=representation",
+        ))
+        check(response.length() > 0) { "No profile row was updated. Complete account onboarding first, then try again." }
+        return loadProfile()
+    }
+
     private fun loadSubjects(profile: DesktopLearnerProfile): List<DesktopSubject> {
         if (profile.subjects.isEmpty()) return emptyList()
         val rows = JSONArray(request(
