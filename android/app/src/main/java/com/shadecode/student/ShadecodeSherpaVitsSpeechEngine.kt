@@ -113,7 +113,8 @@ internal fun shadecodeFloatPcmToShort(samples: FloatArray): ShortArray {
     if (samples.isEmpty()) return ShortArray(0)
     return ShortArray(samples.size) { index ->
         val value = samples[index]
-        if (!value.isFinite()) 0
-        else if (value <= -1.0f) Short.MIN_VALUE\n        else (value.coerceIn(-1.0f, 1.0f) * Short.MAX_VALUE).toInt().toShort()
+        if (!value.isFinite()) 0.toShort()
+        else if (value <= -1.0f) Short.MIN_VALUE
+        else (value.coerceIn(-1.0f, 1.0f) * Short.MAX_VALUE).toInt().toShort()
     }
 }
