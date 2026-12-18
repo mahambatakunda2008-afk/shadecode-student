@@ -32,6 +32,7 @@ internal class ShadecodeSpeechVoicePackInstaller(
             pack.modelFileName,
             pack.tokensFileName,
             pack.lexiconFileName,
+            pack.licenseFileName,
         )) {
             "The voice archive does not contain the exact approved runtime files."
         }
