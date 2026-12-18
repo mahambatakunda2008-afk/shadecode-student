@@ -48,7 +48,17 @@ jobs:
 
       - name: Run shared tests and compile the existing Android app
         run: |
-          gradle :shared:allTests :app:compileDebugKotlin :app:testDebugUnitTest --stacktrace --no-daemon
+          gradle :shared:allTests :app:compileDebugKotlin :app:testDebugUnitTest :app:assembleDebug :app:assembleReleaseApk --stacktrace --no-daemon
+
+      - name: Upload Android validation APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: shadecode-student-android-validation-apks-${{ github.run_number }}
+          path: |
+            android/app/build/outputs/apk/debug/*.apk
+            android/app/build/outputs/apk/releaseApk/*.apk
+          if-no-files-found: error
+          retention-days: 14
 
   windows-desktop:
     name: Compile Windows desktop and run persistence tests
