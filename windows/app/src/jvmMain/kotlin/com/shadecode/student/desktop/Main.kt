@@ -38,6 +38,8 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.shadecode.student.NativeSubjectMatcherShared
 import com.shadecode.student.desktop.storage.DesktopDatabase
+import com.shadecode.student.desktop.auth.DesktopAppConfig
+import com.shadecode.student.desktop.auth.DesktopAuthSession
 import com.shadecode.student.desktop.platform.WindowsAppIdentity
 
 private val Ink = Color(0xFF0A1020)
@@ -79,7 +81,7 @@ fun main() {
 }
 
 @Composable
-fun LearningWorkspace(accountEmail: String, accountId: String, database: DesktopDatabase, contentRevision: Int, syncMessage: String, onSyncProgress: () -> Unit, onRefreshContent: () -> Unit) {
+fun LearningWorkspace(accountEmail: String, accountId: String, session: DesktopAuthSession, config: DesktopAppConfig, database: DesktopDatabase, contentRevision: Int, syncMessage: String, onSyncProgress: () -> Unit, onRefreshContent: () -> Unit) {
     var selected by remember { mutableStateOf("Home") }
     MaterialTheme(
         colorScheme = darkColorScheme(
@@ -152,6 +154,7 @@ fun LearningWorkspace(accountEmail: String, accountId: String, database: Desktop
                         "Study plan", "Timetable" -> NativeStudyPlanScreen(database = database, contentRevision = contentRevision)
                         "Focus" -> NativeFocusScreen()
                         "Insights" -> NativeInsightsScreen(database, contentRevision, onRefreshContent)
+                        "Past papers" -> NativeExamHubScreen(config, session, database, onRefreshContent)
                         else -> DestinationContent(selected)
                     }
                 }
