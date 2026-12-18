@@ -66,6 +66,10 @@ class DesktopAccountSession(
     @Synchronized
     fun currentDatabase(): DesktopDatabase? = database
 
+    /** Return the current verified account session for native feature clients. */
+    @Synchronized
+    fun activeSession(): DesktopAuthSession? = vault.load()?.let(::refreshIfNeeded)
+
     @Synchronized
     private fun refreshIfNeeded(saved: DesktopAuthSession): DesktopAuthSession {
         val now = Instant.now().epochSecond
