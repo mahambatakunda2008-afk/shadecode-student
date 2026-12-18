@@ -95,7 +95,14 @@ ExternalProject_Add(flitetts_external
     # Keep this small runtime build serial; the parent Android build still
     # parallelizes independent native targets and ABIs.
     BUILD_COMMAND ${FLITE_MAKE_EXECUTABLE} -j1
-    INSTALL_COMMAND ${FLITE_MAKE_EXECUTABLE} install
+    # Flite's default build omits the optional flite_time utility, but its
+    # legacy install target always tries to copy that executable. Build that
+    # target explicitly before running the normal install so Android packaging
+    # does not fail with a missing ../bin/flite_time file.
+    INSTALL_COMMAND ${CMAKE_COMMAND}
+        -DMAKE_EXECUTABLE=${FLITE_MAKE_EXECUTABLE}
+        -DFLITE_SOURCE_DIR=${FLITE_SOURCE_DIR}
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/flite/install-android.cmake"
     BUILD_BYPRODUCTS
         "${FLITE_INSTALL_DIR}/lib/libflite_cmu_us_kal.a"
         "${FLITE_INSTALL_DIR}/lib/libflite_usenglish.a"
