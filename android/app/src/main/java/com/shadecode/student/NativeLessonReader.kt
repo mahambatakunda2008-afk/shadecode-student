@@ -84,6 +84,12 @@ private fun parseStringArray(value: Any?): List<String> = when (value) {
 internal fun nativeCurriculumVisualForBlock(type: String, content: String): NativeVectorScene? {
     val normalized = content.lowercase().replace(Regex("\\s+"), " ").trim()
     val preset = when {
+        type == "concept" &&
+            normalized.contains("in a transverse wave, oscillations are perpendicular to the direction of energy transfer") &&
+            normalized.contains("in a longitudinal wave, oscillations are parallel to the direction of energy transfer") &&
+            normalized.contains("producing compressions and rarefactions") &&
+            normalized.contains("sound in air is longitudinal") &&
+            normalized.contains("electromagnetic waves are transverse") -> "longitudinal-wave"
         type == "text" &&
             normalized.contains("a vector is a quantity with both magnitude and direction") &&
             normalized.contains("represented graphically by an arrow") -> "vector-quantity"

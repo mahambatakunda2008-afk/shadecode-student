@@ -31,6 +31,24 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
             ve("weight", "arrow", vp(34f, 35f), vp(34f, 65f), label = "W", palette = "secondary"),
             ve("normal", "arrow", vp(34f, 44f), vp(34f, 7f), label = "N", palette = "secondary"),
         )
+        "longitudinal-wave", "longitudinal" -> listOf(
+            // Particle spacing, not a sinusoidal displacement, represents the
+            // alternating compressions and rarefactions of a longitudinal wave.
+            ve("energy-transfer", "arrow", vp(10f, 35f), vp(90f, 35f), label = "energy transfer", palette = "secondary"),
+            ve("particle-axis", "line", vp(6f, 62f), vp(94f, 62f), palette = "muted"),
+            ve("particle-1", "circle", vp(10f, 62f), radius = 2.5f, palette = "accent"),
+            ve("particle-2", "circle", vp(14f, 62f), radius = 2.5f, palette = "accent"),
+            ve("particle-3", "circle", vp(18f, 62f), radius = 2.5f, palette = "accent"),
+            ve("particle-4", "circle", vp(38f, 62f), radius = 2.5f, palette = "accent"),
+            ve("particle-5", "circle", vp(48f, 62f), radius = 2.5f, palette = "accent"),
+            ve("particle-6", "circle", vp(58f, 62f), radius = 2.5f, palette = "accent"),
+            ve("particle-7", "circle", vp(78f, 62f), radius = 2.5f, palette = "accent"),
+            ve("particle-8", "circle", vp(82f, 62f), radius = 2.5f, palette = "accent"),
+            ve("particle-9", "circle", vp(86f, 62f), radius = 2.5f, palette = "accent"),
+            ve("compression-left", "text", vp(7f, 82f), label = "compression", palette = "secondary"),
+            ve("rarefaction", "text", vp(40f, 82f), label = "rarefaction", palette = "secondary"),
+            ve("compression-right", "text", vp(76f, 82f), label = "compression", palette = "secondary"),
+        )
         "waves", "transverse-wave" -> listOf(
             ve("equilibrium", "line", vp(5f, 35f), vp(95f, 35f), palette = "muted"),
             ve("wave", "polyline",
@@ -386,6 +404,7 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
     }
     val description = when (key) {
         "forces", "force-vector" -> "A body with force, weight and normal reaction vectors."
+        "longitudinal-wave", "longitudinal" -> "A longitudinal particle model showing compressions and rarefactions along the direction of energy transfer."
         "waves", "transverse-wave" -> "A transverse wave showing its equilibrium line, crest and amplitude."
         "graphs", "coordinate-graph" -> "A coordinate graph with labelled axes and a rising curve."
         "linear-graph", "line-graph", "linear-function" -> "A straight-line graph crossing the origin, with axes and a reference grid."

@@ -170,7 +170,7 @@ class NativeVectorSceneTest {
     }
 
     @Test fun namedCurriculumPresetsResolveToBoundedScenes() {
-        val names = listOf("forces", "waves", "graphs", "linear-graph", "quadratic-graph", "electrolysis", "refraction", "wave-interference", "destructive-interference", "circuits", "particles", "flowchart", "cells", "optics", "chemistry", "computing", "plant-cell", "titration", "series-circuit", "parallel-circuit", "convex-lens", "projectile-motion", "algorithm-trace", "total-internal-reflection", "tir", "optical-fibre", "optical-fiber")
+        val names = listOf("forces", "waves", "longitudinal-wave", "graphs", "linear-graph", "quadratic-graph", "electrolysis", "refraction", "wave-interference", "destructive-interference", "circuits", "particles", "flowchart", "cells", "optics", "chemistry", "computing", "plant-cell", "titration", "series-circuit", "parallel-circuit", "convex-lens", "projectile-motion", "algorithm-trace", "total-internal-reflection", "tir", "optical-fibre", "optical-fiber")
         names.forEach { name ->
             val scene = nativeVectorPreset(name)
                 ?: throw AssertionError("Missing preset: $name")
@@ -484,6 +484,37 @@ class NativeVectorSceneTest {
         val tooManyPoints = (0..64).joinToString(",") { """{"x":1,"y":1}""" }
         val excessive = """{"elements":[{"type":"polyline","points":[$tooManyPoints]}]}"""
         assertTrue(validateNativeVectorScene(excessive).errors.any { it.contains("2 to 64 points") })
+    }
+
+    @Test fun longitudinalWavePresetShowsParticleDensityChangesAlongEnergyTransfer() {
+        val scene = nativeVectorPreset("longitudinal-wave")!!
+        val elements = scene.elements.associateBy { it.id }
+        val leftCompression = listOf("particle-1", "particle-2", "particle-3")
+            .map { elements.getValue(it).points.single().x }
+        val rarefaction = listOf("particle-4", "particle-5", "particle-6")
+            .map { elements.getValue(it).points.single().x }
+        val rightCompression = listOf("particle-7", "particle-8", "particle-9")
+            .map { elements.getValue(it).points.single().x }
+        assertEquals(listOf(10f, 14f, 18f), leftCompression)
+        assertEquals(listOf(38f, 48f, 58f), rarefaction)
+        assertEquals(listOf(78f, 82f, 86f), rightCompression)
+        val transfer = elements.getValue("energy-transfer").points
+        assertTrue(transfer.last().x > transfer.first().x)
+        assertEquals("compression", elements.getValue("compression-left").label)
+        assertEquals("rarefaction", elements.getValue("rarefaction").label)
+        assertTrue(scene.description.contains("direction of energy transfer"))
+        assertTrue(renderNativeVectorAscii(scene, 48, 18).contains("rarefaction"))
+    }
+
+    @Test fun longitudinalWaveLegacyMappingRequiresTheCompleteWaveComparisonPassage() {
+        val exact = "In a transverse wave, oscillations are perpendicular to the direction of energy transfer. In a longitudinal wave, oscillations are parallel to the direction of energy transfer, producing compressions and rarefactions. Sound in air is longitudinal; electromagnetic waves are transverse."
+        val mapped = nativeCurriculumVisualForBlock("concept", exact)
+        assertNotNull(mapped)
+        assertTrue(mapped!!.elements.any { it.id == "energy-transfer" })
+        assertTrue(mapped.elements.any { it.id == "rarefaction" })
+        assertNull(nativeCurriculumVisualForBlock("text", exact))
+        assertNull(nativeCurriculumVisualForBlock("concept", "A longitudinal wave is a wave."))
+        assertNull(nativeCurriculumVisualForBlock("concept", exact.replace("compressions and rarefactions", "compressions")))
     }
 
 }
