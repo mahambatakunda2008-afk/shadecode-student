@@ -210,20 +210,22 @@ internal fun ShadecodeSpeechSynthesisControls(
     val voiceAvailability = remember(selectedLanguage, modelRoot) {
         ShadecodeSpeechVoiceCatalog.availabilityFor(selectedLanguage, modelRoot)
     }
-    val offlinePlayer = remember(selectedLanguage, selectedOfflinePack?.packId, voiceAvailability) {
-        if (selectedLanguage == ShadecodeSpeechLanguage.ENGLISH_ZIMBABWE) {
-            NativeOfflineSpeechPlayer()
-        } else {
-            selectedOfflinePack?.let {
-                ShadecodeSpeechVoiceCatalog.createInstalledOfflinePlayer(it.packId, modelRoot)
-            }
-        }
+    val voiceLifecycle = remember(modelRoot) { ShadecodeSpeechVoicePackLifecycle(modelRoot) }
+    // The built-in baseline is English-only. Reviewed local-language engines are leased
+    // from the lifecycle coordinator for each playback so removal cannot race model use.
+    val offlinePlayer = remember(selectedLanguage) {
+        if (selectedLanguage == ShadecodeSpeechLanguage.ENGLISH_ZIMBABWE) NativeOfflineSpeechPlayer() else null
+    }
+    val hasOfflineVoice = if (selectedLanguage == ShadecodeSpeechLanguage.ENGLISH_ZIMBABWE) {
+        offlinePlayer != null
+    } else {
+        selectedOfflinePack != null && voiceAvailability == ShadecodeSpeechVoiceAvailability.INSTALLED
     }
     val currentSpeechJob = rememberUpdatedState(speechJob)
     val selectedVoiceRoute = ShadecodeSpeechVoicePolicy.route(
         selectedLanguage,
         preferOnline = false,
-        hasApprovedOfflineVoice = offlinePlayer != null,
+        hasApprovedOfflineVoice = hasOfflineVoice,
     )
     val languageSupported = selectedVoiceRoute != ShadecodeSpeechVoiceRoute.UNSUPPORTED_LANGUAGE
 
@@ -283,7 +285,7 @@ internal fun ShadecodeSpeechSynthesisControls(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
-                enabled = languageSupported && text.isNotBlank() && !speaking,
+                enabled = languageSupported && hasOfflineVoice && text.isNotBlank() && !speaking,
                 onClick = {
                     speechJob = scope.launch {
                         speaking = true
@@ -294,10 +296,25 @@ internal fun ShadecodeSpeechSynthesisControls(
                         }
                         try {
                             val chunks = prepareNativeSpeechText(title = "", content = text)
-                            val activeOfflinePlayer = requireNotNull(offlinePlayer) {
-                                "No approved offline voice is installed for this language."
+                            if (selectedLanguage == ShadecodeSpeechLanguage.ENGLISH_ZIMBABWE) {
+                                requireNotNull(offlinePlayer) {
+                                    "The built-in English voice is unavailable."
+                                }.speak(chunks)
+                            } else {
+                                val packId = requireNotNull(selectedOfflinePack).packId
+                                val completed = voiceLifecycle.withInstalledVoice(packId) { engine ->
+                                    val leasedPlayer = NativeOfflineSpeechPlayer(engine)
+                                    try {
+                                        leasedPlayer.speak(chunks)
+                                        true
+                                    } finally {
+                                        leasedPlayer.close()
+                                    }
+                                }
+                                check(completed == true) {
+                                    "The reviewed offline voice is no longer installed. Refresh the voice list and try again."
+                                }
                             }
-                            activeOfflinePlayer.speak(chunks)
                             status = "Finished with the offline ${ShadecodeSpeechVoicePolicy.displayName(selectedLanguage)} voice."
                         } catch (cancelled: CancellationException) {
                             status = "Playback stopped."
