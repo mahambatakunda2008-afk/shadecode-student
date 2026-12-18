@@ -655,4 +655,29 @@ class NativeVectorSceneTest {
         assertNull(nativeCurriculumVisualForBlock("concept", mixed))
     }
 
+
+    @Test fun pressureVolumePathComparisonShowsSharedEndpointsDifferentWorkAndSameInternalEnergyChange() {
+        val scene = nativeVectorPreset("pv-path-comparison")!!
+        val elements = scene.elements.associateBy { it.id }
+        val pathA = elements.getValue("path-a").points
+        val pathB = elements.getValue("path-b").points
+        assertEquals(pathA.first(), pathB.first())
+        assertEquals(pathA.last(), pathB.last())
+        assertTrue(pathA.zip(pathB).drop(1).dropLast(1).any { (a, b) -> a != b })
+        assertEquals("same delta U for same endpoints", elements.getValue("state-note").label)
+        assertEquals("different areas: W_A != W_B", elements.getValue("work-note").label)
+        assertTrue(scene.description.contains("internal-energy change is the same"))
+        assertTrue(renderNativeVectorAscii(scene, 48, 18).isNotBlank())
+    }
+
+    @Test fun pressureVolumePathComparisonMapsOnlyTheCompleteStateAndPathFunctionExplanation() {
+        val exact = "Two different paths connect the same initial and final states. Work is a path function, so the work done depends on the path followed. Internal energy is a state function, therefore the change in internal energy is the same for both paths because the initial and final states are identical."
+        val mapped = nativeCurriculumVisualForBlock("concept", exact)
+        assertNotNull(mapped)
+        assertTrue(mapped!!.elements.any { it.id == "path-a" })
+        assertTrue(mapped.elements.any { it.id == "path-b" })
+        assertNull(nativeCurriculumVisualForBlock("text", exact))
+        assertNull(nativeCurriculumVisualForBlock("concept", exact.replace("work is a path function", "work is a state function")))
+        assertNull(nativeCurriculumVisualForBlock("concept", "Work is a path function and internal energy is a state function."))
+    }
 }

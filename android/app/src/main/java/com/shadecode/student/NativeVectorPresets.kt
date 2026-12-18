@@ -257,6 +257,30 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
             ve("work-answer", "text", vp(38f, 15f), label = "W = 20 kJ", palette = "accent"),
             ve("area-caption", "text", vp(31f, 84f), label = "area under path", palette = "muted"),
         )
+        "pv-path-comparison", "path-dependent-work", "thermodynamic-paths" -> listOf(
+            // Both paths join the same states. Their areas under P(V) differ,
+            // so the work differs even though the endpoint states are identical.
+            ve("pressure-axis", "arrow", vp(12f, 88f), vp(12f, 10f), palette = "muted"),
+            ve("volume-axis", "arrow", vp(12f, 88f), vp(94f, 88f), palette = "muted"),
+            ve("pressure-label", "text", vp(4f, 7f), label = "P"),
+            ve("volume-label", "text", vp(91f, 94f), label = "V"),
+            ve("path-a", "polyline",
+                vp(24f, 70f), vp(38f, 58f), vp(52f, 46f), vp(66f, 34f), vp(80f, 22f),
+                palette = "accent"),
+            ve("path-b", "polyline",
+                vp(24f, 70f), vp(38f, 66f), vp(52f, 58f), vp(66f, 44f), vp(80f, 22f),
+                palette = "secondary"),
+            ve("path-a-label", "text", vp(47f, 16f), label = "path A", palette = "accent"),
+            ve("path-b-label", "text", vp(48f, 75f), label = "path B", palette = "secondary"),
+            ve("initial-state", "circle", vp(24f, 70f), radius = 2.5f, palette = "accent"),
+            ve("final-state", "circle", vp(80f, 22f), radius = 2.5f, palette = "accent"),
+            ve("initial-label", "text", vp(15f, 76f), label = "same initial state"),
+            ve("final-label", "text", vp(70f, 13f), label = "same final state"),
+            ve("path-a-area-guide", "line", vp(24f, 70f), vp(24f, 88f), palette = "muted"),
+            ve("path-b-area-guide", "line", vp(80f, 22f), vp(80f, 88f), palette = "muted"),
+            ve("work-note", "text", vp(18f, 97f), label = "different areas: W_A != W_B", palette = "secondary"),
+            ve("state-note", "text", vp(18f, 8f), label = "same delta U for same endpoints", palette = "accent"),
+        )
         "thermodynamic-pv-cycle", "pv-cycle" -> listOf(
             // Schematic three-stage cycle: isothermal expansion, isobaric
             // compression, then isochoric pressure increase.
@@ -514,6 +538,7 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
         "diffraction", "diffraction-wave" -> "Plane wavefronts pass through a narrow gap and spread into the region beyond the barrier."
         "coherent-sources", "coherent-wave-sources" -> "Two coherent point sources emit equal-frequency wavefronts with a constant phase difference."
         "superposition-interference", "wave-superposition" -> "Two wave examples compare constructive reinforcement with destructive cancellation, illustrating the algebraic sum of displacements."
+        "pv-path-comparison", "path-dependent-work", "thermodynamic-paths" -> "Two distinct pressure-volume paths connect the same initial and final states. The areas under the paths, and therefore the work, differ; the internal-energy change is the same for the same endpoints.",
         "isobaric-work", "pressure-volume-work", "pv-work" -> "A constant-pressure expansion on a pressure-volume diagram; the outlined area under the path represents work done by the gas, W = P delta V.",
         "thermodynamic-pv-cycle", "pv-cycle" -> "A schematic pressure-volume cycle showing isothermal expansion, isobaric compression and isochoric pressure increase."
         "waves", "transverse-wave" -> "A transverse wave showing its equilibrium line, crest and amplitude."

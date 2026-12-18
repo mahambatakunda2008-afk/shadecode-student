@@ -140,6 +140,12 @@ internal fun nativeCurriculumVisualForBlock(type: String, content: String): Nati
             normalized.contains("isochoric pressure increase back to the starting state") &&
             normalized.contains("closed thermodynamic system") &&
             normalized.contains("closed-loop net work") -> "thermodynamic-pv-cycle"
+        type == "concept" &&
+            normalized.contains("same initial and final states") &&
+            normalized.contains("different paths") &&
+            normalized.contains("work is a path function") &&
+            normalized.contains("internal energy") &&
+            normalized.contains("state function") -> "pv-path-comparison"
         type == "example" &&
             normalized.contains("via an isobaric expansion") &&
             normalized.contains("v_1 = 0.1") &&
