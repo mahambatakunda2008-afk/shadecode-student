@@ -260,7 +260,6 @@ set search_path = pg_catalog, public
 as $$
 declare
   allowed boolean := false;
-  window_expired boolean;
 begin
   if p_user_id is null or p_action not in ('submit', 'review') then
     return false;
