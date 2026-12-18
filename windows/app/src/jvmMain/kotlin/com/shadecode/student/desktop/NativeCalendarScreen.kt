@@ -19,6 +19,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,6 +57,16 @@ fun NativeCalendarScreen(database: DesktopDatabase) {
     var location by remember { mutableStateOf("") }
     var allDay by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
+    var reminderTime by remember { mutableStateOf(DesktopReminderRegistry.studyPlanReminderTime().orEmpty()) }
+
+    LaunchedEffect(revision, reminderTime) {
+        val allPlanEvents = database.calendarEvents(Long.MIN_VALUE, Long.MAX_VALUE)
+            .filter { it.source == "study_plan" }
+        val issue = runCatching {
+            DesktopStudyPlanReminderReconciler.reconcile(allPlanEvents, reminderTime)
+        }.exceptionOrNull()
+        if (issue != null) message = issue.message ?: "Could not reconcile study-plan reminders."
+    }
 
     val today = LocalDate.now(zone)
     val rangeStart = today.atStartOfDay(zone).toInstant().toEpochMilli()
@@ -72,7 +83,48 @@ fun NativeCalendarScreen(database: DesktopDatabase) {
                 Text("Your time, in context", color = CalendarMuted, style = MaterialTheme.typography.labelMedium)
                 Text(now.format(DateTimeFormatter.ofPattern("HH:mm")), color = CalendarWhite, style = MaterialTheme.typography.displayMedium)
                 Text(now.format(dateFormatter) + " · " + zone.id, color = CalendarCyan)
-                Text("Time comes from this Windows device. Study timers and scheduled reminders will be added as separate native services.", color = CalendarMuted)
+                Text("Time comes from this Windows device. Planned sessions stay available in your local calendar.", color = CalendarMuted)
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF111B30)),
+        ) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Study-plan reminders", color = CalendarWhite, style = MaterialTheme.typography.titleMedium)
+                Text("Choose a local time (HH:MM). Windows schedules one reminder for each unfinished session, up to 90 days ahead. The computer must be awake and the app installed.", color = CalendarMuted)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedTextField(
+                        value = reminderTime,
+                        onValueChange = { reminderTime = it },
+                        label = { Text("Reminder time") },
+                        placeholder = { Text("16:00") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Button(onClick = {
+                        runCatching {
+                            val value = reminderTime.trim()
+                            if (value.isNotEmpty()) LocalTime.parse(value)
+                            DesktopReminderRegistry.saveStudyPlanReminderTime(value)
+                            reminderTime = value
+                            revision++
+                            message = if (value.isEmpty()) "Study-plan reminders disabled on this device."
+                                else "Study-plan reminder time saved on this device."
+                        }.onFailure { message = "Enter a valid 24-hour time, for example 16:00." }
+                    }) { Text("Save") }
+                    OutlinedButton(onClick = {
+                        reminderTime = ""
+                        DesktopReminderRegistry.saveStudyPlanReminderTime(null)
+                        revision++
+                        message = "Study-plan reminders disabled on this device."
+                    }) { Text("Clear") }
+                }
             }
         }
 
