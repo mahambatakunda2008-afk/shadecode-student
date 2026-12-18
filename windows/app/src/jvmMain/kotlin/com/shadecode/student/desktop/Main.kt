@@ -155,6 +155,7 @@ fun LearningWorkspace(accountEmail: String, accountId: String, session: DesktopA
                         "Focus" -> NativeFocusScreen()
                         "Insights" -> NativeInsightsScreen(database, contentRevision, onRefreshContent)
                         "Past papers" -> NativeExamHubScreen(config, session, database, onRefreshContent)
+                        "Exam simulation" -> NativeExamSimulationScreen(config, session, database)
                         else -> DestinationContent(selected)
                     }
                 }
