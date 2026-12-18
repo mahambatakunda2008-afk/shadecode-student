@@ -170,7 +170,7 @@ class NativeVectorSceneTest {
     }
 
     @Test fun namedCurriculumPresetsResolveToBoundedScenes() {
-        val names = listOf("forces", "waves", "graphs", "linear-graph", "quadratic-graph", "electrolysis", "refraction", "wave-interference", "destructive-interference", "circuits", "particles", "flowchart", "cells", "optics", "chemistry", "computing", "plant-cell", "titration", "series-circuit", "parallel-circuit", "convex-lens", "projectile-motion", "algorithm-trace")
+        val names = listOf("forces", "waves", "graphs", "linear-graph", "quadratic-graph", "electrolysis", "refraction", "wave-interference", "destructive-interference", "circuits", "particles", "flowchart", "cells", "optics", "chemistry", "computing", "plant-cell", "titration", "series-circuit", "parallel-circuit", "convex-lens", "projectile-motion", "algorithm-trace", "total-internal-reflection", "tir", "optical-fibre", "optical-fiber")
         names.forEach { name ->
             val scene = nativeVectorPreset(name)
                 ?: throw AssertionError("Missing preset: $name")
@@ -377,6 +377,22 @@ class NativeVectorSceneTest {
         assertTrue(totalInternalReflection.single().visual!!.elements.any { it.id == "upper-boundary" })
         assertTrue(totalInternalReflection.single().visual!!.elements.any { it.id == "reflected-ray-2" })
         assertTrue(totalInternalReflection.single().visual!!.description.contains("critical angle"))
+        val tirScene = nativeVectorPreset("total-internal-reflection")!!
+        val tirElements = tirScene.elements.associateBy { it.id }
+        val rayIds = listOf("incident-ray", "reflected-ray-1", "reflected-ray-2", "reflected-ray-3")
+        val raySegments = rayIds.map { tirElements.getValue(it).points }
+        assertEquals(NativeVectorPoint(28f, 30f), raySegments[0].last())
+        assertEquals(raySegments[0].last(), raySegments[1].first())
+        assertEquals(raySegments[1].last(), raySegments[2].first())
+        assertEquals(raySegments[2].last(), raySegments[3].first())
+        raySegments.zipWithNext().forEach { (incoming, outgoing) ->
+            assertEquals(kotlin.math.abs(incoming.last().x - incoming.first().x),
+                kotlin.math.abs(outgoing.last().x - outgoing.first().x))
+            assertEquals(kotlin.math.abs(incoming.last().y - incoming.first().y),
+                kotlin.math.abs(outgoing.last().y - outgoing.first().y))
+        }
+        assertEquals(4, tirElements.values.count { it.id.contains("normal") })
+        assertTrue(tirScene.description.contains("above the critical angle"))
         val unrelatedTir = parseNativeLessonBlocks(
             """[{"type":"mechanism","content":"Reflection occurs when light bounces off a surface."}]""",
         )

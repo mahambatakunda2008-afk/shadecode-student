@@ -137,12 +137,16 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
         "total-internal-reflection", "tir", "optical-fibre", "optical-fiber" -> listOf(
             ve("upper-boundary", "line", vp(8f, 30f), vp(92f, 30f), palette = "secondary"),
             ve("lower-boundary", "line", vp(8f, 76f), vp(92f, 76f), palette = "secondary"),
-            ve("incident-ray", "arrow", vp(10f, 65f), vp(28f, 30f), palette = "accent"),
-            ve("reflected-ray-1", "arrow", vp(28f, 30f), vp(50f, 76f), palette = "accent"),
-            ve("reflected-ray-2", "arrow", vp(50f, 76f), vp(72f, 30f), palette = "accent"),
-            ve("reflected-ray-3", "arrow", vp(72f, 30f), vp(90f, 65f), palette = "accent"),
+            // Equal horizontal and vertical offsets make each idealised
+            // reflection obey equal angles about the local surface normal.
+            ve("incident-ray", "arrow", vp(10f, 76f), vp(28f, 30f), palette = "accent"),
+            ve("reflected-ray-1", "arrow", vp(28f, 30f), vp(46f, 76f), palette = "accent"),
+            ve("reflected-ray-2", "arrow", vp(46f, 76f), vp(64f, 30f), palette = "accent"),
+            ve("reflected-ray-3", "arrow", vp(64f, 30f), vp(82f, 76f), palette = "accent"),
             ve("upper-normal", "line", vp(28f, 8f), vp(28f, 52f), palette = "muted"),
-            ve("lower-normal", "line", vp(50f, 54f), vp(50f, 96f), palette = "muted"),
+            ve("lower-normal", "line", vp(46f, 54f), vp(46f, 96f), palette = "muted"),
+            ve("upper-normal-2", "line", vp(64f, 8f), vp(64f, 52f), palette = "muted"),
+            ve("lower-normal-2", "line", vp(82f, 54f), vp(82f, 96f), palette = "muted"),
             ve("core-label", "text", vp(10f, 48f), label = "higher n core"),
             ve("cladding-label", "text", vp(58f, 12f), label = "lower n"),
             ve("critical-label", "text", vp(30f, 88f), label = "i > critical angle"),
