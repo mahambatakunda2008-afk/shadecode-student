@@ -189,7 +189,7 @@ internal fun NativeCalendarScreen(
                         Text(study.subject + if (study.topic.isBlank()) "" else " · ${study.topic}", style = MaterialTheme.typography.titleMedium)
                         Text(date.format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale.getDefault())) + " · ${study.durationMinutes} min · ${study.type.replaceFirstChar { it.uppercase() }}",
                             color = MaterialTheme.colorScheme.primary)
-                        Text(if (study.completed) "Completed study-plan session" else "Planned study session · reminder settings remain with Study Plan",
+                        Text(if (study.completed) "Completed study-plan session" else "Planned study session · calendar view only, no extra reminder created",
                             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                     }
                 }
