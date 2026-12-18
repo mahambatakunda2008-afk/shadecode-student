@@ -39,7 +39,8 @@ class SupabaseLearningClient(
 ) {
     fun refreshLocalSnapshot(database: DesktopDatabase): DesktopLearningSnapshot {
         val profile = loadProfile()
-        syncStudyPlanCalendar(database)
+        // A transient plan/progress request must not block access to cached lessons.
+        runCatching { syncStudyPlanCalendar(database) }
         val subjects = loadSubjects(profile)
         // An incomplete profile or empty server response must never erase a
         // learner's only offline copy of their subjects and lessons.
