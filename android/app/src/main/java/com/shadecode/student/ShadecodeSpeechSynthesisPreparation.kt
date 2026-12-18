@@ -13,6 +13,24 @@ internal data class ShadecodeSpeechSynthesisPreparation(
     val unmatchedWordCount: Int,
 )
 
+/**
+ * Catalogue-aware entry point. Draft and merely reviewed annotations never
+ * reach the synthesis preparation layer.
+ */
+internal fun prepareShadecodeSpeechSynthesisFromCatalog(
+    originalText: String,
+    language: ShadecodeSpeechLanguage,
+    catalog: ShadecodeSpeechPronunciationCatalog,
+    style: ShadecodeSpeechStyle = ShadecodeSpeechStyle(),
+    maxChunkLength: Int = 220,
+): ShadecodeSpeechSynthesisPreparation = prepareShadecodeSpeechSynthesis(
+    originalText = originalText,
+    language = language,
+    entries = catalog.releaseEntries,
+    style = style,
+    maxChunkLength = maxChunkLength,
+)
+
 internal fun prepareShadecodeSpeechSynthesis(
     originalText: String,
     language: ShadecodeSpeechLanguage,
@@ -44,6 +62,22 @@ internal fun prepareShadecodeSpeechSynthesis(
  * Uncertain and differently labelled spans are copied byte-for-byte at the
  * Kotlin String level. Whitespace is carried by each token, not reconstructed.
  */
+/**
+ * Catalogue-aware code-switch entry point. The same release filter is applied
+ * before any token-level language decision can select a pronunciation hint.
+ */
+internal fun prepareShadecodeSpeechSynthesisFromTokensAndCatalog(
+    originalText: String,
+    tokens: List<ShadecodeSpeechTokenEvidence>,
+    catalog: ShadecodeSpeechPronunciationCatalog,
+    maxChunkLength: Int = 220,
+): ShadecodeSpeechSynthesisPreparation = prepareShadecodeSpeechSynthesisFromTokens(
+    originalText = originalText,
+    tokens = tokens,
+    entries = catalog.releaseEntries,
+    maxChunkLength = maxChunkLength,
+)
+
 internal fun prepareShadecodeSpeechSynthesisFromTokens(
     originalText: String,
     tokens: List<ShadecodeSpeechTokenEvidence>,
