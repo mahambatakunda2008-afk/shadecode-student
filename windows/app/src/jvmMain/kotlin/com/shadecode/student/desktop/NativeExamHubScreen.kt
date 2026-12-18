@@ -137,7 +137,24 @@ private class DesktopExamClient(
     }
 
     private fun enc(value: String) = java.net.URLEncoder.encode(value, Charsets.UTF_8)
-    private fun subjectKey(value: String) = value.lowercase().replace(Regex("[^a-z0-9]+"), " ").trim()
+    private fun subjectKey(value: String): String {
+        val normalized = value.trim().lowercase()
+            .replace(Regex("[^a-z0-9]+"), "-")
+            .trim('-')
+        return when (normalized) {
+            "math", "maths", "numeracy" -> "mathematics"
+            "additional-maths", "additional-math" -> "additional-mathematics"
+            "further-maths", "further-math" -> "further-mathematics"
+            "computer-science-cs", "computer-science", "coding" -> "computer-science"
+            "information-and-communication-technology", "information-technology" -> "ict"
+            "english-language" -> "english-language"
+            "english-lit" -> "english-literature"
+            "art-and-design", "art-design" -> "art"
+            "business-studies" -> "business-studies"
+            "religious-education", "religious-studies" -> "religious-studies"
+            else -> normalized
+        }
+    }
 }
 
 @Composable
