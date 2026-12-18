@@ -27,6 +27,7 @@ class WindowsStudyReminderAdapter(
     private val reminderDirectory: Path = defaultReminderDirectory(),
     private val processRunner: (List<String>) -> Int = ::runProcess,
     private val nowMillis: () -> Long = System::currentTimeMillis,
+    private val windowsHost: () -> Boolean = { System.getProperty("os.name").startsWith("Windows", ignoreCase = true) },
 ) : StudyReminderAdapter {
 
     override fun schedule(request: StudyReminderRequest): StudyReminderActionResult {
@@ -36,7 +37,7 @@ class WindowsStudyReminderAdapter(
         if (!StudyReminderPolicy.isSchedulable(request.triggerAtEpochMillis, nowMillis())) {
             return StudyReminderActionResult(false, "Choose a study session in the future.")
         }
-        if (!isWindows()) {
+        if (!windowsHost()) {
             return StudyReminderActionResult(false, "Windows reminders are available in the Windows desktop app.")
         }
 
@@ -78,7 +79,7 @@ class WindowsStudyReminderAdapter(
 
     override fun cancel(reminderId: String): StudyReminderActionResult {
         if (reminderId.isBlank()) return StudyReminderActionResult(false, "Choose a reminder to cancel.")
-        if (!isWindows()) return StudyReminderActionResult(false, "Windows reminders are available in the Windows desktop app.")
+        if (!windowsHost()) return StudyReminderActionResult(false, "Windows reminders are available in the Windows desktop app.")
         val key = stableKey(reminderId)
         val script = reminderDirectory.resolve("$key.ps1")
         return runCatching {
@@ -121,8 +122,6 @@ class WindowsStudyReminderAdapter(
         .replace(">", "&gt;")
         .replace("\"", "&quot;")
         .replace("'", "&apos;")
-
-    private fun isWindows(): Boolean = System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
 
     companion object {
         fun defaultReminderDirectory(): Path {
