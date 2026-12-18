@@ -238,6 +238,29 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
             ve("wave-two-label", "text", vp(12f, 39f), label = "wave 2"),
             ve("result-label", "text", vp(60f, 15f), label = "resultant"),
         )
+        "thermodynamic-pv-cycle", "pv-cycle" -> listOf(
+            // Schematic three-stage cycle: isothermal expansion, isobaric
+            // compression, then isochoric pressure increase.
+            ve("pressure-axis", "arrow", vp(14f, 88f), vp(14f, 10f), palette = "muted"),
+            ve("volume-axis", "arrow", vp(14f, 88f), vp(92f, 88f), palette = "muted"),
+            ve("pressure-label", "text", vp(5f, 7f), label = "P"),
+            ve("volume-label", "text", vp(88f, 94f), label = "V"),
+            ve("isothermal-expansion", "polyline",
+                vp(28f, 28f), vp(39f, 35f), vp(51f, 43f), vp(63f, 51f), vp(76f, 58f),
+                palette = "accent"),
+            ve("isobaric-compression", "arrow", vp(76f, 58f), vp(28f, 58f), palette = "secondary"),
+            ve("isochoric-pressure-rise", "arrow", vp(28f, 58f), vp(28f, 28f), palette = "secondary"),
+            ve("state-a", "circle", vp(28f, 28f), radius = 2.5f, palette = "accent"),
+            ve("state-b", "circle", vp(76f, 58f), radius = 2.5f, palette = "accent"),
+            ve("state-c", "circle", vp(28f, 58f), radius = 2.5f, palette = "accent"),
+            ve("state-a-label", "text", vp(19f, 20f), label = "A"),
+            ve("state-b-label", "text", vp(79f, 61f), label = "B"),
+            ve("state-c-label", "text", vp(18f, 63f), label = "C"),
+            ve("isothermal-label", "text", vp(43f, 23f), label = "isothermal"),
+            ve("isobaric-label", "text", vp(45f, 67f), label = "isobaric"),
+            ve("isochoric-label", "text", vp(31f, 43f), label = "isochoric"),
+            ve("cycle-note", "text", vp(35f, 80f), label = "schematic P-V cycle", palette = "muted"),
+        )
         "superposition-interference", "wave-superposition" -> listOf(
             // Two separate examples make the algebraic sum visible: in-phase
             // displacements reinforce, while equal antiphase displacements cancel.
@@ -467,6 +490,7 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
         "diffraction", "diffraction-wave" -> "Plane wavefronts pass through a narrow gap and spread into the region beyond the barrier."
         "coherent-sources", "coherent-wave-sources" -> "Two coherent point sources emit equal-frequency wavefronts with a constant phase difference."
         "superposition-interference", "wave-superposition" -> "Two wave examples compare constructive reinforcement with destructive cancellation, illustrating the algebraic sum of displacements."
+        "thermodynamic-pv-cycle", "pv-cycle" -> "A schematic pressure-volume cycle showing isothermal expansion, isobaric compression and isochoric pressure increase."
         "waves", "transverse-wave" -> "A transverse wave showing its equilibrium line, crest and amplitude."
         "graphs", "coordinate-graph" -> "A coordinate graph with labelled axes and a rising curve."
         "linear-graph", "line-graph", "linear-function" -> "A straight-line graph crossing the origin, with axes and a reference grid."

@@ -170,7 +170,7 @@ class NativeVectorSceneTest {
     }
 
     @Test fun namedCurriculumPresetsResolveToBoundedScenes() {
-        val names = listOf("forces", "waves", "longitudinal-wave", "graphs", "linear-graph", "quadratic-graph", "electrolysis", "refraction", "wave-interference", "destructive-interference", "superposition-interference", "circuits", "particles", "flowchart", "cells", "optics", "chemistry", "computing", "plant-cell", "titration", "series-circuit", "parallel-circuit", "convex-lens", "projectile-motion", "algorithm-trace", "total-internal-reflection", "tir", "optical-fibre", "optical-fiber")
+        val names = listOf("forces", "waves", "longitudinal-wave", "graphs", "linear-graph", "quadratic-graph", "electrolysis", "refraction", "wave-interference", "destructive-interference", "superposition-interference", "thermodynamic-pv-cycle", "circuits", "particles", "flowchart", "cells", "optics", "chemistry", "computing", "plant-cell", "titration", "series-circuit", "parallel-circuit", "convex-lens", "projectile-motion", "algorithm-trace", "total-internal-reflection", "tir", "optical-fibre", "optical-fiber")
         names.forEach { name ->
             val scene = nativeVectorPreset(name)
                 ?: throw AssertionError("Missing preset: $name")
@@ -533,6 +533,33 @@ class NativeVectorSceneTest {
         assertEquals("constant phase difference", elements.getValue("phase-label").label)
         assertTrue(scene.description.contains("coherent point sources"))
         assertTrue(renderNativeVectorAscii(scene, 48, 18).isNotBlank())
+    }
+
+    @Test fun thermodynamicCyclePresetShowsThreeDistinctProcessLegs() {
+        val scene = nativeVectorPreset("thermodynamic-pv-cycle")!!
+        val elements = scene.elements.associateBy { it.id }
+        val expansion = elements.getValue("isothermal-expansion").points
+        assertTrue(expansion.last().x > expansion.first().x)
+        assertTrue(expansion.last().y > expansion.first().y)
+        val compression = elements.getValue("isobaric-compression").points
+        assertEquals(compression.first().y, compression.last().y)
+        assertTrue(compression.last().x < compression.first().x)
+        val heating = elements.getValue("isochoric-pressure-rise").points
+        assertEquals(heating.first().x, heating.last().x)
+        assertTrue(heating.last().y < heating.first().y)
+        assertTrue(scene.description.contains("pressure-volume cycle"))
+        assertTrue(renderNativeVectorAscii(scene, 48, 18).isNotBlank())
+    }
+
+    @Test fun thermodynamicCycleMappingRequiresAllThreeNamedProcesses() {
+        val exact = "Question: A closed thermodynamic system containing an ideal gas undergoes a three-step cycle: (1) isothermal expansion, (2) isobaric compression back to initial volume, and (3) isochoric pressure increase back to the starting state. Sketch this cycle on a P-V diagram and explain how to calculate the net work done. Approach: Draw axes with pressure (P) vertical and volume (V) horizontal. Recognize that net work in a cyclic process equals the enclosed area on a P-V diagram. Examiner looks for: Correct identification of path types, correct sign of work for each leg of the cycle, and explicit recognition that closed-loop net work equals the integral of P dV."
+        val mapped = nativeCurriculumVisualForBlock("exam", exact)
+        assertNotNull(mapped)
+        assertTrue(mapped!!.elements.any { it.id == "isothermal-expansion" })
+        assertTrue(mapped.elements.any { it.id == "isobaric-compression" })
+        assertTrue(mapped.elements.any { it.id == "isochoric-pressure-rise" })
+        assertNull(nativeCurriculumVisualForBlock("concept", exact))
+        assertNull(nativeCurriculumVisualForBlock("exam", exact.replace("isochoric pressure increase", "constant-volume heating")))
     }
 
     @Test fun superpositionPresetShowsReinforcementAndCancellationTogether() {

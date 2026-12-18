@@ -134,6 +134,12 @@ internal fun nativeCurriculumVisualForBlock(type: String, content: String): Nati
             normalized.contains("destructive interference occurs when they oppose") &&
             normalized.contains("sources should be coherent") &&
             normalized.contains("same frequency and a constant phase difference") -> "superposition-interference"
+        type == "exam" &&
+            normalized.contains("isothermal expansion") &&
+            normalized.contains("isobaric compression back to initial volume") &&
+            normalized.contains("isochoric pressure increase back to the starting state") &&
+            normalized.contains("closed thermodynamic system") &&
+            normalized.contains("closed-loop net work") -> "thermodynamic-pv-cycle"
         type == "example" &&
             normalized.contains("air (refractive index n1 = 1.00)") &&
             normalized.contains("crown glass (refractive index n2 = 1.52)") &&
