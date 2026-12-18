@@ -38,6 +38,7 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.shadecode.student.NativeSubjectMatcherShared
 import com.shadecode.student.desktop.storage.DesktopDatabase
+import com.shadecode.student.desktop.platform.WindowsAppIdentity
 
 private val Ink = Color(0xFF0A1020)
 private val Panel = Color(0xFF111B30)
@@ -62,7 +63,10 @@ private val destinations = listOf(
     Destination("Settings", "⚙"),
 )
 
-fun main() = application {
+fun main() {
+    // Windows requires an explicit process AppUserModelID before the first window is created.
+    WindowsAppIdentity.applyToCurrentProcess()
+    application {
     val windowState = rememberWindowState(width = 1360.dp, height = 860.dp)
     Window(
         onCloseRequest = ::exitApplication,
