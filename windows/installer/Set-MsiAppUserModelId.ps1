@@ -29,7 +29,13 @@ function Get-MsiRows([object]$Db, [string]$Sql, [string[]]$ColumnNames) {
             $row = [ordered]@{}
             for ($i = 1; $i -le $record.FieldCount; $i++) {
                 $column = if ($i -le $ColumnNames.Count) { $ColumnNames[$i - 1] } else { "Column$i" }
-                $row[$column] = [string]$record.StringData($i)
+                $row[$column] = [string]$record.GetType().InvokeMember(
+                    'StringData',
+                    [System.Reflection.BindingFlags]::GetProperty,
+                    $null,
+                    $record,
+                    @($i)
+                )
             }
             [pscustomobject]$row
         }
