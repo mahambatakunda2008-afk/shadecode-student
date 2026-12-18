@@ -15,13 +15,13 @@ $stage = 'open MSI database in transaction mode'
 $database = $installer.OpenDatabase($resolvedMsi, 1)
 if ($null -eq $database) { throw "Windows Installer did not open MSI database: $resolvedMsi" }
 $tick = [string][char]96
-$tempDirectory = Join-Path ([IO.Path]::GetTempPath()) ("ShadecodeMsi-" + [guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory -Path $tempDirectory | Out-Null
+$script:tempDirectory = Join-Path ([IO.Path]::GetTempPath()) ("ShadecodeMsi-" + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $script:tempDirectory | Out-Null
 
-function Export-MsiTableRows([object]$Db, [string]$TableName) {
+function Export-MsiTableRows([string]$TableName) {
     $script:stage = "export MSI table '$TableName'"
     $fileName = "$TableName.idt"
-    $Db.Export($TableName, $tempDirectory, $fileName)
+    $script:database.Export($TableName, $script:tempDirectory, $fileName)
     $filePath = Join-Path $tempDirectory $fileName
     if (-not (Test-Path -LiteralPath $filePath)) {
         throw "Windows Installer did not export table '$TableName'."
@@ -44,9 +44,9 @@ function Export-MsiTableRows([object]$Db, [string]$TableName) {
     return $rows.ToArray()
 }
 
-function Invoke-MsiNonQuery([object]$Db, [string]$Sql) {
+function Invoke-MsiNonQuery([string]$Sql) {
     $script:stage = "open and execute MSI SQL statement: $Sql"
-    $view = $Db.OpenView($Sql)
+    $view = $script:database.OpenView($Sql)
     if ($null -eq $view) { throw "Windows Installer returned no view for SQL: $Sql" }
     try {
         $view.Execute()
@@ -57,7 +57,7 @@ function Invoke-MsiNonQuery([object]$Db, [string]$Sql) {
 
 try {
     $stage = 'read MSI Shortcut table'
-    $shortcutRows = @(Export-MsiTableRows $database 'Shortcut')
+    $shortcutRows = @(Export-MsiTableRows 'Shortcut')
     $shortcutMatches = @($shortcutRows | Where-Object {
         $_.Name -eq 'Shadecode Student' -or $_.Name.StartsWith('Shadecode Student|')
     })
@@ -72,19 +72,19 @@ try {
     }
 
     $stage = 'check for MsiShortcutProperty table'
-    $tableRows = @(Export-MsiTableRows $database '_Tables')
+    $tableRows = @(Export-MsiTableRows '_Tables')
     if (-not (@($tableRows | Where-Object { $_.Name -eq 'MsiShortcutProperty' }).Count)) {
         $create = "CREATE TABLE $tick" + "MsiShortcutProperty" + "$tick ($tick" + "MsiShortcutProperty" + "$tick CHAR(72) NOT NULL, $tick" + "Shortcut_" + "$tick CHAR(72) NOT NULL, $tick" + "PropertyKey" + "$tick CHAR(72) NOT NULL, $tick" + "PropVariantValue" + "$tick CHAR(255) NOT NULL, PRIMARY KEY $tick" + "MsiShortcutProperty" + "$tick)"
-        Invoke-MsiNonQuery $database $create
+        Invoke-MsiNonQuery $create
     }
 
     $stage = 'remove any existing AppUserModelID row'
     $delete = "DELETE FROM $tick" + "MsiShortcutProperty" + "$tick WHERE $tick" + "Shortcut_" + "$tick='$shortcutKey' AND $tick" + "PropertyKey" + "$tick='System.AppUserModel.ID'"
-    Invoke-MsiNonQuery $database $delete
+    Invoke-MsiNonQuery $delete
 
     $stage = 'insert AppUserModelID row'
     $insert = "INSERT INTO $tick" + "MsiShortcutProperty" + "$tick ($tick" + "MsiShortcutProperty" + "$tick, $tick" + "Shortcut_" + "$tick, $tick" + "PropertyKey" + "$tick, $tick" + "PropVariantValue" + "$tick) VALUES ('ShadecodeStudentAppUserModelId', '$shortcutKey', 'System.AppUserModel.ID', 'com.shadecode.student.desktop')"
-    Invoke-MsiNonQuery $database $insert
+    Invoke-MsiNonQuery $insert
 
     $stage = 'commit MSI database transaction'
     $database.Commit()
@@ -96,7 +96,7 @@ try {
 } finally {
     $database = $null
     $installer = $null
-    Remove-Item -LiteralPath $tempDirectory -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $script:tempDirectory -Recurse -Force -ErrorAction SilentlyContinue
     [GC]::Collect()
     [GC]::WaitForPendingFinalizers()
 }
