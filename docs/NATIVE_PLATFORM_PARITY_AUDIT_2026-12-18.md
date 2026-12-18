@@ -56,14 +56,14 @@ The native Windows client is a Kotlin/Compose desktop application, not a web wra
 - Study plan and one-shot Windows Task Scheduler reminders.
 - Basic Home.
 
-The current Windows navigation also lists Courses, Past papers, Exam Simulation, Focus, Timetable, Insights and Settings, but the inspected destination handler routes the other destinations to a generic scaffold stating that they are not connected to live learner data. The Windows README also records profile/subject onboarding, full profile editing, timetable, papers, assessments, Cortex and notification preferences/recurring reminders as unfinished or incomplete.
+The Windows Home screen now reads account-scoped subject, lesson, completed-lesson and open-task counts from SQLite. Courses opens the native subject/lesson browser, Timetable currently shares the native Study Plan schedule, and Focus has a native 15/25/50/90-minute timer. Focus timing and completion counts are currently in-memory for the active app session. Past papers, Exam Simulation, Insights and Settings still route to generic scaffolds. Profile/subject onboarding, full profile editing, a full recurring weekly timetable, papers, assessments, Cortex and notification preferences/recurring reminders remain unfinished or incomplete.
 
 ## Parity assessment
 
 | Domain | Android | Windows | Required acceptance |
 |---|---|---|---|
 | Sign-in, account and profile | Source exists; verify full lifecycle | Sign-in exists; profile/setup incomplete | Create/sign in, refresh, account switch, sign out, recovery and scoped data |
-| Home/dashboard | Source exists | Basic Home | Real learner state, actionable links, loading/error/empty states |
+| Home/dashboard | Source exists | Live local subject/lesson/progress/task counts; actions to Learn and Study Plan | Real learner state, actionable links, loading/error/empty states |
 | Learn and courses | Learn source exists | Learn is functional; courses scaffold | Full curriculum selection, lessons, practice, media, AI help, save/reopen |
 | Cortex intelligence | Cortex modules exist | Not connected | Cloud + local decisions, evidence provenance, recommendations and measured outcomes |
 | Exam Hub / past papers | Native Exam Hub source exists | Scaffold | Search/download/read papers, mark schemes, provenance and offline access |
@@ -71,7 +71,7 @@ The current Windows navigation also lists Courses, Past papers, Exam Simulation,
 | Verify / SNAP & EXTRACT | OCR/capture source exists | Not connected | Mark + Help modes, correction, source recovery, document handling and evidence handoff |
 | Virtual/practical labs | Native Virtual Lab source exists | Not connected | Experiment workflows, controls, results, graphing and saved work |
 | Projects / StudySpace / Canvas | Not yet proven complete | Not connected | Project planning, evidence, canvas, exports and recovery |
-| Tasks / focus / timetable | Tasks and timetable source exists; focus embedded in Practice | Tasks and study plan functional; timetable scaffold | Recurrence, OS calendar/clock integration, durable reminders and offline edits |
+| Tasks / focus / timetable | Tasks and timetable source exists; focus embedded in Practice | Tasks and study plan functional; Timetable shares Study Plan; native focus timer | Recurrence, independent weekly timetable, focus persistence/background alerts, durable reminders and offline edits |
 | Insights / analytics | Cortex Insights source exists | Scaffold | Accurate learner history and evidence-backed analytics |
 | Achievements / leaderboard / challenges | Not yet proven complete | Not connected | Correct scoring, sync, safe sharing and anti-duplication |
 | Careers | Not yet proven | Not connected | Search, save and recommendation workflows |
@@ -84,7 +84,7 @@ The current Windows navigation also lists Courses, Past papers, Exam Simulation,
 ## Build and release evidence
 
 - Shared Kotlin tests, Android debug compilation/unit tests and Windows desktop compilation/persistence tests have passed in prior CI runs.
-- The Android validation workflow previously did not build or upload an APK. The workflow is being extended to build both an installable debug APK and the unsigned releaseApk variant and retain them as CI artifacts. These are validation outputs, not a signed production release.
+- The Android validation workflow now builds and uploads a debug APK for installation testing. This is a validation output, not a signed production release. The first native packaging attempt exposed an upstream Flite install target that tried to copy an unused host-only `flite_time` executable; the Android install helper now skips only that unused copy while preserving headers and libraries. This fix awaits CI verification.
 - Windows MSI and EXE packaging have succeeded, but the MSI AppUserModelID registration step has failed. The Windows workflow is being changed to retain generated packages as diagnostic artifacts even when that release gate fails. A failed notification identity gate remains a failed job.
 - No source-level audit can substitute for installation and real-device acceptance. Android device testing and Windows installed-app acceptance remain required.
 
