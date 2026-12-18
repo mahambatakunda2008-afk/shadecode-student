@@ -234,7 +234,7 @@ begin
     insert into public.speech_pronunciation_audit (
       contribution_id, actor_user_id, event_type, revision, detail_code
     ) values (
-      new.id, new.contributor_user_id, 'RESUBMITTED', new.revision,
+      new.id, new.id, new.contributor_user_id, 'RESUBMITTED', new.revision,
       'CONTRIBUTOR_RIGHTS_ATTESTED'
     );
   end if;
