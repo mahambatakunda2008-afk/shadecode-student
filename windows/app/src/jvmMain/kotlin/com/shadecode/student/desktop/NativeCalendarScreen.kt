@@ -220,7 +220,7 @@ private fun CalendarEventCard(event: DesktopCalendarEvent, zone: ZoneId, onDelet
                     color = CalendarCyan,
                 )
                 if (event.location.isNotBlank()) Text(event.location, color = CalendarMuted)
-                Text(if (event.source == "ics") "Imported .ics event" else "Saved on this device", color = CalendarMuted, style = MaterialTheme.typography.labelSmall)
+                Text(when (event.source) { "ics" -> "Imported .ics event"; "task" -> "Task deadline"; else -> "Saved on this device" }, color = CalendarMuted, style = MaterialTheme.typography.labelSmall)
             }
             Spacer(Modifier.height(4.dp))
             OutlinedButton(onClick = onDelete) { Text("Remove") }
