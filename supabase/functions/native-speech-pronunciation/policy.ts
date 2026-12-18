@@ -7,7 +7,9 @@ const WORD_RE = /^[\p{L}\p{M}\p{N}]+$/u;
 const SOURCE_REF_RE = /^[a-z0-9][a-z0-9._:/-]{2,239}$/i;
 
 function clean(value: unknown, max: number): string {
-  return typeof value === "string" ? value.replace(/\u0000/g, "").trim().slice(0, max) : "";
+  if (typeof value !== "string") return "";
+  const normalized = value.replace(/\u0000/g, "").trim();
+  return normalized.length <= max ? normalized : "";
 }
 
 export type SpeechPronunciationSubmission = {
