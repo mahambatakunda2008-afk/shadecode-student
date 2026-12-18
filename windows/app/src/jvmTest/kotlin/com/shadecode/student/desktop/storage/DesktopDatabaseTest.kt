@@ -202,4 +202,40 @@ class DesktopDatabaseTest {
         root.toFile().deleteRecursively()
     }
 
+
+    @Test
+    fun studyPlanCalendarReconciliationReplacesOnlyPlanOwnedEvents() {
+        val root = Files.createTempDirectory("shadecode-study-plan-calendar-test")
+        val planEvent = DesktopCalendarEvent(
+            id = "study-plan:plan-1:session-1",
+            source = "study_plan",
+            externalId = "plan-1:session-1",
+            title = "Mathematics · Vectors",
+            description = "45 minutes · learn · Planned",
+            startAt = 1_000L,
+            endAt = 86_401_000L,
+            allDay = true,
+            timeZoneId = "Africa/Harare",
+            updatedAt = 100L,
+        )
+        val personalEvent = DesktopCalendarEvent(
+            id = "personal-1",
+            source = "shadecode",
+            title = "Personal appointment",
+            startAt = 2_000L,
+            endAt = 3_000L,
+            timeZoneId = "Africa/Harare",
+            updatedAt = 100L,
+        )
+        DesktopDatabase.open(root, "learner-a").use { database ->
+            database.saveCalendarEvent(personalEvent)
+            database.replaceStudyPlanCalendarEvents(listOf(planEvent))
+            assertEquals(listOf(planEvent, personalEvent).sortedBy { it.startAt }, database.calendarEvents(0L, 90_000_000L))
+            database.replaceStudyPlanCalendarEvents(emptyList())
+            assertEquals(listOf(personalEvent), database.calendarEvents(0L, 90_000_000L))
+        }
+        root.toFile().deleteRecursively()
+    }
+
+
 }
