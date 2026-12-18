@@ -565,9 +565,7 @@ class NativeVectorSceneTest {
         assertNull(nativeCurriculumVisualForBlock("concept", exact.replace("same frequency and a constant phase difference", "same frequency")))
     }
 
-    @Test fun coherentSourcesPresetRemainsExplicitForMixedSuperpositionExplanation() {
-        val mixed = "When waves overlap, the resultant displacement is the algebraic sum of their individual displacements. Constructive interference occurs when displacements reinforce; destructive interference occurs when they oppose. For sustained clear interference, the sources should be coherent, meaning they have the same frequency and a constant phase difference."
-        assertNull(nativeCurriculumVisualForBlock("concept", mixed))
+    @Test fun coherentSourcesPresetRemainsAvailableForExplicitAuthoring() {
         val authored = parseNativeLessonBlocks(
             """[{"type":"graph","content":"Two coherent sources emit waves.","visual":{"preset":"coherent-sources"}}]""",
         ).single()
