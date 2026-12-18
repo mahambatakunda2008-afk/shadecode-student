@@ -50,6 +50,9 @@ object DesktopReminderScheduler {
     ): ScheduledReminder {
         require(reminderId.isNotBlank() && title.isNotBlank())
         require(days.isNotEmpty()) { "Choose at least one day for a recurring reminder." }
+        require(zone == ZoneId.systemDefault()) {
+            "Windows Task Scheduler uses the computer time zone. Change the Windows time zone before scheduling in another zone."
+        }
         val minuteTime = localTime.withSecond(0).withNano(0).let {
             if (it < localTime) it.plusMinutes(1) else it
         }
@@ -121,6 +124,17 @@ object DesktopReminderScheduler {
             throw result.exceptionOrNull()!!
         }
         return ScheduledReminder(taskName, scheduled.toInstant().toEpochMilli())
+    }
+
+    /** Checks the real Windows Task Scheduler entry, not just Shadecode metadata. */
+    fun isScheduled(reminderId: String): Boolean {
+        require(reminderId.isNotBlank())
+        check(isWindows()) { "Windows scheduled reminders are available in the Windows desktop app." }
+        val taskName = "\\\\ShadecodeStudent-${keyFor(reminderId)}"
+        val process = ProcessBuilder("schtasks.exe", "/Query", "/TN", taskName)
+            .redirectErrorStream(true).start()
+        process.inputStream.bufferedReader().use { it.readText() }
+        return process.waitFor() == 0
     }
 
     fun cancelById(reminderId: String) {
