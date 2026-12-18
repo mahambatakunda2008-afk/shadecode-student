@@ -526,7 +526,8 @@ internal fun NativeTimetableScreen(
     var duration by remember(session.userId) { mutableStateOf("60") }
     var breakDuration by remember(session.userId) { mutableStateOf("10") }
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current.applicationContext
+    val uiContext = LocalContext.current
+    val context = uiContext.applicationContext
     val store = remember(context) { NativeStore(context) }
     val calendarAdapter = remember(context) { AndroidStudyCalendarAdapter(context) }
 
@@ -727,7 +728,7 @@ internal fun NativeTimetableScreen(
                 }
                 OutlinedButton(onClick = {
                     DatePickerDialog(
-                        context,
+                        uiContext,
                         { _, year, month, day -> calendarDate = LocalDate.of(year, month + 1, day); calendarMessage = null },
                         calendarDate.year,
                         calendarDate.monthValue - 1,
