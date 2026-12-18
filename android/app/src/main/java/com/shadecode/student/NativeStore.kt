@@ -25,6 +25,17 @@ class NativeStore(private val context: Context) {
 
     fun context(): Context = context
 
+    /** Device-local preferred time for study-plan reminders. Blank means reminders are not scheduled. */
+    suspend fun saveStudyPlanReminderTime(accountId: String, time: String) {
+        require(accountId.isNotBlank())
+        val normalized = time.trim()
+        if (normalized.isNotBlank()) java.time.LocalTime.parse(normalized)
+        context.nativeStore.edit { it[stringPreferencesKey("study_plan_reminder_time_$accountId")] = normalized }
+    }
+
+    suspend fun readStudyPlanReminderTime(accountId: String): String =
+        context.nativeStore.data.first()[stringPreferencesKey("study_plan_reminder_time_$accountId")].orEmpty()
+
     suspend fun saveNotificationCache(accountId: String, notifications: List<NativeNotificationItem>) {
         val encoded = JSONArray().apply {
             notifications.take(100).forEach { item ->
@@ -196,6 +207,46 @@ class NativeStore(private val context: Context) {
                 onboardingCompleted = json.optBoolean("onboardingCompleted", false),
             )
         }.getOrNull()
+    }
+
+    /** Cache active study-plan sessions per learner for offline calendar visibility. */
+    suspend fun saveStudyPlanSessions(accountId: String, sessions: List<NativeStudyPlanSession>) {
+        val encoded = JSONArray()
+        sessions.forEach { session ->
+            encoded.put(
+                JSONObject()
+                    .put("id", session.id)
+                    .put("planId", session.planId)
+                    .put("date", session.date)
+                    .put("subject", session.subject)
+                    .put("topic", session.topic)
+                    .put("durationMinutes", session.durationMinutes)
+                    .put("type", session.type)
+                    .put("completed", session.completed),
+            )
+        }
+        context.nativeStore.edit { it[stringPreferencesKey("cached_study_plan_sessions_$accountId")] = encoded.toString() }
+    }
+
+    suspend fun readStudyPlanSessions(accountId: String): List<NativeStudyPlanSession> {
+        val encoded = context.nativeStore.data.first()[stringPreferencesKey("cached_study_plan_sessions_$accountId")] ?: return emptyList()
+        return runCatching {
+            val rows = JSONArray(encoded)
+            buildList {
+                for (index in 0 until rows.length()) {
+                    val row = rows.optJSONObject(index) ?: continue
+                    val id = row.optString("id")
+                    val planId = row.optString("planId")
+                    val date = row.optString("date")
+                    val subject = row.optString("subject")
+                    val duration = row.optInt("durationMinutes")
+                    if (id.isBlank() || planId.isBlank() || subject.isBlank() || duration !in 1..1440 ||
+                        runCatching { java.time.LocalDate.parse(date) }.isFailure) continue
+                    add(NativeStudyPlanSession(id, planId, date, subject, row.optString("topic"), duration,
+                        row.optString("type", "learn"), row.optBoolean("completed")))
+                }
+            }
+        }.getOrDefault(emptyList())
     }
 
     /** Cache task snapshots per account so offline reads never cross learner boundaries. */
