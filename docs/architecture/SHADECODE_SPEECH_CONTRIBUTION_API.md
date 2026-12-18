@@ -53,4 +53,6 @@ There is deliberately no client-facing reviewer enrollment endpoint. An administ
 5. Provision reviewer identities through the trusted admin path.
 6. Deploy the Edge Function only after the database migration and secrets are verified.
 
-No production migration or Edge Function deployment was performed by this repository change. The client UI is also not wired to this endpoint yet.
+The Android `NativeApi` now has typed payload builders and methods for submit, list-my-contributions, reviewer queue and review actions. Payload tests mirror the server's language/register identifiers and rights gates. No Compose contribution/reviewer screen has been connected yet.
+
+No production migration or Edge Function deployment was performed by this repository change. The API client methods will return a server error until the schema and function are deployed.
