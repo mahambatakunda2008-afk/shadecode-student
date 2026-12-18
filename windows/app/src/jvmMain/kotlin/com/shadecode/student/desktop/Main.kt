@@ -151,6 +151,7 @@ fun LearningWorkspace(accountEmail: String, accountId: String, database: Desktop
                         "Tasks" -> NativeTasksScreen(database = database, contentRevision = contentRevision)
                         "Study plan", "Timetable" -> NativeStudyPlanScreen(database = database, contentRevision = contentRevision)
                         "Focus" -> NativeFocusScreen()
+                        "Insights" -> NativeInsightsScreen(database, contentRevision, onRefreshContent)
                         else -> DestinationContent(selected)
                     }
                 }
