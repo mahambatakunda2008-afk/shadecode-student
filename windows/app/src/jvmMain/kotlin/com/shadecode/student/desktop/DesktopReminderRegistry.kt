@@ -11,7 +11,7 @@ import java.time.ZoneId
 import java.util.Base64
 import java.util.Properties
 
-/** Durable metadata for the user's Windows weekly reminders. */
+/** Durable metadata for the user's Windows weekly and study-plan reminders. */
 internal object DesktopReminderRegistry {
     data class Reminder(
         val id: String,
@@ -95,11 +95,13 @@ internal object DesktopReminderRegistry {
     }
 
     @Synchronized
-    fun studyPlanReminderIds(): Set<String> =
-        loadProperties(registryFile()).stringPropertyNames()
+    fun studyPlanReminderIds(): Set<String> {
+        val properties = loadProperties(registryFile())
+        return properties.stringPropertyNames()
             .filter { it.startsWith("studyPlanId.") }
-            .mapNotNull { key -> runCatching { decode(loadProperties(registryFile()).getProperty(key)) }.getOrNull() }
+            .mapNotNull { key -> runCatching { decode(properties.getProperty(key)) }.getOrNull() }
             .toSet()
+    }
 
     @Synchronized
     fun replaceStudyPlanReminderIds(ids: Set<String>) {
