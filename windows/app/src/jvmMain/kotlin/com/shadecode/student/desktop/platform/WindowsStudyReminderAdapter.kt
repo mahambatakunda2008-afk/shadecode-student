@@ -98,18 +98,17 @@ class WindowsStudyReminderAdapter(
     private fun toastScript(request: StudyReminderRequest): String {
         val xml = """<toast><visual><binding template="ToastGeneric"><text>Shadecode Student</text><text>${xmlEscape(request.title)}</text><text>${xmlEscape(request.message)}</text></binding></visual></toast>"""
         val encoded = Base64.getEncoder().encodeToString(xml.toByteArray(StandardCharsets.UTF_8))
-        return """
-            ${' = 'Stop'
-            [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null
-            [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null
-            ${' [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('$encoded'))
-            ${' = New-Object Windows.Data.Xml.Dom.XmlDocument
-            $document.LoadXml($xml)
-            ${' = [Windows.UI.Notifications.ToastNotification]::new($document)
-            [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('Microsoft.Windows.PowerShell').Show($toast)
-        """.trimIndent()
+        return listOf(
+            "\$ErrorActionPreference = 'Stop'",
+            "[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null",
+            "[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null",
+            "\$xml = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('$encoded'))",
+            "\$document = New-Object Windows.Data.Xml.Dom.XmlDocument",
+            "\$document.LoadXml(\$xml)",
+            "\$toast = [Windows.UI.Notifications.ToastNotification]::new(\$document)",
+            "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('Microsoft.Windows.PowerShell').Show(\$toast)",
+        ).joinToString("\n")
     }
-
     private fun taskName(key: String) = "ShadecodeStudent-Reminder-$key"
 
     private fun stableKey(value: String): String =
