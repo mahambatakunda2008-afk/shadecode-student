@@ -117,9 +117,12 @@ end
 $$;
 
 -- Inactive reviewer assignments cannot submit decisions.
+-- Reviewer assignments are admin-managed fixture data, not service-role writes.
+reset role;
 update public.speech_pronunciation_reviewers
    set active = false
  where user_id = '00000000-0000-4000-8000-000000000003';
+set local role service_role;
 do $$
 begin
   begin
@@ -137,9 +140,11 @@ begin
   end;
 end
 $$;
+reset role;
 update public.speech_pronunciation_reviewers
    set active = true
  where user_id = '00000000-0000-4000-8000-000000000003';
+set local role service_role;
 
 -- Duplicate reviewer identity for a revision is rejected.
 insert into public.speech_pronunciation_contributions(
