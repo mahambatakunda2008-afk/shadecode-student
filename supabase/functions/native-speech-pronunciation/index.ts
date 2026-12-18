@@ -72,6 +72,11 @@ const authenticatedHandler = withSupabase({ auth: "user" }, async (request, ctx)
         writtenForm, engineForm, language, register,
         sourceReference, rightsBasis, regionTags,
       } = parsedSubmission.value;
+      if (body.contributionId !== undefined &&
+          (typeof body.contributionId !== "string" || !UUID_RE.test(body.contributionId))) {
+        return json({ error: "Contribution ID is invalid." }, 400);
+      }
+      const contributionId = typeof body.contributionId === "string" ? body.contributionId : "";
       const { data: submitAllowed, error: submitQuotaError } = await admin.rpc(
         "consume_speech_pronunciation_quota",
         { p_user_id: user.id, p_action: "submit" },
@@ -80,12 +85,6 @@ const authenticatedHandler = withSupabase({ auth: "user" }, async (request, ctx)
       if (submitAllowed !== true) {
         return json({ error: "Submission limit reached. Try again after the rolling hourly window resets." }, 429);
       }
-
-      if (body.contributionId !== undefined &&
-          (typeof body.contributionId !== "string" || !UUID_RE.test(body.contributionId))) {
-        return json({ error: "Contribution ID is invalid." }, 400);
-      }
-      const contributionId = typeof body.contributionId === "string" ? body.contributionId : "";
       if (contributionId) {
         const { data: existing, error: loadError } = await admin
           .from("speech_pronunciation_contributions")
