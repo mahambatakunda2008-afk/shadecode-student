@@ -63,14 +63,29 @@ internal class ShadecodeSpeechVoicePackLifecycle(
         if (!root.exists() || !root.isDirectory || root == File("/")) return@withLock 0
         var removed = 0
         val approvedIds = ShadecodeSpeechVoiceCatalog.allApprovedPackIds()
-        root.listFiles().orEmpty().forEach { child ->
-            val name = child.name
-            val isStagingOrBackup = approvedIds.any { id ->
-                name.startsWith(".$id.staging-") || name.startsWith(".$id.backup-")
+        approvedIds.forEach { id ->
+            val target = File(root, id)
+            if (Files.isSymbolicLink(target.toPath())) return@forEach
+            val backups = root.listFiles().orEmpty()
+                .filter { it.name.startsWith(".$id.backup-") &&
+                    !Files.isSymbolicLink(it.toPath()) && it.canonicalFile.parentFile == root }
+                .sortedByDescending { it.lastModified() }
+            // If activation was interrupted after moving the old pack aside, restore it.
+            if (!target.exists()) {
+                val recoverable = backups.firstOrNull()
+                if (recoverable != null && recoverable.renameTo(target)) {
+                    removed += 1
+                }
             }
-            if (isStagingOrBackup && !Files.isSymbolicLink(child.toPath()) &&
-                child.canonicalFile.parentFile == root && child.deleteRecursively()) {
-                removed++
+            backups.filter { it.exists() }.forEach { backup ->
+                if (backup.deleteRecursively()) removed += 1
+            }
+            root.listFiles().orEmpty().forEach { child ->
+                val isStaging = child.name.startsWith(".$id.staging-")
+                if (isStaging && !Files.isSymbolicLink(child.toPath()) &&
+                    child.canonicalFile.parentFile == root && child.deleteRecursively()) {
+                    removed += 1
+                }
             }
         }
         removed
