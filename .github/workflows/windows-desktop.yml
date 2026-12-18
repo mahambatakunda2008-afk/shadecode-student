@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: windows-desktop-native-v2-${{ github.ref }}
+  group: windows-desktop-native-v2-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
