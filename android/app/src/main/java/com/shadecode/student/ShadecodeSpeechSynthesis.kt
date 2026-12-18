@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -203,14 +204,16 @@ internal fun ShadecodeSpeechSynthesisControls(
     val context = LocalContext.current
     val modelRoot = remember { File(context.filesDir, "speech/models") }
     val player = remember { ShadecodeSpeechAudioPlayer() }
+    val voiceManager = remember(modelRoot) { ShadecodeSpeechVoicePackManager(modelRoot) }
+    var voiceSnapshot by remember { mutableStateOf(voiceManager.snapshot()) }
+    LaunchedEffect(voiceManager) {
+        voiceSnapshot = voiceManager.recoverAndRefresh()
+    }
     val availableOfflinePacks = remember(selectedLanguage) {
         ShadecodeSpeechVoiceCatalog.availableFor(selectedLanguage)
     }
     val selectedOfflinePack = availableOfflinePacks.firstOrNull()
-    val voiceAvailability = remember(selectedLanguage, modelRoot) {
-        ShadecodeSpeechVoiceCatalog.availabilityFor(selectedLanguage, modelRoot)
-    }
-    val voiceLifecycle = remember(modelRoot) { ShadecodeSpeechVoicePackLifecycle(modelRoot) }
+    val voiceAvailability = voiceSnapshot.availabilityFor(selectedLanguage)
     // The built-in baseline is English-only. Reviewed local-language engines are leased
     // from the lifecycle coordinator for each playback so removal cannot race model use.
     val offlinePlayer = remember(selectedLanguage) {
@@ -257,7 +260,7 @@ internal fun ShadecodeSpeechSynthesisControls(
                                 status = if (language == ShadecodeSpeechLanguage.ENGLISH_ZIMBABWE) {
                                     "English voice options are available."
                                 } else {
-                                    when (ShadecodeSpeechVoiceCatalog.availabilityFor(language, modelRoot)) {
+                                    when (voiceSnapshot.availabilityFor(language)) {
                                         ShadecodeSpeechVoiceAvailability.INSTALLED ->
                                             "A reviewed offline ${ShadecodeSpeechVoicePolicy.displayName(language)} voice is installed."
                                         ShadecodeSpeechVoiceAvailability.APPROVED_NOT_INSTALLED ->
@@ -271,6 +274,12 @@ internal fun ShadecodeSpeechSynthesisControls(
                     }
                 }
             }
+            TextButton(
+                onClick = {
+                    scope.launch { voiceSnapshot = voiceManager.recoverAndRefresh() }
+                },
+                enabled = !speaking,
+            ) { Text("Refresh voices") }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(
@@ -302,7 +311,7 @@ internal fun ShadecodeSpeechSynthesisControls(
                                 }.speak(chunks)
                             } else {
                                 val packId = requireNotNull(selectedOfflinePack).packId
-                                val completed = voiceLifecycle.withInstalledVoice(packId) { engine ->
+                                val completed = ShadecodeSpeechVoicePackLifecycle(modelRoot).withInstalledVoice(packId) { engine ->
                                     // The lifecycle coordinator owns and closes the engine after
                                     // the playback lease ends. The player only owns its AudioTrack.
                                     NativeOfflineSpeechPlayer(engine).speak(chunks)
