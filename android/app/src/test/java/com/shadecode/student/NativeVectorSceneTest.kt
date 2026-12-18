@@ -237,7 +237,17 @@ class NativeVectorSceneTest {
         assertEquals(50f, imageArrow.first().y)
         assertTrue("Real image should be inverted", imageArrow.last().y > imageArrow.first().y)
         assertTrue(parallelRay.last().y == refractedRay.first().y)
-        assertTrue(nativeVectorPreset("projectile-motion")!!.elements.any { it.id == "trajectory" })
+        val projectile = nativeVectorPreset("projectile-motion")!!
+        assertTrue(projectile.elements.any { it.id == "trajectory" })
+        val projectileElements = projectile.elements.associateBy { it.id }
+        val launch = NativeVectorPoint(10f, 72f)
+        val horizontalComponent = projectileElements.getValue("horizontal-component").points
+        val verticalComponent = projectileElements.getValue("vertical-component").points
+        assertEquals(launch, horizontalComponent.first())
+        assertEquals(launch, verticalComponent.first())
+        assertEquals(horizontalComponent.first().y, horizontalComponent.last().y)
+        assertEquals(verticalComponent.first().x, verticalComponent.last().x)
+        assertTrue(projectile.description.contains("same height"))
         val linear = nativeVectorPreset("linear-function")!!
         assertTrue(linear.elements.any { it.id == "linear-function" })
         assertEquals(setOf("-1", "1"), linear.elements.filter {

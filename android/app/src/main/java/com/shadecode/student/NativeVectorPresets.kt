@@ -305,6 +305,8 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
             ve("ground", "line", vp(5f, 88f), vp(96f, 88f), palette = "muted"),
             ve("trajectory", "polyline", vp(10f, 72f), vp(22f, 48f), vp(36f, 32f), vp(50f, 27f), vp(64f, 32f), vp(78f, 48f), vp(90f, 72f), palette = "accent"),
             ve("initial-velocity", "arrow", vp(10f, 72f), vp(28f, 48f), label = "u", palette = "secondary"),
+            ve("horizontal-component", "arrow", vp(10f, 72f), vp(28f, 72f), label = "uₓ", palette = "secondary"),
+            ve("vertical-component", "arrow", vp(10f, 72f), vp(10f, 48f), label = "uᵧ", palette = "secondary"),
             ve("gravity", "arrow", vp(50f, 27f), vp(50f, 52f), label = "g", palette = "secondary"),
             ve("horizontal-axis", "arrow", vp(5f, 88f), vp(96f, 88f)),
             ve("vertical-axis", "arrow", vp(5f, 88f), vp(5f, 8f)),
@@ -343,7 +345,7 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
         "series-circuit" -> "A series circuit with two lamps in one continuous path."
         "parallel-circuit" -> "A complete parallel circuit with two lamps on separate branches connected across a cell."
         "convex-lens", "converging-lens" -> "A converging lens with principal axis, focal points, object and refracted rays."
-        "projectile-motion" -> "A projectile follows a curved path under gravity, with initial velocity and downward acceleration." 
+        "projectile-motion" -> "An idealised projectile launched and landing at the same height, with initial velocity resolved into horizontal and vertical components and constant downward gravitational acceleration." 
         "algorithm-trace" -> "A simple input, process and output sequence for tracing an algorithm."
         else -> "A simple process flowchart from start through a process to end."
     }
