@@ -52,6 +52,14 @@ create table if not exists public.speech_pronunciation_reviews (
   check (decision <> 'APPROVE' or rights_decision = 'CLEARED')
 );
 
+create table if not exists public.speech_pronunciation_usage (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  window_started_at timestamptz not null default now(),
+  submissions_count integer not null default 0 check (submissions_count >= 0),
+  reviews_count integer not null default 0 check (reviews_count >= 0),
+  updated_at timestamptz not null default now()
+);
+
 create table if not exists public.speech_pronunciation_audit (
   id bigint generated always as identity primary key,
   contribution_id uuid references public.speech_pronunciation_contributions(id) on delete set null,
@@ -77,16 +85,19 @@ alter table public.speech_pronunciation_reviewers enable row level security;
 alter table public.speech_pronunciation_contributions enable row level security;
 alter table public.speech_pronunciation_reviews enable row level security;
 alter table public.speech_pronunciation_audit enable row level security;
+alter table public.speech_pronunciation_usage enable row level security;
 
 revoke all on public.speech_pronunciation_reviewers from public, anon, authenticated;
 revoke all on public.speech_pronunciation_contributions from public, anon, authenticated;
 revoke all on public.speech_pronunciation_reviews from public, anon, authenticated;
 revoke all on public.speech_pronunciation_audit from public, anon, authenticated;
+revoke all on public.speech_pronunciation_usage from public, anon, authenticated;
 
 grant select on public.speech_pronunciation_reviewers to service_role;
 grant select, insert, update on public.speech_pronunciation_contributions to service_role;
 grant select, insert on public.speech_pronunciation_reviews to service_role;
 grant select, insert on public.speech_pronunciation_audit to service_role;
+grant select, insert, update on public.speech_pronunciation_usage to service_role;
 revoke all on sequence public.speech_pronunciation_audit_id_seq from public, anon, authenticated;
 grant usage, select on sequence public.speech_pronunciation_audit_id_seq to service_role;
 
@@ -235,3 +246,62 @@ drop trigger if exists speech_pronunciation_contribution_audit on public.speech_
 create trigger speech_pronunciation_contribution_audit
 after insert or update of revision on public.speech_pronunciation_contributions
 for each row execute function public.audit_speech_pronunciation_contribution();
+
+-- Per-user rolling-window quotas prevent authenticated accounts from flooding
+-- native-speaker reviewers. This is SECURITY INVOKER and callable only by
+-- service_role; the Edge Function is the only client of this RPC.
+create or replace function public.consume_speech_pronunciation_quota(
+  p_user_id uuid,
+  p_action text
+)
+returns boolean
+language plpgsql
+set search_path = pg_catalog, public
+as $$
+declare
+  allowed boolean := false;
+  window_expired boolean;
+begin
+  if p_user_id is null or p_action not in ('submit', 'review') then
+    return false;
+  end if;
+
+  insert into public.speech_pronunciation_usage (
+    user_id, window_started_at, submissions_count, reviews_count
+  ) values (
+    p_user_id,
+    now(),
+    case when p_action = 'submit' then 1 else 0 end,
+    case when p_action = 'review' then 1 else 0 end
+  )
+  on conflict (user_id) do update
+     set window_started_at = case
+           when public.speech_pronunciation_usage.window_started_at <= now() - interval '1 hour'
+             then now()
+           else public.speech_pronunciation_usage.window_started_at
+         end,
+         submissions_count = case
+           when public.speech_pronunciation_usage.window_started_at <= now() - interval '1 hour'
+             then case when p_action = 'submit' then 1 else 0 end
+           else public.speech_pronunciation_usage.submissions_count +
+             case when p_action = 'submit' then 1 else 0 end
+         end,
+         reviews_count = case
+           when public.speech_pronunciation_usage.window_started_at <= now() - interval '1 hour'
+             then case when p_action = 'review' then 1 else 0 end
+           else public.speech_pronunciation_usage.reviews_count +
+             case when p_action = 'review' then 1 else 0 end
+         end,
+         updated_at = now()
+   where public.speech_pronunciation_usage.window_started_at <= now() - interval '1 hour'
+      or (p_action = 'submit' and public.speech_pronunciation_usage.submissions_count < 8)
+      or (p_action = 'review' and public.speech_pronunciation_usage.reviews_count < 30)
+  returning true into allowed;
+
+  return coalesce(allowed, false);
+end;
+$$;
+
+revoke all on function public.consume_speech_pronunciation_quota(uuid, text) from public, anon, authenticated;
+grant execute on function public.consume_speech_pronunciation_quota(uuid, text) to service_role;
+
