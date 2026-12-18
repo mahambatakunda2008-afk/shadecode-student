@@ -178,11 +178,24 @@ create or replace function public.reject_speech_pronunciation_audit_mutation()
 returns trigger
 language plpgsql
 set search_path = pg_catalog, public
-as $$
+as $
 begin
-  raise exception 'Speech pronunciation audit events are append-only';
+  if tg_op = 'DELETE' then
+    raise exception 'Speech pronunciation audit events cannot be deleted';
+  end if;
+  if new.id is distinct from old.id
+     or new.contribution_ref is distinct from old.contribution_ref
+     or new.event_type is distinct from old.event_type
+     or new.revision is distinct from old.revision
+     or new.detail_code is distinct from old.detail_code
+     or new.created_at is distinct from old.created_at
+     or (new.contribution_id is distinct from old.contribution_id and new.contribution_id is not null)
+     or (new.actor_user_id is distinct from old.actor_user_id and new.actor_user_id is not null) then
+    raise exception 'Speech pronunciation audit event content is immutable';
+  end if;
+  return new;
 end;
-$$;
+$;
 
 drop trigger if exists speech_pronunciation_audit_immutable on public.speech_pronunciation_audit;
 create trigger speech_pronunciation_audit_immutable
