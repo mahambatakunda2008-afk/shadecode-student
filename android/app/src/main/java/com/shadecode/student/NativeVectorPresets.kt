@@ -19,9 +19,10 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
     val elements = when (key) {
         "forces", "force-vector" -> listOf(
             ve("body", "circle", vp(34f, 35f), radius = 9f),
+            ve("surface", "line", vp(15f, 44f), vp(65f, 44f), palette = "muted"),
             ve("force", "arrow", vp(34f, 35f), vp(88f, 35f), label = "F", palette = "accent"),
             ve("weight", "arrow", vp(34f, 35f), vp(34f, 65f), label = "W", palette = "secondary"),
-            ve("normal", "arrow", vp(34f, 35f), vp(34f, 7f), label = "N", palette = "secondary"),
+            ve("normal", "arrow", vp(34f, 44f), vp(34f, 7f), label = "N", palette = "secondary"),
         )
         "waves", "transverse-wave" -> listOf(
             ve("equilibrium", "line", vp(5f, 35f), vp(95f, 35f), palette = "muted"),

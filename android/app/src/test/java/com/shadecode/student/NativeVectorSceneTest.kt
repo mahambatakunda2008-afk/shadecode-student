@@ -189,6 +189,17 @@ class NativeVectorSceneTest {
         }
         assertEquals("A simplified animal cell showing its membrane, nucleus and selected organelles.", nativeVectorPreset("animal-cell")!!.description)
         assertTrue(nativeVectorPreset("reflection")!!.elements.any { it.id == "incident-ray" })
+        val forces = nativeVectorPreset("forces")!!
+        assertTrue(forces.elements.any { it.id == "surface" })
+        assertEquals(NativeVectorPoint(34f, 44f), forces.elements.first { it.id == "normal" }.points.first())
+        assertEquals(NativeVectorPoint(34f, 35f), forces.elements.first { it.id == "weight" }.points.first())
+        val refraction = nativeVectorPreset("refraction")!!
+        val incident = refraction.elements.first { it.id == "incident-ray" }.points
+        val refracted = refraction.elements.first { it.id == "refracted-ray" }.points
+        assertEquals(incident.last(), refracted.first())
+        val incidentSlopeFromNormal = kotlin.math.abs(incident.last().x - incident.first().x) / kotlin.math.abs(incident.last().y - incident.first().y)
+        val refractedSlopeFromNormal = kotlin.math.abs(refracted.last().x - refracted.first().x) / kotlin.math.abs(refracted.last().y - refracted.first().y)
+        assertTrue("Ray should bend towards the normal in the denser medium", refractedSlopeFromNormal < incidentSlopeFromNormal)
         assertTrue(nativeVectorPreset("beaker")!!.elements.any { it.id == "liquid" })
         assertTrue(nativeVectorPreset("logic-gate")!!.elements.any { it.label == "AND" })
         assertTrue(nativeVectorPreset("convex-lens")!!.elements.any { it.id == "refracted-ray" })
