@@ -153,7 +153,7 @@ fun LearningWorkspace(accountEmail: String, accountId: String, session: DesktopA
                         "Tasks" -> NativeTasksScreen(database = database, contentRevision = contentRevision)
                         "Study plan", "Timetable" -> NativeStudyPlanScreen(database = database, contentRevision = contentRevision)
                         "Focus" -> NativeFocusScreen(accountId)
-                        "Insights" -> NativeInsightsScreen(database, contentRevision, onRefreshContent)
+                        "Insights" -> NativeInsightsScreen(database, contentRevision, session, config, onRefreshContent)
                         "Past papers" -> NativeExamHubScreen(config, session, database, onRefreshContent)
                         "Exam simulation" -> NativeExamSimulationScreen(config, session, database)
                         "Settings" -> NativeSettingsScreen(accountEmail, accountId, session, config, syncMessage, onRefreshContent)
