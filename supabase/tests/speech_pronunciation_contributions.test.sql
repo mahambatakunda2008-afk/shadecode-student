@@ -96,14 +96,14 @@ insert into public.speech_pronunciation_contributions(
 );
 
 -- Self-review is rejected in the database even if a caller bypasses the Edge Function.
-do $
+do $$
 begin
   begin
     insert into public.speech_pronunciation_reviews(
       contribution_id, revision, reviewer_user_id, reviewer_code,
       decision, rights_decision, note_code
     ) values (
-      '10000000-0000-4000-8000-000000000001', 1,
+      '10000000-0000-4000-8000-000000000005', 1,
       '00000000-0000-4000-8000-000000000004', 'contributor-reviewer',
       'APPROVE', 'CLEARED', 'self-review-attempt'
     );
@@ -118,7 +118,7 @@ $$;
 update public.speech_pronunciation_reviewers
    set active = false
  where user_id = '00000000-0000-4000-8000-000000000003';
-do $
+do $$
 begin
   begin
     insert into public.speech_pronunciation_reviews(
@@ -134,7 +134,7 @@ begin
     if sqlerrm = 'Inactive reviewer unexpectedly succeeded' then raise; end if;
   end;
 end
-$;
+$$;
 update public.speech_pronunciation_reviewers
    set active = true
  where user_id = '00000000-0000-4000-8000-000000000003';
