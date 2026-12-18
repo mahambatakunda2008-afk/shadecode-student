@@ -705,4 +705,26 @@ class NativeVectorSceneTest {
         assertNull(nativeCurriculumVisualForBlock("mechanism", exact.replace("delta U = Q - W", "delta U = Q + W")))
         assertNull(nativeCurriculumVisualForBlock("mechanism", "The First Law is about conservation of energy."))
     }
+
+    @Test fun heatEnginePresetShowsHeatInputWorkOutputAndRejectedHeat() {
+        val scene = nativeVectorPreset("heat-engine-energy-flow")!!
+        val elements = scene.elements.associateBy { it.id }
+        assertEquals("2500 J", elements.getValue("heat-input").label)
+        assertEquals("1750 J", elements.getValue("waste-heat").label)
+        assertEquals("750 J work", elements.getValue("useful-work").label)
+        assertEquals("eta = W / Q in = 30%", elements.getValue("efficiency-formula").label)
+        assertTrue(scene.description.contains("30 percent"))
+        assertTrue(renderNativeVectorAscii(scene, 48, 18).isNotBlank())
+    }
+
+    @Test fun heatEngineMappingRequiresTheVerifiedNumericalEfficiencyExample() {
+        val exact = "Given: A thermodynamic heat engine absorbs 2500 J of heat from a high-temperature boiler during one cycle and exhausts 1750 J of heat to a low-temperature river. Method: Use the efficiency formula. Step 1: Calculate net work done by the engine: W = 2500 J - 1750 J = 750 J. Step 2: Compute thermal efficiency: e = 750 J / 2500 J = 0.30, or 30%. Answer: The thermal efficiency of this engine is 30%."
+        val mapped = nativeCurriculumVisualForBlock("example", exact)
+        assertNotNull(mapped)
+        assertTrue(mapped!!.elements.any { it.id == "hot-reservoir" })
+        assertTrue(mapped.elements.any { it.id == "cold-reservoir" })
+        assertNull(nativeCurriculumVisualForBlock("concept", exact))
+        assertNull(nativeCurriculumVisualForBlock("example", exact.replace("1750 J", "1700 J")))
+        assertNull(nativeCurriculumVisualForBlock("example", "A heat engine has some input heat and useful work."))
+    }
 }

@@ -257,6 +257,22 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
             ve("work-answer", "text", vp(38f, 15f), label = "W = 20 kJ", palette = "accent"),
             ve("area-caption", "text", vp(31f, 84f), label = "area under path", palette = "muted"),
         )
+        "heat-engine-energy-flow", "thermal-engine", "heat-engine" -> listOf(
+            // A heat engine converts part of its heat input into useful work
+            // and rejects the remainder to a colder reservoir.
+            ve("hot-reservoir", "rect", vp(3f, 36f), vp(25f, 66f), palette = "accent"),
+            ve("engine", "rect", vp(39f, 36f), vp(61f, 66f), palette = "secondary"),
+            ve("cold-reservoir", "rect", vp(75f, 36f), vp(97f, 66f), palette = "muted"),
+            ve("hot-label", "text", vp(5f, 28f), label = "hot source", palette = "accent"),
+            ve("engine-label", "text", vp(42f, 48f), label = "ENGINE"),
+            ve("cold-label", "text", vp(77f, 28f), label = "cold sink", palette = "muted"),
+            ve("heat-input", "arrow", vp(26f, 49f), vp(38f, 49f), label = "2500 J", palette = "accent"),
+            ve("waste-heat", "arrow", vp(62f, 49f), vp(74f, 49f), label = "1750 J", palette = "muted"),
+            ve("useful-work", "arrow", vp(50f, 35f), vp(50f, 12f), label = "750 J work", palette = "accent"),
+            ve("efficiency-formula", "text", vp(22f, 82f), label = "eta = W / Q in = 30%", palette = "accent"),
+            ve("energy-balance", "text", vp(16f, 92f), label = "2500 J = 750 J + 1750 J", palette = "secondary"),
+            ve("direction-caption", "text", vp(13f, 7f), label = "heat in  ->  work out + waste heat", palette = "muted"),
+        )
         "first-law-energy-balance", "first-law", "thermodynamic-energy-balance" -> listOf(
             // Positive heat enters the system; positive work leaves it.
             // The remaining energy is stored as the change in internal energy.
@@ -552,6 +568,7 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
         "diffraction", "diffraction-wave" -> "Plane wavefronts pass through a narrow gap and spread into the region beyond the barrier."
         "coherent-sources", "coherent-wave-sources" -> "Two coherent point sources emit equal-frequency wavefronts with a constant phase difference."
         "superposition-interference", "wave-superposition" -> "Two wave examples compare constructive reinforcement with destructive cancellation, illustrating the algebraic sum of displacements."
+        "heat-engine-energy-flow", "thermal-engine", "heat-engine" -> "A heat engine absorbs 2500 J from a hot source, delivers 750 J of useful work, and rejects 1750 J to a cold sink. Its thermal efficiency is 30 percent.",
         "first-law-energy-balance", "first-law", "thermodynamic-energy-balance" -> "Energy enters the system as heat, leaves as work done by the system, and the balance changes internal energy: delta U = Q - W. Positive Q is into the system; positive W is done by the system.",
         "pv-path-comparison", "path-dependent-work", "thermodynamic-paths" -> "Two distinct pressure-volume paths connect the same initial and final states. The areas under the paths, and therefore the work, differ; the internal-energy change is the same for the same endpoints.",
         "isobaric-work", "pressure-volume-work", "pv-work" -> "A constant-pressure expansion on a pressure-volume diagram; the outlined area under the path represents work done by the gas, W = P delta V.",

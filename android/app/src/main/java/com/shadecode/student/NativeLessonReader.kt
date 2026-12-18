@@ -140,6 +140,13 @@ internal fun nativeCurriculumVisualForBlock(type: String, content: String): Nati
             normalized.contains("isochoric pressure increase back to the starting state") &&
             normalized.contains("closed thermodynamic system") &&
             normalized.contains("closed-loop net work") -> "thermodynamic-pv-cycle"
+        type == "example" &&
+            normalized.contains("heat engine absorbs") &&
+            normalized.contains("2500") &&
+            normalized.contains("1750") &&
+            normalized.contains("750") &&
+            normalized.contains("30%") &&
+            normalized.contains("thermal efficiency") -> "heat-engine-energy-flow"
         type == "mechanism" &&
             normalized.contains("internal energy change") &&
             normalized.contains("heat added to the system") &&
