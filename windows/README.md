@@ -26,6 +26,9 @@ Requires JDK 17 or later and the repository's Gradle 8.13 toolchain.
 - The Learn area reads the authenticated learner's profile, enrolled subjects and readable lesson blocks from the existing Supabase tables.
 - Downloaded lessons and progress are available from local SQLite after the network is disconnected.
 - The Tasks area supports creating, completing and deleting learner tasks entirely offline; task records persist across application restarts.
+- The Study plan can register one-shot reminders with Windows Task Scheduler, so the app does not need to remain open. Reminders can be cancelled from the same session row.
+- Windows reminders use an interactive-user scheduled task and a local PowerShell toast script. Windows may defer delivery while the PC is asleep or the user is signed out; Task Scheduler has minute-level trigger precision.
+- The current toast is branded in its content as Shadecode Student, but Windows attributes its notification sender identity to Windows PowerShell. A registered Shadecode app identity and real-device notification acceptance test remain open.
 - Lesson progress is committed locally with a durable, account-scoped outbox operation in the same SQLite transaction.
 - Supported lesson-progress outbox operations retry through the authenticated Supabase REST API. An operation is removed only after the server confirms the learner's lesson row was updated.
 - Content refresh is learner-triggered after the initial download, avoiding a full lesson download every time the desktop app starts.
@@ -35,13 +38,15 @@ Requires JDK 17 or later and the repository's Gradle 8.13 toolchain.
 
 - Shared Kotlin domain logic and contracts live in `android/shared`.
 - Android remains the existing Jetpack Compose app with Room, DataStore, WorkManager and Android device integrations.
-- Windows has its own desktop UI, installer, local storage adapter, Windows notifications, file workflows, keyboard shortcuts and window integration.
+- Windows has its own desktop UI, installer, local storage adapter, Task Scheduler reminder adapter, file workflows, keyboard shortcuts and window integration.
 - Other desktop destinations remain scaffolds; they are not represented as finished features.
 - Existing Android Room data and migrations must not be rewritten as part of the initial Windows work.
 - The Windows SQLite database is currently **not encrypted**. DPAPI protects the saved authentication session, not lesson content or the SQLite database itself.
 - The current sync adapter intentionally supports lesson progress only. Unknown outbox operation types are retained, not silently discarded.
-- Profile/subject onboarding, full profile editing, timetable, papers, assessments, Cortex and notifications still need native Windows implementations.
+- Profile/subject onboarding, full profile editing, timetable, papers, assessments and Cortex still need native Windows implementations. The current reminder scheduler is not yet a complete notification-preferences or recurring-reminder system.
 
 ## Verification
 
-The Windows GitHub Actions workflow compiles the desktop target, runs JVM persistence tests, packages MSI and EXE installers, and uploads the resulting artifacts. CI packaging is not a substitute for signing or a real-machine installation and usability test.
+The Windows GitHub Actions workflow compiles the desktop target, runs JVM persistence and reminder-adapter tests, packages MSI and EXE installers, and uploads the resulting artifacts. Reminder tests verify task registration commands and generated toast payloads with a controlled process runner; they do not execute Windows Task Scheduler or display a real toast. CI packaging is not a substitute for signing or a real-machine installation and usability test.
+
+For a real Windows acceptance test, install the MSI or EXE, create a study session at least 12 minutes in the future, choose **Remind me**, close Shadecode Student, and confirm the toast appears near the scheduled time. Then schedule another session and choose **Cancel reminder**; verify that no toast appears. Repeat with the PC asleep and after sign-out/sign-in to document Windows delivery behavior.
