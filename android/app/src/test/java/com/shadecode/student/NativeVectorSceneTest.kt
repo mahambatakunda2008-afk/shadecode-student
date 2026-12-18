@@ -202,6 +202,15 @@ class NativeVectorSceneTest {
         assertTrue("Ray should bend towards the normal in the denser medium", refractedSlopeFromNormal < incidentSlopeFromNormal)
         assertTrue(nativeVectorPreset("beaker")!!.elements.any { it.id == "liquid" })
         assertTrue(nativeVectorPreset("logic-gate")!!.elements.any { it.label == "AND" })
+        val parallel = nativeVectorPreset("parallel-circuit")!!
+        val parallelElements = parallel.elements.associateBy { it.id }
+        assertEquals(NativeVectorPoint(41f, 38f), parallelElements.getValue("branch-1-left").points.last())
+        assertEquals(NativeVectorPoint(41f, 62f), parallelElements.getValue("branch-2-left").points.last())
+        assertEquals(NativeVectorPoint(55f, 38f), parallelElements.getValue("branch-1-right").points.first())
+        assertEquals(NativeVectorPoint(55f, 62f), parallelElements.getValue("branch-2-right").points.first())
+        assertTrue(parallelElements.containsKey("cell-long"))
+        assertTrue(parallelElements.containsKey("cell-short"))
+        assertTrue(parallel.description.contains("connected across a cell"))
         assertTrue(nativeVectorPreset("convex-lens")!!.elements.any { it.id == "refracted-ray" })
         assertTrue(nativeVectorPreset("projectile-motion")!!.elements.any { it.id == "trajectory" })
         val linear = nativeVectorPreset("linear-function")!!

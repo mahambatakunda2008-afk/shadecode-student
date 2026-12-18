@@ -265,15 +265,20 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
         "parallel-circuit" -> listOf(
             ve("left-rail", "line", vp(20f, 18f), vp(20f, 82f)),
             ve("right-rail", "line", vp(82f, 18f), vp(82f, 82f)),
-            ve("top-rail", "line", vp(20f, 18f), vp(82f, 18f)),
+            // The cell is placed in series with the supply rail. Its long plate
+            // is the positive terminal and its short plate is the negative.
+            ve("top-rail-left", "line", vp(20f, 18f), vp(45f, 18f)),
+            ve("top-rail-right", "line", vp(55f, 18f), vp(82f, 18f)),
+            ve("cell-long", "line", vp(45f, 10f), vp(45f, 26f), palette = "secondary"),
+            ve("cell-short", "line", vp(55f, 13f), vp(55f, 23f), palette = "secondary"),
             ve("bottom-rail", "line", vp(20f, 82f), vp(82f, 82f)),
-            ve("branch-1-left", "line", vp(20f, 38f), vp(38f, 38f)),
+            ve("branch-1-left", "line", vp(20f, 38f), vp(41f, 38f)),
             ve("lamp-1", "circle", vp(48f, 38f), radius = 7f, palette = "accent"),
             ve("branch-1-right", "line", vp(55f, 38f), vp(82f, 38f)),
-            ve("branch-2-left", "line", vp(20f, 62f), vp(38f, 62f)),
+            ve("branch-2-left", "line", vp(20f, 62f), vp(41f, 62f)),
             ve("lamp-2", "circle", vp(48f, 62f), radius = 7f, palette = "accent"),
             ve("branch-2-right", "line", vp(55f, 62f), vp(82f, 62f)),
-            ve("label-1", "text", vp(43f, 27f), label = "L1"),
+            ve("label-1", "text", vp(43f, 30f), label = "L1"),
             ve("label-2", "text", vp(43f, 75f), label = "L2"),
         )
         "convex-lens", "converging-lens" -> listOf(
@@ -330,7 +335,7 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
         "plant-cell" -> "A simplified plant cell showing its cell wall, membrane, large vacuole and chloroplasts."
         "titration" -> "A simplified titration setup with a burette above a conical flask."
         "series-circuit" -> "A series circuit with two lamps in one continuous path."
-        "parallel-circuit" -> "A parallel circuit with two lamp branches across the same rails."
+        "parallel-circuit" -> "A complete parallel circuit with two lamps on separate branches connected across a cell."
         "convex-lens", "converging-lens" -> "A converging lens with principal axis, focal points, object and refracted rays."
         "projectile-motion" -> "A projectile follows a curved path under gravity, with initial velocity and downward acceleration." 
         "algorithm-trace" -> "A simple input, process and output sequence for tracing an algorithm."
