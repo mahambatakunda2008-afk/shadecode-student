@@ -59,12 +59,13 @@ jobs:
           if (@($msi).Count -ne 1) { throw "Expected exactly one MSI, found $(@($msi).Count)." }
           ../windows/installer/Set-MsiAppUserModelId.ps1 -MsiPath $msi.FullName
 
-      - name: Upload Windows installers
+      - name: Upload Windows build outputs (diagnostic if identity registration failed)
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: shadecode-student-windows-installers-${{ github.run_number }}
+          name: shadecode-student-windows-build-output-${{ github.run_number }}
           path: |
             windows/app/build/compose/binaries/main/msi/*.msi
             windows/app/build/compose/binaries/main/exe/*.exe
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14
