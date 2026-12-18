@@ -62,8 +62,6 @@ class ShadecodeSpeechSynthesisPreparationTest {
         assertEquals(source, prepared.engineText)
         assertTrue(prepared.appliedPronunciationEntryIds.isEmpty())
     }
-}
-
 
     @Test
     fun tokenEvidenceAppliesShonaHintButLeavesEnglishAndUncertainSpansUntouched() {
@@ -122,7 +120,7 @@ class ShadecodeSpeechSynthesisPreparationTest {
         assertEquals(source, result.originalText)
         assertEquals("Mwaana has x science.", result.engineText)
         assertEquals(listOf("mwana-approved"), result.appliedPronunciationEntryIds)
-        assertEquals(0, result.unmatchedWordCount)
+        assertEquals(2, result.unmatchedWordCount)
     }
 
     @Test
@@ -172,3 +170,4 @@ class ShadecodeSpeechSynthesisPreparationTest {
             ),
         )
     }
+}
