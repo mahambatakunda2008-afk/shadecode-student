@@ -87,6 +87,7 @@ grant select on public.speech_pronunciation_reviewers to service_role;
 grant select, insert, update on public.speech_pronunciation_contributions to service_role;
 grant select, insert on public.speech_pronunciation_reviews to service_role;
 grant select, insert on public.speech_pronunciation_audit to service_role;
+revoke all on sequence public.speech_pronunciation_audit_id_seq from public, anon, authenticated;
 grant usage, select on sequence public.speech_pronunciation_audit_id_seq to service_role;
 
 -- The trigger, not client input, determines whether a submission has passed
