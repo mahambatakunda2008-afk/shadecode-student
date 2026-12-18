@@ -42,6 +42,17 @@ class ShadecodeSpeechPronunciationReviewWorkflowTest {
     }
 
     @Test(expected = IllegalArgumentException::class)
+    fun contributorCannotReviewUsingWhitespaceVariantOfOwnPseudonym() {
+        ShadecodeSpeechPronunciationReviewWorkflow.review(
+            submitted(),
+            reviewerPseudonym = " speaker-17 ",
+            decision = ShadecodeSpeechReviewDecision.APPROVE,
+            rightsReview = ShadecodeSpeechRightsReview.CLEARED,
+            noteCode = "self-review",
+        )
+    }
+
+    @Test(expected = IllegalArgumentException::class)
     fun reviewerCannotSubmitDuplicateDecision() {
         val once = ShadecodeSpeechPronunciationReviewWorkflow.review(
             submitted(),
