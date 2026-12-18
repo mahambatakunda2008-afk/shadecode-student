@@ -19,6 +19,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -45,7 +46,14 @@ fun NativeTasksScreen(database: DesktopDatabase, contentRevision: Int) {
     var dueAtInput by remember { mutableStateOf("") }
     var feedback by remember { mutableStateOf<String?>(null) }
     var showCompleted by remember { mutableStateOf(false) }
-    val tasks = remember(revision, showCompleted) { database.tasks(includeCompleted = showCompleted) }
+    val allTasks = remember(revision) { database.tasks(includeCompleted = true) }
+    val tasks = remember(allTasks, showCompleted) {
+        if (showCompleted) allTasks else allTasks.filterNot { it.completed }
+    }
+    LaunchedEffect(allTasks) {
+        // Reconcile deadlines created before calendar integration was installed.
+        allTasks.forEach { syncTaskDeadlineToCalendar(database, it) }
+    }
     val now = System.currentTimeMillis()
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
