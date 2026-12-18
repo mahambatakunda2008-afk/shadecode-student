@@ -146,10 +146,11 @@ fun LearningWorkspace(accountEmail: String, accountId: String, database: Desktop
                     HorizontalDivider(color = PanelRaised)
                     Spacer(Modifier.height(26.dp))
                     when (selected) {
-                        "Home" -> HomeContent(onContinue = { selected = "Learn" }, onPlan = { selected = "Study plan" })
-                        "Learn" -> NativeLearnScreen(database = database, accountId = accountId, contentRevision = contentRevision, onProgressSaved = onSyncProgress, onRefreshContent = onRefreshContent)
+                        "Home" -> HomeContent(database, onContinue = { selected = "Learn" }, onPlan = { selected = "Study plan" })
+                        "Learn", "Courses" -> NativeLearnScreen(database = database, accountId = accountId, contentRevision = contentRevision, onProgressSaved = onSyncProgress, onRefreshContent = onRefreshContent)
                         "Tasks" -> NativeTasksScreen(database = database, contentRevision = contentRevision)
-                        "Study plan" -> NativeStudyPlanScreen(database = database, contentRevision = contentRevision)
+                        "Study plan", "Timetable" -> NativeStudyPlanScreen(database = database, contentRevision = contentRevision)
+                        "Focus" -> NativeFocusScreen()
                         else -> DestinationContent(selected)
                     }
                 }
@@ -159,7 +160,12 @@ fun LearningWorkspace(accountEmail: String, accountId: String, database: Desktop
 }
 
 @Composable
-private fun HomeContent(onContinue: () -> Unit, onPlan: () -> Unit) {
+private fun HomeContent(database: DesktopDatabase, onContinue: () -> Unit, onPlan: () -> Unit) {
+    val subjectCount = database.subjects().size
+    val lessonCount = database.lessonCount()
+    val completedLessonCount = database.completedLessonCount()
+    val openTaskCount = database.openTaskCount()
+
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
         Column(Modifier.weight(1.6f), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Card(
@@ -170,7 +176,7 @@ private fun HomeContent(onContinue: () -> Unit, onPlan: () -> Unit) {
                 Column(Modifier.padding(28.dp)) {
                     Text("A clearer path through your studies.", color = White, style = MaterialTheme.typography.headlineMedium)
                     Spacer(Modifier.height(10.dp))
-                    Text("Learn, practise and build momentum. Your work stays on this device first.", color = Muted, style = MaterialTheme.typography.bodyLarge)
+                    Text("Your downloaded lessons, saved progress and next actions stay together on this PC.", color = Muted, style = MaterialTheme.typography.bodyLarge)
                     Spacer(Modifier.height(24.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(onClick = onContinue) { Text("Continue learning") }
@@ -180,9 +186,9 @@ private fun HomeContent(onContinue: () -> Unit, onPlan: () -> Unit) {
             }
             Text("YOUR WORKSPACE", color = Cyan, style = MaterialTheme.typography.labelMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                MetricCard("Learning", "Ready", "Pick up where you left off", Modifier.weight(1f))
-                MetricCard("Study plan", "Today", "Shape your next session", Modifier.weight(1f))
-                MetricCard("Cortex", "Standing by", "Your learning intelligence", Modifier.weight(1f))
+                MetricCard("Subjects", subjectCount.toString(), "Available on this PC", Modifier.weight(1f))
+                MetricCard("Lessons", lessonCount.toString(), "Downloaded for offline learning", Modifier.weight(1f))
+                MetricCard("Open tasks", openTaskCount.toString(), "Next actions waiting", Modifier.weight(1f))
             }
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -190,9 +196,11 @@ private fun HomeContent(onContinue: () -> Unit, onPlan: () -> Unit) {
                 shape = RoundedCornerShape(20.dp),
             ) {
                 Column(Modifier.padding(22.dp)) {
-                    Text("Built for focused learning", color = White, style = MaterialTheme.typography.titleLarge)
+                    Text("Learning progress", color = White, style = MaterialTheme.typography.titleLarge)
                     Spacer(Modifier.height(8.dp))
-                    Text("Lessons, practice, revision and reflection belong in one connected place. Windows will gain its own file workflows, keyboard shortcuts, notifications and desktop-aware layouts.", color = Muted)
+                    Text("$completedLessonCount lessons marked complete on this account.", color = Muted)
+                    Spacer(Modifier.height(8.dp))
+                    Text("Refresh content from Learn whenever you are connected. Local lesson access does not depend on keeping a browser session open.", color = Muted)
                 }
             }
         }
@@ -205,9 +213,9 @@ private fun HomeContent(onContinue: () -> Unit, onPlan: () -> Unit) {
                 Column(Modifier.padding(22.dp)) {
                     Text("Quick start", color = White, style = MaterialTheme.typography.titleLarge)
                     Spacer(Modifier.height(14.dp))
-                    Text("Choose a subject and get into a lesson. Your progress will be stored locally before sync is involved.", color = Muted)
+                    Text("Choose a subject and continue with a lesson, or shape your next study session.", color = Muted)
                     Spacer(Modifier.height(18.dp))
-                    Text("Shared subject rules: ${NativeSubjectMatcherShared.key("Computer Science")}", color = Cyan, style = MaterialTheme.typography.labelSmall)
+                    Text("$subjectCount subjects · $lessonCount lessons available locally", color = Cyan, style = MaterialTheme.typography.labelSmall)
                 }
             }
             Card(
@@ -216,7 +224,7 @@ private fun HomeContent(onContinue: () -> Unit, onPlan: () -> Unit) {
                 shape = RoundedCornerShape(20.dp),
             ) {
                 Column(Modifier.padding(22.dp)) {
-                    Text("Cortex loop", color = White, style = MaterialTheme.typography.titleLarge)
+                    Text("A useful study cycle", color = White, style = MaterialTheme.typography.titleLarge)
                     Spacer(Modifier.height(14.dp))
                     listOf("Observe", "Understand", "Predict", "Act", "Evaluate", "Learn").forEachIndexed { index, step ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
