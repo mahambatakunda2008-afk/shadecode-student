@@ -17,6 +17,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -44,10 +45,19 @@ fun DesktopRemindersScreen() {
     var title by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("It is time for your planned study session.") }
     var time by remember { mutableStateOf("16:00") }
-    var selectedDays by remember { mutableStateOf(setOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY)) }
-    var activeReminderId by remember { mutableStateOf<String?>(null) }
+    var selectedDays by remember {
+        mutableStateOf(
+            setOf(
+                DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY,
+                DayOfWeek.THURSDAY, DayOfWeek.FRIDAY,
+            ),
+        )
+    }
+    var editingId by remember { mutableStateOf<String?>(null) }
+    var refresh by remember { mutableIntStateOf(0) }
     var feedback by remember { mutableStateOf<String?>(null) }
     val zone = remember { ZoneId.systemDefault() }
+    val reminders = remember(refresh) { DesktopReminderRegistry.all() }
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF182640))) {
@@ -55,9 +65,13 @@ fun DesktopRemindersScreen() {
                 Modifier.fillMaxWidth().padding(22.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("A rhythm that repeats.", color = Color(0xFFF4F7FC), style = MaterialTheme.typography.titleLarge)
                 Text(
-                    "Create a weekly reminder that runs through Windows Task Scheduler, even when Shadecode Student is closed. Your PC must be awake and you must be signed in.",
+                    if (editingId == null) "Build a steady rhythm." else "Edit your reminder.",
+                    color = Color(0xFFF4F7FC),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                Text(
+                    "Weekly reminders run through Windows Task Scheduler, even when Shadecode Student is closed. Your PC must be awake and you must be signed in.",
                     color = Color(0xFF9AAAC2),
                 )
                 OutlinedTextField(
@@ -107,49 +121,114 @@ fun DesktopRemindersScreen() {
                             } else if (selectedDays.isEmpty()) {
                                 feedback = "Choose at least one day."
                             } else {
-                                val id = "weekly:" + UUID.randomUUID()
+                                val id = editingId ?: "weekly:" + UUID.randomUUID()
+                                val cleanMessage = message.trim().ifBlank { "It is time for your planned activity." }
                                 runCatching {
                                     DesktopReminderScheduler.scheduleWeekly(
                                         reminderId = id,
                                         title = title.trim(),
-                                        message = message.trim().ifBlank { "It is time for your planned activity." },
+                                        message = cleanMessage,
                                         localTime = parsedTime,
                                         days = selectedDays,
                                         zone = zone,
                                     )
+                                    DesktopReminderRegistry.save(
+                                        DesktopReminderRegistry.Reminder(
+                                            id = id,
+                                            title = title.trim(),
+                                            message = cleanMessage,
+                                            localTime = parsedTime,
+                                            days = selectedDays,
+                                            zoneId = zone.id,
+                                        ),
+                                    )
                                 }.onSuccess { scheduled ->
-                                    activeReminderId = id
-                                    feedback = "Weekly reminder scheduled. First occurrence: " +
+                                    editingId = null
+                                    refresh++
+                                    feedback = "Reminder saved. Next occurrence: " +
                                         java.time.Instant.ofEpochMilli(scheduled.scheduledAtMillis)
                                             .atZone(zone).toString()
                                 }.onFailure {
-                                    feedback = "Could not schedule reminder: " + (it.message ?: "Unknown error")
+                                    feedback = "Could not save reminder: " + (it.message ?: "Unknown error")
                                 }
                             }
                         },
                         enabled = title.isNotBlank(),
-                    ) { Text("Schedule weekly reminder") }
-                    Spacer(Modifier.width(10.dp))
-                    OutlinedButton(
-                        onClick = {
-                            val id = activeReminderId
-                            if (id != null) {
-                                runCatching { DesktopReminderScheduler.cancelById(id) }
-                                    .onSuccess {
-                                        activeReminderId = null
-                                        feedback = "Weekly reminder cancelled."
-                                    }
-                                    .onFailure { feedback = "Could not cancel reminder: " + (it.message ?: "Unknown error") }
-                            }
-                        },
-                        enabled = activeReminderId != null,
-                    ) { Text("Cancel last reminder") }
+                    ) { Text(if (editingId == null) "Schedule reminder" else "Save changes") }
+                    if (editingId != null) {
+                        Spacer(Modifier.width(10.dp))
+                        OutlinedButton(
+                            onClick = {
+                                editingId = null
+                                title = ""
+                                message = "It is time for your planned study session."
+                                time = "16:00"
+                                selectedDays = setOf(
+                                    DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY,
+                                    DayOfWeek.THURSDAY, DayOfWeek.FRIDAY,
+                                )
+                                feedback = "Editing cancelled."
+                            },
+                        ) { Text("Stop editing") }
+                    }
                 }
-                feedback?.let { Text(it, color = Color(0xFF62D9F5), style = MaterialTheme.typography.bodySmall) }
+                feedback?.let {
+                    Text(it, color = Color(0xFF62D9F5), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+
+        Text("Your reminders", style = MaterialTheme.typography.titleMedium, color = Color(0xFFF4F7FC))
+        if (reminders.isEmpty()) {
+            Text("No weekly reminders saved yet.", color = Color(0xFF9AAAC2))
+        } else {
+            reminders.forEach { reminder ->
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF111D31))) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(reminder.title, color = Color(0xFFF4F7FC), style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            reminder.localTime.toString() + " · " +
+                                ReminderDays.filter { it.first in reminder.days }.joinToString(", ") { it.second },
+                            color = Color(0xFF62D9F5),
+                        )
+                        if (reminder.message.isNotBlank()) {
+                            Text(reminder.message, color = Color(0xFF9AAAC2))
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = {
+                                    editingId = reminder.id
+                                    title = reminder.title
+                                    message = reminder.message
+                                    time = reminder.localTime.toString()
+                                    selectedDays = reminder.days
+                                    feedback = "Editing " + reminder.title + "."
+                                },
+                            ) { Text("Edit") }
+                            OutlinedButton(
+                                onClick = {
+                                    runCatching {
+                                        DesktopReminderScheduler.cancelById(reminder.id)
+                                        DesktopReminderRegistry.remove(reminder.id)
+                                    }.onSuccess {
+                                        if (editingId == reminder.id) editingId = null
+                                        refresh++
+                                        feedback = "Reminder cancelled."
+                                    }.onFailure {
+                                        feedback = "Could not cancel reminder: " + (it.message ?: "Unknown error")
+                                    }
+                                },
+                            ) { Text("Cancel") }
+                        }
+                    }
+                }
             }
         }
         Text(
-            "Time zone: ${zone.id}. Windows applies its local daylight-saving rules. The reminder uses a native Windows scheduled task and a Shadecode notification window.",
+            "Time zone: " + zone.id + ". Windows applies its local daylight-saving rules. Reminders use a scheduled task and a Shadecode notification window.",
             color = Color(0xFF9AAAC2),
             style = MaterialTheme.typography.bodySmall,
         )
