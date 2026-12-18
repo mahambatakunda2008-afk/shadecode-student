@@ -9,7 +9,7 @@ Function: `native-speech-pronunciation`
 - Requires a signed-in Supabase user JWT in `Authorization: Bearer ...`.
 - Uses Supabase's `@supabase/server` wrapper in `auth: 'user'` mode to verify the caller and build request-scoped clients.
 - Uses `ctx.supabaseAdmin` only inside the Edge Function for the private tables. No secret key is manually exposed or forwarded.
-- The function's legacy platform JWT gate is disabled in `supabase/config.toml`; the server SDK performs caller authentication itself.
+- The platform JWT gate remains enabled as the first check, and `@supabase/server` verifies the caller again and creates the privileged server context.
 - Rejects anonymous sessions.
 - Accepts JSON POST requests up to 12 KB. No audio uploads are accepted.
 - Returns `Cache-Control: no-store`.
