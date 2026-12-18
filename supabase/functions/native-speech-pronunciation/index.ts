@@ -81,14 +81,6 @@ const authenticatedHandler = withSupabase({ auth: "user" }, async (request, ctx)
         return json({ error: "Contribution ID is invalid." }, 400);
       }
       const contributionId = typeof body.contributionId === "string" ? body.contributionId : "";
-      const { data: submitAllowed, error: submitQuotaError } = await admin.rpc(
-        "consume_speech_pronunciation_quota",
-        { p_user_id: user.id, p_action: "submit" },
-      );
-      if (submitQuotaError) throw submitQuotaError;
-      if (submitAllowed !== true) {
-        return json({ error: "Submission limit reached. Try again after the rolling hourly window resets." }, 429);
-      }
       if (contributionId) {
         const { data: existing, error: loadError } = await admin
           .from("speech_pronunciation_contributions")
@@ -100,6 +92,14 @@ const authenticatedHandler = withSupabase({ auth: "user" }, async (request, ctx)
         if (!existing || existing.status !== "NEEDS_CHANGES") {
           return json({ error: "Only your returned contribution can be revised." }, 409);
         }
+      const { data: submitAllowed, error: submitQuotaError } = await admin.rpc(
+        "consume_speech_pronunciation_quota",
+        { p_user_id: user.id, p_action: "submit" },
+      );
+      if (submitQuotaError) throw submitQuotaError;
+      if (submitAllowed !== true) {
+        return json({ error: "Submission limit reached. Try again after the rolling hourly window resets." }, 429);
+      }
         const { data: updated, error: updateError } = await admin
           .from("speech_pronunciation_contributions")
           .update({
@@ -125,6 +125,14 @@ const authenticatedHandler = withSupabase({ auth: "user" }, async (request, ctx)
         return json({ contribution: updated }, 200);
       }
 
+      const { data: submitAllowed, error: submitQuotaError } = await admin.rpc(
+        "consume_speech_pronunciation_quota",
+        { p_user_id: user.id, p_action: "submit" },
+      );
+      if (submitQuotaError) throw submitQuotaError;
+      if (submitAllowed !== true) {
+        return json({ error: "Submission limit reached. Try again after the rolling hourly window resets." }, 429);
+      }
       const { data: inserted, error: insertError } = await admin
         .from("speech_pronunciation_contributions")
         .insert({
