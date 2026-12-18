@@ -95,6 +95,12 @@ internal object ShadecodeSpeechVoiceCatalog {
     fun isApproved(pack: ShadecodeSpeechVoicePack): Boolean =
         approvedPacks.any { it === pack && it.releaseEligible }
 
+    fun approvedPack(packId: String): ShadecodeSpeechVoicePack? =
+        approvedPacks.singleOrNull { it.packId == packId && it.releaseEligible }
+
+    fun allApprovedPackIds(): Set<String> =
+        approvedPacks.filter { it.releaseEligible }.mapTo(mutableSetOf()) { it.packId }
+
     fun availabilityFor(language: ShadecodeSpeechLanguage, modelRoot: File): ShadecodeSpeechVoiceAvailability {
         val pack = availableFor(language).firstOrNull()
             ?: return ShadecodeSpeechVoiceAvailability.NOT_APPROVED
@@ -115,7 +121,7 @@ internal object ShadecodeSpeechVoiceCatalog {
         packId: String,
         modelRoot: File,
     ): ShadecodeSherpaVitsSpeechEngine? {
-        val pack = approvedPacks.singleOrNull { it.packId == packId && it.releaseEligible } ?: return null
+        val pack = approvedPack(packId) ?: return null
         if (!shadecodeSpeechVoicePackIsInstalled(pack, modelRoot)) return null
         val root = modelRoot.canonicalFile
         val directory = File(root, pack.packId).canonicalFile
