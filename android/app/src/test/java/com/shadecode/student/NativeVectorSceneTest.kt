@@ -535,6 +535,32 @@ class NativeVectorSceneTest {
         assertTrue(renderNativeVectorAscii(scene, 48, 18).isNotBlank())
     }
 
+    @Test fun isobaricWorkPresetConnectsThePathToTheAreaUnderItsGraph() {
+        val scene = nativeVectorPreset("isobaric-work")!!
+        val elements = scene.elements.associateBy { it.id }
+        val area = elements.getValue("area-under-path").points
+        assertEquals(NativeVectorPoint(30f, 30f), area.first())
+        assertEquals(NativeVectorPoint(80f, 80f), area.last())
+        val path = elements.getValue("isobaric-expansion").points
+        assertEquals(path.first().y, path.last().y)
+        assertTrue(path.last().x > path.first().x)
+        assertEquals("W = P delta V", elements.getValue("work-formula").label)
+        assertEquals("W = 20 kJ", elements.getValue("work-answer").label)
+        assertTrue(scene.description.contains("area under the path"))
+        assertTrue(renderNativeVectorAscii(scene, 48, 18).isNotBlank())
+    }
+
+    @Test fun isobaricWorkMapsOnlyTheVerifiedNumericalWorkedExample() {
+        val exact = "Given: An ideal gas is taken from an initial state (P1 = 1.0 x 10^5 Pa, V1 = 0.1 m^3) to a final state (P2 = 1.0 x 10^5 Pa, V2 = 0.3 m^3) via an isobaric expansion. Method: Calculate the work done by integrating W = integral P dV along the specific path. For a direct isobaric expansion, work is simply the area under the constant pressure line: W = P(V2 - V1). Step 1: The volume change is 0.2 m^3. Step 2: W = (1.0 x 10^5 Pa) x (0.2 m^3) = 20,000 J (20 kJ). Interpretation: Work is a path function, so a different sequence of states would yield a different value."
+        val mapped = nativeCurriculumVisualForBlock("example", exact)
+        assertNotNull(mapped)
+        assertTrue(mapped!!.elements.any { it.id == "area-under-path" })
+        assertTrue(mapped.elements.any { it.id == "work-answer" })
+        assertNull(nativeCurriculumVisualForBlock("text", exact))
+        assertNull(nativeCurriculumVisualForBlock("example", exact.replace("20,000 J (20 kJ)", "2,000 J")))
+        assertNull(nativeCurriculumVisualForBlock("example", "An ideal gas expands at constant pressure."))
+    }
+
     @Test fun thermodynamicCyclePresetShowsThreeDistinctProcessLegs() {
         val scene = nativeVectorPreset("thermodynamic-pv-cycle")!!
         val elements = scene.elements.associateBy { it.id }

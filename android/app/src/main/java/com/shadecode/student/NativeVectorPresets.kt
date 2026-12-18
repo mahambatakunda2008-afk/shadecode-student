@@ -238,6 +238,25 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
             ve("wave-two-label", "text", vp(12f, 39f), label = "wave 2"),
             ve("result-label", "text", vp(60f, 15f), label = "resultant"),
         )
+        "isobaric-work", "pressure-volume-work", "pv-work" -> listOf(
+            // The outlined rectangle is the area under a constant-pressure
+            // expansion path: W_by = P * (V2 - V1).
+            ve("pressure-axis", "arrow", vp(14f, 88f), vp(14f, 10f), palette = "muted"),
+            ve("volume-axis", "arrow", vp(14f, 88f), vp(92f, 88f), palette = "muted"),
+            ve("pressure-label", "text", vp(5f, 7f), label = "P"),
+            ve("volume-label", "text", vp(89f, 94f), label = "V"),
+            ve("area-under-path", "rect", vp(30f, 30f), vp(80f, 80f), palette = "secondary"),
+            ve("isobaric-expansion", "arrow", vp(30f, 30f), vp(80f, 30f), label = "P constant", palette = "accent"),
+            ve("initial-volume", "line", vp(30f, 30f), vp(30f, 88f), palette = "muted"),
+            ve("final-volume", "line", vp(80f, 30f), vp(80f, 88f), palette = "muted"),
+            ve("pressure-value", "text", vp(16f, 24f), label = "1.0 x 10^5 Pa", palette = "secondary"),
+            ve("initial-volume-label", "text", vp(24f, 94f), label = "V1 = 0.1"),
+            ve("final-volume-label", "text", vp(70f, 94f), label = "V2 = 0.3"),
+            ve("volume-change-label", "text", vp(42f, 61f), label = "delta V = 0.2", palette = "secondary"),
+            ve("work-formula", "text", vp(38f, 48f), label = "W = P delta V", palette = "accent"),
+            ve("work-answer", "text", vp(38f, 15f), label = "W = 20 kJ", palette = "accent"),
+            ve("area-caption", "text", vp(31f, 84f), label = "area under path", palette = "muted"),
+        )
         "thermodynamic-pv-cycle", "pv-cycle" -> listOf(
             // Schematic three-stage cycle: isothermal expansion, isobaric
             // compression, then isochoric pressure increase.
@@ -490,6 +509,7 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
         "diffraction", "diffraction-wave" -> "Plane wavefronts pass through a narrow gap and spread into the region beyond the barrier."
         "coherent-sources", "coherent-wave-sources" -> "Two coherent point sources emit equal-frequency wavefronts with a constant phase difference."
         "superposition-interference", "wave-superposition" -> "Two wave examples compare constructive reinforcement with destructive cancellation, illustrating the algebraic sum of displacements."
+        "isobaric-work", "pressure-volume-work", "pv-work" -> "A constant-pressure expansion on a pressure-volume diagram; the outlined area under the path represents work done by the gas, W = P delta V.",
         "thermodynamic-pv-cycle", "pv-cycle" -> "A schematic pressure-volume cycle showing isothermal expansion, isobaric compression and isochoric pressure increase."
         "waves", "transverse-wave" -> "A transverse wave showing its equilibrium line, crest and amplitude."
         "graphs", "coordinate-graph" -> "A coordinate graph with labelled axes and a rising curve."

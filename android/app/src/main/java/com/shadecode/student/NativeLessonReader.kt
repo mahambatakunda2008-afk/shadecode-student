@@ -141,6 +141,13 @@ internal fun nativeCurriculumVisualForBlock(type: String, content: String): Nati
             normalized.contains("closed thermodynamic system") &&
             normalized.contains("closed-loop net work") -> "thermodynamic-pv-cycle"
         type == "example" &&
+            normalized.contains("via an isobaric expansion") &&
+            normalized.contains("initial volume v1 = 0.1") &&
+            normalized.contains("final volume v2 = 0.3") &&
+            normalized.contains("area under the constant pressure line") &&
+            normalized.contains("20,000") &&
+            normalized.contains("work is a path function") -> "isobaric-work"
+        type == "example" &&
             normalized.contains("air (refractive index n1 = 1.00)") &&
             normalized.contains("crown glass (refractive index n2 = 1.52)") &&
             normalized.contains("angle of incidence theta_1 = 30.0 degrees") &&
