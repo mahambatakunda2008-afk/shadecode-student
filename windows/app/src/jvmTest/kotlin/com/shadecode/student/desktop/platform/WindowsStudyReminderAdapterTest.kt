@@ -55,6 +55,15 @@ class WindowsStudyReminderAdapterTest {
             assertTrue(command.contains("ONCE"))
             assertTrue(command.contains("/IT"))
             assertTrue(command.contains("/Z"))
+            val date = command[command.indexOf("/SD") + 1]
+            val time = command[command.indexOf("/ST") + 1]
+            val scheduledAt = java.time.LocalDate.parse(date, java.time.format.DateTimeFormatter.ofPattern("MM/dd/yyyy", java.util.Locale.US))
+                .atTime(java.time.LocalTime.parse(time))
+                .atZone(java.time.ZoneId.systemDefault())
+                .toInstant()
+                .toEpochMilli()
+            assertTrue(scheduledAt >= 1_900_000_000_000L, "Task Scheduler must not fire before the requested reminder time")
+            assertTrue(scheduledAt - 1_900_000_000_000L < 60_000L, "Minute precision should add less than one minute of delay")
 
             val script = Files.list(directory).use { stream -> stream.findFirst().orElseThrow() }
             val scriptText = Files.readString(script)
