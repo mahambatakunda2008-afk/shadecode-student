@@ -22,7 +22,7 @@ function Export-MsiTableRows([string]$TableName) {
     $script:stage = "export MSI table '$TableName'"
     $fileName = "$TableName.idt"
     $script:database.Export($TableName, $script:tempDirectory, $fileName)
-    $filePath = Join-Path $tempDirectory $fileName
+    $filePath = Join-Path $script:tempDirectory $fileName
     if (-not (Test-Path -LiteralPath $filePath)) {
         throw "Windows Installer did not export table '$TableName'."
     }
@@ -56,25 +56,47 @@ function Invoke-MsiNonQuery([string]$Sql) {
 }
 
 try {
-    $stage = 'read MSI Shortcut table'
-    $shortcutRows = @(Export-MsiTableRows 'Shortcut')
-    $shortcutMatches = @($shortcutRows | Where-Object {
-        $shortcutName = [string]$_.Name
-        -not [string]::IsNullOrWhiteSpace($shortcutName) -and
-            ($shortcutName -eq 'Shadecode Student' -or $shortcutName.StartsWith('Shadecode Student|', [StringComparison]::OrdinalIgnoreCase))
-    })
-    if ($shortcutMatches.Count -ne 1) {
-        $names = ($shortcutRows | ForEach-Object {
-            $nameValue = [string]$_.Name
-            if ([string]::IsNullOrWhiteSpace($nameValue)) { '<empty Name>' } else { $nameValue }
-        }) -join ', '
-        $columns = if ($shortcutRows.Count -gt 0) { ($shortcutRows[0].PSObject.Properties.Name) -join ', ' } else { '<no rows exported>' }
-        throw "Expected exactly one 'Shadecode Student' Start Menu shortcut; found $($shortcutMatches.Count). MSI shortcut names: $names. Exported columns: $columns"
+    $stage = 'read MSI Directory table'
+    $directoryRows = @(Export-MsiTableRows 'Directory')
+    $directoryParents = @{}
+    foreach ($directoryRow in $directoryRows) {
+        $directoryParents[[string]$directoryRow.Directory] = [string]$directoryRow.Directory_Parent
     }
 
-    $shortcutKey = $shortcutMatches[0].Shortcut
+    $stage = 'read MSI Shortcut table'
+    $shortcutRows = @(Export-MsiTableRows 'Shortcut')
+    # MSI stores long file names as "8.3 name|long name". Match the long
+    # portion, then use the Directory ancestry to distinguish Start Menu
+    # from Desktop shortcuts when both display the same product name.
+    $namedShortcuts = @($shortcutRows | Where-Object {
+        $storedName = [string]$_.Name
+        if ([string]::IsNullOrWhiteSpace($storedName)) { return $false }
+        $longName = ($storedName -split '\\|', 2)[-1]
+        $longName -eq 'Shadecode Student'
+    })
+
+    $startMenuMatches = @($namedShortcuts | Where-Object {
+        $directoryId = [string]$_.Directory_
+        $visited = @{}
+        while (-not [string]::IsNullOrWhiteSpace($directoryId) -and -not $visited.ContainsKey($directoryId)) {
+            if ($directoryId -eq 'ProgramMenuFolder') { return $true }
+            $visited[$directoryId] = $true
+            if (-not $directoryParents.ContainsKey($directoryId)) { break }
+            $directoryId = $directoryParents[$directoryId]
+        }
+        return $false
+    })
+
+    if ($startMenuMatches.Count -ne 1) {
+        $details = ($namedShortcuts | ForEach-Object {
+            "Shortcut=$($_.Shortcut); Directory_=$($_.Directory_); Name=$($_.Name)"
+        }) -join ' || '
+        throw "Expected exactly one 'Shadecode Student' shortcut beneath ProgramMenuFolder; found $($startMenuMatches.Count). Matching MSI rows: $details"
+    }
+
+    $shortcutKey = [string]$startMenuMatches[0].Shortcut
     if ([string]::IsNullOrWhiteSpace($shortcutKey)) {
-        throw 'The matching MSI shortcut row has an empty Shortcut key.'
+        throw 'The matching MSI Start Menu shortcut has an empty Shortcut key.'
     }
 
     $stage = 'check for MsiShortcutProperty table'
@@ -94,7 +116,7 @@ try {
 
     $stage = 'commit MSI database transaction'
     $database.Commit()
-    Write-Host "Registered com.shadecode.student.desktop on MSI shortcut '$shortcutKey'."
+    Write-Host "Registered com.shadecode.student.desktop on MSI Start Menu shortcut '$shortcutKey'."
 } catch {
     $details = $_.Exception.Message
     if ($_.ScriptStackTrace) { $details += [Environment]::NewLine + $_.ScriptStackTrace }
