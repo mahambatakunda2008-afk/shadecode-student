@@ -804,7 +804,7 @@ internal fun NativeTimetableScreen(
                                         reminderId = "${slot.id}-${calendarDate}",
                                         title = "${slot.subject} study session",
                                         subject = "Your scheduled study session starts in 10 minutes.",
-                                        triggerAtEpochMillis = start - 10 * 60 * 1000L,
+                                        triggerAtEpochMillis = StudyReminderPolicy.triggerBefore(start),
                                     )
                                 }.onSuccess { scheduled ->
                                     calendarMessage = if (scheduled) {
