@@ -82,7 +82,7 @@ object StudyReminderScheduler {
         subject: String,
         triggerAtEpochMillis: Long,
     ): Boolean {
-        if (reminderId.isBlank() || title.isBlank() || triggerAtEpochMillis <= System.currentTimeMillis()) return false
+        if (reminderId.isBlank() || title.isBlank() || !StudyReminderPolicy.isSchedulable(triggerAtEpochMillis, System.currentTimeMillis())) return false
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return false
