@@ -18,6 +18,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,6 +31,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.shadecode.student.desktop.storage.DesktopDatabase
+import com.shadecode.student.desktop.auth.DesktopAppConfig
+import com.shadecode.student.desktop.auth.DesktopAuthSession
+import com.shadecode.student.desktop.auth.SupabaseLearningClient
 import com.shadecode.student.desktop.storage.DesktopLesson
 import com.shadecode.student.desktop.storage.DesktopLessonProgress
 import com.shadecode.student.desktop.storage.PendingSyncOperation
@@ -46,7 +50,7 @@ private data class LessonSection(
 )
 
 @Composable
-fun NativeLearnScreen(database: DesktopDatabase, accountId: String, contentRevision: Int, onProgressSaved: () -> Unit, onRefreshContent: () -> Unit) {
+fun NativeLearnScreen(database: DesktopDatabase, accountId: String, session: DesktopAuthSession, config: DesktopAppConfig, contentRevision: Int, onProgressSaved: () -> Unit, onRefreshContent: () -> Unit) {
     var subjects by remember(database, contentRevision) { mutableStateOf(database.subjects()) }
     var selectedSubject by remember { mutableStateOf<String?>(null) }
     var selectedLesson by remember { mutableStateOf<DesktopLesson?>(null) }
@@ -55,6 +59,9 @@ fun NativeLearnScreen(database: DesktopDatabase, accountId: String, contentRevis
     }
     var sectionIndex by remember(selectedLesson?.id) { mutableStateOf(0) }
     var savedMessage by remember { mutableStateOf("Saved on this device") }
+    var generationTopic by remember(selectedSubject) { mutableStateOf("") }
+    var generationBusy by remember { mutableStateOf(false) }
+    var generationMessage by remember(selectedSubject) { mutableStateOf("") }
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -129,8 +136,59 @@ fun NativeLearnScreen(database: DesktopDatabase, accountId: String, contentRevis
                     Spacer(Modifier.width(12.dp))
                     Text(subjects.firstOrNull { it.id == selectedSubject }?.name.orEmpty(), color = Color(0xFFF4F7FC), style = MaterialTheme.typography.titleLarge)
                 }
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF182640)),
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("CREATE A CORTEX LESSON", color = Color(0xFF62D9F5), style = MaterialTheme.typography.labelMedium)
+                        Text("Learn something new", color = Color(0xFFF4F7FC), style = MaterialTheme.typography.titleLarge)
+                        Text("When connected, Cortex checks your account's verified curriculum and learning evidence before generating a lesson. The finished lesson is saved on this PC for offline study.", color = Color(0xFF9AAAC2))
+                        OutlinedTextField(
+                            value = generationTopic,
+                            onValueChange = { generationTopic = it.take(300) },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Topic or concept") },
+                            placeholder = { Text("e.g. SUVAT equations, recursion, electric fields") },
+                            singleLine = true,
+                            enabled = !generationBusy,
+                        )
+                        Button(
+                            onClick = {
+                                val subject = subjects.firstOrNull { it.id == selectedSubject } ?: return@Button
+                                if (generationTopic.isBlank() || generationBusy) return@Button
+                                generationBusy = true
+                                generationMessage = "Checking curriculum and generating your lesson…"
+                                Thread({
+                                    try {
+                                        val generated = SupabaseLearningClient(config, session).generateLesson(
+                                            subject.id,
+                                            subject.name,
+                                            generationTopic,
+                                        )
+                                        database.saveLesson(generated)
+                                        lessons = database.lessonsForSubject(subject.id)
+                                        generationMessage = "Lesson saved on this PC. You can open it offline."
+                                        generationTopic = ""
+                                    } catch (failure: Exception) {
+                                        generationMessage = "Lesson not generated: ${failure.message ?: "service unavailable"}"
+                                    } finally {
+                                        generationBusy = false
+                                    }
+                                }, "shadecode-cortex-generation").apply { isDaemon = true }.start()
+                            },
+                            enabled = !generationBusy && generationTopic.isNotBlank(),
+                        ) {
+                            Text(if (generationBusy) "Generating…" else "Generate lesson")
+                        }
+                        if (generationMessage.isNotBlank()) {
+                            Text(generationMessage, color = Color(0xFF62D9F5), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
                 if (lessons.isEmpty()) {
-                    Text("No readable lessons are cached for this subject yet. Connect to the internet and refresh the learner content to download them.", color = Color(0xFF9AAAC2))
+                    Text("No downloaded lessons yet. Generate a lesson while connected, or refresh content to download existing lessons.", color = Color(0xFF9AAAC2))
                 } else {
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(lessons, key = { it.id }) { lesson ->
