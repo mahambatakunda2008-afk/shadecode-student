@@ -55,9 +55,9 @@ jobs:
       - name: Register Windows toast identity on the MSI Start Menu shortcut
         shell: pwsh
         run: |
-          $msi = Get-ChildItem windows/app/build/compose/binaries/main/msi/*.msi
+          $msi = Get-ChildItem ../windows/app/build/compose/binaries/main/msi/*.msi
           if (@($msi).Count -ne 1) { throw "Expected exactly one MSI, found $(@($msi).Count)." }
-          ./windows/installer/Set-MsiAppUserModelId.ps1 -MsiPath $msi.FullName
+          ../windows/installer/Set-MsiAppUserModelId.ps1 -MsiPath $msi.FullName
 
       - name: Upload Windows installers
         uses: actions/upload-artifact@v4
