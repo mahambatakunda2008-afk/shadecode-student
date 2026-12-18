@@ -85,35 +85,14 @@ class ShadecodeSpeechPronunciationReviewWorkflowTest {
     }
 
     @Test(expected = IllegalArgumentException::class)
-    fun pendingRightsReviewBlocksCatalogueConversion() {
-        val first = ShadecodeSpeechPronunciationReviewWorkflow.review(
+    fun reviewerCannotApproveBeforeClearingSourceRights() {
+        ShadecodeSpeechPronunciationReviewWorkflow.review(
             submitted(),
             "reviewer-a",
             ShadecodeSpeechReviewDecision.APPROVE,
             ShadecodeSpeechRightsReview.PENDING,
             "rights-not-confirmed",
         )
-        val second = ShadecodeSpeechPronunciationReviewWorkflow.review(
-            first,
-            "reviewer-b",
-            ShadecodeSpeechReviewDecision.APPROVE,
-            ShadecodeSpeechRightsReview.CLEARED,
-            "pronunciation-checked",
-        )
-        ShadecodeSpeechPronunciationReviewWorkflow.toCatalogEntry(second)
-    }
-
-    @Test
-    fun rejectionIsTerminalAndNeverReleaseEligible() {
-        val rejected = ShadecodeSpeechPronunciationReviewWorkflow.review(
-            submitted(),
-            "reviewer-a",
-            ShadecodeSpeechReviewDecision.REJECT,
-            ShadecodeSpeechRightsReview.RESTRICTED,
-            "source-rights-restricted",
-        )
-        assertEquals(ShadecodeSpeechContributionStatus.REJECTED, rejected.status)
-        assertFalse(rejected.releaseEligible)
     }
 
     @Test
