@@ -680,4 +680,29 @@ class NativeVectorSceneTest {
         assertNull(nativeCurriculumVisualForBlock("concept", exact.replace("work is a path function", "work is a state function")))
         assertNull(nativeCurriculumVisualForBlock("concept", "Work is a path function and internal energy is a state function."))
     }
+
+    @Test fun firstLawEnergyBalanceShowsHeatEnteringWorkLeavingAndInternalEnergyChange() {
+        val scene = nativeVectorPreset("first-law-energy-balance")!!
+        val elements = scene.elements.associateBy { it.id }
+        assertEquals("delta U", elements.getValue("internal-energy-label").label)
+        assertEquals("delta U = Q - W", elements.getValue("energy-equation").label)
+        val heat = elements.getValue("heat-input").points
+        val work = elements.getValue("work-output").points
+        assertTrue(heat.last().x > heat.first().x)
+        assertTrue(work.last().x > work.first().x)
+        assertTrue(elements.getValue("system-boundary").points.isEmpty())
+        assertTrue(scene.description.contains("Positive Q is into the system"))
+        assertTrue(renderNativeVectorAscii(scene, 48, 18).isNotBlank())
+    }
+
+    @Test fun firstLawMappingRequiresTheFullEnergyConservationStatement() {
+        val exact = "The First Law states that the internal energy change of a thermodynamic system is equal to the heat added to the system minus the work done by the system. Expressed mathematically as: delta U = Q - W. This mechanism guarantees that energy cannot be created or destroyed; it merely changes form between thermal energy and mechanical work across system boundaries."
+        val mapped = nativeCurriculumVisualForBlock("mechanism", exact)
+        assertNotNull(mapped)
+        assertTrue(mapped!!.elements.any { it.id == "heat-input" })
+        assertTrue(mapped.elements.any { it.id == "work-output" })
+        assertNull(nativeCurriculumVisualForBlock("concept", exact))
+        assertNull(nativeCurriculumVisualForBlock("mechanism", exact.replace("delta U = Q - W", "delta U = Q + W")))
+        assertNull(nativeCurriculumVisualForBlock("mechanism", "The First Law is about conservation of energy."))
+    }
 }

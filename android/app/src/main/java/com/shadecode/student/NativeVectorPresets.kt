@@ -257,6 +257,20 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
             ve("work-answer", "text", vp(38f, 15f), label = "W = 20 kJ", palette = "accent"),
             ve("area-caption", "text", vp(31f, 84f), label = "area under path", palette = "muted"),
         )
+        "first-law-energy-balance", "first-law", "thermodynamic-energy-balance" -> listOf(
+            // Positive heat enters the system; positive work leaves it.
+            // The remaining energy is stored as the change in internal energy.
+            ve("system-boundary", "rect", vp(32f, 28f), vp(70f, 72f), palette = "secondary"),
+            ve("system-label", "text", vp(40f, 38f), label = "SYSTEM"),
+            ve("internal-energy-label", "text", vp(39f, 51f), label = "delta U", palette = "accent"),
+            ve("heat-input", "arrow", vp(5f, 49f), vp(31f, 49f), label = "Q in", palette = "accent"),
+            ve("work-output", "arrow", vp(71f, 49f), vp(96f, 49f), label = "W out", palette = "secondary"),
+            ve("heat-caption", "text", vp(5f, 39f), label = "heat added", palette = "accent"),
+            ve("work-caption", "text", vp(73f, 39f), label = "work done by system", palette = "secondary"),
+            ve("energy-equation", "text", vp(23f, 87f), label = "delta U = Q - W", palette = "accent"),
+            ve("sign-caption", "text", vp(15f, 96f), label = "Q > 0 in   |   W > 0 out", palette = "muted"),
+            ve("conservation-caption", "text", vp(17f, 13f), label = "energy is conserved", palette = "muted"),
+        )
         "pv-path-comparison", "path-dependent-work", "thermodynamic-paths" -> listOf(
             // Both paths join the same states. Their areas under P(V) differ,
             // so the work differs even though the endpoint states are identical.
@@ -538,6 +552,7 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
         "diffraction", "diffraction-wave" -> "Plane wavefronts pass through a narrow gap and spread into the region beyond the barrier."
         "coherent-sources", "coherent-wave-sources" -> "Two coherent point sources emit equal-frequency wavefronts with a constant phase difference."
         "superposition-interference", "wave-superposition" -> "Two wave examples compare constructive reinforcement with destructive cancellation, illustrating the algebraic sum of displacements."
+        "first-law-energy-balance", "first-law", "thermodynamic-energy-balance" -> "Energy enters the system as heat, leaves as work done by the system, and the balance changes internal energy: delta U = Q - W. Positive Q is into the system; positive W is done by the system.",
         "pv-path-comparison", "path-dependent-work", "thermodynamic-paths" -> "Two distinct pressure-volume paths connect the same initial and final states. The areas under the paths, and therefore the work, differ; the internal-energy change is the same for the same endpoints.",
         "isobaric-work", "pressure-volume-work", "pv-work" -> "A constant-pressure expansion on a pressure-volume diagram; the outlined area under the path represents work done by the gas, W = P delta V.",
         "thermodynamic-pv-cycle", "pv-cycle" -> "A schematic pressure-volume cycle showing isothermal expansion, isobaric compression and isochoric pressure increase."
