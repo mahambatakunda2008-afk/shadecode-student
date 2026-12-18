@@ -124,9 +124,9 @@ try {
         Invoke-MsiNonQuery $create
     }
 
-    $stage = 'remove any existing AppUserModelID row'
-    $delete = "DELETE FROM $tick" + "MsiShortcutProperty" + "$tick WHERE $tick" + "Shortcut_" + "$tick='$shortcutKey' AND $tick" + "PropertyKey" + "$tick='System.AppUserModel.ID'"
-    Invoke-MsiNonQuery $delete
+    # The MSI is freshly generated for this build, so the property table has no
+    # prior AppUserModelID row to remove. Avoid a DELETE against the MSI table:
+    # Windows Installer rejects that operation for this generated table.
 
     $stage = 'insert AppUserModelID row'
     $insert = "INSERT INTO $tick" + "MsiShortcutProperty" + "$tick ($tick" + "MsiShortcutProperty" + "$tick, $tick" + "Shortcut_" + "$tick, $tick" + "PropertyKey" + "$tick, $tick" + "PropVariantValue" + "$tick) VALUES ('ShadecodeStudentAppUserModelId', '$shortcutKey', 'System.AppUserModel.ID', 'com.shadecode.student.desktop')"
