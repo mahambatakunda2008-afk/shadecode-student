@@ -63,3 +63,112 @@ class ShadecodeSpeechSynthesisPreparationTest {
         assertTrue(prepared.appliedPronunciationEntryIds.isEmpty())
     }
 }
+
+
+    @Test
+    fun tokenEvidenceAppliesShonaHintButLeavesEnglishAndUncertainSpansUntouched() {
+        val source = "Mwana has x science."
+        val tokens = listOf(
+            ShadecodeSpeechTokenEvidence(
+                surface = "Mwana",
+                whitespaceAfter = " ",
+                startMs = 0,
+                endMs = 150,
+                hypotheses = listOf(ShadecodeLanguageHypothesis(ShadecodeSpeechLanguage.SHONA, 0.95f)),
+            ),
+            ShadecodeSpeechTokenEvidence(
+                surface = "has",
+                whitespaceAfter = " ",
+                startMs = 160,
+                endMs = 260,
+                hypotheses = listOf(ShadecodeLanguageHypothesis(ShadecodeSpeechLanguage.ENGLISH_ZIMBABWE, 0.96f)),
+            ),
+            ShadecodeSpeechTokenEvidence(
+                surface = "x",
+                whitespaceAfter = " ",
+                startMs = 270,
+                endMs = 310,
+                hypotheses = listOf(ShadecodeLanguageHypothesis(ShadecodeSpeechLanguage.SHONA, 0.51f)),
+            ),
+            ShadecodeSpeechTokenEvidence(
+                surface = "science.",
+                whitespaceAfter = "",
+                startMs = 320,
+                endMs = 500,
+                hypotheses = listOf(ShadecodeLanguageHypothesis(ShadecodeSpeechLanguage.ENGLISH_ZIMBABWE, 0.94f)),
+            ),
+        )
+
+        val result = prepareShadecodeSpeechSynthesisFromTokens(
+            originalText = source,
+            tokens = tokens,
+            entries = listOf(
+                ShadecodeSpeechPronunciationEntry(
+                    entryId = "mwana-approved",
+                    writtenForm = "mwana",
+                    engineForm = "mwaana",
+                    language = ShadecodeSpeechLanguage.SHONA,
+                    review = ShadecodeSpeechKnowledgeReview.APPROVED_FOR_RELEASE,
+                    provenance = ShadecodeSpeechAnnotationProvenance(
+                        sourceReference = "reviewed-fixture",
+                        consentBasis = ShadecodeSpeechConsentBasis.TEXT_ONLY,
+                        rightsReview = ShadecodeSpeechRightsReview.CLEARED,
+                        nativeSpeakerReviewerIds = setOf("reviewer-a", "reviewer-b"),
+                    ),
+                ),
+            ),
+        )
+
+        assertEquals(source, result.originalText)
+        assertEquals("Mwaana has x science.", result.engineText)
+        assertEquals(listOf("mwana-approved"), result.appliedPronunciationEntryIds)
+        assertEquals(0, result.unmatchedWordCount)
+    }
+
+    @Test
+    fun tokenEvidencePreservesAllWhitespaceAndPunctuationAcrossLanguageChanges() {
+        val source = "mwana,  hello!\\n  nyika?"
+        val tokens = listOf(
+            ShadecodeSpeechTokenEvidence(
+                surface = "mwana,",
+                whitespaceAfter = "  ",
+                startMs = 0,
+                endMs = 100,
+                hypotheses = listOf(ShadecodeLanguageHypothesis(ShadecodeSpeechLanguage.SHONA, 0.93f)),
+            ),
+            ShadecodeSpeechTokenEvidence(
+                surface = "hello!",
+                whitespaceAfter = "\\n  ",
+                startMs = 110,
+                endMs = 200,
+                hypotheses = listOf(ShadecodeLanguageHypothesis(ShadecodeSpeechLanguage.ENGLISH_ZIMBABWE, 0.94f)),
+            ),
+            ShadecodeSpeechTokenEvidence(
+                surface = "nyika?",
+                whitespaceAfter = "",
+                startMs = 210,
+                endMs = 300,
+                hypotheses = listOf(ShadecodeLanguageHypothesis(ShadecodeSpeechLanguage.SHONA, 0.92f)),
+            ),
+        )
+
+        val result = prepareShadecodeSpeechSynthesisFromTokens(source, tokens)
+        assertEquals(source, result.engineText)
+        assertEquals(source, result.originalText)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsTokenEvidenceThatDoesNotExactlyCoverOriginalText() {
+        prepareShadecodeSpeechSynthesisFromTokens(
+            originalText = "mwana hello",
+            tokens = listOf(
+                ShadecodeSpeechTokenEvidence(
+                    surface = "mwana",
+                    whitespaceAfter = " ",
+                    startMs = 0,
+                    endMs = 100,
+                    hypotheses = listOf(ShadecodeLanguageHypothesis(ShadecodeSpeechLanguage.SHONA, 0.95f)),
+                ),
+            ),
+        )
+    }
