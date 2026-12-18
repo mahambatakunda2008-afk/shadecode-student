@@ -60,7 +60,7 @@ class ShadecodeSpeechVoiceCatalogTest {
     @Test
     fun unapprovedOrIncompleteVoicePackIsNeverReportedAsInstalled() {
         val pack = eligiblePack()
-        val root = createTempDir(prefix = "shadecode-voice-test")
+        val root = kotlin.io.path.createTempDirectory("shadecode-voice-test").toFile()
         try {
             assertFalse(shadecodeSpeechVoicePackIsInstalled(pack, root))
             val packDirectory = File(root, pack.packId).apply { mkdirs() }
