@@ -125,7 +125,7 @@ class ShadecodeSpeechSynthesisPreparationTest {
 
     @Test
     fun tokenEvidencePreservesAllWhitespaceAndPunctuationAcrossLanguageChanges() {
-        val source = "mwana,  hello!\\n  nyika?"
+        val source = "mwana,  hello!\n  nyika?"
         val tokens = listOf(
             ShadecodeSpeechTokenEvidence(
                 surface = "mwana,",
@@ -136,7 +136,7 @@ class ShadecodeSpeechSynthesisPreparationTest {
             ),
             ShadecodeSpeechTokenEvidence(
                 surface = "hello!",
-                whitespaceAfter = "\\n  ",
+                whitespaceAfter = "\n  ",
                 startMs = 110,
                 endMs = 200,
                 hypotheses = listOf(ShadecodeLanguageHypothesis(ShadecodeSpeechLanguage.ENGLISH_ZIMBABWE, 0.94f)),
