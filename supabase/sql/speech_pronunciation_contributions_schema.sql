@@ -47,7 +47,8 @@ create table if not exists public.speech_pronunciation_reviews (
   rights_decision text not null check (rights_decision in ('CLEARED','RESTRICTED','PENDING')),
   note_code text not null check (length(note_code) between 3 and 48),
   created_at timestamptz not null default now(),
-  unique (contribution_id, revision, reviewer_user_id),\n  unique (contribution_id, revision, reviewer_code),
+  unique (contribution_id, revision, reviewer_user_id),
+  unique (contribution_id, revision, reviewer_code),
   check (decision <> 'APPROVE' or rights_decision = 'CLEARED')
 );
 
