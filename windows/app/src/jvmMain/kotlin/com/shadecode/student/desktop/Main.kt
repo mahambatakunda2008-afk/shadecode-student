@@ -58,6 +58,7 @@ private val destinations = listOf(
     Destination("Study plan", "◷"),
     Destination("Past papers", "▧"),
     Destination("Exam simulation", "✎"),
+    Destination("Virtual Lab", "⚗"),
     Destination("Tasks", "✓"),
     Destination("Focus", "◉"),
     Destination("Timetable", "▦"),
@@ -156,6 +157,7 @@ fun LearningWorkspace(accountEmail: String, accountId: String, session: DesktopA
                         "Insights" -> NativeInsightsScreen(database, contentRevision, session, config, onRefreshContent)
                         "Past papers" -> NativeExamHubScreen(config, session, database, onRefreshContent)
                         "Exam simulation" -> NativeExamSimulationScreen(config, session, database)
+                        "Virtual Lab" -> NativeVirtualLabScreen(accountId)
                         "Settings" -> NativeSettingsScreen(accountEmail, accountId, session, config, syncMessage, onRefreshContent)
                         else -> DestinationContent(selected)
                     }
