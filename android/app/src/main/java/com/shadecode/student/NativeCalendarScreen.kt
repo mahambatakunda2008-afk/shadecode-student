@@ -35,7 +35,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Composable
 internal fun NativeCalendarScreen(
@@ -49,6 +51,7 @@ internal fun NativeCalendarScreen(
     var events by remember { mutableStateOf<List<com.shadecode.student.calendar.AndroidCalendarProvider.Event>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    var taskDeadlines by remember { mutableStateOf<List<NativeTask>>(emptyList()) }
     val requestPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
@@ -95,6 +98,23 @@ internal fun NativeCalendarScreen(
         if (permissionGranted) refresh()
     }
 
+    LaunchedEffect(context) {
+        val store = NativeStore(context.applicationContext)
+        val session = runCatching { store.readSession() }.getOrNull()
+        taskDeadlines = if (session == null) emptyList() else runCatching {
+            withContext(Dispatchers.IO) { store.readTasks(session.userId) }
+                .filter { !it.completed && !it.dueDate.isNullOrBlank() }
+                .filter { raw ->
+                    runCatching {
+                        val date = LocalDate.parse(raw.dueDate!!.take(10))
+                        val today = LocalDate.now(ZoneId.systemDefault())
+                        !date.isBefore(today.minusDays(7)) && !date.isAfter(today.plusDays(90))
+                    }.getOrDefault(false)
+                }
+                .sortedBy { it.dueDate }
+        }.getOrDefault(emptyList())
+    }
+
     val zone = ZoneId.systemDefault()
     val formatter = DateTimeFormatter.ofPattern("EEE, d MMM · HH:mm").withZone(zone)
     Column(
@@ -104,9 +124,34 @@ internal fun NativeCalendarScreen(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f)) {
                 Text("Calendar", style = MaterialTheme.typography.headlineSmall)
-                Text("Your device calendars, gathered in one place.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Device calendars and your Shadecode study deadlines, together.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             OutlinedButton(onClick = onBack) { Text("Back") }
+        }
+        if (taskDeadlines.isNotEmpty()) {
+            Text("SHADECODE DEADLINES", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(taskDeadlines, key = { "shadecode-task:" + it.id }) { task ->
+                    val date = runCatching { LocalDate.parse(task.dueDate!!.take(10)) }.getOrNull()
+                    if (date != null) {
+                        Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface)) {
+                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(task.title, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    date.format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale.getDefault())) + " · Deadline",
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                                if (task.description.isNotBlank()) {
+                                    Text(task.description, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                }
+                                Text("Shadecode task · reminder managed by Tasks", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            Text("No upcoming Shadecode task deadlines.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
         if (!permissionGranted) {
             Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface)) {
@@ -123,11 +168,11 @@ internal fun NativeCalendarScreen(
             }
         } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("${events.size} events · past 7 days and next 90 days", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${events.size} device events · past 7 days and next 90 days", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedButton(onClick = { refresh() }, enabled = !loading) { Text(if (loading) "Refreshing…" else "Refresh") }
             }
             if (events.isEmpty() && !loading) {
-                Text("No events found in the selected range. Check that your calendar accounts are synced in Android settings.")
+                Text("No device events found in this range. Check that your calendar accounts are synced in Android settings.")
             }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(events, key = { it.id }) { event ->
