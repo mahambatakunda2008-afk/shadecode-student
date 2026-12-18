@@ -29,6 +29,7 @@ Requires JDK 17 or later and the repository's Gradle 8.13 toolchain.
 - The Study plan and Timetable destinations currently share the native schedule view. It stores dated study sessions locally and can register one-shot reminders with Windows Task Scheduler, so the app does not need to remain open. Reminders can be cancelled from the same session row.
 - The Courses destination opens the native subject and downloaded-lesson browser. It currently shares the Learn workflow rather than implementing a separate web-style course catalogue.
 - The Focus destination provides a native 15/25/50/90-minute focus timer. Its timer and completion count are currently in-memory for the active app session; background notification delivery and cross-restart session recovery are not implemented yet.
+- Insights shows account-scoped offline lesson completion and per-subject progress from SQLite. It is a local progress summary, not the full Cortex intelligence/recommendation system.
 - Home displays live account-scoped counts for cached subjects, downloaded lessons, completed lessons and open tasks from SQLite.
 - Windows reminders use an interactive-user scheduled task and a local PowerShell toast script. Windows may defer delivery while the PC is asleep or the user is signed out; Task Scheduler has minute-level trigger precision.
 - The desktop process now assigns the stable `com.shadecode.student.desktop` AppUserModelID during startup, before Compose creates the first window. This gives the running app an explicit Windows process identity for taskbar grouping.
@@ -43,7 +44,7 @@ Requires JDK 17 or later and the repository's Gradle 8.13 toolchain.
 - Shared Kotlin domain logic and contracts live in `android/shared`.
 - Android remains the existing Jetpack Compose app with Room, DataStore, WorkManager and Android device integrations.
 - Windows has its own desktop UI, installer, local storage adapter, Task Scheduler reminder adapter, file workflows, keyboard shortcuts and window integration.
-- Past papers, Exam Simulation, Insights and Settings still lead to scaffolds and are not represented as finished features.
+- Past papers, Exam Simulation and Settings still lead to scaffolds and are not represented as finished features.
 - Existing Android Room data and migrations must not be rewritten as part of the initial Windows work.
 - The Windows SQLite database is currently **not encrypted**. DPAPI protects the saved authentication session, not lesson content or the SQLite database itself.
 - The current sync adapter intentionally supports lesson progress only. Unknown outbox operation types are retained, not silently discarded.
