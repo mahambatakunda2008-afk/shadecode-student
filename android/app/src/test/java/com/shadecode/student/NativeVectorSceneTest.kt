@@ -410,6 +410,17 @@ class NativeVectorSceneTest {
         )
         assertNull(unrelatedLens.single().visual)
 
+        val electrolyticCell = parseNativeLessonBlocks(
+            """[{"type":"text","content":"In contrast to voltaic cells, electrolytic cells require an external power source to drive non-spontaneous redox reactions. This process, known as electrolysis, is crucial for applications such as electroplating, refining metals like aluminium, and the industrial production of chemicals like chlorine and sodium hydroxide. In an electrolytic cell, oxidation still occurs at the anode, and reduction at the cathode. However, the anode is connected to the positive terminal of the power supply, and the cathode to the negative terminal, meaning their polarities are opposite to those in a voltaic cell."}]""",
+        )
+        assertNotNull(electrolyticCell.single().visual)
+        assertTrue(electrolyticCell.single().visual!!.elements.any { it.id == "anode-label" && it.label == "anode (+)" })
+        assertTrue(electrolyticCell.single().visual!!.elements.any { it.id == "cathode-label" && it.label == "cathode (-)" })
+        val genericElectrolysis = parseNativeLessonBlocks(
+            """[{"type":"text","content":"Electrolysis is used in industrial chemistry."}]""",
+        )
+        assertNull(genericElectrolysis.single().visual)
+
         val unrelatedCellText = parseNativeLessonBlocks(
             """[{"type":"text","content":"Cells are the fundamental structural and functional units of all known living organisms."}]""",
         )

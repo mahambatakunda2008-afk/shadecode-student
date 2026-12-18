@@ -115,6 +115,13 @@ internal fun nativeCurriculumVisualForBlock(type: String, content: String): Nati
             normalized.contains("parallel incoming rays inward to a focal point") &&
             normalized.contains("ray passing through the optical center undeflected") &&
             normalized.contains("three principal rays") -> "convex-lens"
+        type == "text" &&
+            normalized.contains("electrolytic cells require an external power source") &&
+            normalized.contains("oxidation still occurs at the anode") &&
+            normalized.contains("reduction at the cathode") &&
+            normalized.contains("anode is connected to the positive terminal") &&
+            normalized.contains("cathode to the negative terminal") &&
+            normalized.contains("opposite to those in a voltaic cell") -> "electrolysis"
         else -> return null
     }
     return nativeVectorPreset(preset)
