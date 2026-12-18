@@ -46,6 +46,17 @@ Deno.test("rejects multiword forms, malformed source references and duplicate re
   assertEquals(validateSpeechPronunciationSubmission({ ...validSubmission, regionTags: ["ZW", "zw"] }).ok, false);
 });
 
+Deno.test("rejects oversized fields instead of truncating them into valid values", () => {
+  assertEquals(validateSpeechPronunciationSubmission({
+    ...validSubmission,
+    writtenForm: "a".repeat(161),
+  }).ok, false);
+  assertEquals(validateSpeechPronunciationSubmission({
+    ...validSubmission,
+    sourceReference: "source-" + "a".repeat(240),
+  }).ok, false);
+});
+
 Deno.test("rejects non-string region members instead of silently dropping them", () => {
   assertEquals(validateSpeechPronunciationSubmission({ ...validSubmission, regionTags: ["ZW", 42] }).ok, false);
 });
