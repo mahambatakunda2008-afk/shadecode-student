@@ -106,6 +106,10 @@ internal object ShadecodeSpeechPronunciationReviewWorkflow {
         require(contribution.reviews.none {
             it.reviewerPseudonym.equals(reviewerPseudonym, ignoreCase = true)
         }) { "A reviewer may submit only one decision per contribution." }
+        require(decision != ShadecodeSpeechReviewDecision.APPROVE ||
+            rightsReview == ShadecodeSpeechRightsReview.CLEARED) {
+            "An approval requires the reviewer to clear source rights."
+        }
         val nextReviews = contribution.reviews + ShadecodeSpeechPronunciationReview(
             reviewerPseudonym = reviewerPseudonym,
             decision = decision,
