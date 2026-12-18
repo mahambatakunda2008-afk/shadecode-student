@@ -73,3 +73,14 @@ export function validateSpeechPronunciationReview(
   }
   return { ok: true, value: { contributionId, decision, rightsDecision, noteCode } };
 }
+
+
+export function filterPendingSpeechPronunciationRevisions<
+  T extends { id: string; revision: number },
+>(
+  contributions: T[],
+  reviews: Array<{ contribution_id: string; revision: number }>,
+): T[] {
+  const reviewed = new Set(reviews.map((review) => `${review.contribution_id}:${review.revision}`));
+  return contributions.filter((item) => !reviewed.has(`${item.id}:${item.revision}`));
+}
