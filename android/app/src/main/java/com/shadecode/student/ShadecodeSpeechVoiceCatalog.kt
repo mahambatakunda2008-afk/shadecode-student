@@ -67,8 +67,18 @@ internal object ShadecodeSpeechVoiceCatalog {
         modelRoot: File,
     ): ShadecodeSherpaVitsSpeechEngine? {
         val pack = approvedPacks.singleOrNull { it.packId == packId && it.releaseEligible } ?: return null
+        val root = modelRoot.canonicalFile
+        val directory = File(root, pack.packId).canonicalFile
+        if (directory.parentFile != root || !directory.isDirectory) return null
+        val model = File(directory, pack.modelFileName)
+        val tokens = File(directory, pack.tokensFileName)
+        val lexicon = File(directory, pack.lexiconFileName)
+        if (!model.isFile || model.length() <= 0L ||
+            !tokens.isFile || tokens.length() <= 0L ||
+            !lexicon.isFile || lexicon.length() <= 0L
+        ) return null
         return ShadecodeSherpaVitsSpeechEngine(
-            modelDirectory = File(modelRoot, pack.packId),
+            modelDirectory = directory,
             modelFileName = pack.modelFileName,
             tokensFileName = pack.tokensFileName,
             lexiconFileName = pack.lexiconFileName,
