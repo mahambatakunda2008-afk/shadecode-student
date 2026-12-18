@@ -305,7 +305,7 @@ jobs:
         run: deno test supabase/functions/native-speech-pronunciation/policy_test.ts
 
       - name: Typecheck speech pronunciation Edge Function
-        run: deno check supabase/functions/native-speech-pronunciation/index.ts
+        run: deno check --node-modules-dir=auto supabase/functions/native-speech-pronunciation/index.ts
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
