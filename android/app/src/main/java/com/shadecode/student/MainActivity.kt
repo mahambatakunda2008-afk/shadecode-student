@@ -1,5 +1,6 @@
 package com.shadecode.student
 
+import com.shadecode.student.platform.AndroidStudyReminderAdapter
 import com.shadecode.student.platform.AndroidStudyCalendarAdapter
 
 import android.Manifest
@@ -799,13 +800,14 @@ internal fun NativeTimetableScreen(
                                     val startTimeValue = LocalTime.parse(slot.startTime.take(5))
                                     val zone = ZoneId.systemDefault()
                                     val start = calendarDate.atTime(startTimeValue).atZone(zone).toInstant().toEpochMilli()
-                                    StudyReminderScheduler.schedule(
-                                        context = context,
-                                        reminderId = "${slot.id}-${calendarDate}",
-                                        title = "${slot.subject} study session",
-                                        subject = "Your scheduled study session starts in 10 minutes.",
-                                        triggerAtEpochMillis = StudyReminderPolicy.triggerBefore(start),
-                                    )
+                                    AndroidStudyReminderAdapter(context).schedule(
+                                        StudyReminderRequest(
+                                            id = "${slot.id}-${calendarDate}",
+                                            title = "${slot.subject} study session",
+                                            message = "Your scheduled study session starts in 10 minutes.",
+                                            triggerAtEpochMillis = StudyReminderPolicy.triggerBefore(start),
+                                        ),
+                                    ).successful
                                 }.onSuccess { scheduled ->
                                     calendarMessage = if (scheduled) {
                                         "Study reminder saved on this device for 10 minutes before the session."
