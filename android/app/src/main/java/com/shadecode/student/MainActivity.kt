@@ -779,6 +779,26 @@ internal fun NativeTimetableScreen(
                             }.onSuccess { calendarMessage = it }
                                 .onFailure { calendarMessage = it.message ?: "Could not prepare this calendar event." }
                         }) { Text("Add to calendar") }
+                        OutlinedButton(onClick = {
+                            runCatching {
+                                val startTimeValue = LocalTime.parse(slot.startTime.take(5))
+                                val zone = ZoneId.systemDefault()
+                                val start = calendarDate.atTime(startTimeValue).atZone(zone).toInstant().toEpochMilli()
+                                StudyReminderScheduler.schedule(
+                                    context = context,
+                                    reminderId = "${slot.id}-${calendarDate}",
+                                    title = "${slot.subject} study session",
+                                    subject = "Your scheduled study session starts in 10 minutes.",
+                                    triggerAtEpochMillis = start - 10 * 60 * 1000L,
+                                )
+                            }.onSuccess { scheduled ->
+                                calendarMessage = if (scheduled) {
+                                    "Study reminder saved on this device for 10 minutes before the session."
+                                } else {
+                                    "Could not schedule this reminder. Check notification permission and choose a future session."
+                                }
+                            }.onFailure { calendarMessage = it.message ?: "Could not schedule this reminder." }
+                        }) { Text("Remind me") }
                     }
                 }
             }
