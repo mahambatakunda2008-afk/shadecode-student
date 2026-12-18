@@ -178,7 +178,20 @@ Deno.serve(async (request: Request) => {
         .order("created_at", { ascending: true })
         .limit(30);
       if (error) throw error;
-      return json({ reviewerCode: reviewer.reviewer_code, contributions: data ?? [] });
+      const queue = data ?? [];
+      const ids = queue.map((item) => item.id);
+      const { data: existingReviews, error: existingReviewError } = ids.length
+        ? await admin.from("speech_pronunciation_reviews")
+          .select("contribution_id, revision")
+          .eq("reviewer_user_id", user.id)
+          .in("contribution_id", ids)
+        : { data: [], error: null };
+      if (existingReviewError) throw existingReviewError;
+      const reviewedRevision = new Map(
+        (existingReviews ?? []).map((item) => [item.contribution_id, item.revision]),
+      );
+      const pending = queue.filter((item) => reviewedRevision.get(item.id) !== item.revision);
+      return json({ reviewerCode: reviewer.reviewer_code, contributions: pending });
     }
 
     if (action === "review") {
