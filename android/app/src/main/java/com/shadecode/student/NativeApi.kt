@@ -69,7 +69,7 @@ class NativeApi {
 
 
     /** Submit or revise a text-only pronunciation suggestion through the authenticated review API. */
-    fun submitSpeechPronunciation(
+    internal fun submitSpeechPronunciation(
         session: NativeSession,
         submission: NativeSpeechPronunciationSubmission,
         existingContributionId: String? = null,
@@ -122,7 +122,7 @@ class NativeApi {
     }
 
     /** Record one independent reviewer decision for the current contribution revision. */
-    fun reviewSpeechPronunciationContribution(
+    internal fun reviewSpeechPronunciationContribution(
         session: NativeSession,
         contributionId: String,
         decision: ShadecodeSpeechReviewDecision,
