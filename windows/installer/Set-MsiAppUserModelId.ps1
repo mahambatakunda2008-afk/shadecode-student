@@ -55,44 +55,23 @@ function Invoke-MsiNonQuery([string]$Sql) {
     }
 }
 
-function Insert-MsiRecord([string]$TableName, [string[]]$Values) {
-    $script:stage = "open MSI table '$TableName' for record insertion"
-    # MSI SQL accepts ordinary identifiers here; keep the query aligned with
-    # the documented COM automation examples (SELECT * FROM TableName).
-    $sql = "SELECT * FROM " + $TableName
-    $view = $script:database.OpenView($sql)
-    if ($null -eq $view) { throw "Windows Installer returned no view for SQL: $sql" }
-    try {
-        $view.Execute()
-        $record = $script:installer.CreateRecord($Values.Count)
-        for ($index = 0; $index -lt $Values.Count; $index++) {
-            $record.StringData($index + 1) = $Values[$index]
-        }
-        $script:stage = "insert record into MSI table '$TableName'"
-        # msiViewModifyInsert = 1. Use the Windows Installer view API rather
-        # than INSERT SQL, which is rejected by the MSI SQL parser.
-        $view.Modify(1, $record)
-    } finally {
-        $view.Close()
-    }
-}
+function Import-MsiShortcutProperty([string]$ShortcutKey) {
+    $script:stage = 'write MsiShortcutProperty IDT archive'
+    $fileName = 'MsiShortcutProperty.idt'
+    $filePath = Join-Path $script:tempDirectory $fileName
+    $lines = @(
+        "MsiShortcutProperty`tShortcut_`tPropertyKey`tPropVariantValue",
+        "s72`ts72`ts255`ts255",
+        "MsiShortcutProperty`tMsiShortcutProperty",
+        "ShadecodeStudentAppUserModelId`t$ShortcutKey`tSystem.AppUserModel.ID`tcom.shadecode.student.desktop"
+    )
+    [IO.File]::WriteAllLines($filePath, $lines, [Text.Encoding]::ASCII)
 
-function Test-MsiTableExists([string]$TableName) {
-    $script:stage = "check whether MSI table '$TableName' exists"
-    # The WindowsInstaller COM automation object does not expose the native
-    # database IsTablePersistent method. Query the internal _Tables catalog.
-    $sql = "SELECT $tick" + "Name" + "$tick FROM $tick" + "_Tables" + "$tick WHERE $tick" + "Name" + "$tick='$TableName'"
-    $view = $script:database.OpenView($sql)
-    if ($null -eq $view) { throw "Windows Installer returned no view for SQL: $sql" }
-    try {
-        $view.Execute()
-        $record = $view.Fetch()
-        return ($null -ne $record)
-    } finally {
-        $view.Close()
-    }
+    # Database.Import is the supported MSI API for importing an IDT table.
+    # It replaces an existing table and applies the schema from the archive.
+    $script:stage = 'import MsiShortcutProperty IDT archive'
+    $script:database.Import($script:tempDirectory, $fileName)
 }
-
 try {
     $stage = 'read MSI Directory table'
     $directoryRows = @(Export-MsiTableRows 'Directory')
@@ -138,27 +117,8 @@ try {
         throw 'The matching MSI Start Menu shortcut has an empty Shortcut key.'
     }
 
-    $stage = 'check for MsiShortcutProperty table'
-    # Inspect the internal _Tables catalog through the COM-supported SQL view.
-    $hasShortcutPropertyTable = Test-MsiTableExists 'MsiShortcutProperty'
-    if (-not $hasShortcutPropertyTable) {
-        $create = "CREATE TABLE $tick" + "MsiShortcutProperty" + "$tick ($tick" + "MsiShortcutProperty" + "$tick CHAR(72) NOT NULL, $tick" + "Shortcut_" + "$tick CHAR(72) NOT NULL, $tick" + "PropertyKey" + "$tick CHAR(72) NOT NULL, $tick" + "PropVariantValue" + "$tick CHAR(255) NOT NULL, PRIMARY KEY $tick" + "MsiShortcutProperty" + "$tick)"
-        Invoke-MsiNonQuery $create
-    }
-
-    # The MSI is freshly generated for this build, so the property table has no
-    # prior AppUserModelID row to remove. Avoid a DELETE against the MSI table:
-    # Windows Installer rejects that operation for this generated table.
-
-    $stage = 'insert AppUserModelID row'
-    # Insert through the Windows Installer view API. MSI SQL does not
-    # accept INSERT statements through OpenView on this generated table.
-    Insert-MsiRecord 'MsiShortcutProperty' @(
-        'ShadecodeStudentAppUserModelId',
-        $shortcutKey,
-        'System.AppUserModel.ID',
-        'com.shadecode.student.desktop'
-    )
+    $stage = 'import AppUserModelID row'
+    Import-MsiShortcutProperty $shortcutKey
 
     $stage = 'verify AppUserModelID row'
     $propertyRows = @(Export-MsiTableRows 'MsiShortcutProperty')
