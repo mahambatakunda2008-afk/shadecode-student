@@ -48,14 +48,16 @@ jobs:
 
       - name: Run shared tests and compile the existing Android app
         run: |
-          gradle :shared:allTests :app:testDebugUnitTest :app:assembleDebug --stacktrace --no-daemon
+          gradle :shared:allTests :app:testDebugUnitTest :app:assembleDebug :app:assembleReleaseApk --stacktrace --no-daemon
 
       - name: Upload Android validation APKs
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: shadecode-student-android-validation-apks-${{ github.run_number }}
-          path: android/app/build/outputs/apk/debug/*.apk
+          path: |
+            android/app/build/outputs/apk/debug/*.apk
+            android/app/build/outputs/apk/releaseApk/*.apk
           if-no-files-found: warn
           retention-days: 14
 
