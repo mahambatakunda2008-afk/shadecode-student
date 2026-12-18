@@ -25,14 +25,14 @@ function Get-MsiRows([object]$Db, [string]$Sql) {
             $script:stage = "fetch MSI SQL rows: $Sql"
             $record = $view.Fetch()
             if ($null -eq $record) { break }
-            $values = @()
+            $values = [System.Collections.Generic.List[string]]::new()
             for ($i = 1; $i -le $record.FieldCount; $i++) {
-                $values += $record.StringData($i)
+                $values.Add([string]$record.StringData($i))
             }
-            ,$values
+            [pscustomobject]@{ Values = [string[]]$values.ToArray() }
         }
     } finally {
-        if ($null -ne $view) { $view.Close() }
+        $view.Close()
     }
 }
 
@@ -50,13 +50,13 @@ function Invoke-MsiNonQuery([object]$Db, [string]$Sql) {
 try {
     $stage = 'read MSI Shortcut table'
     $shortcutRows = @(Get-MsiRows $database 'SELECT `Shortcut`, `Name` FROM `Shortcut`')
-    $shortcutMatches = @($shortcutRows | Where-Object { $_[1] -match '^Shadecode Student(?:\|.*)?$' })
+    $shortcutMatches = @($shortcutRows | Where-Object { $_.Values[1] -match '^Shadecode Student(?:\|.*)?$' })
     if ($shortcutMatches.Count -ne 1) {
-        $names = ($shortcutRows | ForEach-Object { $_[1] }) -join ', '
+        $names = ($shortcutRows | ForEach-Object { $_.Values[1] }) -join ', '
         throw "Expected exactly one 'Shadecode Student' Start Menu shortcut; found $($shortcutMatches.Count). MSI shortcut names: $names"
     }
 
-    $shortcutKey = $shortcutMatches[0][0]
+    $shortcutKey = $shortcutMatches[0].Values[0]
     $stage = 'check for MsiShortcutProperty table'
     $tableRows = @(Get-MsiRows $database "SELECT `Name` FROM `_Tables` WHERE `Name`='MsiShortcutProperty'")
     if ($tableRows.Count -eq 0) {
