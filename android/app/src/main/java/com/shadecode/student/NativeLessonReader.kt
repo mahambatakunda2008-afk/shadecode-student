@@ -78,8 +78,8 @@ private fun parseStringArray(value: Any?): List<String> = when (value) {
 }
 
 /**
- * Conservative bridge for two distinctive legacy curriculum statements.
- * Never infer a diagram from a broad subject name.
+ * Conservative bridge for distinctive legacy curriculum statements verified
+ * against lesson-library content. Never infer from a broad subject name.
  */
 internal fun nativeCurriculumVisualForBlock(type: String, content: String): NativeVectorScene? {
     val normalized = content.lowercase().replace(Regex("\\s+"), " ").trim()
@@ -90,6 +90,10 @@ internal fun nativeCurriculumVisualForBlock(type: String, content: String): Nati
         type == "example" &&
             normalized.contains("a simple circuit consists of a battery") &&
             normalized.contains("light bulb") -> "simple-circuit"
+        type == "text" &&
+            normalized.contains("plant cells additionally possess chloroplasts") &&
+            normalized.contains("large central vacuole") &&
+            normalized.contains("cell wall") -> "plant-cell"
         else -> return null
     }
     return nativeVectorPreset(preset)

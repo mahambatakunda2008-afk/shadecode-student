@@ -339,6 +339,19 @@ class NativeVectorSceneTest {
         assertTrue(electricity[0].visual!!.description.contains("circuit"))
         assertEquals(null, electricity[1].visual)
 
+        val plantCell = parseNativeLessonBlocks(
+            """[{"type":"text","content":"Plant cells additionally possess chloroplasts for photosynthesis, a large central vacuole for turgor and storage, and a rigid cell wall for structural support, made primarily of cellulose."}]""",
+        )
+        assertNotNull(plantCell.single().visual)
+        assertTrue(plantCell.single().visual!!.elements.any { it.id == "chloroplast-1" })
+        assertTrue(plantCell.single().visual!!.elements.any { it.id == "central-vacuole" })
+        assertTrue(plantCell.single().visual!!.elements.any { it.id == "cell-wall" })
+
+        val unrelatedCellText = parseNativeLessonBlocks(
+            """[{"type":"text","content":"Cells are the fundamental structural and functional units of all known living organisms."}]""",
+        )
+        assertEquals(null, unrelatedCellText.single().visual)
+
         val explicit = parseNativeLessonBlocks(
             """[{"type":"text","content":"A vector is a quantity with both magnitude and direction and represented graphically by an arrow.","visual":{"preset":"transverse-wave"}}]""",
         )
