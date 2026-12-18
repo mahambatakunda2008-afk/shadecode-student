@@ -83,6 +83,10 @@ internal object ShadecodeSpeechVoiceCatalog {
     fun availableFor(language: ShadecodeSpeechLanguage): List<ShadecodeSpeechVoicePack> =
         approvedPacks.filter { it.language == language && it.releaseEligible }
 
+    /** Identity check against the trusted in-app catalogue, not downloaded metadata. */
+    fun isApproved(pack: ShadecodeSpeechVoicePack): Boolean =
+        approvedPacks.any { it === pack && it.releaseEligible }
+
     fun availabilityFor(language: ShadecodeSpeechLanguage, modelRoot: File): ShadecodeSpeechVoiceAvailability {
         val pack = availableFor(language).firstOrNull()
             ?: return ShadecodeSpeechVoiceAvailability.NOT_APPROVED
