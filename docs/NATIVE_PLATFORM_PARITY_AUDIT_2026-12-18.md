@@ -43,7 +43,10 @@ The native Android branch contains source implementations or dedicated modules f
 - Offline lesson/content sync, task persistence, paper/rubric stores and exam-attempt storage.
 - Notifications, notification sync, teacher messages and announcements.
 - Speech capture, recognition, synthesis and local/cloud speech routing.
+- The latest mainline speech additions: pronunciation submission and revision, contributor-owned history, reviewer queues and independent review decisions, voice-pack catalog/lifecycle management, and server-side policy/audit endpoints with schema and tests.
 - Local model catalog, model manager and runtime.
+
+**Speech availability boundary:** English has the built-in offline baseline and optional consent-based online neural synthesis. Shona, isiNdebele, Ndau, Tonga and Kalanga are not silently substituted with English. Their offline neural routes require an approved installed voice pack; the current synthesis UI reports approved-but-not-installed packs and does not yet enable pack installation in this build. Pronunciation contributions and review workflows do not themselves mean a production voice model is available.
 
 The persistent bottom navigation currently exposes Home, Learn, Practice, Extract, Profile and Plan. Other source modules are entered through additional routes/actions in the destination host. Their presence is a source-level finding only; each workflow still needs functional and online/offline verification.
 
@@ -84,18 +87,15 @@ The Windows Home screen now reads account-scoped subject, lesson, completed-less
 ## Build and release evidence
 
 - Shared Kotlin tests, Android debug compilation/unit tests and Windows desktop compilation/persistence tests have passed in prior CI runs.
-- The Android validation workflow now builds and uploads a debug APK for installation testing. This is a validation output, not a signed production release. The first native packaging attempt exposed an upstream Flite install target that tried to copy an unused host-only `flite_time` executable; the Android install helper now skips only that unused copy while preserving headers and libraries. This fix awaits CI verification.
+- The Android validation workflow now builds and uploads a debug APK for installation testing. This is a validation output, not a signed production release. The first native packaging attempt exposed an upstream Flite install target that tried to copy an unused host-only `flite_time` executable. Reconciliation adopts mainline's stricter `flite/install.cmake` helper, which installs the exact required headers and static libraries and fails if any required archive is missing. This fix awaits CI verification.
 - Windows MSI and EXE packaging have succeeded, but the MSI AppUserModelID registration step has failed. The Windows workflow is being changed to retain generated packages as diagnostic artifacts even when that release gate fails. A failed notification identity gate remains a failed job.
 - No source-level audit can substitute for installation and real-device acceptance. Android device testing and Windows installed-app acceptance remain required.
 
 ## Branch reconciliation
 
-At this review, `main` and `native/windows-port-mainline` are divergent: native is 94 commits ahead and 153 commits behind main. Do not force-update either branch or perform a blind merge. Reconcile by:
-1. Preserving the native branch and recording its current head.
-2. Reviewing the merge base and the web changes since that base.
-3. Porting web capability contracts, APIs and current product changes into native-compatible shared interfaces where appropriate.
-4. Resolving conflicts by behavior and data-contract review, not by choosing one side wholesale.
-5. Running web and native CI independently, then cross-platform contract tests.
+**Reconciliation completed during this pass.** The native branch had 153 mainline commits missing and 115 native-only commits. A comparison against the common ancestor found exactly one overlapping changed path: `android/app/src/main/cpp/CMakeLists.txt`. The merge preserved the latest mainline CMake file and its dedicated `flite/install.cmake` helper, which installs only the required headers and static archives rather than invoking Flite's host-tool install target. The 44 other native-changed files were overlaid onto the latest main tree, and a two-parent merge commit was created: `9c8d7a0ccf94fd782825af3c09ea3a57aee96c97`. The native branch is now 116 commits ahead and zero behind `main`.
+
+This brings the latest mainline speech pronunciation APIs, voice-pack lifecycle, Supabase functions/schema/tests, current progress-service changes and exam workspace update into the native branch while preserving the native Android/Windows implementation. The merge is structurally complete; CI and end-to-end verification remain required.
 
 ## Release acceptance gates
 
