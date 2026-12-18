@@ -421,6 +421,17 @@ class NativeVectorSceneTest {
         )
         assertNull(genericElectrolysis.single().visual)
 
+        val snellsLawExample = parseNativeLessonBlocks(
+            """[{"type":"example","content":"Given: A ray of light travels from air (refractive index n1 = 1.00) into a block of crown glass (refractive index n2 = 1.52) at an angle of incidence theta_1 = 30.0 degrees. Method: Apply Snell's Law to find the angle of refraction theta_2. Step 1: Rearrange Snell's Law for sin(theta_2): sin(theta_2) = (n1 * sin(theta_1)) / n2. Step 2: Substitute known values: sin(theta_2) = (1.00 * sin(30.0 degrees)) / 1.52. Step 3: Evaluate the expression: sin(theta_2) = (1.00 * 0.500) / 1.52 = 0.3289. Step 4: Take the inverse sine: theta_2 = arcsin(0.3289) = 19.2 degrees. Answer: The angle of refraction inside the glass is 19.2 degrees relative to the normal."}]""",
+        )
+        assertNotNull(snellsLawExample.single().visual)
+        assertTrue(snellsLawExample.single().visual!!.elements.any { it.id == "incident-ray" })
+        assertTrue(snellsLawExample.single().visual!!.elements.any { it.id == "refracted-ray" })
+        val genericRefraction = parseNativeLessonBlocks(
+            """[{"type":"example","content":"A ray of light enters a transparent material."}]""",
+        )
+        assertNull(genericRefraction.single().visual)
+
         val unrelatedCellText = parseNativeLessonBlocks(
             """[{"type":"text","content":"Cells are the fundamental structural and functional units of all known living organisms."}]""",
         )

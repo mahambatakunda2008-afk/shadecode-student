@@ -122,6 +122,12 @@ internal fun nativeCurriculumVisualForBlock(type: String, content: String): Nati
             normalized.contains("anode is connected to the positive terminal") &&
             normalized.contains("cathode to the negative terminal") &&
             normalized.contains("opposite to those in a voltaic cell") -> "electrolysis"
+        type == "example" &&
+            normalized.contains("air (refractive index n1 = 1.00)") &&
+            normalized.contains("crown glass (refractive index n2 = 1.52)") &&
+            normalized.contains("angle of incidence theta_1 = 30.0 degrees") &&
+            normalized.contains("theta_2 = arcsin(0.3289) = 19.2 degrees") &&
+            normalized.contains("relative to the normal") -> "refraction"
         else -> return null
     }
     return nativeVectorPreset(preset)
