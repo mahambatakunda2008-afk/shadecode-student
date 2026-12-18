@@ -121,6 +121,7 @@ fun NativeExamSimulationScreen(
                     val savedQuestions = saved.optJSONArray("questions")
                     if (savedPaper != null && savedQuestions != null) {
                         paper = savedPaper
+                        subjectId = saved.optString("subjectId", subjectId)
                         paperId = saved.optString("paperId")
                         questions = decodeQuestions(savedQuestions)
                         val a = saved.optJSONObject("answers") ?: JSONObject()
@@ -145,7 +146,7 @@ fun NativeExamSimulationScreen(
 
     LaunchedEffect(restored,paper, paperId, questions, answers, report, attemptId,index,deadline,secondsLeft,taking,pending) {
         if (!restored || paper == null) return@LaunchedEffect
-        val snapshot = JSONObject().put("paper",paper).put("paperId",paperId)
+        val snapshot = JSONObject().put("paper",paper).put("subjectId",subjectId).put("paperId",paperId)
             .put("questions",JSONArray().apply { questions.forEach { put(it.raw) } })
             .put("answers",JSONObject().apply { answers.forEach { (k,v)->put(k,v) } })
             .put("report",report).put("attemptId",attemptId).put("index",index)
@@ -178,7 +179,7 @@ fun NativeExamSimulationScreen(
                 require(securedId.isNotBlank()) { "The paper could not be secured. Nothing was started." }
                 val parsed=decodeQuestions(exam.optJSONArray("questions") ?: JSONArray())
                 require(parsed.isNotEmpty()) { "The generated paper contains no valid questions." }
-                paper=exam; paperId=securedId; questions=parsed; answers=emptyMap(); report=null
+                subjectId=chosen.id; paper=exam; paperId=securedId; questions=parsed; answers=emptyMap(); report=null
                 attemptId=UUID.randomUUID().toString(); index=0; pending=false
                 secondsLeft=exam.optInt("durationMinutes",30).coerceIn(1,180)*60
                 deadline=System.currentTimeMillis()+secondsLeft*1000L; taking=true
