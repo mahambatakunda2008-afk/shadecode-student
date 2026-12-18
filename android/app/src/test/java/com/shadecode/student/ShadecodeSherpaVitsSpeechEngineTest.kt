@@ -1,6 +1,8 @@
 package com.shadecode.student
 
+import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ShadecodeSherpaVitsSpeechEngineTest {
@@ -20,5 +22,29 @@ class ShadecodeSherpaVitsSpeechEngineTest {
     @Test
     fun emptyPcmRemainsEmpty() {
         assertEquals(0, shadecodeFloatPcmToShort(floatArrayOf()).size)
+    }
+
+    @Test
+    fun vitsLexiconMustBeAFileNameInsideTheApprovedPack() {
+        val traversal = runCatching {
+            ShadecodeSherpaVitsSpeechEngine(
+                modelDirectory = File("unused"),
+                modelFileName = "voice.onnx",
+                lexiconFileName = "../lexicon.txt",
+                engineId = "test-vits",
+                declaredLanguageTag = "en",
+            )
+        }
+        val nestedPath = runCatching {
+            ShadecodeSherpaVitsSpeechEngine(
+                modelDirectory = File("unused"),
+                modelFileName = "voice.onnx",
+                lexiconFileName = "subdir/lexicon.txt",
+                engineId = "test-vits",
+                declaredLanguageTag = "en",
+            )
+        }
+        assertTrue(traversal.isFailure)
+        assertTrue(nestedPath.isFailure)
     }
 }
