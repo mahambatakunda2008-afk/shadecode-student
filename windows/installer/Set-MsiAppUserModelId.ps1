@@ -59,11 +59,17 @@ try {
     $stage = 'read MSI Shortcut table'
     $shortcutRows = @(Export-MsiTableRows 'Shortcut')
     $shortcutMatches = @($shortcutRows | Where-Object {
-        $_.Name -eq 'Shadecode Student' -or $_.Name.StartsWith('Shadecode Student|')
+        $shortcutName = [string]$_.PSObject.Properties['Name'].Value
+        -not [string]::IsNullOrWhiteSpace($shortcutName) -and
+            ($shortcutName -eq 'Shadecode Student' -or $shortcutName.StartsWith('Shadecode Student|', [StringComparison]::OrdinalIgnoreCase))
     })
     if ($shortcutMatches.Count -ne 1) {
-        $names = ($shortcutRows | ForEach-Object { $_.Name }) -join ', '
-        throw "Expected exactly one 'Shadecode Student' Start Menu shortcut; found $($shortcutMatches.Count). MSI shortcut names: $names"
+        $names = ($shortcutRows | ForEach-Object {
+            $nameProperty = $_.PSObject.Properties['Name']
+            if ($null -eq $nameProperty) { '<Name column missing>' } elseif ([string]::IsNullOrWhiteSpace([string]$nameProperty.Value)) { '<empty Name>' } else { [string]$nameProperty.Value }
+        }) -join ', '
+        $columns = if ($shortcutRows.Count -gt 0) { ($shortcutRows[0].PSObject.Properties.Name) -join ', ' } else { '<no rows exported>' }
+        throw "Expected exactly one 'Shadecode Student' Start Menu shortcut; found $($shortcutMatches.Count). MSI shortcut names: $names. Exported columns: $columns"
     }
 
     $shortcutKey = $shortcutMatches[0].Shortcut
