@@ -1,0 +1,4 @@
+# The pronunciation endpoint validates caller JWTs through @supabase/server.
+# Disable the legacy platform JWT gate so the SDK handles current signing keys.
+[functions.native-speech-pronunciation]
+verify_jwt = false
