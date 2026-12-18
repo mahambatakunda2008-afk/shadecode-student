@@ -57,7 +57,9 @@ function Invoke-MsiNonQuery([string]$Sql) {
 
 function Insert-MsiRecord([string]$TableName, [string[]]$Values) {
     $script:stage = "open MSI table '$TableName' for record insertion"
-    $sql = "SELECT * FROM $tick" + $TableName + "$tick"
+    # MSI SQL accepts ordinary identifiers here; keep the query aligned with
+    # the documented COM automation examples (SELECT * FROM TableName).
+    $sql = "SELECT * FROM " + $TableName
     $view = $script:database.OpenView($sql)
     if ($null -eq $view) { throw "Windows Installer returned no view for SQL: $sql" }
     try {
