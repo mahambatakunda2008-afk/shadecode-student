@@ -166,6 +166,57 @@ class NativeApi {
         }
     }
 
+
+    /** Load the learner's active study-plan sessions and merge their canonical completion snapshot. */
+    fun loadStudyPlanSessions(session: NativeSession): List<NativeStudyPlanSession> {
+        val plans = JSONArray(request(
+            "GET",
+            "/rest/v1/study_plans?select=id,plan&user_id=eq.${session.userId}&is_active=eq.true&order=created_at.desc&limit=1",
+            accessToken = session.accessToken,
+        ))
+        if (plans.length() == 0) return emptyList()
+        val row = plans.getJSONObject(0)
+        val planId = row.optString("id").takeIf { it.isNotBlank() } ?: return emptyList()
+        val plan = row.optJSONObject("plan") ?: return emptyList()
+        val completedIds = mutableSetOf<String>()
+        val progressRows = JSONArray(request(
+            "GET",
+            "/rest/v1/study_plan_progress?select=completed_session_ids&user_id=eq.${session.userId}&plan_id=eq.$planId&limit=1",
+            accessToken = session.accessToken,
+        ))
+        if (progressRows.length() > 0) {
+            val ids = progressRows.getJSONObject(0).optJSONArray("completed_session_ids")
+            if (ids != null) for (index in 0 until ids.length()) completedIds += ids.optString(index)
+        }
+        val weeks = plan.optJSONArray("weeklySchedules") ?: return emptyList()
+        return buildList {
+            for (weekIndex in 0 until weeks.length()) {
+                val sessions = weeks.optJSONObject(weekIndex)?.optJSONArray("sessions") ?: continue
+                for (sessionIndex in 0 until sessions.length()) {
+                    val item = sessions.optJSONObject(sessionIndex) ?: continue
+                    val id = item.optString("id").trim()
+                    val date = item.optString("date").take(10)
+                    val subject = item.optString("subject").trim()
+                    val topic = item.optString("topic").trim()
+                    val duration = item.optInt("durationMinutes", 0)
+                    if (id.isBlank() || runCatching { java.time.LocalDate.parse(date) }.isFailure || subject.isBlank() || duration !in 1..1440) continue
+                    add(
+                        NativeStudyPlanSession(
+                            id = id,
+                            planId = planId,
+                            date = date,
+                            subject = subject,
+                            topic = topic,
+                            durationMinutes = duration,
+                            type = item.optString("type").ifBlank { "learn" },
+                            completed = item.optBoolean("completed", false) || id in completedIds,
+                        ),
+                    )
+                }
+            }
+        }.sortedWith(compareBy<NativeStudyPlanSession> { it.date }.thenBy { it.subject }.thenBy { it.id })
+    }
+
     fun createTask(session: NativeSession, title: String, description: String = "", linkedSubjectId: String = "", dueDate: String? = null): NativeTask {
         require(title.trim().isNotEmpty()) { "Enter a task title." }
         val body = JSONObject()
@@ -705,6 +756,17 @@ data class NativeCortexAiHealth(
 )
 
 data class NativeTask(val id: String, val subjectId: String, val title: String, val description: String, val dueDate: String?, val completed: Boolean)
+
+data class NativeStudyPlanSession(
+    val id: String,
+    val planId: String,
+    val date: String,
+    val subject: String,
+    val topic: String,
+    val durationMinutes: Int,
+    val type: String,
+    val completed: Boolean,
+)
 
 data class NativeSession(val accessToken: String, val refreshToken: String, val userId: String, val email: String)
 
