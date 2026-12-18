@@ -1,6 +1,7 @@
 package com.shadecode.student
 
 import android.Manifest
+import android.app.DatePickerDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -89,6 +90,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
 import java.util.Calendar
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
@@ -515,6 +519,8 @@ internal fun NativeTimetableScreen(
     var saving by remember(session.userId) { mutableStateOf(false) }
     var error by remember(session.userId) { mutableStateOf<String?>(null) }
     var message by remember(session.userId) { mutableStateOf<String?>(null) }
+    var calendarDate by remember(session.userId) { mutableStateOf(LocalDate.now()) }
+    var calendarMessage by remember(session.userId) { mutableStateOf<String?>(null) }
     var selectedSubjects by remember(session.userId) { mutableStateOf<List<String>>(emptyList()) }
     var startTime by remember(session.userId) { mutableStateOf("08:00") }
     var duration by remember(session.userId) { mutableStateOf("60") }
@@ -522,6 +528,7 @@ internal fun NativeTimetableScreen(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current.applicationContext
     val store = remember(context) { NativeStore(context) }
+    val calendarAdapter = remember(context) { AndroidStudyCalendarAdapter(context) }
 
     LaunchedEffect(session.accessToken) {
         loading = true
@@ -712,7 +719,25 @@ internal fun NativeTimetableScreen(
                 }
             }
         }
-        item { Text("Schedule", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("Schedule", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("Calendar date: $calendarDate", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                }
+                OutlinedButton(onClick = {
+                    DatePickerDialog(
+                        context,
+                        { _, year, month, day -> calendarDate = LocalDate.of(year, month + 1, day); calendarMessage = null },
+                        calendarDate.year,
+                        calendarDate.monthValue - 1,
+                        calendarDate.dayOfMonth,
+                    ).show()
+                }) { Text("Choose date") }
+                OutlinedButton(onClick = { calendarMessage = calendarAdapter.openClock().message }) { Text("Clock") }
+            }
+            calendarMessage?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
+        }
         items(slots, key = { it.id }) { slot ->
             Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface)) {
                 Row(
@@ -727,6 +752,30 @@ internal fun NativeTimetableScreen(
                     Column(Modifier.weight(1f)) {
                         Text(slot.subject, fontWeight = FontWeight.SemiBold)
                         Text(if (slot.isBreak) "Break" else "Study session", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (!slot.isBreak) {
+                        OutlinedButton(onClick = {
+                            runCatching {
+                                val startTimeValue = LocalTime.parse(slot.startTime.take(5))
+                                var endDate = calendarDate
+                                val endTimeValue = LocalTime.parse(slot.endTime.take(5))
+                                if (!endTimeValue.isAfter(startTimeValue)) endDate = endDate.plusDays(1)
+                                val zone = ZoneId.systemDefault()
+                                val start = calendarDate.atTime(startTimeValue).atZone(zone).toInstant().toEpochMilli()
+                                val end = endDate.atTime(endTimeValue).atZone(zone).toInstant().toEpochMilli()
+                                calendarAdapter.createEvent(
+                                    StudyCalendarEvent(
+                                        id = "timetable-${slot.id}-${calendarDate}",
+                                        title = "${slot.subject} study session",
+                                        description = "Scheduled in Shadecode Student.",
+                                        startEpochMillis = start,
+                                        endEpochMillis = end,
+                                        timeZoneId = zone.id,
+                                    ),
+                                ).message
+                            }.onSuccess { calendarMessage = it }
+                                .onFailure { calendarMessage = it.message ?: "Could not prepare this calendar event." }
+                        }) { Text("Add to calendar") }
                     }
                 }
             }
