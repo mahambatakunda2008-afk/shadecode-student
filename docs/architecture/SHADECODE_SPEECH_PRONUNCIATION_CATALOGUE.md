@@ -63,6 +63,6 @@ Do not download and execute catalogue content as code. The payload is data only.
 
 ## Current state and limitations
 
-The schema loader and validation tests exist, but there is no populated production catalogue, no publisher-signature infrastructure, and no native-speaker-approved vocabulary shipped by this change. The loader is not yet connected to a remote update service or contribution UI. Those are separate steps requiring trusted distribution, moderation and review workflows.
+The schema loader and validation tests exist, and catalogue-aware synthesis preparation entry points now pass only `releaseEntries` into both ordinary and code-switch-aware preparation. This establishes the release filter at the synthesis boundary, but it does not load a production catalogue into the app UI. There is no populated production catalogue, no publisher-signature infrastructure, no native-speaker-approved vocabulary shipped by this change, and no contribution UI or remote update service. Those are separate steps requiring trusted distribution, moderation and review workflows.
 
 A catalogue passing structural validation is not evidence that a voice model is natural, that a word is pronounced correctly in every variety, or that modern urban/code-switched speech is supported.
