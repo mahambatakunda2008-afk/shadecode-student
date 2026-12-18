@@ -3,7 +3,6 @@ package com.shadecode.student
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ShadecodeSpeechPronunciationCatalogTest {
@@ -93,12 +92,21 @@ class ShadecodeSpeechPronunciationCatalogTest {
         ShadecodeSpeechPronunciationCatalogLoader.load(envelope(payload))
     }
 
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsMultiwordWrittenForm() {
+        val malformed = entry().put("writtenForm", "mwana wangu")
+        val payload = JSONArray().put(malformed).toString()
+        ShadecodeSpeechPronunciationCatalogLoader.load(envelope(payload))
+    }
+
     @Test
-    fun payloadDigestIsDeterministicForIdenticalBytes() {
-        val payload = JSONArray().put(entry()).toString()
-        assertTrue(
-            ShadecodeSpeechPronunciationCatalogLoader.sha256Hex(payload) ==
-                ShadecodeSpeechPronunciationCatalogLoader.sha256Hex(payload),
+    fun validatesStandardSemanticVersionAndKnownSha256Vector() {
+        assertEquals(
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+            ShadecodeSpeechPronunciationCatalogLoader.sha256Hex("abc"),
         )
+        val payload = JSONArray().put(entry()).toString()
+        val catalogue = ShadecodeSpeechPronunciationCatalogLoader.load(envelope(payload))
+        assertEquals("1.0.0", catalogue.version)
     }
 }
