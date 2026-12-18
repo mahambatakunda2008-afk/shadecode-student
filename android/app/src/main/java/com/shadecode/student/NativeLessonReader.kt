@@ -99,6 +99,11 @@ internal fun nativeCurriculumVisualForBlock(type: String, content: String): Nati
             normalized.contains("two half-cells") &&
             normalized.contains("salt bridge to maintain electrical neutrality") &&
             normalized.contains("electrons flow spontaneously from the anode to the cathode") -> "voltaic-cell"
+        type == "text" &&
+            normalized.contains("polarization is a phenomenon exclusive to transverse waves") &&
+            normalized.contains("oscillations occur in a single plane") &&
+            normalized.contains("polarizing filter") &&
+            normalized.contains("linearly polarized light") -> "polarization"
         else -> return null
     }
     return nativeVectorPreset(preset)

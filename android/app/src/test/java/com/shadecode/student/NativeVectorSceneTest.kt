@@ -358,6 +358,18 @@ class NativeVectorSceneTest {
         assertTrue(voltaicCell.single().visual!!.elements.any { it.id == "cathode-label" })
         assertNull(nativeVectorPreset("voltaic-cell")?.takeIf { it.elements.size < 10 })
 
+        val polarization = parseNativeLessonBlocks(
+            """[{"type":"text","content":"Polarization is a phenomenon exclusive to transverse waves, where the oscillations occur in a single plane. Unpolarized light consists of waves oscillating in all possible planes perpendicular to the direction of propagation. A polarizing filter (polaroid) selectively transmits only those oscillations parallel to its transmission axis, blocking or absorbing others. This results in linearly polarized light."}]""",
+        )
+        assertNotNull(polarization.single().visual)
+        assertTrue(polarization.single().visual!!.description.contains("polarizer"))
+        assertTrue(polarization.single().visual!!.elements.any { it.id == "filter-axis" })
+        assertTrue(polarization.single().visual!!.elements.any { it.id == "outgoing-1" })
+        val unrelatedPolarizationText = parseNativeLessonBlocks(
+            """[{"type":"text","content":"Light travels through a vacuum at a constant speed."}]""",
+        )
+        assertNull(unrelatedPolarizationText.single().visual)
+
         val unrelatedCellText = parseNativeLessonBlocks(
             """[{"type":"text","content":"Cells are the fundamental structural and functional units of all known living organisms."}]""",
         )

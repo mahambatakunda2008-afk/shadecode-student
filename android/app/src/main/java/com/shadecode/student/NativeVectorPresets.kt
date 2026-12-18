@@ -340,6 +340,21 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
             ve("vertical-axis", "arrow", vp(5f, 88f), vp(5f, 8f)),
             ve("apex-label", "text", vp(53f, 20f), label = "maximum height"),
         )
+        "polarization", "polarisation" -> listOf(
+            ve("incoming-axis", "line", vp(5f, 50f), vp(40f, 50f), palette = "muted"),
+            ve("incoming-horizontal", "arrow", vp(12f, 50f), vp(12f, 36f), palette = "secondary"),
+            ve("incoming-diagonal", "arrow", vp(22f, 50f), vp(22f, 39f), palette = "secondary"),
+            ve("incoming-vertical", "arrow", vp(32f, 50f), vp(32f, 34f), palette = "secondary"),
+            ve("incoming-label", "text", vp(5f, 20f), label = "unpolarized"),
+            ve("filter", "rect", vp(43f, 22f), vp(53f, 78f), palette = "accent"),
+            ve("filter-axis", "line", vp(48f, 28f), vp(48f, 72f), palette = "secondary"),
+            ve("filter-label", "text", vp(40f, 14f), label = "polarizer"),
+            ve("outgoing-axis", "line", vp(56f, 50f), vp(96f, 50f), palette = "muted"),
+            ve("outgoing-1", "arrow", vp(66f, 50f), vp(66f, 34f), palette = "accent"),
+            ve("outgoing-2", "arrow", vp(78f, 50f), vp(78f, 34f), palette = "accent"),
+            ve("outgoing-3", "arrow", vp(90f, 50f), vp(90f, 34f), palette = "accent"),
+            ve("outgoing-label", "text", vp(59f, 20f), label = "one plane"),
+        )
         "algorithm-trace" -> listOf(
             ve("input", "rect", vp(30f, 5f), vp(70f, 20f), palette = "secondary"),
             ve("input-label", "text", vp(39f, 15f), label = "Input n"),
@@ -375,6 +390,7 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
         "parallel-circuit" -> "A complete parallel circuit with two lamps on separate branches connected across a cell."
         "convex-lens", "converging-lens" -> "A converging lens with principal axis, focal points, object and refracted rays."
         "projectile-motion" -> "An idealised projectile launched and landing at the same height, with initial velocity resolved into horizontal and vertical components and constant downward gravitational acceleration." 
+        "polarization", "polarisation" -> "A simplified schematic showing a polarizer selecting one plane of transverse oscillation."
         "algorithm-trace" -> "A simple input, process and output sequence for tracing an algorithm."
         else -> "A simple process flowchart from start through a process to end."
     }
