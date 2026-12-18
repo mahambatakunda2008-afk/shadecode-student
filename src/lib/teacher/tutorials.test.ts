@@ -50,7 +50,7 @@ describe("tutorial block validation", () => {
   });
 
 
-  it("accepts preset and custom native scenes only on graph blocks", () => {
+  it("accepts preset and custom native scenes on text and graph blocks", () => {
     const preset = validateTutorialBlocks([
       { id: blockId, type: "graph", data: { points: [{ x: 0, y: 0 }, { x: 1, y: 1 }] }, visual: { preset: "quadratic-graph" } },
     ], author);

@@ -68,14 +68,14 @@ The scene is descriptive educational content, never executable code. A renderer 
 
 ## Compatibility and current data
 
-The existing cloud lesson records inspected during implementation contain structured text blocks (including concepts, examples, formulas, maps, mechanisms, checkpoints and related types). The current records do not yet carry a `visual` field or media URLs. The optional contract is therefore additive and backward-compatible; it does not pretend existing lessons already contain vector scenes.
+The existing cloud lesson records inspected during implementation contain structured text blocks (including concepts, examples, formulas, maps, mechanisms, checkpoints and related types). The current records do not yet carry a `visual` field or media URLs. The optional contract is therefore additive and backward-compatible; it does not pretend existing lessons already contain vector scenes. Teacher-authored text and graph blocks can attach the same validated scene contract, and the native reader renders it in place with the block content.
 
 Teacher authoring and generation must emit validated scene objects before learners see them. Invalid geometry rejects the complete visual with diagnostics instead of quietly producing a partial or misleading diagram. Existing prose remains the fallback when a visual is absent or invalid.
 
 ## Next work
 
 1. Continue expanding and reviewing the preset library against curriculum diagrams, including more circuit configurations, chemistry apparatus, and graph families.
-2. Expand teacher-side custom geometry editing and preview; the current teacher editor can attach curated presets to graph blocks, and the server validates optional vector scenes before save or review. Keep native validation as the final acceptance gate.
+2. Expand teacher-side custom geometry editing and preview; the current teacher editor can attach presets or custom geometry to text and graph blocks, and the server validates optional vector scenes before save or review. Keep native validation as the final acceptance gate.
 3. Add a persistent learner motion preference and review screen-reader announcements for animated scenes.
 4. Add per-scene size accounting and optional pack inclusion.
 5. Add screenshot tests and device profiling before enabling animation by default on constrained hardware.

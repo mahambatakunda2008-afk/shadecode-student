@@ -353,6 +353,11 @@ export function TutorialsClient() {
                   <textarea disabled={!editable} value={block.content ?? ""} onChange={(e) => updateBlock(index, { content: e.target.value })} rows={5} maxLength={20000} placeholder="Explain the concept clearly. Include worked steps and examples." className="w-full rounded-xl border border-[var(--card-border)] bg-[var(--surface)] px-3 py-2 text-sm leading-relaxed disabled:opacity-60" />
                   <div className="flex justify-end"><button type="button" disabled={!editable || !block.content?.trim() || improvingTextId !== null || (block.content?.length ?? 0) > 6000} onClick={() => void improveEditorText(block.content ?? "", block.id)} className="rounded-lg border border-[var(--primary)] px-3 py-2 text-xs disabled:opacity-40">{improvingTextId === block.id ? "Improving…" : "✦ Improve spelling, grammar & clarity"}</button></div>
                   {(block.content?.length ?? 0) > 6000 && <p className="text-xs text-[var(--muted-foreground)]">Text improvement currently supports up to 6,000 characters per pass.</p>}
+                  <NativeVectorSceneEditor
+                    value={block.visual}
+                    disabled={!editable}
+                    onChange={(visual) => updateBlock(index, { visual })}
+                  />
                 </div> : null}
                 {["image","diagram","sketch"].includes(block.type) ? <div className="space-y-2">
                   <input disabled={!editable} value={block.alt ?? ""} onChange={(e) => updateBlock(index, { alt: e.target.value })} placeholder="Describe what the image shows (required for accessibility)" className="w-full rounded-xl border border-[var(--card-border)] bg-[var(--surface)] px-3 py-2 text-sm" />

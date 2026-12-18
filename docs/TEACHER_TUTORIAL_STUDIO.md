@@ -14,7 +14,7 @@ A tutorial is an ordered array of versioned blocks. Each block has a stable `id`
 - `graph`: structured axes, labels, ranges and plotted series, rendered natively
 - `table`: structured headings and rows
 
-Unknown block types must be rejected by server validation, not silently rendered. Media URLs are not trusted as arbitrary HTML or iframe markup. A graph block may also carry an optional `visual` object using the native vector-scene contract: either a named offline preset or bounded custom geometry. The server validates this object before draft save or review submission.
+Unknown block types must be rejected by server validation, not silently rendered. Media URLs are not trusted as arbitrary HTML or iframe markup. Text and graph blocks may carry an optional `visual` object using the native vector-scene contract: either a named offline preset or bounded custom geometry. This lets an explanation place a diagram directly beside the teaching text, while graph blocks can combine plotted data with an illustration. The server validates this object before draft save or review submission.
 
 ## Workflow
 `draft -> in_review -> verified -> published`
@@ -53,7 +53,7 @@ This migration intentionally does not modify `lesson_library`, publish any tutor
 
 ## Native vector authoring
 
-- Graph blocks expose a curated native-illustration selector in the teacher editor. It attaches a named scene such as a linear graph, quadratic graph, circuit, lens, or wave-interference diagram without uploading an image.
+- Text and graph blocks expose the native vector-scene editor. A text block can place a named offline preset or bounded custom diagram alongside its explanation; a graph block can combine plotted data with an illustration. No raster image upload is required.
 - The API validates every optional `visual` object using `src/lib/teacher/native-vector-scene.ts`. Preset names, dimensions, primitive types, point counts, coordinates, IDs, palette tokens, labels, and animation duration are bounded before persistence.
 - The teacher editor offers preset selection; the server validator also accepts valid custom geometry for future authoring tools. Native Android validation remains the final rendering gate.
 - This is authoring infrastructure only. It does not automatically publish teacher tutorials into the learner lesson library or claim that existing production lessons now contain these illustrations.
@@ -72,7 +72,7 @@ This migration intentionally does not modify `lesson_library`, publish any tutor
 - Native Learn requests a compact published-tutorial index for the selected subject. Opening an item fetches its current published version, stores its supported text/vector blocks in the account's local Room database, and opens it in the existing native lesson reader.
 - Downloaded teacher tutorials use a distinct local ID namespace, remain separate from generated/learner lessons, and are not sent to the learner lesson-create or progress-sync endpoints. Their reading progress is device-local.
 - If a later network request fails, a previously downloaded tutorial remains readable. A successful response that says the tutorial is no longer available does not fall back to stale cached content.
-- The first native delivery slice supports text and validated graph blocks carrying a native `visual` scene. Other media types are deliberately not represented as downloaded assets yet; the reader adds a clear note when a tutorial includes unsupported media. This does not claim video, audio, image or external file offline delivery.
+- The first native delivery slice supports text and validated graph blocks carrying a native `visual` scene. Text blocks can now carry a visual directly, so a concept explanation and its diagram stay together in the same offline lesson block. Other media types are deliberately not represented as downloaded assets yet; the reader adds a clear note when a tutorial includes unsupported media. This does not claim video, audio, image or external file offline delivery.
 - New database contract test: `supabase/tests/native_teacher_tutorial_access.test.sql`.
 
 
