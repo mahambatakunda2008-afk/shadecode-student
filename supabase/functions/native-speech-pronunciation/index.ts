@@ -30,9 +30,31 @@ function secretFromJson(name: string): string {
 async function readBody(request: Request): Promise<Record<string, unknown> | null> {
   const declared = Number(request.headers.get("content-length") ?? "0");
   if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return null;
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) return null;
-  const parsed = JSON.parse(raw);
+  if (!request.body) return null;
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_BODY_BYTES) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  const parsed = JSON.parse(new TextDecoder().decode(bytes));
   return parsed && typeof parsed === "object" && !Array.isArray(parsed)
     ? parsed as Record<string, unknown>
     : null;
@@ -76,9 +98,11 @@ Deno.serve(async (request: Request) => {
         sourceReference, rightsBasis, regionTags,
       } = parsedSubmission.value;
 
-      const contributionId = typeof body.contributionId === "string" && UUID_RE.test(body.contributionId)
-        ? body.contributionId
-        : "";
+      if (body.contributionId !== undefined &&
+          (typeof body.contributionId !== "string" || !UUID_RE.test(body.contributionId))) {
+        return json({ error: "Contribution ID is invalid." }, 400);
+      }
+      const contributionId = typeof body.contributionId === "string" ? body.contributionId : "";
       if (contributionId) {
         const { data: existing, error: loadError } = await admin
           .from("speech_pronunciation_contributions")
