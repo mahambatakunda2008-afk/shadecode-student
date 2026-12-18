@@ -8,6 +8,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ShadecodeSpeechVoiceCatalogTest {
+    private fun approvedArchive() = ShadecodeSpeechModelPackManifest(
+        packId = "reviewed-shona-vits",
+        version = "1",
+        archiveUrl = "https://models.example.org/reviewed-shona-vits.zip",
+        archiveSha256 = "a".repeat(64),
+        archiveBytes = 1024,
+        archivePrefix = "",
+        fileSha256 = emptyMap(),
+        requiredFiles = setOf("model.onnx", "tokens.txt", "lexicon.txt", "LICENSE"),
+    )
     private fun eligiblePack(
         commercialUseAllowed: Boolean = true,
         sourceRightsCleared: Boolean = true,
@@ -22,6 +32,7 @@ class ShadecodeSpeechVoiceCatalogTest {
         modelFileName = "model.onnx",
         tokensFileName = "tokens.txt",
         lexiconFileName = "lexicon.txt",
+        archiveManifest = approvedArchive(),
         licenseId = "reviewed-commercial-license",
         commercialUseAllowed = commercialUseAllowed,
         sourceRightsCleared = sourceRightsCleared,
@@ -40,6 +51,13 @@ class ShadecodeSpeechVoiceCatalogTest {
         assertFalse(eligiblePack(evaluationPassed = false).releaseEligible)
     }
 
+    @Test
+    fun voicePackAcceptsOnlyItsPinnedArchiveManifest() {
+        val pack = eligiblePack()
+        assertTrue(pack.matchesApprovedArchive(approvedArchive()))
+        assertFalse(pack.matchesApprovedArchive(approvedArchive().copy(version = "2")))
+        assertFalse(pack.matchesApprovedArchive(approvedArchive().copy(archiveSha256 = "b".repeat(64))))
+    }
     @Test
     fun unreviewedLanguagePacksAreNotListedAsAvailable() {
         assertTrue(ShadecodeSpeechVoiceCatalog.availableFor(ShadecodeSpeechLanguage.SHONA).isEmpty())
