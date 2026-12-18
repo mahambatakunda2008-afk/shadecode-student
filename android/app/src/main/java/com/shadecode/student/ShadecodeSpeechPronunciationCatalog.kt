@@ -42,7 +42,7 @@ internal object ShadecodeSpeechPronunciationCatalogLoader {
         }
 
         val version = envelope.getString("catalogueVersion")
-        require(version.matches(Regex("[0-9]{4}\\.[0-9]{1,3}\\.[0-9]{1,3}"))) {
+        require(version.matches(Regex("[0-9]{1,4}\\.[0-9]{1,3}\\.[0-9]{1,3}"))) {
             "Catalogue version must use numeric major.minor.patch notation."
         }
         val expectedDigest = envelope.getString("payloadSha256")
@@ -87,9 +87,13 @@ internal object ShadecodeSpeechPronunciationCatalogLoader {
                 nativeSpeakerReviewerIds = stringSet(it.getJSONArray("nativeSpeakerReviewerIds"), 20, 64),
             )
         }
+        val writtenForm = json.getString("writtenForm")
+        require(Regex("[\\\\p{L}\\\\p{M}\\\\p{N}]+").matches(writtenForm)) {
+            "Pronunciation writtenForm must be exactly one Unicode word token."
+        }
         return ShadecodeSpeechPronunciationEntry(
             entryId = json.getString("entryId"),
-            writtenForm = json.getString("writtenForm"),
+            writtenForm = writtenForm,
             engineForm = json.getString("engineForm"),
             language = enumValue(json.getString("language")),
             regionTags = stringSet(json.getJSONArray("regionTags"), 12, 48),
