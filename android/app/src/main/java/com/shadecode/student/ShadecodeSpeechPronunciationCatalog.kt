@@ -88,7 +88,7 @@ internal object ShadecodeSpeechPronunciationCatalogLoader {
             )
         }
         val writtenForm = json.getString("writtenForm")
-        require(Regex("[\\\\p{L}\\\\p{M}\\\\p{N}]+").matches(writtenForm)) {
+        require(Regex("[\\p{L}\\p{M}\\p{N}]+").matches(writtenForm)) {
             "Pronunciation writtenForm must be exactly one Unicode word token."
         }
         return ShadecodeSpeechPronunciationEntry(
