@@ -1,4 +1,4 @@
-import { createClient } from "npm:@supabase/supabase-js@2.103.3";
+import { withSupabase } from "npm:@supabase/server@1";
 import { validateSpeechPronunciationReview, validateSpeechPronunciationSubmission } from "./policy.ts";
 
 const corsHeaders = {
@@ -60,26 +60,11 @@ async function readBody(request: Request): Promise<Record<string, unknown> | nul
     : null;
 }
 
-Deno.serve(async (request: Request) => {
-  if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+const authenticatedHandler = withSupabase({ auth: "user" }, async (request, ctx) => {
   if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
-
-  const token = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
-  if (!token) return json({ error: "Sign in to continue." }, 401);
-
-  const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const serviceKey = secretFromJson("SUPABASE_SECRET_KEYS") ||
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
-  if (!supabaseUrl || !serviceKey) {
-    return json({ error: "Pronunciation review service is not configured." }, 503);
-  }
-
-  const admin = createClient(supabaseUrl, serviceKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  try {
-    const { data: { user }, error: authError } = await admin.auth.getUser(token);
-    if (authError || !user || user.is_anonymous) return json({ error: "Invalid or expired session." }, 401);
+  const { data: { user }, error: authError } = await ctx.supabase.auth.getUser();
+  if (authError || !user || user.is_anonymous) return json({ error: "Invalid or expired session." }, 401);
+  const admin = ctx.supabaseAdmin;
 
     let body: Record<string, unknown> | null;
     try {
@@ -254,4 +239,9 @@ Deno.serve(async (request: Request) => {
     console.error("[native-speech-pronunciation] request failed:", error instanceof Error ? error.message : "unknown");
     return json({ error: "Pronunciation service could not complete the request." }, 500);
   }
+});
+
+Deno.serve(async (request: Request) => {
+  if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  return authenticatedHandler(request);
 });
