@@ -50,7 +50,7 @@ There is deliberately no client-facing reviewer enrollment endpoint. An administ
 1. Create a timestamped migration using the installed Supabase CLI: `supabase migration new speech_pronunciation_contributions`.
 2. Review and copy the SQL draft into that generated migration. Review the schema, grants, RLS, triggers and account-deletion behavior.
 3. Apply to a disposable/local Supabase database and test with at least two real Auth test users plus one contributor account.
-4. Run database advisors and test that anon/authenticated cannot query or mutate any of the four tables directly.
+4. Run database advisors and test that anon/authenticated cannot query or mutate any of the five tables directly.
 5. Provision reviewer identities through the trusted admin path.
 6. Deploy the Edge Function only after the database migration and secrets are verified.
 
