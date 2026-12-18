@@ -156,6 +156,7 @@ fun LearningWorkspace(accountEmail: String, accountId: String, session: DesktopA
                         "Insights" -> NativeInsightsScreen(database, contentRevision, onRefreshContent)
                         "Past papers" -> NativeExamHubScreen(config, session, database, onRefreshContent)
                         "Exam simulation" -> NativeExamSimulationScreen(config, session, database)
+                        "Settings" -> NativeSettingsScreen(accountEmail, accountId, syncMessage, onRefreshContent)
                         else -> DestinationContent(selected)
                     }
                 }
