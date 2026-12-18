@@ -438,7 +438,7 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
         "electrolysis", "electrolytic-cell" -> "An electrolytic cell showing electrodes, electrolyte and gas bubbles."
         "refraction" -> "A ray bends towards the normal as it enters a more optically dense medium."
         "wave-interference", "constructive-interference" -> "Two in-phase waves combine to produce a resultant wave with greater amplitude."
-        "destructive-interference", "wave-cancellation" -> "Two equal waves in antiphase combine to produce zero resultant displacement."
+        "destructive-interference", "wave-cancellation" -> "Destructive interference: two equal waves in antiphase combine to produce zero resultant displacement."
         "computing", "logic-gate" -> "A simple AND logic gate with two inputs and one output."
         "plant-cell" -> "A simplified plant cell showing its cell wall, membrane, large vacuole and chloroplasts."
         "titration" -> "A simplified titration setup with a burette above a conical flask."
