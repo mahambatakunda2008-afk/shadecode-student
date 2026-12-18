@@ -55,6 +55,22 @@ function Invoke-MsiNonQuery([string]$Sql) {
     }
 }
 
+function Test-MsiTableExists([string]$TableName) {
+    $script:stage = "check whether MSI table '$TableName' exists"
+    # The WindowsInstaller COM automation object does not expose the native
+    # database IsTablePersistent method. Query the internal _Tables catalog.
+    $sql = "SELECT $tick" + "Name" + "$tick FROM $tick" + "_Tables" + "$tick WHERE $tick" + "Name" + "$tick='$TableName'"
+    $view = $script:database.OpenView($sql)
+    if ($null -eq $view) { throw "Windows Installer returned no view for SQL: $sql" }
+    try {
+        $view.Execute()
+        $record = $view.Fetch()
+        return ($null -ne $record)
+    } finally {
+        $view.Close()
+    }
+}
+
 try {
     $stage = 'read MSI Directory table'
     $directoryRows = @(Export-MsiTableRows 'Directory')
@@ -101,9 +117,8 @@ try {
     }
 
     $stage = 'check for MsiShortcutProperty table'
-    # IsTablePersistent is the Windows Installer database API for checking
-    # whether a table exists. Export() cannot export the internal _Tables catalog.
-    $hasShortcutPropertyTable = [bool]$database.IsTablePersistent('MsiShortcutProperty')
+    # Inspect the internal _Tables catalog through the COM-supported SQL view.
+    $hasShortcutPropertyTable = Test-MsiTableExists 'MsiShortcutProperty'
     if (-not $hasShortcutPropertyTable) {
         $create = "CREATE TABLE $tick" + "MsiShortcutProperty" + "$tick ($tick" + "MsiShortcutProperty" + "$tick CHAR(72) NOT NULL, $tick" + "Shortcut_" + "$tick CHAR(72) NOT NULL, $tick" + "PropertyKey" + "$tick CHAR(72) NOT NULL, $tick" + "PropVariantValue" + "$tick CHAR(255) NOT NULL, PRIMARY KEY $tick" + "MsiShortcutProperty" + "$tick)"
         Invoke-MsiNonQuery $create
