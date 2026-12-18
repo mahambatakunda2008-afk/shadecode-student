@@ -202,7 +202,15 @@ class NativeVectorSceneTest {
         assertTrue("Ray should bend towards the normal in the denser medium", refractedSlopeFromNormal < incidentSlopeFromNormal)
         assertTrue(nativeVectorPreset("beaker")!!.elements.any { it.id == "liquid" })
         assertTrue(nativeVectorPreset("logic-gate")!!.elements.any { it.label == "AND" })
+        val simpleCircuit = nativeVectorPreset("simple-circuit")!!
+        assertTrue(simpleCircuit.elements.any { it.id == "positive-terminal-label" && it.label == "+" })
+        assertTrue(simpleCircuit.elements.any { it.id == "negative-terminal-label" && it.label == "-" })
+        val seriesCircuit = nativeVectorPreset("series-circuit")!!
+        assertTrue(seriesCircuit.elements.any { it.id == "positive-terminal-label" && it.label == "+" })
+        assertTrue(seriesCircuit.elements.any { it.id == "negative-terminal-label" && it.label == "-" })
         val parallel = nativeVectorPreset("parallel-circuit")!!
+        assertTrue(parallel.elements.any { it.id == "positive-terminal-label" && it.label == "+" })
+        assertTrue(parallel.elements.any { it.id == "negative-terminal-label" && it.label == "-" })
         val parallelElements = parallel.elements.associateBy { it.id }
         assertEquals(NativeVectorPoint(41f, 38f), parallelElements.getValue("branch-1-left").points.last())
         assertEquals(NativeVectorPoint(41f, 62f), parallelElements.getValue("branch-2-left").points.last())

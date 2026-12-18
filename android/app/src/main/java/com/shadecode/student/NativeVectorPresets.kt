@@ -95,6 +95,8 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
             ve("left-wire-bottom", "line", vp(18f, 50f), vp(18f, 72f)),
             ve("resistor-label", "text", vp(44f, 10f), label = "R"),
             ve("battery-label", "text", vp(28f, 49f), label = "cell"),
+            ve("positive-terminal-label", "text", vp(27f, 39f), label = "+", palette = "secondary"),
+            ve("negative-terminal-label", "text", vp(27f, 55f), label = "-", palette = "secondary"),
         )
         "particles", "particle-model" -> listOf(
             ve("particle-1", "circle", vp(22f, 24f), radius = 5f, palette = "accent"),
@@ -258,6 +260,8 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
             ve("left-wire-top", "line", vp(18f, 20f), vp(18f, 43f)),
             ve("cell-long", "line", vp(10f, 43f), vp(26f, 43f), palette = "secondary"),
             ve("cell-short", "line", vp(13f, 50f), vp(23f, 50f), palette = "secondary"),
+            ve("positive-terminal-label", "text", vp(28f, 39f), label = "+", palette = "secondary"),
+            ve("negative-terminal-label", "text", vp(27f, 53f), label = "-", palette = "secondary"),
             ve("left-wire-bottom", "line", vp(18f, 50f), vp(18f, 72f)),
             ve("lamp-1-label", "text", vp(38f, 9f), label = "L1"),
             ve("lamp-2-label", "text", vp(73f, 9f), label = "L2"),
@@ -271,6 +275,8 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
             ve("top-rail-right", "line", vp(55f, 18f), vp(82f, 18f)),
             ve("cell-long", "line", vp(45f, 10f), vp(45f, 26f), palette = "secondary"),
             ve("cell-short", "line", vp(55f, 13f), vp(55f, 23f), palette = "secondary"),
+            ve("positive-terminal-label", "text", vp(35f, 14f), label = "+", palette = "secondary"),
+            ve("negative-terminal-label", "text", vp(58f, 14f), label = "-", palette = "secondary"),
             ve("bottom-rail", "line", vp(20f, 82f), vp(82f, 82f)),
             ve("branch-1-left", "line", vp(20f, 38f), vp(41f, 38f)),
             ve("lamp-1", "circle", vp(48f, 38f), radius = 7f, palette = "accent"),
