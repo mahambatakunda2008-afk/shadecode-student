@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.103.3";
+import { validateSpeechPronunciationReview, validateSpeechPronunciationSubmission } from "./policy.ts";
 
 const corsHeaders = {
   "access-control-allow-origin": "*",
@@ -8,13 +9,7 @@ const corsHeaders = {
   "content-type": "application/json; charset=utf-8",
 };
 const MAX_BODY_BYTES = 12_000;
-const LANGUAGES = new Set(["SHONA", "NDEBELE", "NDAU", "TONGA", "KALANGA", "ENGLISH_ZIMBABWE"]);
-const REGISTERS = new Set(["UNKNOWN", "FORMAL", "CONVERSATIONAL", "URBAN", "YOUTH_SLANG", "ACADEMIC"]);
-const RIGHTS_BASES = new Set(["TEXT_ONLY", "PUBLIC_LICENSE", "SPEAKER_CONSENTED"]);
-const DECISIONS = new Set(["APPROVE", "REQUEST_CHANGES", "REJECT"]);
-const RIGHTS_DECISIONS = new Set(["CLEARED", "RESTRICTED", "PENDING"]);
-const WORD_RE = /^[\p{L}\p{M}\p{N}]+$/u;
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\nconst SOURCE_REF_RE = /^[a-z0-9][a-z0-9._:/-]{2,239}$/i;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: corsHeaders });
@@ -31,9 +26,6 @@ function secretFromJson(name: string): string {
   } catch {
     return "";
   }
-}
-function allowed(value: string, values: Set<string>): boolean {
-  return values.has(value);
 }
 async function readBody(request: Request): Promise<Record<string, unknown> | null> {
   const declared = Number(request.headers.get("content-length") ?? "0");
@@ -77,21 +69,12 @@ Deno.serve(async (request: Request) => {
 
     const action = clean(body.action, 24);
     if (action === "submit") {
-      const writtenForm = clean(body.writtenForm, 160);
-      const engineForm = clean(body.engineForm, 160);
-      const language = clean(body.language, 20);
-      const register = clean(body.register, 24) || "UNKNOWN";
-      const sourceReference = clean(body.sourceReference, 240);
-      const rightsBasis = clean(body.rightsBasis, 24);
-      const regionTags = Array.isArray(body.regionTags)
-        ? body.regionTags.filter((x): x is string => typeof x === "string").map((x) => clean(x, 48))
-        : [];
-      if (!WORD_RE.test(writtenForm) || !engineForm || !LANGUAGES.has(language) ||
-          !REGISTERS.has(register) || !sourceReference || !RIGHTS_BASES.has(rightsBasis) ||
-          body.rightsAttested !== true || regionTags.length > 12 ||
-          regionTags.some((x) => !x) || new Set(regionTags.map((x) => x.toLowerCase())).size !== regionTags.length) {
-        return json({ error: "Contribution fields or rights attestation are invalid." }, 400);
-      }
+      const parsedSubmission = validateSpeechPronunciationSubmission(body);
+      if (!parsedSubmission.ok) return json({ error: parsedSubmission.error }, 400);
+      const {
+        writtenForm, engineForm, language, register,
+        sourceReference, rightsBasis, regionTags,
+      } = parsedSubmission.value;
 
       const contributionId = typeof body.contributionId === "string" && UUID_RE.test(body.contributionId)
         ? body.contributionId
@@ -195,17 +178,9 @@ Deno.serve(async (request: Request) => {
     }
 
     if (action === "review") {
-      const contributionId = clean(body.contributionId, 36);
-      const decision = clean(body.decision, 24);
-      const rightsDecision = clean(body.rightsDecision, 24);
-      const noteCode = clean(body.noteCode, 48);
-      if (!UUID_RE.test(contributionId) || !allowed(decision, DECISIONS) ||
-          !allowed(rightsDecision, RIGHTS_DECISIONS) || !/^[a-z0-9_-]{3,48}$/i.test(noteCode)) {
-        return json({ error: "Review fields are invalid." }, 400);
-      }
-      if (decision === "APPROVE" && rightsDecision !== "CLEARED") {
-        return json({ error: "An approval requires explicit source-rights clearance." }, 400);
-      }
+      const parsedReview = validateSpeechPronunciationReview(body);
+      if (!parsedReview.ok) return json({ error: parsedReview.error }, 400);
+      const { contributionId, decision, rightsDecision, noteCode } = parsedReview.value;
       const { data: reviewer, error: reviewerError } = await admin
         .from("speech_pronunciation_reviewers")
         .select("reviewer_code")
