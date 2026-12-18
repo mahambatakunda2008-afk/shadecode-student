@@ -1,14 +1,17 @@
-# Build the optional utility required by Flite's legacy install target.
-# The Android runtime links the libraries directly, but upstream "make install"
-# unconditionally copies bin/flite_time even though the default "make" target
-# does not build it.
-execute_process(
-    COMMAND "${MAKE_EXECUTABLE}" -C "${FLITE_SOURCE_DIR}/main" "../bin/flite_time"
-    RESULT_VARIABLE flite_time_result
-)
-if(NOT flite_time_result EQUAL 0)
-    message(FATAL_ERROR "Failed to build Flite's flite_time install prerequisite (exit ${flite_time_result}).")
+# Flite's legacy install target unconditionally installs bin/flite_time,
+# although the Android runtime only links the static libraries and the default
+# configured voice build does not produce that optional host utility. Remove
+# only that install command, preserving installation of headers, the configured
+# voice executable, and every static library used by the JNI runtime.
+set(flitetts_main_makefile "${FLITE_SOURCE_DIR}/main/Makefile")
+file(READ "${flitetts_main_makefile}" flitetts_main_makefile_contents)
+set(flitetts_time_install_line "\t\$(INSTALL) -m 755 \$(BINDIR)/flite_time \$(DESTDIR)\$(INSTALLBINDIR)\n")
+string(FIND "${flitetts_main_makefile_contents}" "${flitetts_time_install_line}" flitetts_time_install_index)
+if(flitetts_time_install_index EQUAL -1)
+    message(FATAL_ERROR "Expected Flite flite_time install command was not found; refusing to patch an unknown Makefile.")
 endif()
+string(REPLACE "${flitetts_time_install_line}" "" flitetts_main_makefile_contents "${flitetts_main_makefile_contents}")
+file(WRITE "${flitetts_main_makefile}" "${flitetts_main_makefile_contents}")
 
 execute_process(
     COMMAND "${MAKE_EXECUTABLE}" -C "${FLITE_SOURCE_DIR}" install
