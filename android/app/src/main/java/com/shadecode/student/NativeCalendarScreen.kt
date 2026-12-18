@@ -237,9 +237,10 @@ internal fun NativeCalendarScreen(
                     )
                     Button(
                         onClick = {
-                            val parsed = runCatching { LocalTime.parse(studyPlanReminderTime.trim()) }.getOrNull()
-                            if (parsed == null) {
-                                message = "Enter a valid 24-hour time, such as 16:00. Leave it blank only if you want to disable reminders."
+                            val requested = studyPlanReminderTime.trim()
+                            val parsed = if (requested.isBlank()) null else runCatching { LocalTime.parse(requested) }.getOrNull()
+                            if (requested.isNotBlank() && parsed == null) {
+                                message = "Enter a valid 24-hour time, such as 16:00, or clear the field to disable plan reminders."
                             } else {
                                 scope.launch {
                                     val session = runCatching { store.readSession() }.getOrNull()
@@ -247,9 +248,10 @@ internal fun NativeCalendarScreen(
                                         message = "Sign in to configure study-plan reminders."
                                     } else {
                                         withContext(Dispatchers.IO) {
-                                            store.saveStudyPlanReminderTime(session.userId, parsed.toString())
+                                            store.saveStudyPlanReminderTime(session.userId, parsed?.toString().orEmpty())
                                         }
-                                        message = "Study-plan reminder time saved. Refreshing scheduled sessions."
+                                        message = if (parsed == null) "Study-plan reminders disabled on this device."
+                                            else "Study-plan reminder time saved. Refreshing scheduled sessions."
                                         refresh()
                                     }
                                 }
@@ -258,7 +260,7 @@ internal fun NativeCalendarScreen(
                         enabled = studyReminderCategoryEnabled,
                     ) { Text("Save reminder time") }
                     Text(
-                        "Clear the time in this field and save is not available yet. To stop reminders, switch off Study reminders in notification preferences.",
+                        "Clear the time and save to cancel plan reminders on this device. Notification preferences and quiet hours are still respected.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelSmall,
                     )
