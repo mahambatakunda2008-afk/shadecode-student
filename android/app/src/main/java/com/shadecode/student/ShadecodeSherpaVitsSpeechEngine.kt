@@ -47,9 +47,7 @@ internal class ShadecodeSherpaVitsSpeechEngine(
                 return@synchronized null
             }
             if (audio.sampleRate !in MIN_SAMPLE_RATE..MAX_SAMPLE_RATE) return@synchronized null
-            if (audio.samples.isEmpty() ||
-                audio.samples.size > audio.sampleRate * MAX_OUTPUT_SECONDS
-            ) return@synchronized null
+            if (!isBoundedNativeSpeechPcm(audio.samples.size, audio.sampleRate)) return@synchronized null
             shadecodeFloatPcmToShort(audio.samples)
         }
     }
@@ -108,7 +106,6 @@ internal class ShadecodeSherpaVitsSpeechEngine(
 
     private companion object {
         const val MAX_TEXT_CHARS = MAX_NATIVE_SPEECH_CHUNK_CHARS
-        const val MAX_OUTPUT_SECONDS = MAX_NATIVE_SPEECH_CHUNK_SECONDS
         const val MIN_SAMPLE_RATE = 8_000
         const val MAX_SAMPLE_RATE = 48_000
     }
