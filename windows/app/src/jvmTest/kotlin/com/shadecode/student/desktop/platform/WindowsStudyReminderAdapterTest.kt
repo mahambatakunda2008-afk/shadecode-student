@@ -60,7 +60,7 @@ class WindowsStudyReminderAdapterTest {
             val scriptText = Files.readString(script)
             val encoded = Regex("FromBase64String\\('([^']+)'\\)").find(scriptText)?.groupValues?.get(1)
             assertTrue(encoded != null)
-            val xml = String(Base64.getDecoder().decode(encoded), Charsets.UTF_8)
+            val xml = String(Base64.getDecoder().decode(requireNotNull(encoded)), Charsets.UTF_8)
             assertTrue(xml.contains("Shadecode Student"))
             assertTrue(xml.contains("Physics &lt;mechanics&gt;"))
             assertTrue(xml.contains("starting &amp; ready"))
