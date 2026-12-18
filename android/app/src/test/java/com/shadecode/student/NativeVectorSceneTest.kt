@@ -573,6 +573,14 @@ class NativeVectorSceneTest {
         val heating = elements.getValue("isochoric-pressure-rise").points
         assertEquals(heating.first().x, heating.last().x)
         assertTrue(heating.last().y < heating.first().y)
+        val guides = listOf("work-area-guide-1", "work-area-guide-2", "work-area-guide-3")
+            .map { elements.getValue(it).points }
+        guides.forEach { guide ->
+            assertEquals(guide.first().x, guide.last().x)
+            assertEquals(58f, guide.last().y)
+            assertTrue(guide.first().y < guide.last().y)
+        }
+        assertEquals("net work = enclosed area", elements.getValue("cycle-note").label)
         assertTrue(scene.description.contains("pressure-volume cycle"))
         assertTrue(renderNativeVectorAscii(scene, 48, 18).isNotBlank())
     }

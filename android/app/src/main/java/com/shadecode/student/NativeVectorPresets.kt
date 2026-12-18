@@ -267,6 +267,11 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
             ve("isothermal-expansion", "polyline",
                 vp(28f, 28f), vp(39f, 35f), vp(51f, 43f), vp(63f, 51f), vp(76f, 58f),
                 palette = "accent"),
+            // Vertical guides make the enclosed loop area visible as the
+            // pressure-volume work contribution across the expansion range.
+            ve("work-area-guide-1", "line", vp(39f, 35f), vp(39f, 58f), palette = "muted"),
+            ve("work-area-guide-2", "line", vp(51f, 43f), vp(51f, 58f), palette = "muted"),
+            ve("work-area-guide-3", "line", vp(63f, 51f), vp(63f, 58f), palette = "muted"),
             ve("isobaric-compression", "arrow", vp(76f, 58f), vp(28f, 58f), palette = "secondary"),
             ve("isochoric-pressure-rise", "arrow", vp(28f, 58f), vp(28f, 28f), palette = "secondary"),
             ve("state-a", "circle", vp(28f, 28f), radius = 2.5f, palette = "accent"),
@@ -278,7 +283,7 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
             ve("isothermal-label", "text", vp(43f, 23f), label = "isothermal"),
             ve("isobaric-label", "text", vp(45f, 67f), label = "isobaric"),
             ve("isochoric-label", "text", vp(31f, 43f), label = "isochoric"),
-            ve("cycle-note", "text", vp(35f, 80f), label = "schematic P-V cycle", palette = "muted"),
+            ve("cycle-note", "text", vp(35f, 80f), label = "net work = enclosed area", palette = "muted"),
         )
         "superposition-interference", "wave-superposition" -> listOf(
             // Two separate examples make the algebraic sum visible: in-phase
