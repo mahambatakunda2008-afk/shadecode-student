@@ -95,10 +95,10 @@ ExternalProject_Add(flitetts_external
     # Keep this small runtime build serial; the parent Android build still
     # parallelizes independent native targets and ABIs.
     BUILD_COMMAND ${FLITE_MAKE_EXECUTABLE} -j1
-    # Flite's default build omits the optional flite_time utility, but its
-    # legacy install target always tries to copy that executable. Build that
-    # target explicitly before running the normal install so Android packaging
-    # does not fail with a missing ../bin/flite_time file.
+    # Flite's legacy install target unconditionally copies the optional
+    # flite_time host utility, which the Android runtime does not use and the
+    # configured voice build does not produce. The install helper removes only
+    # that copy command, retaining headers, libraries and the configured voice.
     INSTALL_COMMAND ${CMAKE_COMMAND}
         -DMAKE_EXECUTABLE=${FLITE_MAKE_EXECUTABLE}
         -DFLITE_SOURCE_DIR=${FLITE_SOURCE_DIR}
