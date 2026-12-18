@@ -43,8 +43,8 @@ class WindowsStudyCalendarAdapter(
                 appendLine("BEGIN:VEVENT")
                 appendLine("UID:${escape(event.id)}@shadecode.student")
                 appendLine("DTSTAMP:${utc(Instant.now())}")
-                appendLine("DTSTART;TZID=${event.timeZoneId}:${local(event.startEpochMillis, zone)}")
-                appendLine("DTEND;TZID=${event.timeZoneId}:${local(event.endEpochMillis, zone)}")
+                appendLine("DTSTART:${utc(Instant.ofEpochMilli(event.startEpochMillis))}")
+                appendLine("DTEND:${utc(Instant.ofEpochMilli(event.endEpochMillis))}")
                 appendLine("SUMMARY:${escape(event.title)}")
                 if (event.description.isNotBlank()) appendLine("DESCRIPTION:${escape(event.description)}")
                 appendLine("END:VEVENT")
@@ -68,15 +68,11 @@ class WindowsStudyCalendarAdapter(
 
     companion object {
         private val utcFormatter = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'", Locale.ROOT).withZone(ZoneId.of("UTC"))
-        private val localFormatter = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss", Locale.ROOT)
 
         fun defaultCalendarDirectory(): Path =
             Path.of(System.getProperty("user.home"), "Documents", "Shadecode Student", "Calendar")
 
         private fun utc(value: Instant): String = utcFormatter.format(value)
-        private fun local(epochMillis: Long, zone: ZoneId): String =
-            localFormatter.format(Instant.ofEpochMilli(epochMillis).atZone(zone))
-
         private fun escape(value: String): String = value
             .replace("\\", "\\\\")
             .replace(";", "\\;")
