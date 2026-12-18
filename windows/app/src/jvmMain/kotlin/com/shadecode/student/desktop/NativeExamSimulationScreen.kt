@@ -173,7 +173,7 @@ fun NativeExamSimulationScreen(
         scope.launch {
             try {
                 val result=withContext(Dispatchers.IO) { client.generate(chosen.name,chosen.id,count,difficulty) }
-                val exam=result.optJSONObject("exam") ?: error("Cortex returned no exam paper.")
+                val exam=result.optJSONObject("exam") ?: throw IllegalStateException("Cortex returned no exam paper.")
                 val securedId=result.optString("paperId")
                 require(securedId.isNotBlank()) { "The paper could not be secured. Nothing was started." }
                 val parsed=decodeQuestions(exam.optJSONArray("questions") ?: JSONArray())
