@@ -71,7 +71,8 @@ try {
     $namedShortcuts = @($shortcutRows | Where-Object {
         $storedName = [string]$_.Name
         if ([string]::IsNullOrWhiteSpace($storedName)) { return $false }
-        $longName = ($storedName -split '\\|', 2)[-1]
+        $separator = $storedName.LastIndexOf('|')
+        $longName = if ($separator -ge 0) { $storedName.Substring($separator + 1) } else { $storedName }
         $longName -eq 'Shadecode Student'
     })
 
