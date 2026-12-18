@@ -46,8 +46,12 @@ Requires JDK 17 or later and the repository's Gradle 8.13 toolchain.
 - The current sync adapter intentionally supports lesson progress only. Unknown outbox operation types are retained, not silently discarded.
 - Profile/subject onboarding, full profile editing, timetable, papers, assessments and Cortex still need native Windows implementations. The current reminder scheduler is not yet a complete notification-preferences or recurring-reminder system.
 
-## Verification
+## Verification and release status
 
-The Windows GitHub Actions workflow compiles the desktop target, runs JVM persistence and reminder-adapter tests, packages MSI and EXE installers, and uploads the resulting artifacts. Reminder tests verify task registration commands and generated toast payloads with a controlled process runner; they do not execute Windows Task Scheduler or display a real toast. CI packaging is not a substitute for signing or a real-machine installation and usability test.
+The Windows GitHub Actions workflow compiles the desktop target, runs JVM persistence and reminder-adapter tests, packages MSI and EXE installers, and retains generated packages as diagnostic artifacts even if the MSI notification-identity gate fails. A diagnostic artifact is not a release approval. The native Kotlin workflow also builds an installable debug APK and an unsigned releaseApk validation output; neither is a signed Android production release.
+
+**Windows is not yet at web-capability parity.** The current navigation includes destinations that are still scaffolds, and the notification identity/install test remains an open release gate. See [the native platform parity audit](../docs/NATIVE_PLATFORM_PARITY_AUDIT_2026-12-18.md) for the cross-platform capability matrix and release acceptance requirements.
+
+Reminder tests verify task registration commands and generated toast payloads with a controlled process runner; they do not execute Windows Task Scheduler or display a real toast. CI packaging is not a substitute for signing or a real-machine installation and usability test.
 
 For a real Windows acceptance test, install the MSI or EXE, create a study session at least 12 minutes in the future, choose **Remind me**, close Shadecode Student, and confirm the toast appears near the scheduled time. Then schedule another session and choose **Cancel reminder**; verify that no toast appears. Repeat with the PC asleep and after sign-out/sign-in to document Windows delivery behavior.
