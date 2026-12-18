@@ -78,6 +78,47 @@ class SupabaseLearningClient(
         return synced
     }
 
+    fun loadCortexInsights(limit: Int = 10): List<DesktopCortexInsight> {
+        val rows = JSONArray(request(
+            "GET",
+            "/rest/v1/cortex_insights?select=id,insight,created_at&user_id=eq.${enc(session.userId)}&order=created_at.desc&limit=${limit.coerceIn(1, 20)}",
+        ))
+        return buildList {
+            for (i in 0 until rows.length()) {
+                val row = rows.optJSONObject(i) ?: continue
+                val insight = row.optString("insight").trim()
+                if (insight.isNotBlank()) add(DesktopCortexInsight(
+                    id = row.optString("id", "cortex-insight-$i"),
+                    text = insight,
+                    createdAt = row.optString("created_at"),
+                ))
+            }
+        }
+    }
+
+    fun loadRecentPracticeActivity(limit: Int = 6): List<DesktopPracticeActivity> {
+        val rows = JSONArray(request(
+            "GET",
+            "/rest/v1/learner_brain_events?select=id,subject,metadata,created_at&user_id=eq.${enc(session.userId)}&event_type=eq.past_paper_completed&order=created_at.desc&limit=${limit.coerceIn(1, 20)}",
+        ))
+        return buildList {
+            for (i in 0 until rows.length()) {
+                val row = rows.optJSONObject(i) ?: continue
+                val metadata = row.optJSONObject("metadata") ?: JSONObject()
+                add(DesktopPracticeActivity(
+                    id = row.optString("id", "practice-$i"),
+                    subject = row.optString("subject"),
+                    board = metadata.optString("board"),
+                    level = metadata.optString("level"),
+                    year = metadata.optInt("year"),
+                    paperNumber = metadata.optInt("paper_number"),
+                    durationMinutes = metadata.optInt("duration_seconds") / 60,
+                    createdAt = row.optString("created_at"),
+                ))
+            }
+        }
+    }
+
     fun loadProfile(): DesktopLearnerProfile {
         val query = "/rest/v1/profiles?select=id,display_name,study_level,subjects,onboarding_completed&id=eq.${enc(session.userId)}&limit=1"
         val rows = JSONArray(request("GET", query))
@@ -220,3 +261,17 @@ class SupabaseLearningClient(
 
     private fun enc(value: String): String = URLEncoder.encode(value, StandardCharsets.UTF_8)
 }
+
+
+data class DesktopCortexInsight(val id: String, val text: String, val createdAt: String)
+
+data class DesktopPracticeActivity(
+    val id: String,
+    val subject: String,
+    val board: String,
+    val level: String,
+    val year: Int,
+    val paperNumber: Int,
+    val durationMinutes: Int,
+    val createdAt: String,
+)
