@@ -54,8 +54,9 @@ create table if not exists public.speech_pronunciation_reviews (
 
 create table if not exists public.speech_pronunciation_audit (
   id bigint generated always as identity primary key,
-  contribution_id uuid not null references public.speech_pronunciation_contributions(id) on delete cascade,
-  actor_user_id uuid not null references auth.users(id) on delete restrict,
+  contribution_id uuid references public.speech_pronunciation_contributions(id) on delete set null,
+  contribution_ref uuid not null,
+  actor_user_id uuid references auth.users(id) on delete set null,
   event_type text not null check (event_type in ('SUBMITTED','RESUBMITTED','REVIEWED')),
   revision integer not null check (revision > 0),
   detail_code text not null check (length(detail_code) between 3 and 80),
@@ -139,8 +140,9 @@ begin
      and revision = new.revision;
 
   insert into public.speech_pronunciation_audit (
-    contribution_id, actor_user_id, event_type, revision, detail_code
+    contribution_id, contribution_ref, actor_user_id, event_type, revision, detail_code
   ) values (
+    new.contribution_id,
     new.contribution_id,
     new.reviewer_user_id,
     'REVIEWED',
@@ -185,9 +187,9 @@ as $$
 begin
   if tg_op = 'INSERT' then
     insert into public.speech_pronunciation_audit (
-      contribution_id, actor_user_id, event_type, revision, detail_code
+      contribution_id, contribution_ref, actor_user_id, event_type, revision, detail_code
     ) values (
-      new.id, new.contributor_user_id, 'SUBMITTED', new.revision,
+      new.id, new.id, new.contributor_user_id, 'SUBMITTED', new.revision,
       'CONTRIBUTOR_RIGHTS_ATTESTED'
     );
   elsif new.revision > old.revision then
