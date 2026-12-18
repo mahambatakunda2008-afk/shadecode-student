@@ -40,6 +40,34 @@ class ShadecodeSpeechVoicePolicyTest {
     }
 
     @Test
+    fun localLanguageUsesNeuralOfflineRouteOnlyWhenApprovedPackExists() {
+        assertEquals(
+            ShadecodeSpeechVoiceRoute.UNSUPPORTED_LANGUAGE,
+            ShadecodeSpeechVoicePolicy.route(
+                ShadecodeSpeechLanguage.SHONA,
+                preferOnline = false,
+                hasApprovedOfflineVoice = false,
+            ),
+        )
+        assertEquals(
+            ShadecodeSpeechVoiceRoute.OFFLINE_NEURAL,
+            ShadecodeSpeechVoicePolicy.route(
+                ShadecodeSpeechLanguage.SHONA,
+                preferOnline = false,
+                hasApprovedOfflineVoice = true,
+            ),
+        )
+        assertEquals(
+            ShadecodeSpeechVoiceRoute.UNSUPPORTED_LANGUAGE,
+            ShadecodeSpeechVoicePolicy.route(
+                ShadecodeSpeechLanguage.SHONA,
+                preferOnline = true,
+                hasApprovedOfflineVoice = true,
+            ),
+        )
+    }
+
+    @Test
     fun languageNamesAreClearForLearners() {
         assertEquals("Shona", ShadecodeSpeechVoicePolicy.displayName(ShadecodeSpeechLanguage.SHONA))
         assertEquals("isiNdebele", ShadecodeSpeechVoicePolicy.displayName(ShadecodeSpeechLanguage.NDEBELE))
