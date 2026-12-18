@@ -142,8 +142,8 @@ internal fun nativeCurriculumVisualForBlock(type: String, content: String): Nati
             normalized.contains("closed-loop net work") -> "thermodynamic-pv-cycle"
         type == "example" &&
             normalized.contains("via an isobaric expansion") &&
-            normalized.contains("initial volume v1 = 0.1") &&
-            normalized.contains("final volume v2 = 0.3") &&
+            normalized.contains("v_1 = 0.1") &&
+            normalized.contains("v_2 = 0.3") &&
             normalized.contains("area under the constant pressure line") &&
             normalized.contains("20,000") &&
             normalized.contains("work is a path function") -> "isobaric-work"
