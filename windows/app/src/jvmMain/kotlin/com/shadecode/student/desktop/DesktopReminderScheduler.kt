@@ -50,7 +50,10 @@ object DesktopReminderScheduler {
     ): ScheduledReminder {
         require(reminderId.isNotBlank() && title.isNotBlank())
         require(days.isNotEmpty()) { "Choose at least one day for a recurring reminder." }
-        val first = nextWeeklyOccurrence(Instant.now(), localTime, days, zone)
+        val minuteTime = localTime.withSecond(0).withNano(0).let {
+            if (it < localTime) it.plusMinutes(1) else it
+        }
+        val first = nextWeeklyOccurrence(Instant.now(), minuteTime, days, zone)
             ?: error("Could not calculate the next recurring reminder.")
         return createTask(reminderId, title, message, first, recurring = true, days = days)
     }
