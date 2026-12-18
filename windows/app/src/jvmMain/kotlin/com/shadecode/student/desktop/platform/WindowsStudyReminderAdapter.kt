@@ -84,8 +84,8 @@ class WindowsStudyReminderAdapter(
         val script = reminderDirectory.resolve("$key.ps1")
         return runCatching {
             val exitCode = processRunner(listOf("schtasks.exe", "/Delete", "/TN", taskName(key), "/F"))
-            Files.deleteIfExists(script)
             if (exitCode == 0) {
+                Files.deleteIfExists(script)
                 StudyReminderActionResult(true, "Study reminder cancelled.")
             } else {
                 StudyReminderActionResult(false, "Windows Task Scheduler could not find or cancel that reminder.")
