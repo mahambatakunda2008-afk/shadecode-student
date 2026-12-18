@@ -80,3 +80,8 @@ Teacher authoring and generation must emit validated scene objects before learne
 3. Add a persistent learner motion preference and review screen-reader announcements for animated scenes.
 4. Add per-scene size accounting and optional pack inclusion.
 5. Add screenshot tests and device profiling before enabling animation by default on constrained hardware.
+
+
+### Diffraction preset
+
+The `diffraction` preset shows incoming plane wavefronts passing through a narrow opening and spreading beyond a barrier. It is intentionally available for explicit authoring rather than auto-attached to the mixed reflection/refraction/diffraction concept block.

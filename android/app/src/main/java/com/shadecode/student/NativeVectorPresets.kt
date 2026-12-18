@@ -49,6 +49,24 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
             ve("rarefaction", "text", vp(40f, 82f), label = "rarefaction", palette = "secondary"),
             ve("compression-right", "text", vp(76f, 82f), label = "compression", palette = "secondary"),
         )
+        "diffraction", "diffraction-wave" -> listOf(
+            // Plane wavefronts approach a narrow opening in a barrier. Beyond
+            // the opening, curved fronts spread into the region behind it.
+            ve("upper-barrier", "line", vp(48f, 5f), vp(48f, 40f), palette = "muted"),
+            ve("lower-barrier", "line", vp(48f, 60f), vp(48f, 95f), palette = "muted"),
+            ve("incoming-front-1", "line", vp(14f, 12f), vp(14f, 88f), palette = "secondary"),
+            ve("incoming-front-2", "line", vp(25f, 12f), vp(25f, 88f), palette = "secondary"),
+            ve("incoming-front-3", "line", vp(36f, 12f), vp(36f, 88f), palette = "secondary"),
+            ve("upper-spread-front", "polyline",
+                vp(51f, 50f), vp(54f, 39f), vp(63f, 30f), vp(76f, 24f), vp(91f, 22f),
+                palette = "accent"),
+            ve("lower-spread-front", "polyline",
+                vp(51f, 50f), vp(54f, 61f), vp(63f, 70f), vp(76f, 76f), vp(91f, 78f),
+                palette = "accent"),
+            ve("gap-label", "text", vp(51f, 46f), label = "gap", palette = "secondary"),
+            ve("incoming-label", "text", vp(5f, 5f), label = "incoming wavefronts", palette = "secondary"),
+            ve("spread-label", "text", vp(68f, 10f), label = "spreading", palette = "secondary"),
+        )
         "waves", "transverse-wave" -> listOf(
             ve("equilibrium", "line", vp(5f, 35f), vp(95f, 35f), palette = "muted"),
             ve("wave", "polyline",
@@ -405,6 +423,7 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
     val description = when (key) {
         "forces", "force-vector" -> "A body with force, weight and normal reaction vectors."
         "longitudinal-wave", "longitudinal" -> "A longitudinal particle model showing compressions and rarefactions along the direction of energy transfer."
+        "diffraction", "diffraction-wave" -> "Plane wavefronts pass through a narrow gap and spread into the region beyond the barrier."
         "waves", "transverse-wave" -> "A transverse wave showing its equilibrium line, crest and amplitude."
         "graphs", "coordinate-graph" -> "A coordinate graph with labelled axes and a rising curve."
         "linear-graph", "line-graph", "linear-function" -> "A straight-line graph crossing the origin, with axes and a reference grid."

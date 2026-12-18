@@ -517,4 +517,25 @@ class NativeVectorSceneTest {
         assertNull(nativeCurriculumVisualForBlock("concept", exact.replace("compressions and rarefactions", "compressions")))
     }
 
+    @Test fun diffractionPresetShowsIncomingPlaneFrontsAndSpreadingBeyondTheGap() {
+        val scene = nativeVectorPreset("diffraction")!!
+        val elements = scene.elements.associateBy { it.id }
+        assertEquals(2, listOf("upper-barrier", "lower-barrier").count { elements.containsKey(it) })
+        assertEquals(3, listOf("incoming-front-1", "incoming-front-2", "incoming-front-3").count { elements.containsKey(it) })
+        val upper = elements.getValue("upper-spread-front").points
+        val lower = elements.getValue("lower-spread-front").points
+        assertEquals(51f, upper.first().x)
+        assertEquals(91f, upper.last().x)
+        assertTrue(upper.any { it.y < 30f })
+        assertTrue(lower.any { it.y > 70f })
+        assertEquals("gap", elements.getValue("gap-label").label)
+        assertTrue(scene.description.contains("spread"))
+        assertTrue(renderNativeVectorAscii(scene, 48, 18).isNotBlank())
+    }
+
+    @Test fun diffractionPresetIsNotAssignedToTheMixedWaveBehaviourParagraph() {
+        val mixed = "Reflection is a wave changing direction at a boundary and returning into its original medium. Refraction occurs when wave speed changes on entering a different region; frequency remains fixed by the source, so wavelength changes. Diffraction is the spreading of waves around an obstacle or through a gap. It is most noticeable when the gap width is similar to the wavelength."
+        assertNull(nativeCurriculumVisualForBlock("concept", mixed))
+    }
+
 }
