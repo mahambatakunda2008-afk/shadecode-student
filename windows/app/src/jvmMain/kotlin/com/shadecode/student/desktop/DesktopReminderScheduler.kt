@@ -95,7 +95,7 @@ object DesktopReminderScheduler {
         Files.newOutputStream(payload).use { properties.store(it, "Shadecode Student reminder") }
 
         val taskName = "\\ShadecodeStudent-$safeKey"
-        val action = "\\"$executable\\" --shadecode-reminder-file \\"$payload\\""
+        val action = "\"$executable\" --shadecode-reminder-file \"$payload\""
         val date = scheduled.format(DateTimeFormatter.ofPattern("MM/dd/yyyy", Locale.US))
         val time = scheduled.format(DateTimeFormatter.ofPattern("HH:mm", Locale.US))
         val args = mutableListOf(
