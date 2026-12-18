@@ -102,11 +102,12 @@ declare
   total_reviews integer;
   current_revision integer;
   current_status text;
+  current_contributor uuid;
   has_rejection boolean;
   has_change_request boolean;
 begin
-  select revision, status
-    into current_revision, current_status
+  select revision, status, contributor_user_id
+    into current_revision, current_status, current_contributor
     from public.speech_pronunciation_contributions
    where id = new.contribution_id
    for update;
@@ -116,6 +117,18 @@ begin
   end if;
   if current_status <> 'SUBMITTED' then
     raise exception 'Contribution is no longer accepting reviews';
+  end if;
+  if new.reviewer_user_id is null or new.reviewer_user_id = current_contributor then
+    raise exception 'A contributor cannot review their own submission';
+  end if;
+  if not exists (
+    select 1
+      from public.speech_pronunciation_reviewers r
+     where r.user_id = new.reviewer_user_id
+       and r.reviewer_code = new.reviewer_code
+       and r.active = true
+  ) then
+    raise exception 'Reviewer assignment is inactive or does not match';
   end if;
 
   select
