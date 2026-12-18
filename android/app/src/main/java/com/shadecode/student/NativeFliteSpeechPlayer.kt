@@ -31,6 +31,9 @@ internal fun validateNativeSpeechChunks(chunks: List<String>): Boolean =
 internal fun shadecodeUnsignedPlaybackHeadFrames(position: Int): Long =
     position.toLong() and 0xffff_ffffL
 
+internal fun isBoundedNativeSpeechPcm(sampleCount: Int, sampleRateHz: Int): Boolean =
+    sampleRateHz in 4_000..48_000 && sampleCount in 1..(sampleRateHz * MAX_NATIVE_SPEECH_CHUNK_SECONDS)
+
 internal interface ShadecodeAudioEngine {
     val engineId: String
     val sampleRateHz: Int
@@ -100,7 +103,7 @@ internal class NativeOfflineSpeechPlayer(
                     if (chunk.isBlank()) continue
                     val pcm = engine.synthesizePcm(chunk)
                         ?: throw IllegalStateException("The embedded voice could not synthesize this lesson section.")
-                    check(pcm.size <= sampleRate * MAX_NATIVE_SPEECH_CHUNK_SECONDS) {
+                    check(isBoundedNativeSpeechPcm(pcm.size, sampleRate)) {
                         "The voice generated an unexpectedly long audio section."
                     }
                     var offset = 0
