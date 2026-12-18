@@ -15,33 +15,33 @@ $stage = 'open MSI database in transaction mode'
 $database = $installer.OpenDatabase($resolvedMsi, 1)
 if ($null -eq $database) { throw "Windows Installer did not open MSI database: $resolvedMsi" }
 $tick = [string][char]96
+$tempDirectory = Join-Path ([IO.Path]::GetTempPath()) ("ShadecodeMsi-" + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $tempDirectory | Out-Null
 
-function Get-MsiRows([object]$Db, [string]$Sql, [string[]]$ColumnNames) {
-    $script:stage = "open and execute MSI SQL view: $Sql"
-    $view = $Db.OpenView($Sql)
-    if ($null -eq $view) { throw "Windows Installer returned no view for SQL: $Sql" }
-    try {
-        $view.Execute()
-        while ($true) {
-            $script:stage = "fetch MSI SQL rows: $Sql"
-            $record = $view.Fetch()
-            if ($null -eq $record) { break }
-            $row = [ordered]@{}
-            for ($i = 1; $i -le $record.FieldCount; $i++) {
-                $column = if ($i -le $ColumnNames.Count) { $ColumnNames[$i - 1] } else { "Column$i" }
-                $row[$column] = [string]$record.GetType().InvokeMember(
-                    'StringData',
-                    [System.Reflection.BindingFlags]::GetProperty,
-                    $null,
-                    $record,
-                    @($i)
-                )
-            }
-            [pscustomobject]$row
-        }
-    } finally {
-        $view.Close()
+function Export-MsiTableRows([object]$Db, [string]$TableName) {
+    $script:stage = "export MSI table '$TableName'"
+    $fileName = "$TableName.idt"
+    $Db.Export($TableName, $tempDirectory, $fileName)
+    $filePath = Join-Path $tempDirectory $fileName
+    if (-not (Test-Path -LiteralPath $filePath)) {
+        throw "Windows Installer did not export table '$TableName'."
     }
+
+    $lines = [IO.File]::ReadAllLines($filePath)
+    if ($lines.Count -lt 3) { throw "Exported MSI table '$TableName' has an invalid IDT structure." }
+    $headers = $lines[0].Split([char]9)
+    $rows = [System.Collections.Generic.List[object]]::new()
+    for ($lineIndex = 3; $lineIndex -lt $lines.Count; $lineIndex++) {
+        if ([string]::IsNullOrWhiteSpace($lines[$lineIndex])) { continue }
+        $values = $lines[$lineIndex].Split([char]9)
+        $row = [ordered]@{}
+        for ($columnIndex = 0; $columnIndex -lt $headers.Count; $columnIndex++) {
+            $value = if ($columnIndex -lt $values.Count) { $values[$columnIndex] } else { '' }
+            $row[$headers[$columnIndex]] = $value
+        }
+        $rows.Add([pscustomobject]$row)
+    }
+    return $rows.ToArray()
 }
 
 function Invoke-MsiNonQuery([object]$Db, [string]$Sql) {
@@ -57,8 +57,7 @@ function Invoke-MsiNonQuery([object]$Db, [string]$Sql) {
 
 try {
     $stage = 'read MSI Shortcut table'
-    $shortcutSql = "SELECT $tick" + "Shortcut" + "$tick, $tick" + "Name" + "$tick FROM $tick" + "Shortcut" + "$tick"
-    $shortcutRows = @(Get-MsiRows $database $shortcutSql @('Shortcut', 'Name'))
+    $shortcutRows = @(Export-MsiTableRows $database 'Shortcut')
     $shortcutMatches = @($shortcutRows | Where-Object {
         $_.Name -eq 'Shadecode Student' -or $_.Name.StartsWith('Shadecode Student|')
     })
@@ -73,9 +72,8 @@ try {
     }
 
     $stage = 'check for MsiShortcutProperty table'
-    $tableSql = "SELECT $tick" + "Name" + "$tick FROM $tick" + "_Tables" + "$tick WHERE $tick" + "Name" + "$tick='MsiShortcutProperty'"
-    $tableRows = @(Get-MsiRows $database $tableSql @('Name'))
-    if ($tableRows.Count -eq 0) {
+    $tableRows = @(Export-MsiTableRows $database '_Tables')
+    if (-not (@($tableRows | Where-Object { $_.Name -eq 'MsiShortcutProperty' }).Count)) {
         $create = "CREATE TABLE $tick" + "MsiShortcutProperty" + "$tick ($tick" + "MsiShortcutProperty" + "$tick CHAR(72) NOT NULL, $tick" + "Shortcut_" + "$tick CHAR(72) NOT NULL, $tick" + "PropertyKey" + "$tick CHAR(72) NOT NULL, $tick" + "PropVariantValue" + "$tick CHAR(255) NOT NULL, PRIMARY KEY $tick" + "MsiShortcutProperty" + "$tick)"
         Invoke-MsiNonQuery $database $create
     }
@@ -98,6 +96,7 @@ try {
 } finally {
     $database = $null
     $installer = $null
+    Remove-Item -LiteralPath $tempDirectory -Recurse -Force -ErrorAction SilentlyContinue
     [GC]::Collect()
     [GC]::WaitForPendingFinalizers()
 }
