@@ -29,7 +29,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.shadecode.student.StudyCalendarEvent
+import com.shadecode.student.StudyReminderPolicy
+import com.shadecode.student.StudyReminderRequest
 import com.shadecode.student.desktop.platform.WindowsStudyCalendarAdapter
+import com.shadecode.student.desktop.platform.WindowsStudyReminderAdapter
 import com.shadecode.student.desktop.storage.DesktopDatabase
 import com.shadecode.student.desktop.storage.DesktopTask
 import java.time.LocalDate
@@ -48,7 +51,9 @@ fun NativeStudyPlanScreen(database: DesktopDatabase, contentRevision: Int) {
     var notes by remember { mutableStateOf("") }
     var validation by remember { mutableStateOf<String?>(null) }
     var calendarStatus by remember { mutableStateOf<String?>(null) }
+    var reminderStatus by remember { mutableStateOf<String?>(null) }
     val calendarAdapter = remember { WindowsStudyCalendarAdapter() }
+    val reminderAdapter = remember { WindowsStudyReminderAdapter() }
     val tasks = remember(revision) { database.tasks(includeCompleted = true) }
     val formatter = remember { DateTimeFormatter.ofPattern("EEE, d MMM yyyy") }
     val timeFormatter = remember { DateTimeFormatter.ofPattern("HH:mm") }
@@ -100,6 +105,7 @@ fun NativeStudyPlanScreen(database: DesktopDatabase, contentRevision: Int) {
             OutlinedButton(onClick = { calendarStatus = calendarAdapter.openClock().message }) { Text("Open Windows Clock") }
         }
         calendarStatus?.let { Text(it, color = Color(0xFF62D9F5), style = MaterialTheme.typography.bodySmall) }
+        reminderStatus?.let { Text(it, color = Color(0xFF62D9F5), style = MaterialTheme.typography.bodySmall) }
 
         if (tasks.isEmpty()) {
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF111B30))) {
@@ -140,6 +146,20 @@ fun NativeStudyPlanScreen(database: DesktopDatabase, contentRevision: Int) {
                                     ))
                                     calendarStatus = result.message
                                 }) { Text("Add to calendar") }
+                                OutlinedButton(onClick = {
+                                    val result = reminderAdapter.schedule(
+                                        StudyReminderRequest(
+                                            id = task.id,
+                                            title = task.title,
+                                            message = "Your planned study session starts in 10 minutes.",
+                                            triggerAtEpochMillis = StudyReminderPolicy.triggerBefore(task.dueAt),
+                                        ),
+                                    )
+                                    reminderStatus = result.message
+                                }) { Text("Remind me") }
+                                OutlinedButton(onClick = {
+                                    reminderStatus = reminderAdapter.cancel(task.id).message
+                                }) { Text("Cancel reminder") }
                             }
                         }
                     }
