@@ -59,7 +59,7 @@ The native Windows client is a Kotlin/Compose desktop application, not a web wra
 - Study plan and one-shot Windows Task Scheduler reminders.
 - Basic Home.
 
-The Windows Home screen now reads account-scoped subject, lesson, completed-lesson and open-task counts from SQLite. Courses opens the native subject/lesson browser, Timetable currently shares the native Study Plan schedule, and Focus has a native 15/25/50/90-minute timer. Focus timing and completion counts are currently in-memory for the active app session. Past papers, Exam Simulation, Insights and Settings still route to generic scaffolds. Profile/subject onboarding, full profile editing, a full recurring weekly timetable, papers, assessments, Cortex and notification preferences/recurring reminders remain unfinished or incomplete.
+The Windows Home screen now reads account-scoped subject, lesson, completed-lesson and open-task counts from SQLite. Courses opens the native subject/lesson browser, Timetable currently shares the native Study Plan schedule, Focus has a native 15/25/50/90-minute timer, and Insights shows local per-subject lesson completion from SQLite. Focus timing and completion counts are currently in-memory for the active app session. Insights is not full Cortex intelligence. Past papers, Exam Simulation and Settings still route to generic scaffolds. Profile/subject onboarding, full profile editing, a full recurring weekly timetable, papers, assessments, Cortex and notification preferences/recurring reminders remain unfinished or incomplete.
 
 ## Parity assessment
 
@@ -75,7 +75,7 @@ The Windows Home screen now reads account-scoped subject, lesson, completed-less
 | Virtual/practical labs | Native Virtual Lab source exists | Not connected | Experiment workflows, controls, results, graphing and saved work |
 | Projects / StudySpace / Canvas | Not yet proven complete | Not connected | Project planning, evidence, canvas, exports and recovery |
 | Tasks / focus / timetable | Tasks and timetable source exists; focus embedded in Practice | Tasks and study plan functional; Timetable shares Study Plan; native focus timer | Recurrence, independent weekly timetable, focus persistence/background alerts, durable reminders and offline edits |
-| Insights / analytics | Cortex Insights source exists | Scaffold | Accurate learner history and evidence-backed analytics |
+| Insights / analytics | Cortex Insights source exists | Local per-subject lesson progress only | Accurate learner history, Cortex-derived signals and evidence-backed analytics |
 | Achievements / leaderboard / challenges | Not yet proven complete | Not connected | Correct scoring, sync, safe sharing and anti-duplication |
 | Careers | Not yet proven | Not connected | Search, save and recommendation workflows |
 | Teacher/parent/school messaging | Announcements and school messages source exists | Not connected | Authenticated conversations, announcements, attachments and notifications |
