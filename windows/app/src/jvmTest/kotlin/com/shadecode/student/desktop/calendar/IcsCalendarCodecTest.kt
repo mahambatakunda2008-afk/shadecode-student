@@ -52,4 +52,37 @@ END:VCALENDAR
         assertEquals(imported.startAt, restored.startAt)
         assertEquals(imported.endAt, restored.endAt)
     }
+
+    @Test
+    fun foldedSummaryLinesAreUnfoldedAccordingToIcalendarRules() {
+        val input = """BEGIN:VCALENDAR
+BEGIN:VEVENT
+UID:folded-1
+DTSTART:20261218T140000Z
+DTEND:20261218T150000Z
+SUMMARY:An advanced 
+ calculus session
+END:VEVENT
+END:VCALENDAR
+"""
+        val event = IcsCalendarCodec.parse(input).single()
+        assertEquals("An advanced calculus session", event.title)
+    }
+
+    @Test
+    fun utcEventsWithoutEndDefaultToOneHour() {
+        val input = """BEGIN:VCALENDAR
+BEGIN:VEVENT
+UID:utc-1
+DTSTART:20261218T140000Z
+SUMMARY:UTC event
+END:VEVENT
+END:VCALENDAR
+"""
+        val event = IcsCalendarCodec.parse(input).single()
+        assertEquals(Instant.parse("2026-12-18T14:00:00Z").toEpochMilli(), event.startAt)
+        assertEquals(Instant.parse("2026-12-18T15:00:00Z").toEpochMilli(), event.endAt)
+        assertEquals("Z", event.timeZoneId)
+    }
+
 }
