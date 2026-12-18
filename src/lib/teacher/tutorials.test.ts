@@ -75,8 +75,14 @@ describe("tutorial block validation", () => {
     ], author);
     expect(unsafe.ok).toBe(false);
 
-    const wrongBlock = validateTutorialBlocks([
+    const textScene = validateTutorialBlocks([
       { id: blockId, type: "text", content: "A note", visual: { preset: "waves" } },
+    ], author);
+    expect(textScene.ok).toBe(true);
+    if (textScene.ok) expect(textScene.blocks[0].visual).toEqual({ preset: "waves" });
+
+    const wrongBlock = validateTutorialBlocks([
+      { id: blockId, type: "image", storagePath: `${author}/tutorial/file.png`, alt: "A diagram", visual: { preset: "waves" } },
     ], author);
     expect(wrongBlock.ok).toBe(false);
   });

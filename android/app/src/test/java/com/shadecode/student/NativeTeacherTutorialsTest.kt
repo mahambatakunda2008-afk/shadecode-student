@@ -53,6 +53,7 @@ class NativeTeacherTutorialsTest {
         val blocks = parseNativeLessonBlocks(lesson!!.blocksJson)
         assertEquals(3, blocks.size)
         assertEquals("A force is a push or pull.", blocks[0].content)
+        assertEquals("forces", blocks[0].visual?.preset)
         assertNotNull(blocks[1].visual)
         assertEquals("The arrow points right.", blocks[1].caption)
         assertEquals("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111/photo.png", blocks[2].mediaPath)
