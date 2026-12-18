@@ -124,7 +124,7 @@ fun DesktopRemindersScreen() {
                                 val id = editingId ?: "weekly:" + UUID.randomUUID()
                                 val cleanMessage = message.trim().ifBlank { "It is time for your planned activity." }
                                 runCatching {
-                                    DesktopReminderScheduler.scheduleWeekly(
+                                    val scheduled = DesktopReminderScheduler.scheduleWeekly(
                                         reminderId = id,
                                         title = title.trim(),
                                         message = cleanMessage,
@@ -142,6 +142,7 @@ fun DesktopRemindersScreen() {
                                             zoneId = zone.id,
                                         ),
                                     )
+                                    scheduled
                                 }.onSuccess { scheduled ->
                                     editingId = null
                                     refresh++
