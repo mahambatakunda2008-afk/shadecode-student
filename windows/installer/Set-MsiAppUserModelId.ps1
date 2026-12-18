@@ -129,24 +129,28 @@ try {
     # Windows Installer rejects that operation for this generated table.
 
     $stage = 'insert AppUserModelID row'
-    # Use the Windows Installer view API for row insertion. Its COM Modify
-    # operation avoids SQL INSERT parser differences in generated MSI databases.
-    # A wildcard projection avoids MSI SQL parser edge cases when the first
-    # column shares the table name. The table schema is already verified above.
-    $select = "SELECT * FROM $tick" + "MsiShortcutProperty" + "$tick"
-    $view = $database.OpenView($select)
-    if ($null -eq $view) { throw "Windows Installer returned no view for SQL: $select" }
-    try {
-        $view.Execute()
-        $record = $installer.CreateRecord(4)
-        $record.StringData(1) = 'ShadecodeStudentAppUserModelId'
-        $record.StringData(2) = $shortcutKey
-        $record.StringData(3) = 'System.AppUserModel.ID'
-        $record.StringData(4) = 'com.shadecode.student.desktop'
-        # msiViewModifyInsert = 1
-        $view.Modify(1, $record)
-    } finally {
-        $view.Close()
+    # Windows Installer supports INSERT INTO for text columns. This avoids
+    # opening a result-set view solely to call Modify(Insert), which has been
+    # unreliable for this generated MSI table on the hosted Windows runner.
+    $insert = "INSERT INTO $tick" + "MsiShortcutProperty" + "$tick (" +
+        "$tick" + "MsiShortcutProperty" + "$tick, " +
+        "$tick" + "Shortcut_" + "$tick, " +
+        "$tick" + "PropertyKey" + "$tick, " +
+        "$tick" + "PropVariantValue" + "$tick) VALUES (" +
+        "'ShadecodeStudentAppUserModelId', '$shortcutKey', " +
+        "'System.AppUserModel.ID', 'com.shadecode.student.desktop')"
+    Invoke-MsiNonQuery $insert
+
+    $stage = 'verify AppUserModelID row'
+    $propertyRows = @(Export-MsiTableRows 'MsiShortcutProperty')
+    $registeredRow = @($propertyRows | Where-Object {
+        [string]$_.MsiShortcutProperty -eq 'ShadecodeStudentAppUserModelId' -and
+        [string]$_.Shortcut_ -eq $shortcutKey -and
+        [string]$_.PropertyKey -eq 'System.AppUserModel.ID' -and
+        [string]$_.PropVariantValue -eq 'com.shadecode.student.desktop'
+    })
+    if ($registeredRow.Count -ne 1) {
+        throw "Expected exactly one verified AppUserModelID row for shortcut '$shortcutKey'; found $($registeredRow.Count)."
     }
 
     $stage = 'commit MSI database transaction'
