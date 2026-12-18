@@ -52,6 +52,29 @@ class ShadecodeSpeechSynthesisPreparationTest {
     }
 
     @Test
+    fun catalogueEntryPointFiltersDraftAnnotationsBeforeSynthesis() {
+        val approved = approvedShonaEntry()
+        val draft = approved.copy(
+            entryId = "draft-mwana",
+            engineForm = "mwanna",
+            review = ShadecodeSpeechKnowledgeReview.UNREVIEWED,
+        )
+        val catalog = ShadecodeSpeechPronunciationCatalog(
+            version = "1.0.0",
+            entries = listOf(approved, draft),
+        )
+
+        val result = prepareShadecodeSpeechSynthesisFromCatalog(
+            originalText = "mwana",
+            language = ShadecodeSpeechLanguage.SHONA,
+            catalog = catalog,
+        )
+
+        assertEquals("mwaana", result.engineText)
+        assertEquals(listOf("reviewed-mwana"), result.appliedPronunciationEntryIds)
+    }
+
+    @Test
     fun preparationWithoutEvidencePreservesText() {
         val source = "Tiri studying Biology today."
         val prepared = prepareShadecodeSpeechSynthesis(
