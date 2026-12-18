@@ -55,6 +55,26 @@ function Invoke-MsiNonQuery([string]$Sql) {
     }
 }
 
+function Insert-MsiRecord([string]$TableName, [string[]]$Values) {
+    $script:stage = "open MSI table '$TableName' for record insertion"
+    $sql = "SELECT * FROM $tick" + $TableName + "$tick"
+    $view = $script:database.OpenView($sql)
+    if ($null -eq $view) { throw "Windows Installer returned no view for SQL: $sql" }
+    try {
+        $view.Execute()
+        $record = $script:installer.CreateRecord($Values.Count)
+        for ($index = 0; $index -lt $Values.Count; $index++) {
+            $record.StringData($index + 1) = $Values[$index]
+        }
+        $script:stage = "insert record into MSI table '$TableName'"
+        # msiViewModifyInsert = 1. Use the Windows Installer view API rather
+        # than INSERT SQL, which is rejected by the MSI SQL parser.
+        $view.Modify(1, $record)
+    } finally {
+        $view.Close()
+    }
+}
+
 function Test-MsiTableExists([string]$TableName) {
     $script:stage = "check whether MSI table '$TableName' exists"
     # The WindowsInstaller COM automation object does not expose the native
@@ -129,17 +149,14 @@ try {
     # Windows Installer rejects that operation for this generated table.
 
     $stage = 'insert AppUserModelID row'
-    # Windows Installer supports INSERT INTO for text columns. This avoids
-    # opening a result-set view solely to call Modify(Insert), which has been
-    # unreliable for this generated MSI table on the hosted Windows runner.
-    $insert = "INSERT INTO $tick" + "MsiShortcutProperty" + "$tick (" +
-        "$tick" + "MsiShortcutProperty" + "$tick, " +
-        "$tick" + "Shortcut_" + "$tick, " +
-        "$tick" + "PropertyKey" + "$tick, " +
-        "$tick" + "PropVariantValue" + "$tick) VALUES (" +
-        "'ShadecodeStudentAppUserModelId', '$shortcutKey', " +
-        "'System.AppUserModel.ID', 'com.shadecode.student.desktop')"
-    Invoke-MsiNonQuery $insert
+    # Insert through the Windows Installer view API. MSI SQL does not
+    # accept INSERT statements through OpenView on this generated table.
+    Insert-MsiRecord 'MsiShortcutProperty' @(
+        'ShadecodeStudentAppUserModelId',
+        $shortcutKey,
+        'System.AppUserModel.ID',
+        'com.shadecode.student.desktop'
+    )
 
     $stage = 'verify AppUserModelID row'
     $propertyRows = @(Export-MsiTableRows 'MsiShortcutProperty')
