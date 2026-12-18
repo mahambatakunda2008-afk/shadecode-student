@@ -93,7 +93,7 @@ class NativeApi {
     /** Lists only the signed-in learner's own pronunciation contributions. */
     fun loadMySpeechPronunciationContributions(session: NativeSession): JSONArray {
         val body = JSONObject().put("action", "list_mine")
-        return JSONArray(
+        val response = JSONObject(
             request(
                 "POST",
                 "/functions/v1/native-speech-pronunciation",
@@ -102,10 +102,8 @@ class NativeApi {
                 connectTimeoutMs = 10_000,
                 readTimeoutMs = 15_000,
             ),
-        ).let { response ->
-            // Keep the API response shape explicit for callers.
-            response
-        }
+        )
+        return response.optJSONArray("contributions") ?: JSONArray()
     }
 
     /** Returns the authenticated reviewer's pending queue; non-reviewers receive 403. */
