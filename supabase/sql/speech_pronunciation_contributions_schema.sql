@@ -265,7 +265,7 @@ begin
     return false;
   end if;
 
-  insert into public.speech_pronunciation_usage (
+  insert into public.speech_pronunciation_usage as quota (
     user_id, window_started_at, submissions_count, reviews_count
   ) values (
     p_user_id,
@@ -275,26 +275,26 @@ begin
   )
   on conflict (user_id) do update
      set window_started_at = case
-           when public.speech_pronunciation_usage.window_started_at <= now() - interval '1 hour'
+           when quota.window_started_at <= now() - interval '1 hour'
              then now()
-           else public.speech_pronunciation_usage.window_started_at
+           else quota.window_started_at
          end,
          submissions_count = case
-           when public.speech_pronunciation_usage.window_started_at <= now() - interval '1 hour'
+           when quota.window_started_at <= now() - interval '1 hour'
              then case when p_action = 'submit' then 1 else 0 end
-           else public.speech_pronunciation_usage.submissions_count +
+           else quota.submissions_count +
              case when p_action = 'submit' then 1 else 0 end
          end,
          reviews_count = case
-           when public.speech_pronunciation_usage.window_started_at <= now() - interval '1 hour'
+           when quota.window_started_at <= now() - interval '1 hour'
              then case when p_action = 'review' then 1 else 0 end
-           else public.speech_pronunciation_usage.reviews_count +
+           else quota.reviews_count +
              case when p_action = 'review' then 1 else 0 end
          end,
          updated_at = now()
-   where public.speech_pronunciation_usage.window_started_at <= now() - interval '1 hour'
-      or (p_action = 'submit' and public.speech_pronunciation_usage.submissions_count < 8)
-      or (p_action = 'review' and public.speech_pronunciation_usage.reviews_count < 30)
+   where quota.window_started_at <= now() - interval '1 hour'
+      or (p_action = 'submit' and quota.submissions_count < 8)
+      or (p_action = 'review' and quota.reviews_count < 30)
   returning true into allowed;
 
   return coalesce(allowed, false);
