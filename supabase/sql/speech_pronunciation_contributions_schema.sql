@@ -97,17 +97,23 @@ set search_path = pg_catalog, public
 as $$
 declare
   approval_count integer;
-  review_count integer;
+  total_reviews integer;
+  current_revision integer;
+  current_status text;
   has_rejection boolean;
   has_change_request boolean;
 begin
-  update public.speech_pronunciation_contributions
-     set updated_at = now()
+  select revision, status
+    into current_revision, current_status
+    from public.speech_pronunciation_contributions
    where id = new.contribution_id
-   returning revision into review_count;
+   for update;
 
-  if review_count is null or review_count <> new.revision then
+  if current_revision is null or current_revision <> new.revision then
     raise exception 'Review revision no longer matches contribution revision';
+  end if;
+  if current_status <> 'SUBMITTED' then
+    raise exception 'Contribution is no longer accepting reviews';
   end if;
 
   select
@@ -115,7 +121,7 @@ begin
     count(*),
     coalesce(bool_or(decision = 'REJECT'), false),
     coalesce(bool_or(decision = 'REQUEST_CHANGES'), false)
-  into approval_count, review_count, has_rejection, has_change_request
+  into approval_count, total_reviews, has_rejection, has_change_request
   from public.speech_pronunciation_reviews
   where contribution_id = new.contribution_id
     and revision = new.revision;
@@ -124,7 +130,7 @@ begin
      set status = case
        when has_rejection then 'REJECTED'
        when has_change_request then 'NEEDS_CHANGES'
-       when approval_count >= 2 and approval_count = review_count then 'APPROVED'
+       when approval_count >= 2 and approval_count = total_reviews then 'APPROVED'
        else 'SUBMITTED'
      end,
      updated_at = now()
