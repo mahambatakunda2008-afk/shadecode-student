@@ -36,7 +36,7 @@ function Get-MsiRows([object]$Db, [string]$Sql) {
 }
 
 try {
-    $shortcutRows = @(Get-MsiRows $database 'SELECT \`Shortcut\`, \`Name\` FROM \`Shortcut\`')
+    $shortcutRows = @(Get-MsiRows $database 'SELECT `Shortcut`, `Name` FROM `Shortcut`')
     $matches = @($shortcutRows | Where-Object { $_[1] -match '^Shadecode Student(?:\|.*)?$' })
     if ($matches.Count -ne 1) {
         $names = ($shortcutRows | ForEach-Object { $_[1] }) -join ', '
@@ -44,17 +44,17 @@ try {
     }
 
     $shortcutKey = $matches[0][0]
-    $tableRows = @(Get-MsiRows $database "SELECT \`Name\` FROM \`_Tables\` WHERE \`Name\`='MsiShortcutProperty'")
+    $tableRows = @(Get-MsiRows $database "SELECT `Name` FROM `_Tables` WHERE `Name`='MsiShortcutProperty'")
     if ($tableRows.Count -eq 0) {
-        $create = 'CREATE TABLE \`MsiShortcutProperty\` (\`MsiShortcutProperty\` CHAR(72) NOT NULL, \`Shortcut_\` CHAR(72) NOT NULL, \`PropertyKey\` CHAR(72) NOT NULL, \`PropVariantValue\` CHAR(255) NOT NULL, PRIMARY KEY \`MsiShortcutProperty\`)'
+        $create = 'CREATE TABLE `MsiShortcutProperty` (`MsiShortcutProperty` CHAR(72) NOT NULL, `Shortcut_` CHAR(72) NOT NULL, `PropertyKey` CHAR(72) NOT NULL, `PropVariantValue` CHAR(255) NOT NULL, PRIMARY KEY `MsiShortcutProperty`)'
         $view = Invoke-MsiSql $database $create
         $view.Close()
     }
 
-    $delete = Invoke-MsiSql $database "DELETE FROM \`MsiShortcutProperty\` WHERE \`Shortcut_\`='$shortcutKey' AND \`PropertyKey\`='System.AppUserModel.ID'"
+    $delete = Invoke-MsiSql $database "DELETE FROM `MsiShortcutProperty` WHERE `Shortcut_`='$shortcutKey' AND `PropertyKey`='System.AppUserModel.ID'"
     $delete.Close()
 
-    $insert = Invoke-MsiSql $database "INSERT INTO \`MsiShortcutProperty\` (\`MsiShortcutProperty\`, \`Shortcut_\`, \`PropertyKey\`, \`PropVariantValue\`) VALUES ('ShadecodeStudentAppUserModelId', '$shortcutKey', 'System.AppUserModel.ID', 'com.shadecode.student.desktop')"
+    $insert = Invoke-MsiSql $database "INSERT INTO `MsiShortcutProperty` (`MsiShortcutProperty`, `Shortcut_`, `PropertyKey`, `PropVariantValue`) VALUES ('ShadecodeStudentAppUserModelId', '$shortcutKey', 'System.AppUserModel.ID', 'com.shadecode.student.desktop')"
     $insert.Close()
     $database.Commit()
 
