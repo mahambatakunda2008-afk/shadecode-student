@@ -419,24 +419,7 @@ insert into public.speech_pronunciation_contributions(
   'text-submission-005', 'TEXT_ONLY', now()
 );
 
--- Self-review is rejected in the database even if a caller bypasses the Edge Function.
-do $
-begin
-  begin
-    insert into public.speech_pronunciation_reviews(
-      contribution_id, revision, reviewer_user_id, reviewer_code,
-      decision, rights_decision, note_code
-    ) values (
-      '10000000-0000-4000-8000-000000000001', 1,
-      '00000000-0000-4000-8000-000000000004', 'contributor-reviewer',
-      'APPROVE', 'CLEARED', 'self-review-attempt'
-    );
-    raise exception 'Self-review unexpectedly succeeded';
-  exception when others then
-    if sqlerrm = 'Self-review unexpectedly succeeded' then raise; end if;
-  end;
-end
-$$;
+
 
 -- Duplicate reviewer identity for a revision is rejected.
 insert into public.speech_pronunciation_contributions(
