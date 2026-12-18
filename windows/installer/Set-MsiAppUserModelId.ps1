@@ -37,13 +37,13 @@ function Get-MsiRows([object]$Db, [string]$Sql) {
 
 try {
     $shortcutRows = @(Get-MsiRows $database 'SELECT `Shortcut`, `Name` FROM `Shortcut`')
-    $matches = @($shortcutRows | Where-Object { $_[1] -match '^Shadecode Student(?:\|.*)?$' })
-    if ($matches.Count -ne 1) {
+    $shortcutMatches = @($shortcutRows | Where-Object { $_[1] -match '^Shadecode Student(?:\|.*)?$' })
+    if ($shortcutMatches.Count -ne 1) {
         $names = ($shortcutRows | ForEach-Object { $_[1] }) -join ', '
         throw "Expected exactly one 'Shadecode Student' Start Menu shortcut; found $($matches.Count). MSI shortcut names: $names"
     }
 
-    $shortcutKey = $matches[0][0]
+    $shortcutKey = $shortcutMatches[0][0]
     $tableRows = @(Get-MsiRows $database "SELECT `Name` FROM `_Tables` WHERE `Name`='MsiShortcutProperty'")
     if ($tableRows.Count -eq 0) {
         $create = 'CREATE TABLE `MsiShortcutProperty` (`MsiShortcutProperty` CHAR(72) NOT NULL, `Shortcut_` CHAR(72) NOT NULL, `PropertyKey` CHAR(72) NOT NULL, `PropVariantValue` CHAR(255) NOT NULL, PRIMARY KEY `MsiShortcutProperty`)'
