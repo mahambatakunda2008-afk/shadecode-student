@@ -18,6 +18,7 @@ The Android lesson reader can render small, structured educational visuals witho
 - `nativeVectorAnimationProgress` provides deterministic timing and a reduced-motion final-frame path.
 - `renderNativeVectorAscii` creates a bounded 12..80 column, 6..32 row text rendering. It preserves arrow direction (`>`, `<`, `^`, `v`) and scales circle radii independently on each axis. The lesson reader exposes it through a learner-controlled **Text diagram / Show visual** switch, so the fallback is available in the actual lesson flow rather than only as an internal helper.
 - Existing lesson blocks remain valid. A block may optionally include a `visual` object; malformed or absent visuals do not prevent the text lesson from loading.
+- A conservative native compatibility bridge supplies visuals for two exact legacy curriculum statements verified in the live lesson library: the full vector-definition paragraph receives a vector-quantity scene, and a simple-circuit example explicitly mentioning a battery and light bulb receives a simple-circuit scene. Matching is block-type and phrase constrained. Explicit authored visuals always take precedence; broad subject-name guessing is not used.
 
 ## Lesson block contract
 

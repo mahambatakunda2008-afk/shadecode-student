@@ -17,6 +17,13 @@ private fun ve(
 internal fun nativeVectorPreset(name: String): NativeVectorScene? {
     val key = name.trim().lowercase().replace('_', '-')
     val elements = when (key) {
+        "vector-quantity", "vector-diagram" -> listOf(
+            ve("reference-axis", "line", vp(12f, 72f), vp(88f, 72f), palette = "muted"),
+            ve("vector-a", "arrow", vp(18f, 68f), vp(78f, 18f), label = "A", palette = "accent"),
+            ve("magnitude-label", "text", vp(48f, 12f), label = "magnitude", palette = "secondary"),
+            ve("direction-label", "text", vp(20f, 56f), label = "direction theta", palette = "secondary"),
+            ve("tail-label", "text", vp(8f, 82f), label = "tail"),
+        )
         "forces", "force-vector" -> listOf(
             ve("body", "circle", vp(34f, 35f), radius = 9f),
             ve("surface", "line", vp(15f, 44f), vp(65f, 44f), palette = "muted"),

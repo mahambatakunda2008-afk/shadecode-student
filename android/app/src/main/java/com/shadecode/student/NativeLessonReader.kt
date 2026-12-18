@@ -77,6 +77,24 @@ private fun parseStringArray(value: Any?): List<String> = when (value) {
     else -> emptyList()
 }
 
+/**
+ * Conservative bridge for two distinctive legacy curriculum statements.
+ * Never infer a diagram from a broad subject name.
+ */
+internal fun nativeCurriculumVisualForBlock(type: String, content: String): NativeVectorScene? {
+    val normalized = content.lowercase().replace(Regex("\\s+"), " ").trim()
+    val preset = when {
+        type == "text" &&
+            normalized.contains("a vector is a quantity with both magnitude and direction") &&
+            normalized.contains("represented graphically by an arrow") -> "vector-quantity"
+        type == "example" &&
+            normalized.contains("a simple circuit consists of a battery") &&
+            normalized.contains("light bulb") -> "simple-circuit"
+        else -> return null
+    }
+    return nativeVectorPreset(preset)
+}
+
 internal fun parseNativeLessonBlocks(json: String): List<NativeLessonBlock> = runCatching {
     val array = JSONArray(json)
     buildList {
@@ -98,7 +116,11 @@ internal fun parseNativeLessonBlocks(json: String): List<NativeLessonBlock> = ru
                     steps = steps,
                     options = parseStringArray(item.opt("options")),
                     answer = firstText(item, "answer", "correctAnswer").takeIf { it.isNotBlank() },
-                    visual = item.optJSONObject("visual")?.toString()?.let(::parseNativeVectorScene),
+                    visual = item.optJSONObject("visual")?.toString()?.let(::parseNativeVectorScene)
+                        ?: nativeCurriculumVisualForBlock(
+                            firstText(item, "type", "kind").ifBlank { "concept" },
+                            firstText(item, "content", "text", "body", "explanation", "description"),
+                        ),
                     mediaPath = item.optString("storagePath").takeUnless { it == "null" || it.isBlank() },
                     altText = firstText(item, "alt"),
                     caption = firstText(item, "caption"),

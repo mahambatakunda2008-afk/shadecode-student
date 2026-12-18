@@ -318,6 +318,33 @@ class NativeVectorSceneTest {
     }
 
 
+    @Test fun legacyCurriculumBlocksReceiveOnlyPreciselyMatchedNativeVisuals() {
+        val vectors = parseNativeLessonBlocks(
+            """[
+              {"type":"text","content":"A vector is a quantity with both magnitude and direction. It can be represented graphically by an arrow in a coordinate system, with the length of the arrow representing the magnitude and the direction of the arrow representing the direction."},
+              {"type":"example","content":"Find the resultant vector of two vectors by resolving each into x and y components."}
+            ]""",
+        )
+        assertNotNull(vectors[0].visual)
+        assertTrue(vectors[0].visual!!.elements.any { it.id == "vector-a" })
+        assertEquals(null, vectors[1].visual)
+
+        val electricity = parseNativeLessonBlocks(
+            """[
+              {"type":"example","content":"A simple circuit consists of a battery, a wire, and a light bulb. When connected, the bulb turns on."},
+              {"type":"text","content":"Electricity powers homes and electronic devices."}
+            ]""",
+        )
+        assertNotNull(electricity[0].visual)
+        assertTrue(electricity[0].visual!!.description.contains("circuit"))
+        assertEquals(null, electricity[1].visual)
+
+        val explicit = parseNativeLessonBlocks(
+            """[{"type":"text","content":"A vector is a quantity with both magnitude and direction and represented graphically by an arrow.","visual":{"preset":"transverse-wave"}}]""",
+        )
+        assertTrue(explicit.single().visual!!.description.contains("transverse wave"))
+    }
+
     @Test fun strictAuthoringValidationRejectsMalformedScenesWithActionableErrors() {
         val valid = """{"width":100,"height":80,"description":"Valid diagram","elements":[
             {"id":"axis","type":"line","points":[{"x":0,"y":40},{"x":100,"y":40}],"palette":"primary"}
