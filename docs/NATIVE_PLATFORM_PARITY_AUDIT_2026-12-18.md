@@ -1,0 +1,113 @@
+# Native Platform Parity Audit
+
+**Reviewed:** 2026-12-18  
+**Comparison:** web `main` versus `native/windows-port-mainline`  
+**Status:** Initial source-level audit. Not a release certification.
+
+## Release rule
+
+Android and Windows must retain the complete learner-facing capability set available in the web product. Native delivery adds device integration and durable offline continuity; it does not remove online capabilities. When connected, native clients must still provide the applicable cloud AI, curriculum/content, account, synchronization, communication, assessment and service workflows. When disconnected, supported learning and learner-owned work must remain usable locally and reconcile safely later.
+
+A route, Kotlin class, navigation item, or successful compilation is not proof that a complete user workflow works. Every capability below needs end-to-end acceptance evidence before it can be called parity-complete.
+
+## Web product surface observed on `main`
+
+The repository README and App Router tree expose these capability families:
+
+| Capability family | Web source surface observed |
+|---|---|
+| Learner home and onboarding | dashboard, overview, onboarding, baseline, curriculum, subjects, courses |
+| Learning and curriculum | learn, curriculum, courses, subjects, study, revision components |
+| Cortex and learner intelligence | Cortex APIs, intelligence events, analytics, insights, memory insights, recommendations |
+| Assessment and exam workflows | exam-hub, exam-sim, exams, challenges, results, exam sharing |
+| Capture and verification | cortex-verify, workmate, math-checker, math-cortex, SNAP & EXTRACT related workflows |
+| Practical and technical learning | practical-practice, comp-lab, code-lab, virtual-lab |
+| Creation and project work | projects, project components, exports |
+| Study organisation | study-plan, focus, tasks, timetable, goals |
+| Collaboration and communication | studyspace, whatsapp, teacher, teacher-review, join-teacher, challenge |
+| Engagement | achievements, leaderboard, daily challenge, streaks, XP-related components |
+| Career and support | careers, support, feedback |
+| Account and platform | settings, account APIs, sync, offline/PWA, sharing, notifications and exports |
+| School-facing surfaces | teacher, teacher-review, join-teacher and related APIs |
+
+The README also names Cortex, AI-assisted Learn, Exam Simulation, Exam Hub, Cortex Verify, Project Studio, study organisation, gamification and Careers Explorer as the current product surface. The master roadmap explicitly warns that maturity varies. This audit does not promote roadmap or prototype items to shipped status.
+
+## Android source inventory
+
+The native Android branch contains source implementations or dedicated modules for:
+- Dashboard, Learn, practice, timetable, profile and learner setup.
+- Exam Hub and Exam Simulation.
+- Virtual Lab.
+- SNAP & EXTRACT / Verify capture, OCR and editable extraction.
+- Cortex, Cortex Insights, routing/orchestration and cloud Cortex integration.
+- Offline lesson/content sync, task persistence, paper/rubric stores and exam-attempt storage.
+- Notifications, notification sync, teacher messages and announcements.
+- Speech capture, recognition, synthesis and local/cloud speech routing.
+- Local model catalog, model manager and runtime.
+
+The persistent bottom navigation currently exposes Home, Learn, Practice, Extract, Profile and Plan. Other source modules are entered through additional routes/actions in the destination host. Their presence is a source-level finding only; each workflow still needs functional and online/offline verification.
+
+## Windows source inventory
+
+The native Windows client is a Kotlin/Compose desktop application, not a web wrapper. The inspected implementation has functional native screens for:
+- Sign-in and session restoration.
+- Learn, downloaded lesson access and local progress/outbox.
+- Tasks with local persistence.
+- Study plan and one-shot Windows Task Scheduler reminders.
+- Basic Home.
+
+The current Windows navigation also lists Courses, Past papers, Exam Simulation, Focus, Timetable, Insights and Settings, but the inspected destination handler routes the other destinations to a generic scaffold stating that they are not connected to live learner data. The Windows README also records profile/subject onboarding, full profile editing, timetable, papers, assessments, Cortex and notification preferences/recurring reminders as unfinished or incomplete.
+
+## Parity assessment
+
+| Domain | Android | Windows | Required acceptance |
+|---|---|---|---|
+| Sign-in, account and profile | Source exists; verify full lifecycle | Sign-in exists; profile/setup incomplete | Create/sign in, refresh, account switch, sign out, recovery and scoped data |
+| Home/dashboard | Source exists | Basic Home | Real learner state, actionable links, loading/error/empty states |
+| Learn and courses | Learn source exists | Learn is functional; courses scaffold | Full curriculum selection, lessons, practice, media, AI help, save/reopen |
+| Cortex intelligence | Cortex modules exist | Not connected | Cloud + local decisions, evidence provenance, recommendations and measured outcomes |
+| Exam Hub / past papers | Native Exam Hub source exists | Scaffold | Search/download/read papers, mark schemes, provenance and offline access |
+| Exam Simulation | Native source exists | Scaffold | Timed papers, answer writing, autosave, resume, marking and distinct retakes |
+| Verify / SNAP & EXTRACT | OCR/capture source exists | Not connected | Mark + Help modes, correction, source recovery, document handling and evidence handoff |
+| Virtual/practical labs | Native Virtual Lab source exists | Not connected | Experiment workflows, controls, results, graphing and saved work |
+| Projects / StudySpace / Canvas | Not yet proven complete | Not connected | Project planning, evidence, canvas, exports and recovery |
+| Tasks / focus / timetable | Tasks and timetable source exists; focus embedded in Practice | Tasks and study plan functional; timetable scaffold | Recurrence, OS calendar/clock integration, durable reminders and offline edits |
+| Insights / analytics | Cortex Insights source exists | Scaffold | Accurate learner history and evidence-backed analytics |
+| Achievements / leaderboard / challenges | Not yet proven complete | Not connected | Correct scoring, sync, safe sharing and anti-duplication |
+| Careers | Not yet proven | Not connected | Search, save and recommendation workflows |
+| Teacher/parent/school messaging | Announcements and school messages source exists | Not connected | Authenticated conversations, announcements, attachments and notifications |
+| Sharing, files and exports | Platform source needs audit | Not connected | Native share sheet, file picker, import/export and permission handling |
+| Notifications | Android notification center/sync source exists | Reminder adapter exists; delivery/identity gate unresolved | Device delivery, preferences, deep links, recurring schedules and offline queue |
+| Offline and synchronization | Substantial local stores/workers exist; full acceptance pending | SQLite/outbox for selected domains | Fresh-install bootstrap, airplane-mode work, restart recovery, conflict/replay and account isolation |
+| Online capability parity | Must be tested for every applicable service | Not achieved across scaffolded modules | AI/provider routing, cloud services, content refresh, account features and sync retained when connected |
+
+## Build and release evidence
+
+- Shared Kotlin tests, Android debug compilation/unit tests and Windows desktop compilation/persistence tests have passed in prior CI runs.
+- The Android validation workflow previously did not build or upload an APK. The workflow is being extended to build both an installable debug APK and the unsigned releaseApk variant and retain them as CI artifacts. These are validation outputs, not a signed production release.
+- Windows MSI and EXE packaging have succeeded, but the MSI AppUserModelID registration step has failed. The Windows workflow is being changed to retain generated packages as diagnostic artifacts even when that release gate fails. A failed notification identity gate remains a failed job.
+- No source-level audit can substitute for installation and real-device acceptance. Android device testing and Windows installed-app acceptance remain required.
+
+## Branch reconciliation
+
+At this review, `main` and `native/windows-port-mainline` are divergent: native is 94 commits ahead and 153 commits behind main. Do not force-update either branch or perform a blind merge. Reconcile by:
+1. Preserving the native branch and recording its current head.
+2. Reviewing the merge base and the web changes since that base.
+3. Porting web capability contracts, APIs and current product changes into native-compatible shared interfaces where appropriate.
+4. Resolving conflicts by behavior and data-contract review, not by choosing one side wholesale.
+5. Running web and native CI independently, then cross-platform contract tests.
+
+## Release acceptance gates
+
+A native release is not parity-complete until:
+- Every applicable web capability has a native destination and a complete working workflow, not just a screen.
+- Online-only services remain available when connected; offline behavior is additive.
+- Supported offline content is provisioned without requiring each page to be opened first.
+- Local writes survive app/process/device restart and reconnect without loss, duplication or silent overwrite.
+- Account data is isolated and protected; sign-out/account switching cannot expose another learner's local data.
+- Native calendar, clock, notifications, file access, sharing, audio, camera and document workflows use OS integrations where applicable.
+- Android builds produce signed release artifacts and pass installation/upgrade tests on supported devices.
+- Windows MSI/EXE installers install, upgrade, uninstall and deliver notifications correctly on a real Windows machine.
+- Every parity row has a named test, result, and evidence link.
+
+**Current decision:** neither native platform is ready to be described as a full web-parity release. Android has a wider implementation footprint than Windows, but both still require end-to-end parity verification and additional work.
