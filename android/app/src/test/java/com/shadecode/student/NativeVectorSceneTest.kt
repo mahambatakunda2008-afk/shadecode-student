@@ -690,7 +690,7 @@ class NativeVectorSceneTest {
         val work = elements.getValue("work-output").points
         assertTrue(heat.last().x > heat.first().x)
         assertTrue(work.last().x > work.first().x)
-        assertTrue(elements.getValue("system-boundary").points.isEmpty())
+        assertEquals("rect", elements.getValue("system-boundary").type)
         assertTrue(scene.description.contains("Positive Q is into the system"))
         assertTrue(renderNativeVectorAscii(scene, 48, 18).isNotBlank())
     }
