@@ -17,6 +17,7 @@ internal data class ShadecodeSpeechVoicePack(
     val modelFileName: String,
     val tokensFileName: String,
     val lexiconFileName: String,
+    val licenseFileName: String = "LICENSE",
     val licenseId: String,
     val commercialUseAllowed: Boolean,
     val sourceRightsCleared: Boolean,
@@ -32,6 +33,7 @@ internal data class ShadecodeSpeechVoicePack(
         require(modelFileName.isSafeVoicePackFileName())
         require(tokensFileName.isSafeVoicePackFileName())
         require(lexiconFileName.isSafeVoicePackFileName())
+        require(licenseFileName.isSafeVoicePackFileName())
         require(nativeSpeakerReviewerCount >= 0)
     }
 
@@ -65,7 +67,7 @@ internal fun shadecodeSpeechVoicePackIsInstalled(
     val root = runCatching { modelRoot.canonicalFile }.getOrNull() ?: return false
     val directory = runCatching { File(root, pack.packId).canonicalFile }.getOrNull() ?: return false
     if (directory.parentFile != root || !directory.isDirectory) return false
-    return listOf(pack.modelFileName, pack.tokensFileName, pack.lexiconFileName).all { name ->
+    return listOf(pack.modelFileName, pack.tokensFileName, pack.lexiconFileName, pack.licenseFileName).all { name ->
         val file = runCatching { File(directory, name).canonicalFile }.getOrNull() ?: return@all false
         file.parentFile == directory && file.isFile && file.length() > 0L
     }
