@@ -114,6 +114,31 @@ begin
 end
 $$;
 
+-- Inactive reviewer assignments cannot submit decisions.
+update public.speech_pronunciation_reviewers
+   set active = false
+ where user_id = '00000000-0000-4000-8000-000000000003';
+do $
+begin
+  begin
+    insert into public.speech_pronunciation_reviews(
+      contribution_id, revision, reviewer_user_id, reviewer_code,
+      decision, rights_decision, note_code
+    ) values (
+      '10000000-0000-4000-8000-000000000005', 1,
+      '00000000-0000-4000-8000-000000000003', 'reviewer-c',
+      'APPROVE', 'CLEARED', 'inactive-reviewer'
+    );
+    raise exception 'Inactive reviewer unexpectedly succeeded';
+  exception when others then
+    if sqlerrm = 'Inactive reviewer unexpectedly succeeded' then raise; end if;
+  end;
+end
+$;
+update public.speech_pronunciation_reviewers
+   set active = true
+ where user_id = '00000000-0000-4000-8000-000000000003';
+
 -- Duplicate reviewer identity for a revision is rejected.
 insert into public.speech_pronunciation_contributions(
   id, contributor_user_id, written_form, engine_form, language, region_tags,
