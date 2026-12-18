@@ -67,6 +67,88 @@ class NativeApi {
         return Base64.decode(encoded, Base64.DEFAULT)
     }
 
+
+    /** Submit or revise a text-only pronunciation suggestion through the authenticated review API. */
+    fun submitSpeechPronunciation(
+        session: NativeSession,
+        submission: NativeSpeechPronunciationSubmission,
+        existingContributionId: String? = null,
+    ): JSONObject {
+        val body = NativeSpeechPronunciationApiPayload.submission(
+            submission,
+            existingContributionId,
+        )
+        return JSONObject(
+            request(
+                "POST",
+                "/functions/v1/native-speech-pronunciation",
+                body.toString(),
+                accessToken = session.accessToken,
+                connectTimeoutMs = 10_000,
+                readTimeoutMs = 20_000,
+            ),
+        )
+    }
+
+    /** Lists only the signed-in learner's own pronunciation contributions. */
+    fun loadMySpeechPronunciationContributions(session: NativeSession): JSONArray {
+        val body = JSONObject().put("action", "list_mine")
+        return JSONArray(
+            request(
+                "POST",
+                "/functions/v1/native-speech-pronunciation",
+                body.toString(),
+                accessToken = session.accessToken,
+                connectTimeoutMs = 10_000,
+                readTimeoutMs = 15_000,
+            ),
+        ).let { response ->
+            // Keep the API response shape explicit for callers.
+            response
+        }
+    }
+
+    /** Returns the authenticated reviewer's pending queue; non-reviewers receive 403. */
+    fun loadSpeechPronunciationReviewerQueue(session: NativeSession): JSONObject {
+        val body = JSONObject().put("action", "reviewer_queue")
+        return JSONObject(
+            request(
+                "POST",
+                "/functions/v1/native-speech-pronunciation",
+                body.toString(),
+                accessToken = session.accessToken,
+                connectTimeoutMs = 10_000,
+                readTimeoutMs = 15_000,
+            ),
+        )
+    }
+
+    /** Record one independent reviewer decision for the current contribution revision. */
+    fun reviewSpeechPronunciationContribution(
+        session: NativeSession,
+        contributionId: String,
+        decision: ShadecodeSpeechReviewDecision,
+        rightsDecision: ShadecodeSpeechRightsReview,
+        noteCode: String,
+    ): JSONObject {
+        val body = NativeSpeechPronunciationApiPayload.review(
+            contributionId,
+            decision,
+            rightsDecision,
+            noteCode,
+        )
+        return JSONObject(
+            request(
+                "POST",
+                "/functions/v1/native-speech-pronunciation",
+                body.toString(),
+                accessToken = session.accessToken,
+                connectTimeoutMs = 10_000,
+                readTimeoutMs = 20_000,
+            ),
+        )
+    }
+
     fun signIn(email: String, password: String): NativeSession {
         require(baseUrl.isNotBlank() && anonKey.isNotBlank()) { "Native Supabase configuration is missing." }
         val response = request("POST", "/auth/v1/token?grant_type=password", JSONObject().put("email", email).put("password", password).toString())
