@@ -17,7 +17,7 @@ internal class ShadecodeSherpaVitsSpeechEngine(
     private val modelDirectory: File,
     private val modelFileName: String,
     private val tokensFileName: String = "tokens.txt",
-    private val lexiconFileName: String? = null,
+    private val lexiconFileName: String,
     override val engineId: String,
     val declaredLanguageTag: String,
     private val threadCount: Int = 2,
@@ -30,7 +30,7 @@ internal class ShadecodeSherpaVitsSpeechEngine(
         require(declaredLanguageTag.matches(Regex("[a-z]{2,3}(-[A-Za-z0-9]{2,8})?")))
         require(modelFileName.isSafeModelFileName())
         require(tokensFileName.isSafeModelFileName())
-        require(lexiconFileName == null || lexiconFileName.isSafeModelFileName())
+        require(lexiconFileName.isSafeModelFileName())
         require(threadCount in 1..4)
     }
 
@@ -59,13 +59,11 @@ internal class ShadecodeSherpaVitsSpeechEngine(
         require(tokens.parentFile == root && tokens.isFile && tokens.length() > 0L) {
             "Offline voice tokens are missing."
         }
-        val lexicon = lexiconFileName?.let {
-            root.resolve(it).canonicalFile.also { file ->
-                require(file.parentFile == root && file.isFile && file.length() > 0L) {
-                    "Offline voice lexicon is missing."
-                }
-            }?.absolutePath.orEmpty()
-        }.orEmpty()
+        val lexicon = root.resolve(lexiconFileName).canonicalFile.also { file ->
+            require(file.parentFile == root && file.isFile && file.length() > 0L) {
+                "Offline voice lexicon is missing. This VITS adapter does not yet accept pre-phonemized input."
+            }
+        }.absolutePath
 
         val config = OfflineTtsConfig(
             model = OfflineTtsModelConfig(
