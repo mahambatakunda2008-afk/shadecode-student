@@ -5,27 +5,32 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$stage = 'resolve MSI path'
 $resolvedMsi = (Resolve-Path -LiteralPath $MsiPath).Path
+$stage = 'create Windows Installer automation object'
 $installer = New-Object -ComObject WindowsInstaller.Installer
-$database = $installer.OpenDatabase($resolvedMsi, 1) # msiOpenDatabaseModeTransact
+if ($null -eq $installer) { throw 'Windows Installer automation object was not created.' }
+
+$stage = 'open MSI database in transaction mode'
+$database = $installer.OpenDatabase($resolvedMsi, 1)
+if ($null -eq $database) { throw "Windows Installer did not open MSI database: $resolvedMsi" }
 
 function Invoke-MsiSql([object]$Db, [string]$Sql) {
-    try {
-        $view = $Db.OpenView($Sql)
-        if ($null -eq $view) {
-            throw "Windows Installer returned no database view for SQL: $Sql"
-        }
-        $view.Execute()
-        return $view
-    } catch {
-        throw "Windows Installer SQL failed: $Sql. $($_.Exception.Message)"
-    }
+    $script:stage = "open MSI SQL view: $Sql"
+    $view = $Db.OpenView($Sql)
+    if ($null -eq $view) { throw "Windows Installer returned no view for SQL: $Sql" }
+    $script:stage = "execute MSI SQL view: $Sql"
+    $view.Execute()
+    return ,$view
 }
 
 function Get-MsiRows([object]$Db, [string]$Sql) {
     $view = Invoke-MsiSql $Db $Sql
     try {
-        while ($record = $view.Fetch()) {
+        while ($true) {
+            $script:stage = "fetch MSI SQL rows: $Sql"
+            $record = $view.Fetch()
+            if ($null -eq $record) { break }
             $values = @()
             for ($i = 1; $i -le $record.FieldCount; $i++) {
                 $values += $record.StringData($i)
@@ -38,6 +43,7 @@ function Get-MsiRows([object]$Db, [string]$Sql) {
 }
 
 try {
+    $stage = 'read MSI Shortcut table'
     $shortcutRows = @(Get-MsiRows $database 'SELECT `Shortcut`, `Name` FROM `Shortcut`')
     $shortcutMatches = @($shortcutRows | Where-Object { $_[1] -match '^Shadecode Student(?:\|.*)?$' })
     if ($shortcutMatches.Count -ne 1) {
@@ -46,21 +52,29 @@ try {
     }
 
     $shortcutKey = $shortcutMatches[0][0]
+    $stage = 'check for MsiShortcutProperty table'
     $tableRows = @(Get-MsiRows $database "SELECT `Name` FROM `_Tables` WHERE `Name`='MsiShortcutProperty'")
     if ($tableRows.Count -eq 0) {
         $create = 'CREATE TABLE `MsiShortcutProperty` (`MsiShortcutProperty` CHAR(72) NOT NULL, `Shortcut_` CHAR(72) NOT NULL, `PropertyKey` CHAR(72) NOT NULL, `PropVariantValue` CHAR(255) NOT NULL, PRIMARY KEY `MsiShortcutProperty`)'
         $view = Invoke-MsiSql $database $create
-        if ($null -ne $view) { $view.Close() }
+        $view.Close()
     }
 
+    $stage = 'remove any existing AppUserModelID row'
     $delete = Invoke-MsiSql $database "DELETE FROM `MsiShortcutProperty` WHERE `Shortcut_`='$shortcutKey' AND `PropertyKey`='System.AppUserModel.ID'"
-    if ($null -ne $delete) { $delete.Close() }
+    $delete.Close()
 
+    $stage = 'insert AppUserModelID row'
     $insert = Invoke-MsiSql $database "INSERT INTO `MsiShortcutProperty` (`MsiShortcutProperty`, `Shortcut_`, `PropertyKey`, `PropVariantValue`) VALUES ('ShadecodeStudentAppUserModelId', '$shortcutKey', 'System.AppUserModel.ID', 'com.shadecode.student.desktop')"
-    if ($null -ne $insert) { $insert.Close() }
-    $database.Commit()
+    $insert.Close()
 
+    $stage = 'commit MSI database transaction'
+    $database.Commit()
     Write-Host "Registered com.shadecode.student.desktop on MSI shortcut '$shortcutKey'."
+} catch {
+    $details = $_.Exception.Message
+    if ($_.ScriptStackTrace) { $details += "`n$($_.ScriptStackTrace)" }
+    throw "MSI AppUserModelID registration failed during stage '$stage'. $details"
 } finally {
     $database = $null
     $installer = $null
