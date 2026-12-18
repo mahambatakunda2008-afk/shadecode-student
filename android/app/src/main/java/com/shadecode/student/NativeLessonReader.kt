@@ -110,6 +110,11 @@ internal fun nativeCurriculumVisualForBlock(type: String, content: String): Nati
             normalized.contains("lower refractive index") &&
             normalized.contains("critical angle") &&
             normalized.contains("fiber optics") -> "total-internal-reflection"
+        type == "structure" &&
+            normalized.contains("convex (converging) lens") &&
+            normalized.contains("parallel incoming rays inward to a focal point") &&
+            normalized.contains("ray passing through the optical center undeflected") &&
+            normalized.contains("three principal rays") -> "convex-lens"
         else -> return null
     }
     return nativeVectorPreset(preset)

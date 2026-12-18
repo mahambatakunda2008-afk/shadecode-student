@@ -398,6 +398,18 @@ class NativeVectorSceneTest {
         )
         assertNull(unrelatedTir.single().visual)
 
+        val convexLens = parseNativeLessonBlocks(
+            """[{"type":"structure","content":"Optics systems frequently use thin lenses to converge or diverge light rays. A convex (converging) lens is thicker at the center and bends parallel incoming rays inward to a focal point at a distance f, known as the focal length. A concave (diverging) lens is thinner at the center and spreads parallel rays outward as if they originated from a virtual focal point. Geometrical optics analyses these setups using three principal rays: a ray parallel to the axis that passes through (or diverges from) the focal point, a ray passing through the optical center undeflected, and a ray passing through the focal point that emerges parallel to the principal axis."}]""",
+        )
+        assertNotNull(convexLens.single().visual)
+        assertTrue(convexLens.single().visual!!.elements.any { it.id == "parallel-ray" })
+        assertTrue(convexLens.single().visual!!.elements.any { it.id == "centre-ray" })
+        assertTrue(convexLens.single().visual!!.elements.any { it.id == "image" })
+        val unrelatedLens = parseNativeLessonBlocks(
+            """[{"type":"structure","content":"Lenses are transparent optical devices."}]""",
+        )
+        assertNull(unrelatedLens.single().visual)
+
         val unrelatedCellText = parseNativeLessonBlocks(
             """[{"type":"text","content":"Cells are the fundamental structural and functional units of all known living organisms."}]""",
         )
