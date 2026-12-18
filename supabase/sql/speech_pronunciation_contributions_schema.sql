@@ -41,13 +41,13 @@ create table if not exists public.speech_pronunciation_reviews (
   id uuid primary key default gen_random_uuid(),
   contribution_id uuid not null references public.speech_pronunciation_contributions(id) on delete cascade,
   revision integer not null check (revision > 0),
-  reviewer_user_id uuid not null references public.speech_pronunciation_reviewers(user_id) on delete restrict,
+  reviewer_user_id uuid references auth.users(id) on delete set null,
   reviewer_code text not null,
   decision text not null check (decision in ('APPROVE','REQUEST_CHANGES','REJECT')),
   rights_decision text not null check (rights_decision in ('CLEARED','RESTRICTED','PENDING')),
   note_code text not null check (length(note_code) between 3 and 48),
   created_at timestamptz not null default now(),
-  unique (contribution_id, revision, reviewer_user_id),
+  unique (contribution_id, revision, reviewer_user_id),\n  unique (contribution_id, revision, reviewer_code),
   check (decision <> 'APPROVE' or rights_decision = 'CLEARED')
 );
 
