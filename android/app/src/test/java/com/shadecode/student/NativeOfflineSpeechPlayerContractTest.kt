@@ -32,4 +32,14 @@ class NativeOfflineSpeechPlayerContractTest {
         assertEquals(2_147_483_648L, shadecodeUnsignedPlaybackHeadFrames(Int.MIN_VALUE))
         assertEquals(4_294_967_295L, shadecodeUnsignedPlaybackHeadFrames(-1))
     }
+    @Test
+    fun pcmDurationGuardRejectsEmptyInvalidAndOverlongAudio() {
+        assertTrue(isBoundedNativeSpeechPcm(48_000, 48_000))
+        assertTrue(isBoundedNativeSpeechPcm(1_440_000, 48_000))
+        assertFalse(isBoundedNativeSpeechPcm(1_440_001, 48_000))
+        assertFalse(isBoundedNativeSpeechPcm(0, 16_000))
+        assertFalse(isBoundedNativeSpeechPcm(100, 3_999))
+        assertFalse(isBoundedNativeSpeechPcm(100, 48_001))
+    }
+
 }
