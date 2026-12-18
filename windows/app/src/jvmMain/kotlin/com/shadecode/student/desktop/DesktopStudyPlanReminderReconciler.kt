@@ -16,6 +16,7 @@ internal object DesktopStudyPlanReminderReconciler {
         val configuredTime = reminderTime?.takeIf(String::isNotBlank)?.let(LocalTime::parse)
         val previousIds = DesktopReminderRegistry.studyPlanReminderIds()
         val successfulIds = linkedSetOf<String>()
+        val failedIds = linkedSetOf<String>()
         val failures = mutableListOf<String>()
         val now = Instant.now()
         val horizon = now.plusSeconds(90L * 24L * 60L * 60L)
@@ -35,15 +36,16 @@ internal object DesktopStudyPlanReminderReconciler {
                                 triggerAtEpochMillis = trigger.toEpochMilli(),
                             )
                         }.onSuccess { successfulIds += event.id }
-                            .onFailure { failures += "${event.title}: ${it.message ?: "could not schedule"}" }
+                            .onFailure {
+                                failedIds += event.id
+                                failures += "${event.title}: ${it.message ?: "could not schedule"}"
+                            }
                     }
                 }
         }
 
-        val retained = successfulIds + failures.mapNotNull { failure ->
-            // Keep the previous registration when Windows could not replace its task.
-            previousIds.firstOrNull { id -> events.any { it.id == id && failure.startsWith(it.title) } }
-        }
+        // Keep an existing task only when replacing that exact event failed.
+        val retained = successfulIds + (previousIds intersect failedIds)
         (previousIds - retained).forEach { id ->
             runCatching { DesktopReminderScheduler.cancelById(id) }
         }
