@@ -60,6 +60,7 @@ const authenticatedHandler = withSupabase({ auth: "user" }, async (request, ctx)
   if (authError || !user || user.is_anonymous) return json({ error: "Invalid or expired session." }, 401);
   const admin = ctx.supabaseAdmin;
 
+  try {
     let body: Record<string, unknown> | null;
     try {
       body = await readBody(request);
