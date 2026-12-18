@@ -177,10 +177,10 @@ const authenticatedHandler = withSupabase({ auth: "user" }, async (request, ctx)
           .in("contribution_id", ids)
         : { data: [], error: null };
       if (existingReviewError) throw existingReviewError;
-      const reviewedRevision = new Map(
-        (existingReviews ?? []).map((item) => [item.contribution_id, item.revision]),
+      const reviewedRevisions = new Set(
+        (existingReviews ?? []).map((item) => `${item.contribution_id}:${item.revision}`),
       );
-      const pending = queue.filter((item) => reviewedRevision.get(item.id) !== item.revision);
+      const pending = queue.filter((item) => !reviewedRevisions.has(`${item.id}:${item.revision}`));
       return json({ reviewerCode: reviewer.reviewer_code, contributions: pending });
     }
 
