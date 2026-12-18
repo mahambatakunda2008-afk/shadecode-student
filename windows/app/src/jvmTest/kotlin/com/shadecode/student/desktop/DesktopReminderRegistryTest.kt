@@ -30,4 +30,29 @@ class DesktopReminderRegistryTest {
 
         assertNull(DesktopReminderRegistry.all().singleOrNull { it.id == id })
     }
+    @Test
+    fun studyPlanReminderSettingsAndIdsSurviveReloadAndCanBeCleared() {
+        val firstId = "study-plan:test:" + UUID.randomUUID()
+        val secondId = "study-plan:test:" + UUID.randomUUID()
+        val previousIds = DesktopReminderRegistry.studyPlanReminderIds()
+        val previousTime = DesktopReminderRegistry.studyPlanReminderTime()
+
+        try {
+            DesktopReminderRegistry.saveStudyPlanReminderTime("06:35")
+            DesktopReminderRegistry.replaceStudyPlanReminderIds(previousIds + firstId + secondId)
+
+            assertEquals("06:35", DesktopReminderRegistry.studyPlanReminderTime())
+            assertEquals(previousIds + firstId + secondId, DesktopReminderRegistry.studyPlanReminderIds())
+
+            DesktopReminderRegistry.saveStudyPlanReminderTime(null)
+            DesktopReminderRegistry.replaceStudyPlanReminderIds(previousIds)
+
+            assertNull(DesktopReminderRegistry.studyPlanReminderTime())
+            assertEquals(previousIds, DesktopReminderRegistry.studyPlanReminderIds())
+        } finally {
+            DesktopReminderRegistry.saveStudyPlanReminderTime(previousTime)
+            DesktopReminderRegistry.replaceStudyPlanReminderIds(previousIds)
+        }
+    }
+
 }
