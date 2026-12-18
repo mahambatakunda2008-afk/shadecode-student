@@ -30,9 +30,6 @@ class AndroidStudyCalendarAdapter(private val context: Context) : StudyCalendarA
                 putExtra(CalendarContract.Events.EVENT_TIMEZONE, event.timeZoneId)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            if (intent.resolveActivity(context.packageManager) == null) {
-                error("No calendar app is available on this device.")
-            }
             context.startActivity(intent)
             CalendarActionResult(true, "Your calendar app opened. Review and save the event there.")
         }.getOrElse { failure ->
@@ -42,9 +39,6 @@ class AndroidStudyCalendarAdapter(private val context: Context) : StudyCalendarA
 
     override fun openClock(): CalendarActionResult = runCatching {
         val intent = Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (intent.resolveActivity(context.packageManager) == null) {
-            error("No compatible clock app is available on this device.")
-        }
         context.startActivity(intent)
         CalendarActionResult(true, "Opening your device clock.")
     }.getOrElse { failure ->
