@@ -104,6 +104,12 @@ internal fun nativeCurriculumVisualForBlock(type: String, content: String): Nati
             normalized.contains("oscillations occur in a single plane") &&
             normalized.contains("polarizing filter") &&
             normalized.contains("linearly polarized light") -> "polarization"
+        type == "mechanism" &&
+            normalized.contains("total internal reflection") &&
+            normalized.contains("higher refractive index") &&
+            normalized.contains("lower refractive index") &&
+            normalized.contains("critical angle") &&
+            normalized.contains("fiber optics") -> "total-internal-reflection"
         else -> return null
     }
     return nativeVectorPreset(preset)

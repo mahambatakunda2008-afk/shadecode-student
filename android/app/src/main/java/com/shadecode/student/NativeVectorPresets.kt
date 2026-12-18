@@ -134,6 +134,19 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
             ve("nucleus-label", "text", vp(58f, 42f), label = "nucleus"),
             ve("mitochondrion-label", "text", vp(4f, 27f), label = "mitochondrion"),
         )
+        "total-internal-reflection", "tir", "optical-fibre", "optical-fiber" -> listOf(
+            ve("upper-boundary", "line", vp(8f, 30f), vp(92f, 30f), palette = "secondary"),
+            ve("lower-boundary", "line", vp(8f, 76f), vp(92f, 76f), palette = "secondary"),
+            ve("incident-ray", "arrow", vp(10f, 65f), vp(28f, 30f), palette = "accent"),
+            ve("reflected-ray-1", "arrow", vp(28f, 30f), vp(50f, 76f), palette = "accent"),
+            ve("reflected-ray-2", "arrow", vp(50f, 76f), vp(72f, 30f), palette = "accent"),
+            ve("reflected-ray-3", "arrow", vp(72f, 30f), vp(90f, 65f), palette = "accent"),
+            ve("upper-normal", "line", vp(28f, 8f), vp(28f, 52f), palette = "muted"),
+            ve("lower-normal", "line", vp(50f, 54f), vp(50f, 96f), palette = "muted"),
+            ve("core-label", "text", vp(10f, 48f), label = "higher n core"),
+            ve("cladding-label", "text", vp(58f, 12f), label = "lower n"),
+            ve("critical-label", "text", vp(30f, 88f), label = "i > critical angle"),
+        )
         "optics", "reflection" -> listOf(
             ve("mirror", "line", vp(82f, 12f), vp(82f, 88f), palette = "secondary"),
             ve("normal", "line", vp(15f, 50f), vp(94f, 50f), palette = "muted"),
@@ -376,6 +389,7 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
         "circuits", "simple-circuit" -> "A simple closed circuit with a cell and a resistor."
         "particles", "particle-model" -> "A particle model showing particles inside a container."
         "cells", "animal-cell" -> "A simplified animal cell showing its membrane, nucleus and selected organelles."
+        "total-internal-reflection", "tir", "optical-fibre", "optical-fiber" -> "A ray repeatedly reflects inside a higher-index optical-fibre core at angles above the critical angle."
         "optics", "reflection" -> "A plane-mirror ray diagram showing the incident ray, normal and reflected ray."
         "chemistry", "beaker" -> "A beaker containing a solution with a visible liquid level and bubbles."
         "voltaic-cell", "galvanic-cell" -> "A magnesium-copper voltaic cell with two half-cells, a salt bridge and electron flow from anode to cathode."

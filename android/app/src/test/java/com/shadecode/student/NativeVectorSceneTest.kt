@@ -370,6 +370,18 @@ class NativeVectorSceneTest {
         )
         assertNull(unrelatedPolarizationText.single().visual)
 
+        val totalInternalReflection = parseNativeLessonBlocks(
+            """[{"type":"mechanism","content":"Optics phenomena include total internal reflection, which occurs when light travels from a medium with a higher refractive index to one with a lower refractive index. As the angle of incidence increases beyond a specific threshold called the critical angle, the refracted ray disappears entirely, and all light energy reflects back into the denser medium. The critical angle theta_c is derived from Snell's Law by setting the angle of refraction to 90 degrees, resulting in the formula sin(theta_c) = n2 / n1, where n1 is greater than n2. This principle underpins fiber optics and optical communications, allowing light signals to travel long distances through glass cores without leaking out."}]""",
+        )
+        assertNotNull(totalInternalReflection.single().visual)
+        assertTrue(totalInternalReflection.single().visual!!.elements.any { it.id == "upper-boundary" })
+        assertTrue(totalInternalReflection.single().visual!!.elements.any { it.id == "reflected-ray-2" })
+        assertTrue(totalInternalReflection.single().visual!!.description.contains("critical angle"))
+        val unrelatedTir = parseNativeLessonBlocks(
+            """[{"type":"mechanism","content":"Reflection occurs when light bounces off a surface."}]""",
+        )
+        assertNull(unrelatedTir.single().visual)
+
         val unrelatedCellText = parseNativeLessonBlocks(
             """[{"type":"text","content":"Cells are the fundamental structural and functional units of all known living organisms."}]""",
         )
