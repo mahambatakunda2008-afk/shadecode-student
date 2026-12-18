@@ -212,6 +212,23 @@ class NativeVectorSceneTest {
         assertTrue(parallelElements.containsKey("cell-short"))
         assertTrue(parallel.description.contains("connected across a cell"))
         assertTrue(nativeVectorPreset("convex-lens")!!.elements.any { it.id == "refracted-ray" })
+        val lens = nativeVectorPreset("convex-lens")!!
+        val lensElements = lens.elements.associateBy { it.id }
+        val parallelRay = lensElements.getValue("parallel-ray").points
+        val refractedRay = lensElements.getValue("refracted-ray").points
+        val centreRay = lensElements.getValue("centre-ray").points
+        val imageArrow = lensElements.getValue("image").points
+        assertEquals(NativeVectorPoint(60f, 25f), refractedRay.first())
+        assertEquals(NativeVectorPoint(94f, 67f), refractedRay.last())
+        val rightFocus = lensElements.getValue("focus-right").points.single()
+        val focusRatio = (rightFocus.x - refractedRay.first().x) / (refractedRay.last().x - refractedRay.first().x)
+        val focusY = refractedRay.first().y + focusRatio * (refractedRay.last().y - refractedRay.first().y)
+        assertEquals(rightFocus.y, focusY, 0.5f)
+        val centreRatio = (60f - centreRay.first().x) / (centreRay.last().x - centreRay.first().x)
+        assertEquals(50f, centreRay.first().y + centreRatio * (centreRay.last().y - centreRay.first().y), 0.01f)
+        assertEquals(50f, imageArrow.first().y)
+        assertTrue("Real image should be inverted", imageArrow.last().y > imageArrow.first().y)
+        assertTrue(parallelRay.last().y == refractedRay.first().y)
         assertTrue(nativeVectorPreset("projectile-motion")!!.elements.any { it.id == "trajectory" })
         val linear = nativeVectorPreset("linear-function")!!
         assertTrue(linear.elements.any { it.id == "linear-function" })
