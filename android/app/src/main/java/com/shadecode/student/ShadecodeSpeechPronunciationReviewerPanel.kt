@@ -171,10 +171,10 @@ internal fun ShadecodeSpeechPronunciationReviewerPanel(
                         ) { Text("Request changes") }
                         OutlinedButton(
                             onClick = {
-                                decide(item, ShadecodeSpeechReviewDecision.REJECT, ShadecodeSpeechRightsReview.RESTRICTED)
+                                decide(item, ShadecodeSpeechReviewDecision.REJECT, ShadecodeSpeechRightsReview.PENDING)
                             },
                             enabled = !loading,
-                        ) { Text("Reject") }
+                        ) { Text("Reject entry") }
                     }
                 }
             }
