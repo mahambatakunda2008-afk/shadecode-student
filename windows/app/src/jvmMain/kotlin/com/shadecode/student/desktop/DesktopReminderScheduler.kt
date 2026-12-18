@@ -7,20 +7,19 @@ import java.awt.image.BufferedImage
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
+import java.time.DayOfWeek
 import java.time.Instant
+import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.Properties
 import javax.swing.JOptionPane
 
 /**
- * Schedules a one-shot reminder with the Windows Task Scheduler. The task
- * launches the installed Shadecode executable with a data-file argument.
- * This keeps the reminder independent of the main app process.
- *
- * Tasks are created for the current interactive Windows user. They do not
- * attempt to wake a powered-off PC or bypass Windows sign-in.
+ * Schedules reminders with Windows Task Scheduler. Tasks run for the current
+ * interactive user and do not wake a powered-off PC or bypass Windows sign-in.
  */
 object DesktopReminderScheduler {
     data class ScheduledReminder(val taskName: String, val scheduledAtMillis: Long)
@@ -33,36 +32,82 @@ object DesktopReminderScheduler {
     ): ScheduledReminder {
         require(reminderId.isNotBlank() && title.isNotBlank())
         require(triggerAtEpochMillis > System.currentTimeMillis()) { "Reminder time must be in the future." }
-        check(isWindows()) { "Windows scheduled reminders are available in the Windows desktop app." }
-
-        val executable = installedExecutable()
-            ?: error("Install Shadecode Student before scheduling reminders that must work while the app is closed.")
-
         val requested = Instant.ofEpochMilli(triggerAtEpochMillis).atZone(ZoneId.systemDefault())
         val minute = requested.withSecond(0).withNano(0).let {
             if (it.toInstant().toEpochMilli() < triggerAtEpochMillis) it.plusMinutes(1) else it
         }
+        return createTask(reminderId, title, message, minute, recurring = false, days = emptySet())
+    }
+
+    /** Weekly local-time reminder. Day values use java.time.DayOfWeek. */
+    fun scheduleWeekly(
+        reminderId: String,
+        title: String,
+        message: String,
+        localTime: LocalTime,
+        days: Set<DayOfWeek>,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): ScheduledReminder {
+        require(reminderId.isNotBlank() && title.isNotBlank())
+        require(days.isNotEmpty()) { "Choose at least one day for a recurring reminder." }
+        val first = nextWeeklyOccurrence(Instant.now(), localTime, days, zone)
+            ?: error("Could not calculate the next recurring reminder.")
+        return createTask(reminderId, title, message, first, recurring = true, days = days)
+    }
+
+    internal fun nextWeeklyOccurrence(
+        after: Instant,
+        localTime: LocalTime,
+        days: Set<DayOfWeek>,
+        zone: ZoneId,
+    ): ZonedDateTime? {
+        if (days.isEmpty()) return null
+        val now = after.atZone(zone)
+        for (offset in 0L..7L) {
+            val date = now.toLocalDate().plusDays(offset)
+            if (date.dayOfWeek !in days) continue
+            val candidate = ZonedDateTime.of(date, localTime, zone)
+            if (candidate.toInstant().isAfter(after)) return candidate
+        }
+        return null
+    }
+
+    private fun createTask(
+        reminderId: String,
+        title: String,
+        message: String,
+        scheduled: ZonedDateTime,
+        recurring: Boolean,
+        days: Set<DayOfWeek>,
+    ): ScheduledReminder {
+        check(isWindows()) { "Windows scheduled reminders are available in the Windows desktop app." }
+        val executable = installedExecutable()
+            ?: error("Install Shadecode Student before scheduling reminders that must work while the app is closed.")
         val root = reminderDirectory()
         Files.createDirectories(root)
-        val safeKey = MessageDigest.getInstance("SHA-256").digest(reminderId.toByteArray(Charsets.UTF_8))
-            .take(12).joinToString("") { byte -> "%02x".format(byte) }
+        val safeKey = keyFor(reminderId)
         val payload = root.resolve("$safeKey.properties")
         val properties = Properties().apply {
             setProperty("title", title)
             setProperty("message", message)
+            setProperty("recurring", recurring.toString())
         }
         Files.newOutputStream(payload).use { properties.store(it, "Shadecode Student reminder") }
 
-        val taskName = "\\ShadecodeStudent-$safeKey"
-        val action = "\"$executable\" --shadecode-reminder-file \"$payload\""
-        val date = minute.format(DateTimeFormatter.ofPattern("MM/dd/yyyy", Locale.US))
-        val time = minute.format(DateTimeFormatter.ofPattern("HH:mm", Locale.US))
+        val taskName = "\\\\ShadecodeStudent-$safeKey"
+        val action = "\\"$executable\\" --shadecode-reminder-file \\"$payload\\""
+        val date = scheduled.format(DateTimeFormatter.ofPattern("MM/dd/yyyy", Locale.US))
+        val time = scheduled.format(DateTimeFormatter.ofPattern("HH:mm", Locale.US))
+        val args = mutableListOf(
+            "schtasks.exe", "/Create",
+            "/SC", if (recurring) "WEEKLY" else "ONCE",
+        )
+        if (recurring) {
+            args += listOf("/MO", "1", "/D", days.sortedBy { it.value }.joinToString(",") { it.toWindowsDay() })
+        }
+        args += listOf("/SD", date, "/ST", time, "/TN", taskName, "/TR", action, "/F", "/IT")
         val result = runCatching {
-            ProcessBuilder(
-                "schtasks.exe", "/Create", "/SC", "ONCE",
-                "/SD", date, "/ST", time,
-                "/TN", taskName, "/TR", action, "/F", "/IT",
-            ).redirectErrorStream(true).start().let { process ->
+            ProcessBuilder(args).redirectErrorStream(true).start().let { process ->
                 val output = process.inputStream.bufferedReader().use { it.readText() }
                 val exit = process.waitFor()
                 if (exit != 0) error("Windows could not schedule this reminder: $output")
@@ -72,19 +117,18 @@ object DesktopReminderScheduler {
             Files.deleteIfExists(payload)
             throw result.exceptionOrNull()!!
         }
-        return ScheduledReminder(taskName, minute.toInstant().toEpochMilli())
+        return ScheduledReminder(taskName, scheduled.toInstant().toEpochMilli())
     }
 
     fun cancelById(reminderId: String) {
         require(reminderId.isNotBlank())
-        val safeKey = MessageDigest.getInstance("SHA-256").digest(reminderId.toByteArray(Charsets.UTF_8))
-            .take(12).joinToString("") { byte -> "%02x".format(byte) }
-        cancel("\\ShadecodeStudent-$safeKey")
+        val safeKey = keyFor(reminderId)
+        cancel("\\\\ShadecodeStudent-$safeKey")
         Files.deleteIfExists(reminderDirectory().resolve("$safeKey.properties"))
     }
 
     fun cancel(taskName: String) {
-        require(taskName.startsWith("\\ShadecodeStudent-")) { "Not a Shadecode reminder task." }
+        require(taskName.startsWith("\\\\ShadecodeStudent-")) { "Not a Shadecode reminder task." }
         val process = ProcessBuilder("schtasks.exe", "/Delete", "/TN", taskName, "/F")
             .redirectErrorStream(true).start()
         val output = process.inputStream.bufferedReader().use { it.readText() }
@@ -125,7 +169,22 @@ object DesktopReminderScheduler {
         } else {
             JOptionPane.showMessageDialog(null, message, title, JOptionPane.INFORMATION_MESSAGE)
         }
-        Files.deleteIfExists(file)
+        // Weekly tasks reuse the same payload on every occurrence.
+        if (!properties.getProperty("recurring").toBoolean()) Files.deleteIfExists(file)
+    }
+
+    private fun keyFor(id: String): String =
+        MessageDigest.getInstance("SHA-256").digest(id.toByteArray(Charsets.UTF_8))
+            .take(12).joinToString("") { byte -> "%02x".format(byte) }
+
+    private fun DayOfWeek.toWindowsDay(): String = when (this) {
+        DayOfWeek.MONDAY -> "MON"
+        DayOfWeek.TUESDAY -> "TUE"
+        DayOfWeek.WEDNESDAY -> "WED"
+        DayOfWeek.THURSDAY -> "THU"
+        DayOfWeek.FRIDAY -> "FRI"
+        DayOfWeek.SATURDAY -> "SAT"
+        DayOfWeek.SUNDAY -> "SUN"
     }
 
     private fun installedExecutable(): String? =
