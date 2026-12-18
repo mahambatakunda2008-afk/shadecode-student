@@ -40,7 +40,12 @@ internal class ShadecodeSherpaVitsSpeechEngine(
     override fun synthesizePcm(text: String): ShortArray? {
         if (text.isBlank() || text.length > MAX_TEXT_CHARS) return null
         return synchronized(lock) {
-            val audio = runCatching { tts().generate(text) }.getOrNull() ?: return@synchronized null
+            // Do not swallow VM-fatal conditions such as OutOfMemoryError.
+            val audio = try {
+                tts().generate(text)
+            } catch (_: Exception) {
+                return@synchronized null
+            }
             if (audio.sampleRate !in MIN_SAMPLE_RATE..MAX_SAMPLE_RATE) return@synchronized null
             if (audio.samples.isEmpty() || audio.samples.size > MAX_OUTPUT_SAMPLES) return@synchronized null
             shadecodeFloatPcmToShort(audio.samples)
