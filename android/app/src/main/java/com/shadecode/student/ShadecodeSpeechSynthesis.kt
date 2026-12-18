@@ -303,13 +303,10 @@ internal fun ShadecodeSpeechSynthesisControls(
                             } else {
                                 val packId = requireNotNull(selectedOfflinePack).packId
                                 val completed = voiceLifecycle.withInstalledVoice(packId) { engine ->
-                                    val leasedPlayer = NativeOfflineSpeechPlayer(engine)
-                                    try {
-                                        leasedPlayer.speak(chunks)
-                                        true
-                                    } finally {
-                                        leasedPlayer.close()
-                                    }
+                                    // The lifecycle coordinator owns and closes the engine after
+                                    // the playback lease ends. The player only owns its AudioTrack.
+                                    NativeOfflineSpeechPlayer(engine).speak(chunks)
+                                    true
                                 }
                                 check(completed == true) {
                                     "The reviewed offline voice is no longer installed. Refresh the voice list and try again."
