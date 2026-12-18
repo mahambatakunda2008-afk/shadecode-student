@@ -68,6 +68,8 @@ class ShadecodeSpeechVoiceCatalogTest {
             File(packDirectory, pack.tokensFileName).writeText("tokens")
             assertFalse(shadecodeSpeechVoicePackIsInstalled(pack, root))
             File(packDirectory, pack.lexiconFileName).writeText("lexicon")
+            assertFalse(shadecodeSpeechVoicePackIsInstalled(pack, root))
+            File(packDirectory, pack.licenseFileName).writeText("licence")
             assertTrue(shadecodeSpeechVoicePackIsInstalled(pack, root))
         } finally {
             root.deleteRecursively()
