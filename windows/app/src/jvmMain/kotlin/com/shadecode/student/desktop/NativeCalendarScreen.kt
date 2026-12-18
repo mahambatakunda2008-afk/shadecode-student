@@ -79,7 +79,7 @@ fun NativeCalendarScreen(database: DesktopDatabase) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Next 30 days", color = CalendarWhite, style = MaterialTheme.typography.titleLarge)
-                Text("Saved on this device · " + events.size + " event(s)", color = CalendarMuted)
+                Text("Next 30 days · " + events.size + " event(s) · stored locally", color = CalendarMuted)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = {
                         val chooser = JFileChooser().apply {
@@ -115,7 +115,7 @@ fun NativeCalendarScreen(database: DesktopDatabase) {
                     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF111B30))) {
                         Column(Modifier.padding(18.dp)) {
                             Text("Your calendar is clear.", color = CalendarWhite)
-                            Text("Add a study session or important date. External calendar connections are not enabled yet.", color = CalendarMuted)
+                            Text("Add a study session or important date, or import an .ics calendar file.", color = CalendarMuted)
                         }
                     }
                 } else {
@@ -195,7 +195,7 @@ fun NativeCalendarScreen(database: DesktopDatabase) {
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("Save event") }
                     if (message.isNotBlank()) Text(message, color = CalendarCyan)
-                    Text("External Google, Outlook and .ics connections will appear here after their permission and sync flows are implemented.", color = CalendarMuted, style = MaterialTheme.typography.bodySmall)
+                    Text("Calendar files (.ics) can be imported and exported above. Direct Google Calendar and Outlook account sync will be added separately with explicit sign-in and access permissions.", color = CalendarMuted, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -220,7 +220,7 @@ private fun CalendarEventCard(event: DesktopCalendarEvent, zone: ZoneId, onDelet
                     color = CalendarCyan,
                 )
                 if (event.location.isNotBlank()) Text(event.location, color = CalendarMuted)
-                Text("Local calendar", color = CalendarMuted, style = MaterialTheme.typography.labelSmall)
+                Text(if (event.source == "ics") "Imported .ics event" else "Saved on this device", color = CalendarMuted, style = MaterialTheme.typography.labelSmall)
             }
             Spacer(Modifier.height(4.dp))
             OutlinedButton(onClick = onDelete) { Text("Remove") }
