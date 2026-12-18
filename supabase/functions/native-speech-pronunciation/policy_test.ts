@@ -1,5 +1,6 @@
 import { assertEquals } from "jsr:@std/assert@1.0.14";
 import {
+  filterPendingSpeechPronunciationRevisions,
   validateSpeechPronunciationReview,
   validateSpeechPronunciationSubmission,
 } from "./policy.ts";
@@ -79,4 +80,20 @@ Deno.test("accepts a bounded review decision", () => {
     noteCode: "needs-pronunciation",
   });
   assertEquals(result.ok, true);
+});
+
+
+Deno.test("review queue hides only the exact revision already reviewed", () => {
+  const contributions = [
+    { id: "a", revision: 1 },
+    { id: "a", revision: 2 },
+    { id: "b", revision: 1 },
+  ];
+  const reviews = [
+    { contribution_id: "a", revision: 1 },
+    { contribution_id: "b", revision: 1 },
+  ];
+  assertEquals(filterPendingSpeechPronunciationRevisions(contributions, reviews), [
+    { id: "a", revision: 2 },
+  ]);
 });
