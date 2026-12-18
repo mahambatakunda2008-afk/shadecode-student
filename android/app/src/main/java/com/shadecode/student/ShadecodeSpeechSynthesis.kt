@@ -207,7 +207,10 @@ internal fun ShadecodeSpeechSynthesisControls(
         ShadecodeSpeechVoiceCatalog.availableFor(selectedLanguage)
     }
     val selectedOfflinePack = availableOfflinePacks.firstOrNull()
-    val offlinePlayer = remember(selectedLanguage, selectedOfflinePack?.packId) {
+    val voiceAvailability = remember(selectedLanguage, modelRoot) {
+        ShadecodeSpeechVoiceCatalog.availabilityFor(selectedLanguage, modelRoot)
+    }
+    val offlinePlayer = remember(selectedLanguage, selectedOfflinePack?.packId, voiceAvailability) {
         if (selectedLanguage == ShadecodeSpeechLanguage.ENGLISH_ZIMBABWE) {
             NativeOfflineSpeechPlayer()
         } else {
@@ -251,10 +254,15 @@ internal fun ShadecodeSpeechSynthesisControls(
                                 textConsent = false
                                 status = if (language == ShadecodeSpeechLanguage.ENGLISH_ZIMBABWE) {
                                     "English voice options are available."
-                                } else if (ShadecodeSpeechVoiceCatalog.availableFor(language).isNotEmpty()) {
-                                    "An evaluated offline ${ShadecodeSpeechVoicePolicy.displayName(language)} voice is available."
                                 } else {
-                                    "No verified ${ShadecodeSpeechVoicePolicy.displayName(language)} voice is available yet. No English voice will be substituted."
+                                    when (ShadecodeSpeechVoiceCatalog.availabilityFor(language, modelRoot)) {
+                                        ShadecodeSpeechVoiceAvailability.INSTALLED ->
+                                            "A reviewed offline ${ShadecodeSpeechVoicePolicy.displayName(language)} voice is installed."
+                                        ShadecodeSpeechVoiceAvailability.APPROVED_NOT_INSTALLED ->
+                                            "A reviewed voice pack exists but is not installed. Pack installation is not enabled in this build."
+                                        ShadecodeSpeechVoiceAvailability.NOT_APPROVED ->
+                                            "No verified ${ShadecodeSpeechVoicePolicy.displayName(language)} voice is available yet. No English voice will be substituted."
+                                    }
                                 }
                             },
                         )
@@ -279,7 +287,11 @@ internal fun ShadecodeSpeechSynthesisControls(
                 onClick = {
                     speechJob = scope.launch {
                         speaking = true
-                        status = "Preparing the built-in English baseline voice…"
+                        status = if (selectedLanguage == ShadecodeSpeechLanguage.ENGLISH_ZIMBABWE) {
+                            "Preparing the built-in English baseline voice…"
+                        } else {
+                            "Preparing the installed ${ShadecodeSpeechVoicePolicy.displayName(selectedLanguage)} voice…"
+                        }
                         try {
                             val chunks = prepareNativeSpeechText(title = "", content = text)
                             val activeOfflinePlayer = requireNotNull(offlinePlayer) {
@@ -339,6 +351,13 @@ internal fun ShadecodeSpeechSynthesisControls(
                     status = "Playback stopped."
                 },
             ) { Text("Stop") }
+        }
+        if (voiceAvailability == ShadecodeSpeechVoiceAvailability.APPROVED_NOT_INSTALLED) {
+            Text(
+                "A reviewed voice pack exists, but its model files are not installed. Installation is not enabled in this build yet.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         if (!languageSupported) {
             Text(
