@@ -14,7 +14,7 @@ const RIGHTS_BASES = new Set(["TEXT_ONLY", "PUBLIC_LICENSE", "SPEAKER_CONSENTED"
 const DECISIONS = new Set(["APPROVE", "REQUEST_CHANGES", "REJECT"]);
 const RIGHTS_DECISIONS = new Set(["CLEARED", "RESTRICTED", "PENDING"]);
 const WORD_RE = /^[\p{L}\p{M}\p{N}]+$/u;
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\nconst SOURCE_REF_RE = /^[a-z0-9][a-z0-9._:/-]{2,239}$/i;
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: corsHeaders });
