@@ -29,6 +29,9 @@ internal data class ShadecodeSpeechVoicePack(
         require(engineId.isNotBlank() && engineId.length <= 96)
         require(languageTag.matches(Regex("[a-z]{2,3}(-[A-Za-z0-9]{2,8})?")))
         require(licenseId.isNotBlank() && licenseId.length <= 120)
+        require(modelFileName.isSafeVoicePackFileName())
+        require(tokensFileName.isSafeVoicePackFileName())
+        require(lexiconFileName.isSafeVoicePackFileName())
         require(nativeSpeakerReviewerCount >= 0)
     }
 
@@ -44,6 +47,30 @@ internal data class ShadecodeSpeechVoicePack(
     }
 }
 
+internal enum class ShadecodeSpeechVoiceAvailability {
+    NOT_APPROVED,
+    APPROVED_NOT_INSTALLED,
+    INSTALLED,
+}
+
+internal fun String.isSafeVoicePackFileName(): Boolean =
+    isNotBlank() && length <= 128 && this != "." && this != ".." &&
+        !contains('/') && !contains('\\') && !contains("..")
+
+internal fun shadecodeSpeechVoicePackIsInstalled(
+    pack: ShadecodeSpeechVoicePack,
+    modelRoot: File,
+): Boolean {
+    if (!pack.releaseEligible) return false
+    val root = runCatching { modelRoot.canonicalFile }.getOrNull() ?: return false
+    val directory = runCatching { File(root, pack.packId).canonicalFile }.getOrNull() ?: return false
+    if (directory.parentFile != root || !directory.isDirectory) return false
+    return listOf(pack.modelFileName, pack.tokensFileName, pack.lexiconFileName).all { name ->
+        val file = runCatching { File(directory, name).canonicalFile }.getOrNull() ?: return@all false
+        file.parentFile == directory && file.isFile && file.length() > 0L
+    }
+}
+
 internal object ShadecodeSpeechVoiceCatalog {
     /**
      * Do not add a pack until its exact model artifact, licence, training-data rights,
@@ -56,6 +83,16 @@ internal object ShadecodeSpeechVoiceCatalog {
     fun availableFor(language: ShadecodeSpeechLanguage): List<ShadecodeSpeechVoicePack> =
         approvedPacks.filter { it.language == language && it.releaseEligible }
 
+    fun availabilityFor(language: ShadecodeSpeechLanguage, modelRoot: File): ShadecodeSpeechVoiceAvailability {
+        val pack = availableFor(language).firstOrNull()
+            ?: return ShadecodeSpeechVoiceAvailability.NOT_APPROVED
+        return if (shadecodeSpeechVoicePackIsInstalled(pack, modelRoot)) {
+            ShadecodeSpeechVoiceAvailability.INSTALLED
+        } else {
+            ShadecodeSpeechVoiceAvailability.APPROVED_NOT_INSTALLED
+        }
+    }
+
     fun createInstalledOfflinePlayer(
         packId: String,
         modelRoot: File,
@@ -67,16 +104,9 @@ internal object ShadecodeSpeechVoiceCatalog {
         modelRoot: File,
     ): ShadecodeSherpaVitsSpeechEngine? {
         val pack = approvedPacks.singleOrNull { it.packId == packId && it.releaseEligible } ?: return null
+        if (!shadecodeSpeechVoicePackIsInstalled(pack, modelRoot)) return null
         val root = modelRoot.canonicalFile
         val directory = File(root, pack.packId).canonicalFile
-        if (directory.parentFile != root || !directory.isDirectory) return null
-        val model = File(directory, pack.modelFileName)
-        val tokens = File(directory, pack.tokensFileName)
-        val lexicon = File(directory, pack.lexiconFileName)
-        if (!model.isFile || model.length() <= 0L ||
-            !tokens.isFile || tokens.length() <= 0L ||
-            !lexicon.isFile || lexicon.length() <= 0L
-        ) return null
         return ShadecodeSherpaVitsSpeechEngine(
             modelDirectory = directory,
             modelFileName = pack.modelFileName,
