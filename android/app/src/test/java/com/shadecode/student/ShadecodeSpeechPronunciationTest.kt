@@ -11,8 +11,8 @@ class ShadecodeSpeechPronunciationTest {
         written: String = "mwana",
         spoken: String = "mwaana",
         language: ShadecodeSpeechLanguage = ShadecodeSpeechLanguage.SHONA,
-        region: Set<String> = setOf("general"),
-        register: ShadecodeSpeechRegister = ShadecodeSpeechRegister.CONVERSATIONAL,
+        region: Set<String> = emptySet(),
+        register: ShadecodeSpeechRegister = ShadecodeSpeechRegister.UNKNOWN,
         review: ShadecodeSpeechKnowledgeReview = ShadecodeSpeechKnowledgeReview.APPROVED_FOR_RELEASE,
         reviewers: Set<String> = setOf("native-a", "native-b"),
     ) = ShadecodeSpeechPronunciationEntry(
@@ -40,7 +40,7 @@ class ShadecodeSpeechPronunciationTest {
             source,
             listOf(entry()),
             ShadecodeSpeechLanguage.SHONA,
-            ShadecodeSpeechStyle(register = ShadecodeSpeechRegister.CONVERSATIONAL, regionHint = "general"),
+            ShadecodeSpeechStyle(register = ShadecodeSpeechRegister.CONVERSATIONAL),
         )
 
         assertEquals(source, result.originalText)
