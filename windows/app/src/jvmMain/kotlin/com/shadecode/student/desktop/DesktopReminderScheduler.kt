@@ -94,7 +94,7 @@ object DesktopReminderScheduler {
         }
         Files.newOutputStream(payload).use { properties.store(it, "Shadecode Student reminder") }
 
-        val taskName = "\\\\ShadecodeStudent-$safeKey"
+        val taskName = "\\ShadecodeStudent-$safeKey"
         val action = "\\"$executable\\" --shadecode-reminder-file \\"$payload\\""
         val date = scheduled.format(DateTimeFormatter.ofPattern("MM/dd/yyyy", Locale.US))
         val time = scheduled.format(DateTimeFormatter.ofPattern("HH:mm", Locale.US))
@@ -123,12 +123,12 @@ object DesktopReminderScheduler {
     fun cancelById(reminderId: String) {
         require(reminderId.isNotBlank())
         val safeKey = keyFor(reminderId)
-        cancel("\\\\ShadecodeStudent-$safeKey")
+        cancel("\\ShadecodeStudent-$safeKey")
         Files.deleteIfExists(reminderDirectory().resolve("$safeKey.properties"))
     }
 
     fun cancel(taskName: String) {
-        require(taskName.startsWith("\\\\ShadecodeStudent-")) { "Not a Shadecode reminder task." }
+        require(taskName.startsWith("\\ShadecodeStudent-")) { "Not a Shadecode reminder task." }
         val process = ProcessBuilder("schtasks.exe", "/Delete", "/TN", taskName, "/F")
             .redirectErrorStream(true).start()
         val output = process.inputStream.bufferedReader().use { it.readText() }
