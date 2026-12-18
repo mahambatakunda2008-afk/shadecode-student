@@ -128,6 +128,12 @@ internal fun nativeCurriculumVisualForBlock(type: String, content: String): Nati
             normalized.contains("anode is connected to the positive terminal") &&
             normalized.contains("cathode to the negative terminal") &&
             normalized.contains("opposite to those in a voltaic cell") -> "electrolysis"
+        type == "concept" &&
+            normalized.contains("when waves overlap, the resultant displacement is the algebraic sum of their individual displacements") &&
+            normalized.contains("constructive interference occurs when displacements reinforce") &&
+            normalized.contains("destructive interference occurs when they oppose") &&
+            normalized.contains("sources should be coherent") &&
+            normalized.contains("same frequency and a constant phase difference") -> "superposition-interference"
         type == "example" &&
             normalized.contains("air (refractive index n1 = 1.00)") &&
             normalized.contains("crown glass (refractive index n2 = 1.52)") &&

@@ -238,6 +238,33 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
             ve("wave-two-label", "text", vp(12f, 39f), label = "wave 2"),
             ve("result-label", "text", vp(60f, 15f), label = "resultant"),
         )
+        "superposition-interference", "wave-superposition" -> listOf(
+            // Two separate examples make the algebraic sum visible: in-phase
+            // displacements reinforce, while equal antiphase displacements cancel.
+            ve("constructive-equilibrium", "line", vp(8f, 27f), vp(92f, 27f), palette = "muted"),
+            ve("constructive-wave-one", "polyline",
+                vp(10f, 27f), vp(20f, 21f), vp(30f, 15f), vp(40f, 21f), vp(50f, 27f),
+                vp(60f, 33f), vp(70f, 39f), vp(80f, 33f), vp(90f, 27f), palette = "secondary"),
+            ve("constructive-wave-two", "polyline",
+                vp(10f, 27f), vp(20f, 21f), vp(30f, 15f), vp(40f, 21f), vp(50f, 27f),
+                vp(60f, 33f), vp(70f, 39f), vp(80f, 33f), vp(90f, 27f), palette = "secondary"),
+            ve("constructive-resultant", "polyline",
+                vp(10f, 27f), vp(20f, 15f), vp(30f, 3f), vp(40f, 15f), vp(50f, 27f),
+                vp(60f, 39f), vp(70f, 51f), vp(80f, 39f), vp(90f, 27f), palette = "accent"),
+            ve("constructive-label", "text", vp(8f, 7f), label = "constructive: reinforce", palette = "accent"),
+            ve("constructive-result-label", "text", vp(61f, 8f), label = "larger resultant"),
+            ve("destructive-equilibrium", "line", vp(8f, 75f), vp(92f, 75f), palette = "muted"),
+            ve("destructive-wave-one", "polyline",
+                vp(10f, 75f), vp(20f, 69f), vp(30f, 63f), vp(40f, 69f), vp(50f, 75f),
+                vp(60f, 81f), vp(70f, 87f), vp(80f, 81f), vp(90f, 75f), palette = "secondary"),
+            ve("destructive-wave-two", "polyline",
+                vp(10f, 75f), vp(20f, 81f), vp(30f, 87f), vp(40f, 81f), vp(50f, 75f),
+                vp(60f, 69f), vp(70f, 63f), vp(80f, 69f), vp(90f, 75f), palette = "secondary"),
+            ve("destructive-resultant", "line", vp(10f, 75f), vp(90f, 75f), palette = "accent"),
+            ve("destructive-label", "text", vp(8f, 56f), label = "destructive: oppose", palette = "accent"),
+            ve("destructive-result-label", "text", vp(61f, 57f), label = "zero resultant"),
+            ve("superposition-label", "text", vp(8f, 96f), label = "resultant = displacement sum", palette = "secondary"),
+        )
         "destructive-interference", "wave-cancellation" -> listOf(
             ve("equilibrium", "line", vp(8f, 52f), vp(92f, 52f), palette = "muted"),
             ve("wave-one", "polyline",
@@ -439,6 +466,7 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
         "longitudinal-wave", "longitudinal" -> "A longitudinal particle model showing compressions and rarefactions along the direction of energy transfer."
         "diffraction", "diffraction-wave" -> "Plane wavefronts pass through a narrow gap and spread into the region beyond the barrier."
         "coherent-sources", "coherent-wave-sources" -> "Two coherent point sources emit equal-frequency wavefronts with a constant phase difference."
+        "superposition-interference", "wave-superposition" -> "Two wave examples compare constructive reinforcement with destructive cancellation, illustrating the algebraic sum of displacements."
         "waves", "transverse-wave" -> "A transverse wave showing its equilibrium line, crest and amplitude."
         "graphs", "coordinate-graph" -> "A coordinate graph with labelled axes and a rising curve."
         "linear-graph", "line-graph", "linear-function" -> "A straight-line graph crossing the origin, with axes and a reference grid."

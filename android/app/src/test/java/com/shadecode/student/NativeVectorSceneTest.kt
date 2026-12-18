@@ -170,7 +170,7 @@ class NativeVectorSceneTest {
     }
 
     @Test fun namedCurriculumPresetsResolveToBoundedScenes() {
-        val names = listOf("forces", "waves", "longitudinal-wave", "graphs", "linear-graph", "quadratic-graph", "electrolysis", "refraction", "wave-interference", "destructive-interference", "circuits", "particles", "flowchart", "cells", "optics", "chemistry", "computing", "plant-cell", "titration", "series-circuit", "parallel-circuit", "convex-lens", "projectile-motion", "algorithm-trace", "total-internal-reflection", "tir", "optical-fibre", "optical-fiber")
+        val names = listOf("forces", "waves", "longitudinal-wave", "graphs", "linear-graph", "quadratic-graph", "electrolysis", "refraction", "wave-interference", "destructive-interference", "superposition-interference", "circuits", "particles", "flowchart", "cells", "optics", "chemistry", "computing", "plant-cell", "titration", "series-circuit", "parallel-circuit", "convex-lens", "projectile-motion", "algorithm-trace", "total-internal-reflection", "tir", "optical-fibre", "optical-fiber")
         names.forEach { name ->
             val scene = nativeVectorPreset(name)
                 ?: throw AssertionError("Missing preset: $name")
@@ -533,6 +533,36 @@ class NativeVectorSceneTest {
         assertEquals("constant phase difference", elements.getValue("phase-label").label)
         assertTrue(scene.description.contains("coherent point sources"))
         assertTrue(renderNativeVectorAscii(scene, 48, 18).isNotBlank())
+    }
+
+    @Test fun superpositionPresetShowsReinforcementAndCancellationTogether() {
+        val scene = nativeVectorPreset("superposition-interference")!!
+        val elements = scene.elements.associateBy { it.id }
+        val first = elements.getValue("constructive-wave-one").points
+        val second = elements.getValue("constructive-wave-two").points
+        val reinforced = elements.getValue("constructive-resultant").points
+        assertEquals(first, second)
+        assertEquals(15f, first[2].y)
+        assertEquals(3f, reinforced[2].y)
+        val opposing = elements.getValue("destructive-wave-two").points
+        val original = elements.getValue("destructive-wave-one").points
+        assertEquals(75f, original[4].y)
+        assertEquals(75f, opposing[4].y)
+        assertEquals(NativeVectorPoint(10f, 75f), elements.getValue("destructive-resultant").points.first())
+        assertEquals("zero resultant", elements.getValue("destructive-result-label").label)
+        assertTrue(scene.description.contains("algebraic sum"))
+        assertTrue(renderNativeVectorAscii(scene, 48, 18).isNotBlank())
+    }
+
+    @Test fun mixedSuperpositionConceptMapsOnlyWhenAllThreeIdeasArePresent() {
+        val exact = "When waves overlap, the resultant displacement is the algebraic sum of their individual displacements. Constructive interference occurs when displacements reinforce; destructive interference occurs when they oppose. For sustained clear interference, the sources should be coherent, meaning they have the same frequency and a constant phase difference."
+        val mapped = nativeCurriculumVisualForBlock("concept", exact)
+        assertNotNull(mapped)
+        assertTrue(mapped!!.elements.any { it.id == "constructive-resultant" })
+        assertTrue(mapped.elements.any { it.id == "destructive-resultant" })
+        assertNull(nativeCurriculumVisualForBlock("text", exact))
+        assertNull(nativeCurriculumVisualForBlock("concept", exact.replace("destructive interference occurs when they oppose", "destructive interference is another wave effect")))
+        assertNull(nativeCurriculumVisualForBlock("concept", exact.replace("same frequency and a constant phase difference", "same frequency")))
     }
 
     @Test fun coherentSourcesPresetRemainsExplicitForMixedSuperpositionExplanation() {
