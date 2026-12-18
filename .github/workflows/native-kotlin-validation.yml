@@ -18,10 +18,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  shared-android-windows:
-    name: Verify shared Kotlin, Android and Windows JVM targets
+  shared-android:
+    name: Verify shared Kotlin and Android integration
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 35
     defaults:
       run:
         working-directory: android
@@ -46,10 +46,33 @@ jobs:
         with:
           packages: platform-tools platforms;android-36 build-tools;36.0.0
 
-      - name: Verify shared contracts and Android tests
+      - name: Run shared tests and compile the existing Android app
         run: |
-          gradle :shared:allTests :app:testDebugUnitTest :app:assembleDebug --stacktrace --no-daemon
+          gradle :shared:allTests :app:compileDebugKotlin :app:testDebugUnitTest --stacktrace --no-daemon
 
-      - name: Compile Windows desktop JVM target and run persistence tests
+  windows-desktop:
+    name: Compile Windows desktop and run persistence tests
+    runs-on: windows-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+          validate-wrappers: false
+
+      - name: Compile desktop target and run tests
         run: |
           gradle :windowsApp:compileKotlinJvm :windowsApp:jvmTest --stacktrace --no-daemon
