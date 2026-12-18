@@ -1,7 +1,7 @@
 package com.shadecode.student
 
 import java.io.File
-import java.util.UUID
+import java.nio.file.Files
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -48,7 +48,9 @@ internal class ShadecodeSpeechVoicePackLifecycle(
         val pack = ShadecodeSpeechVoiceCatalog.approvedPack(packId) ?: return@withLock false
         val root = runCatching { voiceRoot.canonicalFile }.getOrNull() ?: return@withLock false
         if (!root.exists() || !root.isDirectory || root == File("/")) return@withLock false
-        val target = runCatching { File(root, pack.packId).canonicalFile }.getOrNull()
+        val rawTarget = File(root, pack.packId)
+        if (Files.isSymbolicLink(rawTarget.toPath())) return@withLock false
+        val target = runCatching { rawTarget.canonicalFile }.getOrNull()
             ?: return@withLock false
         if (target.parentFile != root || target == root || !target.isDirectory) return@withLock false
 
@@ -66,7 +68,8 @@ internal class ShadecodeSpeechVoicePackLifecycle(
             val isStagingOrBackup = approvedIds.any { id ->
                 name.startsWith(".$id.staging-") || name.startsWith(".$id.backup-")
             }
-            if (isStagingOrBackup && child.canonicalFile.parentFile == root && child.deleteRecursively()) {
+            if (isStagingOrBackup && !Files.isSymbolicLink(child.toPath()) &&
+                child.canonicalFile.parentFile == root && child.deleteRecursively()) {
                 removed++
             }
         }
