@@ -69,6 +69,8 @@ fun DesktopEntry() {
         account != null -> LearningWorkspace(
             accountEmail = account!!.session.email,
             accountId = account!!.session.userId,
+            session = account!!.session,
+            config = config,
             database = requireNotNull(accountManager.currentDatabase()),
             contentRevision = contentRevision,
             syncMessage = syncMessage,
