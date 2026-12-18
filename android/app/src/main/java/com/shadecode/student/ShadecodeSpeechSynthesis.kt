@@ -304,7 +304,11 @@ internal fun ShadecodeSpeechSynthesisControls(
                             "Preparing the installed ${ShadecodeSpeechVoicePolicy.displayName(selectedLanguage)} voice…"
                         }
                         try {
-                            val chunks = prepareNativeSpeechText(title = "", content = text)
+                            val preparation = prepareShadecodeSpeechSynthesis(
+                                originalText = text,
+                                language = selectedLanguage,
+                            )
+                            val chunks = preparation.chunks
                             if (selectedLanguage == ShadecodeSpeechLanguage.ENGLISH_ZIMBABWE) {
                                 requireNotNull(offlinePlayer) {
                                     "The built-in English voice is unavailable."
