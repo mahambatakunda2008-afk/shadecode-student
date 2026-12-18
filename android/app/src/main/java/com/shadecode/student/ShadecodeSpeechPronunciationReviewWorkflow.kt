@@ -1,5 +1,7 @@
 package com.shadecode.student
 
+import java.util.Locale
+
 /**
  * Text-only contribution and moderation workflow for pronunciation hints.
  *
@@ -46,7 +48,7 @@ internal data class ShadecodeSpeechPronunciationContribution(
         require(regionTags.size <= 12 && regionTags.all { it.isNotBlank() && it.length <= 48 })
         require(sourceReference.isNotBlank() && sourceReference.length <= 240)
         require(reviews.size <= 20)
-        require(reviews.map { it.reviewerPseudonym.trim().lowercase() }.distinct().size == reviews.size)
+        require(reviews.map { it.reviewerPseudonym.trim().lowercase(Locale.ROOT) }.distinct().size == reviews.size)
     }
 
     val independentApprovalCount: Int
