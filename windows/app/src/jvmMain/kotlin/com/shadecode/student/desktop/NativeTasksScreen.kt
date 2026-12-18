@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.shadecode.student.desktop.storage.DesktopCalendarEvent
 import com.shadecode.student.desktop.storage.DesktopDatabase
 import com.shadecode.student.desktop.storage.DesktopTask
 import java.util.UUID
@@ -66,7 +67,7 @@ fun NativeTasksScreen(database: DesktopDatabase, contentRevision: Int) {
                     placeholder = { Text("2026-12-20 16:30") },
                     singleLine = true,
                 )
-                Text("Use your Windows local time: YYYY-MM-DD HH:MM. A reminder is scheduled before the due time.", color = Color(0xFF9AAAC2), style = MaterialTheme.typography.bodySmall)
+                Text("Use your Windows local time: YYYY-MM-DD HH:MM. Deadlines also appear in Calendar, with one reminder scheduled before the due time.", color = Color(0xFF9AAAC2), style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
@@ -100,6 +101,7 @@ fun NativeTasksScreen(database: DesktopDatabase, contentRevision: Int) {
                                     updatedAt = now,
                                 )
                                 database.saveTask(task)
+                                syncTaskDeadlineToCalendar(database, task)
                                 if (dueAt != null) {
                                     val reminderAt = maxOf(System.currentTimeMillis() + 60_000L, dueAt - 15 * 60_000L).coerceAtMost(dueAt)
                                     runCatching {
@@ -148,7 +150,9 @@ fun NativeTasksScreen(database: DesktopDatabase, contentRevision: Int) {
                             Checkbox(
                                 checked = task.completed,
                                 onCheckedChange = { checked ->
-                                    database.saveTask(task.copy(completed = checked, updatedAt = System.currentTimeMillis()))
+                                    val updatedTask = task.copy(completed = checked, updatedAt = System.currentTimeMillis())
+                                    database.saveTask(updatedTask)
+                                    syncTaskDeadlineToCalendar(database, updatedTask)
                                     if (checked) {
                                         runCatching { DesktopReminderScheduler.cancelById("task:" + task.id) }
                                     } else if (task.dueAt != null && task.dueAt > System.currentTimeMillis()) {
@@ -175,6 +179,7 @@ fun NativeTasksScreen(database: DesktopDatabase, contentRevision: Int) {
                             }
                             OutlinedButton(onClick = {
                                 runCatching { DesktopReminderScheduler.cancelById("task:" + task.id) }
+                                database.deleteCalendarEvent("task-deadline:" + task.id)
                                 database.deleteTask(task.id)
                                 revision++
                             }) { Text("Delete") }
@@ -184,4 +189,29 @@ fun NativeTasksScreen(database: DesktopDatabase, contentRevision: Int) {
             }
         }
     }
+}
+
+
+/** Keep a task's due instant visible in the local calendar without creating a second reminder. */
+private fun syncTaskDeadlineToCalendar(database: DesktopDatabase, task: DesktopTask) {
+    val eventId = "task-deadline:" + task.id
+    val dueAt = task.dueAt
+    if (task.completed || dueAt == null) {
+        database.deleteCalendarEvent(eventId)
+        return
+    }
+    database.saveCalendarEvent(
+        DesktopCalendarEvent(
+            id = eventId,
+            source = "task",
+            externalId = task.id,
+            title = task.title,
+            description = listOf("Task deadline", task.notes).filter(String::isNotBlank).joinToString("\n"),
+            startAt = dueAt,
+            endAt = dueAt + 30 * 60_000L,
+            allDay = false,
+            timeZoneId = ZoneId.systemDefault().id,
+            updatedAt = task.updatedAt,
+        ),
+    )
 }
