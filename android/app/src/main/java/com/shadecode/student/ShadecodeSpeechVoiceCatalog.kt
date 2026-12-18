@@ -18,6 +18,7 @@ internal data class ShadecodeSpeechVoicePack(
     val tokensFileName: String,
     val lexiconFileName: String,
     val licenseFileName: String = "LICENSE",
+    val archiveManifest: ShadecodeSpeechModelPackManifest,
     val licenseId: String,
     val commercialUseAllowed: Boolean,
     val sourceRightsCleared: Boolean,
@@ -34,8 +35,13 @@ internal data class ShadecodeSpeechVoicePack(
         require(tokensFileName.isSafeVoicePackFileName())
         require(lexiconFileName.isSafeVoicePackFileName())
         require(licenseFileName.isSafeVoicePackFileName())
+        require(archiveManifest.packId == packId)
+        require(archiveManifest.requiredFiles == setOf(modelFileName, tokensFileName, lexiconFileName, licenseFileName))
         require(nativeSpeakerReviewerCount >= 0)
     }
+
+    fun matchesApprovedArchive(candidate: ShadecodeSpeechModelPackManifest): Boolean =
+        archiveManifest == candidate
 
     val releaseEligible: Boolean
         get() = commercialUseAllowed &&
