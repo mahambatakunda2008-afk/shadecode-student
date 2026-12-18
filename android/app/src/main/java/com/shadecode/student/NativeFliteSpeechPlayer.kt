@@ -11,11 +11,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/**
- * App-owned offline Flite synthesis and PCM playback.
- *
- * No Android TextToSpeech service or network voice provider is used.
- */
+/** App-owned offline PCM synthesis and playback. No Android TextToSpeech service is used. */
 internal object NativeFliteEngine {
     init {
         System.loadLibrary("shadecode_cortex_native")
@@ -44,9 +40,9 @@ internal class FliteEnglishBaselineEngine : ShadecodeAudioEngine {
         NativeFliteEngine.nativeSynthesize(text)
 }
 
-internal class NativeFliteSpeechPlayer(
+internal class NativeOfflineSpeechPlayer(
     private val engine: ShadecodeAudioEngine = FliteEnglishBaselineEngine(),
-) {
+) : AutoCloseable {
     private val playbackMutex = Mutex()
 
     @Volatile
@@ -128,4 +124,12 @@ internal class NativeFliteSpeechPlayer(
         runCatching { track.flush() }
         runCatching { track.stop() }
     }
+
+    override fun close() {
+        stop()
+        (engine as? AutoCloseable)?.close()
+    }
 }
+
+/** Compatibility name for existing Student screens while engines are migrated. */
+internal typealias NativeFliteSpeechPlayer = NativeOfflineSpeechPlayer
