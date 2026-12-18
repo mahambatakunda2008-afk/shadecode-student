@@ -52,7 +52,7 @@ class StudyReminderWorker(
             )
         }
         val notification = NotificationCompat.Builder(applicationContext, channelId)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_shadecode)
             .setContentTitle(title)
             .setContentText(subject)
             .setStyle(NotificationCompat.BigTextStyle().bigText(subject))
