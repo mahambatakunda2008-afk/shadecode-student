@@ -1,6 +1,6 @@
 begin;
-set local role service_role;
 
+-- Trusted fixture setup runs as the database owner, not as the Edge Function role.
 insert into auth.users(id) values
  ('00000000-0000-4000-8000-000000000001'),
  ('00000000-0000-4000-8000-000000000002'),
@@ -14,6 +14,8 @@ insert into public.speech_pronunciation_reviewers(user_id, reviewer_code, active
  ('00000000-0000-4000-8000-000000000003', 'reviewer-c', true),
  ('00000000-0000-4000-8000-000000000004', 'contributor-reviewer', true)
 on conflict (user_id) do nothing;
+
+set local role service_role;
 
 -- Client roles receive no direct table access; the Edge Function's server role does.
 do $$
