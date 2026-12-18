@@ -202,6 +202,7 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
             ve("battery-top", "line", vp(40f, 9f), vp(52f, 9f)),
             ve("battery-long", "line", vp(52f, 4f), vp(52f, 14f), palette = "secondary"),
             ve("battery-short", "line", vp(57f, 6f), vp(57f, 12f), palette = "secondary"),
+            ve("battery-right-lead", "line", vp(57f, 9f), vp(60f, 9f)),
             ve("bubble-left-1", "circle", vp(36f, 48f), radius = 2f, palette = "accent"),
             ve("bubble-left-2", "circle", vp(35f, 39f), radius = 2f, palette = "accent"),
             ve("bubble-right-1", "circle", vp(64f, 46f), radius = 2f, palette = "accent"),

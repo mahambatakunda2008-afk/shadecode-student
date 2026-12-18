@@ -211,6 +211,11 @@ class NativeVectorSceneTest {
         assertTrue(parabola.description.contains("y = x squared"))
         assertTrue(nativeVectorPreset("electrolytic-cell")!!.elements.any { it.id == "anode-label" })
         assertTrue(nativeVectorPreset("electrolysis")!!.elements.any { it.id == "cathode-label" })
+        val electrolysis = nativeVectorPreset("electrolysis")!!
+        val batteryRightLead = electrolysis.elements.first { it.id == "battery-right-lead" }
+        assertEquals(listOf(NativeVectorPoint(57f, 9f), NativeVectorPoint(60f, 9f)), batteryRightLead.points)
+        assertTrue(electrolysis.elements.any { it.id == "right-wire" && it.points.last() == NativeVectorPoint(60f, 9f) })
+        assertTrue(electrolysis.elements.any { it.id == "battery-short" && it.points.any { point -> point.x == 57f } })
         assertTrue(nativeVectorPreset("refraction")!!.elements.any { it.id == "incident-ray" })
         assertTrue(nativeVectorPreset("refraction")!!.elements.any { it.id == "refracted-ray" })
         val interference = nativeVectorPreset("constructive-interference")!!
