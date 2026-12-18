@@ -131,7 +131,9 @@ try {
     $stage = 'insert AppUserModelID row'
     # Use the Windows Installer view API for row insertion. Its COM Modify
     # operation avoids SQL INSERT parser differences in generated MSI databases.
-    $select = "SELECT $tick" + "MsiShortcutProperty" + "$tick, $tick" + "Shortcut_" + "$tick, $tick" + "PropertyKey" + "$tick, $tick" + "PropVariantValue" + "$tick FROM $tick" + "MsiShortcutProperty" + "$tick"
+    # A wildcard projection avoids MSI SQL parser edge cases when the first
+    # column shares the table name. The table schema is already verified above.
+    $select = "SELECT * FROM $tick" + "MsiShortcutProperty" + "$tick"
     $view = $database.OpenView($select)
     if ($null -eq $view) { throw "Windows Installer returned no view for SQL: $select" }
     try {
