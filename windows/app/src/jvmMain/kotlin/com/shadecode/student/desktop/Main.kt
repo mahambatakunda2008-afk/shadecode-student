@@ -149,7 +149,7 @@ fun LearningWorkspace(accountEmail: String, accountId: String, session: DesktopA
                     Spacer(Modifier.height(26.dp))
                     when (selected) {
                         "Home" -> HomeContent(database, onContinue = { selected = "Learn" }, onPlan = { selected = "Study plan" })
-                        "Learn", "Courses" -> NativeLearnScreen(database = database, accountId = accountId, contentRevision = contentRevision, onProgressSaved = onSyncProgress, onRefreshContent = onRefreshContent)
+                        "Learn", "Courses" -> NativeLearnScreen(database = database, accountId = accountId, session = session, config = config, contentRevision = contentRevision, onProgressSaved = onSyncProgress, onRefreshContent = onRefreshContent)
                         "Tasks" -> NativeTasksScreen(database = database, contentRevision = contentRevision)
                         "Study plan", "Timetable" -> NativeStudyPlanScreen(database = database, contentRevision = contentRevision)
                         "Focus" -> NativeFocusScreen(accountId)
