@@ -290,3 +290,17 @@ This milestone is request-envelope parity only. Provider/runtime parity remains 
 - [x] Recorded provider availability and reliability-control differences in the Cortex contract.
 - [ ] Trace all `callAI` consumers and identify a backend-neutral shared provider operation that preserves multimodal/feature requirements.
 - [ ] Migrate active Web and Android lesson generation to that shared operation without creating a second provider router or routing native through hosted Next.js.
+
+### 13.8 Cortex contract CI and memory parity verification (2026-12-19)
+
+- [x] Verified the latest repository CI run on `c3c1b02e2d2f2703d8d9ea18165f24d69dc0bc8d`: typecheck, lint, tests and Next.js build succeeded.
+- [ ] Wait for and verify the Android App workflow for the same commit; it was still pending at the latest inspection.
+- [x] Distinguished Learn generation-context memory (`/api/learn/memory`) from broader Cortex statistics/insights (`/api/cortex/memory`).
+- [x] Confirmed Android Cortex Insights currently reads selected memory/event tables directly and does not yet implement the full Learn generation-context GET/POST contract.
+- [ ] Add a server-owned native transport for Learn memory GET/POST, reusing the same subject authorization and learner-memory semantics as Web.
+- [ ] Add timestamped, user-scoped offline snapshots and safe replay for memory activity events.
+- [ ] Separately map the broader Cortex statistics/insights response before declaring that API available natively.
+- [ ] Diagnose the scheduled exam-completion outbox workflow failure from its step log before changing secrets or production configuration.
+
+The green Web CI run verifies repository checks only. Android release readiness, complete memory parity, provider parity and the scheduled outbox remain open.
+
