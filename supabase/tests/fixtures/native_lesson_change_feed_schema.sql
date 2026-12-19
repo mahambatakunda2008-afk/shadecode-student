@@ -1,6 +1,7 @@
 -- Minimal isolated PostgreSQL schema for native_lesson_change_feed.test.sql.
 create role anon nologin;
 create role authenticated nologin;
+create role service_role nologin bypassrls;
 
 create schema auth;
 create table auth.users (
@@ -21,7 +22,8 @@ as $$
   select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid;
 $$;
 grant usage on schema auth to authenticated;
-grant execute on function auth.uid() to authenticated;
+grant execute on function auth.uid() to authenticated, service_role;
+grant usage on schema public to service_role;
 
 create table public.subjects (
   id uuid primary key,
@@ -52,4 +54,5 @@ create policy learn_lessons_owner_delete on public.learn_lessons
   for delete to authenticated using (auth.uid() = user_id);
 
 grant select, insert, update, delete on public.learn_lessons to authenticated;
-grant select on public.subjects to authenticated;
+grant select on public.subjects to authenticated, service_role;
+grant select, insert, update, delete on public.learn_lessons to service_role;
