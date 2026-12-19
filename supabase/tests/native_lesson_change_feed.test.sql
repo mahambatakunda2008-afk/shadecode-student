@@ -9,6 +9,8 @@ declare
   v_other_subject uuid := gen_random_uuid();
   v_second_subject uuid := gen_random_uuid();
   v_page_subject uuid := gen_random_uuid();
+  v_stale_subject uuid := gen_random_uuid();
+  v_stale_lesson uuid := gen_random_uuid();
   v_page_revision bigint;
   v_page_count integer;
   v_page_lesson uuid;
@@ -21,6 +23,9 @@ declare
   v_manifest_topics integer;
   v_manifest_lessons bigint;
   v_manifest_bytes bigint;
+  v_stale_count integer;
+  v_stale_deleted boolean;
+  v_stale_payload_count integer;
 begin
   -- TRUNCATE bypasses row-level DELETE triggers and would skip offline tombstones.
   -- API-facing roles must never be able to truncate the lesson source table.
@@ -156,6 +161,20 @@ begin
   where lesson_id=v_lesson order by revision desc limit 1;
   if v_payload->>'subject_id' <> v_second_subject::text then
     raise exception 'Subject reassignment did not publish the new subject entry';
+  end if;
+
+  -- If a lesson is changed and then deleted before the device downloads,
+  -- every historical upsert must be consumable as a tombstone, not a NULL payload.
+  insert into public.learn_lessons(id,user_id,subject_id,topic,title,description,difficulty,progress,blocks)
+  values(v_stale_lesson,v_user,v_stale_subject,'Stale topic','Before delete','Description','easy',0,'[{"type":"text","content":"Readable before deletion"}]'::jsonb);
+  update public.learn_lessons set title='Updated before deletion' where id=v_stale_lesson;
+  delete from public.learn_lessons where id=v_stale_lesson;
+  select count(*), bool_and(deleted), count(lesson)
+    into v_stale_count, v_stale_deleted, v_stale_payload_count
+  from public.get_native_lesson_changes(v_stale_subject,0,100)
+  where lesson_id=v_stale_lesson;
+  if v_stale_count <> 3 or v_stale_deleted is distinct from true or v_stale_payload_count <> 0 then
+    raise exception 'Historical lesson changes after deletion were not returned as consumable tombstones';
   end if;
 
   -- A one-row page limit must advance a stable, strictly increasing cursor
