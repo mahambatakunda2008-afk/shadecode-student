@@ -126,10 +126,9 @@ export function UserProvider({ children }: { children: ReactNode }) {
 
     const initAuth = async () => {
       try {
-        if (!navigator.onLine) {
-          restoreDeviceIdentity();
-          return;
-        }
+        // getSession() reads the persisted local session and does not require a network
+        // request. Restore it even while offline; fetchProfile() already skips its
+        // remote request when the device has no connection.
         try {
           const { data: { session }, error } = await withTimeout(supabase.auth.getSession(), AUTH_BOOT_TIMEOUT_MS);
           if (!mounted) return;
