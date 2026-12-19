@@ -337,3 +337,21 @@ The first fee-ledger implementation is now committed:
 **Boundaries:** This is manual school recordkeeping, not a payment gateway, bank reconciliation integration, parent/guardian portal, invoice PDF system, or proof of external settlement. A confirmed entry means an authorized school user confirmed the record; it does not independently verify a bank/provider transaction.
 
 **Verification still required:** Apply the migration to a disposable/test Supabase project; run SQL permission tests for unauthenticated, student, teacher, staff, and administrator roles; run TypeScript/lint/unit tests; then add the administration and learner UI.
+
+
+## 17. SCS Finance Desk implementation checkpoint: EICS-24
+
+**Status:** In Progress. The first school administration web interface is committed at `src/app/(app)/school-finance/page.tsx`, backed by authenticated discovery at `/api/school/finance/institutions` and the shared ledger API.
+
+- [x] Add a secure RPC that lists only the signed-in user's active administrator/staff institutions.
+- [x] Add an authenticated endpoint that returns authorized institution choices and active learner roster records.
+- [x] Build a Finance Desk screen for institution selection, learner fee charges, reported payments, currency-separated balances, ledger activity, and payment review.
+- [x] Keep payment reports pending until an authorized school staff member confirms or rejects them.
+- [ ] Add the route to the appropriate school-administration navigation/client entry point after role-aware navigation is designed; do not expose finance navigation indiscriminately to student accounts.
+- [ ] Apply both finance migrations to a test Supabase project and verify schema compatibility.
+- [ ] Run type-check, lint, unit tests, and browser acceptance tests.
+- [ ] Add learner/parent read-only finance views only after guardian relationship and consent rules are implemented.
+- [ ] Build native administration screens against the same API contract.
+- [ ] Add offline-safe drafts and synchronization with idempotency/conflict handling.
+
+**Security and product boundary:** Institution discovery is restricted to active administrator/staff memberships. Learner roster reads use the existing authorized institution-member RPC. This screen records school-entered data; it is not a payment gateway or independent bank/provider verification. The route is committed but has not yet been runtime-tested, and the database migration has not been applied in a test environment.
