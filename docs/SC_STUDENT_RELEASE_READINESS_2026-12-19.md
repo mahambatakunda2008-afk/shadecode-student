@@ -293,9 +293,11 @@ The cache route matcher deliberately excludes fixed Learn routes such as history
 
 ### #703 quiz-retake failure
 
-The historical failure is run [#187](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/48290324995), on commit `8bafeddedbe3524dc699de20a242ba806bed20c7`. It has one retained 10.8 MB artifact, but the connected GitHub reader cannot inspect the binary ZIP contents, so the screenshot, video and trace have not been independently examined.
+The historical failure is run [#187](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/48290324995), on commit `8bafeddedbe3524dc699de20a242ba806bed20c7`. Its 10.8 MB artifact was downloaded and the error context, screenshot and Playwright trace were inspected.
 
-The current main E2E spec has since been strengthened: it waits for one coherent progression control, waits for the progress value to change before selecting the next answer, and waits for an enabled unanswered option. The retake flow also checks a new attempt ID and reload recovery. This is a code-level improvement, not proof that #703 is fixed. Re-run the offline functionality workflow and retain its report before closing the issue.
+The trace identifies an E2E synchronization race. The test clicks “Next Question” and immediately begins the next loop while the asynchronous `next()` handler is still saving the checkpoint and advancing the question. The answer radiogroup remains mounted during that transition, so the next iteration can interact with the outgoing question. When the state transition completes, the selection/confirmation is reset and the test waits for a progression button that is no longer present. The failure screenshot shows the new unanswered question and its disabled Confirm Answer control. This is strong evidence of a test-harness race, not evidence that the quiz lost a saved answer.
+
+Current main's E2E test now waits for the progress value to change and for the first option to be enabled and unanswered before interacting with the next question. It also treats “Next Question” and “Verify & See Results” as one progression state, avoiding the earlier split-locator race. The retake flow checks a new attempt ID and reload recovery. The trace diagnosis and required re-run were also added to issue #703. This remains a likely test fix, not a completed acceptance result: re-run the offline functionality workflow and retain its report before closing the issue.
 
 ### #688 Exam Sim sync review
 
