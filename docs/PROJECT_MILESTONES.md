@@ -75,12 +75,13 @@ These requirements apply to every relevant milestone and must be preserved when 
 
 ## Current active work queue
 
-1. **Finish A3 before advancing the low-data sequence:** inspect the actual lesson schema, all mutation paths, revision writers and pagination tests on `feat/low-data-foundation`.
-2. Prove revision capture for inserts, updates and deletes, including tombstones, before implementing delta sync.
-3. Complete A3 manifests, selective retrieval, resumability and cache-integrity recovery.
+1. **Finish A3 before advancing the low-data sequence:** run the lesson change-feed SQL regression test and branch CI; verify the migration is present in the target database.
+2. Audit remaining server-side lesson writers and verify pagination, snapshot replacement, delta cursor recovery and account isolation end to end.
+3. Complete compact manifests, selective retrieval, resumability and cache-integrity recovery.
 4. Then proceed to A4, ASCII/vector learning engine.
 5. Keep native Android/Windows parity work tracked in Programme B without treating it as a reason to skip Programme A.
 
 ## Change log
 
 - **2026-12-19:** Established this canonical milestone register, restoring the ten-stage low-data roadmap and recording native parity, Cortex OS, release acceptance and cross-cutting speech/offline requirements. Initial statuses are conservative and must be updated only with evidence.
+- **2026-12-19:** A3 audit confirmed the existing `native_lesson_changes` trigger records direct `learn_lessons` inserts, updates and deletes transactionally, including tombstones and subject reassignment; Android bounded revision delta-sync code is already present. Added SQL regression coverage for subject reassignment. Database execution, CI and deployed-migration verification remain pending; A3 is not marked verified.
