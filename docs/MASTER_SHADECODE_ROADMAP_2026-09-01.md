@@ -306,3 +306,21 @@ Not yet implemented or verified: migration application, role-matrix SQL tests, f
 | ID | Implementation milestone | Status |
 |---|---|---|
 | EICS-23 | Build SCS fee ledger, secured RPCs and shared web/native API | 🟡 In Progress |
+
+
+### Implementation checkpoint: SCS Finance Desk
+
+**Status:** 🟡 In progress. The repository now contains a first administration web interface at `/school-finance`, plus authenticated institution/learner discovery at `/api/school/finance/institutions`. It uses the shared fee-ledger API at `/api/school/finance/ledger`.
+
+Implemented in source:
+- Active administrator/staff institution discovery; no arbitrary institution IDs are exposed by the discovery endpoint.
+- Authorized learner roster retrieval.
+- Fee-charge entry and payment-report entry.
+- Currency-separated balances and recent ledger activity.
+- Pending payment review with explicit confirm/reject actions.
+
+Remaining: role-aware navigation entry, test Supabase migration application, SQL authorization matrix, type-check/lint/unit tests, browser acceptance, learner/guardian views, native administration integration, and offline-safe synchronization. Do not treat a committed route as a verified production workflow.
+
+| ID | Implementation milestone | Status |
+|---|---|---|
+| EICS-24 | Build SCS Finance Desk web administration interface | 🟡 In Progress |
