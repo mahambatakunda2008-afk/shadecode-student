@@ -196,7 +196,7 @@ fun NativeLessonReader(
         // Queue locally first. The network-constrained worker delivers this when online.
         val subjectName = memorySubjectName ?: return@LaunchedEffect
         withContext(Dispatchers.IO) {
-            val eventId = nativeLearnerMemoryEventId(session.userId, lesson.id, "lesson_opened")
+            val eventId = "le_" + UUID.randomUUID().toString().replace("-", "")
             database.sync().enqueueIfAbsent(
                 NativePendingSyncEntity(
                     operation = "learner_memory_event",
@@ -301,6 +301,7 @@ fun NativeLessonReader(
     fun recordLessonCheckin(understanding: String) {
         val subjectName = memorySubjectName ?: return
         if (understanding !in setOf("explain", "apply", "review") || checkinQueued) return
+        checkinQueued = true
         checkinStatus = "Saving reflection on this device…"
         scope.launch {
             val savedLocally = withContext(Dispatchers.IO) {
