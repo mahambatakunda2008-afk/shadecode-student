@@ -262,8 +262,8 @@ data class NativeLessonPackCheckpointEntity(
     val cursorUpdatedAt: String?,
     val cursorId: String?,
     val updatedAt: Long = System.currentTimeMillis(),
-    val stagedLessonCount: Int = 0,
-    val stagingDigest: String = NATIVE_EMPTY_LESSON_STAGING_DIGEST,
+    @androidx.room.ColumnInfo(defaultValue = "0") val stagedLessonCount: Int = 0,
+    @androidx.room.ColumnInfo(defaultValue = "''") val stagingDigest: String = NATIVE_EMPTY_LESSON_STAGING_DIGEST,
 )
 
 @Entity(tableName = "lesson_pack_staging", primaryKeys = ["packKey", "id"])
