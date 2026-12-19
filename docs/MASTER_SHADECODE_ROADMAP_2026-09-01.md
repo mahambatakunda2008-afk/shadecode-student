@@ -241,9 +241,9 @@ ShadeCode will build around verified economic realities affecting schools, paren
 |---|---|---|
 | EICS-01 | Establish dated economic source register and verify macro/education claims | ⚪ Planned |
 | EICS-02 | Conduct school, bursar, parent, and learner affordability discovery | ⚪ Planned |
-| EICS-03 | Define shared currency and money-domain contract | ⚪ Planned |
+| EICS-03 | Define shared currency and money-domain contract | 🟡 In Progress |
 | EICS-04 | Design SCS fee-account, reminder, receipt, and reconciliation workflows | ⚪ Planned |
-| EICS-05 | Prototype USD/ZiG recordkeeping without processing payments | ⚪ Planned |
+| EICS-05 | Prototype USD/ZiG recordkeeping without processing payments | 🟡 In Progress |
 | EICS-06 | Verify web/native API parity and offline-safe behavior | ⚪ Planned |
 | EICS-07 | Validate Student pricing and cost-to-serve | ⚪ Planned |
 | EICS-08 | Validate SCS pricing and institutional procurement | ⚪ Planned |
@@ -276,3 +276,14 @@ ShadeCode will test high-fit, software-linked revenue beyond subscriptions while
 | EICS-21 | Establish hardware deferral and exception criteria | ⚪ Planned |
 
 **Guardrails:** No assumed 70–90% margins or guaranteed revenue. Measure actual costs, hours, taxes, provider fees, refunds, disputes, and contribution margin. Obtain authority/consent for school-data migration; verify content rights and quality; apply safeguarding for minors; never impose undisclosed payment fees or process/custody funds without required authorization. Separate one-time revenue and gross payment volume from recurring software revenue.
+
+
+### Implementation checkpoint: shared money foundation
+
+**Status:** 🟡 In progress. The repository now contains `src/lib/money/currency.ts` and `src/lib/money/currency.test.ts`. The module stores amounts as integer minor units, parses decimal strings without floating-point storage, and converts currencies only with an explicit rational rate plus effective timestamp and source. No live rate is embedded.
+
+This is the first code foundation only. It does not yet constitute SCS fee accounts, invoices, receipts, reconciliation, payment processing, or complete web/native integration. Execute the tests and build the ledger/API/UI layers before marking the relevant milestones complete.
+
+| ID | Implementation milestone | Status |
+|---|---|---|
+| EICS-22 | Implement shared exact-money and auditable FX primitives | 🟡 In Progress |
