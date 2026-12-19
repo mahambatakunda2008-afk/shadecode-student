@@ -604,6 +604,7 @@ async function persistGeneratedLesson(job: GenerationJob<LessonGenerationInput>,
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({
+        contractVersion: 1,
         type: "lesson",
         learningMode: getLearningMode(),
         generationMode: "persist",
@@ -766,6 +767,7 @@ async function tryCloudLesson(job: GenerationJob<LessonGenerationInput>, token: 
             method: "POST",
             headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
             body: JSON.stringify({
+              contractVersion: 1,
               type: "lesson",
               learningMode: getLearningMode(),
               generationMode: "section",
@@ -1526,6 +1528,7 @@ async function runPendingGeneratedLessonSync(options: { manual?: boolean } = {})
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({
+          contractVersion: 1,
           type: "lesson", learningMode: getLearningMode(), generationMode: "persist",
           generationJobId: lesson.generationJobId, generationLeaseId: leaseId,
           subject: lesson.subject, topic: lesson.generationPrompt,
