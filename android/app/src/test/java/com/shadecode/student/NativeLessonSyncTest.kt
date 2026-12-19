@@ -175,6 +175,14 @@ class NativeLessonSyncTest {
         assertEquals(listOf("Algebra", "Vectors"), parsed.map { it.topic })
         assertEquals(4L, parsed.last().lessonCount)
         assertEquals(8192L, parsed.last().estimatedBytes)
+        assertEquals(
+            listOf("Math", "math"),
+            parseNativeLessonTopicManifest(
+                org.json.JSONArray(
+                    """[{"topic":"Math","lesson_count":1,"estimated_bytes":10},{"topic":"math","lesson_count":1,"estimated_bytes":11}]""",
+                ),
+            ).map { it.topic },
+        )
         assertFalse(runCatching {
             parseNativeLessonTopicManifest(org.json.JSONArray("""[{"topic":"  ","lesson_count":1,"estimated_bytes":10}]"""))
         }.isSuccess)
