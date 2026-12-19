@@ -22,6 +22,14 @@ declare
   v_manifest_lessons bigint;
   v_manifest_bytes bigint;
 begin
+  -- TRUNCATE bypasses row-level DELETE triggers and would skip offline tombstones.
+  -- API-facing roles must never be able to truncate the lesson source table.
+  if has_table_privilege('anon','public.learn_lessons','TRUNCATE')
+     or has_table_privilege('authenticated','public.learn_lessons','TRUNCATE')
+     or has_table_privilege('service_role','public.learn_lessons','TRUNCATE') then
+    raise exception 'An API-facing role can truncate lessons and bypass change-feed tombstones';
+  end if;
+
   insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,created_at,updated_at)
   values
     (v_user,'authenticated','authenticated','lesson-feed-'||v_user::text||'@example.invalid','',now(),now(),now()),
