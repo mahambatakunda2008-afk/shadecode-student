@@ -1,0 +1,126 @@
+package com.shadecode.student
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.UUID
+
+@RunWith(AndroidJUnit4::class)
+class NativeLessonPackRoomTest {
+    private val context: Context
+        get() = ApplicationProvider.getApplicationContext()
+
+    @Test
+    fun stagedPackPublishesAtomicallyAndRejectedPackKeepsKnownGoodCopy() = runBlocking {
+        val accountId = "lesson-pack-test-${UUID.randomUUID()}"
+        val databaseName = NativeDatabase.databaseName(accountId)
+        context.deleteDatabase(databaseName)
+        val database = NativeDatabase.get(context, accountId)
+
+        try {
+            val dao = database.lessons()
+            val existing = lesson(
+                id = "existing-vector-lesson",
+                topic = "Vectors",
+                content = "Previously published offline lesson.",
+            )
+            dao.replaceAll(listOf(existing))
+
+            val packKey = NativeLessonPackWorker.packStorageKey("subject-a", "Vectors")
+            dao.persistPackPage(
+                packKey = packKey,
+                checkpoint = checkpoint(packKey, "Vectors", scannedRows = 1),
+                lessons = listOf(
+                    lesson(
+                        id = "replacement-vector-lesson",
+                        topic = "Vectors",
+                        content = "New complete offline lesson.",
+                    ),
+                ),
+            )
+
+            val savedCheckpoint = requireNotNull(dao.packCheckpoint(packKey))
+            assertEquals(1, savedCheckpoint.stagedLessonCount)
+            assertTrue(
+                dao.verifyPackStagingIntegrity(
+                    packKey,
+                    savedCheckpoint.stagedLessonCount,
+                    savedCheckpoint.stagingDigest,
+                ),
+            )
+
+            dao.publishStagedPack(packKey, "subject-a", "Vectors")
+            val published = dao.forTopic("subject-a", "Vectors")
+            assertEquals(listOf("replacement-vector-lesson"), published.map { it.id })
+            assertEquals(null, dao.packCheckpoint(packKey))
+            assertTrue(dao.stagedPackLessons(packKey).isEmpty())
+
+            // A corrupt/unreadable staged payload must fail before the old
+            // published topic is deleted.
+            val invalidPackKey = NativeLessonPackWorker.packStorageKey("subject-a", "Matrices")
+            val knownGoodMatrix = lesson(
+                id = "known-good-matrix",
+                topic = "Matrices",
+                content = "Existing matrix lesson remains available.",
+            )
+            dao.replaceAll(listOf(knownGoodMatrix))
+            dao.persistPackPage(
+                packKey = invalidPackKey,
+                checkpoint = checkpoint(invalidPackKey, "Matrices", scannedRows = 1),
+                lessons = listOf(
+                    lesson(
+                        id = "invalid-matrix",
+                        topic = "Matrices",
+                        content = "",
+                    ),
+                ),
+            )
+
+            val rejected = runCatching {
+                dao.publishStagedPack(invalidPackKey, "subject-a", "Matrices")
+            }
+            assertFalse(rejected.isSuccess)
+            assertEquals(
+                listOf("known-good-matrix"),
+                dao.forTopic("subject-a", "Matrices").map { it.id },
+            )
+        } finally {
+            database.close()
+            context.deleteDatabase(databaseName)
+        }
+    }
+
+    private fun checkpoint(
+        packKey: String,
+        topic: String,
+        scannedRows: Int,
+    ) = NativeLessonPackCheckpointEntity(
+        packKey = packKey,
+        subjectId = "subject-a",
+        topic = topic,
+        revision = 42L,
+        scannedRows = scannedRows,
+        cursorUpdatedAt = "2026-12-19T00:00:00Z",
+        cursorId = "lesson-cursor",
+    )
+
+    private fun lesson(id: String, topic: String, content: String) = NativeLessonEntity(
+        id = id,
+        subjectId = "subject-a",
+        topic = topic,
+        title = topic,
+        description = "Room publication test",
+        difficulty = "medium",
+        blocksJson = org.json.JSONArray()
+            .put(org.json.JSONObject().put("type", "concept").put("content", content))
+            .toString(),
+        progress = 0f,
+        updatedAt = 1_766_112_000_000L,
+    )
+}
