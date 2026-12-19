@@ -86,3 +86,51 @@ For each entry, record its Web integration, Android integration, iOS integration
 A capability is complete only when the same authorized user can perform the same user-facing task on Web and every supported native client, with equivalent data, safety, provider availability/fallback semantics and recovery. If a platform is not implemented or not tested, mark it incomplete.
 
 **Standing instruction: all APIs, providers and online capabilities everywhere: Web + all supported native clients.**
+
+
+## 8. Follow-up platform and parity audit (2026-12-19)
+
+A second read-only tree/source inspection refined the initial baseline:
+
+- The Android client is a real Kotlin/Jetpack Compose application, not a WebView wrapper. Its README confirms its runtime uses Supabase Auth/PostgREST and authenticated Edge Functions, and explicitly states that not every web feature has reached native parity.
+- The 43 methods in `NativeApi.kt` cover a meaningful subset: authentication/profile, subjects/lessons, timetable/tasks, focus/past-paper activity, exam catalogue and native Exam Sim, Cortex health, speech, notifications, school announcements and teacher-learner messaging.
+- Android calls a mixture of direct Supabase Auth/REST/RPC/Edge Function endpoints. The 27 endpoint roots are not directly comparable one-to-one with the 137 Next.js route handlers because many are separate backend surfaces and several Web routes are internal/admin/webhook operations.
+- No `ios/`, `macos/`, `electron/` or `src-tauri/` application source tree was found in the repository tree inspected.
+- A `windows/ShadecodeStudent.sln` exists, but its referenced `windows/src/Shadecode.Student.Core` and `windows/src/Shadecode.Student.App` source/project files were not present in the inspected tree. The solution is therefore not evidence of a functioning Windows native client. A Windows calendar integration design document exists, but design documentation is not an implementation.
+
+### 8.1 Verified status by client
+
+| Client | Repository evidence | Current parity status |
+|---|---|---|
+| Web | Next.js application and 137 API route handlers | Existing full web surface; endpoint inventory/classification still required |
+| Android | Kotlin/Compose app, 43 NativeApi methods, native service adapters and local stores | Significant native capability subset; complete Web parity not verified |
+| Windows desktop | Solution file references missing project source directories; calendar integration design note only | Not verified / implementation not present in inspected tree |
+| iOS | No iOS application source tree found | Not present in inspected repository |
+| macOS / Linux desktop | No corresponding native application source tree found | Not present in inspected repository |
+
+This table describes repository evidence only. It does not make assumptions about external or untracked local projects.
+
+### 8.2 Highest-priority Android parity audit gaps
+
+The following Web route families were present in the 137-route inventory but were not represented by an obvious corresponding method in the inspected `NativeApi.kt`. This is a **candidate gap list**, not a final declaration that every route should be exposed to learners. Each must be classified by role and user outcome:
+
+- Curriculum and learning: curriculum profile/grounding/mastery heatmap; learning signals; research; verified content; tutorial browsing/publishing/review; library search/guide/editor/recovery/voting.
+- Cortex: lesson/exam generation, marking, memory, student context, insights, verification/extraction/topic verification and intelligence workflows beyond the native health probe and native exam flows.
+- Exam Hub: community submissions/review, saved papers, paper state, question search, source/syllabus catalogue and Cortex summaries.
+- Study and assessment: study plan/progress, goals, achievements, challenge attempts/marking, learner baseline and assessment workflows.
+- Learner tools: Virtual Lab analysis, handwriting, Shadenet document reading and web search, career following/state, exports and feedback.
+- Communications: WhatsApp account linking/status and other role-safe communication workflows not covered by existing teacher-learner messaging methods.
+- Account and sync: onboarding reset/completion and any sync operations not represented by the inspected native methods.
+
+Do not add admin-only, webhook, internal processing or privileged reviewer operations to the learner client. Use shared role-safe service operations and enforce authorization server-side.
+
+### 8.3 Immediate implementation sequence
+
+1. Finish classifying the Web route inventory into learner, role-gated, platform-adapter and server-only classes.
+2. Trace each candidate gap to the actual Web UI call site and request/response contract.
+3. Prioritize core learner workflows that should be usable on Android: Cortex generation/marking/memory/insights, full learning/library/tutorial flows, Exam Hub, study plan/progress, assessments and Virtual Lab.
+4. For each workflow, reuse an existing safe application API where possible. If Android requires a new endpoint, add the server contract once and connect both Web and Android to it.
+5. Add contract tests that exercise the same endpoint schema, authorization and result semantics for Web and Android.
+6. Treat Windows/iOS as future native targets until real application source, build workflows and release targets exist. When activated, the complete shared capability catalogue applies from the beginning.
+
+No production database, provider, DNS or deployment settings were changed in this audit.
