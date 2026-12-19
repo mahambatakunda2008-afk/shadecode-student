@@ -288,3 +288,7 @@ The Android reader now allows learners to self-report `explain`, `apply`, or `re
 
 ### Active-reading-time instrumentation
 The Android reader now accumulates monotonic time only while its lifecycle is resumed. It flushes on pause/stop and section disposal, queues a bounded `lesson_reading_time` event, and excludes background time. Intervals shorter than five seconds are ignored; duration metadata is capped at 300 seconds. This remains an exposure signal, not proof of reading comprehension.
+
+
+### Offline cloud-memory snapshot
+The Android client caches authenticated memory context per learner account, subject and topic, capped at 1,800 characters and treated as stale after 30 days. Native on-device lesson generation consumes a fresh snapshot when offline. The local lesson cache key includes a SHA-256 memory fingerprint to avoid cross-snapshot reuse. Cloud generation refreshes the snapshot when it retrieves current context. Cached signals remain provisional and private.
