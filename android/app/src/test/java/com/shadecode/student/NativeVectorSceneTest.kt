@@ -677,7 +677,7 @@ class NativeVectorSceneTest {
         assertTrue(mapped!!.elements.any { it.id == "path-a" })
         assertTrue(mapped.elements.any { it.id == "path-b" })
         assertNull(nativeCurriculumVisualForBlock("text", exact))
-        assertNull(nativeCurriculumVisualForBlock("concept", exact.replace("work is a path function", "work is a state function")))
+        assertNull(nativeCurriculumVisualForBlock("concept", exact.replace("Work is a path function", "Work is a state function")))
         assertNull(nativeCurriculumVisualForBlock("concept", "Work is a path function and internal energy is a state function."))
     }
 
