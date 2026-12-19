@@ -146,7 +146,7 @@ internal fun StudentDestinationHost(
             }
         },
         bottomBar = {
-            if (!showNotifications && !showAnnouncements && !showSchoolMessages && !showExamHub && !showExamSimulation && !showVirtualLab && !showTasks) {
+            if (!showNotifications && !showAnnouncements && !showSchoolMessages && !showStudentFinance && !showExamHub && !showExamSimulation && !showVirtualLab && !showTasks) {
                 StudentBottomNavigation(selected = selected, onSelect = onSelectDestination)
             }
         },
