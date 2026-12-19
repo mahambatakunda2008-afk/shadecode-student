@@ -103,6 +103,20 @@ class NativeLessonSyncTest {
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
             parseNativeLessonChanges(unreadablePayload, "subject-a", 1)
         }
+
+        val missingIdentity = org.json.JSONArray()
+            .put(org.json.JSONObject().put("revision", 2).put("lesson_id", "lesson-a").put("deleted", false)
+                .put("lesson", org.json.JSONObject().put("blocks", readableBlocks())))
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            parseNativeLessonChanges(missingIdentity, "subject-a", 1)
+        }
+
+        val missingSubject = org.json.JSONArray()
+            .put(org.json.JSONObject().put("revision", 2).put("lesson_id", "lesson-a").put("deleted", false)
+                .put("lesson", org.json.JSONObject().put("id", "lesson-a").put("blocks", readableBlocks())))
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            parseNativeLessonChanges(missingSubject, "subject-a", 1)
+        }
     }
 
     @Test fun rejectsNonMonotonicLessonChangeRevisions() {
