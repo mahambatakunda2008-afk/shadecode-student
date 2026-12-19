@@ -141,6 +141,18 @@ fun NativeLessonReader(
     var progress by remember { mutableStateOf(lesson.progress.coerceIn(0f, 1f)) }
     var saved by remember { mutableStateOf(false) }
 
+    LaunchedEffect(session.userId, lesson.id) {
+        // Opening a lesson is a lightweight exposure signal, never a mastery signal.
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val subjectName = api.loadSubjectName(session, lesson.subjectId)
+                if (!subjectName.isNullOrBlank()) {
+                    api.recordLearnerMemoryEvent(session, "lesson_opened", subjectName, lesson.topic)
+                }
+            }
+        }
+    }
+
     LaunchedEffect(session.userId, lesson.id, lesson.blocksJson, lesson.progress) {
         // Reset the reader before loading another account's snapshot. The effect key
         // includes the account so switching learners cannot leave the previous
