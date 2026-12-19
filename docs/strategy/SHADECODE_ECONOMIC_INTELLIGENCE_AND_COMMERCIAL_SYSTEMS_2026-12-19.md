@@ -355,3 +355,21 @@ The first fee-ledger implementation is now committed:
 - [ ] Add offline-safe drafts and synchronization with idempotency/conflict handling.
 
 **Security and product boundary:** Institution discovery is restricted to active administrator/staff memberships. Learner roster reads use the existing authorized institution-member RPC. This screen records school-entered data; it is not a payment gateway or independent bank/provider verification. The route is committed but has not yet been runtime-tested, and the database migration has not been applied in a test environment.
+
+
+## 18. Learner self-service finance checkpoint: EICS-25
+
+**Status:** In Progress. Added a read-only learner finance experience using the same fee-ledger data and shared authenticated API boundary.
+
+- [x] Add `list_my_school_student_institutions()`, returning only institutions where the caller has an active student membership.
+- [x] Add `GET /api/school/finance/my-ledger`; institution IDs are discovered server-side and never accepted from the client.
+- [x] Read each ledger using the existing security-definer RPC, explicitly scoped to the authenticated learner's own user ID.
+- [x] Build `/my-school-finance` with currency-separated balances and learner-only fee activity.
+- [x] Show a learner navigation link only when the learner has an active institution membership.
+- [x] Reuse shared exact minor-unit currency formatting, including large integer balances without floating-point conversion.
+- [ ] Apply the student discovery migration and verify student/staff/administrator/unauthenticated authorization cases.
+- [ ] Run CI and browser acceptance tests.
+- [ ] Add parent/guardian access only after verified guardian relationships, consent, revocation, and audit controls exist.
+- [ ] Integrate the same read-only experience into native clients through the shared endpoint.
+
+**Privacy boundary:** The learner endpoint does not accept an arbitrary learner ID or institution ID. It discovers the caller's own active student memberships and requests ledger records for the authenticated user only. Parent/guardian access remains disabled.
