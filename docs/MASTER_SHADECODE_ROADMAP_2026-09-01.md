@@ -319,7 +319,7 @@ Implemented in source:
 - Currency-separated balances and recent ledger activity.
 - Pending payment review with explicit confirm/reject actions.
 
-Remaining: role-aware navigation entry, test Supabase migration application, SQL authorization matrix, type-check/lint/unit tests, browser acceptance, learner/guardian views, native administration integration, and offline-safe synchronization. Do not treat a committed route as a verified production workflow.
+Remaining: test Supabase migration application, SQL authorization matrix, type-check/lint/unit tests, browser acceptance, learner/guardian views, native administration integration, and offline-safe synchronization. The desktop sidebar now shows the Finance Desk link only when the authenticated discovery API returns an active administrator/staff institution. Do not treat a committed route as a verified production workflow.
 
 | ID | Implementation milestone | Status |
 |---|---|---|
