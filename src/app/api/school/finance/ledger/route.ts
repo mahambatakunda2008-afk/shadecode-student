@@ -42,7 +42,24 @@ export async function GET(request: Request) {
     const status = error.code === "42501" ? 403 : error.code === "P0002" ? 404 : 400;
     return errorResponse(error.message, status);
   }
-  return NextResponse.json({ entries: data ?? [] });
+  const entries = data ?? [];
+  const totals = new Map<string, { charges: bigint; confirmedPayments: bigint; pendingPayments: bigint }>();
+  for (const entry of entries as Array<{ entry_type: string; amount_minor: number | string; currency_code: string; payment_status: string }>) {
+    const current = totals.get(entry.currency_code) ?? { charges: 0n, confirmedPayments: 0n, pendingPayments: 0n };
+    const amount = BigInt(entry.amount_minor);
+    if (entry.entry_type === "charge") current.charges += amount;
+    if (entry.entry_type === "payment" && entry.payment_status === "confirmed") current.confirmedPayments += amount;
+    if (entry.entry_type === "payment" && entry.payment_status === "reported") current.pendingPayments += amount;
+    totals.set(entry.currency_code, current);
+  }
+  const balances = Object.fromEntries([...totals.entries()].map(([currency, value]) => [currency, {
+    currency,
+    chargesMinor: value.charges.toString(),
+    confirmedPaymentsMinor: value.confirmedPayments.toString(),
+    pendingPaymentsMinor: value.pendingPayments.toString(),
+    outstandingMinor: (value.charges - value.confirmedPayments).toString(),
+  }]));
+  return NextResponse.json({ entries, balances });
 }
 
 export async function POST(request: Request) {
