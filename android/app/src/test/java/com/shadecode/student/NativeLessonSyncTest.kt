@@ -226,6 +226,19 @@ class NativeLessonSyncTest {
         assertFalse(nativeLessonPackMayContinue(true, false, false, false, true, true))
     }
 
+    @Test fun resumableTopicPackCheckpointMustMatchTheCurrentSubjectRevision() {
+        assertTrue(nativeLessonPackCheckpointMatches(12L, 12L))
+        assertFalse(nativeLessonPackCheckpointMatches(11L, 12L))
+        assertFalse(nativeLessonPackCheckpointMatches(-1L, 12L))
+    }
+
+    @Test fun topicPackStorageKeyIsStableAndSeparatesSubjectsAndTopics() {
+        val first = NativeLessonPackWorker.packStorageKey("subject-a", "Quadratic equations")
+        assertEquals(first, NativeLessonPackWorker.packStorageKey("subject-a", "Quadratic equations"))
+        assertNotEquals(first, NativeLessonPackWorker.packStorageKey("subject-b", "Quadratic equations"))
+        assertNotEquals(first, NativeLessonPackWorker.packStorageKey("subject-a", "Linear equations"))
+    }
+
     @Test fun topicPackWorkIdentityIsStableAndIsolatedByAccountSubjectAndTopic() {
         val first = NativeLessonPackWorker.uniqueWorkName(
             "account-a",
