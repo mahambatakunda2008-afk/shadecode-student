@@ -227,9 +227,12 @@ internal fun parseNativeLessonChanges(
     val deletedIds = mutableListOf<String>()
     for ((lessonId, change) in latestByLesson) {
         val lesson = change.optJSONObject("lesson")
-        if (change.optBoolean("deleted", false) || lesson == null) {
+        if (change.optBoolean("deleted", false)) {
             deletedIds += lessonId
             continue
+        }
+        require(lesson != null) {
+            "The lesson change feed omitted a non-deletion payload; keep the cursor unchanged and retry."
         }
         val payloadId = lesson.optString("id").ifBlank { lessonId }
         val payloadSubjectId = lesson.optString("subject_id").ifBlank { subjectId }
@@ -240,8 +243,11 @@ internal fun parseNativeLessonChanges(
             "The lesson change feed returned a payload for a different subject."
         }
         val blocksJson = lesson.opt("blocks")?.toString() ?: "[]"
-        // Invalid content must not destroy a previously readable offline copy.
-        if (!nativeLessonHasReadableContent(blocksJson)) continue
+        // Do not advance the durable cursor past unreadable content. Failing the
+        // page preserves the prior offline copy and allows a corrected event to retry.
+        require(nativeLessonHasReadableContent(blocksJson)) {
+            "The lesson change feed returned unreadable content; keep the cursor unchanged and retry."
+        }
         val rawProgress = lesson.optDouble("progress", 0.0)
         val normalizedProgress = if (rawProgress > 1.0) rawProgress / 100.0 else rawProgress
         changedLessons += NativeLessonEntity(
