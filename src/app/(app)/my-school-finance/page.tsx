@@ -8,26 +8,10 @@ type Entry = {
   description: string; reference: string | null; payment_status: string; effective_at: string;
 };
 type Balance = { currency: string; chargesMinor: string; confirmedPaymentsMinor: string; pendingPaymentsMinor: string; outstandingMinor: string };
-type Institution = { institution_id: string; institution_name: string; institution_type: string; country_code: string | null; entries: Entry[]; balances: Record<string, Balance> };
-
-use client";
-
-import { useEffect, useState } from "react";
-import { formatMinorUnits } from "@/lib/money/currency";
-
-type Entry = {
-  id: string; entry_type: string; amount_minor: number | string; currency_code: string;
-  description: string; reference: string | null; payment_status: string; effective_at: string;
+type Institution = {
+  institution_id: string; institution_name: string; institution_type: string;
+  country_code: string | null; entries: Entry[]; balances: Record<string, Balance>;
 };
-type Balance = { currency: string; chargesMinor: string; confirmedPaymentsMinor: string; pendingPaymentsMinor: string; outstandingMinor: string };
-type Institution = { institution_id: string; institution_name: string; institution_type: string; country_code: string | null; entries: Entry[]; balances: Record<string, Balance> };
-
-const MINOR_DIGITS: Record<string, number> = { JPY: 0, KRW: 0 };
-function formatAmount(minor: string | number, currency: string) {
-  const digits = MINOR_DIGITS[currency] ?? 2;
-  return new Intl.NumberFormat(undefined, { style: "currency", currency, minimumFractionDigits: digits, maximumFractionDigits: digits })
-    .format(Number(minor) / (10 ** digits));
-}
 
 export default function MySchoolFinancePage() {
   const [institutions, setInstitutions] = useState<Institution[]>([]);
@@ -89,10 +73,10 @@ export default function MySchoolFinancePage() {
             {Object.values(selected.balances).map((balance) => (
               <article key={balance.currency} className="rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-4">
                 <p className="text-xs font-medium text-[var(--muted-foreground)]">{balance.currency} · Outstanding</p>
-                <p className="mt-2 text-2xl font-semibold tabular-nums">{formatAmount(balance.outstandingMinor, balance.currency)}</p>
-                <p className="mt-2 text-xs text-[var(--muted-foreground)]">Charges {formatAmount(balance.chargesMinor, balance.currency)}</p>
-                <p className="mt-1 text-xs text-[var(--muted-foreground)]">Confirmed payments {formatAmount(balance.confirmedPaymentsMinor, balance.currency)}</p>
-                <p className="mt-1 text-xs text-[var(--muted-foreground)]">Pending review {formatAmount(balance.pendingPaymentsMinor, balance.currency)}</p>
+                <p className="mt-2 text-2xl font-semibold tabular-nums">{formatMinorUnits(balance.outstandingMinor, balance.currency)}</p>
+                <p className="mt-2 text-xs text-[var(--muted-foreground)]">Charges {formatMinorUnits(balance.chargesMinor, balance.currency)}</p>
+                <p className="mt-1 text-xs text-[var(--muted-foreground)]">Confirmed payments {formatMinorUnits(balance.confirmedPaymentsMinor, balance.currency)}</p>
+                <p className="mt-1 text-xs text-[var(--muted-foreground)]">Pending review {formatMinorUnits(balance.pendingPaymentsMinor, balance.currency)}</p>
               </article>
             ))}
             {!Object.keys(selected.balances).length && <p className="text-sm text-[var(--muted-foreground)]">Your school has not recorded any fee activity yet.</p>}
@@ -105,7 +89,7 @@ export default function MySchoolFinancePage() {
                   {selected.entries.map((entry) => (
                     <li key={entry.id} className="flex flex-wrap items-start justify-between gap-3 p-4">
                       <div className="min-w-0"><p className="text-sm font-medium">{entry.description}</p><p className="mt-1 text-xs text-[var(--muted-foreground)]">{new Date(entry.effective_at).toLocaleDateString()}{entry.reference ? ` · Ref: ${entry.reference}` : ""}</p></div>
-                      <div className="text-right"><p className="text-sm font-semibold tabular-nums">{formatAmount(entry.amount_minor, entry.currency_code)}</p><p className="mt-1 text-xs capitalize text-[var(--muted-foreground)]">{entry.entry_type} · {entry.payment_status.replaceAll("_", " ")}</p></div>
+                      <div className="text-right"><p className="text-sm font-semibold tabular-nums">{formatMinorUnits(entry.amount_minor, entry.currency_code)}</p><p className="mt-1 text-xs capitalize text-[var(--muted-foreground)]">{entry.entry_type} · {entry.payment_status.replaceAll("_", " ")}</p></div>
                     </li>
                   ))}
                 </ul>
