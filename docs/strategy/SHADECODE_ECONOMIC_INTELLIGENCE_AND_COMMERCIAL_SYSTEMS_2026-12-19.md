@@ -296,7 +296,7 @@ Do not present one-time setup fees or gross payment volume as recurring software
 | EICS-18 | Assess capped revision-programme pilot | Planned | Safeguarding plan, delivery cap, budget, learning measures and go/no-go decision |
 | EICS-19 | Complete payment-provider commercial and technical assessment | Planned | Provider capability/terms matrix, sandbox findings, fee-flow map and legal review |
 | EICS-20 | Establish per-stream revenue and contribution-margin reporting | Planned | Separate recurring, setup, content, programme and partner revenue reporting |
-| EICS-21 | Establish hardware deferral and exception criteria | Planned | Written working-capital, warranty, demand and margin approval gates |\n| EICS-22 | Implement shared exact-money and auditable FX primitives | In Progress | Shared TypeScript module, deterministic tests, explicit currency/rate provenance and safe integer boundaries |
+| EICS-21 | Establish hardware deferral and exception criteria | Planned | Written working-capital, warranty, demand and margin approval gates |\n| EICS-22 | Implement shared exact-money and auditable FX primitives | In Progress | Shared TypeScript module, deterministic tests, explicit currency/rate provenance and safe integer boundaries |\n| EICS-23 | Build SCS fee ledger, secured RPCs and shared web/native API | In Progress | Migration, role-checked charge/payment/report/review/ledger RPCs, API contract, audit trail and tests |
 
 ## 14. Execution priority for near-term cash flow
 
@@ -319,3 +319,21 @@ The first shared software foundation is now in the repository:
 - This is a domain foundation, not a payment processor, fee ledger, settlement system, or complete SCS finance module. Those require subsequent schema, API, permission, UI, offline-sync, and integration work.
 
 **Implementation status:** EICS-03 and EICS-05 are In Progress. EICS-22 is In Progress. Tests have been authored but still require execution in the project environment before acceptance.
+
+
+## 16. SCS fee ledger implementation checkpoint
+
+The first fee-ledger implementation is now committed:
+
+- Migration: `supabase/migrations/20261219190000_school_fee_ledger_v1.sql`
+- Shared API: `GET/POST/PATCH /api/school/finance/ledger`
+- Charge creation is restricted to active institution administrators/staff and active institution learners.
+- Payment reports begin as **reported/pending**, are excluded from confirmed-paid totals, and require an authorized review action before they count as confirmed.
+- Each charge, payment report, confirmation, and rejection writes an audit event.
+- Ledger access is through role-checked database functions; direct table access is revoked from anonymous/authenticated clients.
+- API balances are grouped by currency. No cross-currency netting or invented FX conversion is performed.
+- The API is intended as the common contract for web and native clients; native integration and UI are not yet shipped.
+
+**Boundaries:** This is manual school recordkeeping, not a payment gateway, bank reconciliation integration, parent/guardian portal, invoice PDF system, or proof of external settlement. A confirmed entry means an authorized school user confirmed the record; it does not independently verify a bank/provider transaction.
+
+**Verification still required:** Apply the migration to a disposable/test Supabase project; run SQL permission tests for unauthenticated, student, teacher, staff, and administrator roles; run TypeScript/lint/unit tests; then add the administration and learner UI.
