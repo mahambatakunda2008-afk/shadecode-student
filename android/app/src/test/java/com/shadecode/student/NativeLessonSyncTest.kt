@@ -163,6 +163,14 @@ class NativeLessonSyncTest {
         }
     }
 
+    @Test fun selectivePackScanMustMatchManifestRowCount() {
+        assertTrue(nativeLessonManifestCountMatches(12, 12L))
+        assertTrue(nativeLessonManifestCountMatches(0, 0L))
+        assertFalse(nativeLessonManifestCountMatches(11, 12L))
+        assertFalse(nativeLessonManifestCountMatches(-1, 0L))
+        assertFalse(nativeLessonManifestCountMatches(1, -1L))
+    }
+
     @Test fun compactTopicManifestParsesCountsAndRejectsInvalidOrOversizedCatalogues() {
         val parsed = parseNativeLessonTopicManifest(
             org.json.JSONArray(
