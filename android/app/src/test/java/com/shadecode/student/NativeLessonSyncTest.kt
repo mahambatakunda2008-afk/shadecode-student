@@ -188,6 +188,16 @@ class NativeLessonSyncTest {
         assertTrue(nativeLessonPackCursorIsValid(1_001L, "2026-12-19T06:00:00Z", "lesson-1001"))
     }
 
+    @Test fun lessonPackCursorMustAdvanceInServerKeysetOrder() {
+        assertTrue(nativeLessonPackCursorAdvances(null, null, "2026-12-19T00:00:00Z", "a"))
+        assertTrue(nativeLessonPackCursorAdvances("2026-12-19T00:00:00Z", "a", "2026-12-18T23:59:59Z", "z"))
+        assertTrue(nativeLessonPackCursorAdvances("2026-12-19T00:00:00Z", "a", "2026-12-19T00:00:00Z", "b"))
+        assertFalse(nativeLessonPackCursorAdvances("2026-12-19T00:00:00Z", "a", "2026-12-20T00:00:00Z", "z"))
+        assertFalse(nativeLessonPackCursorAdvances("2026-12-19T00:00:00Z", "b", "2026-12-19T00:00:00Z", "a"))
+        assertFalse(nativeLessonPackCursorAdvances("2026-12-19T00:00:00Z", "a", "invalid", "z"))
+        assertFalse(nativeLessonPackCursorAdvances("2026-12-19T00:00:00Z", "a", "2026-12-18T00:00:00Z", ""))
+    }
+
     @Test fun lessonKeysetCursorHandlesTimestampTiesWithoutOffsetPaging() {
         val filter = java.net.URLDecoder.decode(
             nativeLessonKeysetFilter("2026-12-17T10:15:30.123+00:00", "550e8400-e29b-41d4-a716-446655440000").removePrefix("&or="),
