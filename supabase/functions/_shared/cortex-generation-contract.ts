@@ -29,7 +29,9 @@ export type CortexLessonRequestErrorCode =
   | "INVALID_REQUEST_ID"
   | "INVALID_SUBJECT_ID"
   | "SUBJECT_REQUIRED"
+  | "SUBJECT_TOO_LONG"
   | "TOPIC_REQUIRED"
+  | "TOPIC_TOO_SHORT"
   | "TOPIC_TOO_LONG"
   | "INVALID_DIFFICULTY";
 
@@ -74,12 +76,18 @@ export function normalizeCortexLessonGenerationRequest(
   if (!subject) {
     return { ok: false, code: "SUBJECT_REQUIRED", message: "Choose a subject for this lesson." };
   }
+  if (subject.length > 100) {
+    return { ok: false, code: "SUBJECT_TOO_LONG", message: "The subject name is too long." };
+  }
 
-  const topic = boundedString(body.topic, 300);
+  const topic = typeof body.topic === "string" ? body.topic.trim() : "";
   if (!topic) {
     return { ok: false, code: "TOPIC_REQUIRED", message: "Enter a topic for this lesson." };
   }
-  if (topic.length > 180) {
+  if (topic.length < 2) {
+    return { ok: false, code: "TOPIC_TOO_SHORT", message: "Enter a more specific lesson topic." };
+  }
+  if (topic.length > 500) {
     return { ok: false, code: "TOPIC_TOO_LONG", message: "The lesson topic is too long." };
   }
 
