@@ -324,3 +324,16 @@ Remaining: test Supabase migration application, SQL authorization matrix, type-c
 | ID | Implementation milestone | Status |
 |---|---|---|
 | EICS-24 | Build SCS Finance Desk web administration interface | 🟡 In Progress |
+
+
+### Implementation checkpoint: learner self-service school fees
+
+**Status:** 🟡 In progress. Added `/my-school-finance` and `GET /api/school/finance/my-ledger`. A new RPC discovers only the caller's active student memberships; the API derives institution IDs on the server and fetches each ledger for the authenticated learner's own ID. The learner view is read-only and shows balances by currency plus fee activity.
+
+The shared currency module now also formats arbitrary-size integer minor-unit balances without converting the ledger amount through floating-point arithmetic. Unit coverage was added for large values, negative values, zero-decimal currency formatting, and invalid input.
+
+Remaining: apply the migration, test student/staff/admin/unauthenticated access, run CI and browser acceptance, add guardian relationship/consent controls before any parent access, and integrate the read-only view into native clients.
+
+| ID | Implementation milestone | Status |
+|---|---|---|
+| EICS-25 | Build learner self-service school finance view | 🟡 In Progress |
