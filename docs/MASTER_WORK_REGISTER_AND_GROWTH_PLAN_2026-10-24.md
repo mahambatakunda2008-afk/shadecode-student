@@ -387,7 +387,8 @@ Source commits: `a8981ad735d2df1102930e1d94b72508c10c84dd`, `d5f9e5a741da8490d33
 - [x] Class/group creation with supported group-type and parent-group validation.
 - [x] Group membership assignment with group/institution and matching-role checks delegated to the database.
 - [x] Request validation and normalized authorization/error responses.
-- [ ] Build the administration UI for enrolment and class management.
+- [x] Build `/school-admin` web workspace for class/group creation, account directory search, institution membership assignment, and group roster management.
+- [x] Add role-aware sidebar navigation for school administration accounts.
 - [ ] Add invitations and acceptance/identity verification.
 - [ ] Add role-matrix/API tests and verify against a test Supabase project.
 - [ ] Integrate equivalent administration workflows into native clients.
