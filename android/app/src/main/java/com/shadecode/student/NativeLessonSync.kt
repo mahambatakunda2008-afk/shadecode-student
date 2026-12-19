@@ -231,14 +231,22 @@ internal fun parseNativeLessonChanges(
             deletedIds += lessonId
             continue
         }
+        val payloadId = lesson.optString("id").ifBlank { lessonId }
+        val payloadSubjectId = lesson.optString("subject_id").ifBlank { subjectId }
+        require(payloadId == lessonId) {
+            "The lesson change feed returned a payload for a different lesson."
+        }
+        require(payloadSubjectId == subjectId) {
+            "The lesson change feed returned a payload for a different subject."
+        }
         val blocksJson = lesson.opt("blocks")?.toString() ?: "[]"
         // Invalid content must not destroy a previously readable offline copy.
         if (!nativeLessonHasReadableContent(blocksJson)) continue
         val rawProgress = lesson.optDouble("progress", 0.0)
         val normalizedProgress = if (rawProgress > 1.0) rawProgress / 100.0 else rawProgress
         changedLessons += NativeLessonEntity(
-            id = lesson.optString("id").ifBlank { lessonId },
-            subjectId = lesson.optString("subject_id").ifBlank { subjectId },
+            id = payloadId,
+            subjectId = payloadSubjectId,
             topic = lesson.optString("topic"),
             title = lesson.optString("title").ifBlank { lesson.optString("topic") },
             description = lesson.optString("description"),
