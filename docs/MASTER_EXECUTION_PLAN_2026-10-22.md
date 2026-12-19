@@ -198,3 +198,20 @@ Shadecode Student is one cross-platform product. All capabilities we build, incl
 - [ ] Record genuine platform limitations and equivalent fallbacks explicitly; never mark a feature complete while a supported client is missing it.
 
 The detailed binding architecture, parity gate and acceptance criteria are in [CROSS_PLATFORM_CAPABILITY_PARITY.md](CROSS_PLATFORM_CAPABILITY_PARITY.md). This requirement applies to all existing workstreams, not only future features.
+
+
+## 13. Universal API and online-capability coverage (2026-12-19)
+
+The user's explicit requirement is that **all APIs and all online capabilities are available everywhere: Web and all native clients**. This applies to the entire product, not just AI or features created after this date.
+
+- [ ] Inventory every existing API route, Supabase Edge Function, RPC, provider integration, content service, sync endpoint and connected capability.
+- [ ] Map each inventory entry to Web, Android, iOS and desktop-native call sites, recording not implemented or unverified states honestly.
+- [ ] Close parity gaps so every supported client can use every applicable online capability through the same versioned contract.
+- [ ] Verify consistent auth, RLS/authorization, privacy, validation, quotas, errors, retries, idempotency and canonical data across clients.
+- [ ] Keep provider routing and credentials server-side; native clients must receive the same provider orchestration and fallbacks as Web.
+- [ ] Add cross-client contract tests and make parity a release-blocking acceptance gate.
+- [ ] Maintain platform-appropriate offline queues, storage, notifications, speech, files and background execution without dropping online capabilities.
+
+**Current evidence:** the repository contains a substantial Android native API client and a Web/Next.js API surface. Their complete endpoint-by-endpoint parity has not yet been verified. This is an active audit and implementation milestone, not a claim that parity is already complete. iOS and desktop-native targets must be included whenever they are declared supported; do not label them complete based on Android evidence.
+
+See [CROSS_PLATFORM_CAPABILITY_PARITY.md](CROSS_PLATFORM_CAPABILITY_PARITY.md) for the mandatory architecture and API inventory contract.
