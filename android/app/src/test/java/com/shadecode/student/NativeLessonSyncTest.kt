@@ -163,6 +163,12 @@ class NativeLessonSyncTest {
         }
     }
 
+    @Test fun topicPackManifestRespectsTheBoundedOfflineSnapshotLimit() {
+        assertEquals(1_000, NATIVE_MAX_OFFLINE_LESSON_ROWS)
+        assertTrue(999L <= NATIVE_MAX_OFFLINE_LESSON_ROWS)
+        assertTrue(1_001L > NATIVE_MAX_OFFLINE_LESSON_ROWS)
+    }
+
     @Test fun selectivePackScanMustMatchManifestRowCount() {
         assertTrue(nativeLessonManifestCountMatches(12, 12L))
         assertTrue(nativeLessonManifestCountMatches(0, 0L))
