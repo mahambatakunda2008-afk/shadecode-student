@@ -86,18 +86,22 @@ describe("shared Cortex lesson-generation contract", () => {
     })).toMatchObject({ ok: false, code: "INVALID_DIFFICULTY" });
   });
 
-  it("bounds learner-controlled fields and rejects topics above the shared limit", () => {
+  it("matches the Web topic and subject limits and bounds learner-controlled context", () => {
     expect(normalizeCortexLessonGenerationRequest({
-      id: requestId, subject: "Physics", topic: "M".repeat(181),
+      id: requestId, subject: "Physics", topic: "M".repeat(501),
     })).toMatchObject({ ok: false, code: "TOPIC_TOO_LONG" });
 
+    expect(normalizeCortexLessonGenerationRequest({
+      id: requestId, subject: "S".repeat(101), topic: "Momentum",
+    })).toMatchObject({ ok: false, code: "SUBJECT_TOO_LONG" });
+
     const result = normalizeCortexLessonGenerationRequest({
-      id: requestId, subject: "S".repeat(150), topic: "Momentum",
+      id: requestId, subject: "Mathematics", topic: "Momentum",
       prompt: "P".repeat(900), goal: "G".repeat(900),
     });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.value.subject).toHaveLength(120);
+    expect(result.value.subject).toBe("Mathematics");
     expect(result.value.prompt).toHaveLength(800);
     expect(result.value.goal).toHaveLength(600);
   });
