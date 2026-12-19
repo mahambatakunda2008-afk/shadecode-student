@@ -563,41 +563,42 @@ internal fun nativeVectorPreset(name: String): NativeVectorScene? {
         else -> return null
     }
     val description = when {
-        key == "forces" || key == "force-vector" -> "A body with force, weight and normal reaction vectors.",
-        key == "longitudinal-wave" || key == "longitudinal" -> "A longitudinal particle model showing compressions and rarefactions along the direction of energy transfer.",
-        key == "diffraction" || key == "diffraction-wave" -> "Plane wavefronts pass through a narrow gap and spread into the region beyond the barrier.",
-        key == "coherent-sources" || key == "coherent-wave-sources" -> "Two coherent point sources emit equal-frequency wavefronts with a constant phase difference.",
-        key == "superposition-interference" || key == "wave-superposition" -> "Two wave examples compare constructive reinforcement with destructive cancellation, illustrating the algebraic sum of displacements.",
-        key == "heat-engine-energy-flow" || key == "thermal-engine" || key == "heat-engine" -> "A heat engine absorbs 2500 J from a hot source, delivers 750 J of useful work, and rejects 1750 J to a cold sink. Its thermal efficiency is 30 percent.",
-        key == "first-law-energy-balance" || key == "first-law" || key == "thermodynamic-energy-balance" -> "Energy enters the system as heat, leaves as work done by the system, and the balance changes internal energy: delta U = Q - W. Positive Q is into the system; positive W is done by the system.",
-        key == "pv-path-comparison" || key == "path-dependent-work" || key == "thermodynamic-paths" -> "Two distinct pressure-volume paths connect the same initial and final states. The areas under the paths, and therefore the work, differ; the internal-energy change is the same for the same endpoints.",
-        key == "isobaric-work" || key == "pressure-volume-work" || key == "pv-work" -> "A constant-pressure expansion on a pressure-volume diagram; the outlined area under the path represents work done by the gas, W = P delta V.",
-        key == "thermodynamic-pv-cycle" || key == "pv-cycle" -> "A schematic pressure-volume cycle showing isothermal expansion, isobaric compression and isochoric pressure increase.",
-        key == "waves" || key == "transverse-wave" -> "A transverse wave showing its equilibrium line, crest and amplitude.",
-        key == "graphs" || key == "coordinate-graph" -> "A coordinate graph with labelled axes and a rising curve.",
-        key == "linear-graph" || key == "line-graph" || key == "linear-function" -> "A straight-line graph crossing the origin, with axes and a reference grid.",
-        key == "quadratic-graph" || key == "parabola" -> "A quadratic graph of y = x squared, with labelled coordinates and its minimum at the origin.",
-        key == "circuits" || key == "simple-circuit" -> "A simple closed circuit with a cell and a resistor.",
-        key == "particles" || key == "particle-model" -> "A particle model showing particles inside a container.",
-        key == "cells" || key == "animal-cell" -> "A simplified animal cell showing its membrane, nucleus and selected organelles.",
-        key == "total-internal-reflection" || key == "tir" || key == "optical-fibre" || key == "optical-fiber" -> "A ray repeatedly reflects inside a higher-index optical-fibre core at angles above the critical angle.",
-        key == "optics" || key == "reflection" -> "A plane-mirror ray diagram showing the incident ray, normal and reflected ray.",
-        key == "chemistry" || key == "beaker" -> "A beaker containing a solution with a visible liquid level and bubbles.",
-        key == "voltaic-cell" || key == "galvanic-cell" -> "A magnesium-copper voltaic cell with two half-cells, a salt bridge and electron flow from anode to cathode.",
-        key == "electrolysis" || key == "electrolytic-cell" -> "An electrolytic cell showing electrodes, electrolyte and gas bubbles.",
-        key == "refraction" -> "A ray bends towards the normal as it enters a more optically dense medium.",
-        key == "wave-interference" || key == "constructive-interference" -> "Two in-phase waves combine to produce a resultant wave with greater amplitude.",
-        key == "destructive-interference" || key == "wave-cancellation" -> "Destructive interference: two equal waves in antiphase combine to produce zero resultant displacement.",
-        key == "computing" || key == "logic-gate" -> "A simple AND logic gate with two inputs and one output.",
-        key == "plant-cell" -> "A simplified plant cell showing its cell wall, membrane, large vacuole and chloroplasts.",
-        key == "titration" -> "A simplified titration setup with a burette above a conical flask.",
-        key == "series-circuit" -> "A series circuit with two lamps in one continuous path.",
-        key == "parallel-circuit" -> "A complete parallel circuit with two lamps on separate branches connected across a cell.",
-        key == "convex-lens" || key == "converging-lens" -> "A converging lens with principal axis, focal points, object and refracted rays.",
-        key == "projectile-motion" -> "An idealised projectile launched and landing at the same height, with initial velocity resolved into horizontal and vertical components and constant downward gravitational acceleration." ,
-        key == "polarization" || key == "polarisation" -> "A simplified schematic showing a polarizer selecting one plane of transverse oscillation.",
-        key == "algorithm-trace" -> "A simple input, process and output sequence for tracing an algorithm.",
-        else -> "A simple process flowchart from start through a process to end.",
+        key == "forces" || key == "force-vector" -> "A body with force, weight and normal reaction vectors."
+        key == "longitudinal-wave" || key == "longitudinal" -> "A longitudinal particle model showing compressions and rarefactions along the direction of energy transfer."
+        key == "diffraction" || key == "diffraction-wave" -> "Plane wavefronts pass through a narrow gap and spread into the region beyond the barrier."
+        key == "coherent-sources" || key == "coherent-wave-sources" -> "Two coherent point sources emit equal-frequency wavefronts with a constant phase difference."
+        key == "superposition-interference" || key == "wave-superposition" -> "Two wave examples compare constructive reinforcement with destructive cancellation, illustrating the algebraic sum of displacements."
+        key == "heat-engine-energy-flow" || key == "thermal-engine" || key == "heat-engine" -> "A heat engine absorbs 2500 J from a hot source, delivers 750 J of useful work, and rejects 1750 J to a cold sink. Its thermal efficiency is 30 percent."
+        key == "first-law-energy-balance" || key == "first-law" || key == "thermodynamic-energy-balance" -> "Energy enters the system as heat, leaves as work done by the system, and the balance changes internal energy: delta U = Q - W. Positive Q is into the system; positive W is done by the system."
+        key == "pv-path-comparison" || key == "path-dependent-work" || key == "thermodynamic-paths" -> "Two distinct pressure-volume paths connect the same initial and final states. The areas under the paths, and therefore the work, differ; the internal-energy change is the same for the same endpoints."
+        key == "isobaric-work" || key == "pressure-volume-work" || key == "pv-work" -> "A constant-pressure expansion on a pressure-volume diagram; the outlined area under the path represents work done by the gas, W = P delta V."
+        key == "thermodynamic-pv-cycle" || key == "pv-cycle" -> "A schematic pressure-volume cycle showing isothermal expansion, isobaric compression and isochoric pressure increase."
+        key == "waves" || key == "transverse-wave" -> "A transverse wave showing its equilibrium line, crest and amplitude."
+        key == "graphs" || key == "coordinate-graph" -> "A coordinate graph with labelled axes and a rising curve."
+        key == "linear-graph" || key == "line-graph" || key == "linear-function" -> "A straight-line graph crossing the origin, with axes and a reference grid."
+        key == "quadratic-graph" || key == "parabola" -> "A quadratic graph of y = x squared, with labelled coordinates and its minimum at the origin."
+        key == "circuits" || key == "simple-circuit" -> "A simple closed circuit with a cell and a resistor."
+        key == "particles" || key == "particle-model" -> "A particle model showing particles inside a container."
+        key == "cells" || key == "animal-cell" -> "A simplified animal cell showing its membrane, nucleus and selected organelles."
+        key == "total-internal-reflection" || key == "tir" || key == "optical-fibre" || key == "optical-fiber" -> "A ray repeatedly reflects inside a higher-index optical-fibre core at angles above the critical angle."
+        key == "optics" || key == "reflection" -> "A plane-mirror ray diagram showing the incident ray, normal and reflected ray."
+        key == "chemistry" || key == "beaker" -> "A beaker containing a solution with a visible liquid level and bubbles."
+        key == "voltaic-cell" || key == "galvanic-cell" -> "A magnesium-copper voltaic cell with two half-cells, a salt bridge and electron flow from anode to cathode."
+        key == "electrolysis" || key == "electrolytic-cell" -> "An electrolytic cell showing electrodes, electrolyte and gas bubbles."
+        key == "refraction" -> "A ray bends towards the normal as it enters a more optically dense medium."
+        key == "wave-interference" || key == "constructive-interference" -> "Two in-phase waves combine to produce a resultant wave with greater amplitude."
+        key == "destructive-interference" || key == "wave-cancellation" -> "Destructive interference: two equal waves in antiphase combine to produce zero resultant displacement."
+        key == "computing" || key == "logic-gate" -> "A simple AND logic gate with two inputs and one output."
+        key == "plant-cell" -> "A simplified plant cell showing its cell wall, membrane, large vacuole and chloroplasts."
+        key == "titration" -> "A simplified titration setup with a burette above a conical flask."
+        key == "series-circuit" -> "A series circuit with two lamps in one continuous path."
+        key == "parallel-circuit" -> "A complete parallel circuit with two lamps on separate branches connected across a cell."
+        key == "convex-lens" || key == "converging-lens" -> "A converging lens with principal axis, focal points, object and refracted rays."
+        key == "projectile-motion" -> "An idealised projectile launched and landing at the same height, with initial velocity resolved into horizontal and vertical components and constant downward gravitational acceleration." 
+        key == "polarization" || key == "polarisation" -> "A simplified schematic showing a polarizer selecting one plane of transverse oscillation."
+        key == "algorithm-trace" -> "A simple input, process and output sequence for tracing an algorithm."
+        else -> "A simple process flowchart from start through a process to end."
     }
+
     return NativeVectorScene(100f, 100f, description, elements)
 }
