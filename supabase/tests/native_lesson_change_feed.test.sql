@@ -7,6 +7,7 @@ declare
   v_other_user uuid := gen_random_uuid();
   v_subject uuid := gen_random_uuid();
   v_other_subject uuid := gen_random_uuid();
+  v_second_subject uuid := gen_random_uuid();
   v_lesson uuid := gen_random_uuid();
   v_revision bigint := 0;
   v_count integer;
@@ -19,6 +20,7 @@ begin
     (v_other_user,'authenticated','authenticated','lesson-feed-'||v_other_user::text||'@example.invalid','',now(),now(),now());
   insert into public.subjects(id,user_id,name) values
     (v_subject,v_user,'Feed subject'),
+    (v_second_subject,v_user,'Second feed subject'),
     (v_other_subject,v_other_user,'Other learner subject');
   -- Seed another learner's event before switching to the authenticated test role.
   insert into public.learn_lessons(id,user_id,subject_id,topic,title,description,difficulty,progress,blocks)
@@ -60,6 +62,25 @@ begin
   from public.get_native_lesson_changes(v_subject,v_revision,100);
   if v_count <> 1 or v_deleted is distinct from true then
     raise exception 'Delete tombstone was not recorded';
+  end if;
+
+  -- Moving a lesson between subjects must create a tombstone in the old
+  -- subject and an upsert in the new subject in the same transaction.
+  insert into public.learn_lessons(id,user_id,subject_id,topic,title,description,difficulty,progress,blocks)
+  values(gen_random_uuid(),v_user,v_subject,'Move topic','Before move','Description','easy',0,'[{\"type\":\"text\",\"content\":\"Readable before move\"}]'::jsonb)
+  returning id into v_lesson;
+  update public.learn_lessons set subject_id=v_second_subject where id=v_lesson;
+  select deleted into v_deleted
+  from public.get_native_lesson_changes(v_subject,0,100)
+  where lesson_id=v_lesson order by revision desc limit 1;
+  if v_deleted is distinct from true then
+    raise exception 'Subject reassignment did not tombstone the old subject entry';
+  end if;
+  select lesson->>'subject_id' into v_payload
+  from public.get_native_lesson_changes(v_second_subject,0,100)
+  where lesson_id=v_lesson order by revision desc limit 1;
+  if v_payload->>'subject_id' <> v_second_subject::text then
+    raise exception 'Subject reassignment did not publish the new subject entry';
   end if;
 
   -- Authenticated learner must not see another learner's feed.
