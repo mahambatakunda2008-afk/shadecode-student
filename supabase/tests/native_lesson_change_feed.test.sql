@@ -33,6 +33,15 @@ begin
   perform set_config('request.jwt.claims',jsonb_build_object('sub',v_user::text,'role','authenticated')::text,true);
   execute 'set local role authenticated';
 
+  if not exists (
+    select 1 from pg_trigger
+    where tgrelid = 'public.learn_lessons'::regclass
+      and tgname = 'learn_lessons_record_native_change'
+      and tgenabled <> 'D'
+  ) then
+    raise exception 'Native lesson change-feed trigger is missing or disabled';
+  end if;
+
   insert into public.learn_lessons(id,user_id,subject_id,topic,title,description,difficulty,progress,blocks)
   values(v_lesson,v_user,v_subject,'Topic','Original title','Description','easy',0,'[{"type":"text","content":"Original"}]'::jsonb);
 
@@ -55,6 +64,19 @@ begin
   end if;
   if v_payload ? 'user_id' then
     raise exception 'Change feed included an unnecessary ownership field';
+  end if;
+
+  -- Progress-only writes are used by the authenticated sync mutation path and
+  -- must advance the same feed even though lesson content is unchanged.
+  select max(revision) into v_revision
+  from public.get_native_lesson_changes(v_subject,0,100);
+  update public.learn_lessons set progress=42
+  where id=v_lesson and user_id=v_user;
+  select count(*), max(revision), (array_agg(lesson))[1]
+    into v_count, v_revision, v_payload
+  from public.get_native_lesson_changes(v_subject,v_revision,100);
+  if v_count <> 1 or v_payload->>'progress' <> '42' then
+    raise exception 'Progress-only lesson mutation was not recorded in the change feed';
   end if;
 
   select count(*), coalesce(sum(lesson_count),0), coalesce(sum(estimated_bytes),0)
