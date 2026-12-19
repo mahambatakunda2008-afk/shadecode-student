@@ -132,9 +132,9 @@ describe("install and activate", () => {
   });
 
   it("removes old shadecode caches but keeps current ones and unrelated ones", async () => {
-    for (const name of ["shadecode-shell-v6", "shadecode-static-v9", "shadecode-pages-v9", "other-app"]) await cachesMock.api.open(name);
+    for (const name of ["shadecode-shell-v6", "shadecode-static-v9", "shadecode-pages-v9", "other-app", "shadecode-lesson-pages-v1"]) await cachesMock.api.open(name);
     await fire("activate");
-    expect([...cachesMock.stores.keys()].sort()).toEqual(["other-app", "shadecode-static-v9"]);
+    expect([...cachesMock.stores.keys()].sort()).toEqual(["other-app", "shadecode-static-v9", "shadecode-lesson-pages-v1"]);
   });
 });
 
@@ -207,6 +207,60 @@ describe("page navigation", () => {
     offline = true;
     expect(await text((await get("/auth/login")).response)).toContain("OFFLINE PAGE");
     expect(await text((await get("/")).response)).toContain("OFFLINE PAGE");
+  });
+});
+
+describe("lesson page cache isolation", () => {
+  const lesson = "/learn/3f9c2a1e-aaaa-bbbb-cccc-1234567890ab";
+
+  it("serves a visited lesson and its quiz offline", async () => {
+    network.set(lesson, () => html("<h1>Gas laws lesson</h1>"));
+    network.set(`${lesson}/quiz`, () => html("<h1>Gas laws quiz</h1>"));
+    await get(lesson);
+    await get(`${lesson}/quiz`);
+    expect([...cachesMock.stores.keys()]).toContain("shadecode-lesson-pages-v1");
+    offline = true;
+    expect(await text((await get(lesson)).response)).toContain("Gas laws lesson");
+    expect(await text((await get(`${lesson}/quiz`)).response)).toContain("Gas laws quiz");
+  });
+
+  it("prevents opening many lessons from evicting core destinations", async () => {
+    network.set("/dashboard", () => html("<h1>Dashboard</h1>"));
+    await get("/dashboard");
+    for (let i = 0; i < 70; i += 1) {
+      network.set(`/learn/lesson-id-${i}`, () => html(`<h1>Lesson ${i}</h1>`));
+      await get(`/learn/lesson-id-${i}`);
+    }
+    offline = true;
+    expect(await text((await get("/dashboard")).response)).toContain("Dashboard");
+    expect(await text((await get("/learn/lesson-id-69")).response)).toContain("Lesson 69");
+    expect(await text((await get("/learn/lesson-id-0")).response)).toContain("OFFLINE PAGE");
+  });
+
+  it("keeps fixed Learn destinations in the core cache", async () => {
+    for (const route of ["/learn/history", "/learn/paper", "/learn/subjects", "/learn/tutorials", "/learn/components"]) {
+      network.set(route, () => html(`<h1>${route}</h1>`));
+      await get(route);
+    }
+    expect([...cachesMock.stores.keys()]).not.toContain("shadecode-lesson-pages-v1");
+  });
+
+  it("warms a lesson quietly and clears its page cache on sign-out", async () => {
+    network.set(lesson, () => html("<h1>Warmed lesson</h1>"));
+    await fire("message", { data: { type: "WARM_LESSON", route: lesson } });
+    expect(clientMessages).toEqual([]);
+    offline = true;
+    expect(await text((await get(lesson)).response)).toContain("Warmed lesson");
+    await fire("message", { data: { type: "CLEAR_APP_CACHE" } });
+    expect([...cachesMock.stores.keys()]).not.toContain("shadecode-lesson-pages-v1");
+  });
+
+  it("rejects non-lesson and unsafe warm requests", async () => {
+    fetchCalls.length = 0;
+    await fire("message", { data: { type: "WARM_LESSON", route: "/dashboard" } });
+    await fire("message", { data: { type: "WARM_LESSON", route: "/admin/users" } });
+    await fire("message", { data: { type: "WARM_LESSON", route: "//evil.example/learn/abcdefgh" } });
+    expect(fetchCalls).toEqual([]);
   });
 });
 
