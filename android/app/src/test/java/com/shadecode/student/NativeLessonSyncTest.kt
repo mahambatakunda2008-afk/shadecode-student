@@ -81,15 +81,28 @@ class NativeLessonSyncTest {
         }
     }
 
-    @Test fun missingOrUnreadableLessonContentDoesNotBecomeAFalseUpsert() {
-        val rows = org.json.JSONArray()
+    @Test fun explicitTombstonesAreDeletesButMissingOrUnreadableUpsertsBlockCursorAdvance() {
+        val tombstone = org.json.JSONArray()
+            .put(org.json.JSONObject().put("revision", 2).put("lesson_id", "deleted-row")
+                .put("deleted", true).put("lesson", org.json.JSONObject.NULL))
+        val deletedPage = parseNativeLessonChanges(tombstone, "subject-a", 1)
+        assertEquals(2L, deletedPage.nextRevision)
+        assertEquals(listOf("deleted-row"), deletedPage.deletedIds)
+
+        val missingPayload = org.json.JSONArray()
             .put(org.json.JSONObject().put("revision", 2).put("lesson_id", "missing-row").put("deleted", false))
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            parseNativeLessonChanges(missingPayload, "subject-a", 1)
+        }
+
+        val unreadablePayload = org.json.JSONArray()
             .put(org.json.JSONObject()
-                .put("revision", 3).put("lesson_id", "unreadable").put("deleted", false)
-                .put("lesson", org.json.JSONObject().put("id", "unreadable").put("blocks", org.json.JSONArray())))
-        val page = parseNativeLessonChanges(rows, "subject-a", 1)
-        assertEquals(listOf("missing-row"), page.deletedIds)
-        assertTrue(page.lessons.isEmpty())
+                .put("revision", 2).put("lesson_id", "unreadable").put("deleted", false)
+                .put("lesson", org.json.JSONObject().put("id", "unreadable")
+                    .put("subject_id", "subject-a").put("blocks", org.json.JSONArray())))
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            parseNativeLessonChanges(unreadablePayload, "subject-a", 1)
+        }
     }
 
     @Test fun rejectsNonMonotonicLessonChangeRevisions() {
