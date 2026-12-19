@@ -34,6 +34,10 @@ class NativePracticePersistenceTest {
             store.readLearnerMemoryContext(accountA, "Mathematics", "Algebra", now),
         )
         assertEquals(
+            "",
+            store.readLearnerMemoryContext(accountB, "Mathematics", "Algebra", now),
+        )
+        assertEquals(
             "Learner is practising angle rules.",
             store.readLearnerMemoryContext(accountA, "Mathematics", "Geometry", now),
         )
