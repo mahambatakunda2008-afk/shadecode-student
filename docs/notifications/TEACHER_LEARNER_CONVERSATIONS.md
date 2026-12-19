@@ -63,3 +63,8 @@ Repositories:
 - Source presence is not proof of end-to-end operation. No institution, membership, group, teacher or learner test fixture had been established at the last integration review; create controlled synthetic records and verify role boundaries, delivery, replies and read receipts before a school pilot.
 - Remote FCM delivery remains gated until Firebase project configuration and service-account credentials are installed and verified. Do not promise push delivery before testing.
 - Parent/guardian communication is a separate required pilot-readiness check; do not assume the teacher-to-learner thread automatically provides a parent-facing workflow.
+
+
+## Build-first integration checkpoint (2026-12-19)
+
+SCS engineering is proceeding under the build-first delivery gate. The live technical audit, role/access findings, parent/guardian integration gaps and synthetic test plan are maintained in the [Shadecode Administration SCS technical audit](https://github.com/mahambatakunda2008-afk/shadecode-administration/blob/main/docs/SCS_TECHNICAL_AUDIT_2026-12-19.md) and [master milestones](https://github.com/mahambatakunda2008-afk/shadecode-administration/blob/main/docs/SCS_COMMERCIAL_READINESS_AND_MILESTONES.md). The current Student Android workflow must complete before its latest revision is marked build-verified. No live school fixture or real learner data is to be created for testing.
