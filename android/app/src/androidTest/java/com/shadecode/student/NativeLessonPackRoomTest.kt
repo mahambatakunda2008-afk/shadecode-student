@@ -3,6 +3,8 @@ package com.shadecode.student
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -312,6 +314,77 @@ class NativeLessonPackRoomTest {
             assertEquals(2L, metric.lessonCount)
         } finally {
             NativeDatabase.closeAccount(accountId)
+            context.deleteDatabase(databaseName)
+        }
+    }
+
+    @Test
+    fun migration17To18PreservesLegacyMetricsAndDefaultsRevisionToZero() {
+        val databaseName = "lesson-transfer-migration-${UUID.randomUUID()}"
+        context.deleteDatabase(databaseName)
+        val helper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name(databaseName)
+                .callback(object : SupportSQLiteOpenHelper.Callback(17) {
+                    override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                        db.execSQL(
+                            """
+                            CREATE TABLE lesson_transfer_metrics (
+                                transferId TEXT NOT NULL PRIMARY KEY,
+                                subjectId TEXT NOT NULL,
+                                topic TEXT NOT NULL,
+                                transferKind TEXT NOT NULL,
+                                responseBodyBytes INTEGER NOT NULL,
+                                lessonCount INTEGER NOT NULL,
+                                completedAt INTEGER NOT NULL
+                            )
+                            """.trimIndent(),
+                        )
+                        db.execSQL(
+                            "CREATE INDEX index_lesson_transfer_metrics_subjectId_completedAt ON lesson_transfer_metrics(subjectId, completedAt)",
+                        )
+                        db.execSQL(
+                            """
+                            INSERT INTO lesson_transfer_metrics
+                            (transferId, subjectId, topic, transferKind, responseBodyBytes, lessonCount, completedAt)
+                            VALUES ('legacy-transfer', 'subject-a', 'Vectors', 'topic_pack', 4096, 12, 1766100000000)
+                            """.trimIndent(),
+                        )
+                    }
+
+                    override fun onUpgrade(
+                        db: androidx.sqlite.db.SupportSQLiteDatabase,
+                        oldVersion: Int,
+                        newVersion: Int,
+                    ) = Unit
+                })
+                .build(),
+        )
+
+        try {
+            val db = helper.writableDatabase
+            NativeDatabase.MIGRATION_17_18.migrate(db)
+
+            db.query("PRAGMA table_info(lesson_transfer_metrics)").use { cursor ->
+                var revisionColumnFound = false
+                while (cursor.moveToNext()) {
+                    if (cursor.getString(cursor.getColumnIndexOrThrow("name")) == "revision") {
+                        revisionColumnFound = true
+                        assertEquals("0", cursor.getString(cursor.getColumnIndexOrThrow("dflt_value")))
+                    }
+                }
+                assertTrue(revisionColumnFound)
+            }
+            db.query("SELECT transferId, responseBodyBytes, lessonCount, revision FROM lesson_transfer_metrics").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("legacy-transfer", cursor.getString(0))
+                assertEquals(4096L, cursor.getLong(1))
+                assertEquals(12L, cursor.getLong(2))
+                assertEquals(0L, cursor.getLong(3))
+                assertFalse(cursor.moveToNext())
+            }
+        } finally {
+            helper.close()
             context.deleteDatabase(databaseName)
         }
     }
