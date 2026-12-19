@@ -294,3 +294,18 @@ Source commits: `a8981ad735d2df1102930e1d94b72508c10c84dd`, `d5f9e5a741da8490d33
 **Payment integrity:** Do not add undisclosed surcharges, store payment credentials/PINs, or process/custody funds without appropriate authorization and partner arrangements. A payment link, parent-reported transfer, or pending webhook is not confirmed settlement.
 
 **Content and learner protection:** Verify copyright/licensing and academic quality before sale. Apply appropriate safeguarding, consent, privacy, and child-protection measures to programmes involving minors.
+
+
+## Implementation checkpoint: EICS-22
+
+**Status:** In Progress. Added `src/lib/money/currency.ts` and `src/lib/money/currency.test.ts` to the repository. This is a shared domain primitive intended for web and native clients through common APIs/contracts. It supports integer minor-unit amounts, strict decimal parsing, explicit rational FX rates, effective timestamps, source provenance, and safe-integer checks.
+
+- [x] Add shared exact-money primitives.
+- [x] Add deterministic unit-test coverage for parsing, precision, conversion, rounding, and rate validation.
+- [ ] Run the test suite and type-check in the project environment.
+- [ ] Add persistent school fee accounts, charges, invoices, receipts, and immutable ledger entries.
+- [ ] Add authenticated, role-scoped APIs and audit logging.
+- [ ] Add web and native interfaces against the same API contract.
+- [ ] Add offline-safe drafts/queueing without representing pending payments as settled.
+
+**Important:** Code and tests have been committed, but test execution has not yet been verified. Do not mark EICS-22 complete until checks pass.
