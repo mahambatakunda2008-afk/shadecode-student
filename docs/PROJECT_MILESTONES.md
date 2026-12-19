@@ -1,3 +1,4 @@
+- **2026-12-19:** Tightened A3 delta payload identity validation once more: lesson ID and subject ID must now be explicitly present in every non-deletion payload and exactly match the event/request. Previously, absent identity fields could inherit the expected values, allowing a malformed response to pass validation. Added regression cases for missing lesson and subject identity; malformed pages now fail before the cursor can advance. Android execution pending.
 # Shadecode Student Project Milestones
 
 **Canonical planning and acceptance register**  
