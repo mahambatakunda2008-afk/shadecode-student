@@ -163,6 +163,9 @@ internal fun nativeLessonTopicCatalogCursorFilter(topic: String, id: String): St
 internal fun nativeLessonTopicFilter(topic: String): String =
     "&topic=eq." + java.net.URLEncoder.encode(nativePostgrestQuotedValue(topic), "UTF-8").replace("+", "%20")
 
+internal fun nativeLessonManifestCountMatches(scannedRows: Int, expectedCount: Long): Boolean =
+    scannedRows >= 0 && expectedCount >= 0L && scannedRows.toLong() == expectedCount
+
 internal data class NativeLessonTopicManifest(
     val topic: String,
     val lessonCount: Long,
