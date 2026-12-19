@@ -226,3 +226,15 @@ See [CROSS_PLATFORM_CAPABILITY_PARITY.md](CROSS_PLATFORM_CAPABILITY_PARITY.md) f
 - [x] Added candidate Android parity gap families to the [online API register](ONLINE_API_CAPABILITY_PARITY_REGISTER_2026-12-19.md).
 - [ ] Trace candidate Web routes to UI workflows and classify learner/role-gated/server-only before implementation.
 - [ ] Implement and test shared-contract parity for the highest-priority learner capabilities.
+
+
+### 13.2 Cortex cross-platform generation checkpoint (2026-12-19)
+
+- [x] Inspected Web lesson generation, Web Cortex memory/insights, Android lesson generation client and native Edge Function.
+- [x] Recorded the separate Web and Android provider pipelines, request/response schemas, quality gates and persistence differences.
+- [x] Added a versioned convergence specification: [Cortex cross-platform generation contract](CORTEX_CROSS_PLATFORM_GENERATION_CONTRACT_2026-12-19.md).
+- [ ] Trace Android generation call sites and local save/recovery semantics before changing its transport.
+- [ ] Converge Web and Android on one server-owned lesson-generation application service and provider orchestration.
+- [ ] Add shared contract tests, idempotent persistence/recovery and Android memory/insights parity.
+
+The split pipeline is a verified parity risk. No generation flow was replaced and no production database/provider/deployment settings were changed during this checkpoint.
