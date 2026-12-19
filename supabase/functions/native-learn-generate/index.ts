@@ -12,7 +12,6 @@ const corsHeaders = {
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: corsHeaders });
 }
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const BLOCK_TYPES = new Set(["diagram","objective","map","prior","concept","definition","structure","mechanism","formula","example","comparison","checkpoint","misconception","application","exam","mistake","synthesis","curiosity","summary","practice","next","tip"]);
 const DIAGRAMS = new Set(["coordinate-plane","wave-shape","force-pairs","root-bracket","unit-circle","binary-place-values","particle-model","cell-structure","flowchart","series-circuit"]);
 const ALIASES: Record<string,string> = { maths:"mathematics", math:"mathematics", computing:"computer science", computers:"computer science", cs:"computer science", programming:"computer science" };
@@ -171,7 +170,7 @@ Deno.serve(async(request:Request)=>{
  const topic=curriculum.topic;
  const learnerEvidence=await loadLearnerEvidence(supabase,user.id,subject,topic).catch((error)=>{console.warn('[native-learn-generate] learner evidence unavailable',error instanceof Error?error.message:'unknown');return '';});
  const basePrompt=`You are Cortex, the teaching engine inside Shadecode Student, a personal academic operating system. Build a precise, student-facing learning session.
-LEARNER: Subject ${subject}; topic ${topic}; level ${level}; intent ${intent}.
+LEARNER: Subject ${subject}; topic ${topic}; level ${level}; difficulty ${difficulty}; intent ${intent}.
 REQUEST: ${prompt}
 TEACHING CONTRACT:
 - Follow the learner's intent. Teach: build concepts in dependency order. Remedial: identify misconception, rebuild prerequisites, correct reasoning. Revision: concise high-yield recall and transfer. Practice: minimal method teaching then graduated questions. Comparison: define both, compare meaningful distinctions.
