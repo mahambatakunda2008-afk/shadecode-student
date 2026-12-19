@@ -242,7 +242,7 @@ ShadeCode will build around verified economic realities affecting schools, paren
 | EICS-01 | Establish dated economic source register and verify macro/education claims | ⚪ Planned |
 | EICS-02 | Conduct school, bursar, parent, and learner affordability discovery | ⚪ Planned |
 | EICS-03 | Define shared currency and money-domain contract | 🟡 In Progress |
-| EICS-04 | Design SCS fee-account, reminder, receipt, and reconciliation workflows | ⚪ Planned |
+| EICS-04 | Design SCS fee-account, reminder, receipt, and reconciliation workflows | 🟡 In Progress |
 | EICS-05 | Prototype USD/ZiG recordkeeping without processing payments | 🟡 In Progress |
 | EICS-06 | Verify web/native API parity and offline-safe behavior | ⚪ Planned |
 | EICS-07 | Validate Student pricing and cost-to-serve | ⚪ Planned |
@@ -287,3 +287,22 @@ This is the first code foundation only. It does not yet constitute SCS fee accou
 | ID | Implementation milestone | Status |
 |---|---|---|
 | EICS-22 | Implement shared exact-money and auditable FX primitives | 🟡 In Progress |
+
+
+### Implementation checkpoint: SCS fee ledger
+
+**Status:** 🟡 In progress. Added migration `20261219190000_school_fee_ledger_v1.sql` and shared authenticated API `/api/school/finance/ledger`.
+
+Implemented in code:
+- Role-checked school charge creation.
+- Payment reporting as pending evidence.
+- Explicit staff/admin review to confirm or reject reported payments.
+- Audit events for financial actions.
+- Currency-separated ledger output and balances.
+- Direct client table access revoked; reads and writes use secured database functions.
+
+Not yet implemented or verified: migration application, role-matrix SQL tests, full test/type-check execution, parent/guardian access, invoice generation, web/native UI, offline queue, provider integrations, and external bank/provider reconciliation.
+
+| ID | Implementation milestone | Status |
+|---|---|---|
+| EICS-23 | Build SCS fee ledger, secured RPCs and shared web/native API | 🟡 In Progress |
