@@ -129,7 +129,7 @@ jobs:
           retention-days: 14
 
       - name: Enable KVM for emulator
-        if: vars.RUN_ANDROID_EMULATOR_SMOKE_TEST == 'true'
+        if: vars.RUN_ANDROID_EMULATOR_SMOKE_TEST != 'false'
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
@@ -138,9 +138,10 @@ jobs:
 
       - name: Install and launch APK on Android emulator
         id: android_emulator
-        # Run this optional smoke test only when the repository variable is enabled.
-        # Keep this optional smoke check from blocking signed release packaging.
-        if: vars.RUN_ANDROID_EMULATOR_SMOKE_TEST == 'true'
+        # Run the emulator smoke test by default; set the repository variable to 'false' only
+        # when runner capacity or a known infrastructure issue requires a temporary skip.
+        # The smoke test remains non-blocking for signed release packaging.
+        if: vars.RUN_ANDROID_EMULATOR_SMOKE_TEST != 'false'
         continue-on-error: true
         timeout-minutes: 10
         uses: reactivecircus/android-emulator-runner@v2
