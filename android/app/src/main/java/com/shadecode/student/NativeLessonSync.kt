@@ -179,7 +179,7 @@ internal fun parseNativeLessonTopicManifest(rows: org.json.JSONArray, maxTopics:
         val topic = row.optString("topic").trim()
         val count = row.optLong("lesson_count", -1L)
         val bytes = row.optLong("estimated_bytes", -1L)
-        require(topic.isNotBlank() && topic != "null" && seen.add(topic.lowercase())) {
+        require(topic.isNotBlank() && topic != "null" && seen.add(topic)) {
             "The topic catalogue contains a duplicate or empty topic."
         }
         require(count > 0 && bytes >= 0) { "The topic catalogue contains invalid size metadata." }
