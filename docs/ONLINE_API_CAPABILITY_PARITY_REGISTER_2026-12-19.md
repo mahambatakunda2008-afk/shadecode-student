@@ -283,3 +283,7 @@ Android lesson readers now expose three explicit self-report options (explain, a
 
 ### Foreground reading-time parity
 Android now queues `lesson_reading_time` events using monotonic elapsed time only during the foreground lifecycle. Pause/stop and section changes flush the interval; background time is excluded. Durations under five seconds are ignored and each event is capped at 300 seconds, matching the Web event contract.
+
+
+### Offline learner-context snapshot
+Android stores bounded private learner-memory snapshots per account/subject/topic for up to 30 days. The native orchestrator passes a fresh snapshot into on-device generation, so offline lessons can use previously synchronized learning signals. Local lesson cache keys include a SHA-256 context fingerprint. Cloud generation refreshes the cache after a successful context read.
