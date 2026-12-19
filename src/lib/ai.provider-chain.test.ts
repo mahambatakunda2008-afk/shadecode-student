@@ -121,6 +121,50 @@ describe("callAI provider fallback chain", () => {
     ]);
   });
 
+  it("honours OpenRouter Retry-After and temporarily skips it while continuing to Cloudflare", async () => {
+    vi.stubEnv("OPENROUTER_API_KEY", "or-key");
+    vi.stubEnv("CLOUDFLARE_API_TOKEN", "cf-key");
+    let openRouterCalls = 0;
+    let cloudflareCalls = 0;
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes("openrouter.ai")) {
+        openRouterCalls += 1;
+        return {
+          ok: false, status: 429, headers: { get: (name: string) => name.toLowerCase() === "retry-after" ? "3600" : null },
+          json: async () => ({ error: "rate limited" }), text: async () => "rate limited",
+        } as unknown as Response;
+      }
+      if (String(url).includes("cloudflare.com")) {
+        cloudflareCalls += 1;
+        return jsonResponse({ result: { response: "a complete lesson from cloudflare" } });
+      }
+      throw new Error(`unexpected url: ${url}`);
+    });
+    const { callAI } = await import("./ai");
+    const options = { skipCurriculumGrounding: true, curriculumContext: "" };
+    await expect(callAI("teach me quadratics", 500, options)).resolves.toBe("a complete lesson from cloudflare");
+    await expect(callAI("continue quadratics", 500, options)).resolves.toBe("a complete lesson from cloudflare");
+    expect(openRouterCalls).toBe(1);
+    expect(cloudflareCalls).toBe(2);
+  });
+
+  it("honours Cloudflare Retry-After instead of repeatedly hitting a rate-limited account", async () => {
+    vi.stubEnv("CLOUDFLARE_API_TOKEN", "cf-key");
+    let cloudflareCalls = 0;
+    fetchMock.mockImplementation(async () => {
+      cloudflareCalls += 1;
+      return {
+        ok: false, status: 429, headers: { get: (name: string) => name.toLowerCase() === "retry-after" ? "3600" : null },
+        json: async () => ({ errors: [{ code: 4290, message: "rate limited" }] }), text: async () => "rate limited",
+      } as unknown as Response;
+    });
+    const { callAI } = await import("./ai");
+    const options = { skipCurriculumGrounding: true, curriculumContext: "" };
+    await expect(callAI("teach me waves", 500, options)).resolves.toBeNull();
+    await expect(callAI("continue waves", 500, options)).resolves.toBeNull();
+    expect(cloudflareCalls).toBe(1);
+  });
+
   it("calls OpenRouter and returns its text when it is the only configured provider", async () => {
     vi.stubEnv("OPENROUTER_API_KEY", "test-key");
     fetchMock.mockResolvedValue(jsonResponse({ choices: [{ message: { content: "a lesson from openrouter" } }] }));
