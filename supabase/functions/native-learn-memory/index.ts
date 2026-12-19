@@ -228,4 +228,5 @@ const handler = withSupabase({ auth: "user" }, async (request, ctx) => {
 });
 
 Deno.serve((request) => request.method === "OPTIONS"
-  ? new Response("ok", { headers: corsHeaders })\n  : handler(request));
+  ? new Response("ok", { headers: corsHeaders })
+  : handler(request));
