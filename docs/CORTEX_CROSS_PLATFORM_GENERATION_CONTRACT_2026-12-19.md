@@ -284,3 +284,7 @@ Room's memory-event enqueue operation checks `(accountId, operationId)` transact
 
 ### Native check-in signal
 The Android reader now allows learners to self-report `explain`, `apply`, or `review`. It stores `lesson_checkin` with the same bounded metadata vocabulary as Web, queues locally first, and syncs through the existing authenticated memory function. The UI identifies this as reflection rather than a score or mastery determination.
+
+
+### Active-reading-time instrumentation
+The Android reader now accumulates monotonic time only while its lifecycle is resumed. It flushes on pause/stop and section disposal, queues a bounded `lesson_reading_time` event, and excludes background time. Intervals shorter than five seconds are ignored; duration metadata is capped at 300 seconds. This remains an exposure signal, not proof of reading comprehension.
