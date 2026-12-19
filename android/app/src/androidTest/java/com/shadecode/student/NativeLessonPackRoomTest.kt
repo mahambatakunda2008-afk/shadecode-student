@@ -51,6 +51,7 @@ class NativeLessonPackRoomTest {
                 dao.verifyPackStagingIntegrity(
                     packKey,
                     savedCheckpoint.stagedLessonCount,
+                    savedCheckpoint.stagedPageCount,
                     savedCheckpoint.stagingDigest,
                 ),
             )
@@ -141,6 +142,7 @@ class NativeLessonPackRoomTest {
                 dao.verifyPackStagingIntegrity(
                     packKey,
                     committedCheckpoint.stagedLessonCount,
+                    committedCheckpoint.stagedPageCount,
                     committedCheckpoint.stagingDigest,
                 ),
             )
@@ -176,7 +178,7 @@ class NativeLessonPackRoomTest {
     private fun checkpoint(
         packKey: String,
         topic: String,
-        scannedRows: Int,
+        scannedRows: Long,
     ) = NativeLessonPackCheckpointEntity(
         packKey = packKey,
         subjectId = "subject-a",
