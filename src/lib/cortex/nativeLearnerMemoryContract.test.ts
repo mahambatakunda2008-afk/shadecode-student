@@ -33,7 +33,9 @@ describe("native learner memory transport contract", () => {
     const webRoute = read("src/app/api/learn/memory/route.ts");
     const webMemory = read("src/lib/learn/learnerBrain.ts");
     const nativeMemory = read("supabase/functions/native-learn-memory/index.ts");
-    expect(webMemory).toContain("): Promise<boolean>");
+    expect(webMemory).toContain("rememberLearnerSignalWithResult(");
+    expect(webMemory).toContain("): Promise<void>");
+    expect(webRoute).toContain("rememberLearnerSignalWithResult(admin, user.id");
     expect(webRoute).toContain("status: accepted ? 202 : 503");
     expect(nativeMemory).toContain('return json({ accepted: true, duplicate: true }, 202)');
     expect(nativeMemory).toContain('if (error) throw new Error("learner_memory_write_failed")');
