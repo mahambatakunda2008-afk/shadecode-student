@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { convertMoney, money, parseMajorAmount, type ExchangeRate } from "./currency";
+import { convertMoney, formatMinorUnits, money, parseMajorAmount, type ExchangeRate } from "./currency";
 
 const usdToZwg: ExchangeRate = {
   baseCurrency: "USD" as ExchangeRate["baseCurrency"],
@@ -29,6 +29,13 @@ describe("shared money primitives", () => {
     const rate: ExchangeRate = { ...usdToZwg, numerator: "1", denominator: "2" };
     expect(convertMoney(money(1, "USD"), rate)).toEqual({ amountMinor: 1, currency: "ZWG" });
     expect(convertMoney(money(-1, "USD"), rate)).toEqual({ amountMinor: -1, currency: "ZWG" });
+  });
+
+  it("formats very large balances exactly without floating-point conversion", () => {
+    expect(formatMinorUnits("9007199254740993123", "USD")).toContain("90,071,992,547,409,931.23");
+    expect(formatMinorUnits("-125", "USD")).toContain("-1.25");
+    expect(formatMinorUnits("125", "JPY")).toContain("125");
+    expect(() => formatMinorUnits("1.2", "USD")).toThrow(/integer/);
   });
 
   it("rejects mismatched or unprovenanced rates", () => {
