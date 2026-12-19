@@ -275,3 +275,7 @@ Android lesson-open and section-view events now enter the existing account-scope
 
 ### Queue hardening follow-up
 The Android Room queue now performs a transactional account-scoped existence check before inserting a deterministic learner-memory event. This prevents repeated reader opens from growing duplicate local queue rows. Android instrumentation coverage verifies duplicate suppression and separate learner databases.
+
+
+### Native self-check-in
+Android lesson readers now expose three explicit self-report options (explain, apply, review). The event is saved to the local account-scoped queue before background delivery, matching the Web memory event vocabulary. These reflections remain distinct from independently verified quiz evidence.
