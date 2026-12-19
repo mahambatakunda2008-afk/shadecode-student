@@ -2,7 +2,7 @@
 
 ## Scope
 
-This is the private one-to-one communication layer for Shadecode Student and the School Communication System. It is separate from school-wide and class announcements.
+This is the private one-to-one communication layer shared by Shadecode Student and the School Communication System. It is separate from school-wide and class announcements.
 
 A teacher can initiate a conversation with one learner in a class they both actively belong to. The learner can reply, ask for clarification, and continue the thread. Messages can be classified as:
 
@@ -43,15 +43,23 @@ Both participants:
 
 The authenticated PostgREST resources are `teacher_learner_conversations` and `teacher_learner_messages`; RLS scopes reads to participants.
 
-## Native learner experience
+## Native clients
 
-The Android app has a native Teacher messages inbox and conversation reader. It opens from the inbox entry or from a `/school-messages/{conversationId}` notification route. The learner can reply from the native screen; it does not open a web deployment.
+- Shadecode Student contains the native learner inbox, conversation reader and reply path. It opens from the inbox or the `/school-messages/{conversationId}` notification route without opening a web deployment.
+- Shadecode Teacher is the dedicated native teacher client. Its repository contains teacher conversation creation, listing, message retrieval and reply data operations, with the teacher workspace integrating the communication workflow.
+- Shadecode Administration is the dedicated native administration client for institution setup, staff/learner enrolment, groups and school-wide announcements.
+- SCS is the shared communication capability and data model across these clients, not a separate fourth client.
+
+Repositories:
+- [Shadecode Student](https://github.com/mahambatakunda2008-afk/shadecode-student)
+- [Shadecode Teacher](https://github.com/mahambatakunda2008-afk/shadecode-teacher)
+- [Shadecode Administration](https://github.com/mahambatakunda2008-afk/shadecode-administration)
 
 ## Integration status and remaining work
 
-- Supabase tables, RLS, RPCs and notification trigger are installed.
-- The Android inbox, message reader and reply API are committed.
-- Notification type/category routing is connected to the existing in-app and push notification paths.
-- No institution, membership, group, teacher or learner test records exist in the current project, so end-to-end message delivery and role tests remain blocked until a controlled school test fixture is created.
-- The connected GitHub repositories do not currently expose a dedicated Administration/Teacher Client repository. The older SCS teacher page in the public website is a local-state prototype, not an authenticated client. Do not treat it as a production teacher workflow. The production teacher interface must call the RPC above from the authenticated Administration/Teacher Client once that repository is available.
-- Remote FCM delivery remains gated until Firebase project configuration and service-account credentials are installed and verified.
+- Supabase tables, RLS, RPCs and notification trigger are documented as installed in the connected project.
+- The Android learner inbox, message reader and reply API are committed.
+- Teacher-side conversation operations and the native teacher client are now present in the dedicated repository.
+- Source presence is not proof of end-to-end operation. No institution, membership, group, teacher or learner test fixture had been established at the last integration review; create controlled synthetic records and verify role boundaries, delivery, replies and read receipts before a school pilot.
+- Remote FCM delivery remains gated until Firebase project configuration and service-account credentials are installed and verified. Do not promise push delivery before testing.
+- Parent/guardian communication is a separate required pilot-readiness check; do not assume the teacher-to-learner thread automatically provides a parent-facing workflow.
