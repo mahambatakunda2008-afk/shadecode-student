@@ -119,7 +119,7 @@ as $function$
 declare v_actor uuid := auth.uid(); v_entry public.school_fee_ledger_entries%rowtype;
 begin
   if v_actor is null then raise exception 'Authentication required' using errcode = '28000'; end if;
-  if p_decision not in ('confirm','reject') then raise exception 'Decision must be confirm or reject' using errcode = '22023'; end if;
+  if p_decision is null or p_decision not in ('confirm','reject') then raise exception 'Decision must be confirm or reject' using errcode = '22023'; end if;
   if not exists (select 1 from public.platform_institution_members
     where institution_id=p_institution_id and user_id=v_actor and status='active'
       and membership_role in ('administrator','staff')) then
