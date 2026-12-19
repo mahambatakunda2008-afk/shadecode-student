@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: [main, fix/exam-hub-subject-access]
 
+# On the active feature branch, keep CI focused on the newest commit.
+# Main branch checks are never cancelled by this rule.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref == 'refs/heads/feat/low-data-foundation' }}
+
 jobs:
   profile_privacy_contract:
     name: Profile privacy database contract
