@@ -234,7 +234,7 @@ class NativeApi {
     }
 
     /** Fetch a compact topic manifest without transferring lesson bodies. */
-    fun loadLessonTopicManifest(session: NativeSession, subjectId: String): List<NativeLessonTopicManifest> {
+    internal fun loadLessonTopicManifest(session: NativeSession, subjectId: String): List<NativeLessonTopicManifest> {
         require(subjectId.isNotBlank())
         val rows = JSONArray(
             request(
