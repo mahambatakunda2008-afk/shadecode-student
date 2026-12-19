@@ -309,3 +309,19 @@ Source commits: `a8981ad735d2df1102930e1d94b72508c10c84dd`, `d5f9e5a741da8490d33
 - [ ] Add offline-safe drafts/queueing without representing pending payments as settled.
 
 **Important:** Code and tests have been committed, but test execution has not yet been verified. Do not mark EICS-22 complete until checks pass.
+
+
+## Implementation checkpoint: EICS-23, SCS fee ledger
+
+**Status:** In Progress. Committed:
+- [x] Fee-ledger database migration with institution/learner scoping and audit table.
+- [x] Secured RPCs for charges, payment reports, payment review, and ledger reads.
+- [x] Authenticated shared API at `/api/school/finance/ledger`.
+- [x] Currency-separated balance summaries; pending payment reports do not reduce outstanding balances.
+- [ ] Apply migration and run SQL authorization tests against a test Supabase project.
+- [ ] Run repository type-check, lint, and unit tests.
+- [ ] Build administration/bursar and learner/parent screens using this shared API.
+- [ ] Add invoice/receipt documents, reminders, and reconciliation evidence.
+- [ ] Add native-client API integration and offline-safe draft queue.
+
+**Integrity note:** The system records school-entered financial evidence. It does not initiate payment or independently verify external settlement. Parent/guardian access is not enabled until the relationship/consent model is audited.
