@@ -238,3 +238,13 @@ See [CROSS_PLATFORM_CAPABILITY_PARITY.md](CROSS_PLATFORM_CAPABILITY_PARITY.md) f
 - [ ] Add shared contract tests, idempotent persistence/recovery and Android memory/insights parity.
 
 The split pipeline is a verified parity risk. No generation flow was replaced and no production database/provider/deployment settings were changed during this checkpoint.
+
+
+### 13.3 Native generation recovery trace (2026-12-19)
+
+- [x] Traced Android generation/regeneration call sites in `MainActivity.kt`.
+- [x] Confirmed cloud-backed save operations use the native pending-operation queue.
+- [x] Confirmed stable UUID validation and progress-preserving writes in `NativeApi.saveGeneratedLesson`.
+- [x] Identified distinct Web `generated_lessons` and Android `learn_lessons` persistence surfaces.
+- [ ] Map both tables' readers, triggers/projections, RLS and progress/attempt dependencies before selecting a canonical model.
+- [ ] Preserve native offline recovery and idempotency during shared-service migration.
