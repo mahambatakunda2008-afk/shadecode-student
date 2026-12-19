@@ -69,6 +69,7 @@ begin
     (v_subject,v_user,'Feed subject'),
     (v_second_subject,v_user,'Second feed subject'),
     (v_page_subject,v_user,'Pagination feed subject'),
+    (v_stale_subject,v_user,'Stale event feed subject'),
     (v_other_subject,v_other_user,'Other learner subject');
   -- Seed another learner's event before switching to the authenticated test role.
   insert into public.learn_lessons(id,user_id,subject_id,topic,title,description,difficulty,progress,blocks)
