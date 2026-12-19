@@ -323,3 +323,5 @@ This is an implementation checkpoint, not a release-complete parity claim. No pr
 **13.9 follow-up:** Android's lesson reader now records a best-effort `lesson_opened` event through the native Edge Function after resolving the learner-owned subject name. Check-in/section/read-time UI wiring and offline event queueing remain incomplete.
 
 **13.9 follow-up:** aligned Web and native learner-memory POST acceptance semantics. Storage/idempotency failures now return a retryable 503 on both transports; duplicate stable event IDs remain accepted without a second insert.
+
+Compatibility refinement: existing `rememberLearnerSignal` callers retain their original `Promise<void>` contract. The Web memory route uses the new explicit-result helper to return retryable failures consistently with native.
