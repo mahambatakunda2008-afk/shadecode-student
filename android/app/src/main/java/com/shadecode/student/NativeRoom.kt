@@ -195,10 +195,25 @@ interface NativeLessonDao {
     suspend fun persistPackPage(packKey: String, checkpoint: NativeLessonPackCheckpointEntity, lessons: List<NativeLessonEntity>) {
         val previous = packCheckpoint(packKey)
         val previousScanned = previous?.scannedRows ?: 0L
+        require(checkpoint.subjectId.isNotBlank() && checkpoint.topic.isNotBlank() && checkpoint.revision >= 0L) {
+            "The lesson pack checkpoint metadata is invalid."
+        }
+        require(nativeLessonPackCursorIsValid(checkpoint.scannedRows, checkpoint.cursorUpdatedAt, checkpoint.cursorId)) {
+            "The lesson pack checkpoint cursor is invalid."
+        }
         require(previous == null || (
             previous.subjectId == checkpoint.subjectId && previous.topic == checkpoint.topic &&
                 previous.revision == checkpoint.revision && checkpoint.scannedRows >= previous.scannedRows
         )) { "The lesson pack checkpoint changed during transfer." }
+        if (checkpoint.scannedRows > previousScanned) {
+            require(nativeLessonPackCursorAdvances(previous?.cursorUpdatedAt, previous?.cursorId, checkpoint.cursorUpdatedAt, checkpoint.cursorId)) {
+                "The lesson pack keyset cursor did not advance."
+            }
+        } else {
+            require(checkpoint.cursorUpdatedAt == previous?.cursorUpdatedAt && checkpoint.cursorId == previous?.cursorId) {
+                "The lesson pack cursor changed without a row advance."
+            }
+        }
         require(checkpoint.scannedRows - previousScanned == lessons.size.toLong()) {
             "The lesson page row count does not match its cursor advance."
         }
