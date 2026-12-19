@@ -7,8 +7,8 @@
 
 import { createClient } from '@supabase/supabase-js';
 
-// Cost per 1M tokens (in USD) - Updated as of 2025-01-15
-// These are approximate costs and should be updated regularly
+// Historical reference rates per 1M tokens (USD). Unknown/current model IDs are deliberately unpriced.
+// Never substitute a generic provider rate: that makes budget telemetry look authoritative when it is not.
 const MODEL_COSTS: Record<string, { input: number; output: number }> = {
   // OpenAI
   'gpt-4-turbo': { input: 10.0, output: 30.0 },
@@ -56,7 +56,8 @@ export interface AIUsageLog {
 
 export interface AIUsageResult {
   logId?: string;
-  estimatedCost: number;
+  /** null means this model has no verified rate in MODEL_COSTS. */
+  estimatedCost: number | null;
 }
 
 /**
@@ -67,7 +68,8 @@ export function calculateCost(
   promptTokens: number,
   completionTokens: number
 ): number {
-  const costs = MODEL_COSTS[model] || MODEL_COSTS['openrouter-default'];
+  const costs = MODEL_COSTS[model];
+  if (!costs) return null;
   
   const inputCost = (promptTokens / 1_000_000) * costs.input;
   const outputCost = (completionTokens / 1_000_000) * costs.output;
@@ -115,8 +117,9 @@ export async function logAIUsage(log: AIUsageLog): Promise<AIUsageResult> {
       return { estimatedCost };
     }
 
-    // Update budget usage
-    await updateBudgetUsage(log.feature, estimatedCost);
+    // Unknown pricing must not be recorded as a fabricated zero or counted against a cost budget.
+    // Provider account usage remains the source of truth until a verified model rate is configured.
+    if (estimatedCost !== null) await updateBudgetUsage(log.feature, estimatedCost);
 
     return {
       logId: data as string,
@@ -250,8 +253,8 @@ export async function trackAICall<T>(
 /**
  * Get model cost information
  */
-export function getModelCost(model: string): { input: number; output: number } {
-  return MODEL_COSTS[model] || MODEL_COSTS['openrouter-default'];
+export function getModelCost(model: string): { input: number; output: number } | null {
+  return MODEL_COSTS[model] ?? null;
 }
 
 /**
