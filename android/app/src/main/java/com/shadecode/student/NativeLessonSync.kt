@@ -4,6 +4,7 @@ import org.json.JSONObject
 import java.util.UUID
 
 internal const val NATIVE_LESSON_CHANGE_PAGE_SIZE = 100
+internal const val NATIVE_MAX_OFFLINE_LESSON_ROWS = 1_000
 internal const val NATIVE_FULL_SUBJECT_SNAPSHOT_TOPIC = "__full_subject_snapshot__"
 
 internal class NativeContentSyncPausedException : Exception()
