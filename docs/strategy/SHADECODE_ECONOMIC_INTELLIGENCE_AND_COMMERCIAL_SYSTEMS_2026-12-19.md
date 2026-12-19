@@ -400,7 +400,8 @@ The first fee-ledger implementation is now committed:
 - [x] Restrict the route to institutions discovered from the signed-in account's active school administration memberships.
 - [x] Delegate every sensitive read/write to the existing SECURITY DEFINER functions, which independently enforce administrator authorization.
 - [x] Support class/group types already accepted by the database contract.
-- [ ] Add an administration UI for enrolment and class management.
+- [x] Add a web administration workspace at `/school-admin` for group creation, directory search, institution membership assignment, and class roster management.
+- [x] Add a role-aware sidebar entry for accounts with active school administration access.
 - [ ] Add invitation/acceptance rather than treating directory assignment as a substitute for verified identity or guardian consent.
 - [ ] Add role-matrix tests, API tests, and runtime verification.
 - [ ] Integrate equivalent workflows into native clients.
