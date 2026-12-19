@@ -13,6 +13,9 @@ declare
   v_count integer;
   v_deleted boolean;
   v_payload jsonb;
+  v_manifest_topics integer;
+  v_manifest_lessons bigint;
+  v_manifest_bytes bigint;
 begin
   insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,created_at,updated_at)
   values
@@ -52,6 +55,16 @@ begin
   end if;
   if v_payload ? 'user_id' then
     raise exception 'Change feed included an unnecessary ownership field';
+  end if;
+
+  select count(*), coalesce(sum(lesson_count),0), coalesce(sum(estimated_bytes),0)
+    into v_manifest_topics, v_manifest_lessons, v_manifest_bytes
+  from public.get_native_lesson_topic_manifest(v_subject, 501);
+  if v_manifest_topics <> 1 or v_manifest_lessons <> 1 or v_manifest_bytes <= 0 then
+    raise exception 'Compact topic manifest did not return expected count and byte estimate';
+  end if;
+  if exists (select 1 from public.get_native_lesson_topic_manifest(v_other_subject, 501)) then
+    raise exception 'Compact topic manifest exposed another learner catalogue';
   end if;
 
   select max(revision) into v_revision
