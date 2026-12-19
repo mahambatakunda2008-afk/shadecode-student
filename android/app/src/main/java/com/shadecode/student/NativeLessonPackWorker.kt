@@ -11,13 +11,14 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 
 /**
- * Runs a learner-requested topic pack transfer independently of the screen.
- * The complete topic is staged in memory and replaces the local copy only after
- * every page has arrived and the final data-budget check succeeds.
+ * Learner-requested topic pack transfer. Each fetched page and its keyset cursor
+ * are committed to account-scoped Room staging before the next request. The
+ * known-good topic is replaced only after a stable revision check and validation.
  */
 internal class NativeLessonPackWorker(
     context: Context,
@@ -47,56 +48,132 @@ internal class NativeLessonPackWorker(
             )
         }
 
-        if (!canContinue()) return@withContext Result.success()
+        if (!canContinue()) return@withContext Result.retry()
         val store = NativeStore(applicationContext)
         var session = store.readSession()?.takeIf { it.userId == accountId }
             ?: return@withContext Result.success()
         val database = NativeDatabase.get(applicationContext, accountId)
         val api = NativeApi()
+        val packKey = packStorageKey(subjectId, topic)
 
         try {
-            val lessons = api.loadLessons(session, subjectId, topic, 10, ::canContinue)
-            if (lessons.isEmpty()) return@withContext Result.failure(
-                Data.Builder().putString(KEY_ERROR, "No readable lessons were returned. Your saved pack was kept.").build()
-            )
-            if (!canContinue()) return@withContext Result.success()
-            database.lessons().replaceRemoteTopic(subjectId, topic, lessons)
-            Result.success(
-                Data.Builder()
-                    .putInt(KEY_SAVED_COUNT, lessons.size)
-                    .putString(KEY_TOPIC, topic)
-                    .build()
-            )
-        } catch (_: NativeContentSyncPausedException) {
-            // A paused transfer never reaches the atomic replacement call.
-            Result.success()
+            downloadAndPublish(api, session, database, packKey, subjectId, topic, ::canContinue)
         } catch (error: Exception) {
             val authFailure = error.message.orEmpty().let {
                 it.contains("Request failed (401)") || it.contains("Request failed (403)")
             }
-            if (!authFailure || session.refreshToken.isBlank()) {
-                return@withContext Result.retry()
-            }
-            try {
-                session = api.refreshSession(session)
-                if (session.userId != accountId) return@withContext Result.success()
-                store.saveSession(session)
-                val lessons = api.loadLessons(session, subjectId, topic, 10, ::canContinue)
-                if (lessons.isEmpty() || !canContinue()) return@withContext Result.success()
-                database.lessons().replaceRemoteTopic(subjectId, topic, lessons)
-                Result.success(
-                    Data.Builder()
-                        .putInt(KEY_SAVED_COUNT, lessons.size)
-                        .putString(KEY_TOPIC, topic)
-                        .putBoolean(KEY_ALLOW_METERED, allowMetered)
-                        .build()
-                )
-            } catch (_: NativeContentSyncPausedException) {
-                Result.success()
-            } catch (_: Exception) {
+            if (authFailure && session.refreshToken.isNotBlank()) {
+                try {
+                    session = api.refreshSession(session)
+                    if (session.userId != accountId) return@withContext Result.success()
+                    store.saveSession(session)
+                    downloadAndPublish(api, session, database, packKey, subjectId, topic, ::canContinue)
+                } catch (_: Exception) {
+                    Result.retry()
+                }
+            } else {
                 Result.retry()
             }
         }
+    }
+
+    private suspend fun downloadAndPublish(
+        api: NativeApi,
+        session: NativeSession,
+        database: NativeDatabase,
+        packKey: String,
+        subjectId: String,
+        topic: String,
+        canContinue: () -> Boolean,
+    ): Result {
+        if (!canContinue()) return Result.retry()
+        val revision = api.loadLessonChangeWatermark(session, subjectId)
+        var checkpoint = database.lessons().packCheckpoint(packKey)
+        if (
+            checkpoint == null ||
+            checkpoint.subjectId != subjectId ||
+            checkpoint.topic != topic ||
+            !nativeLessonPackCheckpointMatches(checkpoint.revision, revision)
+        ) {
+            database.lessons().resetPackTransfer(packKey)
+            checkpoint = NativeLessonPackCheckpointEntity(
+                packKey = packKey,
+                subjectId = subjectId,
+                topic = topic,
+                revision = revision,
+                scannedRows = 0,
+                cursorUpdatedAt = null,
+                cursorId = null,
+            )
+            database.lessons().savePackCheckpoint(checkpoint)
+        }
+
+        api.loadLessons(
+            session = session,
+            subjectId = subjectId,
+            topic = topic,
+            pageSize = 10,
+            canContinue = canContinue,
+            initialScannedRows = checkpoint.scannedRows,
+            initialCursorUpdatedAt = checkpoint.cursorUpdatedAt,
+            initialCursorId = checkpoint.cursorId,
+            onPage = { page ->
+                // The HTTP client is synchronous. Bridge only the short Room
+                // transaction here; it atomically saves page rows and cursor.
+                runBlocking(Dispatchers.IO) {
+                    if (!canContinue()) throw NativeContentSyncPausedException()
+                    database.lessons().persistPackPage(
+                        packKey = packKey,
+                        checkpoint = NativeLessonPackCheckpointEntity(
+                            packKey = packKey,
+                            subjectId = subjectId,
+                            topic = topic,
+                            revision = revision,
+                            scannedRows = page.scannedRows,
+                            cursorUpdatedAt = page.cursorUpdatedAt,
+                            cursorId = page.cursorId,
+                        ),
+                        lessons = page.lessons,
+                    )
+                }
+            },
+        )
+
+        if (!canContinue()) return Result.retry()
+        val staged = database.lessons().stagedPackLessons(packKey)
+        if (staged.isEmpty()) {
+            database.lessons().resetPackTransfer(packKey)
+            return Result.failure(
+                Data.Builder()
+                    .putString(KEY_ERROR, "No readable lessons were returned. Your saved pack was kept.")
+                    .build(),
+            )
+        }
+        if (!staged.all { it.subjectId == subjectId && it.topic == topic && nativeLessonHasReadableContent(it.blocksJson) }) {
+            database.lessons().resetPackTransfer(packKey)
+            return Result.failure(
+                Data.Builder()
+                    .putString(KEY_ERROR, "The downloaded pack failed validation. Your saved pack was kept.")
+                    .build(),
+            )
+        }
+
+        // Any mutation during a multi-page transfer invalidates the snapshot.
+        // Drop only the staging area and retry from the new watermark.
+        val finalRevision = api.loadLessonChangeWatermark(session, subjectId)
+        if (!nativeLessonPackCheckpointMatches(revision, finalRevision)) {
+            database.lessons().resetPackTransfer(packKey)
+            return Result.retry()
+        }
+        if (!canContinue()) return Result.retry()
+
+        database.lessons().publishStagedPack(packKey, subjectId, topic)
+        return Result.success(
+            Data.Builder()
+                .putInt(KEY_SAVED_COUNT, staged.size)
+                .putString(KEY_TOPIC, topic)
+                .build(),
+        )
     }
 
     companion object {
@@ -107,12 +184,14 @@ internal class NativeLessonPackWorker(
         private const val KEY_SAVED_COUNT = "saved_count"
         private const val KEY_ALLOW_METERED = "allow_metered"
 
+        internal fun packStorageKey(subjectId: String, topic: String): String =
+            java.security.MessageDigest.getInstance("SHA-256")
+                .digest("$subjectId\u0000$topic".toByteArray(Charsets.UTF_8))
+                .joinToString("") { byte -> (byte.toInt() and 0xff).toString(16).padStart(2, '0') }
+
         fun enqueue(context: Context, accountId: String, subjectId: String, topic: String, allowMetered: Boolean) {
             if (accountId.isBlank() || subjectId.isBlank() || topic.isBlank()) return
             val request = OneTimeWorkRequestBuilder<NativeLessonPackWorker>()
-                // A learner has explicitly requested this pack. CONNECTED permits
-                // a previously approved metered transfer; the worker rechecks
-                // Data Saver and the local budget before every page.
                 .setConstraints(
                     Constraints.Builder()
                         .setRequiredNetworkType(NetworkType.CONNECTED)
@@ -137,10 +216,7 @@ internal class NativeLessonPackWorker(
 
         fun uniqueWorkName(accountId: String, subjectId: String, topic: String): String {
             require(accountId.isNotBlank() && subjectId.isNotBlank() && topic.isNotBlank())
-            val workKey = java.security.MessageDigest.getInstance("SHA-256")
-                .digest("$subjectId\u0000$topic".toByteArray(Charsets.UTF_8))
-                .joinToString("") { byte -> (byte.toInt() and 0xff).toString(16).padStart(2, '0') }
-            return "shadecode-topic-pack-${NativeDatabase.accountStorageKey(accountId)}-$workKey"
+            return "shadecode-topic-pack-${NativeDatabase.accountStorageKey(accountId)}-${packStorageKey(subjectId, topic)}"
         }
     }
 }
