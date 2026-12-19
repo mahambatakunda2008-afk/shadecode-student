@@ -357,3 +357,11 @@ Compatibility refinement: existing `rememberLearnerSignal` callers retain their 
 - Timing is flushed on pause, stop, section change and disposal; background time is excluded.
 - Events below five seconds are ignored and each event is bounded to 300 seconds to match the Web/native memory contract.
 - Added duration-boundary unit tests. Signals describe reading exposure, not comprehension or mastery.
+
+
+## 2026-12-19 — Offline learner-memory context snapshots
+- Cloud learner context is cached locally by learner account, subject and topic, with a 30-day freshness limit and an 1,800-character bound.
+- The native orchestrator supplies a fresh cached snapshot to the on-device Gemini Nano and GGUF lesson prompts when offline.
+- Context-aware local lesson cache keys include a SHA-256 memory fingerprint so a result generated from a different memory snapshot is not reused.
+- Added Android instrumentation coverage for account/topic separation and stale timestamp rejection.
+- Cloud generation refreshes the local snapshot after retrieving current context.
