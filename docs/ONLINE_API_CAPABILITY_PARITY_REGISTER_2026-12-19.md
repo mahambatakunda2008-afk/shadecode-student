@@ -271,3 +271,7 @@ Compatibility refinement: existing `rememberLearnerSignal` callers retain their 
 
 ## 2026-12-19 — Native learner-memory offline delivery
 Android lesson-open and section-view events now enter the existing account-scoped Room pending-sync queue before delivery. Stable event identities make retries and repeated views idempotent at the server. The worker sends events only while the matching learner account is active and connectivity is available. This closes the prior dropped-event gap after a subject label has been cached. Offline cloud-context snapshots, check-in events and active-reading-time instrumentation remain open.
+
+
+### Queue hardening follow-up
+The Android Room queue now performs a transactional account-scoped existence check before inserting a deterministic learner-memory event. This prevents repeated reader opens from growing duplicate local queue rows. Android instrumentation coverage verifies duplicate suppression and separate learner databases.
