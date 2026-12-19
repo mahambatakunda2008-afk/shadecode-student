@@ -162,7 +162,7 @@ Deno.serve(async(request:Request)=>{
  const requestedTopic=sharedRequest.value.topic;
  const level=sharedRequest.value.level||"student";
  const prompt=sharedRequest.value.prompt;
- const difficulty=sharedRequest.value.difficulty;
+ const difficulty=sharedRequest.value.difficulty;\n const learnerMemory=clean((body as Record<string,unknown>|null)?.learnerMemory,1800);
  if(!id||!subjectId)return json({error:"INVALID_LESSON_REQUEST",message:"A valid lesson and subject ID are required."},400);
  const {data:allowed,error:limitError}=await supabase.rpc("consume_native_ai_generation_slot",{p_user_id:user.id});if(limitError){console.error("[native-learn-generate] rate-limit check failed",limitError.message);return json({error:"generation_temporarily_unavailable"},503);}if(allowed!==true)return json({error:"rate_limited",retryAfterSeconds:60},429);
  const intent=/\b(compare|contrast|difference between|versus|vs\.?)\b/i.test(prompt)?"comparison":/\b(practice|questions?|quiz me|test me|exercises?)\b/i.test(prompt)?"practice":/\b(revise|revision|recap|review)\b/i.test(prompt)?"revision":/\b(confused|struggling|do not understand|from the basics)\b/i.test(prompt)?"remedial":"teach";
