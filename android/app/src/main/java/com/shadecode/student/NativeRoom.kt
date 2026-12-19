@@ -226,7 +226,7 @@ data class NativeLessonPackStagingEntity(
     val blocksJson: String,
     val progress: Float,
     val updatedAt: Long,
-    val teacherTutorialVersion: Int = 0,
+    @androidx.room.ColumnInfo(defaultValue = "0") val teacherTutorialVersion: Int = 0,
 ) {
     fun toLesson() = NativeLessonEntity(
         id = id, subjectId = subjectId, topic = topic, title = title,
@@ -555,7 +555,6 @@ abstract class NativeDatabase : RoomDatabase() {
                         PRIMARY KEY(packKey, id)
                     )
                 """.trimIndent())
-                db.execSQL("CREATE INDEX IF NOT EXISTS index_lesson_pack_staging_packKey ON lesson_pack_staging(packKey)")
             }
         }
 
