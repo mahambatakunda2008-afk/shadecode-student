@@ -152,7 +152,7 @@ class NativeApi {
      * supplied, each page and its cursor are handed to the caller before the
      * next request, allowing durable checkpointing between network operations.
      */
-    fun loadLessons(
+    internal fun loadLessons(
         session: NativeSession,
         subjectId: String,
         topic: String? = null,
