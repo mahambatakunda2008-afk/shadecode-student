@@ -279,3 +279,7 @@ The Android Room queue now performs a transactional account-scoped existence che
 
 ### Native self-check-in
 Android lesson readers now expose three explicit self-report options (explain, apply, review). The event is saved to the local account-scoped queue before background delivery, matching the Web memory event vocabulary. These reflections remain distinct from independently verified quiz evidence.
+
+
+### Foreground reading-time parity
+Android now queues `lesson_reading_time` events using monotonic elapsed time only during the foreground lifecycle. Pause/stop and section changes flush the interval; background time is excluded. Durations under five seconds are ignored and each event is capped at 300 seconds, matching the Web event contract.
