@@ -139,3 +139,51 @@ Migration inspection confirms these are deliberately distinct schemas, not merel
 - The generated lesson sync migration does not sync the `generated_lessons` table. It manages `learn_lessons` records.
 
 Therefore, a single canonical lesson model cannot be assumed from the existing schema. The safest immediate direction is to keep generated-content provenance/cache and canonical learner lesson/progress as explicitly separate concepts, then define a tested bridge only if product readers require one. The earlier proposal to converge persistence into one table is not approved by this evidence and must not be implemented without a full reader/dependency audit.
+
+
+## 9. Active Learn workflow correction and verified dependency map (2026-12-19)
+
+**This section supersedes the initial Web endpoint comparison in sections 1-3 where it describes `/api/cortex/generate-lesson` as the active Web Learn generation route.** That endpoint is a separate/legacy generation path writing to `generated_lessons`. The active Learn workspace is `LearnPrefillGuard` -> `LearnPageResilient` -> `lessonGenerationClient`.
+
+### 9.1 Active Web generation and persistence
+- Active UI: `src/app/(app)/learn/LearnPrefillGuard.tsx` renders `LearnPageResilient`.
+- Generation client: `src/lib/cortex/lessonGenerationClient.ts`.
+- Cloud generation uses the authenticated `POST /api/learn` with `generationMode: "section"`, stable `generationJobId` and lease identity; the server calls `executeCortexText` and owns section generation/repair.
+- Final persistence uses the same authenticated `POST /api/learn` with `generationMode: "persist"`, the same job/lease identity and normalized `generatedLesson`.
+- The server persists the UUID lesson into `learn_lessons`; the response confirms `id`, `title` and `blocks`.
+- Durable generation state is separately managed through `/api/cortex/generation` and `cortex_generation_jobs`. Recovery reconciles a committed lesson against the job identity.
+- Browser-local fallback and offline sync preserve the same generation job identity and content. Do not introduce a competing generic lesson mutation for this path.
+
+### 9.2 Active Android generation and persistence
+- Android calls the authenticated Supabase Edge Function `native-learn-generate` from `NativeCloudCortex.kt`.
+- The Edge Function validates the bearer token, learner-owned subject, generation slot and curriculum context. It runs its own Gemini -> Groq -> OpenRouter chain and returns a structured lesson using the caller's stable UUID.
+- Android then persists through `NativeApi.saveGeneratedLesson` / its pending-operation recovery queue into `learn_lessons`, using the same UUID-based lesson model and preserving progress on replay.
+- Android does not currently use the Web `/api/learn` section-generation endpoint.
+
+### 9.3 Corrected persistence conclusion
+The active Web and Android Learn paths both converge on `learn_lessons`. This is the canonical learner-facing lesson/progress record used by:
+- Web Learn list/detail reads in `src/app/api/learn/route.ts`.
+- Web progress aggregation in `src/lib/student-intelligence/services/progress.ts`.
+- Android lesson loading and revisioned native sync.
+- Lesson completion -> canonical Cortex event bridge.
+- Server-issued lesson quiz attempts, whose foreign key references `learn_lessons`.
+- Lesson-library publication, which is triggered from eligible `learn_lessons` content/progress.
+
+The `generated_lessons` table is a separate text-ID, JSON-content archive used by `/api/cortex/generate-lesson`. It is not the persistence target of the active Learn workspace and is not a prerequisite for the active Web/Android lesson flow. Do not merge it into `learn_lessons` or use it to infer a canonical bridge.
+
+### 9.4 Actual parity defect and next safe implementation
+The primary active-path defect is **duplicated generation orchestration and contract drift**, not separate canonical lesson tables:
+- Web owns durable section jobs, lease heartbeats, checkpoint/recovery, verified curriculum grounding, learner evidence and a central `executeCortexText` provider runtime.
+- Android's Edge Function independently implements Gemini/Groq/OpenRouter, native curriculum/evidence retrieval, parsing and quality checks, while Android owns its pending-save queue.
+- Both save the same learner-facing lesson model, but the request/response schemas, provider policy, quality rules, retry/timeout behavior and durable job semantics are not equivalent.
+
+Required convergence:
+1. Keep the shared `learn_lessons` model and each platform's offline persistence/recovery semantics.
+2. Define a versioned generation contract covering request intent, level/difficulty, exam board, verified curriculum context, learner evidence, stable request/job ID, progress/checkpoints, final normalized blocks, provider metadata and stable errors.
+3. Reuse one server-owned provider orchestration and quality policy for both transports. Do not expose provider keys or require Android to call a hosted Next.js route.
+4. Preserve Web durable section generation and Android native pending-save behavior; add a shared server-side job/recovery contract rather than flattening both into a one-shot request.
+5. Add contract and integration tests before switching either production client.
+6. Keep `/api/cortex/generate-lesson` documented as a separate endpoint until its callers and deprecation status are verified.
+
+### 9.5 Cortex memory parity correction
+The active Web Learn generator reads cross-device learner context from authenticated `GET /api/learn/memory?subject=...&topic=...` and records learner activity through `POST /api/learn/memory`. Android's inspected `NativeCortexInsights.kt` directly reads `cortex_insights` and `learner_brain_events`, but an equivalent native integration with the `/api/learn/memory` learner-context contract was not found in this inspection. This is a concrete candidate parity gap; do not confuse it with the separate `/api/cortex/memory` statistics/insights route.
