@@ -171,6 +171,26 @@ class NativeLessonSyncTest {
         assertFalse(nativeLessonHasReadableContent("""[{"type":"concept","title":"Heading only"}]"""))
     }
 
+    @Test fun lessonStagingDigestIsStableAndDetectsPayloadChanges() {
+        val first = NativeLessonEntity(
+            id = "lesson-a",
+            subjectId = "subject-a",
+            topic = "Vectors",
+            title = "Vectors",
+            description = "A complete lesson",
+            difficulty = "medium",
+            blocksJson = """[{"type":"concept","content":"A substantive explanation of vectors."}]""",
+            progress = 0.25f,
+            updatedAt = 100L,
+        )
+        val second = first.copy(id = "lesson-b", title = "Vector addition")
+        val expected = nativeLessonStagingDigest(listOf(first, second))
+        assertEquals(expected, nativeLessonStagingDigest(listOf(second, first)))
+        assertNotEquals(expected, nativeLessonStagingDigest(listOf(first, second.copy(blocksJson = "[]"))))
+        assertNotEquals(NATIVE_EMPTY_LESSON_STAGING_DIGEST, expected)
+        assertEquals(NATIVE_EMPTY_LESSON_STAGING_DIGEST, nativeLessonStagingDigest(emptyList()))
+    }
+
     @Test fun generatedLessonsMustRetainEightReadableBlocksAfterNormalization() {
         val eight = (1..8).joinToString(prefix = "[", postfix = "]") {
             """{"type":"concept","content":"Teaching explanation $it."}"""
