@@ -270,3 +270,27 @@ Source commits: `a8981ad735d2df1102930e1d94b72508c10c84dd`, `d5f9e5a741da8490d33
 **Cross-platform guardrail:** Economic, currency, billing, and reporting capabilities must use shared APIs and consistent domain rules across web and native applications. Offline clients may preserve records and queue permitted actions, but must never claim that server-dependent payment settlement occurred offline.
 
 **Definition of done:** Each milestone requires source/evidence links, implementation or research artifacts, relevant tests, security/privacy review where applicable, and an updated status. Strategy documentation is not proof of shipped functionality.
+
+
+## Priority 8: Software-linked revenue extensions (2026-12-19)
+
+**Canonical strategy:** `docs/strategy/SHADECODE_ECONOMIC_INTELLIGENCE_AND_COMMERCIAL_SYSTEMS_2026-12-19.md`
+
+**Status:** Approved for validation and design. No revenue stream, provider integration, price, margin, or pilot is considered live until independently evidenced.
+
+- [ ] **EICS-14:** Define a fixed-scope SCS onboarding/configuration/data-migration offer, with school authority, data consent/notice, secure transfer, validation, sign-off, bounded record volumes, delivery hours, and support limits.
+- [ ] **EICS-15:** Pilot onboarding/migration with a consenting institution; record actual staff/founder hours, data exceptions, customer acceptance, direct costs, and contribution margin.
+- [ ] **EICS-16:** Audit content rights and establish a reviewed revision-pack workflow. Use original, licensed, or otherwise lawfully distributable material; verify syllabus alignment, answer accuracy, edition/version, and corrections.
+- [ ] **EICS-17:** Validate willingness to pay for digital/print-ready revision packs; measure conversion, production/review/distribution costs, refunds, and contribution margin.
+- [ ] **EICS-18:** Assess a small, capped exam-revision programme only if it supports Student adoption. Define instructor-hour limits, safeguarding/consent, delivery responsibilities, refund terms, learning measures, and go/no-go economics.
+- [ ] **EICS-19:** Assess payment providers, supported rails, API terms, sandbox behavior, settlement/reconciliation, refunds/disputes, fees, and country-specific legal/regulatory requirements. No assumed EcoCash/InnBucks/Paynow/Pesepay integration or permission to impose a convenience fee.
+- [ ] **EICS-20:** Report each revenue stream separately: recurring software, one-time onboarding, digital content, educational programmes, and authorized partner revenue. Track gross payment volume separately from ShadeCode revenue and contribution margin.
+- [ ] **EICS-21:** Document hardware deferral criteria covering validated demand, working capital, inventory, import costs, warranty/repair capacity, and contribution margin.
+
+**Commercial decision rule:** Prioritize by customer value, time-to-cash, contribution margin, founder hours, execution risk, and pull-through into SCS/Student. Do not use unverified headline revenue or margin estimates.
+
+**Golden rule:** Offer non-subscription products/services only when they accelerate software adoption or become repeatable/automated after setup. Avoid becoming a general IT repair shop, inventory-heavy reseller, or labour-intensive workshop operator.
+
+**Payment integrity:** Do not add undisclosed surcharges, store payment credentials/PINs, or process/custody funds without appropriate authorization and partner arrangements. A payment link, parent-reported transfer, or pending webhook is not confirmed settlement.
+
+**Content and learner protection:** Verify copyright/licensing and academic quality before sale. Apply appropriate safeguarding, consent, privacy, and child-protection measures to programmes involving minors.
