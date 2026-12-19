@@ -350,3 +350,10 @@ Compatibility refinement: existing `rememberLearnerSignal` callers retain their 
 - Reflections are queued locally before delivery and use unique event IDs, preserving multiple check-ins over time.
 - UI copy explicitly treats these as self-reports, not quiz evidence or automatic mastery judgements.
 - Reflection queueing is available after the subject label has been resolved/cached. Android verification remains pending.
+
+
+## 2026-12-19 — Foreground active-reading signals
+- Android now measures elapsed time only while the lesson reader's lifecycle is resumed/foregrounded.
+- Timing is flushed on pause, stop, section change and disposal; background time is excluded.
+- Events below five seconds are ignored and each event is bounded to 300 seconds to match the Web/native memory contract.
+- Added duration-boundary unit tests. Signals describe reading exposure, not comprehension or mastery.
