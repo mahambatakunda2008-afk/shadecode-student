@@ -201,8 +201,8 @@ The following is a source-level triage, not approval to merge:
 
 | PR | Finding against current `main` | Action |
 |---|---|---|
-| #687 offline auth boot | Current `UserContext.tsx` still returns early while offline before calling persisted `supabase.auth.getSession()`. The PR's narrow fix is not present. | Port the one-file fix after confirming offline auth tests; preserve local identity and sign-out semantics. |
-| #692 Learn UUID guard | Current `PATCH /api/learn` does not contain the UUID format guard shown in the PR diff. | Port the guard and regression test; verify malformed IDs fail before the database query. |
+| #687 offline auth boot | The early offline return was present at audit time. Its narrow fix has now been ported to current `main` in commit `28d614b`: persisted `getSession()` is attempted offline, while `fetchProfile()` remains network-gated. | CI and offline cold-start verification pending. Preserve local identity and sign-out semantics. |
+| #692 Learn UUID guard | The UUID format guard is already present in current `PATCH /api/learn`, rejecting malformed IDs before the progress RPC. The PR change is already represented on `main`. | Do not port again. Verify the existing regression coverage and close/reconcile the stale branch later. |
 | #690 lesson-page cache | Current tree has no `warmLesson.ts` and no dedicated lesson-page cache implementation. | Review the worker/cache changes against the current service-worker version, then port with cold-start and sign-out tests. |
 | #697 RSC prefetch | Current `OfflineWarmup.tsx` warms permitted routes, but it does not contain `router.prefetch` or the RSC completion gate from the PR. | Port only after testing bandwidth/data-saver behaviour and verifying the service worker stores the RSC responses. |
 | #688 exam attempt sync | Current tree has no `exam-sync` or `attempt-sync` source/migration paths matching the PR's new durable sync implementation. | Treat as a candidate feature, not a ready merge. Review SQL/RLS, migration order, concurrent revisions and Android parity before porting. |
@@ -215,11 +215,11 @@ A compare against current `main` showed the sampled branches are divergent and b
 
 ### Immediate R1 candidates
 
-1. #687 — offline persisted-session restoration.
-2. #692 — Learn progress UUID validation.
-3. #690 — dedicated offline lesson-page cache.
-4. #697 — offline RSC prefetch.
-5. #688 — durable Exam Sim attempt sync, after SQL/RLS and migration review.
-6. #640 — durable Android resource library, after storage-contract reconciliation.
+1. #687 — offline persisted-session restoration (ported to `main`; CI/runtime verification pending).
+2. #690 — dedicated offline lesson-page cache.
+3. #697 — offline RSC prefetch.
+4. #688 — durable Exam Sim attempt sync, after SQL/RLS and migration review.
+5. #640 — durable Android resource library, after storage-contract reconciliation.
+6. #692 — already represented on `main`; verify existing regression coverage and reconcile the stale PR.
 
 The order is provisional and must be re-evaluated against the latest CI, migration state, tests and any more recent changes. No PR was merged or closed during this triage.
