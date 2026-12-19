@@ -163,6 +163,33 @@ class NativeLessonSyncTest {
         }
     }
 
+    @Test fun compactTopicManifestParsesCountsAndRejectsInvalidOrOversizedCatalogues() {
+        val parsed = parseNativeLessonTopicManifest(
+            org.json.JSONArray(
+                """[
+                    {"topic":"Vectors","lesson_count":4,"estimated_bytes":8192},
+                    {"topic":"Algebra","lesson_count":2,"estimated_bytes":2048}
+                ]""",
+            ),
+        )
+        assertEquals(listOf("Algebra", "Vectors"), parsed.map { it.topic })
+        assertEquals(4L, parsed.last().lessonCount)
+        assertEquals(8192L, parsed.last().estimatedBytes)
+        assertThrows(IllegalArgumentException::class.java) {
+            parseNativeLessonTopicManifest(org.json.JSONArray("""[{"topic":"  ","lesson_count":1,"estimated_bytes":10}]"""))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            parseNativeLessonTopicManifest(org.json.JSONArray("""[{"topic":"Vectors","lesson_count":0,"estimated_bytes":10}]"""))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            parseNativeLessonTopicManifest(
+                org.json.JSONArray((0..500).joinToString(",", "[", "]") { index ->
+                    """{"topic":"Topic $index","lesson_count":1,"estimated_bytes":10}"""
+                }),
+            )
+        }
+    }
+
     @Test fun onlyReadableRemoteLessonsCanEnterOfflineCache() {
         assertTrue(nativeLessonHasReadableContent("""[{"type":"concept","content":"Explain the core idea."}]"""))
         assertFalse(nativeLessonHasReadableContent("[]"))
