@@ -69,7 +69,7 @@ export async function POST(req: Request) {
     if (!subjectAccess.ok) {
       return NextResponse.json({ error: subjectAccess.error, code: "SUBJECT_NOT_ALLOWED" }, { status: subjectAccess.status });
     }
-    await rememberLearnerSignal(admin, user.id, {
+    const accepted = await rememberLearnerSignal(admin, user.id, {
       subject: subjectAccess.subject,
       topic,
       topic_key: normalizeLearnerTopic(subjectAccess.subject, topic),
@@ -83,7 +83,7 @@ export async function POST(req: Request) {
         ...(body.eventType === "lesson_reading_time" && typeof metadata.durationSeconds === "number" && Number.isFinite(metadata.durationSeconds) ? { durationSeconds: Math.max(0, Math.min(300, Math.round(metadata.durationSeconds))) } : {}),
       },
     });
-    return NextResponse.json({ accepted: true }, { status: 202 });
+    return NextResponse.json({ accepted }, { status: accepted ? 202 : 503 });
   } catch {
     return NextResponse.json({ accepted: false }, { status: 503 });
   }
