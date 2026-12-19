@@ -161,3 +161,15 @@ Implementation status:
 - [ ] Add Android memory/insights integration and verify offline snapshot semantics.
 
 No production deployment, provider configuration or database migration was changed by this checkpoint.
+
+
+### 9.1 Android generation persistence/recovery trace
+
+Follow-up call-site inspection in `MainActivity.kt` and `NativeApi.kt` confirmed:
+- Native lesson generation is invoked on an IO dispatcher.
+- Creation/regeneration use the pending-operation queue for cloud-backed lesson saves.
+- Regeneration preserves the existing lesson ID and progress.
+- `saveGeneratedLesson` validates stable lesson/subject UUIDs and readable content, then writes to `learn_lessons` without overwriting progress.
+- Web generation currently writes to `generated_lessons`.
+
+The two clients therefore have different persistence surfaces. The convergence work must first map readers, triggers/projections, RLS, progress and duplicate/replay constraints for both tables. Do not merge the tables or replace the native recovery queue based on naming assumptions.
