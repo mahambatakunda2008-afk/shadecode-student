@@ -93,6 +93,45 @@ internal fun nativeLessonReadableBlockCount(blocksJson: String): Int = runCatchi
 internal fun nativeLessonHasReadableContent(blocksJson: String): Boolean =
     nativeLessonReadableBlockCount(blocksJson) > 0
 
+/** Parse one snapshot row without silently dropping malformed or unreadable lessons. */
+internal fun parseNativeLessonSnapshotRow(
+    row: JSONObject,
+    expectedSubjectId: String,
+    expectedTopic: String?,
+): NativeLessonEntity {
+    require(expectedSubjectId.isNotBlank())
+    val id = row.optString("id").takeIf { it.isNotBlank() && it != "null" }
+        ?: throw IllegalArgumentException("The lesson snapshot row is missing its ID.")
+    val subjectId = row.optString("subject_id").takeIf { it.isNotBlank() && it != "null" }
+        ?: throw IllegalArgumentException("The lesson snapshot row is missing its subject ID.")
+    require(subjectId == expectedSubjectId) { "The lesson snapshot returned a row for another subject." }
+    val topic = row.optString("topic").takeIf { it != "null" }.orEmpty()
+    if (!expectedTopic.isNullOrBlank()) {
+        require(topic == expectedTopic) { "The lesson snapshot returned a row outside the requested topic." }
+    }
+    val blocksJson = row.opt("blocks")?.toString() ?: "[]"
+    require(nativeLessonHasReadableContent(blocksJson)) {
+        "The lesson snapshot returned unreadable content; keep the previous offline pack and retry."
+    }
+    val updatedAt = row.optString("updated_at").takeIf { it.isNotBlank() && it != "null" }
+        ?: throw IllegalArgumentException("The lesson snapshot row is missing its update timestamp.")
+    val updatedAtMillis = nativeLessonUpdatedAtMillis(updatedAt, Long.MIN_VALUE)
+    require(updatedAtMillis != Long.MIN_VALUE) { "The lesson snapshot row has an invalid update timestamp." }
+    val rawProgress = row.optDouble("progress", 0.0)
+    val normalizedProgress = if (rawProgress > 1.0) rawProgress / 100.0 else rawProgress
+    return NativeLessonEntity(
+        id = id,
+        subjectId = subjectId,
+        topic = topic,
+        title = row.optString("title").ifBlank { topic },
+        description = row.optString("description"),
+        difficulty = row.optString("difficulty").ifBlank { "standard" },
+        blocksJson = blocksJson,
+        progress = normalizedProgress.toFloat().coerceIn(0f, 1f),
+        updatedAt = updatedAtMillis,
+    )
+}
+
 internal fun nativeGeneratedLessonHasMinimumContent(blocksJson: String): Boolean =
     nativeLessonReadableBlockCount(blocksJson) >= 8
 
