@@ -239,3 +239,24 @@ The Android Cortex Insights screen currently reads selected `cortex_insights` an
 
 A scheduled exam-completion outbox workflow also failed in the observed run. Its workflow calls the internal Vercel endpoint with the repository `CRON_SECRET`; the run metadata available at this checkpoint does not identify the precise failure cause. Inspect the failing step log before changing repository secrets or production endpoint configuration.
 
+## 13. Native learner-memory transport implementation (2026-12-19)
+
+The Android client now has a native Supabase Edge Function transport for the active Web Learn memory contract:
+
+- GET `native-learn-memory?subject=...&topic=...` returns private cross-device learner context.
+- POST `native-learn-memory` accepts the same allow-listed lesson activity event types as Web, including stable event IDs for idempotent non-open events.
+- Both operations verify the signed-in user, revalidate profile subject membership and use service-owned reads/writes scoped to that user.
+- Native lesson generation fetches this context and sends it as a separate bounded field to `native-learn-generate`; it does not enlarge or bypass the v1 request prompt contract.
+- The memory lookup is best-effort. If unavailable, native generation proceeds using its existing local memory/recovery behavior.
+
+The Edge context builder now includes the same categories of learner signals as Web: recent topic history, baseline snapshots, distinct verified quiz attempts and trends, repeated wrong-choice evidence, self-reported check-ins, section exposure and active-reading time. These remain provisional teaching signals, never proof of mastery.
+
+Remaining before parity can be declared complete:
+1. Run and pass Vitest/TypeScript/Android CI for the new source.
+2. Wire Android lesson UI events to `recordLearnerMemoryEvent` with stable event IDs for replayable event types.
+3. Add a timestamped, user-scoped cache for successful cloud context reads while preserving local-first behavior and stale-data labeling.
+4. Verify the deployed Edge Function's response/error semantics against Web and deploy only through an explicitly approved release operation.
+5. Add an integration test using an isolated Supabase fixture to prove cross-user isolation, subject denial and duplicate-event handling.
+
+No remote function deployment, production database change or provider setting change was performed in this implementation step.
+
