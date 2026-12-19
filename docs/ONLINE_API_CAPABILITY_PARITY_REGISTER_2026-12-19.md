@@ -245,3 +245,18 @@ Latest observed repository workflows for commit `c3c1b02e2d2f2703d8d9ea18165f24d
 
 The shared request-envelope implementation is covered by the green CI run. This does not establish Android build success, complete API parity, provider-runtime parity or release readiness. Do not mark those items complete until their own checks pass.
 
+## 13. Native Learn memory transport implementation (2026-12-19)
+
+Implemented on `main`:
+
+- [x] Added authenticated Supabase Edge Function `native-learn-memory` with private GET context and POST activity-event operations.
+- [x] Enabled the platform JWT gate in `supabase/config.toml`; the function also verifies the request-scoped signed-in user and rejects anonymous sessions.
+- [x] Revalidates the learner's configured profile subjects and resolves the learner-owned subject row before reading or writing memory.
+- [x] Restricts event writes to the same four lesson activity types accepted by Web, bounds request size and metadata, and uses the same `le_[a-f0-9]{32}` event identity convention for idempotent replay.
+- [x] Uses the same `learner_brain_events` table and topic-key normalization, including baseline, checkpoint, self-check, section-view and reading-time signals.
+- [x] Added Android `NativeApi.loadLearnerMemoryContext` and `recordLearnerMemoryEvent` methods.
+- [x] Wired native lesson generation to fetch cross-device memory and pass it separately from the v1 request prompt. Memory lookup is best-effort and cannot block generation.
+- [x] Added source-level parity tests for authentication, subject authorization, event allow-list, idempotency, bounded requests and Android generation wiring.
+
+**Scope boundary:** native GET context and POST activity transport are implemented in source, but not yet verified by CI or deployed to Supabase. No production function deployment or database mutation was performed. The Android UI activity call sites still need to emit the appropriate lesson-open/check-in/section/read-time events. Offline local learner memory remains the recovery path; a timestamped cache of cloud memory is not yet implemented. Verify exact live Web/Edge response parity and function deployment before marking this API release-ready.
+
