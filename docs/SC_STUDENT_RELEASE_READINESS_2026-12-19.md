@@ -273,3 +273,44 @@ R0 is partially complete, not closed. The next concrete work item is R1.1: recon
 5. Verify Android force-stop/relaunch/reconnect with a non-production learner and test data.
 
 No PR was merged or closed, no production database was changed, and no deployment or release was performed during this live re-check.
+
+## 13. R1.1 execution update
+
+### Lesson-page cache isolation ported to main
+
+The missing #690 behavior has been ported directly onto the current main line, rather than merging its highly divergent feature branch.
+
+Commits:
+- `fde32ff` — separate lesson-page cache in the current v10 service worker, with a 60-page bound, independent from the 80-page core route cache.
+- `1a0c698` — service-worker regression coverage for visited lesson and quiz pages, lesson-cache eviction isolation, fixed Learn destinations, quiet warming, unsafe-route rejection and sign-out clearing.
+- `5140483` — trigger best-effort lesson-page warming after the lesson has been durably written to IndexedDB.
+- `139b2b1` — add the warming helper, which skips offline, unsupported service workers, data-saver, 2G and slow-2G conditions.
+- `0b57136` — add unit coverage for lesson-ID route validation and warming policy.
+
+The cache route matcher deliberately excludes fixed Learn routes such as history, paper, subjects, tutorials and components. The lesson-page cache is retained during worker activation and removed on sign-out alongside authenticated page and RSC caches. The warming request is fire-and-forget after the local save, so it cannot delay or invalidate the saved lesson.
+
+**Verification status:** code and tests are committed, but not yet CI-verified. The latest main CI run is queued at run [10776](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/50532844370). The Android workflow for that same SHA was cancelled during the rapid sequence of main commits; no Android build result is claimed. The commit status also reports the existing Vercel integration failure, “Account is blocked,” which is separate from GitHub CI.
+
+### #703 quiz-retake failure
+
+The historical failure is run [#187](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/48290324995), on commit `8bafeddedbe3524dc699de20a242ba806bed20c7`. It has one retained 10.8 MB artifact, but the connected GitHub reader cannot inspect the binary ZIP contents, so the screenshot, video and trace have not been independently examined.
+
+The current main E2E spec has since been strengthened: it waits for one coherent progression control, waits for the progress value to change before selecting the next answer, and waits for an enabled unanswered option. The retake flow also checks a new attempt ID and reload recovery. This is a code-level improvement, not proof that #703 is fixed. Re-run the offline functionality workflow and retain its report before closing the issue.
+
+### #688 Exam Sim sync review
+
+The draft migration uses authenticated-only grants, RLS scoped by `auth.uid()`, and invoker-rights RPCs. Those are useful foundations, but the feature is not ready to merge or deploy.
+
+A substantive concurrency issue remains: the client sends the local-first store's global Lamport `record.version` as the attempt revision. Unrelated local activity can advance that clock, allowing a stale attempt snapshot from another device to appear newer than the cloud attempt. The server then accepts it based only on the numeric revision. The protocol needs a per-attempt revision or a compare-and-swap contract based on the cloud revision the client last observed, plus explicit conflict recovery tests. Existing local records must never be silently overwritten.
+
+No migration was applied and no production database was changed.
+
+### Remaining R1.1 work
+
+1. Obtain a completed current-main CI result and fix any failures before further release claims.
+2. Run the offline functionality workflow against the latest main, including quiz retake, reload recovery and attempt-history preservation; close #703 only on evidence.
+3. Port and test #697's RSC prefetch behavior against the current keyed-RSC service worker, retaining data-saver and low-bandwidth limits.
+4. Redesign #688's attempt revision/conflict protocol and add database concurrency tests before considering its migration.
+5. Re-run the Android workflow from a stable main SHA, then complete installed-device force-stop/reconnect acceptance when a test device is available.
+
+No release, deployment, production migration or PR merge was performed as part of this R1.1 update.
