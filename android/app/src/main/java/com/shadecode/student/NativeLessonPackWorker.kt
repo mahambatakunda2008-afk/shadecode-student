@@ -215,7 +215,9 @@ internal class NativeLessonPackWorker(
             val request = OneTimeWorkRequestBuilder<NativeLessonPackWorker>()
                 .setConstraints(
                     Constraints.Builder()
-                        .setRequiredNetworkType(NetworkType.CONNECTED)
+                        .setRequiredNetworkType(
+                            if (allowMetered) NetworkType.CONNECTED else NetworkType.UNMETERED,
+                        )
                         .build()
                 )
                 .setInputData(
