@@ -152,6 +152,8 @@ fun NativeLessonReader(
     val blocks = remember(lesson.blocksJson) { parseNativeLessonBlocks(lesson.blocksJson) }
     var progress by remember { mutableStateOf(lesson.progress.coerceIn(0f, 1f)) }
     var saved by remember { mutableStateOf(false) }
+    var checkinQueued by remember(session.userId, lesson.id) { mutableStateOf(false) }
+    var checkinStatus by remember(session.userId, lesson.id) { mutableStateOf<String?>(null) }
 
     val memoryStore = remember(context) { NativeStore(context) }
     var memorySubjectName by remember(session.userId, lesson.subjectId) { mutableStateOf<String?>(null) }
@@ -220,6 +222,37 @@ fun NativeLessonReader(
         // A reader can be reused while the signed-in learner or lesson changes.
         // Never carry the previous reader's scroll position into the new lesson.
         listState.scrollToItem(0)
+    }
+
+    fun recordLessonCheckin(understanding: String) {
+        val subjectName = memorySubjectName ?: return
+        if (understanding !in setOf("explain", "apply", "review") || checkinQueued) return
+        checkinStatus = "Saving reflection on this device…"
+        scope.launch {
+            val savedLocally = withContext(Dispatchers.IO) {
+                runCatching {
+                    val eventId = "le_" + UUID.randomUUID().toString().replace("-", "")
+                    database.sync().enqueueIfAbsent(
+                        NativePendingSyncEntity(
+                            operation = "learner_memory_event",
+                            accountId = session.userId,
+                            operationId = eventId,
+                            payload = JSONObject().put("eventType", "lesson_checkin")
+                                .put("subject", subjectName).put("topic", lesson.topic)
+                                .put("eventId", eventId)
+                                .put("metadata", JSONObject().put("understanding", understanding)).toString(),
+                        ),
+                    )
+                    NativeSyncWorker.schedule(context)
+                }.isSuccess
+            }
+            checkinQueued = savedLocally
+            checkinStatus = if (savedLocally) {
+                "Reflection saved on this device. It will sync when online."
+            } else {
+                "Could not save this reflection. Please try again."
+            }
+        }
     }
 
     fun saveProgress(value: Float) {
@@ -399,6 +432,48 @@ fun NativeLessonReader(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 NativeLessonBlockCard(current + 1, blocks[current.coerceIn(blocks.indices)], true)
+            }
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    shape = MaterialTheme.shapes.large,
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text("Quick learning check-in", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(
+                            "How are you feeling about this topic? This is your own reflection, not a test score.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        OutlinedButton(
+                            onClick = { recordLessonCheckin("explain") },
+                            enabled = !checkinQueued && memorySubjectName != null,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("I can explain it") }
+                        OutlinedButton(
+                            onClick = { recordLessonCheckin("apply") },
+                            enabled = !checkinQueued && memorySubjectName != null,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("I can apply it") }
+                        OutlinedButton(
+                            onClick = { recordLessonCheckin("review") },
+                            enabled = !checkinQueued && memorySubjectName != null,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("I need to review it") }
+                        checkinStatus?.let {
+                            Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (memorySubjectName == null) {
+                            Text(
+                                "Connect once to enable saved reflections for this subject.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
             }
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
