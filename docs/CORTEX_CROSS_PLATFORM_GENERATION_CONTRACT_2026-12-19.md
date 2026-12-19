@@ -187,3 +187,18 @@ Required convergence:
 
 ### 9.5 Cortex memory parity correction
 The active Web Learn generator reads cross-device learner context from authenticated `GET /api/learn/memory?subject=...&topic=...` and records learner activity through `POST /api/learn/memory`. Android's inspected `NativeCortexInsights.kt` directly reads `cortex_insights` and `learner_brain_events`, but an equivalent native integration with the `/api/learn/memory` learner-context contract was not found in this inspection. This is a concrete candidate parity gap; do not confuse it with the separate `/api/cortex/memory` statistics/insights route.
+
+
+## 10. Shared request contract implementation (2026-12-19)
+
+Implemented on `main`:
+- Shared pure-TypeScript validator: `supabase/functions/_shared/cortex-generation-contract.ts`.
+- Web `POST /api/learn` imports and applies the validator for lesson requests.
+- Android `native-learn-generate` imports and applies the same validator, requiring a stable native lesson UUID and a subject UUID.
+- Web `lessonGenerationClient` sends `contractVersion: 1` on section, final-persist and pending-sync persistence requests.
+- Android `NativeCloudCortex` sends `contractVersion: 1`.
+- Shared fields normalize to one representation: request ID, subject ID (when supplied), subject, topic, prompt, difficulty, education level, goal and exam board.
+- The validator aligns subject/topic limits with the active Web Learn schema and rejects unsupported versions, malformed IDs and unsupported difficulty values.
+- Tests cover Web and Android request envelopes, validation failures, field bounds and version rejection. A source-level parity test checks both clients send v1 and both server transports invoke the shared validator.
+
+**Scope boundary:** this is request-envelope parity only. It does not yet unify provider selection, curriculum/evidence retrieval, prompt construction, quality/repair policy, section checkpoints, rate limits or response/error semantics. Existing transport-specific recovery remains intact. CI must pass before this checkpoint is considered verified.
