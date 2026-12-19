@@ -159,6 +159,7 @@ internal fun nativeCurriculumVisualForBlock(type: String, content: String): Nati
             normalized.contains("same initial and final states") &&
             normalized.contains("different paths") &&
             normalized.contains("work is a path function") &&
+            !normalized.contains("work is a state function") &&
             normalized.contains("internal energy") &&
             normalized.contains("state function") -> "pv-path-comparison"
         type == "example" &&
