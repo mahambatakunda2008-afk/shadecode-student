@@ -162,7 +162,8 @@ Deno.serve(async(request:Request)=>{
  const requestedTopic=sharedRequest.value.topic;
  const level=sharedRequest.value.level||"student";
  const prompt=sharedRequest.value.prompt;
- const difficulty=sharedRequest.value.difficulty;\n const learnerMemory=clean((body as Record<string,unknown>|null)?.learnerMemory,1800);
+ const difficulty=sharedRequest.value.difficulty;
+ const learnerMemory=clean((body as Record<string,unknown>|null)?.learnerMemory,1800);
  if(!id||!subjectId)return json({error:"INVALID_LESSON_REQUEST",message:"A valid lesson and subject ID are required."},400);
  const {data:allowed,error:limitError}=await supabase.rpc("consume_native_ai_generation_slot",{p_user_id:user.id});if(limitError){console.error("[native-learn-generate] rate-limit check failed",limitError.message);return json({error:"generation_temporarily_unavailable"},503);}if(allowed!==true)return json({error:"rate_limited",retryAfterSeconds:60},429);
  const intent=/\b(compare|contrast|difference between|versus|vs\.?)\b/i.test(prompt)?"comparison":/\b(practice|questions?|quiz me|test me|exercises?)\b/i.test(prompt)?"practice":/\b(revise|revision|recap|review)\b/i.test(prompt)?"revision":/\b(confused|struggling|do not understand|from the basics)\b/i.test(prompt)?"remedial":"teach";
@@ -178,6 +179,7 @@ TEACHING CONTRACT:
 - ${presentationGuidance(subject,topic)}
 - ${curriculum.context||"No verified curriculum identity is configured. Teach as general academic material only; make no syllabus-alignment claims."}
 - ${learnerEvidence||"No saved learner evidence is available. Teach normally and do not infer ability."}
+- ${learnerMemory||"No cross-device learner memory is available. Teach normally and do not infer ability."}
 - 8-14 substantive blocks, no padding. No wall-of-text paragraphs. For mathematics, show step-by-step working and use single-dollar LaTeX delimiters.
 - When a relevant visual materially helps, use a diagram block with content exactly one of: ${[...DIAGRAMS].join(", ")}. Otherwise omit it.
 - Return valid JSON only, no markdown fences. Shape: {"title":"specific title","blocks":[{"type":"objective|map|prior|concept|definition|structure|mechanism|formula|example|comparison|checkpoint|misconception|application|exam|mistake|synthesis|curiosity|summary|practice|next|tip|diagram","title":"heading","content":"substantive content"}]}`;
