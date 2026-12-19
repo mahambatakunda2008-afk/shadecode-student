@@ -30,6 +30,32 @@ begin
     raise exception 'An API-facing role can truncate lessons and bypass change-feed tombstones';
   end if;
 
+  -- The change-feed is trigger-owned: learners may read through RLS but no API role may mutate it.
+  if has_table_privilege('anon','public.native_lesson_changes','SELECT')
+     or has_table_privilege('service_role','public.native_lesson_changes','SELECT')
+     or not has_table_privilege('authenticated','public.native_lesson_changes','SELECT') then
+    raise exception 'Native lesson change-feed read privileges do not match the learner-only contract';
+  end if;
+  if has_table_privilege('anon','public.native_lesson_changes','INSERT')
+     or has_table_privilege('anon','public.native_lesson_changes','UPDATE')
+     or has_table_privilege('anon','public.native_lesson_changes','DELETE')
+     or has_table_privilege('anon','public.native_lesson_changes','TRUNCATE')
+     or has_table_privilege('authenticated','public.native_lesson_changes','INSERT')
+     or has_table_privilege('authenticated','public.native_lesson_changes','UPDATE')
+     or has_table_privilege('authenticated','public.native_lesson_changes','DELETE')
+     or has_table_privilege('authenticated','public.native_lesson_changes','TRUNCATE')
+     or has_table_privilege('service_role','public.native_lesson_changes','INSERT')
+     or has_table_privilege('service_role','public.native_lesson_changes','UPDATE')
+     or has_table_privilege('service_role','public.native_lesson_changes','DELETE')
+     or has_table_privilege('service_role','public.native_lesson_changes','TRUNCATE') then
+    raise exception 'An API-facing role can mutate or truncate the trigger-owned lesson change-feed';
+  end if;
+  if has_sequence_privilege('anon','public.native_lesson_changes_revision_seq','USAGE')
+     or has_sequence_privilege('authenticated','public.native_lesson_changes_revision_seq','USAGE')
+     or has_sequence_privilege('service_role','public.native_lesson_changes_revision_seq','USAGE') then
+    raise exception 'An API-facing role can advance the protected lesson change-feed sequence';
+  end if;
+
   insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,created_at,updated_at)
   values
     (v_user,'authenticated','authenticated','lesson-feed-'||v_user::text||'@example.invalid','',now(),now(),now()),
