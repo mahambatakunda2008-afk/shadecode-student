@@ -134,3 +134,30 @@ Do not add admin-only, webhook, internal processing or privileged reviewer opera
 6. Treat Windows/iOS as future native targets until real application source, build workflows and release targets exist. When activated, the complete shared capability catalogue applies from the beginning.
 
 No production database, provider, DNS or deployment settings were changed in this audit.
+
+
+## 9. Cortex generation and memory contract audit (2026-12-19)
+
+A focused source inspection compared `src/app/api/cortex/generate-lesson/route.ts`, `src/app/api/cortex/memory/route.ts`, Android `NativeCloudCortex.kt`, and `supabase/functions/native-learn-generate/index.ts`.
+
+Verified differences:
+- Web lesson generation uses the shared `executeCortexText` -> `callAI` runtime, `buildLessonContent`, shared lesson validators, cache and a per-user `generated_lessons` insert.
+- Android lesson generation uses a separate Edge Function-local Gemini -> Groq -> OpenRouter chain, native-specific curriculum/evidence retrieval and a separate 8-14 block quality gate.
+- Web request/response schemas differ from Android's Edge Function schema.
+- Web memory/insights is available at authenticated `GET /api/cortex/memory`; a corresponding Android integration was not established in this focused inspection.
+- The Android generation caller's full save/recovery call-site chain still needs tracing before migration.
+
+This is a verified architectural split, not proof that Android generation is nonfunctional. It is a parity and maintainability risk because provider availability, quality rules, persistence and failure semantics can drift.
+
+**Contract/convergence specification:** [CORTEX_CROSS_PLATFORM_GENERATION_CONTRACT_2026-12-19.md](CORTEX_CROSS_PLATFORM_GENERATION_CONTRACT_2026-12-19.md)
+
+Implementation status:
+- [x] Inspect Web lesson generation and memory routes.
+- [x] Inspect Android generation transport and native Edge Function.
+- [x] Document concrete contract and provider-orchestration mismatch.
+- [ ] Trace Android generation call sites, local persistence and recovery queue end-to-end.
+- [ ] Implement one shared server-owned lesson-generation application service and provider runtime for both transports.
+- [ ] Add shared request/response schemas, idempotency and cross-client contract tests.
+- [ ] Add Android memory/insights integration and verify offline snapshot semantics.
+
+No production deployment, provider configuration or database migration was changed by this checkpoint.
