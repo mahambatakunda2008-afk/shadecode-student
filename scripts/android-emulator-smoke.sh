@@ -52,4 +52,4 @@ if [[ -z "$TEST_RUNNER" ]]; then
 fi
 TEST_OUTPUT="$(adb shell am instrument -w -r "$TEST_RUNNER" 2>&1 | tr -d '\r')"
 printf '%s\n' "$TEST_OUTPUT"
-printf '%s\n' "$TEST_OUTPUT" | grep -Eq 'OK \\([0-9]+ tests?\\)'
+printf '%s\n' "$TEST_OUTPUT" | grep -Eq 'OK .*[0-9]+ tests?'
