@@ -530,7 +530,11 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
         },
         body: JSON.stringify({ model: "openrouter/free", messages: [{ role: "user", content: groundedPrompt }], max_tokens: maxTokens }),
       }, timeout);
-      if (!res.ok) throw new Error(`OpenRouter HTTP ${res.status}`);
+      if (!res.ok) {
+        const retryAfterMs = [429, 503].includes(res.status) ? parseRetryAfterMs(res.headers.get("retry-after")) : undefined;
+        const detail = (await res.text().catch(() => "")).slice(0, 240);
+        throw new ProviderRequestError(`OpenRouter HTTP ${res.status}: ${detail}`, retryAfterMs);
+      }
       const data = await res.json() as any;
       return typeof data?.choices?.[0]?.message?.content === "string" ? data.choices[0].message.content : null;
     });
@@ -546,7 +550,10 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
           method: "POST", headers: { Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`, "Content-Type": "application/json" },
           body: JSON.stringify({ messages: [{ role: "user", content: groundedPrompt }], max_tokens: maxTokens }),
         }, timeout);
-        if (!res.ok) throw new Error(await cloudflareErrorMessage(res));
+        if (!res.ok) {
+          const retryAfterMs = [429, 503].includes(res.status) ? parseRetryAfterMs(res.headers.get("retry-after")) : undefined;
+          throw new ProviderRequestError(await cloudflareErrorMessage(res), retryAfterMs);
+        }
         const data = await res.json() as any;
         return typeof data?.result?.response === "string" ? data.result.response : null;
       });
