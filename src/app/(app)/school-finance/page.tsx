@@ -13,6 +13,16 @@ type Entry = {
 };
 type Balance = { currency: string; chargesMinor: string; confirmedPaymentsMinor: string; pendingPaymentsMinor: string; outstandingMinor: string };
 
+const MINOR_DIGITS: Record<string, number> = { JPY: 0, KRW: 0 };
+function toMinor(value: string, currency: string): number | null {
+  const digits = MINOR_DIGITS[currency] ?? 2;
+  if (!/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(value.trim())) return null;
+  const [whole, fraction = ""] = value.trim().split(".");
+  if (fraction.length > digits) return null;
+  const amount = BigInt(whole) * (10n ** BigInt(digits)) + BigInt((fraction + "0".repeat(digits)).slice(0, digits) || "0");
+  return amount > 0n && amount <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(amount) : null;
+}
+
 export default function SchoolFinancePage() {
   const [institutions, setInstitutions] = useState<Institution[]>([]);
   const [institutionId, setInstitutionId] = useState("");
