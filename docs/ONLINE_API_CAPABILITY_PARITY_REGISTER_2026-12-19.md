@@ -206,3 +206,20 @@ Memory parity:
 - This is distinct from `/api/cortex/memory`, which serves broader memory statistics/insights.
 
 No production code or database was changed by this correction. See [Cortex contract and corrected workflow map](CORTEX_CROSS_PLATFORM_GENERATION_CONTRACT_2026-12-19.md).
+
+
+## 11. Cortex shared request-contract implementation checkpoint (2026-12-19)
+
+Implemented:
+- Added pure-TypeScript v1 request normalizer at `supabase/functions/_shared/cortex-generation-contract.ts`.
+- Integrated the same validator into Web `POST /api/learn` and Android `native-learn-generate`.
+- Web Learn sends `contractVersion: 1` for section, persist and pending-sync persistence requests.
+- Android `NativeCloudCortex` sends `contractVersion: 1`; its Edge Function requires a stable request UUID and subject UUID.
+- Shared validation covers subject/topic bounds, UUID shape, difficulty and explicit unsupported-version rejection.
+- Added unit tests for both request envelopes and a source-level assertion that both clients send v1 and both transports call the shared validator.
+
+This is a narrow request-envelope convergence milestone. It does not yet establish parity for response payloads, provider chain, quality policy, curriculum retrieval, learner evidence, rate limits, generation jobs/checkpoints or failure semantics.
+
+CI runs triggered by the implementation are still pending at this checkpoint; do not mark the code milestone fully verified until CI and Android workflows finish successfully.
+
+See [Cortex contract and workflow map](CORTEX_CROSS_PLATFORM_GENERATION_CONTRACT_2026-12-19.md).
