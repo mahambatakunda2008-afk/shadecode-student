@@ -32,6 +32,12 @@ class NativeLessonSyncTest {
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
             parseNativeLessonSnapshotRow(row().put("updated_at", "not-a-timestamp"), "subject-a", "Topic")
         }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            parseNativeLessonSnapshotRow(row().put("id", org.json.JSONObject.NULL), "subject-a", "Topic")
+        }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            parseNativeLessonSnapshotRow(row().put("subject_id", org.json.JSONObject.NULL), "subject-a", "Topic")
+        }
     }
 
     @Test fun lessonTopicCatalogDeduplicatesAndSortsWithoutBlankEntries() {
