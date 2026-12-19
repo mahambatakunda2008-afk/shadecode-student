@@ -223,3 +223,19 @@ A direct source comparison of `src/lib/ai.ts` and `supabase/functions/native-lea
 The provider list is not a requirement to enable every provider or spend money. The shared runtime must preserve $0-first defaults, optional paid-provider opt-in and server-side credentials. Provider parity means the same configured, policy-eligible provider capabilities are reachable through both client transports, not that every provider must always be active.
 
 **Next runtime decision:** move the authoritative provider orchestration behind a backend-neutral server operation that both Web and Android can call. Do not simply copy more provider code into `native-learn-generate`; that would increase drift. Preserve the existing Web chain's reliability work and native independent transport. Before changing routing, map every consumer of `callAI`, because it serves more than lesson generation and includes optional multimodal paths.
+
+## 12. CI verification and memory-contract distinction (2026-12-19)
+
+The latest observed GitHub CI workflow completed successfully on commit `c3c1b02e2d2f2703d8d9ea18165f24d69dc0bc8d`. Its main validation job reports typecheck, lint, tests and Next.js build as successful. This provides repository CI evidence for the shared v1 request-contract implementation and the changes present on that commit.
+
+The Android App workflow for the same commit is still pending. No Android build success is claimed from this checkpoint.
+
+Keep these two Web memory APIs separate during convergence:
+
+- `GET/POST /api/learn/memory`: private learner context for lesson generation plus learner activity event ingestion. It validates the requested subject against the learner's configured subjects.
+- `GET /api/cortex/memory`: broader Cortex memory statistics and generated learning/recommendation insights.
+
+The Android Cortex Insights screen currently reads selected `cortex_insights` and `learner_brain_events` records directly. That is not equivalent to either complete Web contract. The next memory milestone should first add a server-owned native transport for the Learn generation-context GET/POST contract, then separately assess the broader statistics/insights contract. Preserve offline snapshots with an explicit captured-at timestamp and user ownership; never present stale snapshots as live cloud state.
+
+A scheduled exam-completion outbox workflow also failed in the observed run. Its workflow calls the internal Vercel endpoint with the repository `CRON_SECRET`; the run metadata available at this checkpoint does not identify the precise failure cause. Inspect the failing step log before changing repository secrets or production endpoint configuration.
+
