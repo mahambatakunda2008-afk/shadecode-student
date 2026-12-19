@@ -863,6 +863,58 @@ class NativeApi {
         quietHoursEnd = optString("quiet_hours_end", "08:00:00"),
     )
 
+    /** Read the signed-in learner's own school fee ledgers through the same secured database RPC contract as web. */
+    fun loadMySchoolFeeLedgers(session: NativeSession): JSONArray {
+        val memberships = JSONArray(request(
+            "POST",
+            "/rest/v1/rpc/list_my_school_student_institutions",
+            "{}",
+            accessToken = session.accessToken,
+        ))
+        val result = JSONArray()
+        for (index in 0 until memberships.length()) {
+            val institution = memberships.getJSONObject(index)
+            val institutionId = institution.getString("institution_id")
+            val rows = JSONArray(request(
+                "POST",
+                "/rest/v1/rpc/get_school_fee_ledger",
+                JSONObject()
+                    .put("p_institution_id", institutionId)
+                    .put("p_learner_id", session.userId)
+                    .toString(),
+                accessToken = session.accessToken,
+            ))
+            val totals = mutableMapOf<String, Triple<java.math.BigInteger, java.math.BigInteger, java.math.BigInteger>>()
+            for (rowIndex in 0 until rows.length()) {
+                val row = rows.getJSONObject(rowIndex)
+                val currency = row.optString("currency_code")
+                val amount = row.optString("amount_minor").toBigIntegerOrNull() ?: java.math.BigInteger.ZERO
+                val current = totals[currency] ?: Triple(java.math.BigInteger.ZERO, java.math.BigInteger.ZERO, java.math.BigInteger.ZERO)
+                totals[currency] = when {
+                    row.optString("entry_type") == "charge" -> Triple(current.first + amount, current.second, current.third)
+                    row.optString("entry_type") == "payment" && row.optString("payment_status") == "confirmed" -> Triple(current.first, current.second + amount, current.third)
+                    row.optString("entry_type") == "payment" && row.optString("payment_status") == "reported" -> Triple(current.first, current.second, current.third + amount)
+                    else -> current
+                }
+            }
+            val balances = JSONObject()
+            totals.forEach { (currency, values) ->
+                balances.put(currency, JSONObject()
+                    .put("currency", currency)
+                    .put("chargesMinor", values.first.toString())
+                    .put("confirmedPaymentsMinor", values.second.toString())
+                    .put("pendingPaymentsMinor", values.third.toString())
+                    .put("outstandingMinor", (values.first - values.second).toString()))
+            }
+            result.put(JSONObject()
+                .put("institution_id", institutionId)
+                .put("institution_name", institution.optString("institution_name"))
+                .put("entries", rows)
+                .put("balances", balances))
+        }
+        return result
+    }
+
     private fun request(method: String, path: String, body: String? = null, accessToken: String? = null, prefer: String? = null, urlBase: String = baseUrl, connectTimeoutMs: Int = 10_000, readTimeoutMs: Int = 10_000): String {
         val connection = (URL(urlBase + path).openConnection() as HttpURLConnection).apply {
             requestMethod = method; connectTimeout = connectTimeoutMs; readTimeout = readTimeoutMs
