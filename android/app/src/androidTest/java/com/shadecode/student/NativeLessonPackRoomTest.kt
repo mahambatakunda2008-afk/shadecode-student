@@ -272,6 +272,50 @@ class NativeLessonPackRoomTest {
         }
     }
 
+
+    @Test
+    fun fullSubjectSnapshotPublishesAndRecordsItsOwnTransferMetric() = runBlocking {
+        val accountId = "subject-snapshot-metric-${UUID.randomUUID()}"
+        val databaseName = NativeDatabase.databaseName(accountId)
+        context.deleteDatabase(databaseName)
+        val database = NativeDatabase.get(context, accountId)
+        val packKey = NativeLessonPackWorker.packStorageKey("subject-a", NATIVE_FULL_SUBJECT_SNAPSHOT_TOPIC)
+
+        try {
+            val dao = database.lessons()
+            dao.replaceAll(listOf(lesson("old-subject-copy", "Old topic", "Keep until the replacement is ready.")))
+            dao.persistPackPage(
+                packKey = packKey,
+                checkpoint = checkpoint(packKey, NATIVE_FULL_SUBJECT_SNAPSHOT_TOPIC, scannedRows = 2).copy(
+                    revision = 77L,
+                    responseBodyBytes = 8_192L,
+                ),
+                lessons = listOf(
+                    lesson("snapshot-vector", "Vectors", "First full-subject lesson."),
+                    lesson("snapshot-matrix", "Matrices", "Second full-subject lesson."),
+                ),
+            )
+
+            assertEquals(listOf("old-subject-copy"), dao.forSubject("subject-a").map { it.id })
+            dao.publishStagedSubject(packKey, "subject-a", 77L)
+
+            assertEquals(
+                listOf("snapshot-matrix", "snapshot-vector"),
+                dao.forSubject("subject-a").map { it.id }.sorted(),
+            )
+            assertEquals(null, dao.packCheckpoint(packKey))
+            assertEquals(77L, dao.lessonSync().state("subject-a")?.revision)
+            val metric = dao.recentTransferMetrics().single()
+            assertEquals("subject_snapshot", metric.transferKind)
+            assertEquals("", metric.topic)
+            assertEquals(8_192L, metric.responseBodyBytes)
+            assertEquals(2L, metric.lessonCount)
+        } finally {
+            NativeDatabase.closeAccount(accountId)
+            context.deleteDatabase(databaseName)
+        }
+    }
+
     private fun checkpoint(
         packKey: String,
         topic: String,
