@@ -307,7 +307,11 @@ data class NativeLessonPackPageDigestEntity(
     val digest: String,
 )
 
-@Entity(tableName = "lesson_pack_staging", primaryKeys = ["packKey", "id"])
+@Entity(
+    tableName = "lesson_pack_staging",
+    primaryKeys = ["packKey", "id"],
+    indices = [Index(value = ["packKey", "pageIndex"])],
+)
 data class NativeLessonPackStagingEntity(
     val packKey: String,
     @androidx.room.ColumnInfo(defaultValue = "-1") val pageIndex: Int,
@@ -630,6 +634,7 @@ abstract class NativeDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE lesson_pack_checkpoints ADD COLUMN stagedPageCount INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE lesson_pack_staging ADD COLUMN pageIndex INTEGER NOT NULL DEFAULT -1")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_lesson_pack_staging_packKey_pageIndex ON lesson_pack_staging(packKey, pageIndex)")
                 db.execSQL("""
                     CREATE TABLE IF NOT EXISTS lesson_pack_page_digests (
                         packKey TEXT NOT NULL,

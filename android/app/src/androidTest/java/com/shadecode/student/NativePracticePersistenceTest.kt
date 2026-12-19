@@ -241,6 +241,11 @@ class NativePracticePersistenceTest {
             db.query("SELECT COUNT(*) FROM lesson_pack_page_digests").use { c ->
                 assertTrue(c.moveToFirst()); assertEquals(0, c.getInt(0))
             }
+            db.query("PRAGMA index_list('lesson_pack_staging')").use { c ->
+                var found = false
+                while (c.moveToNext()) if (c.getString(1) == "index_lesson_pack_staging_packKey_pageIndex") found = true
+                assertTrue(found)
+            }
         } finally {
             helper.close(); context.deleteDatabase(databaseName)
         }
