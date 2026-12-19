@@ -74,7 +74,7 @@ The existing provider chain is in `src/lib/ai.ts`; do not create a parallel rout
 - Fixed on main: both providers now parse Retry-After for 429/503 and pass the cooldown to the existing circuit breaker. OpenRouter error bodies are retained in bounded diagnostics; Cloudflare's structured error code/message remains retained.
 - Added regression tests proving a rate-limited OpenRouter is skipped during its advertised cooldown while Cloudflare continues, and a rate-limited Cloudflare account is not repeatedly called during its advertised cooldown.
 - Commits: `4e5bd4bbbd51fc5080513da9144cd49675075885` (runtime), `e9f3fff40ea7c4aba2725b5d1ad5400382ea2390` (tests).
-- Verification status: GitHub Actions had not returned a workflow run for the test commit at the time this note was written. Do not treat tests as passing until CI reports success.
+- Verification status updated 2026-12-19: GitHub Actions run `50500508458` completed successfully. Typecheck, lint, tests and build all passed; database contract jobs passed. CodeQL run `50500507505` completed successfully. The earlier two mock-header failures were corrected before this successful run.
 
 Still outstanding: durable/shared provider budgets across server instances; account-specific live quota capture; cache design and review workflow; task-specific token budgets; quality-validated pre-generated packs; and workload/cost measurements. The current circuit breakers are in-memory per server instance, not a global quota manager.
 
@@ -89,3 +89,12 @@ Still outstanding: durable/shared provider budgets across server instances; acco
 - Static rates were cleared until model/provider-specific rates can be verified and deliberately configured. The existing `setModelCost` hook remains for explicit configuration. Token counts, provider attempts and latency remain logged independently of monetary estimates.
 - Added unit coverage for explicit configured rates and unknown current model IDs.
 - Relevant commits: `b6fd65d1f0f5777b46629a31cb6bda386053a003`, `9ea83cc582d10192c598522b1a10aea2a82955ba`, `3422351da2e982b46c0152b0f016f4deb156ea29`, `0bd3b156980c6cf91037e55020814e05ed004b8d`, `aa59e1c98fbd0dec9801bf7a5427ffd6b1b0d2c4`, `0492816119595fe369931a450f3594a5a7010a0d`.
+
+
+## Cross-platform requirement: provider and API parity (2026-12-19)
+
+Every provider and online capability in this document is a shared product capability. The full configured Cortex provider chain (optional local Ollama where installed, Vercel AI Gateway, Gemini, Groq, OpenRouter, Cloudflare Workers AI, optional paid OpenAI behind its explicit opt-in, and Caimex) must be available through the same server-owned orchestration to Web and every supported native client. A platform must not receive a reduced provider list or implement a separate client-side provider router.
+
+The same rule applies to every application API, Supabase service, Edge Function, RPC, curriculum/content endpoint, sync service and future online integration. Client-specific adapters may differ, but contracts, authorization, privacy, quota handling, fallback semantics and user-visible capability must remain equivalent. See [CROSS_PLATFORM_CAPABILITY_PARITY.md](CROSS_PLATFORM_CAPABILITY_PARITY.md) and Section 13 of the master execution plan.
+
+The endpoint-by-endpoint Web/Android/iOS/desktop audit remains open. Android API code and Web routes exist, but code presence alone is not proof of parity.
