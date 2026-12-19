@@ -92,6 +92,8 @@ These requirements apply to every relevant milestone and must be preserved when 
 
 ## Change log
 
+- **2026-12-19:** Android CI on commit `a0a246f06ee855f31342f9b0cc889ffa73e55e72` exposed a Kotlin visibility error: public `NativeApi.loadLessons` exposed the internal `NativeLessonPackPage` callback type. Restricted the paged loader to module-internal visibility because it is an implementation detail used by native sync workers. Full CI passed on that commit; Android workflow failed at compilation before unit tests. Fix committed separately; Android CI rerun is required.
+
 - **2026-12-19:** Extended durable A3 transfer handling to the initial full-subject library snapshot. The first snapshot now captures a change-feed watermark, stages bounded keyset pages in the existing account-local Room staging tables, commits each page with its cursor, resumes from a matching revision checkpoint, rejects stale snapshots when the watermark changes, and atomically publishes the complete subject snapshot together with its delta-sync revision. Existing remote lesson content is retained until publication; local teacher tutorials are preserved. Added a test for the dedicated full-subject staging namespace. Android CI and migration/restart verification are pending.
 
 - **2026-12-19:** Established this canonical milestone register, restoring the ten-stage low-data roadmap and recording native parity, Cortex OS, release acceptance and cross-cutting speech/offline requirements. Initial statuses are conservative and must be updated only with evidence.
