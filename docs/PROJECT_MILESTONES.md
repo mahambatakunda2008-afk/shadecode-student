@@ -87,6 +87,8 @@ These requirements apply to every relevant milestone and must be preserved when 
 
 - **2026-12-19:** Implemented the first durable A3 topic-pack resume path on Android: Room schema v13 adds account-database-local checkpoint and staged-lesson tables; migration 12→13 preserves existing data; each keyset page and its cursor are saved in one Room transaction; resumed transfers continue after the last committed cursor; a changed subject revision invalidates staged rows; the final watermark is checked again before an atomic publish replaces the prior topic. Pauses and transient failures retain staging and retry. Added unit coverage for revision checkpoint matching and stable pack keys. **Verification pending:** Android CI must compile and run tests; Room migration and worker restart behavior still need device/instrumentation coverage. The previous Android test-fixture case bug was corrected in commit 7390d3e.
 
+- **2026-12-19:** Added fail-closed validation for persisted resume cursors: a zero-row checkpoint must have no cursor, while a nonzero checkpoint must contain both the timestamp and lesson ID and remain within the 1,000-row safety cap. Unit tests cover incomplete, inconsistent and over-limit cursor states. The API is being wired to enforce this contract before making a resumed request.
+
 ## Change log
 
 - **2026-12-19:** Established this canonical milestone register, restoring the ten-stage low-data roadmap and recording native parity, Cortex OS, release acceptance and cross-cutting speech/offline requirements. Initial statuses are conservative and must be updated only with evidence.
