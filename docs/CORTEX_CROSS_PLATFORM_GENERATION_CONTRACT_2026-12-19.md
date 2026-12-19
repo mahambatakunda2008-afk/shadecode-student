@@ -85,9 +85,9 @@ The server derives the authenticated user from the verified access token. It mus
 
 - [x] Inspect the Web lesson route, Web memory route, Android generation client and native Edge Function.
 - [x] Record the actual request/response/provider/persistence differences.
-- [ ] Trace Android generation call sites, save/recovery queue and generated lesson database mapping end-to-end.
+- [x] Trace Android generation call sites, save/recovery queue and generated lesson database mapping end-to-end.
 - [ ] Define shared runtime module boundaries and verify they can run in the selected server environment.
-- [ ] Add versioned request/response schemas and contract tests.
+- [x] Add a shared v1 request envelope and cross-transport request validation tests.\n- [ ] Add the complete normalized response/error schema and integration contract tests.
 - [ ] Move both transports onto one authoritative generation application service and one provider orchestration path.
 - [ ] Preserve the current quality gates or improve them; never silently lower them during migration.
 - [ ] Add idempotent persistence/recovery and test timeout/retry/replay cases.
@@ -118,9 +118,9 @@ The Android call sites in `MainActivity.kt` show:
 
 This confirms Android has an offline/retry-aware persistence path. It must not be replaced by a naive direct write or by a Web-hosted route dependency.
 
-### 7.1 Canonical persistence decision still required
+### 7.1 Preliminary persistence comparison (superseded by section 9)
 
-The current Web generation route writes `generated_lessons`; Android sync writes `learn_lessons`. These are different persistence surfaces and may serve different downstream readers. Before merging them, inspect:
+The initial comparison in this section used a separate Web generation endpoint, not the active Learn workflow. The active-path correction in section 9 establishes that both Web and Android Learn persist into `learn_lessons`. `generated_lessons` remains a separate archive for `/api/cortex/generate-lesson`. The preliminary reader/bridge checklist below should not be interpreted as a blocker to the active Learn workflow:
 - all readers of both tables;
 - sync triggers/projections and generated-lesson-to-learn-lesson mapping;
 - progress, quiz-attempt and topic-mastery ownership;
