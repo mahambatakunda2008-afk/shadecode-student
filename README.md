@@ -90,6 +90,10 @@ The complete roadmap is maintained in `docs/MASTER_SHADECODE_ROADMAP_2026-09-01.
 - Prefer reversible, observable changes over silent mutations.
 - Primary experiences require stronger child-safety and teacher/parent boundaries.
 
+## Infrastructure and cost-control strategy
+
+The $0-first hosting and AI capacity proposal is documented in `docs/ZERO_COST_INFRASTRUCTURE_AND_AI_CAPACITY_PLAN_2026-12-19.md`. It evaluates Cloudflare Pages/Workers, Supabase Free, R2, quota-aware multi-provider routing, curriculum-safe answer caching and pre-generated revision packs. This is a validation plan, not a promise that 1,000 students will fit within free tiers or an approval to migrate production. The existing Next.js API surface has Node-specific and long-running routes; route parity, load tests, privacy review, cost measurements and rollback must pass first. See also `docs/INFRASTRUCTURE_EVALUATION.md`, `docs/HOSTING_DEPENDENCY_AUDIT_AND_MIGRATION_PLAN_2026-12-14.md` and `docs/AI_PROVIDERS.md`.
+
 ## Offline and intelligence strategy
 
 Shadecode is being engineered for real student conditions, including unreliable connectivity. Offline is a product requirement, not a fallback screen. The goal is for lessons, questions, diagrams, notes, progress, timetable, tasks, projects and selected intelligence to progressively remain useful without an internet connection, with deterministic synchronization when connectivity returns.
@@ -115,7 +119,7 @@ The product should prove value and retention before aggressive monetization. Pos
 - **Framework:** Next.js App Router + TypeScript
 - **Database/Auth:** Supabase Postgres, RLS and Auth
 - **AI:** routed provider chain with local/cloud research evolving independently of deterministic learning state
-- **Deployment:** Vercel
+- **Current deployment baseline:** Vercel (migration not approved); Cloud Run container pilot and Cloudflare static/edge path are under evaluation
 - **PWA:** `@ducanh2912/next-pwa`
 - **Testing:** Vitest
 - **CI:** GitHub Actions
@@ -142,6 +146,9 @@ Never commit secrets. Environment requirements belong in deployment configuratio
 ## Documentation map
 
 - `docs/MASTER_SHADECODE_ROADMAP_2026-09-01.md` — **authoritative master scope, status matrix and execution priorities**
+- `docs/ZERO_COST_INFRASTRUCTURE_AND_AI_CAPACITY_PLAN_2026-12-19.md` — $0-first infrastructure, AI quotas, caching, pre-generation and load-test gates
+- `docs/INFRASTRUCTURE_EVALUATION.md` — hosting options, runtime compatibility and deployment decision record
+- `docs/AI_PROVIDERS.md` — provider routing, diagnosis and quota-aware fallback policy
 - `docs/GROWTH_FEEDBACK_REPUTATION_PLAN_2026-10-18.md` — student pilot, feedback loop, retention metrics, honest reviews and repeatable growth experiments
 - `docs/GROWTH_FEEDBACK_REPOSITORY_AUDIT_2026-10-18.md` — source audit plus verified production feedback schema/RLS observations and feedback abuse-control remediation status
 - `docs/DB_MIGRATION_DRIFT_AUDIT_2026-10-19.md` — read-only comparison of production Supabase migration ledger and tracked SQL files, with a safe reconciliation procedure
