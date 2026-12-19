@@ -13,6 +13,7 @@ declare
   v_page_count integer;
   v_page_lesson uuid;
   v_lesson uuid := gen_random_uuid();
+  v_service_lesson uuid := gen_random_uuid();
   v_revision bigint := 0;
   v_count integer;
   v_deleted boolean;
@@ -153,6 +154,29 @@ begin
   from public.get_native_lesson_changes(v_page_subject,v_page_revision,1);
   if v_page_count <> 0 then
     raise exception 'Change-feed cursor repeated an already delivered event';
+  end if;
+
+  -- Trusted service-role jobs may write on behalf of a learner without an
+  -- end-user JWT subject. Those writes must still enter the durable feed.
+  execute 'reset role';
+  perform set_config('request.jwt.claim.sub','',true);
+  perform set_config('request.jwt.claims',jsonb_build_object('role','service_role')::text,true);
+  execute 'set local role service_role';
+  insert into public.learn_lessons(id,user_id,subject_id,topic,title,description,difficulty,progress,blocks)
+  values(v_service_lesson,v_user,v_subject,'Service topic','Service insert','Description','easy',0,'[{"type":"text","content":"Service content"}]'::jsonb);
+  update public.learn_lessons set progress=73 where id=v_service_lesson;
+  delete from public.learn_lessons where id=v_service_lesson;
+
+  execute 'reset role';
+  perform set_config('request.jwt.claim.sub',v_user::text,true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',v_user::text,'role','authenticated')::text,true);
+  execute 'set local role authenticated';
+  select count(*), (array_agg(deleted order by revision))[3]
+    into v_count, v_deleted
+  from public.get_native_lesson_changes(v_subject,0,100)
+  where lesson_id=v_service_lesson;
+  if v_count <> 3 or v_deleted is distinct from true then
+    raise exception 'Service-role insert, update and delete were not all captured in the learner change feed';
   end if;
 
   -- Authenticated learner must not see another learner's feed.
