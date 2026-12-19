@@ -29,6 +29,16 @@ describe("native learner memory transport contract", () => {
     expect(edge).toContain('event_type: body.eventType');
   });
 
+  it("keeps Web and native learner-event acceptance semantics aligned", () => {
+    const webRoute = read("src/app/api/learn/memory/route.ts");
+    const webMemory = read("src/lib/learn/learnerBrain.ts");
+    const nativeMemory = read("supabase/functions/native-learn-memory/index.ts");
+    expect(webMemory).toContain("): Promise<boolean>");
+    expect(webRoute).toContain("status: accepted ? 202 : 503");
+    expect(nativeMemory).toContain('return json({ accepted: true, duplicate: true }, 202)');
+    expect(nativeMemory).toContain('if (error) throw new Error("learner_memory_write_failed")');
+  });
+
   it("routes Android generation through the native transport and tolerates memory outages", () => {
     const nativeApi = read("android/app/src/main/java/com/shadecode/student/NativeApi.kt");
     const nativeClient = read("android/app/src/main/java/com/shadecode/student/NativeCloudCortex.kt");
