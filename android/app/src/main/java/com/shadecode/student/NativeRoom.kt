@@ -120,10 +120,8 @@ interface NativeLessonDao {
     suspend fun all(): List<NativeLessonEntity>
     @androidx.room.Query("SELECT * FROM lessons WHERE subjectId = :subjectId AND id LIKE 'local:teacher-tutorial:%' ORDER BY updatedAt DESC")
     suspend fun teacherTutorialsForSubject(subjectId: String): List<NativeLessonEntity>
-
     @androidx.room.Query("SELECT * FROM lessons WHERE id = :id AND id LIKE 'local:teacher-tutorial:%' LIMIT 1")
     suspend fun teacherTutorialById(id: String): NativeLessonEntity?
-
     @androidx.room.Query("SELECT * FROM lessons WHERE subjectId = :subjectId AND topic = :topic AND id NOT LIKE 'local:teacher-tutorial:%' ORDER BY updatedAt DESC")
     suspend fun forTopic(subjectId: String, topic: String): List<NativeLessonEntity>
     @androidx.room.Query("DELETE FROM lessons WHERE subjectId = :subjectId AND topic = :topic AND id NOT LIKE 'local:%'")
@@ -136,10 +134,9 @@ interface NativeLessonDao {
     @androidx.room.Transaction
     suspend fun replaceRemoteSubject(subjectId: String, lessons: List<NativeLessonEntity>) {
         clearSubject(subjectId)
-        replaceAll(lessons)
+        if (lessons.isNotEmpty()) replaceAll(lessons)
     }
 
-    /** Replace one explicitly selected topic pack without disturbing other offline topics. */
     @androidx.room.Transaction
     suspend fun replaceRemoteTopic(subjectId: String, topic: String, lessons: List<NativeLessonEntity>) {
         clearRemoteTopic(subjectId, topic)
@@ -148,50 +145,79 @@ interface NativeLessonDao {
 
     @androidx.room.Query("SELECT * FROM lesson_pack_checkpoints WHERE packKey = :packKey LIMIT 1")
     suspend fun packCheckpoint(packKey: String): NativeLessonPackCheckpointEntity?
-
     @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
     suspend fun savePackCheckpoint(checkpoint: NativeLessonPackCheckpointEntity)
-
     @androidx.room.Query("DELETE FROM lesson_pack_checkpoints WHERE packKey = :packKey")
     suspend fun deletePackCheckpoint(packKey: String)
-
-    @androidx.room.Query("SELECT * FROM lesson_pack_staging WHERE packKey = :packKey ORDER BY updatedAt DESC, id ASC")
+    @androidx.room.Query("SELECT * FROM lesson_pack_staging WHERE packKey = :packKey ORDER BY pageIndex ASC, id ASC")
     suspend fun stagedPackLessons(packKey: String): List<NativeLessonPackStagingEntity>
-
+    @androidx.room.Query("SELECT * FROM lesson_pack_staging WHERE packKey = :packKey AND pageIndex = :pageIndex ORDER BY id ASC")
+    suspend fun stagedPackLessonsForPage(packKey: String, pageIndex: Int): List<NativeLessonPackStagingEntity>
+    @androidx.room.Query("SELECT * FROM lesson_pack_page_digests WHERE packKey = :packKey ORDER BY pageIndex ASC")
+    suspend fun stagedPackPageDigests(packKey: String): List<NativeLessonPackPageDigestEntity>
+    @androidx.room.Query("SELECT COUNT(*) FROM lesson_pack_staging WHERE packKey = :packKey")
+    suspend fun stagedPackLessonCount(packKey: String): Long
+    @androidx.room.Query("SELECT COUNT(*) FROM lesson_pack_staging WHERE packKey = :packKey AND (pageIndex < 0 OR pageIndex >= :pageCount)")
+    suspend fun stagedPackRowsOutsidePages(packKey: String, pageCount: Int): Long
     @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
     suspend fun stagePackLessons(lessons: List<NativeLessonPackStagingEntity>)
+    @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun savePackPageDigest(page: NativeLessonPackPageDigestEntity)
 
-    suspend fun verifyPackStagingIntegrity(packKey: String, expectedCount: Int, expectedDigest: String): Boolean {
-        val staged = stagedPackLessons(packKey).map { it.toLesson() }
-        return staged.size == expectedCount && nativeLessonStagingDigest(staged) == expectedDigest
+    suspend fun verifyPackStagingIntegrity(packKey: String, expectedCount: Long, expectedPageCount: Int, expectedDigest: String): Boolean {
+        if (stagedPackLessonCount(packKey) != expectedCount) return false
+        if (stagedPackRowsOutsidePages(packKey, expectedPageCount) != 0L) return false
+        val pages = stagedPackPageDigests(packKey)
+        if (pages.size != expectedPageCount) return false
+        var total = 0L
+        var chain = NATIVE_EMPTY_LESSON_STAGING_DIGEST
+        pages.forEachIndexed { index, page ->
+            if (page.pageIndex != index || page.lessonCount <= 0L) return false
+            val lessons = stagedPackLessonsForPage(packKey, index).map { it.toLesson() }
+            if (lessons.size.toLong() != page.lessonCount || nativeLessonStagingDigest(lessons) != page.digest) return false
+            total += page.lessonCount
+            chain = nativeLessonStagingPageChainDigest(chain, index, page.lessonCount, page.digest)
+        }
+        return total == expectedCount && chain == expectedDigest
     }
 
     @androidx.room.Query("DELETE FROM lesson_pack_staging WHERE packKey = :packKey")
-    suspend fun clearStagedPack(packKey: String)
+    suspend fun clearStagedPackRows(packKey: String)
+    @androidx.room.Query("DELETE FROM lesson_pack_page_digests WHERE packKey = :packKey")
+    suspend fun clearStagedPackPageDigests(packKey: String)
+    suspend fun clearStagedPack(packKey: String) {
+        clearStagedPackRows(packKey)
+        clearStagedPackPageDigests(packKey)
+    }
 
-    /** A page and its cursor are committed together, so a restart never skips an uncommitted page. */
+    /** Page rows, cursor and page digest are committed together. */
     @androidx.room.Transaction
-    suspend fun persistPackPage(
-        packKey: String,
-        checkpoint: NativeLessonPackCheckpointEntity,
-        lessons: List<NativeLessonEntity>,
-    ) {
+    suspend fun persistPackPage(packKey: String, checkpoint: NativeLessonPackCheckpointEntity, lessons: List<NativeLessonEntity>) {
         val previous = packCheckpoint(packKey)
+        val previousScanned = previous?.scannedRows ?: 0L
         require(previous == null || (
-            previous.subjectId == checkpoint.subjectId &&
-                previous.topic == checkpoint.topic &&
-                previous.revision == checkpoint.revision &&
-                checkpoint.scannedRows >= previous.scannedRows
-            )
-        ) { "The lesson pack checkpoint changed during transfer." }
-        if (lessons.isNotEmpty()) stagePackLessons(lessons.map { NativeLessonPackStagingEntity.fromLesson(packKey, it) })
-        val staged = stagedPackLessons(packKey).map { it.toLesson() }
-        savePackCheckpoint(
-            checkpoint.copy(
-                stagedLessonCount = staged.size,
-                stagingDigest = nativeLessonStagingDigest(staged),
-            ),
-        )
+            previous.subjectId == checkpoint.subjectId && previous.topic == checkpoint.topic &&
+                previous.revision == checkpoint.revision && checkpoint.scannedRows >= previous.scannedRows
+        )) { "The lesson pack checkpoint changed during transfer." }
+        require(checkpoint.scannedRows - previousScanned == lessons.size.toLong()) {
+            "The lesson page row count does not match its cursor advance."
+        }
+        val pageIndex = previous?.stagedPageCount ?: 0
+        val previousCount = previous?.stagedLessonCount ?: 0L
+        var chain = previous?.stagingDigest ?: NATIVE_EMPTY_LESSON_STAGING_DIGEST
+        var pageCount = pageIndex
+        if (lessons.isNotEmpty()) {
+            val pageDigest = nativeLessonStagingDigest(lessons)
+            stagePackLessons(lessons.map { NativeLessonPackStagingEntity.fromLesson(packKey, pageIndex, it) })
+            savePackPageDigest(NativeLessonPackPageDigestEntity(packKey, pageIndex, lessons.size.toLong(), pageDigest))
+            chain = nativeLessonStagingPageChainDigest(chain, pageIndex, lessons.size.toLong(), pageDigest)
+            pageCount += 1
+        }
+        savePackCheckpoint(checkpoint.copy(
+            stagedLessonCount = previousCount + lessons.size.toLong(),
+            stagedPageCount = pageCount,
+            stagingDigest = chain,
+        ))
     }
 
     @androidx.room.Transaction
@@ -200,46 +226,48 @@ interface NativeLessonDao {
         deletePackCheckpoint(packKey)
     }
 
-    /** Publish only a complete staged snapshot; old lessons and staging cleanup share one transaction. */
+    /** Verify every page, then publish bounded batches inside the same transaction. */
     @androidx.room.Transaction
     suspend fun publishStagedPack(packKey: String, subjectId: String, topic: String) {
         val checkpoint = packCheckpoint(packKey) ?: error("The staged topic pack has no checkpoint.")
-        val staged = stagedPackLessons(packKey).map { it.toLesson() }
-        require(staged.size == checkpoint.stagedLessonCount && nativeLessonStagingDigest(staged) == checkpoint.stagingDigest) {
+        require(verifyPackStagingIntegrity(packKey, checkpoint.stagedLessonCount, checkpoint.stagedPageCount, checkpoint.stagingDigest)) {
             "The staged topic pack failed its integrity check."
         }
-        require(staged.isNotEmpty()) { "The staged topic pack is empty." }
-        require(staged.all { it.subjectId == subjectId && it.topic == topic && nativeLessonHasReadableContent(it.blocksJson) }) {
-            "The staged topic pack failed content validation."
-        }
+        require(checkpoint.stagedLessonCount > 0L) { "The staged topic pack is empty." }
         clearRemoteTopic(subjectId, topic)
-        replaceAll(staged)
+        for (index in 0 until checkpoint.stagedPageCount) {
+            val page = stagedPackLessonsForPage(packKey, index).map { it.toLesson() }
+            require(page.all { it.subjectId == subjectId && it.topic == topic && nativeLessonHasReadableContent(it.blocksJson) }) {
+                "The staged topic pack failed content validation."
+            }
+            if (page.isNotEmpty()) replaceAll(page)
+        }
         clearStagedPack(packKey)
         deletePackCheckpoint(packKey)
     }
 
     @androidx.room.Query("DELETE FROM lesson_sync_state WHERE subjectId = :subjectId")
     suspend fun clearLessonSyncState(subjectId: String)
-
     @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
     suspend fun saveLessonSyncState(state: NativeLessonSyncStateEntity)
 
-    /** Atomically publish a complete full-subject snapshot and advance its delta cursor. */
     @androidx.room.Transaction
     suspend fun publishStagedSubject(packKey: String, subjectId: String, revision: Long) {
         val checkpoint = packCheckpoint(packKey) ?: error("The staged subject snapshot has no checkpoint.")
         require(checkpoint.subjectId == subjectId && checkpoint.revision == revision) {
             "The staged subject snapshot checkpoint does not match the requested revision."
         }
-        val staged = stagedPackLessons(packKey).map { it.toLesson() }
-        require(staged.size == checkpoint.stagedLessonCount && nativeLessonStagingDigest(staged) == checkpoint.stagingDigest) {
+        require(verifyPackStagingIntegrity(packKey, checkpoint.stagedLessonCount, checkpoint.stagedPageCount, checkpoint.stagingDigest)) {
             "The staged subject snapshot failed its integrity check."
         }
-        require(staged.all {
-            it.subjectId == subjectId && nativeLessonHasReadableContent(it.blocksJson)
-        }) { "The staged subject snapshot failed content validation." }
         clearSubject(subjectId)
-        if (staged.isNotEmpty()) replaceAll(staged)
+        for (index in 0 until checkpoint.stagedPageCount) {
+            val page = stagedPackLessonsForPage(packKey, index).map { it.toLesson() }
+            require(page.all { it.subjectId == subjectId && nativeLessonHasReadableContent(it.blocksJson) }) {
+                "The staged subject snapshot failed content validation."
+            }
+            if (page.isNotEmpty()) replaceAll(page)
+        }
         saveLessonSyncState(NativeLessonSyncStateEntity(subjectId, revision))
         clearStagedPack(packKey)
         deletePackCheckpoint(packKey)
@@ -258,17 +286,27 @@ data class NativeLessonPackCheckpointEntity(
     val subjectId: String,
     val topic: String,
     val revision: Long,
-    val scannedRows: Int,
+    val scannedRows: Long,
     val cursorUpdatedAt: String?,
     val cursorId: String?,
     val updatedAt: Long = System.currentTimeMillis(),
-    @androidx.room.ColumnInfo(defaultValue = "0") val stagedLessonCount: Int = 0,
+    @androidx.room.ColumnInfo(defaultValue = "0") val stagedLessonCount: Long = 0L,
     @androidx.room.ColumnInfo(defaultValue = "''") val stagingDigest: String = NATIVE_EMPTY_LESSON_STAGING_DIGEST,
+    @androidx.room.ColumnInfo(defaultValue = "0") val stagedPageCount: Int = 0,
+)
+
+@Entity(tableName = "lesson_pack_page_digests", primaryKeys = ["packKey", "pageIndex"])
+data class NativeLessonPackPageDigestEntity(
+    val packKey: String,
+    val pageIndex: Int,
+    val lessonCount: Long,
+    val digest: String,
 )
 
 @Entity(tableName = "lesson_pack_staging", primaryKeys = ["packKey", "id"])
 data class NativeLessonPackStagingEntity(
     val packKey: String,
+    val pageIndex: Int,
     val id: String,
     val subjectId: String,
     val topic: String,
@@ -287,8 +325,8 @@ data class NativeLessonPackStagingEntity(
     )
 
     companion object {
-        fun fromLesson(packKey: String, lesson: NativeLessonEntity) = NativeLessonPackStagingEntity(
-            packKey = packKey, id = lesson.id, subjectId = lesson.subjectId, topic = lesson.topic,
+        fun fromLesson(packKey: String, pageIndex: Int, lesson: NativeLessonEntity) = NativeLessonPackStagingEntity(
+            packKey = packKey, pageIndex = pageIndex, id = lesson.id, subjectId = lesson.subjectId,
             title = lesson.title, description = lesson.description, difficulty = lesson.difficulty,
             blocksJson = lesson.blocksJson, progress = lesson.progress, updatedAt = lesson.updatedAt,
             teacherTutorialVersion = lesson.teacherTutorialVersion,
@@ -412,8 +450,8 @@ interface NativePracticeAttemptDao {
 }
 
 @Database(
-    entities = [NativeSubjectEntity::class, NativeLessonEntity::class, NativeLessonSyncStateEntity::class, NativeLessonPackCheckpointEntity::class, NativeLessonPackStagingEntity::class, NativeLessonProgressEntity::class, NativePendingSyncEntity::class, NativeExamAttemptEntity::class, NativeExamHistoryEntity::class, NativePracticeAttemptEntity::class],
-    version = 14,
+    entities = [NativeSubjectEntity::class, NativeLessonEntity::class, NativeLessonSyncStateEntity::class, NativeLessonPackCheckpointEntity::class, NativeLessonPackStagingEntity::class, NativeLessonPackPageDigestEntity::class, NativeLessonProgressEntity::class, NativePendingSyncEntity::class, NativeExamAttemptEntity::class, NativeExamHistoryEntity::class, NativePracticeAttemptEntity::class],
+    version = 15,
     exportSchema = false,
 )
 abstract class NativeDatabase : RoomDatabase() {
@@ -584,6 +622,22 @@ abstract class NativeDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE lesson_pack_checkpoints ADD COLUMN stagedPageCount INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE lesson_pack_staging ADD COLUMN pageIndex INTEGER NOT NULL DEFAULT -1")
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS lesson_pack_page_digests (
+                        packKey TEXT NOT NULL,
+                        pageIndex INTEGER NOT NULL,
+                        lessonCount INTEGER NOT NULL,
+                        digest TEXT NOT NULL,
+                        PRIMARY KEY(packKey, pageIndex)
+                    )
+                """.trimIndent())
+            }
+        }
+
         internal val MIGRATION_12_13 = object : Migration(12, 13) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("""
@@ -648,7 +702,7 @@ abstract class NativeDatabase : RoomDatabase() {
                 Room.databaseBuilder(app, NativeDatabase::class.java, name)
                     // Version 1 already contains subjects, lesson_progress and pending_sync.
                     // Add the lesson cache without wiping offline progress or queued work.
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
                     .build()
             }
         }

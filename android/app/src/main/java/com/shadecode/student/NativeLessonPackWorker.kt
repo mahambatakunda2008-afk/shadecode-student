@@ -104,6 +104,7 @@ internal class NativeLessonPackWorker(
             !database.lessons().verifyPackStagingIntegrity(
                 packKey,
                 savedCheckpoint.stagedLessonCount,
+                savedCheckpoint.stagedPageCount,
                 savedCheckpoint.stagingDigest,
             )
         ) {
@@ -161,8 +162,7 @@ internal class NativeLessonPackWorker(
             database.lessons().resetPackTransfer(packKey)
             return Result.retry()
         }
-        val staged = database.lessons().stagedPackLessons(packKey)
-        if (staged.isEmpty()) {
+        if (completedCheckpoint.stagedLessonCount == 0L) {
             database.lessons().resetPackTransfer(packKey)
             return Result.failure(
                 Data.Builder()
@@ -170,15 +170,6 @@ internal class NativeLessonPackWorker(
                     .build(),
             )
         }
-        if (!staged.all { it.subjectId == subjectId && it.topic == topic && nativeLessonHasReadableContent(it.blocksJson) }) {
-            database.lessons().resetPackTransfer(packKey)
-            return Result.failure(
-                Data.Builder()
-                    .putString(KEY_ERROR, "The downloaded pack failed validation. Your saved pack was kept.")
-                    .build(),
-            )
-        }
-
         // Any mutation during a multi-page transfer invalidates the snapshot.
         // Drop only the staging area and retry from the new watermark.
         val finalRevision = api.loadLessonChangeWatermark(session, subjectId)
@@ -191,7 +182,7 @@ internal class NativeLessonPackWorker(
         database.lessons().publishStagedPack(packKey, subjectId, topic)
         return Result.success(
             Data.Builder()
-                .putInt(KEY_SAVED_COUNT, staged.size)
+                .putLong(KEY_SAVED_COUNT, completedCheckpoint.stagedLessonCount)
                 .putString(KEY_TOPIC, topic)
                 .build(),
         )

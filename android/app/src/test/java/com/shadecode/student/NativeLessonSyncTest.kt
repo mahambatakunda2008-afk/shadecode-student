@@ -182,13 +182,10 @@ class NativeLessonSyncTest {
         assertEquals(100, NATIVE_LESSON_CHANGE_PAGE_SIZE)
     }
 
-    @Test fun lessonPagingUsesBoundedPagesAndDetectsOverflow() {
-        assertEquals(100, nativeLessonPageLimit(0, 100, 1_000))
-        assertEquals(100, nativeLessonPageLimit(900, 100, 1_000))
-        assertEquals(1, nativeLessonPageLimit(1_000, 100, 1_000))
-        assertFalse(nativeLessonSnapshotOverflowed(1_000, 0, 1_000))
-        assertTrue(nativeLessonSnapshotOverflowed(1_000, 1, 1_000))
-        assertFalse(nativeLessonSnapshotOverflowed(900, 100, 1_000))
+    @Test fun lessonPagingUsesSmallBoundedPagesWithoutATotalRowCeiling() {
+        assertEquals(100, NATIVE_LESSON_CHANGE_PAGE_SIZE)
+        assertTrue(nativeLessonPackCursorIsValid(50_000L, "2026-12-19T06:00:00Z", "lesson-50000"))
+        assertTrue(nativeLessonPackCursorIsValid(1_001L, "2026-12-19T06:00:00Z", "lesson-1001"))
     }
 
     @Test fun lessonKeysetCursorHandlesTimestampTiesWithoutOffsetPaging() {
@@ -262,17 +259,12 @@ class NativeLessonSyncTest {
         }
     }
 
-    @Test fun topicPackManifestRespectsTheBoundedOfflineSnapshotLimit() {
-        assertEquals(1_000, NATIVE_MAX_OFFLINE_LESSON_ROWS)
-        assertTrue(999L <= NATIVE_MAX_OFFLINE_LESSON_ROWS)
-        assertTrue(1_001L > NATIVE_MAX_OFFLINE_LESSON_ROWS)
-    }
-
     @Test fun selectivePackScanMustMatchManifestRowCount() {
-        assertTrue(nativeLessonManifestCountMatches(12, 12L))
-        assertTrue(nativeLessonManifestCountMatches(0, 0L))
-        assertFalse(nativeLessonManifestCountMatches(11, 12L))
-        assertFalse(nativeLessonManifestCountMatches(-1, 0L))
+        assertTrue(nativeLessonManifestCountMatches(12L, 12L))
+        assertTrue(nativeLessonManifestCountMatches(0L, 0L))
+        assertTrue(nativeLessonManifestCountMatches(50_000L, 50_000L))
+        assertFalse(nativeLessonManifestCountMatches(11L, 12L))
+        assertFalse(nativeLessonManifestCountMatches(-1L, 0L))
         assertFalse(nativeLessonManifestCountMatches(1, -1L))
     }
 
@@ -317,6 +309,14 @@ class NativeLessonSyncTest {
         assertFalse(nativeLessonHasReadableContent("""[{"type":"concept","content":"   "}]"""))
         assertFalse(nativeLessonHasReadableContent("not-json"))
         assertFalse(nativeLessonHasReadableContent("""[{"type":"concept","title":"Heading only"}]"""))
+    }
+
+    @Test fun stagedPageDigestChainIsOrderSensitiveAndIncludesEveryPage() {
+        val first = nativeLessonStagingPageChainDigest(NATIVE_EMPTY_LESSON_STAGING_DIGEST, 0, 2L, "page-one")
+        val second = nativeLessonStagingPageChainDigest(first, 1, 1L, "page-two")
+        val reordered = nativeLessonStagingPageChainDigest(NATIVE_EMPTY_LESSON_STAGING_DIGEST, 1, 1L, "page-two")
+        assertNotEquals(first, second)
+        assertNotEquals(second, reordered)
     }
 
     @Test fun lessonStagingDigestIsStableAndDetectsPayloadChanges() {
@@ -400,7 +400,8 @@ class NativeLessonSyncTest {
         assertFalse(nativeLessonPackCursorIsValid(10, null, "lesson-id"))
         assertFalse(nativeLessonPackCursorIsValid(10, "2026-12-19T06:00:00Z", null))
         assertFalse(nativeLessonPackCursorIsValid(0, "2026-12-19T06:00:00Z", "lesson-id"))
-        assertFalse(nativeLessonPackCursorIsValid(1_001, "2026-12-19T06:00:00Z", "lesson-id"))
+        assertTrue(nativeLessonPackCursorIsValid(1_001L, "2026-12-19T06:00:00Z", "lesson-id"))
+        assertFalse(nativeLessonPackCursorIsValid(-1L, null, null))
     }
 
     @Test fun resumableTopicPackCheckpointMustMatchTheCurrentSubjectRevision() {

@@ -158,50 +158,37 @@ class NativeApi {
         topic: String? = null,
         pageSize: Int = LESSON_PAGE_SIZE,
         canContinue: () -> Boolean = { true },
-        initialScannedRows: Int = 0,
+        initialScannedRows: Long = 0L,
         initialCursorUpdatedAt: String? = null,
         initialCursorId: String? = null,
         onPage: ((NativeLessonPackPage) -> Unit)? = null,
     ): List<NativeLessonEntity> {
         require(pageSize in 1..LESSON_PAGE_SIZE)
-        require(initialScannedRows in 0..NATIVE_MAX_OFFLINE_LESSON_ROWS)
-        require(nativeLessonPackCursorIsValid(initialScannedRows, initialCursorUpdatedAt, initialCursorId, NATIVE_MAX_OFFLINE_LESSON_ROWS)) {
-            "The saved lesson snapshot cursor is incomplete or outside the supported row limit."
+        require(nativeLessonPackCursorIsValid(initialScannedRows, initialCursorUpdatedAt, initialCursorId)) {
+            "The saved lesson snapshot cursor is incomplete or invalid."
         }
         val result = mutableListOf<NativeLessonEntity>()
         var scannedRows = initialScannedRows
         var cursorUpdatedAt = initialCursorUpdatedAt
         var cursorId = initialCursorId
-        while (scannedRows <= NATIVE_MAX_OFFLINE_LESSON_ROWS) {
+        while (true) {
             if (!canContinue()) throw NativeContentSyncPausedException()
-            val pageLimit = nativeLessonPageLimit(scannedRows, pageSize, NATIVE_MAX_OFFLINE_LESSON_ROWS)
-            val cursorFilter = if (cursorUpdatedAt != null && cursorId != null) {
-                nativeLessonKeysetFilter(cursorUpdatedAt, cursorId)
-            } else ""
+            val cursorFilter = if (cursorUpdatedAt != null && cursorId != null) nativeLessonKeysetFilter(cursorUpdatedAt, cursorId) else ""
             val topicFilter = topic?.takeIf { it.isNotBlank() }?.let(::nativeLessonTopicFilter).orEmpty()
             val path = "/rest/v1/learn_lessons?select=id,subject_id,topic,title,description,difficulty,blocks,progress,updated_at" +
-                "&user_id=eq.${session.userId}&subject_id=eq.$subjectId$topicFilter&order=updated_at.desc,id.asc&limit=$pageLimit$cursorFilter"
+                "&user_id=eq.${session.userId}&subject_id=eq.$subjectId$topicFilter&order=updated_at.desc,id.asc&limit=$pageSize$cursorFilter"
             val array = JSONArray(request("GET", path, accessToken = session.accessToken))
-            if (nativeLessonSnapshotOverflowed(scannedRows, array.length(), NATIVE_MAX_OFFLINE_LESSON_ROWS)) {
-                throw IllegalStateException("This topic has more than 1,000 lessons. The offline pack was left unchanged.")
+            require(Long.MAX_VALUE - scannedRows >= array.length().toLong()) {
+                "The lesson snapshot row counter reached its supported range."
             }
             val pageLessons = mutableListOf<NativeLessonEntity>()
             for (i in 0 until array.length()) {
                 val row = array.getJSONObject(i)
-                // Never count a malformed row in the cursor while omitting it
-                // from staging. Reject the page so the old offline snapshot survives.
                 pageLessons += parseNativeLessonSnapshotRow(row, subjectId, topic)
             }
-            scannedRows += array.length()
-            val complete = array.length() < pageLimit
-            if (!complete) {
-                val lastRow = array.optJSONObject(array.length() - 1)
-                    ?: throw IllegalStateException("Lesson page ended without a usable cursor. Offline snapshot was left unchanged.")
-                cursorUpdatedAt = lastRow.optString("updated_at").takeIf { it.isNotBlank() && it != "null" }
-                    ?: throw IllegalStateException("Lesson page is missing its update timestamp. Offline snapshot was left unchanged.")
-                cursorId = lastRow.optString("id").takeIf { it.isNotBlank() && it != "null" }
-                    ?: throw IllegalStateException("Lesson page is missing its ID. Offline snapshot was left unchanged.")
-            } else if (array.length() > 0) {
+            scannedRows += array.length().toLong()
+            val complete = array.length() < pageSize
+            if (array.length() > 0) {
                 val lastRow = array.optJSONObject(array.length() - 1)
                     ?: throw IllegalStateException("Lesson page ended without a usable cursor.")
                 cursorUpdatedAt = lastRow.optString("updated_at").takeIf { it.isNotBlank() && it != "null" }
@@ -210,18 +197,9 @@ class NativeApi {
                     ?: throw IllegalStateException("Lesson page is missing its ID.")
             }
             if (onPage == null) result += pageLessons
-            else onPage(
-                NativeLessonPackPage(
-                    lessons = pageLessons,
-                    scannedRows = scannedRows,
-                    cursorUpdatedAt = cursorUpdatedAt,
-                    cursorId = cursorId,
-                    complete = complete,
-                ),
-            )
+            else onPage(NativeLessonPackPage(pageLessons, scannedRows, cursorUpdatedAt, cursorId, complete))
             if (complete) return result
         }
-        return result
     }
 
     /** Fetch a compact topic manifest without transferring lesson bodies. */

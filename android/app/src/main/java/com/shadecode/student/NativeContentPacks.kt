@@ -195,7 +195,6 @@ internal fun NativeContentPacksScreen(
                 it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.BLOCKED
             }
             val queuedOrRunning = activeWork != null
-            val exceedsOfflineLimit = manifest.lessonCount > NATIVE_MAX_OFFLINE_LESSON_ROWS
             Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(topic, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -210,13 +209,6 @@ internal fun NativeContentPacksScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall,
                     )
-                    if (exceedsOfflineLimit) {
-                        Text(
-                            "This topic exceeds the current 1,000-lesson offline pack limit. It remains available online, but cannot be downloaded as one offline pack yet.",
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
                     if (queuedOrRunning) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             CircularProgressIndicator()
@@ -229,7 +221,7 @@ internal fun NativeContentPacksScreen(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
-                            enabled = !queuedOrRunning && !exceedsOfflineLimit,
+                            enabled = !queuedOrRunning,
                             onClick = {
                                 val usage = NativeDataUsageTracker.sample(context)
                                 val connection = NativeConnectionMonitor.current(context)

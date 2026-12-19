@@ -4,7 +4,6 @@ import org.json.JSONObject
 import java.util.UUID
 
 internal const val NATIVE_LESSON_CHANGE_PAGE_SIZE = 100
-internal const val NATIVE_MAX_OFFLINE_LESSON_ROWS = 1_000
 internal const val NATIVE_FULL_SUBJECT_SNAPSHOT_TOPIC = "__full_subject_snapshot__"
 
 internal class NativeContentSyncPausedException : Exception()
@@ -12,7 +11,7 @@ internal class NativeContentSyncPausedException : Exception()
 /** Durable cursor state for a topic snapshot page. */
 internal data class NativeLessonPackPage(
     val lessons: List<NativeLessonEntity>,
-    val scannedRows: Int,
+    val scannedRows: Long,
     val cursorUpdatedAt: String?,
     val cursorId: String?,
     val complete: Boolean,
@@ -41,31 +40,25 @@ internal fun nativeLessonStagingDigest(lessons: List<NativeLessonEntity>): Strin
 
 internal val NATIVE_EMPTY_LESSON_STAGING_DIGEST: String = nativeLessonStagingDigest(emptyList())
 
-internal fun nativeLessonPackCursorIsValid(
-    scannedRows: Int,
-    cursorUpdatedAt: String?,
-    cursorId: String?,
-    maxRows: Int = 1_000,
-): Boolean {
-    if (scannedRows !in 0..maxRows) return false
-    return if (scannedRows == 0) {
-        cursorUpdatedAt == null && cursorId == null
-    } else {
-        !cursorUpdatedAt.isNullOrBlank() && !cursorId.isNullOrBlank()
+internal fun nativeLessonStagingPageChainDigest(previousDigest: String, pageIndex: Int, lessonCount: Long, pageDigest: String): String {
+    require(previousDigest.isNotBlank() && pageIndex >= 0 && lessonCount > 0L && pageDigest.isNotBlank())
+    val digest = java.security.MessageDigest.getInstance("SHA-256")
+    listOf(previousDigest, pageIndex.toString(), lessonCount.toString(), pageDigest).forEach { field ->
+        val bytes = field.toByteArray(Charsets.UTF_8)
+        digest.update(java.nio.ByteBuffer.allocate(Int.SIZE_BYTES).putInt(bytes.size).array())
+        digest.update(bytes)
     }
+    return digest.digest().joinToString("") { byte -> (byte.toInt() and 0xff).toString(16).padStart(2, '0') }
 }
 
+internal fun nativeLessonPackCursorIsValid(scannedRows: Long, cursorUpdatedAt: String?, cursorId: String?): Boolean {
+    if (scannedRows < 0L) return false
+    return if (scannedRows == 0L) cursorUpdatedAt == null && cursorId == null
+    else !cursorUpdatedAt.isNullOrBlank() && !cursorId.isNullOrBlank()
+}
 
 internal fun nativeLessonUpdatedAtMillis(value: String, fallback: Long): Long =
     runCatching { java.time.Instant.parse(value).toEpochMilli() }.getOrDefault(fallback)
-
-internal fun nativeLessonPageLimit(offset: Int, pageSize: Int, maxRows: Int): Int {
-    require(offset >= 0 && pageSize > 0 && maxRows > 0 && offset <= maxRows)
-    return if (offset == maxRows) 1 else minOf(pageSize, maxRows - offset)
-}
-
-internal fun nativeLessonSnapshotOverflowed(offset: Int, returnedRows: Int, maxRows: Int): Boolean =
-    offset == maxRows && returnedRows > 0
 
 /** Build a PostgREST keyset filter for order=updated_at.desc,id.asc. */
 internal fun nativeLessonKeysetFilter(updatedAt: String, id: String): String {
@@ -203,8 +196,8 @@ internal fun nativeLessonTopicCatalogCursorFilter(topic: String, id: String): St
 internal fun nativeLessonTopicFilter(topic: String): String =
     "&topic=eq." + java.net.URLEncoder.encode(nativePostgrestQuotedValue(topic), "UTF-8").replace("+", "%20")
 
-internal fun nativeLessonManifestCountMatches(scannedRows: Int, expectedCount: Long): Boolean =
-    scannedRows >= 0 && expectedCount >= 0L && scannedRows.toLong() == expectedCount
+internal fun nativeLessonManifestCountMatches(scannedRows: Long, expectedCount: Long): Boolean =
+    scannedRows >= 0L && expectedCount >= 0L && scannedRows == expectedCount
 
 internal data class NativeLessonTopicManifest(
     val topic: String,

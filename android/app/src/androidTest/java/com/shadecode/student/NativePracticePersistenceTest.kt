@@ -10,6 +10,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -192,6 +193,97 @@ class NativePracticePersistenceTest {
             helper.close()
             context.deleteDatabase(databaseName)
         }
+    }
+
+    @Test
+    fun lessonPackPageLedgerMigrationMarksLegacyStagingForSafeRestart() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val databaseName = "lesson-pack-v14-migration-${UUID.randomUUID()}.db"
+        val configuration = SupportSQLiteOpenHelper.Configuration.builder(context)
+            .name(databaseName)
+            .callback(object : SupportSQLiteOpenHelper.Callback(14) {
+                override fun onCreate(db: SupportSQLiteDatabase) {
+                    db.execSQL("""CREATE TABLE lesson_pack_checkpoints (
+                        packKey TEXT NOT NULL PRIMARY KEY, subjectId TEXT NOT NULL, topic TEXT NOT NULL,
+                        revision INTEGER NOT NULL, scannedRows INTEGER NOT NULL, cursorUpdatedAt TEXT,
+                        cursorId TEXT, updatedAt INTEGER NOT NULL, stagedLessonCount INTEGER NOT NULL DEFAULT 0,
+                        stagingDigest TEXT NOT NULL DEFAULT ''
+                    )""")
+                    db.execSQL("""CREATE TABLE lesson_pack_staging (
+                        packKey TEXT NOT NULL, id TEXT NOT NULL, subjectId TEXT NOT NULL, topic TEXT NOT NULL,
+                        title TEXT NOT NULL, description TEXT NOT NULL, difficulty TEXT NOT NULL,
+                        blocksJson TEXT NOT NULL, progress REAL NOT NULL, updatedAt INTEGER NOT NULL,
+                        teacherTutorialVersion INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(packKey, id)
+                    )""")
+                    db.execSQL("""INSERT INTO lesson_pack_checkpoints (
+                        packKey, subjectId, topic, revision, scannedRows, cursorUpdatedAt, cursorId,
+                        updatedAt, stagedLessonCount, stagingDigest
+                    ) VALUES ('legacy-pack','subject-a','Vectors',7,1,'2026-12-19T00:00:00Z',
+                        'lesson-1',1766102400000,1,'legacy-digest')""")
+                    db.execSQL("""INSERT INTO lesson_pack_staging (
+                        packKey,id,subjectId,topic,title,description,difficulty,blocksJson,progress,
+                        updatedAt,teacherTutorialVersion
+                    ) VALUES ('legacy-pack','lesson-1','subject-a','Vectors','Vectors','Legacy staged content',
+                        'medium','[{"content":"Legacy lesson content"}]',0,1766102400000,0)""")
+                }
+                override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+            }).build()
+        val helper = FrameworkSQLiteOpenHelperFactory().create(configuration)
+        try {
+            val db = helper.writableDatabase
+            NativeDatabase.MIGRATION_14_15.migrate(db)
+            db.query("SELECT stagedPageCount FROM lesson_pack_checkpoints WHERE packKey='legacy-pack'").use { c ->
+                assertTrue(c.moveToFirst()); assertEquals(0, c.getInt(0))
+            }
+            db.query("SELECT pageIndex FROM lesson_pack_staging WHERE packKey='legacy-pack'").use { c ->
+                assertTrue(c.moveToFirst()); assertEquals(-1, c.getInt(0))
+            }
+            db.query("SELECT COUNT(*) FROM lesson_pack_page_digests").use { c ->
+                assertTrue(c.moveToFirst()); assertEquals(0, c.getInt(0))
+            }
+        } finally {
+            helper.close(); context.deleteDatabase(databaseName)
+        }
+    }
+
+    @Test
+    fun lessonPackPagesAreVerifiedIndividuallyAndPublicationStagingIsTamperEvident() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val databaseName = "lesson-pack-pages-${UUID.randomUUID()}.db"
+        val packKey = "page-ledger-test"
+        fun lesson(id: String, title: String) = NativeLessonEntity(
+            id=id, subjectId="subject-a", topic="Vectors", title=title, description="A complete lesson",
+            difficulty="medium", blocksJson="""[{"type":"concept","content":"A readable explanation."}]""",
+            progress=0f, updatedAt=1_766_102_400_000L,
+        )
+        try {
+            val db = Room.databaseBuilder(context, NativeDatabase::class.java, databaseName).build()
+            try {
+                val initial = NativeLessonPackCheckpointEntity(
+                    packKey=packKey, subjectId="subject-a", topic="Vectors", revision=9L, scannedRows=0L,
+                    cursorUpdatedAt=null, cursorId=null,
+                )
+                db.lessons().savePackCheckpoint(initial)
+                db.lessons().persistPackPage(packKey, initial.copy(
+                    scannedRows=2L, cursorUpdatedAt="2026-12-19T00:00:02Z", cursorId="lesson-b",
+                ), listOf(lesson("lesson-a","Vectors A"), lesson("lesson-b","Vectors B")))
+                val first = db.lessons().packCheckpoint(packKey)!!
+                db.lessons().persistPackPage(packKey, first.copy(
+                    scannedRows=3L, cursorUpdatedAt="2026-12-19T00:00:03Z", cursorId="lesson-c",
+                ), listOf(lesson("lesson-c","Vectors C")))
+                val checkpoint = db.lessons().packCheckpoint(packKey)!!
+                assertEquals(3L, checkpoint.stagedLessonCount)
+                assertEquals(2, checkpoint.stagedPageCount)
+                assertTrue(db.lessons().verifyPackStagingIntegrity(
+                    packKey, checkpoint.stagedLessonCount, checkpoint.stagedPageCount, checkpoint.stagingDigest,
+                ))
+                val tampered = db.lessons().stagedPackLessonsForPage(packKey,0).first().copy(title="Tampered lesson")
+                db.lessons().stagePackLessons(listOf(tampered))
+                assertFalse(db.lessons().verifyPackStagingIntegrity(
+                    packKey, checkpoint.stagedLessonCount, checkpoint.stagedPageCount, checkpoint.stagingDigest,
+                ))
+            } finally { db.close() }
+        } finally { context.deleteDatabase(databaseName) }
     }
 
     @Test

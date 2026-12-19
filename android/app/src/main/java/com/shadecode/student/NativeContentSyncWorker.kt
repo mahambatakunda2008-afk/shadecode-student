@@ -73,6 +73,7 @@ class NativeContentSyncWorker(
                         !database.lessons().verifyPackStagingIntegrity(
                             packKey,
                             previousCheckpoint.stagedLessonCount,
+                            previousCheckpoint.stagedPageCount,
                             previousCheckpoint.stagingDigest,
                         )
                     ) {
