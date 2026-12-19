@@ -166,23 +166,23 @@ jobs:
           echo "POSTGRES_CONTAINER=$POSTGRES_CONTAINER" >> "$GITHUB_ENV"
       - name: Prepare isolated lesson change-feed schema
         run: |
-          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \\
+          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
             < supabase/tests/fixtures/native_lesson_change_feed_schema.sql
       - name: Apply durable lesson change-feed migration
         run: |
-          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \\
+          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
             < supabase/migrations/20261217123331_native_lesson_change_feed.sql
       - name: Apply account-cascade hardening
         run: |
-          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \\
+          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
             < supabase/migrations/20261217123523_harden_native_lesson_change_user_cascade.sql
       - name: Apply compact delta payload migration
         run: |
-          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \\
+          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
             < supabase/migrations/20261217123703_minimize_native_lesson_delta_payload.sql
       - name: Verify insert, update, delete, reassignment, paging watermark and RLS contract
         run: |
-          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \\
+          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
             < supabase/tests/native_lesson_change_feed.test.sql
 
   verify:
