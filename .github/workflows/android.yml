@@ -141,11 +141,15 @@ jobs:
         with:
           # Use a lighter, broadly supported image on TCG-only hosted runners.
           api-level: 30
-          target: google_apis
+          # Android Test Device image trims non-test system services for CI stability.
+          target: google_atd
           arch: x86_64
           profile: pixel_2
           working-directory: android
-          emulator-boot-timeout: 420
+          emulator-boot-timeout: 600
+          # Animation settings are nonessential and were destabilizing system services
+          # on the slow TCG-only hosted emulator after boot.
+          disable-animations: false
           emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim -memory 3072 -cores 2
           script: |
             set -euo pipefail
