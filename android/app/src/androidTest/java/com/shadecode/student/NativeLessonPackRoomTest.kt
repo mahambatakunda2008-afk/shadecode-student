@@ -175,6 +175,92 @@ class NativeLessonPackRoomTest {
         }
     }
 
+    @Test
+    fun stagedPackCheckpointAndPagesSurviveDatabaseCloseAndReopen() = runBlocking {
+        val accountId = "lesson-pack-restart-${UUID.randomUUID()}"
+        val databaseName = NativeDatabase.databaseName(accountId)
+        context.deleteDatabase(databaseName)
+        var database = NativeDatabase.get(context, accountId)
+        val packKey = NativeLessonPackWorker.packStorageKey("subject-a", "Vectors")
+
+        try {
+            val dao = database.lessons()
+            dao.replaceAll(listOf(lesson("previously-published", "Vectors", "Known-good offline copy.")))
+            val firstPage = lesson("restart-first-page", "Vectors", "First page committed before process death.")
+            dao.persistPackPage(
+                packKey,
+                checkpoint(packKey, "Vectors", scannedRows = 1).copy(
+                    cursorUpdatedAt = "2026-12-19T00:00:00Z",
+                    cursorId = "restart-first-page",
+                ),
+                listOf(firstPage),
+            )
+            val beforeRestart = requireNotNull(dao.packCheckpoint(packKey))
+            assertTrue(
+                dao.verifyPackStagingIntegrity(
+                    packKey,
+                    beforeRestart.stagedLessonCount,
+                    beforeRestart.stagedPageCount,
+                    beforeRestart.stagingDigest,
+                ),
+            )
+
+            // Evict and close the actual Room instance. Reopening uses only the
+            // durable SQLite checkpoint, staged rows and page digest ledger.
+            NativeDatabase.closeAccount(accountId)
+            database = NativeDatabase.get(context, accountId)
+            val resumedDao = database.lessons()
+            val resumed = requireNotNull(resumedDao.packCheckpoint(packKey))
+            assertEquals(beforeRestart.packKey, resumed.packKey)
+            assertEquals(beforeRestart.scannedRows, resumed.scannedRows)
+            assertEquals(beforeRestart.cursorUpdatedAt, resumed.cursorUpdatedAt)
+            assertEquals(beforeRestart.cursorId, resumed.cursorId)
+            assertEquals(beforeRestart.stagedLessonCount, resumed.stagedLessonCount)
+            assertEquals(beforeRestart.stagedPageCount, resumed.stagedPageCount)
+            assertEquals(beforeRestart.stagingDigest, resumed.stagingDigest)
+            assertTrue(
+                resumedDao.verifyPackStagingIntegrity(
+                    packKey,
+                    resumed.stagedLessonCount,
+                    resumed.stagedPageCount,
+                    resumed.stagingDigest,
+                ),
+            )
+
+            val secondPage = lesson("restart-second-page", "Vectors", "Second page fetched after restart.")
+            resumedDao.persistPackPage(
+                packKey,
+                resumed.copy(
+                    scannedRows = 2,
+                    cursorUpdatedAt = "2026-12-18T23:00:00Z",
+                    cursorId = "restart-second-page",
+                ),
+                listOf(secondPage),
+            )
+            val completed = requireNotNull(resumedDao.packCheckpoint(packKey))
+            assertEquals(2L, completed.stagedLessonCount)
+            assertEquals(2, completed.stagedPageCount)
+            assertTrue(
+                resumedDao.verifyPackStagingIntegrity(
+                    packKey,
+                    completed.stagedLessonCount,
+                    completed.stagedPageCount,
+                    completed.stagingDigest,
+                ),
+            )
+
+            resumedDao.publishStagedPack(packKey, "subject-a", "Vectors")
+            assertEquals(
+                listOf("restart-first-page", "restart-second-page"),
+                resumedDao.forTopic("subject-a", "Vectors").map { it.id }.sorted(),
+            )
+            assertEquals(null, resumedDao.packCheckpoint(packKey))
+        } finally {
+            NativeDatabase.closeAccount(accountId)
+            context.deleteDatabase(databaseName)
+        }
+    }
+
     private fun checkpoint(
         packKey: String,
         topic: String,

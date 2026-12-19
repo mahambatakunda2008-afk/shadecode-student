@@ -718,6 +718,12 @@ abstract class NativeDatabase : RoomDatabase() {
         internal fun databaseName(accountId: String): String =
             "shadecode_student_${accountStorageKey(accountId)}.db"
 
+        /** Close and evict one account database so a later worker/process lifecycle can reopen it cleanly. */
+        internal fun closeAccount(accountId: String) {
+            require(accountId.isNotBlank()) { "A learner account is required for local storage." }
+            instances.remove(databaseName(accountId))?.close()
+        }
+
         fun get(context: Context, accountId: String): NativeDatabase {
             require(accountId.isNotBlank()) { "A learner account is required for local storage." }
             val app = context.applicationContext
