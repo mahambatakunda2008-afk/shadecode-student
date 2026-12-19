@@ -1,0 +1,176 @@
+# ShadeCode Economic Intelligence & Commercial Systems
+
+**Established:** 2026-12-19  
+**Status:** Strategic workstream approved; research and implementation not yet verified  
+**Owner:** ShadeCode  
+**Scope:** Zimbabwe-first commercial intelligence and cross-market economic adaptability for ShadeCode Student, SCS, shared platform services, and future regulated integrations.
+
+## 1. Mission
+
+Make ShadeCode economically adaptive, affordable, commercially sustainable, and resilient across African markets. Build products around verified customer problems and measurable economic value, not unverified macroeconomic headlines.
+
+This workstream informs product decisions, pricing experiments, sales timing, institutional workflows, market selection, and expansion readiness. It does not authorize premature payment processing, lending, custody of funds, or unsupported claims about savings or economic conditions.
+
+## 2. Strategic principles
+
+1. **Evidence before assumptions.** Date, source, geography, unit, methodology, and confidence accompany material economic indicators. Forecasts are labelled forecasts; estimates are not presented as official facts.
+2. **Customer economics first.** Validate school budgets, parent affordability, procurement authority, payment behavior, connectivity, and willingness to pay through real interviews and pilots.
+3. **USD reference pricing, multi-currency accounting.** Support configurable reference prices and recording/settlement in supported currencies. Never hardcode an exchange rate or silently rewrite historical transactions.
+4. **Local-first, cross-platform parity.** Economic, billing, reporting, and account capabilities exposed online must have consistent web and native API contracts. Offline workflows preserve locally available records and queue permitted operations safely; server-dependent settlement is never represented as completed offline.
+5. **Partner before regulated activity.** Payment initiation, collection, settlement, foreign exchange, lending, and custody require country-specific legal review and appropriately authorized providers. ShadeCode initially manages school records, invoices, reminders, receipts, and reconciliation metadata, not customer funds.
+6. **Transparent value.** Cost-saving claims require a baseline and measured results. Revenue models distinguish software revenue from gross payment volume and pass-through provider charges.
+7. **Affordability with sustainable unit economics.** Free/core learning access and optional paid services are evaluated against support, infrastructure, AI inference, payment, and distribution costs.
+8. **No provider lock-in.** Use replaceable provider adapters, documented APIs, exportable data, and operational fallbacks.
+
+## 3. Product workstreams
+
+### A. SCS institutional finance operations
+
+Planned capabilities, subject to workflow validation:
+
+- Student-level fee accounts and configurable fee categories.
+- Invoices, balances, due dates, statements, and payment reminders.
+- USD and ZiG transaction records, with original currency and amount preserved.
+- Dated exchange-rate source, rate, effective timestamp, and conversion calculation where conversion is actually applied.
+- Receipt generation and reconciliation against independently confirmed payment-provider/bank records.
+- Separate tuition, levies, uniforms, textbooks, transport, and other configurable categories.
+- Bursar dashboards for outstanding balances, aging, collection trends, and reconciliation exceptions.
+- Parent-facing account visibility with strict role-based access and privacy controls.
+- Digital notices, reports, and records that can reduce printing only where schools adopt the workflow.
+
+**Boundary:** A payment record, receipt draft, or parent-reported transfer is not proof of settlement. Mark payment as confirmed only from an authorized, verified source.
+
+### B. Student affordability and learning access
+
+- Preserve useful free core learning and offline study workflows.
+- Evaluate optional AI assistance, term passes, and low-cost subscriptions through controlled willingness-to-pay tests.
+- Model per-active-learner costs, including model inference, bandwidth, support, content operations, and payment fees.
+- Keep syllabus coverage, source provenance, and learning quality independent of subscription tier wherever practical.
+- Avoid pricing promises based on unverified household-income assumptions.
+
+### C. Shared economic and currency foundations
+
+- Currency metadata and supported-currency registry.
+- Explicit amount + currency representation; avoid floating-point money arithmetic.
+- Exchange-rate records with source, timestamp, rate type, and audit history.
+- Immutable original transaction amounts and currencies.
+- Separate reference price, invoice currency, payment currency, settlement currency, and reporting currency.
+- Configurable rounding rules and visible conversion disclosures.
+- Web and native clients use the same authenticated APIs and domain rules.
+- Local persistence and sync are account-scoped, idempotent, conflict-aware, and auditable.
+
+### D. Economic intelligence and decision support
+
+- Maintain a dated Zimbabwe macroeconomic source register.
+- Monitor official inflation, exchange rates, policy rates, education budgets, school calendar notices, and relevant payment-provider changes.
+- Track confidence and distinguish official releases, third-party analysis, media reports, and social posts.
+- Build school-level operational analytics only from data the institution is authorized to process.
+- Generate decision-support summaries with source dates and explicit uncertainty.
+- Do not provide financial, legal, or macroeconomic guarantees.
+
+### E. Regional readiness
+
+Country expansion requires a country pack covering:
+
+- Currency and accounting conventions.
+- Curriculum, school-year, and term-calendar differences.
+- Payment providers and settlement rails.
+- Data protection, education, consumer, payments, and tax requirements.
+- Language, connectivity, device, and support constraints.
+- Local pricing and willingness-to-pay evidence.
+- Support and operational partners.
+
+Zimbabwe is the validation market, not a permanent technical or commercial limit.
+
+## 4. Commercial validation and pricing
+
+No prices in this document are approved tariffs. Candidate prices such as low monthly Student access or termly SCS licensing are hypotheses only.
+
+Before setting a price:
+
+1. Interview learners, parents, school heads, bursars, and procurement decision-makers.
+2. Identify who pays, who approves, who uses, and who benefits.
+3. Record current alternatives and actual costs.
+4. Test willingness to pay using transparent quotes or opt-in pilots.
+5. Calculate gross margin and contribution margin after variable costs.
+6. Test collection timing, arrears, renewals, and support burden.
+7. Review affordability and fairness across school types and household circumstances.
+8. Approve and version pricing only after evidence is reviewed.
+
+Potential models to test:
+- Student: free core learning, optional paid AI or advanced services, and term-based access.
+- SCS: school subscription/licence, potentially tiered by institution size or modules.
+- Integrations: disclosed partner/provider fees or negotiated enterprise arrangements where lawful.
+- Services: selective implementation and support revenue, without allowing labour-intensive services to displace scalable product development.
+
+## 5. School calendar and cash-flow planning
+
+Use the official Ministry school calendar for each year and retain the source document. Treat term-opening windows as hypotheses for onboarding and renewal planning, not assumed universal payment deadlines.
+
+Plan campaigns around:
+- Pre-term: demonstrations, procurement, setup, data migration, and staff training.
+- Early term: onboarding, parent activation, account setup, and payment-record reconciliation.
+- Mid-term: adoption checks, support, operational reporting, and measured value reviews.
+- End-term: statements, renewal preparation, export, and next-term planning.
+
+Do not assume all schools or families have the same liquidity cycle.
+
+## 6. Security, privacy, and regulatory gates
+
+- Minimize financial and learner data; never expose balances or payment details in public URLs or share cards.
+- Enforce tenant isolation, role-based permissions, audit logs, and server-side authorization.
+- Encrypt sensitive data in transit and at rest where supported; document retention and deletion.
+- Do not store card credentials or mobile-money PINs.
+- Use provider-hosted/approved payment flows where possible.
+- Reconcile payment webhooks with signature verification, idempotency, replay protection, and exception handling.
+- Obtain Zimbabwe-specific legal and regulatory review before payment initiation, aggregation, FX, custody, lending, or handling funds.
+- Complete security review and production acceptance before enabling financial workflows.
+
+## 7. Evidence register and research protocol
+
+For every economic claim, record:
+- Claim and exact metric.
+- Geography and population/sector covered.
+- Reference period and publication date.
+- Original source and URL/document.
+- Whether actual, estimate, forecast, or commentary.
+- Calculation and denominator, where relevant.
+- Confidence, limitations, and next verification date.
+
+The December 2026 discussion included claims about ZiG/USD inflation, exchange rates, RBZ rates, GDP growth, MoPSE salary expenditure, BEAM allocations, school fee ranges, and 2027 term dates. These are **research leads, not approved planning inputs** until checked against original official publications and dated source records. In particular, distinguish budget allocation from actual disbursement and first-quarter expenditure composition from full-year budget composition.
+
+## 8. Milestone register
+
+| ID | Milestone | Status | Acceptance evidence |
+|---|---|---|---|
+| EICS-01 | Establish economic intelligence source register | Planned | Dated source log with confidence and verification status |
+| EICS-02 | Conduct school and household affordability discovery | Planned | Interview notes, consent, segmented findings, willingness-to-pay evidence |
+| EICS-03 | Define shared currency and money-domain contract | Planned | Reviewed schema/API contract and currency test cases |
+| EICS-04 | Design SCS fee-account and reconciliation workflows | Planned | Approved workflows, permissions matrix, exception states |
+| EICS-05 | Prototype USD/ZiG recordkeeping without payment processing | Planned | Tested invoice/receipt/reconciliation prototype with immutable originals |
+| EICS-06 | Verify web/native API parity and offline behavior | Planned | Shared contract tests and real-device/browser acceptance |
+| EICS-07 | Validate Student pricing and cost-to-serve | Planned | Cohort results and unit-economics model |
+| EICS-08 | Validate SCS pricing and institutional procurement | Planned | Qualified pilot evidence and signed commercial terms where applicable |
+| EICS-09 | Complete payment-provider and regulatory assessment | Planned | Country-specific legal review and provider due diligence |
+| EICS-10 | Pilot confirmed payment reconciliation through an authorized partner | Planned | Sandbox and controlled pilot evidence, reconciliation and security tests |
+| EICS-11 | Establish school-calendar commercial operations | Planned | Official calendar source and measured campaign/renewal outcomes |
+| EICS-12 | Complete first regional country-readiness pack | Planned | Country pack, customer discovery, compliance and partner assessment |
+| EICS-13 | Establish recurring-revenue and contribution-margin reporting | Planned | Auditable dashboard with revenue separated from gross payment volume |
+
+## 9. Definition of done
+
+A milestone is complete only when implementation or research evidence exists, the source documents are recorded, relevant tests and security reviews pass, limitations are documented, and the master roadmap/register are synchronized. Strategy approval alone does not mean a feature has shipped or a market has been validated.
+
+## 10. Execution order
+
+1. Verify macroeconomic and education-sector source claims.
+2. Conduct school/parent/student discovery and document affordability constraints.
+3. Design the shared money/currency contract before building payment features.
+4. Prototype SCS fee records and reconciliation without moving money.
+5. Test web/native parity and offline-safe recordkeeping.
+6. Validate Student and SCS pricing against real costs and customer demand.
+7. Assess authorized payment partners and regulatory requirements.
+8. Pilot only after security, legal, operational, and customer acceptance gates pass.
+9. Expand country by country using evidence-backed readiness packs.
+
+**North star:** Help schools operate more efficiently and help learners access useful education affordably, while building a financially sustainable and trustworthy African software platform.
