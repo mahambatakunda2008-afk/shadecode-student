@@ -49,7 +49,7 @@ internal fun NativeContentPacksScreen(
     val scope = rememberCoroutineScope()
     var selectedSubject by remember { mutableStateOf(subjects.firstOrNull()) }
     var subjectMenuExpanded by remember { mutableStateOf(false) }
-    var topics by remember { mutableStateOf<List<String>>(emptyList()) }
+    var topics by remember { mutableStateOf<List<NativeLessonTopicManifest>>(emptyList()) }
     var savedCounts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
     var loading by remember { mutableStateOf(false) }
     var pendingDownload by remember { mutableStateOf<String?>(null) }
@@ -67,7 +67,7 @@ internal fun NativeContentPacksScreen(
         message = null
         try {
             val result = withContext(Dispatchers.IO) {
-                val remoteTopics = api.loadLessonTopics(session, subject.id)
+                val remoteTopics = api.loadLessonTopicManifest(session, subject.id)
                 val localLessons = database.lessons().forSubject(subject.id)
                 remoteTopics to localLessons.groupingBy { it.topic }.eachCount()
             }
@@ -182,7 +182,8 @@ internal fun NativeContentPacksScreen(
                 )
             }
         }
-        items(topics, key = { it }) { topic ->
+        items(topics, key = { it.topic }) { manifest ->
+            val topic = manifest.topic
             val saved = savedCounts[topic] ?: 0
             val workName = remember(session.userId, selectedSubject?.id, topic) {
                 selectedSubject?.id?.let { NativeLessonPackWorker.uniqueWorkName(session.userId, it, topic) }
@@ -197,6 +198,11 @@ internal fun NativeContentPacksScreen(
             Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(topic, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "${manifest.lessonCount} lessons · approximately ${formatNativeManifestBytes(manifest.estimatedBytes)}",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                     Text(
                         if (saved > 0) "$saved lesson(s) currently stored on this device. Downloading again refreshes only this topic."
                         else "Not currently stored in this topic-specific offline pack.",
@@ -262,4 +268,10 @@ internal fun NativeContentPacksScreen(
             )
         }
     }
+}
+
+private fun formatNativeManifestBytes(bytes: Long): String = when {
+    bytes < 1_000L -> "$bytes B"
+    bytes < 1_000_000L -> "${"%.1f".format(java.util.Locale.ROOT, bytes / 1_000.0)} kB"
+    else -> "${"%.1f".format(java.util.Locale.ROOT, bytes / 1_000_000.0)} MB"
 }
