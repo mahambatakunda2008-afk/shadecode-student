@@ -246,9 +246,10 @@ Before any paid tier is enabled, produce a cost model from measured 30-day and p
 - [ ] Keep a tested rollback path and preserve the native API origin until parity is proven.
 
 ### F2 — AI efficiency and reliability
-- [ ] Audit the existing provider chain before adding duplicate routing logic.
+- [x] Audit the existing provider chain before adding duplicate routing logic (2026-12-19; see the implementation findings in [AI_PROVIDERS.md](AI_PROVIDERS.md)).
 - [ ] Record live provider quotas and terms; remove unsupported hard-coded quota assumptions.
-- [ ] Implement per-provider budgets, 429-aware fallback and hard paid-spend disablement.
+- [ ] Implement measured shared per-provider request/token budgets and hard paid-spend ceilings. Paid OpenAI remains opt-in only via `ALLOW_PAID_AI=true`.
+- [x] Add Retry-After-aware 429/503 cooldown handling to OpenRouter and Cloudflare; regression tests added, CI pending.
 - [ ] Design the curriculum-aware shared answer cache with approval/version/invalidation states.
 - [ ] Add task-specific output budgets and truncation tests.
 - [ ] Build and validate the first pre-generated O-Level revision pack.
