@@ -297,6 +297,17 @@ Supabase project `shadecode-student` (`zczdtffwzkctkxwmvalb`) was confirmed `ACT
 - Gemini p50/p95 latency: 2.91 s / 10.00 s. Groq p50/p95: 1.89 s / 4.42 s.
 - AI usage logs show only two distinct user IDs in the period. This is not a platform MAU count and must not be presented as total Student adoption.
 - Latest AI usage log was 2026-12-11 03:32:45 UTC. No newer AI log was present at capture time; check whether telemetry stopped, traffic moved, or users simply did not invoke AI before drawing conclusions.
-- The AI tracker cost estimate is not an invoice or dependable provider-cost measure. `src/lib/ai/tracker.ts` lacks current model-specific rates for several active model IDs and falls back to a generic OpenRouter rate. Do not use its logged cost sum for financial forecasts until the pricing map and provider invoices/account usage are reconciled.
+- The AI tracker cost estimate is not an invoice or dependable provider-cost measure. The old tracker used a generic OpenRouter fallback and stale zero-cost Cloudflare entries. On 2026-12-19 it was changed to return SQL NULL for unpriced models and to avoid updating monetary budgets with fabricated estimates. Static rates remain empty until current model/provider-specific rates are verified and explicitly configured. Existing historical log rows were not rewritten.
 
 Still not measured: complete MAU/DAU, page/API request volume, egress, storage dashboard totals, peak concurrency, provider account quota consumption, and actual billed spend. These require host/provider dashboards or dedicated privacy-minimised metrics.
+
+
+## 13. AI telemetry integrity follow-up (2026-12-19)
+
+- Fixed a misleading fallback pricing behaviour: unpriced model IDs now produce `estimated_cost = NULL`, not a generic estimated amount or assumed free cost.
+- Supabase schema inspection confirmed `ai_usage_logs.estimated_cost` is nullable.
+- Unknown-price calls continue to log provider, model, prompt/completion token estimates, latency and success/failure; monetary budget counters are not incremented without a verified rate.
+- Explicit rate configuration remains possible through `setModelCost`; populate only after matching the exact provider model ID and current official rate.
+- Added unit tests for known explicitly configured test rates and unknown OpenRouter/Groq/Cloudflare model IDs.
+- The previous full CI run: TypeScript passed, lint passed, 3,285 tests passed, 2 tests failed due mock responses lacking a `headers` object; build was skipped. The optional-header guard is fixed. Latest CI runs for the subsequent commits are pending at the time of this update.
+- Do not use the historical logged estimated-cost aggregate in budgets, pricing, or forecasts until historical entries are reconciled. No production usage rows were changed.
