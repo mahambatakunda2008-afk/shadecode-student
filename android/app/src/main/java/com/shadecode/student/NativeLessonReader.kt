@@ -221,7 +221,7 @@ fun NativeLessonReader(
     }
 
     fun flushActiveReadingTime() {
-        val subjectName = memorySubjectName ?: return
+        val subjectName = memorySubjectName
         val durationSeconds = nativeActiveReadingDurationSeconds(
             activeReadingAccumulatedSeconds,
             activeReadingStartedAt,
@@ -229,7 +229,7 @@ fun NativeLessonReader(
         )
         activeReadingStartedAt = null
         activeReadingAccumulatedSeconds = 0L
-        if (durationSeconds < 5) return
+        if (subjectName == null || durationSeconds < 5) return
         CoroutineScope(Dispatchers.IO).launch {
             runCatching {
                 val eventId = "le_" + UUID.randomUUID().toString().replace("-", "")
