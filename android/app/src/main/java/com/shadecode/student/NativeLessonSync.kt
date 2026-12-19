@@ -20,6 +20,26 @@ internal data class NativeLessonPackPage(
 internal fun nativeLessonPackCheckpointMatches(savedRevision: Long, currentRevision: Long): Boolean =
     savedRevision >= 0 && savedRevision == currentRevision
 
+/** Stable digest for staged lesson payloads, independent of database row order. */
+internal fun nativeLessonStagingDigest(lessons: List<NativeLessonEntity>): String {
+    val digest = java.security.MessageDigest.getInstance("SHA-256")
+    lessons.sortedBy { it.id }.forEach { lesson ->
+        val fields = listOf(
+            lesson.id, lesson.subjectId, lesson.topic, lesson.title, lesson.description,
+            lesson.difficulty, lesson.blocksJson, lesson.progress.toRawBits().toString(),
+            lesson.updatedAt.toString(), lesson.teacherTutorialVersion.toString(),
+        )
+        fields.forEach { field ->
+            val bytes = field.toByteArray(Charsets.UTF_8)
+            digest.update(java.nio.ByteBuffer.allocate(Int.SIZE_BYTES).putInt(bytes.size).array())
+            digest.update(bytes)
+        }
+    }
+    return digest.digest().joinToString("") { byte -> (byte.toInt() and 0xff).toString(16).padStart(2, '0') }
+}
+
+internal val NATIVE_EMPTY_LESSON_STAGING_DIGEST: String = nativeLessonStagingDigest(emptyList())
+
 internal fun nativeLessonPackCursorIsValid(
     scannedRows: Int,
     cursorUpdatedAt: String?,
