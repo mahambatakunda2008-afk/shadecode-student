@@ -7,6 +7,33 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NativeLessonSyncTest {
+
+    @Test fun snapshotRowsRejectUnreadableOrMisroutedLessonsInsteadOfDroppingThem() {
+        val readable = org.json.JSONArray().put(org.json.JSONObject().put("content", "Readable lesson"))
+        fun row(blocks: org.json.JSONArray = readable, subject: String = "subject-a", topic: String = "Topic") =
+            org.json.JSONObject()
+                .put("id", "lesson-a").put("subject_id", subject).put("topic", topic)
+                .put("title", "Lesson").put("description", "").put("difficulty", "standard")
+                .put("blocks", blocks).put("progress", 0.25)
+                .put("updated_at", "2026-12-19T08:00:00Z")
+
+        val parsed = parseNativeLessonSnapshotRow(row(), "subject-a", "Topic")
+        assertEquals("lesson-a", parsed.id)
+        assertEquals(0.25f, parsed.progress, 0.001f)
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            parseNativeLessonSnapshotRow(row(org.json.JSONArray()), "subject-a", "Topic")
+        }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            parseNativeLessonSnapshotRow(row(subject = "subject-b"), "subject-a", "Topic")
+        }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            parseNativeLessonSnapshotRow(row(topic = "Another topic"), "subject-a", "Topic")
+        }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            parseNativeLessonSnapshotRow(row().put("updated_at", "not-a-timestamp"), "subject-a", "Topic")
+        }
+    }
+
     @Test fun lessonTopicCatalogDeduplicatesAndSortsWithoutBlankEntries() {
         val topics = org.json.JSONArray()
             .put(org.json.JSONObject().put("topic", "Vectors"))
