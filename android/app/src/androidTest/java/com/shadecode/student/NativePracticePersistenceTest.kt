@@ -19,6 +19,43 @@ import java.util.UUID
 @RunWith(AndroidJUnit4::class)
 class NativePracticePersistenceTest {
     @Test
+    fun learnerMemoryQueueDeduplicatesStableEventsAndKeepsAccountsSeparate() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val accountA = "memory-queue-a-${UUID.randomUUID()}"
+        val accountB = "memory-queue-b-${UUID.randomUUID()}"
+        val nameA = NativeDatabase.databaseName(accountA)
+        val nameB = NativeDatabase.databaseName(accountB)
+        val eventId = "le_" + UUID.randomUUID().toString().replace("-", "")
+        fun event(accountId: String) = NativePendingSyncEntity(
+            operation = "learner_memory_event",
+            accountId = accountId,
+            operationId = eventId,
+            payload = JSONObject().put("eventType", "lesson_opened")
+                .put("subject", "Mathematics").put("topic", "Algebra")
+                .put("eventId", eventId).put("metadata", JSONObject()).toString(),
+        )
+        try {
+            val dbA = Room.databaseBuilder(context, NativeDatabase::class.java, nameA).build()
+            val dbB = Room.databaseBuilder(context, NativeDatabase::class.java, nameB).build()
+            try {
+                dbA.sync().enqueueIfAbsent(event(accountA))
+                dbA.sync().enqueueIfAbsent(event(accountA))
+                dbB.sync().enqueueIfAbsent(event(accountB))
+                assertEquals(1, dbA.sync().pendingForAccount(accountA).size)
+                assertEquals(1, dbB.sync().pendingForAccount(accountB).size)
+                assertEquals(eventId, dbA.sync().pendingForAccount(accountA).single().operationId)
+                assertEquals(eventId, dbB.sync().pendingForAccount(accountB).single().operationId)
+            } finally {
+                dbA.close()
+                dbB.close()
+            }
+        } finally {
+            context.deleteDatabase(nameA)
+            context.deleteDatabase(nameB)
+        }
+    }
+
+    @Test
     fun refreshedCredentialsOnlyReplaceTheExactSessionThatRequestedRefresh() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val store = NativeStore(context)
