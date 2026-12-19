@@ -389,3 +389,20 @@ The first fee-ledger implementation is now committed:
 - [ ] Extend the same contract to other native clients as they are introduced.
 
 **Parity boundary:** Android currently calls the same authenticated database RPCs directly through the existing native Supabase client. The web app uses Next.js server routes over those RPCs. This is shared backend authorization and data semantics, not a claim that the Android app calls the Next.js HTTP route. Offline cache and runtime verification remain outstanding.
+
+
+## 20. School administration API foundation: EICS-27
+
+**Status:** In Progress. Added authenticated administration transport at `src/app/api/school/admin/route.ts` for institution group discovery, account directory search, institution membership assignment, class/group creation, and group membership assignment.
+
+- [x] Require a verified authenticated session for every request.
+- [x] Validate institution, group, and user identifiers before calling database functions.
+- [x] Restrict the route to institutions discovered from the signed-in account's active school administration memberships.
+- [x] Delegate every sensitive read/write to the existing SECURITY DEFINER functions, which independently enforce administrator authorization.
+- [x] Support class/group types already accepted by the database contract.
+- [ ] Add an administration UI for enrolment and class management.
+- [ ] Add invitation/acceptance rather than treating directory assignment as a substitute for verified identity or guardian consent.
+- [ ] Add role-matrix tests, API tests, and runtime verification.
+- [ ] Integrate equivalent workflows into native clients.
+
+**Security boundary:** The route does not grant access by itself. The database functions remain the authority for institution administrator checks, group ownership, and matching active institution/group roles. This is an initial staff-managed enrolment workflow for existing ShadeCode accounts, not a public self-registration or guardian-linking system. Parent/guardian access remains disabled.
