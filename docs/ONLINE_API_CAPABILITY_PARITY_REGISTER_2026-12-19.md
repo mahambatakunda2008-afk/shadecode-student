@@ -223,3 +223,12 @@ This is a narrow request-envelope convergence milestone. It does not yet establi
 CI runs triggered by the implementation are still pending at this checkpoint; do not mark the code milestone fully verified until CI and Android workflows finish successfully.
 
 See [Cortex contract and workflow map](CORTEX_CROSS_PLATFORM_GENERATION_CONTRACT_2026-12-19.md).
+
+
+### 11.1 Provider runtime comparison
+
+Source comparison confirms the active Web runtime supports Vercel AI Gateway, Gemini, Groq, OpenRouter, Cloudflare Workers AI, Caimex, optional paid OpenAI (explicit opt-in) and optional local Ollama. It also owns shared provider budgets, circuit breakers, Retry-After handling, telemetry and curriculum-grounding integration.
+
+The Android `native-learn-generate` Edge Function currently implements Gemini, Groq and OpenRouter independently, with its own timeout/error handling. It does not yet expose the full configured Web provider set or equivalent shared reliability controls.
+
+The parity target is one server-owned provider policy with the same configured, policy-eligible capabilities for Web and native transports. Do not copy the provider router into another function. Preserve zero-cost defaults and paid-provider opt-in. See the provider-runtime inventory in the [Cortex contract](CORTEX_CROSS_PLATFORM_GENERATION_CONTRACT_2026-12-19.md).
