@@ -73,6 +73,20 @@ async function matchPage(pathname) {
   return cache.match(pageKey(pathname), { ignoreVary: true });
 }
 
+async function migrateLessonPages() {
+  const corePages = await caches.open(PAGE_CACHE);
+  const lessonPages = await caches.open(LESSON_PAGE_CACHE);
+  for (const request of await corePages.keys()) {
+    const pathname = new URL(request.url).pathname;
+    if (!isLessonRoute(pathname)) continue;
+    const response = await corePages.match(request, { ignoreVary: true });
+    if (!response) continue;
+    await lessonPages.put(request, response);
+    await corePages.delete(request);
+  }
+  await trim(lessonPages, MAX_LESSON_PAGES);
+}
+
 async function handleNavigation(event, request, url) {
   if (isPublicEntry(url.pathname)) {
     try {
@@ -282,6 +296,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(keys.filter((key) => key.startsWith("shadecode-") && !keep.has(key)).map((key) => caches.delete(key))))
+      .then(() => migrateLessonPages().catch(() => undefined))
       .then(() => self.clients.claim())
   );
 });
