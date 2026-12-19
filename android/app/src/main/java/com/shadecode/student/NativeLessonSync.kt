@@ -57,6 +57,16 @@ internal fun nativeLessonPackCursorIsValid(scannedRows: Long, cursorUpdatedAt: S
     else !cursorUpdatedAt.isNullOrBlank() && !cursorId.isNullOrBlank()
 }
 
+/** Enforce the server's updated_at DESC, id ASC keyset ordering at the durable Room boundary. */
+internal fun nativeLessonPackCursorAdvances(previousUpdatedAt: String?, previousId: String?, nextUpdatedAt: String?, nextId: String?): Boolean {
+    if (nextUpdatedAt.isNullOrBlank() || nextId.isNullOrBlank()) return false
+    val nextInstant = runCatching { java.time.Instant.parse(nextUpdatedAt) }.getOrNull() ?: return false
+    if (previousUpdatedAt == null && previousId == null) return true
+    if (previousUpdatedAt.isNullOrBlank() || previousId.isNullOrBlank()) return false
+    val previousInstant = runCatching { java.time.Instant.parse(previousUpdatedAt) }.getOrNull() ?: return false
+    return nextInstant.isBefore(previousInstant) || (nextInstant == previousInstant && nextId.compareTo(previousId, ignoreCase = true) > 0)
+}
+
 internal fun nativeLessonUpdatedAtMillis(value: String, fallback: Long): Long =
     runCatching { java.time.Instant.parse(value).toEpochMilli() }.getOrDefault(fallback)
 
