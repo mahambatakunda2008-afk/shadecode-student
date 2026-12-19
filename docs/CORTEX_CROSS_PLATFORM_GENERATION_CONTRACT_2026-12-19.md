@@ -280,3 +280,7 @@ Compatibility refinement: existing `rememberLearnerSignal` callers retain their 
 
 ### Local queue idempotency
 Room's memory-event enqueue operation checks `(accountId, operationId)` transactionally before insertion. Reopening the same lesson therefore does not add duplicate local queue rows. The server's event ID remains the cross-device/retry idempotency boundary.
+
+
+### Native check-in signal
+The Android reader now allows learners to self-report `explain`, `apply`, or `review`. It stores `lesson_checkin` with the same bounded metadata vocabulary as Web, queues locally first, and syncs through the existing authenticated memory function. The UI identifies this as reflection rather than a score or mastery determination.
