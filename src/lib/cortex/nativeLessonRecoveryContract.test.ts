@@ -41,3 +41,15 @@ describe("native generated lesson recovery contract", () => {
     expect(client).toContain("id != generationId");
   });
 });
+
+
+  it("uses the shared platform-neutral request validator in both active generation transports", () => {
+    const sharedContract = read("supabase/functions/_shared/cortex-generation-contract.ts");
+    const webRoute = read("src/app/api/learn/route.ts");
+    const nativeFunction = read("supabase/functions/native-learn-generate/index.ts");
+    expect(sharedContract).toContain("CORTEX_LESSON_CONTRACT_VERSION");
+    expect(webRoute).toContain("normalizeCortexLessonGenerationRequest");
+    expect(nativeFunction).toContain("normalizeCortexLessonGenerationRequest");
+    expect(nativeFunction).toContain("requireRequestId:true");
+    expect(nativeFunction).toContain("difficulty ${difficulty}");
+  });
