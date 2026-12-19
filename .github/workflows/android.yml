@@ -133,19 +133,20 @@ jobs:
         # Run emulator validation by default; only an explicit false disables it.
         # QEMU TCG is enabled below for hosted runners without hardware acceleration.
         if: vars.RUN_ANDROID_EMULATOR_SMOKE_TEST != 'false'
-        timeout-minutes: 10
+        timeout-minutes: 15
         uses: reactivecircus/android-emulator-runner@v2
         env:
           # GitHub's Linux hosted runners may lack KVM. Explicitly enable QEMU TCG.
           ANDROID_I_WANT_MY_TCG: "yes"
         with:
-          api-level: 35
+          # Use a lighter, broadly supported image on TCG-only hosted runners.
+          api-level: 30
           target: google_apis
           arch: x86_64
-          profile: pixel_6
+          profile: pixel_2
           working-directory: android
-          emulator-boot-timeout: 180
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-boot-timeout: 300
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 2048 -cores 2
           script: |
             set -euo pipefail
             adb install -r app/build/outputs/apk/debug/app-debug.apk
