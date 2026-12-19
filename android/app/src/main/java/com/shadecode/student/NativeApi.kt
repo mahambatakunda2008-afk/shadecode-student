@@ -7,6 +7,53 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 class NativeApi {
+    /** Load private cross-device learner context through the authenticated native Edge Function. */
+    fun loadLearnerMemoryContext(session: NativeSession, subject: String, topic: String): String {
+        val query = "subject=" + java.net.URLEncoder.encode(subject.take(120), Charsets.UTF_8.name()) +
+            "&topic=" + java.net.URLEncoder.encode(topic.take(240), Charsets.UTF_8.name())
+        val response = JSONObject(request(
+            "GET",
+            "/functions/v1/native-learn-memory?$query",
+            accessToken = session.accessToken,
+            connectTimeoutMs = 8_000,
+            readTimeoutMs = 12_000,
+        ))
+        return response.optString("context").take(1800)
+    }
+
+    /** Record an allow-listed lesson activity event; non-open events require a stable event ID. */
+    fun recordLearnerMemoryEvent(
+        session: NativeSession,
+        eventType: String,
+        subject: String,
+        topic: String,
+        eventId: String? = null,
+        metadata: JSONObject = JSONObject(),
+    ): Boolean {
+        require(eventType in setOf("lesson_opened", "lesson_checkin", "lesson_section_viewed", "lesson_reading_time")) {
+            "Unsupported learner memory event."
+        }
+        if (eventType != "lesson_opened") require(!eventId.isNullOrBlank()) {
+            "A canonical event identity is required."
+        }
+        val body = JSONObject()
+            .put("eventType", eventType)
+            .put("subject", subject.take(120))
+            .put("topic", topic.take(240))
+            .put("metadata", metadata)
+        if (!eventId.isNullOrBlank()) body.put("eventId", eventId)
+        val response = JSONObject(request(
+            "POST",
+            "/functions/v1/native-learn-memory",
+            body.toString(),
+            accessToken = session.accessToken,
+            connectTimeoutMs = 8_000,
+            readTimeoutMs = 12_000,
+        ))
+        return response.optBoolean("accepted", false)
+    }
+
+
     private val baseUrl = BuildConfig.SUPABASE_URL.trimEnd('/')
     private val anonKey = BuildConfig.SUPABASE_ANON_KEY
 
