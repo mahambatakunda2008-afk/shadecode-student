@@ -176,7 +176,7 @@ The cost-minimisation plan is maintained in [ZERO_COST_INFRASTRUCTURE_AND_AI_CAP
 - [ ] Prototype the static site on Cloudflare Pages without DNS cutover.
 - [ ] Compare Pages/Workers against the existing Cloud Run container pilot and production rollback baseline.
 - [ ] Verify live provider quotas/terms in account dashboards; remove unverified fixed-quota assumptions.
-- [ ] Audit existing provider routing before adding new fallback code.
+- [x] Audit existing provider routing before adding new fallback code. Existing gateway/Gemini/Groq/OpenRouter/Cloudflare/Caimex chain, per-instance circuit breakers, hard request timeouts, usage logging and paid-AI opt-in were inspected on 2026-12-19.
 - [ ] Implement curriculum-aware cache approval/version/invalidation, with no shared caching of personal learner data.
 - [ ] Validate pre-generated revision packs against authoritative syllabus sources.
 - [ ] Run synthetic 100/300/1,000 learner load profiles, including exam bursts and slow mobile networks.
