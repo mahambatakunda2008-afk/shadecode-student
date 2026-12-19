@@ -178,7 +178,8 @@ const handler = withSupabase({ auth: "user" }, async (request, ctx) => {
     }
     if (request.method === "POST") {
       let body: Record<string, unknown> | null;
-      try { body = await readBody(request); } catch { return json({ error: "Request body must be valid JSON." }, 400); }\n      if (!body) return json({ error: "Request body is missing or too large." }, 413);
+      try { body = await readBody(request); } catch { return json({ error: "Request body must be valid JSON." }, 400); }
+      if (!body) return json({ error: "Request body is missing or too large." }, 413);
       if (!body || typeof body.eventType !== "string" || !EVENT_TYPES.has(body.eventType)) {
         return json({ error: "Unsupported learner memory event." }, 400);
       }
