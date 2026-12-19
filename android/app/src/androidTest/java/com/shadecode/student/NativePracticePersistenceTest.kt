@@ -19,6 +19,39 @@ import java.util.UUID
 @RunWith(AndroidJUnit4::class)
 class NativePracticePersistenceTest {
     @Test
+    fun learnerMemoryContextSnapshotIsFreshAccountScopedAndTopicScoped() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = NativeStore(context)
+        val accountA = "memory-snapshot-a-${UUID.randomUUID()}"
+        val accountB = "memory-snapshot-b-${UUID.randomUUID()}"
+        val now = System.currentTimeMillis()
+        store.saveLearnerMemoryContext(accountA, "Mathematics", "Algebra", "Learner needs scaffolded equation examples.", now)
+        store.saveLearnerMemoryContext(accountA, "Mathematics", "Geometry", "Learner is practising angle rules.", now)
+        store.saveLearnerMemoryContext(accountA, "Physics", "Algebra", "Different subject context.", now)
+        store.saveLearnerMemoryContext(accountB, "Mathematics", "Algebra", "Another learner's private context.", now)
+        assertEquals(
+            "Learner needs scaffolded equation examples.",
+            store.readLearnerMemoryContext(accountA, "Mathematics", "Algebra", now),
+        )
+        assertEquals(
+            "Learner is practising angle rules.",
+            store.readLearnerMemoryContext(accountA, "Mathematics", "Geometry", now),
+        )
+        assertEquals(
+            "Different subject context.",
+            store.readLearnerMemoryContext(accountA, "Physics", "Algebra", now),
+        )
+        assertEquals(
+            "",
+            store.readLearnerMemoryContext(accountB, "Mathematics", "Algebra", now + 31L * 24L * 60L * 60L * 1000L),
+        )
+        assertEquals(
+            "",
+            store.readLearnerMemoryContext(accountA, "Mathematics", "Algebra", now + 31L * 24L * 60L * 60L * 1000L),
+        )
+    }
+
+    @Test
     fun learnerMemoryQueueDeduplicatesStableEventsAndKeepsAccountsSeparate() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val accountA = "memory-queue-a-${UUID.randomUUID()}"
