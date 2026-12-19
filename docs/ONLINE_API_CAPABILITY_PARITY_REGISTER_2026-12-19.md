@@ -232,3 +232,16 @@ Source comparison confirms the active Web runtime supports Vercel AI Gateway, Ge
 The Android `native-learn-generate` Edge Function currently implements Gemini, Groq and OpenRouter independently, with its own timeout/error handling. It does not yet expose the full configured Web provider set or equivalent shared reliability controls.
 
 The parity target is one server-owned provider policy with the same configured, policy-eligible capabilities for Web and native transports. Do not copy the provider router into another function. Preserve zero-cost defaults and paid-provider opt-in. See the provider-runtime inventory in the [Cortex contract](CORTEX_CROSS_PLATFORM_GENERATION_CONTRACT_2026-12-19.md).
+
+## 12. CI and memory-parity verification checkpoint (2026-12-19)
+
+Latest observed repository workflows for commit `c3c1b02e2d2f2703d8d9ea18165f24d69dc0bc8d`:
+
+- [x] GitHub CI completed successfully, including typecheck, lint, tests and Next.js build.
+- [ ] Android App workflow remains pending; native build/release verification is not complete.
+- [ ] Scheduled exam-completion outbox workflow failed in its processing step. The workflow source requires the repository `CRON_SECRET` and calls the internal Vercel endpoint; the available run metadata does not establish whether the failure was a missing secret, endpoint response or network issue. Inspect the step log before changing secrets or endpoint configuration.
+- [x] Confirmed the two learner-memory contracts are distinct: `GET/POST /api/learn/memory` provides generation context and activity events; `GET /api/cortex/memory` returns broader memory statistics and insights.
+- [x] Confirmed Android's current Cortex Insights screen directly reads `cortex_insights` and `learner_brain_events`; it is not yet wired to the Web Learn generation-context GET/POST contract.
+
+The shared request-envelope implementation is covered by the green CI run. This does not establish Android build success, complete API parity, provider-runtime parity or release readiness. Do not mark those items complete until their own checks pass.
+
