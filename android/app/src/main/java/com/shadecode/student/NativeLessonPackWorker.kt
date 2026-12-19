@@ -88,6 +88,13 @@ internal class NativeLessonPackWorker(
     ): Result {
         if (!canContinue()) return Result.retry()
         val revision = api.loadLessonChangeWatermark(session, subjectId)
+        val manifest = api.loadLessonTopicManifest(session, subjectId)
+            .singleOrNull { it.topic == topic }
+            ?: return Result.failure(
+                Data.Builder()
+                    .putString(KEY_ERROR, "This topic is no longer available in the lesson catalogue.")
+                    .build(),
+            )
         val savedCheckpoint = database.lessons().packCheckpoint(packKey)
         val checkpoint = if (
             savedCheckpoint == null ||
@@ -146,6 +153,14 @@ internal class NativeLessonPackWorker(
         )
 
         if (!canContinue()) return Result.retry()
+        val completedCheckpoint = database.lessons().packCheckpoint(packKey)
+        if (completedCheckpoint?.scannedRows?.toLong() != manifest.lessonCount) {
+            // A stable revision should produce exactly the row count advertised
+            // by the compact manifest. Fail closed if the catalogue and page
+            // scan disagree, preserving the previously published offline pack.
+            database.lessons().resetPackTransfer(packKey)
+            return Result.retry()
+        }
         val staged = database.lessons().stagedPackLessons(packKey)
         if (staged.isEmpty()) {
             database.lessons().resetPackTransfer(packKey)
