@@ -206,7 +206,7 @@ export async function POST(req: Request) {
     }
     if (type !== "lesson" && type !== "generate_lesson") return NextResponse.json({ error: "Invalid type" }, { status: 400 });
     const sharedRequest = normalizeCortexLessonGenerationRequest({
-      generationJobId, subject, topic, difficulty, goal, level,
+      contractVersion: body.contractVersion, generationJobId, subject, topic, difficulty, goal, level,
       examBoard: body.examBoard, subjectId: body.subjectId,
     });
     if (!sharedRequest.ok) return NextResponse.json({ error: sharedRequest.message, code: sharedRequest.code }, { status: 400 });
