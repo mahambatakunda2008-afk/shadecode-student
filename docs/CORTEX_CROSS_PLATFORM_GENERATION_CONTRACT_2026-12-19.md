@@ -276,3 +276,7 @@ Compatibility refinement: existing `rememberLearnerSignal` callers retain their 
 - The existing connectivity-constrained sync worker delivers events through authenticated `native-learn-memory`, including token-refresh handling.
 - These are exposure signals only. The app does not infer mastery from opening or viewing content.
 - Remaining: check-in UI, active-reading duration, offline cloud-memory context cache, queue retention policy and integration tests.
+
+
+### Local queue idempotency
+Room's memory-event enqueue operation checks `(accountId, operationId)` transactionally before insertion. Reopening the same lesson therefore does not add duplicate local queue rows. The server's event ID remains the cross-device/retry idempotency boundary.
