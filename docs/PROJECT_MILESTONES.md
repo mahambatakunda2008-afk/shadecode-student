@@ -81,6 +81,8 @@ These requirements apply to every relevant milestone and must be preserved when 
 4. Then proceed to A4, ASCII/vector learning engine.
 5. Keep native Android/Windows parity work tracked in Programme B without treating it as a reason to skip Programme A.
 
+- **2026-12-19:** A3 transfer audit found the current Android topic-pack worker still accumulates a full topic in memory and only commits after the final page. This correctly preserves the previous pack on interruption, but it does **not** persist page checkpoints and WorkManager currently treats a policy pause as successful completion. The snapshot fetch also does not yet bind its page sequence to a captured change-feed watermark. Durable resumability therefore remains an explicit A3 blocker; next implementation must persist staged pages and cursor state, invalidate stale checkpoints when the subject revision changes, recheck the data policy per page, and atomically publish only a validated complete pack. Existing account-specific Room database files provide the isolation boundary. The latest CI run at commit `3b572f3194edce9591ca0ab1c45b01cdf1de9752` has the database contract job passing while the general typecheck/lint/test/build job remains in progress; the Android workflow is queued. No claim of Android build success or A3 completion is made.
+
 ## Change log
 
 - **2026-12-19:** Established this canonical milestone register, restoring the ten-stage low-data roadmap and recording native parity, Cortex OS, release acceptance and cross-cutting speech/offline requirements. Initial statuses are conservative and must be updated only with evidence.
