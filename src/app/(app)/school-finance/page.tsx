@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { formatMinorUnits } from "@/lib/money/currency";
 
 type Institution = { institution_id: string; institution_name: string; institution_type: string; country_code: string | null; membership_role: string };
 type Learner = { id: string; name: string };
@@ -11,23 +12,6 @@ type Entry = {
   effective_at: string; created_at: string; confirmed_at: string | null;
 };
 type Balance = { currency: string; chargesMinor: string; confirmedPaymentsMinor: string; pendingPaymentsMinor: string; outstandingMinor: string };
-
-const MINOR_DIGITS: Record<string, number> = { JPY: 0, KRW: 0, USD: 2, ZWG: 2, ZWL: 2, ZAR: 2, BWP: 2, KES: 2, NGN: 2, GHS: 2, GBP: 2, EUR: 2 };
-
-function toMinor(value: string, currency: string): number | null {
-  const digits = MINOR_DIGITS[currency] ?? 2;
-  if (!/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(value.trim())) return null;
-  const [whole, fraction = ""] = value.trim().split(".");
-  if (fraction.length > digits) return null;
-  const amount = BigInt(whole) * (10n ** BigInt(digits)) + BigInt((fraction + "0".repeat(digits)).slice(0, digits) || "0");
-  return amount > 0n && amount <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(amount) : null;
-}
-
-function displayAmount(minor: string | number, currency: string) {
-  const digits = MINOR_DIGITS[currency] ?? 2;
-  const amount = Number(minor) / (10 ** digits);
-  return new Intl.NumberFormat(undefined, { style: "currency", currency, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(amount);
-}
 
 export default function SchoolFinancePage() {
   const [institutions, setInstitutions] = useState<Institution[]>([]);
@@ -160,9 +144,9 @@ export default function SchoolFinancePage() {
             {Object.values(balances).map((balance) => (
               <article key={balance.currency} className="rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-4">
                 <p className="text-xs font-medium text-[var(--muted-foreground)]">{balance.currency} · Outstanding</p>
-                <p className="mt-2 text-2xl font-semibold tabular-nums">{displayAmount(balance.outstandingMinor, balance.currency)}</p>
-                <p className="mt-2 text-xs text-[var(--muted-foreground)]">Charges {displayAmount(balance.chargesMinor, balance.currency)} · Confirmed {displayAmount(balance.confirmedPaymentsMinor, balance.currency)}</p>
-                <p className="mt-1 text-xs text-[var(--muted-foreground)]">Pending review {displayAmount(balance.pendingPaymentsMinor, balance.currency)}</p>
+                <p className="mt-2 text-2xl font-semibold tabular-nums">{formatMinorUnits(balance.outstandingMinor, balance.currency)}</p>
+                <p className="mt-2 text-xs text-[var(--muted-foreground)]">Charges {formatMinorUnits(balance.chargesMinor, balance.currency)} · Confirmed {formatMinorUnits(balance.confirmedPaymentsMinor, balance.currency)}</p>
+                <p className="mt-1 text-xs text-[var(--muted-foreground)]">Pending review {formatMinorUnits(balance.pendingPaymentsMinor, balance.currency)}</p>
               </article>
             ))}
             {!Object.keys(balances).length && <p className="text-sm text-[var(--muted-foreground)]">No ledger activity yet. Add the first charge below.</p>}
@@ -216,7 +200,7 @@ export default function SchoolFinancePage() {
                       <li key={entry.id} className="space-y-2 p-4">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div className="min-w-0"><p className="truncate text-sm font-medium">{entry.description}</p><p className="mt-1 text-xs text-[var(--muted-foreground)]">{entry.learner_name} · {new Date(entry.effective_at).toLocaleDateString()}</p>{entry.reference && <p className="mt-1 text-xs text-[var(--muted-foreground)]">Ref: {entry.reference}</p>}</div>
-                          <div className="text-right"><p className="text-sm font-semibold tabular-nums">{displayAmount(entry.amount_minor, entry.currency_code)}</p><p className="mt-1 text-xs capitalize text-[var(--muted-foreground)]">{entry.entry_type.replace("_", " ")} · {entry.payment_status.replace("_", " ")}</p></div>
+                          <div className="text-right"><p className="text-sm font-semibold tabular-nums">{formatMinorUnits(entry.amount_minor, entry.currency_code)}</p><p className="mt-1 text-xs capitalize text-[var(--muted-foreground)]">{entry.entry_type.replace("_", " ")} · {entry.payment_status.replace("_", " ")}</p></div>
                         </div>
                         {entry.entry_type === "payment" && entry.payment_status === "reported" && (
                           <div className="flex flex-wrap justify-end gap-2 pt-1">
