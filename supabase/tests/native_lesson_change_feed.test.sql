@@ -8,6 +8,10 @@ declare
   v_subject uuid := gen_random_uuid();
   v_other_subject uuid := gen_random_uuid();
   v_second_subject uuid := gen_random_uuid();
+  v_page_subject uuid := gen_random_uuid();
+  v_page_revision bigint;
+  v_page_count integer;
+  v_page_lesson uuid;
   v_lesson uuid := gen_random_uuid();
   v_revision bigint := 0;
   v_count integer;
@@ -24,6 +28,7 @@ begin
   insert into public.subjects(id,user_id,name) values
     (v_subject,v_user,'Feed subject'),
     (v_second_subject,v_user,'Second feed subject'),
+    (v_page_subject,v_user,'Pagination feed subject'),
     (v_other_subject,v_other_user,'Other learner subject');
   -- Seed another learner's event before switching to the authenticated test role.
   insert into public.learn_lessons(id,user_id,subject_id,topic,title,description,difficulty,progress,blocks)
@@ -116,6 +121,38 @@ begin
   where lesson_id=v_lesson order by revision desc limit 1;
   if v_payload->>'subject_id' <> v_second_subject::text then
     raise exception 'Subject reassignment did not publish the new subject entry';
+  end if;
+
+  -- A one-row page limit must advance a stable, strictly increasing cursor
+  -- without skipping or repeating events across successive requests.
+  insert into public.learn_lessons(id,user_id,subject_id,topic,title,description,difficulty,progress,blocks)
+  values
+    (gen_random_uuid(),v_user,v_page_subject,'Page topic','Page one','Description','easy',0,'[]'::jsonb),
+    (gen_random_uuid(),v_user,v_page_subject,'Page topic','Page two','Description','easy',0,'[]'::jsonb),
+    (gen_random_uuid(),v_user,v_page_subject,'Page topic','Page three','Description','easy',0,'[]'::jsonb);
+
+  select count(*), max(revision), (array_agg(lesson_id order by revision))[1]
+    into v_page_count, v_page_revision, v_page_lesson
+  from public.get_native_lesson_changes(v_page_subject,0,1);
+  if v_page_count <> 1 or v_page_revision is null or v_page_lesson is null then
+    raise exception 'First bounded change-feed page was not returned';
+  end if;
+  select count(*), max(revision), (array_agg(lesson_id order by revision))[1]
+    into v_page_count, v_page_revision, v_page_lesson
+  from public.get_native_lesson_changes(v_page_subject,v_page_revision,1);
+  if v_page_count <> 1 or v_page_revision is null or v_page_lesson is null then
+    raise exception 'Second bounded change-feed page was not returned';
+  end if;
+  select count(*), max(revision)
+    into v_page_count, v_page_revision
+  from public.get_native_lesson_changes(v_page_subject,v_page_revision,1);
+  if v_page_count <> 1 or v_page_revision is null then
+    raise exception 'Third bounded change-feed page was not returned';
+  end if;
+  select count(*) into v_page_count
+  from public.get_native_lesson_changes(v_page_subject,v_page_revision,1);
+  if v_page_count <> 0 then
+    raise exception 'Change-feed cursor repeated an already delivered event';
   end if;
 
   -- Authenticated learner must not see another learner's feed.
