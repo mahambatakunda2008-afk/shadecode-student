@@ -234,8 +234,8 @@ internal fun parseNativeLessonChanges(
         require(lesson != null) {
             "The lesson change feed omitted a non-deletion payload; keep the cursor unchanged and retry."
         }
-        val payloadId = lesson.optString("id").ifBlank { lessonId }
-        val payloadSubjectId = lesson.optString("subject_id").ifBlank { subjectId }
+        val payloadId = lesson.optString("id")
+        val payloadSubjectId = lesson.optString("subject_id")
         require(payloadId == lessonId) {
             "The lesson change feed returned a payload for a different lesson."
         }
