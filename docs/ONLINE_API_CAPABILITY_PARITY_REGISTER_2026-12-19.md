@@ -262,3 +262,4 @@ Implemented on `main`:
 
 **Follow-up implementation:** the Android lesson reader now emits a `lesson_opened` signal after resolving the learner-owned subject name. This is explicitly an exposure signal, not evidence of understanding. Check-in, section-view and active-reading write methods are available but their corresponding native UI events are not yet wired; offline event queueing is also still open.
 
+**Event-write reliability alignment:** the shared Web learner-memory writer now returns an explicit persistence result. Web returns HTTP 503 when idempotency lookup or storage fails, matching the native Edge Function's retryable failure behavior; duplicate event IDs remain accepted as idempotent replays.
