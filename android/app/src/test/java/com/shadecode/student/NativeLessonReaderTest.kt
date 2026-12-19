@@ -5,6 +5,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NativeLessonReaderTest {
+    @Test fun activeReadingDurationCountsOnlyForegroundIntervalsAndIsBounded() {
+        assertEquals(60, nativeActiveReadingDurationSeconds(0, 1_000L, 61_000L))
+        assertEquals(90, nativeActiveReadingDurationSeconds(30, 1_000L, 61_000L))
+        assertEquals(30, nativeActiveReadingDurationSeconds(30, null, 61_000L))
+        assertEquals(0, nativeActiveReadingDurationSeconds(0, 5_000L, 4_000L))
+        assertEquals(300, nativeActiveReadingDurationSeconds(0, 1_000L, 900_000L))
+    }
+
     @Test fun learnerMemoryEventIdentityIsStableAndAccountScoped() {
         val first = nativeLearnerMemoryEventId("account-a", "lesson-1", "lesson_section_viewed", 2)
         assertEquals(first, nativeLearnerMemoryEventId("account-a", "lesson-1", "lesson_section_viewed", 2))
