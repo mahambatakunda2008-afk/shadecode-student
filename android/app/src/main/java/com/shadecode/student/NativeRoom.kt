@@ -203,7 +203,8 @@ interface NativeLessonDao {
         }
         require(previous == null || (
             previous.subjectId == checkpoint.subjectId && previous.topic == checkpoint.topic &&
-                previous.revision == checkpoint.revision && checkpoint.scannedRows >= previous.scannedRows
+                previous.revision == checkpoint.revision && checkpoint.scannedRows >= previous.scannedRows &&
+                checkpoint.responseBodyBytes >= previous.responseBodyBytes
         )) { "The lesson pack checkpoint changed during transfer." }
         if (checkpoint.scannedRows > previousScanned) {
             require(nativeLessonPackCursorAdvances(previous?.cursorUpdatedAt, previous?.cursorId, checkpoint.cursorUpdatedAt, checkpoint.cursorId)) {
@@ -312,6 +313,7 @@ data class NativeLessonPackCheckpointEntity(
     @androidx.room.ColumnInfo(defaultValue = "0") val stagedLessonCount: Long = 0L,
     @androidx.room.ColumnInfo(defaultValue = "''") val stagingDigest: String = NATIVE_EMPTY_LESSON_STAGING_DIGEST,
     @androidx.room.ColumnInfo(defaultValue = "0") val stagedPageCount: Int = 0,
+    @androidx.room.ColumnInfo(defaultValue = "0") val responseBodyBytes: Long = 0L,
 )
 
 @Entity(tableName = "lesson_pack_page_digests", primaryKeys = ["packKey", "pageIndex"])
@@ -475,7 +477,7 @@ interface NativePracticeAttemptDao {
 
 @Database(
     entities = [NativeSubjectEntity::class, NativeLessonEntity::class, NativeLessonSyncStateEntity::class, NativeLessonPackCheckpointEntity::class, NativeLessonPackStagingEntity::class, NativeLessonPackPageDigestEntity::class, NativeLessonProgressEntity::class, NativePendingSyncEntity::class, NativeExamAttemptEntity::class, NativeExamHistoryEntity::class, NativePracticeAttemptEntity::class],
-    version = 15,
+    version = 16,
     exportSchema = false,
 )
 abstract class NativeDatabase : RoomDatabase() {
@@ -646,6 +648,12 @@ abstract class NativeDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_15_16 = object : Migration(15, 16) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE lesson_pack_checkpoints ADD COLUMN responseBodyBytes INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         internal val MIGRATION_14_15 = object : Migration(14, 15) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE lesson_pack_checkpoints ADD COLUMN stagedPageCount INTEGER NOT NULL DEFAULT 0")
@@ -733,7 +741,7 @@ abstract class NativeDatabase : RoomDatabase() {
                 Room.databaseBuilder(app, NativeDatabase::class.java, name)
                     // Version 1 already contains subjects, lesson_progress and pending_sync.
                     // Add the lesson cache without wiping offline progress or queued work.
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16)
                     .build()
             }
         }

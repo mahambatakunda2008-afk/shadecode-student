@@ -122,7 +122,8 @@ internal class NativeLessonPackWorker(
             savedCheckpoint
         }
 
-        var compressedResponseBodyBytes = 0L
+        // The durable checkpoint includes bytes from earlier worker attempts.
+        var compressedResponseBodyBytes = checkpoint.responseBodyBytes
         api.loadLessons(
             session = session,
             subjectId = subjectId,
@@ -151,6 +152,7 @@ internal class NativeLessonPackWorker(
                             scannedRows = page.scannedRows,
                             cursorUpdatedAt = page.cursorUpdatedAt,
                             cursorId = page.cursorId,
+                            responseBodyBytes = compressedResponseBodyBytes,
                         ),
                         lessons = page.lessons,
                     )

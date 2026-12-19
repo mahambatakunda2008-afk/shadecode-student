@@ -192,10 +192,12 @@ class NativeLessonPackRoomTest {
                 checkpoint(packKey, "Vectors", scannedRows = 1).copy(
                     cursorUpdatedAt = "2026-12-19T00:00:00Z",
                     cursorId = "restart-first-page",
+                    responseBodyBytes = 1_234L,
                 ),
                 listOf(firstPage),
             )
             val beforeRestart = requireNotNull(dao.packCheckpoint(packKey))
+            assertEquals(1_234L, beforeRestart.responseBodyBytes)
             assertTrue(
                 dao.verifyPackStagingIntegrity(
                     packKey,
@@ -215,6 +217,8 @@ class NativeLessonPackRoomTest {
             assertEquals(beforeRestart.scannedRows, resumed.scannedRows)
             assertEquals(beforeRestart.cursorUpdatedAt, resumed.cursorUpdatedAt)
             assertEquals(beforeRestart.cursorId, resumed.cursorId)
+            assertEquals(1_234L, resumed.responseBodyBytes)
+            assertEquals(beforeRestart.responseBodyBytes, resumed.responseBodyBytes)
             assertEquals(beforeRestart.stagedLessonCount, resumed.stagedLessonCount)
             assertEquals(beforeRestart.stagedPageCount, resumed.stagedPageCount)
             assertEquals(beforeRestart.stagingDigest, resumed.stagingDigest)
@@ -234,10 +238,12 @@ class NativeLessonPackRoomTest {
                     scannedRows = 2,
                     cursorUpdatedAt = "2026-12-18T23:00:00Z",
                     cursorId = "restart-second-page",
+                    responseBodyBytes = 2_468L,
                 ),
                 listOf(secondPage),
             )
             val completed = requireNotNull(resumedDao.packCheckpoint(packKey))
+            assertEquals(2_468L, completed.responseBodyBytes)
             assertEquals(2L, completed.stagedLessonCount)
             assertEquals(2, completed.stagedPageCount)
             assertTrue(
