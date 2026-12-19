@@ -106,3 +106,13 @@ describe("shared Cortex lesson-generation contract", () => {
     expect(result.value.goal).toHaveLength(600);
   });
 });
+
+
+  it("rejects a future contract version until the transport explicitly supports it", () => {
+    expect(normalizeCortexLessonGenerationRequest({
+      contractVersion: 2,
+      id: requestId,
+      subject: "Physics",
+      topic: "Momentum",
+    })).toMatchObject({ ok: false, code: "UNSUPPORTED_VERSION" });
+  });
