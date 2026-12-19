@@ -43,11 +43,13 @@ export async function GET(request: Request) {
     return NextResponse.json({ members: data ?? [] });
   }
 
-  const { data, error } = await supabase.rpc("list_authorized_institution_groups", {
-    p_institution_id: institutionId,
-  });
-  if (error) return jsonError(error.message, rpcStatus(error.code));
-  return NextResponse.json({ groups: data ?? [] });
+  const [{ data: groups, error: groupError }, { data: members, error: memberError }] = await Promise.all([
+    supabase.rpc("list_authorized_institution_groups", { p_institution_id: institutionId }),
+    supabase.rpc("list_authorized_institution_members", { p_institution_id: institutionId }),
+  ]);
+  if (groupError) return jsonError(groupError.message, rpcStatus(groupError.code));
+  if (memberError) return jsonError(memberError.message, rpcStatus(memberError.code));
+  return NextResponse.json({ groups: groups ?? [], members: members ?? [] });
 }
 
 export async function POST(request: Request) {
