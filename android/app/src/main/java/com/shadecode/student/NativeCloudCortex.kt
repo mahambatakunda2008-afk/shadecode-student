@@ -28,6 +28,12 @@ class NativeCloudCortex(
         val generationId = UUID.randomUUID().toString()
         // Cross-device context is an enhancement. A memory outage must never block lesson generation.
         val learnerMemory = runCatching { nativeApi.loadLearnerMemoryContext(session, subject, topic) }.getOrDefault("")
+        if (learnerMemory.isNotBlank()) {
+            runCatching {
+                NativeStore(NativeRuntimeContext.require())
+                    .saveLearnerMemoryContext(session.userId, subject, topic, learnerMemory)
+            }
+        }
         val connection = (URL("$configuredSupabaseUrl/functions/v1/native-learn-generate").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 6000
