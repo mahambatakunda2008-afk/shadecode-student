@@ -47,9 +47,13 @@ describe("native generated lesson recovery contract", () => {
     const sharedContract = read("supabase/functions/_shared/cortex-generation-contract.ts");
     const webRoute = read("src/app/api/learn/route.ts");
     const nativeFunction = read("supabase/functions/native-learn-generate/index.ts");
+    const webClient = read("src/lib/cortex/lessonGenerationClient.ts");
+    const nativeClient = read("android/app/src/main/java/com/shadecode/student/NativeCloudCortex.kt");
     expect(sharedContract).toContain("CORTEX_LESSON_CONTRACT_VERSION");
     expect(webRoute).toContain("normalizeCortexLessonGenerationRequest");
     expect(nativeFunction).toContain("normalizeCortexLessonGenerationRequest");
     expect(nativeFunction).toContain("requireRequestId:true");
     expect(nativeFunction).toContain("difficulty ${difficulty}");
+    expect(webClient).toContain("contractVersion: 1");
+    expect(nativeClient).toContain('.put("contractVersion", 1)');
   });
