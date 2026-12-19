@@ -1,6 +1,7 @@
 package com.shadecode.student
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -53,6 +55,15 @@ internal fun nativeLearnerMemoryEventId(
     val identity = listOf(accountId, lessonId, eventType, sectionIndex?.toString().orEmpty()).joinToString("|")
     val digest = UUID.nameUUIDFromBytes(identity.toByteArray(Charsets.UTF_8)).toString().replace("-", "")
     return "le_$digest"
+}
+
+internal fun nativeActiveReadingDurationSeconds(
+    accumulatedSeconds: Long,
+    startedAtElapsedMs: Long?,
+    nowElapsedMs: Long,
+): Int {
+    val activeSeconds = startedAtElapsedMs?.let { ((nowElapsedMs - it).coerceAtLeast(0L) / 1000L) } ?: 0L
+    return (accumulatedSeconds.coerceAtLeast(0L) + activeSeconds).coerceIn(0L, 300L).toInt()
 }
 
 internal data class NativeLessonBlock(
@@ -155,6 +166,9 @@ fun NativeLessonReader(
     var checkinQueued by remember(session.userId, lesson.id) { mutableStateOf(false) }
     var checkinStatus by remember(session.userId, lesson.id) { mutableStateOf<String?>(null) }
 
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    var activeReadingStartedAt by remember(session.userId, lesson.id, current) { mutableStateOf<Long?>(null) }
+    var activeReadingAccumulatedSeconds by remember(session.userId, lesson.id, current) { mutableStateOf(0L) }
     val memoryStore = remember(context) { NativeStore(context) }
     var memorySubjectName by remember(session.userId, lesson.subjectId) { mutableStateOf<String?>(null) }
 
@@ -203,6 +217,55 @@ fun NativeLessonReader(
                 ),
             )
             NativeSyncWorker.schedule(context)
+        }
+    }
+
+    fun flushActiveReadingTime() {
+        val subjectName = memorySubjectName ?: return
+        val durationSeconds = nativeActiveReadingDurationSeconds(
+            activeReadingAccumulatedSeconds,
+            activeReadingStartedAt,
+            SystemClock.elapsedRealtime(),
+        )
+        activeReadingStartedAt = null
+        activeReadingAccumulatedSeconds = 0L
+        if (durationSeconds < 5) return
+        CoroutineScope(Dispatchers.IO).launch {
+            runCatching {
+                val eventId = "le_" + UUID.randomUUID().toString().replace("-", "")
+                database.sync().enqueueIfAbsent(
+                    NativePendingSyncEntity(
+                        operation = "learner_memory_event",
+                        accountId = session.userId,
+                        operationId = eventId,
+                        payload = JSONObject().put("eventType", "lesson_reading_time")
+                            .put("subject", subjectName).put("topic", lesson.topic)
+                            .put("eventId", eventId)
+                            .put("metadata", JSONObject().put("durationSeconds", durationSeconds)).toString(),
+                    ),
+                )
+                NativeSyncWorker.schedule(context)
+            }
+        }
+    }
+
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner, session.userId, lesson.id, current, memorySubjectName) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> {
+                    if (activeReadingStartedAt == null) activeReadingStartedAt = SystemClock.elapsedRealtime()
+                }
+                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> flushActiveReadingTime()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && activeReadingStartedAt == null) {
+            activeReadingStartedAt = SystemClock.elapsedRealtime()
+        }
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            flushActiveReadingTime()
         }
     }
 
