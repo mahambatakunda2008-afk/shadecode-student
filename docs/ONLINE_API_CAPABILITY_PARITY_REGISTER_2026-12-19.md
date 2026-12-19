@@ -287,3 +287,5 @@ Android now queues `lesson_reading_time` events using monotonic elapsed time onl
 
 ### Offline learner-context snapshot
 Android stores bounded private learner-memory snapshots per account/subject/topic for up to 30 days. The native orchestrator passes a fresh snapshot into on-device generation, so offline lessons can use previously synchronized learning signals. Local lesson cache keys include a SHA-256 context fingerprint. Cloud generation refreshes the cache after a successful context read.
+
+Online lesson-reader entry refreshes the private snapshot in the background; this keeps local-model learners' offline context current even when cloud lesson generation is not selected.
