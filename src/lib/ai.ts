@@ -469,7 +469,7 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
           }),
         }, timeout);
         if (!res.ok) {
-          const retryAfterMs = res.status === 429 ? parseRetryAfterMs(res.headers.get("retry-after")) : undefined;
+          const retryAfterMs = res.status === 429 ? parseRetryAfterMs(res.headers?.get?.("retry-after") ?? null) : undefined;
           throw new ProviderRequestError(`Groq HTTP ${res.status} (${groqModel})`, retryAfterMs);
         }
         const data = await res.json() as any;
@@ -531,7 +531,7 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
         body: JSON.stringify({ model: "openrouter/free", messages: [{ role: "user", content: groundedPrompt }], max_tokens: maxTokens }),
       }, timeout);
       if (!res.ok) {
-        const retryAfterMs = [429, 503].includes(res.status) ? parseRetryAfterMs(res.headers.get("retry-after")) : undefined;
+        const retryAfterMs = [429, 503].includes(res.status) ? parseRetryAfterMs(res.headers?.get?.("retry-after") ?? null) : undefined;
         const detail = (await res.text().catch(() => "")).slice(0, 240);
         throw new ProviderRequestError(`OpenRouter HTTP ${res.status}: ${detail}`, retryAfterMs);
       }
@@ -551,7 +551,7 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
           body: JSON.stringify({ messages: [{ role: "user", content: groundedPrompt }], max_tokens: maxTokens }),
         }, timeout);
         if (!res.ok) {
-          const retryAfterMs = [429, 503].includes(res.status) ? parseRetryAfterMs(res.headers.get("retry-after")) : undefined;
+          const retryAfterMs = [429, 503].includes(res.status) ? parseRetryAfterMs(res.headers?.get?.("retry-after") ?? null) : undefined;
           throw new ProviderRequestError(await cloudflareErrorMessage(res), retryAfterMs);
         }
         const data = await res.json() as any;
@@ -598,7 +598,7 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
         }),
       }, timeout);
       if (!res.ok) {
-        const retryAfterMs = [429, 503].includes(res.status) ? parseRetryAfterMs(res.headers.get("retry-after")) : undefined;
+        const retryAfterMs = [429, 503].includes(res.status) ? parseRetryAfterMs(res.headers?.get?.("retry-after") ?? null) : undefined;
         const detail = (await res.text().catch(() => "")).slice(0, 240);
         throw new ProviderRequestError(`Caimex HTTP ${res.status}: ${detail}`, retryAfterMs);
       }
