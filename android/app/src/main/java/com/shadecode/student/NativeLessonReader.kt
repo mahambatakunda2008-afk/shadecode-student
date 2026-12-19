@@ -179,7 +179,16 @@ fun NativeLessonReader(
             val cached = memoryStore.readCachedLearnerSubjectName(session.userId, lesson.subjectId)
             val remote = runCatching { api.loadSubjectName(session, lesson.subjectId) }.getOrNull()
             remote?.let { memoryStore.cacheLearnerSubjectName(session.userId, lesson.subjectId, it) }
-            remote ?: cached
+            val resolved = remote ?: cached
+            if (!resolved.isNullOrBlank()) {
+                val snapshot = runCatching {
+                    api.loadLearnerMemoryContext(session, resolved, lesson.topic)
+                }.getOrDefault("")
+                if (snapshot.isNotBlank()) {
+                    memoryStore.saveLearnerMemoryContext(session.userId, resolved, lesson.topic, snapshot)
+                }
+            }
+            resolved
         }
     }
 
