@@ -23,6 +23,29 @@ const aliases: Record<string, string> = {
   computers: "computer science", cs: "computer science", programming: "computer science",
 };
 const subjectKey = (value: string) => aliases[normalize(value)] ?? normalize(value);
+async function readBody(request: Request): Promise<Record<string, unknown> | null> {
+  const declared = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(declared) && declared > 12_000) return null;
+  if (!request.body) return null;
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > 12_000) { await reader.cancel(); return null; }
+      chunks.push(value);
+    }
+  } finally { reader.releaseLock(); }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  const parsed = JSON.parse(new TextDecoder().decode(bytes));
+  return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+    ? parsed as Record<string, unknown> : null;
+}
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: corsHeaders });
 }
@@ -109,7 +132,7 @@ const handler = withSupabase({ auth: "user" }, async (request, ctx) => {
       return json({ context, available: Boolean(context) });
     }
     if (request.method === "POST") {
-      const body = await request.json().catch(() => null) as Record<string, unknown> | null;
+      let body: Record<string, unknown> | null;\n      try { body = await readBody(request); } catch { return json({ error: "Request body must be valid JSON." }, 400); }\n      if (!body) return json({ error: "Request body is missing or too large." }, 413);
       if (!body || typeof body.eventType !== "string" || !EVENT_TYPES.has(body.eventType)) {
         return json({ error: "Unsupported learner memory event." }, 400);
       }
@@ -158,4 +181,4 @@ const handler = withSupabase({ auth: "user" }, async (request, ctx) => {
   }
 });
 
-Deno.serve(handler);
+Deno.serve((request) => request.method === "OPTIONS"\n  ? new Response("ok", { headers: corsHeaders })\n  : handler(request));
