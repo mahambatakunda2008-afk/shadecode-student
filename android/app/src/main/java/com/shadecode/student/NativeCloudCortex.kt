@@ -38,6 +38,7 @@ class NativeCloudCortex(
 
         return try {
             val request = JSONObject()
+                .put("contractVersion", 1)
                 .put("id", generationId)
                 .put("subjectId", subjectId)
                 .put("subject", subject)
