@@ -42,6 +42,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.UUID
 
 internal data class NativeLessonBlock(
     val type: String,
@@ -141,14 +142,39 @@ fun NativeLessonReader(
     var progress by remember { mutableStateOf(lesson.progress.coerceIn(0f, 1f)) }
     var saved by remember { mutableStateOf(false) }
 
-    LaunchedEffect(session.userId, lesson.id) {
+    var memorySubjectName by remember(session.userId, lesson.subjectId) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(session.userId, lesson.subjectId) {
+        memorySubjectName = withContext(Dispatchers.IO) {
+            runCatching { api.loadSubjectName(session, lesson.subjectId) }.getOrNull()
+        }
+    }
+
+    LaunchedEffect(session.userId, lesson.id, memorySubjectName) {
         // Opening a lesson is a lightweight exposure signal, never a mastery signal.
+        val subjectName = memorySubjectName ?: return@LaunchedEffect
         withContext(Dispatchers.IO) {
             runCatching {
-                val subjectName = api.loadSubjectName(session, lesson.subjectId)
-                if (!subjectName.isNullOrBlank()) {
-                    api.recordLearnerMemoryEvent(session, "lesson_opened", subjectName, lesson.topic)
-                }
+                api.recordLearnerMemoryEvent(session, "lesson_opened", subjectName, lesson.topic)
+            }
+        }
+    }
+
+    LaunchedEffect(session.userId, lesson.id, current, memorySubjectName) {
+        val subjectName = memorySubjectName ?: return@LaunchedEffect
+        if (current !in blocks.indices) return@LaunchedEffect
+        // A section-view event is exposure evidence only. Stable event identity makes retries safe.
+        val eventId = "le_" + UUID.randomUUID().toString().replace("-", "")
+        withContext(Dispatchers.IO) {
+            runCatching {
+                api.recordLearnerMemoryEvent(
+                    session,
+                    "lesson_section_viewed",
+                    subjectName,
+                    lesson.topic,
+                    eventId,
+                    JSONObject().put("sectionId", "block:$current"),
+                )
             }
         }
     }
