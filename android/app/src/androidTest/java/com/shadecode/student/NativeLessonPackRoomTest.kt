@@ -96,6 +96,60 @@ class NativeLessonPackRoomTest {
         }
     }
 
+
+    @Test
+    fun rejectedCheckpointAdvancePreservesCommittedPageAndCursor() = runBlocking {
+        val accountId = "lesson-pack-checkpoint-${UUID.randomUUID()}"
+        val databaseName = NativeDatabase.databaseName(accountId)
+        context.deleteDatabase(databaseName)
+        val database = NativeDatabase.get(context, accountId)
+
+        try {
+            val dao = database.lessons()
+            val packKey = NativeLessonPackWorker.packStorageKey("subject-a", "Vectors")
+            val firstPageLesson = lesson(
+                id = "first-page-vector",
+                topic = "Vectors",
+                content = "First committed page remains recoverable.",
+            )
+            dao.persistPackPage(
+                packKey = packKey,
+                checkpoint = checkpoint(packKey, "Vectors", scannedRows = 10),
+                lessons = listOf(firstPageLesson),
+            )
+
+            val committedCheckpoint = requireNotNull(dao.packCheckpoint(packKey))
+            val committedStaging = dao.stagedPackLessons(packKey)
+
+            val rejected = runCatching {
+                dao.persistPackPage(
+                    packKey = packKey,
+                    checkpoint = checkpoint(packKey, "Vectors", scannedRows = 9),
+                    lessons = listOf(
+                        lesson(
+                            id = "must-not-be-staged",
+                            topic = "Vectors",
+                            content = "This page must roll back with its invalid cursor.",
+                        ),
+                    ),
+                )
+            }
+            assertFalse(rejected.isSuccess)
+            assertEquals(committedCheckpoint, dao.packCheckpoint(packKey))
+            assertEquals(committedStaging, dao.stagedPackLessons(packKey))
+            assertTrue(
+                dao.verifyPackStagingIntegrity(
+                    packKey,
+                    committedCheckpoint.stagedLessonCount,
+                    committedCheckpoint.stagingDigest,
+                ),
+            )
+        } finally {
+            database.close()
+            context.deleteDatabase(databaseName)
+        }
+    }
+
     private fun checkpoint(
         packKey: String,
         topic: String,
