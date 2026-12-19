@@ -165,3 +165,22 @@ Do not merge or deploy merely to make a task appear complete. Keep changes focus
 The near-term goal is not the largest feature list or the highest registration count. It is a dependable product that learners return to because it helps them learn, with measurable outcomes, trustworthy data handling, a sustainable operating plan, and a clear path to school and institutional adoption.
 
 **Build aggressively. Verify honestly. Keep learning accessible.**
+
+
+## 11. Zero-cost infrastructure and AI capacity workstream (2026-12-19)
+
+The cost-minimisation plan is maintained in [ZERO_COST_INFRASTRUCTURE_AND_AI_CAPACITY_PLAN_2026-12-19.md](ZERO_COST_INFRASTRUCTURE_AND_AI_CAPACITY_PLAN_2026-12-19.md). This is a proposed workstream, not an approved production migration.
+
+- [ ] Baseline actual 30-day MAU/DAU, request, transfer, database, storage, AI token, cache-hit, latency and error metrics.
+- [ ] Map every dynamic Next.js route to a compatible target runtime; retain Node-only routes where needed.
+- [ ] Prototype the static site on Cloudflare Pages without DNS cutover.
+- [ ] Compare Pages/Workers against the existing Cloud Run container pilot and production rollback baseline.
+- [ ] Verify live provider quotas/terms in account dashboards; remove unverified fixed-quota assumptions.
+- [ ] Audit existing provider routing before adding new fallback code.
+- [ ] Implement curriculum-aware cache approval/version/invalidation, with no shared caching of personal learner data.
+- [ ] Validate pre-generated revision packs against authoritative syllabus sources.
+- [ ] Run synthetic 100/300/1,000 learner load profiles, including exam bursts and slow mobile networks.
+- [ ] Produce cost-per-active-learner and upgrade-trigger evidence before approving any paid plan.
+- [ ] Obtain explicit approval before DNS cutover, paid activation, database migration or production routing changes.
+
+No exact student-count upgrade threshold can be responsibly stated until workload and provider usage are measured. Free-tier quotas are separate, mutable and not a pooled capacity guarantee.
