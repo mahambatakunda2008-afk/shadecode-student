@@ -261,6 +261,11 @@ class NativeLessonPackRoomTest {
                 resumedDao.forTopic("subject-a", "Vectors").map { it.id }.sorted(),
             )
             assertEquals(null, resumedDao.packCheckpoint(packKey))
+            val metric = resumedDao.recentTransferMetrics().single()
+            assertEquals("topic_pack", metric.transferKind)
+            assertEquals("Vectors", metric.topic)
+            assertEquals(2_468L, metric.responseBodyBytes)
+            assertEquals(2L, metric.lessonCount)
         } finally {
             NativeDatabase.closeAccount(accountId)
             context.deleteDatabase(databaseName)

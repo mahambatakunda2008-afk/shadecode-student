@@ -100,10 +100,14 @@ class NativeContentSyncWorker(
                         initialCursorUpdatedAt = checkpoint.cursorUpdatedAt,
                         initialCursorId = checkpoint.cursorId,
                         onPage = { page ->
-                            // Commit page content and cursor together before fetching
-                            // another page. Re-fetching an uncommitted page is safe.
+                            // Persist byte totals in the same transaction as page rows
+                            // and cursor, so a restarted snapshot resumes its measurement.
                             kotlinx.coroutines.runBlocking(Dispatchers.IO) {
                                 if (!canDownloadNextPage()) throw NativeContentSyncPausedException()
+                                val previousBytes = database.lessons().packCheckpoint(packKey)?.responseBodyBytes ?: 0L
+                                require(Long.MAX_VALUE - previousBytes >= page.responseBodyBytes) {
+                                    "The lesson transfer byte counter reached its supported range."
+                                }
                                 database.lessons().persistPackPage(
                                     packKey = packKey,
                                     checkpoint = NativeLessonPackCheckpointEntity(
@@ -114,6 +118,7 @@ class NativeContentSyncWorker(
                                         scannedRows = page.scannedRows,
                                         cursorUpdatedAt = page.cursorUpdatedAt,
                                         cursorId = page.cursorId,
+                                        responseBodyBytes = previousBytes + page.responseBodyBytes,
                                     ),
                                     lessons = page.lessons,
                                 )

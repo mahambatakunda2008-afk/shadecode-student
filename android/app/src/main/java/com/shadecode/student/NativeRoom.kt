@@ -146,6 +146,10 @@ interface NativeLessonDao {
     @androidx.room.Query("SELECT * FROM lesson_pack_checkpoints WHERE packKey = :packKey LIMIT 1")
     suspend fun packCheckpoint(packKey: String): NativeLessonPackCheckpointEntity?
     @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun saveTransferMetric(metric: NativeLessonTransferMetricEntity)
+    @androidx.room.Query("SELECT * FROM lesson_transfer_metrics ORDER BY completedAt DESC LIMIT :limit")
+    suspend fun recentTransferMetrics(limit: Int = 50): List<NativeLessonTransferMetricEntity>
+    @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
     suspend fun savePackCheckpoint(checkpoint: NativeLessonPackCheckpointEntity)
     @androidx.room.Query("DELETE FROM lesson_pack_checkpoints WHERE packKey = :packKey")
     suspend fun deletePackCheckpoint(packKey: String)
@@ -259,6 +263,15 @@ interface NativeLessonDao {
             }
             if (page.isNotEmpty()) replaceAll(page)
         }
+        saveTransferMetric(
+            NativeLessonTransferMetricEntity(
+                subjectId = subjectId,
+                topic = topic,
+                transferKind = "topic_pack",
+                responseBodyBytes = checkpoint.responseBodyBytes,
+                lessonCount = checkpoint.stagedLessonCount,
+            ),
+        )
         clearStagedPack(packKey)
         deletePackCheckpoint(packKey)
     }
@@ -289,6 +302,15 @@ interface NativeLessonDao {
             if (page.isNotEmpty()) replaceAll(page)
         }
         saveLessonSyncState(NativeLessonSyncStateEntity(subjectId, revision))
+        saveTransferMetric(
+            NativeLessonTransferMetricEntity(
+                subjectId = subjectId,
+                topic = "",
+                transferKind = "subject_snapshot",
+                responseBodyBytes = checkpoint.responseBodyBytes,
+                lessonCount = checkpoint.stagedLessonCount,
+            ),
+        )
         clearStagedPack(packKey)
         deletePackCheckpoint(packKey)
     }
@@ -314,6 +336,17 @@ data class NativeLessonPackCheckpointEntity(
     @androidx.room.ColumnInfo(defaultValue = "''") val stagingDigest: String = NATIVE_EMPTY_LESSON_STAGING_DIGEST,
     @androidx.room.ColumnInfo(defaultValue = "0") val stagedPageCount: Int = 0,
     @androidx.room.ColumnInfo(defaultValue = "0") val responseBodyBytes: Long = 0L,
+)
+
+@Entity(tableName = "lesson_transfer_metrics", indices = [Index(value = ["subjectId", "completedAt"])])
+data class NativeLessonTransferMetricEntity(
+    @PrimaryKey val transferId: String = UUID.randomUUID().toString(),
+    val subjectId: String,
+    val topic: String,
+    val transferKind: String,
+    val responseBodyBytes: Long,
+    val lessonCount: Long,
+    val completedAt: Long = System.currentTimeMillis(),
 )
 
 @Entity(tableName = "lesson_pack_page_digests", primaryKeys = ["packKey", "pageIndex"])
@@ -476,8 +509,8 @@ interface NativePracticeAttemptDao {
 }
 
 @Database(
-    entities = [NativeSubjectEntity::class, NativeLessonEntity::class, NativeLessonSyncStateEntity::class, NativeLessonPackCheckpointEntity::class, NativeLessonPackStagingEntity::class, NativeLessonPackPageDigestEntity::class, NativeLessonProgressEntity::class, NativePendingSyncEntity::class, NativeExamAttemptEntity::class, NativeExamHistoryEntity::class, NativePracticeAttemptEntity::class],
-    version = 16,
+    entities = [NativeSubjectEntity::class, NativeLessonEntity::class, NativeLessonSyncStateEntity::class, NativeLessonPackCheckpointEntity::class, NativeLessonPackStagingEntity::class, NativeLessonPackPageDigestEntity::class, NativeLessonTransferMetricEntity::class, NativeLessonProgressEntity::class, NativePendingSyncEntity::class, NativeExamAttemptEntity::class, NativeExamHistoryEntity::class, NativePracticeAttemptEntity::class],
+    version = 17,
     exportSchema = false,
 )
 abstract class NativeDatabase : RoomDatabase() {
@@ -648,6 +681,23 @@ abstract class NativeDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_16_17 = object : Migration(16, 17) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS lesson_transfer_metrics (
+                        transferId TEXT NOT NULL PRIMARY KEY,
+                        subjectId TEXT NOT NULL,
+                        topic TEXT NOT NULL,
+                        transferKind TEXT NOT NULL,
+                        responseBodyBytes INTEGER NOT NULL,
+                        lessonCount INTEGER NOT NULL,
+                        completedAt INTEGER NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_lesson_transfer_metrics_subjectId_completedAt ON lesson_transfer_metrics(subjectId, completedAt)")
+            }
+        }
+
         internal val MIGRATION_15_16 = object : Migration(15, 16) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE lesson_pack_checkpoints ADD COLUMN responseBodyBytes INTEGER NOT NULL DEFAULT 0")
@@ -741,7 +791,7 @@ abstract class NativeDatabase : RoomDatabase() {
                 Room.databaseBuilder(app, NativeDatabase::class.java, name)
                     // Version 1 already contains subjects, lesson_progress and pending_sync.
                     // Add the lesson cache without wiping offline progress or queued work.
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17)
                     .build()
             }
         }
