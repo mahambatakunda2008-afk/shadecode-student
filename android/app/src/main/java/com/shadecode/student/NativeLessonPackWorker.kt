@@ -154,7 +154,7 @@ internal class NativeLessonPackWorker(
 
         if (!canContinue()) return Result.retry()
         val completedCheckpoint = database.lessons().packCheckpoint(packKey)
-        if (completedCheckpoint?.scannedRows?.toLong() != manifest.lessonCount) {
+        if (completedCheckpoint == null || !nativeLessonManifestCountMatches(completedCheckpoint.scannedRows, manifest.lessonCount)) {
             // A stable revision should produce exactly the row count advertised
             // by the compact manifest. Fail closed if the catalogue and page
             // scan disagree, preserving the previously published offline pack.
