@@ -188,18 +188,9 @@ class NativeApi {
             val pageLessons = mutableListOf<NativeLessonEntity>()
             for (i in 0 until array.length()) {
                 val row = array.getJSONObject(i)
-                val rawProgress = row.optDouble("progress", 0.0)
-                val normalizedProgress = if (rawProgress > 1.0) rawProgress / 100.0 else rawProgress
-                val blocksJson = row.opt("blocks")?.toString() ?: "[]"
-                if (nativeLessonHasReadableContent(blocksJson)) {
-                    val remoteUpdatedAt = nativeLessonUpdatedAtMillis(row.optString("updated_at"), System.currentTimeMillis())
-                    pageLessons += NativeLessonEntity(
-                        id = row.getString("id"), subjectId = row.getString("subject_id"), topic = row.optString("topic"),
-                        title = row.optString("title").ifBlank { row.optString("topic") }, description = row.optString("description"),
-                        difficulty = row.optString("difficulty").ifBlank { "standard" }, blocksJson = blocksJson,
-                        progress = normalizedProgress.toFloat().coerceIn(0f, 1f), updatedAt = remoteUpdatedAt,
-                    )
-                }
+                // Never count a malformed row in the cursor while omitting it
+                // from staging. Reject the page so the old offline snapshot survives.
+                pageLessons += parseNativeLessonSnapshotRow(row, subjectId, topic)
             }
             scannedRows += array.length()
             val complete = array.length() < pageLimit
