@@ -252,8 +252,7 @@ class NativeApi {
 
     private companion object {
         const val LESSON_PAGE_SIZE = 100
-        // PostgREST commonly caps a response at 1,000 rows. Keep the native
-        // snapshot bounded and predictable; larger libraries can be split by topic later.
+        // Each request is deliberately small; the durable keyset cursor has no cumulative row ceiling.
         const val TOPIC_CATALOG_PAGE_SIZE = 100
         const val MAX_TOPIC_CATALOG_ROWS = 10_000
     }

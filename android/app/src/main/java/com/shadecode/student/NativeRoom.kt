@@ -350,6 +350,7 @@ data class NativeLessonPackStagingEntity(
     companion object {
         fun fromLesson(packKey: String, pageIndex: Int, lesson: NativeLessonEntity) = NativeLessonPackStagingEntity(
             packKey = packKey, pageIndex = pageIndex, id = lesson.id, subjectId = lesson.subjectId,
+            topic = lesson.topic,
             title = lesson.title, description = lesson.description, difficulty = lesson.difficulty,
             blocksJson = lesson.blocksJson, progress = lesson.progress, updatedAt = lesson.updatedAt,
             teacherTutorialVersion = lesson.teacherTutorialVersion,
