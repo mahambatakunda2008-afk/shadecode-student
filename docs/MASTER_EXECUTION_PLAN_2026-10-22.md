@@ -205,8 +205,8 @@ The detailed binding architecture, parity gate and acceptance criteria are in [C
 The user's explicit requirement is that **all APIs and all online capabilities are available everywhere: Web and all native clients**. This applies to the entire product, not just AI or features created after this date.
 
 - [x] Capture the initial Web route and Android client inventory (137 Next.js route handlers, 43 Android NativeApi methods and 27 distinct Supabase REST/RPC/Edge Function endpoint roots). The full classified inventory remains open; see [ONLINE_API_CAPABILITY_PARITY_REGISTER_2026-12-19.md](ONLINE_API_CAPABILITY_PARITY_REGISTER_2026-12-19.md).
-- [ ] Map each inventory entry to Web, Android, iOS and desktop-native call sites, recording not implemented or unverified states honestly.
-- [ ] Close parity gaps so every supported client can use every applicable online capability through the same versioned contract.
+- [ ] Map each inventory entry to Web, Android, iOS and desktop-native call sites, recording not implemented or unverified states honestly. Initial follow-up audit confirms Android is a real Kotlin/Compose client with 43 NativeApi methods, but significant candidate Web capability gaps remain; no iOS app source was found, and the Windows solution references missing project source directories. Details and candidate gap families are in the online API parity register.
+- [ ] Close parity gaps so every supported client can use every applicable online capability through the same versioned contract. Prioritize Android core learning/Cortex/Exam Hub/study-plan/assessment/Virtual Lab parity after route-to-UI and role classification.
 - [ ] Verify consistent auth, RLS/authorization, privacy, validation, quotas, errors, retries, idempotency and canonical data across clients.
 - [ ] Keep provider routing and credentials server-side; native clients must receive the same provider orchestration and fallbacks as Web.
 - [ ] Add cross-client contract tests and make parity a release-blocking acceptance gate.
@@ -215,3 +215,14 @@ The user's explicit requirement is that **all APIs and all online capabilities a
 **Current evidence:** the repository contains a substantial Android native API client and a Web/Next.js API surface. Their complete endpoint-by-endpoint parity has not yet been verified. This is an active audit and implementation milestone, not a claim that parity is already complete. iOS and desktop-native targets must be included whenever they are declared supported; do not label them complete based on Android evidence.
 
 See [CROSS_PLATFORM_CAPABILITY_PARITY.md](CROSS_PLATFORM_CAPABILITY_PARITY.md) for the mandatory architecture and [ONLINE_API_CAPABILITY_PARITY_REGISTER_2026-12-19.md](ONLINE_API_CAPABILITY_PARITY_REGISTER_2026-12-19.md) for the measured starting inventory and audit work plan.
+
+
+### 13.1 Platform audit checkpoint (2026-12-19)
+
+- [x] Confirmed Android is a native Kotlin/Jetpack Compose application, not a WebView shell.
+- [x] Recorded Android API surface and confirmed that its current README explicitly acknowledges incomplete parity with Web.
+- [x] Confirmed no iOS app source tree in the inspected repository.
+- [x] Confirmed the Windows solution file references project source directories that were not present in the inspected repository tree; Windows native implementation is not verified.
+- [x] Added candidate Android parity gap families to the [online API register](ONLINE_API_CAPABILITY_PARITY_REGISTER_2026-12-19.md).
+- [ ] Trace candidate Web routes to UI workflows and classify learner/role-gated/server-only before implementation.
+- [ ] Implement and test shared-contract parity for the highest-priority learner capabilities.
