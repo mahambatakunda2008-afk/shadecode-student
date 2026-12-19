@@ -194,6 +194,26 @@ interface NativeLessonDao {
         clearStagedPack(packKey)
         deletePackCheckpoint(packKey)
     }
+
+    @androidx.room.Query("DELETE FROM lesson_sync_state WHERE subjectId = :subjectId")
+    suspend fun clearLessonSyncState(subjectId: String)
+
+    @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun saveLessonSyncState(state: NativeLessonSyncStateEntity)
+
+    /** Atomically publish a complete full-subject snapshot and advance its delta cursor. */
+    @androidx.room.Transaction
+    suspend fun publishStagedSubject(packKey: String, subjectId: String, revision: Long) {
+        val staged = stagedPackLessons(packKey).map { it.toLesson() }
+        require(staged.all {
+            it.subjectId == subjectId && nativeLessonHasReadableContent(it.blocksJson)
+        }) { "The staged subject snapshot failed content validation." }
+        clearSubject(subjectId)
+        if (staged.isNotEmpty()) replaceAll(staged)
+        saveLessonSyncState(NativeLessonSyncStateEntity(subjectId, revision))
+        clearStagedPack(packKey)
+        deletePackCheckpoint(packKey)
+    }
 }
 
 @Entity(tableName = "lesson_sync_state")
