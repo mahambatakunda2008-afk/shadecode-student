@@ -20,6 +20,7 @@ import { buildPresentationGuidance } from "@/lib/learn/presentationGuidance";
 import { buildLocalSectionRequirements } from "@/lib/cortex/localLessonPlan";
 import { buildCortexKnowledgeContext } from "@/lib/learn/cortexKnowledgeContext";
 import { adaptiveTeachingGuidance, learnerEngagementSignalsFromMemory } from "@/lib/learn/adaptiveTeachingPlan";
+import { normalizeCortexLessonGenerationRequest } from "../../../../supabase/functions/_shared/cortex-generation-contract";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 90;
@@ -174,7 +175,7 @@ export async function POST(req: Request) {
   try {
     const rateLimitCheck = await applyRateLimit(req, aiEndpointLimiter); if (rateLimitCheck) return rateLimitCheck;
     auth = await authenticateRequest(req); if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    const { supabase, user } = auth; const body = sanitizeLessonText(await req.json()); const { type, subject, topic, difficulty, goal, level, generationJobId } = body;
+    const { supabase, user } = auth; const body = sanitizeLessonText(await req.json()); const { type, generationJobId } = body; let { subject, topic, difficulty, goal, level } = body;
     if (type === "course_preview") {
       if (body.learningMode === "classic") return NextResponse.json({ error: "Classic mode does not use generative AI. Switch to Cortex AI to generate a new course preview.", code: "CLASSIC_MODE_AI_DISABLED" }, { status: 403 });
       const validation = validateRequestBody({ topic, goal, level }, learnCoursePreviewSchema); if (!validation.success) return NextResponse.json({ error: "Validation failed", details: validation.details?.issues.map((e: any) => ({ field: e.path.join('.'), message: e.message })) }, { status: 400 });
@@ -204,6 +205,16 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: true, lessonsInserted: (insertedLessons ?? []).length, unmappedPrereqs });
     }
     if (type !== "lesson" && type !== "generate_lesson") return NextResponse.json({ error: "Invalid type" }, { status: 400 });
+    const sharedRequest = normalizeCortexLessonGenerationRequest({
+      generationJobId, subject, topic, difficulty, goal, level,
+      examBoard: body.examBoard, subjectId: body.subjectId,
+    });
+    if (!sharedRequest.ok) return NextResponse.json({ error: sharedRequest.message, code: sharedRequest.code }, { status: 400 });
+    subject = sharedRequest.value.subject;
+    topic = sharedRequest.value.topic;
+    difficulty = sharedRequest.value.difficulty;
+    goal = sharedRequest.value.goal;
+    level = sharedRequest.value.level;
     const validation = validateRequestBody({ type: "generate_lesson", subject, topic, difficulty }, learnGenerateLessonSchema);
     if (!validation.success) return NextResponse.json({ error: "Validation failed", details: validation.details?.issues.map((e: any) => ({ field: e.path.join('.'), message: e.message })) }, { status: 400 });
     if (!topic) return NextResponse.json({ error: "Missing topic" }, { status: 400 });
