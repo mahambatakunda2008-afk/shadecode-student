@@ -343,3 +343,10 @@ Compatibility refinement: existing `rememberLearnerSignal` callers retain their 
 - Reopening or recomposing the same lesson reader no longer accumulates duplicate local queue rows for the same deterministic event ID.
 - Added Android instrumentation coverage for duplicate suppression and account isolation.
 - Server-side event idempotency remains the final protection across retries and devices.
+
+
+## 2026-12-19 — Native lesson self-check-in
+- Added learner-controlled reflection choices: can explain, can apply, or needs review.
+- Reflections are queued locally before delivery and use unique event IDs, preserving multiple check-ins over time.
+- UI copy explicitly treats these as self-reports, not quiz evidence or automatic mastery judgements.
+- Reflection queueing is available after the subject label has been resolved/cached. Android verification remains pending.
