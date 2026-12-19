@@ -26,7 +26,7 @@ describe("shared money primitives", () => {
   });
 
   it("rounds half away from zero", () => {
-    const rate: ExchangeRate = { ...usdToZwg, numerator: "1", denominator: "200" };
+    const rate: ExchangeRate = { ...usdToZwg, numerator: "1", denominator: "2" };
     expect(convertMoney(money(1, "USD"), rate)).toEqual({ amountMinor: 1, currency: "ZWG" });
     expect(convertMoney(money(-1, "USD"), rate)).toEqual({ amountMinor: -1, currency: "ZWG" });
   });
