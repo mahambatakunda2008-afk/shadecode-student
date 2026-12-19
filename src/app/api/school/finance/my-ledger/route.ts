@@ -15,7 +15,9 @@ export async function GET() {
   const { data: institutions, error: institutionError } = await supabase.rpc("list_my_school_student_institutions");
   if (institutionError) return NextResponse.json({ error: institutionError.message }, { status: 400 });
 
-  const results = await Promise.all((institutions ?? []).map(async (institution: {
+  let results: Array<Record<string, unknown>>;
+  try {
+    results = await Promise.all((institutions ?? []).map(async (institution: {
     institution_id: string; institution_name: string; institution_type: string; country_code: string | null;
   }) => {
     const { data, error } = await supabase.rpc("get_school_fee_ledger", {
@@ -41,7 +43,10 @@ export async function GET() {
       outstandingMinor: (total.charges - total.confirmed).toString(),
     }]));
     return { ...institution, entries, balances };
-  }));
+    }));
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Could not load your fee ledger" }, { status: 400 });
+  }
 
   return NextResponse.json({ institutions: results });
 }
