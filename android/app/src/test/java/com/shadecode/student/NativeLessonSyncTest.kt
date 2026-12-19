@@ -226,6 +226,15 @@ class NativeLessonSyncTest {
         assertFalse(nativeLessonPackMayContinue(true, false, false, false, true, true))
     }
 
+    @Test fun resumableTopicPackCursorRequiresACompleteStableKeyset() {
+        assertTrue(nativeLessonPackCursorIsValid(0, null, null))
+        assertTrue(nativeLessonPackCursorIsValid(10, "2026-12-19T06:00:00Z", "lesson-id"))
+        assertFalse(nativeLessonPackCursorIsValid(10, null, "lesson-id"))
+        assertFalse(nativeLessonPackCursorIsValid(10, "2026-12-19T06:00:00Z", null))
+        assertFalse(nativeLessonPackCursorIsValid(0, "2026-12-19T06:00:00Z", "lesson-id"))
+        assertFalse(nativeLessonPackCursorIsValid(1_001, "2026-12-19T06:00:00Z", "lesson-id"))
+    }
+
     @Test fun resumableTopicPackCheckpointMustMatchTheCurrentSubjectRevision() {
         assertTrue(nativeLessonPackCheckpointMatches(12L, 12L))
         assertFalse(nativeLessonPackCheckpointMatches(11L, 12L))
