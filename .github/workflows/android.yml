@@ -149,7 +149,36 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 2048 -cores 2
           script: |
             set -euo pipefail
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
+
+            # Emulator boot-complete can precede Package Manager readiness.
+            # Wait for the package service and retry installs if adb reports a
+            # transient broken pipe while Android finishes starting system services.
+            PACKAGE_MANAGER_READY=false
+            for attempt in $(seq 1 24); do
+              if adb shell cmd package list packages >/dev/null 2>&1; then
+                PACKAGE_MANAGER_READY=true
+                break
+              fi
+              adb wait-for-device
+              sleep 5
+            done
+            test "$PACKAGE_MANAGER_READY" = true
+
+            install_with_retry() {
+              local apk_path="$1"
+              for attempt in 1 2 3; do
+                if adb install -r "$apk_path"; then
+                  return 0
+                fi
+                adb wait-for-device
+                adb shell cmd package list packages >/dev/null 2>&1 || true
+                sleep 10
+              done
+              echo "Package Manager did not accept install after 3 attempts: $apk_path" >&2
+              return 1
+            }
+
+            install_with_retry app/build/outputs/apk/debug/app-debug.apk
             adb shell monkey -p com.shadecode.student.debug 1
             adb shell pm path com.shadecode.student.debug
 
@@ -157,7 +186,7 @@ jobs:
             # publication/integrity tests, instead of treating compilation as execution.
             TEST_APK="app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
             test -s "$TEST_APK"
-            adb install -r "$TEST_APK"
+            install_with_retry "$TEST_APK"
             TEST_RUNNER="$(adb shell pm list instrumentation | tr -d '\r' | grep -F 'androidx.test.runner.AndroidJUnitRunner' | sed -n 's/^instrumentation:\([^ ]*\).*/\1/p' | head -n 1)"
             test -n "$TEST_RUNNER"
             TEST_OUTPUT="$(adb shell am instrument -w -r "$TEST_RUNNER" 2>&1 | tr -d '\r')"
