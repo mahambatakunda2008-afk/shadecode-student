@@ -69,7 +69,12 @@ class NativeContentSyncWorker(
                         previousCheckpoint == null ||
                         previousCheckpoint.subjectId != subject.id ||
                         previousCheckpoint.topic != SUBJECT_SNAPSHOT_TOPIC ||
-                        !nativeLessonPackCheckpointMatches(previousCheckpoint.revision, watermark)
+                        !nativeLessonPackCheckpointMatches(previousCheckpoint.revision, watermark) ||
+                        !database.lessons().verifyPackStagingIntegrity(
+                            packKey,
+                            previousCheckpoint.stagedLessonCount,
+                            previousCheckpoint.stagingDigest,
+                        )
                     ) {
                         database.lessons().resetPackTransfer(packKey)
                         NativeLessonPackCheckpointEntity(
