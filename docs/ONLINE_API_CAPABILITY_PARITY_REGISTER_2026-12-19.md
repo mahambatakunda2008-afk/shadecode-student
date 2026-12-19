@@ -267,3 +267,7 @@ Implemented on `main`:
 Compatibility refinement: existing `rememberLearnerSignal` callers retain their original `Promise<void>` API; the Web memory route opts into a separate explicit-result helper for retryable POST semantics.
 
 **Native UI follow-up:** the Android lesson reader now emits both `lesson_opened` and stable-ID `lesson_section_viewed` events. Section exposure is not treated as understanding. Check-in/active-reading duration instrumentation and offline event queueing remain open.
+
+
+## 2026-12-19 — Native learner-memory offline delivery
+Android lesson-open and section-view events now enter the existing account-scoped Room pending-sync queue before delivery. Stable event identities make retries and repeated views idempotent at the server. The worker sends events only while the matching learner account is active and connectivity is available. This closes the prior dropped-event gap after a subject label has been cached. Offline cloud-context snapshots, check-in events and active-reading-time instrumentation remain open.
