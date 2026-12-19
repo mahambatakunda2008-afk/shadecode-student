@@ -164,7 +164,7 @@ class NativeApi {
         onPage: ((NativeLessonPackPage) -> Unit)? = null,
     ): List<NativeLessonEntity> {
         require(pageSize in 1..LESSON_PAGE_SIZE)
-        require(initialScannedRows in 0..MAX_LESSON_ROWS)
+        require(initialScannedRows in 0..NATIVE_MAX_OFFLINE_LESSON_ROWS)
         require(nativeLessonPackCursorIsValid(initialScannedRows, initialCursorUpdatedAt, initialCursorId, MAX_LESSON_ROWS)) {
             "The saved lesson snapshot cursor is incomplete or outside the supported row limit."
         }
@@ -285,7 +285,6 @@ class NativeApi {
         const val LESSON_PAGE_SIZE = 100
         // PostgREST commonly caps a response at 1,000 rows. Keep the native
         // snapshot bounded and predictable; larger libraries can be split by topic later.
-        const val MAX_LESSON_ROWS = 1_000
         const val TOPIC_CATALOG_PAGE_SIZE = 100
         const val MAX_TOPIC_CATALOG_ROWS = 10_000
     }
