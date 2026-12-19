@@ -193,3 +193,33 @@ No production database migration, deployment, bulk PR action or release publicat
 ## 10. Operating rule
 
 Build aggressively, release progressively. Preserve working code and student data. A UI, endpoint, branch, PR, green build or artifact is not proof of an end-to-end capability. A milestone is complete only when its acceptance evidence is recorded.
+
+
+## 11. First-pass PR reconciliation against current source
+
+The following is a source-level triage, not approval to merge:
+
+| PR | Finding against current `main` | Action |
+|---|---|---|
+| #687 offline auth boot | Current `UserContext.tsx` still returns early while offline before calling persisted `supabase.auth.getSession()`. The PR's narrow fix is not present. | Port the one-file fix after confirming offline auth tests; preserve local identity and sign-out semantics. |
+| #692 Learn UUID guard | Current `PATCH /api/learn` does not contain the UUID format guard shown in the PR diff. | Port the guard and regression test; verify malformed IDs fail before the database query. |
+| #690 lesson-page cache | Current tree has no `warmLesson.ts` and no dedicated lesson-page cache implementation. | Review the worker/cache changes against the current service-worker version, then port with cold-start and sign-out tests. |
+| #697 RSC prefetch | Current `OfflineWarmup.tsx` warms permitted routes, but it does not contain `router.prefetch` or the RSC completion gate from the PR. | Port only after testing bandwidth/data-saver behaviour and verifying the service worker stores the RSC responses. |
+| #688 exam attempt sync | Current tree has no `exam-sync` or `attempt-sync` source/migration paths matching the PR's new durable sync implementation. | Treat as a candidate feature, not a ready merge. Review SQL/RLS, migration order, concurrent revisions and Android parity before porting. |
+| #640 Android offline resource library | Current main tree does not contain the resource-store implementation files shown in the PR's intended scope. | Candidate missing capability. Reconcile with the existing Room and offline storage architecture before implementation. |
+| #689 lesson quality | Current main already has substantial lesson-quality and title-normalization logic, so the PR overlaps existing work. | Diff each changed file against current main; port only demonstrably missing safeguards and tests. |
+| #667 generated lesson recovery | Current main has account-scoped storage and Android save/recovery foundations, but the PR spans many Web and Android files. | Perform file-by-file reconciliation; do not transplant the branch wholesale. |
+| #568 Windows client | PR is based on another feature branch, not main. Current main has only a solution file and design note, not the referenced application/core projects. | Rebuild the target from a fresh, explicit Windows native brief if Windows remains in scope; do not merge the stale branch as-is. |
+
+A compare against current `main` showed the sampled branches are divergent and between roughly 2,660 and 3,009 commits behind, with only a small number of commits ahead for most small reliability PRs. This is why cherry-picking/porting validated changes is safer than merging stale branches wholesale.
+
+### Immediate R1 candidates
+
+1. #687 — offline persisted-session restoration.
+2. #692 — Learn progress UUID validation.
+3. #690 — dedicated offline lesson-page cache.
+4. #697 — offline RSC prefetch.
+5. #688 — durable Exam Sim attempt sync, after SQL/RLS and migration review.
+6. #640 — durable Android resource library, after storage-contract reconciliation.
+
+The order is provisional and must be re-evaluated against the latest CI, migration state, tests and any more recent changes. No PR was merged or closed during this triage.
