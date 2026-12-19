@@ -7,6 +7,19 @@ internal const val NATIVE_LESSON_CHANGE_PAGE_SIZE = 100
 
 internal class NativeContentSyncPausedException : Exception()
 
+/** Durable cursor state for a topic snapshot page. */
+internal data class NativeLessonPackPage(
+    val lessons: List<NativeLessonEntity>,
+    val scannedRows: Int,
+    val cursorUpdatedAt: String?,
+    val cursorId: String?,
+    val complete: Boolean,
+)
+
+internal fun nativeLessonPackCheckpointMatches(savedRevision: Long, currentRevision: Long): Boolean =
+    savedRevision >= 0 && savedRevision == currentRevision
+
+
 internal fun nativeLessonUpdatedAtMillis(value: String, fallback: Long): Long =
     runCatching { java.time.Instant.parse(value).toEpochMilli() }.getOrDefault(fallback)
 
