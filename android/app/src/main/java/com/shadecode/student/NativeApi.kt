@@ -165,11 +165,8 @@ class NativeApi {
     ): List<NativeLessonEntity> {
         require(pageSize in 1..LESSON_PAGE_SIZE)
         require(initialScannedRows in 0..MAX_LESSON_ROWS)
-        require((initialCursorUpdatedAt == null) == (initialCursorId == null)) {
-            "A lesson snapshot cursor must include both timestamp and ID."
-        }
-        require(initialScannedRows == 0 || initialCursorId != null) {
-            "A resumed lesson snapshot requires its saved keyset cursor."
+        require(nativeLessonPackCursorIsValid(initialScannedRows, initialCursorUpdatedAt, initialCursorId, MAX_LESSON_ROWS)) {
+            "The saved lesson snapshot cursor is incomplete or outside the supported row limit."
         }
         val result = mutableListOf<NativeLessonEntity>()
         var scannedRows = initialScannedRows
