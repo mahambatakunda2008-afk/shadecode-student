@@ -128,13 +128,12 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Install and launch APK on Android emulator
+      - name: Install, launch and run Android instrumentation tests on emulator
         id: android_emulator
-        # Run this optional smoke test only when the repository variable is enabled.
-        # Hosted runners may lack hardware acceleration; release signing must not wait on QEMU.
+        # Run emulator validation by default; only an explicit false disables it.
+        # QEMU TCG is enabled below for hosted runners without hardware acceleration.
         if: vars.RUN_ANDROID_EMULATOR_SMOKE_TEST != 'false'
-        continue-on-error: true
-        timeout-minutes: 5
+        timeout-minutes: 10
         uses: reactivecircus/android-emulator-runner@v2
         env:
           # GitHub's Linux hosted runners may lack KVM. Explicitly enable QEMU TCG.
@@ -148,14 +147,26 @@ jobs:
           emulator-boot-timeout: 180
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
+            set -euo pipefail
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb shell monkey -p com.shadecode.student.debug 1
             adb shell pm path com.shadecode.student.debug
 
+            # Execute the compiled Android instrumentation suite, including Room
+            # publication/integrity tests, instead of treating compilation as execution.
+            TEST_APK="app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+            test -s "$TEST_APK"
+            adb install -r "$TEST_APK"
+            TEST_RUNNER="$(adb shell pm list instrumentation | tr -d '\\r' | grep -F 'androidx.test.runner.AndroidJUnitRunner' | sed -n 's/^instrumentation:\\([^ ]*\\).*/\\1/p' | head -n 1)"
+            test -n "$TEST_RUNNER"
+            TEST_OUTPUT="$(adb shell am instrument -w -r "$TEST_RUNNER" 2>&1 | tr -d '\\r')"
+            printf '%s\\n' "$TEST_OUTPUT"
+            printf '%s\\n' "$TEST_OUTPUT" | grep -Eq 'OK \\([0-9]+ tests?\\)'
+
       - name: Report Android emulator smoke-test result
         if: always() && steps.android_emulator.outcome == 'failure'
         run: |
-          echo "::warning::Android emulator smoke test failed or timed out. Debug APK build and unit tests passed; signed release packaging will continue, but emulator launch remains unverified."
+          echo "::warning::Android emulator launch or instrumentation tests failed or timed out. The Android validation gate failed; signed release packaging will not be treated as verified."
 
       - name: Build signed release APK and Play Store bundle
         if: env.HAS_ANDROID_SIGNING == 'true'

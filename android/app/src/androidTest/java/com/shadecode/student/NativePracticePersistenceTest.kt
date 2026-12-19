@@ -134,6 +134,66 @@ class NativePracticePersistenceTest {
         }
     }
 
+
+    @Test
+    fun lessonPackCheckpointVersionThirteenToFourteenMigrationPreservesRowsAndAddsSafeDefaults() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val databaseName = "lesson-pack-v13-migration-${UUID.randomUUID()}.db"
+        val configuration = SupportSQLiteOpenHelper.Configuration.builder(context)
+            .name(databaseName)
+            .callback(object : SupportSQLiteOpenHelper.Callback(13) {
+                override fun onCreate(db: SupportSQLiteDatabase) {
+                    db.execSQL("""
+                        CREATE TABLE lesson_pack_checkpoints (
+                            packKey TEXT NOT NULL PRIMARY KEY,
+                            subjectId TEXT NOT NULL,
+                            topic TEXT NOT NULL,
+                            revision INTEGER NOT NULL,
+                            scannedRows INTEGER NOT NULL,
+                            cursorUpdatedAt TEXT,
+                            cursorId TEXT,
+                            updatedAt INTEGER NOT NULL
+                        )
+                    """.trimIndent())
+                    db.execSQL("""
+                        INSERT INTO lesson_pack_checkpoints (
+                            packKey, subjectId, topic, revision, scannedRows,
+                            cursorUpdatedAt, cursorId, updatedAt
+                        ) VALUES (
+                            'pack-v13', 'subject-a', 'Vectors', 42, 3,
+                            '2026-12-19T00:00:00Z', 'lesson-3', 1766102400000
+                        )
+                    """.trimIndent())
+                }
+                override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+            })
+            .build()
+        val helper = FrameworkSQLiteOpenHelperFactory().create(configuration)
+        try {
+            val db = helper.writableDatabase
+            NativeDatabase.MIGRATION_13_14.migrate(db)
+
+            db.query("""
+                SELECT packKey, subjectId, topic, revision, scannedRows,
+                       stagedLessonCount, stagingDigest
+                FROM lesson_pack_checkpoints
+                WHERE packKey = 'pack-v13'
+            """.trimIndent()).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("pack-v13", cursor.getString(0))
+                assertEquals("subject-a", cursor.getString(1))
+                assertEquals("Vectors", cursor.getString(2))
+                assertEquals(42L, cursor.getLong(3))
+                assertEquals(3, cursor.getInt(4))
+                assertEquals(0, cursor.getInt(5))
+                assertEquals("", cursor.getString(6))
+            }
+        } finally {
+            helper.close()
+            context.deleteDatabase(databaseName)
+        }
+    }
+
     @Test
     fun completedExamIsArchivedWhenRetakeStartsAndSurvivesRestart() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
