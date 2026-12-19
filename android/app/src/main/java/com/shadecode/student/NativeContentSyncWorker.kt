@@ -184,7 +184,7 @@ class NativeContentSyncWorker(
         private const val INITIAL_WORK_PREFIX = "shadecode-content-initial-v2-"
         private const val LEGACY_PERIODIC_WORK_PREFIX = "shadecode-content-refresh-"
         private const val PERIODIC_WORK_PREFIX = "shadecode-content-refresh-v2-"
-        private const val SUBJECT_SNAPSHOT_TOPIC = "__full_subject_snapshot__"
+        private const val SUBJECT_SNAPSHOT_TOPIC = NATIVE_FULL_SUBJECT_SNAPSHOT_TOPIC
 
         fun schedule(context: Context, accountId: String) {
             if (accountId.isBlank()) return
