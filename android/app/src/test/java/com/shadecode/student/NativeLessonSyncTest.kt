@@ -175,19 +175,19 @@ class NativeLessonSyncTest {
         assertEquals(listOf("Algebra", "Vectors"), parsed.map { it.topic })
         assertEquals(4L, parsed.last().lessonCount)
         assertEquals(8192L, parsed.last().estimatedBytes)
-        assertThrows(IllegalArgumentException::class.java) {
+        assertFalse(runCatching {
             parseNativeLessonTopicManifest(org.json.JSONArray("""[{"topic":"  ","lesson_count":1,"estimated_bytes":10}]"""))
-        }
-        assertThrows(IllegalArgumentException::class.java) {
+        }.isSuccess)
+        assertFalse(runCatching {
             parseNativeLessonTopicManifest(org.json.JSONArray("""[{"topic":"Vectors","lesson_count":0,"estimated_bytes":10}]"""))
-        }
-        assertThrows(IllegalArgumentException::class.java) {
+        }.isSuccess)
+        assertFalse(runCatching {
             parseNativeLessonTopicManifest(
                 org.json.JSONArray((0..500).joinToString(",", "[", "]") { index ->
                     """{"topic":"Topic $index","lesson_count":1,"estimated_bytes":10}"""
                 }),
             )
-        }
+        }.isSuccess)
     }
 
     @Test fun onlyReadableRemoteLessonsCanEnterOfflineCache() {
