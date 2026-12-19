@@ -37,7 +37,7 @@ export async function rememberLearnerSignal(
   supabase: SupabaseClient,
   userId: string,
   signal: LearnerBrainSignal,
-): Promise<void> {
+): Promise<boolean> {
   const row = {
     user_id: userId,
     subject: signal.subject.trim().slice(0, 120),
