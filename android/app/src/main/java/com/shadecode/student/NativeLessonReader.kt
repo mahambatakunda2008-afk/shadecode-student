@@ -170,7 +170,7 @@ fun NativeLessonReader(
         val subjectName = memorySubjectName ?: return@LaunchedEffect
         withContext(Dispatchers.IO) {
             val eventId = nativeLearnerMemoryEventId(session.userId, lesson.id, "lesson_opened")
-            database.sync().enqueue(
+            database.sync().enqueueIfAbsent(
                 NativePendingSyncEntity(
                     operation = "learner_memory_event",
                     accountId = session.userId,
@@ -189,7 +189,7 @@ fun NativeLessonReader(
         if (current !in blocks.indices) return@LaunchedEffect
         val eventId = nativeLearnerMemoryEventId(session.userId, lesson.id, "lesson_section_viewed", current)
         withContext(Dispatchers.IO) {
-            database.sync().enqueue(
+            database.sync().enqueueIfAbsent(
                 NativePendingSyncEntity(
                     operation = "learner_memory_event",
                     accountId = session.userId,
