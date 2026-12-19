@@ -67,7 +67,7 @@ begin
   -- Moving a lesson between subjects must create a tombstone in the old
   -- subject and an upsert in the new subject in the same transaction.
   insert into public.learn_lessons(id,user_id,subject_id,topic,title,description,difficulty,progress,blocks)
-  values(gen_random_uuid(),v_user,v_subject,'Move topic','Before move','Description','easy',0,'[{\"type\":\"text\",\"content\":\"Readable before move\"}]'::jsonb)
+  values(gen_random_uuid(),v_user,v_subject,'Move topic','Before move','Description','easy',0,'[{"type":"text","content":"Readable before move"}]'::jsonb)
   returning id into v_lesson;
   update public.learn_lessons set subject_id=v_second_subject where id=v_lesson;
   select deleted into v_deleted
