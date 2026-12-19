@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -151,7 +150,6 @@ internal fun NativeMySchoolFinanceScreen(
             }
         }
         items(institutions, key = { it.id }) { institution ->
-            item {
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Text(institution.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     if (institution.balances.isEmpty()) {
@@ -177,13 +175,11 @@ internal fun NativeMySchoolFinanceScreen(
                                     Text("${entry.type} · ${entry.status.replace('_', ' ')}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Text(entry.effectiveAt.take(10), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                Spacer(Modifier.padding(start = 8.dp))
                                 Text(nativeFeeAmount(entry.amount, entry.currency), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
                 }
-            }
         }
         item {
             Text("Reported payments remain pending until your school verifies them. If a record looks incorrect, contact your school administration.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
