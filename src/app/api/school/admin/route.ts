@@ -33,6 +33,16 @@ export async function GET(request: Request) {
     return jsonError("Active school administration membership required", 403);
   }
 
+  const groupId = params.get("groupId");
+  if (groupId) {
+    if (!UUID.test(groupId)) return jsonError("Invalid groupId");
+    const { data, error } = await supabase.rpc("list_authorized_group_members", {
+      p_group_id: groupId,
+    });
+    if (error) return jsonError(error.message, rpcStatus(error.code));
+    return NextResponse.json({ members: data ?? [] });
+  }
+
   const { data, error } = await supabase.rpc("list_authorized_institution_groups", {
     p_institution_id: institutionId,
   });
