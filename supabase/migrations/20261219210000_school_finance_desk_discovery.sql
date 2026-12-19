@@ -13,7 +13,7 @@ stable
 security definer
 set search_path = public, pg_temp
 as $function$
-  select i.id, i.name, i.institution_type, i.country_code, im.membership_role
+  select i.id, i.name::text, i.institution_type::text, i.country_code::text, im.membership_role
   from public.platform_institution_members im
   join public.platform_institutions i on i.id = im.institution_id
   where im.user_id = auth.uid()
