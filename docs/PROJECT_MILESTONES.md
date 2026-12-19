@@ -135,3 +135,10 @@ These requirements apply to every relevant milestone and must be preserved when 
 - This is source-level test coverage; it is not yet evidence that the instrumentation test has executed on an Android device or emulator.
 - A3 remains in progress until the feature branch Android workflow succeeds and the instrumentation test is executed. Existing app-start scheduling and the 12-hour unmetered refresh remain the retry/recovery mechanisms for paused full-subject sync.
 
+### Verification update — 2026-12-19
+
+- GitHub CI run for the Room publication test commit `f127b378e81067019c4f90344c968d8831da7a7d` completed successfully: [CI run 50465434456](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/50465434456).
+- The CI run covered the repository's database contract and application typecheck/lint/test/build jobs. This is not an Android Gradle build.
+- The Android App workflow for the same commit was cancelled before a job was created (run 50465434460); therefore Android compilation, instrumentation execution, and APK packaging remain unverified on this branch.
+- The new Room instrumentation test is committed and included in the Android workflow's `assembleDebugAndroidTest` compilation path when that workflow runs.
+
