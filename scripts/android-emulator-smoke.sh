@@ -39,17 +39,31 @@ install_with_retry() {
 }
 
 install_with_retry app/build/outputs/apk/debug/app-debug.apk
-# Launch the declared native entry activity directly. "monkey" can return zero
-# even when it reports that no launchable activity was found.
-LAUNCH_OUTPUT="$(adb shell am start -W -n com.shadecode.student.debug/com.shadecode.student.MainActivity 2>&1 | tr -d '\r')"
+# Launch asynchronously, then verify the real process and resumed activity.
+# "am start -W" has a short internal wait timeout on slow TCG-only hosted emulators;
+# it can report Status: timeout even while Android is still starting the activity.
+LAUNCH_OUTPUT="$(adb shell am start -n com.shadecode.student.debug/com.shadecode.student.MainActivity 2>&1 | tr -d '\r')"
 printf '%s\n' "$LAUNCH_OUTPUT"
-printf '%s\n' "$LAUNCH_OUTPUT" | grep -Fq "Status: ok"
+printf '%s\n' "$LAUNCH_OUTPUT" | grep -Fq "Starting: Intent"
 adb shell pm path com.shadecode.student.debug
-APP_PID="$(adb shell pidof com.shadecode.student.debug | tr -d '\r')"
-if [[ -z "$APP_PID" ]]; then
-  echo "Shadecode Student MainActivity did not leave a running application process." >&2
+APP_PID=""
+RESUMED_ACTIVITY=""
+for attempt in $(seq 1 60); do
+  APP_PID="$(adb shell pidof com.shadecode.student.debug 2>/dev/null | tr -d '\r' || true)"
+  RESUMED_ACTIVITY="$(adb shell dumpsys activity activities 2>/dev/null | grep -E 'mResumedActivity|topResumedActivity' | grep -F 'com.shadecode.student.MainActivity' || true)"
+  if [[ -n "$APP_PID" && -n "$RESUMED_ACTIVITY" ]]; then
+    break
+  fi
+  sleep 2
+done
+if [[ -z "$APP_PID" || -z "$RESUMED_ACTIVITY" ]]; then
+  echo "Shadecode Student MainActivity did not reach a resumed foreground state within 120 seconds." >&2
+  echo "Application PID: ${APP_PID:-<none>}" >&2
+  echo "Resumed activity: ${RESUMED_ACTIVITY:-<none>}" >&2
+  adb logcat -d -t 500 -s AndroidRuntime:E ActivityTaskManager:W
   exit 1
 fi
+printf 'Shadecode Student foreground activity verified; PID %s\n%s\n' "$APP_PID" "$RESUMED_ACTIVITY"
 
 TEST_APK="app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
 test -s "$TEST_APK"
