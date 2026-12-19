@@ -18,12 +18,21 @@ export function Sidebar() {
   const router = useRouter();
   const { profile } = useUser();
   const [hasSchoolFinanceAccess, setHasSchoolFinanceAccess] = useState(false);
+  const [hasLearnerFinanceAccess, setHasLearnerFinanceAccess] = useState(false);
   useEffect(() => {
     let active = true;
-    fetch("/api/school/finance/institutions", { cache: "no-store" })
-      .then(async (response) => response.ok ? response.json() : null)
-      .then((data) => { if (active) setHasSchoolFinanceAccess(Boolean(data?.institutions?.length)); })
-      .catch(() => { if (active) setHasSchoolFinanceAccess(false); });
+    Promise.all([
+      fetch("/api/school/finance/institutions", { cache: "no-store" }).then(async (response) => response.ok ? response.json() : null),
+      fetch("/api/school/finance/my-ledger", { cache: "no-store" }).then(async (response) => response.ok ? response.json() : null),
+    ])
+      .then(([staffData, learnerData]) => {
+        if (!active) return;
+        setHasSchoolFinanceAccess(Boolean(staffData?.institutions?.length));
+        setHasLearnerFinanceAccess(Boolean(learnerData?.institutions?.length));
+      })
+      .catch(() => {
+        if (active) { setHasSchoolFinanceAccess(false); setHasLearnerFinanceAccess(false); }
+      });
     return () => { active = false; };
   }, []);
   const { tasksBadge, tasksUrgent, examsBadge, examsUrgent } = useNavBadges();
@@ -56,7 +65,8 @@ export function Sidebar() {
       {profile && <div className="mx-3 mb-3 flex-shrink-0 rounded-xl border border-[var(--border-subtle)] bg-transparent px-3 py-2.5"><div className="flex items-center gap-2.5"><div className="w-8 h-8 rounded-full bg-[var(--primary-glow)] border border-[var(--card-border)] flex items-center justify-center flex-shrink-0"><span className="text-[12px] font-bold text-[var(--primary)]">{initials}</span></div><div className="flex-1 min-w-0"><p className="text-[13px] font-semibold text-[var(--foreground)] truncate leading-tight">{firstName}</p><p className="text-[12px] text-[var(--muted-foreground)] mt-0.5 leading-tight">{experience.shortLabel}</p></div>{profile.streak > 0 && <div className="flex items-center gap-1 flex-shrink-0" title={`${profile.streak} ${experience.terminology.streakLabel}`}><Flame className="w-4 h-4 text-[var(--warning)]" /><span className="text-[12px] font-bold text-[var(--warning)] tabular-nums leading-none">{profile.streak}</span></div>}</div>{isFoundation ? <div className="mt-2 text-[12px] text-[var(--muted-foreground)]"><span className="font-semibold text-[var(--foreground)] tabular-nums">{profile.xp}</span> {experience.terminology.profileStat}</div> : <div className="mt-2 flex items-center gap-2"><div className="flex-1 h-1 rounded-full bg-[var(--surface-3)] overflow-hidden"><div className="h-full rounded-full transition-all duration-700 bg-[var(--primary)]" style={{ width: `${xpPercent}%` }} /></div><span className="text-[12px] text-[var(--muted-foreground)] leading-none tabular-nums flex-shrink-0">{profile.xp}<span className="opacity-50">/{profile.xp_to_next_level}</span></span></div>}</div>}
       <nav className="flex-1 overflow-y-auto px-3 flex flex-col gap-4 py-3 min-h-0" aria-label={`${experience.label} navigation`}>
         {hasSchoolFinanceAccess && <Link href="/school-finance" className={navItemClass(isRouteActive(pathname, "/school-finance"))}><div className="flex items-center gap-3"><span className={iconRailClass(isRouteActive(pathname, "/school-finance"))} aria-hidden="true"><Wallet className="h-[18px] w-[18px]" strokeWidth={1.8} /></span><span>School Finance</span></div></Link>}
-        {navGroups.map((section) => <div key={section.group}><p className="ssc-nav-label text-[11px] font-semibold tracking-[0.08em] uppercase text-[var(--muted-foreground)] px-3 mb-2 select-none">{section.group}</p><div className="flex flex-col gap-1">{section.items.map(({ href, label, icon: Icon, feature, badge: staticBadge, urgent: staticUrgent }) => { const { badge, urgent } = resolveBadge(href, staticBadge, staticUrgent); const active = isRouteActive(pathname, href); return <Link key={href} href={href} className={navItemClass(active)}>{active && <span className="absolute left-0 inset-y-0 w-[3px] rounded-r-full bg-[var(--primary)]" aria-hidden="true" />}<div className="flex items-center gap-3">
+<Link href="/my-school-finance" className={navItemClass(isRouteActive(pathname, "/my-school-finance"))}><div className="flex items-center gap-3"><span className={iconRailClass(isRouteActive(pathname, "/my-school-finance"))} aria-hidden="true"><Wallet className="h-[18px] w-[18px]" strokeWidth={1.8} /></span><span>My School Fees</span></div></Link>
+                {navGroups.map((section) => <div key={section.group}><p className="ssc-nav-label text-[11px] font-semibold tracking-[0.08em] uppercase text-[var(--muted-foreground)] px-3 mb-2 select-none">{section.group}</p><div className="flex flex-col gap-1">{section.items.map(({ href, label, icon: Icon, feature, badge: staticBadge, urgent: staticUrgent }) => { const { badge, urgent } = resolveBadge(href, staticBadge, staticUrgent); const active = isRouteActive(pathname, href); return <Link key={href} href={href} className={navItemClass(active)}>{active && <span className="absolute left-0 inset-y-0 w-[3px] rounded-r-full bg-[var(--primary)]" aria-hidden="true" />}<div className="flex items-center gap-3">
   <span className={iconRailClass(active)} aria-hidden="true">
     <ShadecodeFeatureIcon icon={Icon} feature={feature} size="sm" tile={false} active={active} className="h-[18px] w-[18px]" />
   </span>
