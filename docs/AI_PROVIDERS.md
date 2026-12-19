@@ -77,3 +77,15 @@ The existing provider chain is in `src/lib/ai.ts`; do not create a parallel rout
 - Verification status: GitHub Actions had not returned a workflow run for the test commit at the time this note was written. Do not treat tests as passing until CI reports success.
 
 Still outstanding: durable/shared provider budgets across server instances; account-specific live quota capture; cache design and review workflow; task-specific token budgets; quality-validated pre-generated packs; and workload/cost measurements. The current circuit breakers are in-memory per server instance, not a global quota manager.
+
+
+## Follow-up: honest pricing telemetry and CI correction (2026-12-19)
+
+- The first full CI run for the Retry-After patch found two existing Cloudflare diagnostic tests using minimal mocked `Response` objects without a `headers` property. The provider code now safely handles absent response headers while still parsing Retry-After when present.
+- The run's TypeScript and lint steps passed; the test step reported 2 failures, 3,285 passes, 6 skips and 3 TODOs. The two failures were the missing mock headers, not a production API response. The build was skipped after the test failure.
+- The guard fix is committed as `9ea83cc582d10192c598522b1a10aea2a82955ba`. A new full CI run was triggered by subsequent commits and is pending.
+- A second telemetry issue was found: `src/lib/ai/tracker.ts` applied a generic OpenRouter rate to unknown model IDs, including active Groq/OpenRouter/Cloudflare models, and carried stale zero-cost Cloudflare entries. This could materially misstate provider costs.
+- The tracker now returns `null` for unpriced models, passes SQL NULL to the nullable `estimated_cost` column, and does not increment monetary budgets with invented zero/placeholder rates. No historical production rows were rewritten.
+- Static rates were cleared until model/provider-specific rates can be verified and deliberately configured. The existing `setModelCost` hook remains for explicit configuration. Token counts, provider attempts and latency remain logged independently of monetary estimates.
+- Added unit coverage for explicit configured rates and unknown current model IDs.
+- Relevant commits: `b6fd65d1f0f5777b46629a31cb6bda386053a003`, `9ea83cc582d10192c598522b1a10aea2a82955ba`, `3422351da2e982b46c0152b0f016f4deb156ea29`, `0bd3b156980c6cf91037e55020814e05ed004b8d`, `aa59e1c98fbd0dec9801bf7a5427ffd6b1b0d2c4`, `0492816119595fe369931a450f3594a5a7010a0d`.
