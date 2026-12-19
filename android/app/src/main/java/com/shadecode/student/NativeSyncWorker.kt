@@ -81,8 +81,56 @@ class NativeSyncWorker(
                     return@withContext Result.success()
                 }
                 session = activeSession
-                if (item.operation != "lesson_progress") {
-                    database.sync().delete(item)
+                val payload = JSONObject(item.payload)
+                try {
+                    when (item.operation) {
+                        "lesson_progress" -> api.updateLessonProgress(
+                            session, payload.getString("lessonId"),
+                            payload.getDouble("progress").toFloat().coerceIn(0f, 1f),
+                        )
+                        "learner_memory_event" -> api.recordLearnerMemoryEvent(
+                            session,
+                            payload.getString("eventType"),
+                            payload.getString("subject"),
+                            payload.getString("topic"),
+                            payload.getString("eventId"),
+                            payload.optJSONObject("metadata") ?: JSONObject(),
+                        )
+                        else -> {
+                            database.sync().delete(item)
+                            continue
+                        }
+                    }
+                } catch (error: Exception) {
+                    if (!isAuthenticationFailure(error)) throw error
+                    val beforeRefresh = store.readSession() ?: return@withContext Result.success()
+                    if (!isNativeSyncForActiveAccount(beforeRefresh.userId, workerAccountId)) {
+                        return@withContext Result.success()
+                    }
+                    session = api.refreshSession(beforeRefresh)
+                    if (session.userId != workerAccountId) return@withContext Result.success()
+                    val beforeSave = store.readSession()
+                    if (!isNativeSyncForActiveAccount(beforeSave?.userId, workerAccountId)) {
+                        return@withContext Result.success()
+                    }
+                    store.saveSession(session)
+                    val beforeRetry = store.readSession()
+                    if (!isNativeSyncForActiveAccount(beforeRetry?.userId, workerAccountId)) {
+                        return@withContext Result.success()
+                    }
+                    when (item.operation) {
+                        "lesson_progress" -> api.updateLessonProgress(
+                            session, payload.getString("lessonId"),
+                            payload.getDouble("progress").toFloat().coerceIn(0f, 1f),
+                        )
+                        "learner_memory_event" -> api.recordLearnerMemoryEvent(
+                            session, payload.getString("eventType"), payload.getString("subject"),
+                            payload.getString("topic"), payload.getString("eventId"),
+                            payload.optJSONObject("metadata") ?: JSONObject(),
+                        )
+                    }
+                }
+                database.sync().delete(item)
                     continue
                 }
                 val payload = JSONObject(item.payload)
