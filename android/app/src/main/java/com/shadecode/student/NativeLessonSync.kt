@@ -15,6 +15,8 @@ internal data class NativeLessonPackPage(
     val cursorUpdatedAt: String?,
     val cursorId: String?,
     val complete: Boolean,
+    /** Compressed (or identity-encoded) response-body bytes read for this page; excludes HTTP headers. */
+    val responseBodyBytes: Long = 0L,
 )
 
 internal fun nativeLessonPackCheckpointMatches(savedRevision: Long, currentRevision: Long): Boolean =

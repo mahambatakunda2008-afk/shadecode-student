@@ -177,7 +177,15 @@ class NativeApi {
             val topicFilter = topic?.takeIf { it.isNotBlank() }?.let(::nativeLessonTopicFilter).orEmpty()
             val path = "/rest/v1/learn_lessons?select=id,subject_id,topic,title,description,difficulty,blocks,progress,updated_at" +
                 "&user_id=eq.${session.userId}&subject_id=eq.$subjectId$topicFilter&order=updated_at.desc,id.asc&limit=$pageSize$cursorFilter"
-            val array = JSONArray(request("GET", path, accessToken = session.accessToken))
+            var compressedResponseBodyBytes = 0L
+            val array = JSONArray(
+                request(
+                    "GET",
+                    path,
+                    accessToken = session.accessToken,
+                    onResponseBodyBytes = { compressedResponseBodyBytes = it },
+                ),
+            )
             require(Long.MAX_VALUE - scannedRows >= array.length().toLong()) {
                 "The lesson snapshot row counter reached its supported range."
             }
@@ -197,7 +205,16 @@ class NativeApi {
                     ?: throw IllegalStateException("Lesson page is missing its ID.")
             }
             if (onPage == null) result += pageLessons
-            else onPage(NativeLessonPackPage(pageLessons, scannedRows, cursorUpdatedAt, cursorId, complete))
+            else onPage(
+                NativeLessonPackPage(
+                    lessons = pageLessons,
+                    scannedRows = scannedRows,
+                    cursorUpdatedAt = cursorUpdatedAt,
+                    cursorId = cursorId,
+                    complete = complete,
+                    responseBodyBytes = compressedResponseBodyBytes,
+                ),
+            )
             if (complete) return result
         }
     }
@@ -826,28 +843,61 @@ class NativeApi {
         quietHoursEnd = optString("quiet_hours_end", "08:00:00"),
     )
 
-    private fun request(method: String, path: String, body: String? = null, accessToken: String? = null, prefer: String? = null, urlBase: String = baseUrl, connectTimeoutMs: Int = 10_000, readTimeoutMs: Int = 10_000): String {
+    private fun request(
+        method: String,
+        path: String,
+        body: String? = null,
+        accessToken: String? = null,
+        prefer: String? = null,
+        urlBase: String = baseUrl,
+        connectTimeoutMs: Int = 10_000,
+        readTimeoutMs: Int = 10_000,
+        onResponseBodyBytes: ((Long) -> Unit)? = null,
+    ): String {
         val connection = (URL(urlBase + path).openConnection() as HttpURLConnection).apply {
             requestMethod = method; connectTimeout = connectTimeoutMs; readTimeout = readTimeoutMs
             setRequestProperty("apikey", anonKey); setRequestProperty("Authorization", "Bearer ${accessToken ?: anonKey}")
             setRequestProperty("Content-Type", "application/json"); setRequestProperty("Accept", "application/json"); setRequestProperty("Accept-Encoding", "gzip")
             if (prefer != null) setRequestProperty("Prefer", prefer)
         }
+        var countedResponseStream: NativeCountingInputStream? = null
         try {
             if (body != null) { connection.doOutput = true; connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) } }
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            countedResponseStream = stream?.let(::NativeCountingInputStream)
             val decodedStream = if (
-                stream != null && connection.getHeaderField("Content-Encoding")
+                countedResponseStream != null && connection.getHeaderField("Content-Encoding")
                     ?.contains("gzip", ignoreCase = true) == true
-            ) GZIPInputStream(stream) else stream
+            ) GZIPInputStream(countedResponseStream) else countedResponseStream
             val text = decodedStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
             if (code !in 200..299) {
                 val message = runCatching { val json = JSONObject(text); json.optString("msg").ifBlank { json.optString("message") }.ifBlank { json.optString("error_description").ifBlank { json.optString("error") } } }.getOrNull()
                 throw IllegalStateException(message?.ifBlank { null } ?: "Request failed ($code)")
             }
             return text
-        } finally { connection.disconnect() }
+        } finally {
+            runCatching { onResponseBodyBytes?.invoke(countedResponseStream?.bytesRead ?: 0L) }
+            connection.disconnect()
+        }
+    }
+}
+
+/** Counts response-body bytes before decompression; HTTP headers are intentionally excluded. */
+internal class NativeCountingInputStream(input: java.io.InputStream) : java.io.FilterInputStream(input) {
+    var bytesRead: Long = 0L
+        private set
+
+    override fun read(): Int {
+        val value = super.read()
+        if (value >= 0) bytesRead++
+        return value
+    }
+
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+        val count = super.read(buffer, offset, length)
+        if (count > 0) bytesRead += count.toLong()
+        return count
     }
 }
 

@@ -443,6 +443,21 @@ class NativeLessonSyncTest {
         )
     }
 
+    @Test fun responseByteCounterMeasuresRawBodyBytesWithoutDoubleCountingReads() {
+        val payload = byteArrayOf(1, 2, 3, 4, 5, 6)
+        val counted = NativeCountingInputStream(java.io.ByteArrayInputStream(payload))
+        val buffer = ByteArray(3)
+
+        assertEquals(3, counted.read(buffer, 0, buffer.size))
+        assertEquals(3L, counted.bytesRead)
+        assertEquals(4, counted.read())
+        assertEquals(4L, counted.bytesRead)
+        assertEquals(2, counted.read(buffer, 0, buffer.size))
+        assertEquals(6L, counted.bytesRead)
+        assertEquals(-1, counted.read())
+        assertEquals(6L, counted.bytesRead)
+    }
+
     @Test fun topicPackWorkIdentityIsStableAndIsolatedByAccountSubjectAndTopic() {
         val first = NativeLessonPackWorker.uniqueWorkName(
             "account-a",

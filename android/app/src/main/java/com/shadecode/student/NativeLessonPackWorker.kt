@@ -122,6 +122,7 @@ internal class NativeLessonPackWorker(
             savedCheckpoint
         }
 
+        var compressedResponseBodyBytes = 0L
         api.loadLessons(
             session = session,
             subjectId = subjectId,
@@ -132,6 +133,10 @@ internal class NativeLessonPackWorker(
             initialCursorUpdatedAt = checkpoint.cursorUpdatedAt,
             initialCursorId = checkpoint.cursorId,
             onPage = { page ->
+                require(Long.MAX_VALUE - compressedResponseBodyBytes >= page.responseBodyBytes) {
+                    "The lesson transfer byte counter reached its supported range."
+                }
+                compressedResponseBodyBytes += page.responseBodyBytes
                 // The HTTP client is synchronous. Bridge only the short Room
                 // transaction here; it atomically saves page rows and cursor.
                 runBlocking(Dispatchers.IO) {
@@ -184,6 +189,7 @@ internal class NativeLessonPackWorker(
             Data.Builder()
                 .putLong(KEY_SAVED_COUNT, completedCheckpoint.stagedLessonCount)
                 .putString(KEY_TOPIC, topic)
+                .putLong(KEY_COMPRESSED_RESPONSE_BODY_BYTES, compressedResponseBodyBytes)
                 .build(),
         )
     }
@@ -194,6 +200,7 @@ internal class NativeLessonPackWorker(
         private const val KEY_TOPIC = "topic"
         private const val KEY_ERROR = "error"
         private const val KEY_SAVED_COUNT = "saved_count"
+        internal const val KEY_COMPRESSED_RESPONSE_BODY_BYTES = "compressed_response_body_bytes"
         private const val KEY_ALLOW_METERED = "allow_metered"
 
         internal fun packStorageKey(subjectId: String, topic: String): String =
