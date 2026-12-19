@@ -260,3 +260,5 @@ Implemented on `main`:
 
 **Scope boundary:** native GET context and POST activity transport are implemented in source, but not yet verified by CI or deployed to Supabase. No production function deployment or database mutation was performed. The Android UI activity call sites still need to emit the appropriate lesson-open/check-in/section/read-time events. Offline local learner memory remains the recovery path; a timestamped cache of cloud memory is not yet implemented. Verify exact live Web/Edge response parity and function deployment before marking this API release-ready.
 
+**Follow-up implementation:** the Android lesson reader now emits a `lesson_opened` signal after resolving the learner-owned subject name. This is explicitly an exposure signal, not evidence of understanding. Check-in, section-view and active-reading write methods are available but their corresponding native UI events are not yet wired; offline event queueing is also still open.
+
