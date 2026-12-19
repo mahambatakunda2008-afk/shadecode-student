@@ -39,8 +39,17 @@ install_with_retry() {
 }
 
 install_with_retry app/build/outputs/apk/debug/app-debug.apk
-adb shell monkey -p com.shadecode.student.debug 1
+# Launch the declared native entry activity directly. "monkey" can return zero
+# even when it reports that no launchable activity was found.
+LAUNCH_OUTPUT="$(adb shell am start -W -n com.shadecode.student.debug/.MainActivity 2>&1 | tr -d '\r')"
+printf '%s\n' "$LAUNCH_OUTPUT"
+printf '%s\n' "$LAUNCH_OUTPUT" | grep -Fq "Status: ok"
 adb shell pm path com.shadecode.student.debug
+APP_PID="$(adb shell pidof com.shadecode.student.debug | tr -d '\r')"
+if [[ -z "$APP_PID" ]]; then
+  echo "Shadecode Student MainActivity did not leave a running application process." >&2
+  exit 1
+fi
 
 TEST_APK="app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
 test -s "$TEST_APK"
