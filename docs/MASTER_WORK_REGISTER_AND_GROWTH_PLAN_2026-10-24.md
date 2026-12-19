@@ -344,3 +344,20 @@ Source commits: `a8981ad735d2df1102930e1d94b72508c10c84dd`, `d5f9e5a741da8490d33
 - [ ] Add offline drafts, idempotent synchronization, and conflict handling.
 
 **Verification boundary:** GitHub confirms the source commits only. No successful build, test run, database migration application, browser session, or live deployment has been verified in this execution. Keep EICS-22, EICS-23, and EICS-24 In Progress.
+
+
+## Implementation checkpoint: EICS-25, learner self-service finance
+
+**Status:** In Progress. Committed:
+- [x] Student-only institution discovery RPC based on the caller's own active student memberships.
+- [x] Authenticated `GET /api/school/finance/my-ledger` endpoint; no client-supplied institution or learner ID.
+- [x] Read-only `/my-school-finance` learner page.
+- [x] Currency-separated balances and fee activity scoped to the authenticated learner.
+- [x] Conditional learner sidebar link.
+- [x] Shared exact minor-unit formatter for large ledger values and unit tests.
+- [ ] Apply the student discovery migration and verify role/identity isolation.
+- [ ] Run type-check, lint, unit tests, build, and browser acceptance.
+- [ ] Add guardian relationship, consent, revocation, and audit model before enabling parent/guardian access.
+- [ ] Integrate the shared endpoint into native clients.
+
+**Privacy rule:** A learner can only discover their own active institution memberships and retrieve their own fee ledger. Parent/guardian access is not implemented.
