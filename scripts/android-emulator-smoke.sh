@@ -45,7 +45,7 @@ adb shell pm path com.shadecode.student.debug
 TEST_APK="app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
 test -s "$TEST_APK"
 install_with_retry "$TEST_APK"
-TEST_RUNNER="$(adb shell pm list instrumentation | tr -d '\r' | grep -F 'androidx.test.runner.AndroidJUnitRunner' | sed -n 's/^instrumentation:\\([^ ]*\\).*/\\1/p' | head -n 1)"
+TEST_RUNNER="$(adb shell pm list instrumentation | tr -d '\r' | awk '/androidx.test.runner.AndroidJUnitRunner/ { sub(/^instrumentation:/, ""); sub(/ .*/, ""); print; exit }')"
 if [[ -z "$TEST_RUNNER" ]]; then
   echo "AndroidJUnitRunner was not registered after installing the test APK." >&2
   exit 1
