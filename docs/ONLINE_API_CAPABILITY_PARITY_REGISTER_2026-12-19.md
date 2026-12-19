@@ -173,3 +173,13 @@ Follow-up call-site inspection in `MainActivity.kt` and `NativeApi.kt` confirmed
 - Web generation currently writes to `generated_lessons`.
 
 The two clients therefore have different persistence surfaces. The convergence work must first map readers, triggers/projections, RLS, progress and duplicate/replay constraints for both tables. Do not merge the tables or replace the native recovery queue based on naming assumptions.
+
+
+### 9.2 Persistence schema dependency finding
+
+Migration review confirms `generated_lessons` and `learn_lessons` are distinct by design:
+- `generated_lessons`: text IDs, generated `content`/`metadata`, format and validation score; owner-scoped RLS.
+- `learn_lessons`: UUID IDs, subject relationship, structured blocks and progress; part of native revisioned sync.
+- The sync mutation function handles `learn_lessons`, including separate progress-only updates and replay/conflict protection. It does not sync `generated_lessons`.
+
+Do not merge these tables based on superficial naming. Keep generated-content provenance and canonical learner lesson/progress as separate concepts unless a complete reader audit justifies a bridge or migration.
