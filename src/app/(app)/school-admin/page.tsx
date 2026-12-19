@@ -36,15 +36,6 @@ export default function SchoolAdminPage() {
     [members, directoryUsers, selectedUserId],
   );
 
-  const loadInstitutions = useCallback(async () => {
-    const response = await fetch("/api/school/finance/institutions", { cache: "no-store" });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "Could not load school administration access");
-    const rows = (data.institutions ?? []) as Institution[];
-    setInstitutions(rows);
-    if (!institutionId && rows.length) setInstitutionId(rows[0].institution_id);
-  }, [institutionId]);
-
   const loadWorkspace = useCallback(async (id: string) => {
     if (!id) return;
     const response = await fetch(`/api/school/admin?institutionId=${encodeURIComponent(id)}`, { cache: "no-store" });
@@ -198,7 +189,7 @@ export default function SchoolAdminPage() {
           <section className="space-y-5">
             <div className="rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-5">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="font-semibold">Institution members</h2><p className="mt-1 text-xs text-[var(--muted-foreground)]">{members.length} account(s) currently associated with this institution.</p></div></div>
-              <div className="mt-4 max-h-56 space-y-2 overflow-y-auto">{members.map((member) => <label key={member.user_id} className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-[var(--card-border)] p-3 text-sm"><span className="flex min-w-0 items-center gap-2"><input type="radio" name="institution-member" checked={selectedUserId === member.user_id} onChange={() => { setSelectedUserId(member.user_id); setSelectedRole(member.membership_role as (typeof ROLES)[number]); setAssignRole(member.membership_role as (typeof ROLES)[number]); }} /><span className="min-w-0"><span className="block truncate font-medium">{member.display_name}</span><span className="block text-xs text-[var(--muted-foreground)]">{member.membership_role} · {member.status}</span></span></span><span className="text-xs text-[var(--muted-foreground)]">{member.username ?? ""}</span></label>)}</div>
+              <div className="mt-4 max-h-56 space-y-2 overflow-y-auto">{members.map((member) => <label key={member.user_id} className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-[var(--card-border)] p-3 text-sm"><span className="flex min-w-0 items-center gap-2"><input type="radio" name="institution-member" checked={selectedUserId === member.user_id} onChange={() => { setSelectedUserId(member.user_id); const role = ROLES.includes(member.membership_role as (typeof ROLES)[number]) ? member.membership_role as (typeof ROLES)[number] : "student"; setSelectedRole(role); setAssignRole(role); }} /><span className="min-w-0"><span className="block truncate font-medium">{member.display_name}</span><span className="block text-xs text-[var(--muted-foreground)]">{member.membership_role} · {member.status}</span></span></span><span className="text-xs text-[var(--muted-foreground)]">{member.username ?? ""}</span></label>)}</div>
               {selectedUser && <div className="mt-4 space-y-3 rounded-xl bg-[var(--surface-2)] p-3">
                 <p className="text-sm font-medium">Selected: {selectedUser.display_name}</p>
                 <label className="block text-xs font-medium">Institution role<select value={selectedRole} onChange={(event) => setSelectedRole(event.target.value as (typeof ROLES)[number])} className="mt-1 w-full rounded-lg border border-[var(--card-border)] bg-[var(--background)] px-3 py-2 text-sm">{ROLES.map((role) => <option key={role} value={role}>{role}</option>)}</select></label>
