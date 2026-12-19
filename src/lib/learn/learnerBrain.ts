@@ -54,15 +54,17 @@ export async function rememberLearnerSignal(
       .select("id").eq("user_id", userId).contains("metadata", { eventId }).limit(1).maybeSingle();
     if (lookupError) {
       console.warn("[LEARN_BRAIN] idempotency lookup skipped", { eventType: signal.event_type, error: lookupError.message });
-      return;
+      return false;
     }
-    if (existing?.id) return;
+    if (existing?.id) return true;
   }
   const { error } = await supabase.from("learner_brain_events").insert(row);
   if (error) {
     // Memory is an enhancement, never a hard dependency for opening Learn.
     console.warn("[LEARN_BRAIN] memory write skipped", { eventType: signal.event_type, error: error.message });
+    return false;
   }
+  return true;
 }
 
 
