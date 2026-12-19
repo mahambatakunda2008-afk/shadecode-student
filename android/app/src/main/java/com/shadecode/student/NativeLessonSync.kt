@@ -19,6 +19,20 @@ internal data class NativeLessonPackPage(
 internal fun nativeLessonPackCheckpointMatches(savedRevision: Long, currentRevision: Long): Boolean =
     savedRevision >= 0 && savedRevision == currentRevision
 
+internal fun nativeLessonPackCursorIsValid(
+    scannedRows: Int,
+    cursorUpdatedAt: String?,
+    cursorId: String?,
+    maxRows: Int = 1_000,
+): Boolean {
+    if (scannedRows !in 0..maxRows) return false
+    return if (scannedRows == 0) {
+        cursorUpdatedAt == null && cursorId == null
+    } else {
+        !cursorUpdatedAt.isNullOrBlank() && !cursorId.isNullOrBlank()
+    }
+}
+
 
 internal fun nativeLessonUpdatedAtMillis(value: String, fallback: Long): Long =
     runCatching { java.time.Instant.parse(value).toEpochMilli() }.getOrDefault(fallback)
