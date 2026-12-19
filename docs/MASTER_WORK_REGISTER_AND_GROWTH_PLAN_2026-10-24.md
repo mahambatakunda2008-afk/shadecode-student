@@ -361,3 +361,18 @@ Source commits: `a8981ad735d2df1102930e1d94b72508c10c84dd`, `d5f9e5a741da8490d33
 - [ ] Integrate the shared endpoint into native clients.
 
 **Privacy rule:** A learner can only discover their own active institution memberships and retrieve their own fee ledger. Parent/guardian access is not implemented.
+
+
+## Implementation checkpoint: EICS-26, Android learner finance
+
+**Status:** In Progress. Committed:
+- [x] Native API method to discover the signed-in learner's active institution memberships.
+- [x] Native API method to retrieve only the signed-in learner's own ledger through secured database RPCs.
+- [x] BigInteger balance aggregation by currency.
+- [x] Native Compose fee account screen.
+- [x] Native route, back handling, and top-bar entry.
+- [ ] Run Android compilation, unit tests, and emulator smoke tests.
+- [ ] Add account-scoped offline cache with freshness metadata and sign-out clearing.
+- [ ] Extend to additional native clients.
+
+**Parity note:** Android uses the shared Supabase RPC authorization/data contract directly, while web uses authenticated Next.js routes over those RPCs. This provides backend semantics parity without falsely claiming a shared HTTP transport.
