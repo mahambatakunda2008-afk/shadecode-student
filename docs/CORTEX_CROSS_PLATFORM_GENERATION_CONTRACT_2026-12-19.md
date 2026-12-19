@@ -267,3 +267,12 @@ The Android lesson reader now records `lesson_opened` through the native memory 
 Compatibility refinement: existing `rememberLearnerSignal` callers retain their original `Promise<void>` API; the Web memory route opts into a separate explicit-result helper for retryable POST semantics.
 
 **Native UI follow-up:** the Android lesson reader now emits both `lesson_opened` and stable-ID `lesson_section_viewed` events. Section exposure is not treated as understanding. Check-in/active-reading duration instrumentation and offline event queueing remain open.
+
+
+## 2026-12-19 — Offline-safe native memory activity
+- Android caches the learner-owned subject label per account and subject for offline event attribution after an initial successful resolution.
+- Lesson-open and section-view signals are queued locally in Room before network delivery.
+- Event IDs are deterministic per account, lesson, event type and section, and conform to the server `le_[a-f0-9]{32}` idempotency contract.
+- The existing connectivity-constrained sync worker delivers events through authenticated `native-learn-memory`, including token-refresh handling.
+- These are exposure signals only. The app does not infer mastery from opening or viewing content.
+- Remaining: check-in UI, active-reading duration, offline cloud-memory context cache, queue retention policy and integration tests.
