@@ -171,7 +171,7 @@ The near-term goal is not the largest feature list or the highest registration c
 
 The cost-minimisation plan is maintained in [ZERO_COST_INFRASTRUCTURE_AND_AI_CAPACITY_PLAN_2026-12-19.md](ZERO_COST_INFRASTRUCTURE_AND_AI_CAPACITY_PLAN_2026-12-19.md). This is a proposed workstream, not an approved production migration.
 
-- [ ] Baseline actual 30-day MAU/DAU, request, transfer, database, storage, AI token, cache-hit, latency and error metrics.
+- [ ] Complete baseline actual 30-day MAU/DAU, page/API request, transfer, egress, provider quota and cache-hit metrics. Initial read-only Supabase/AI baseline captured 2026-12-19; see Section 12 of the zero-cost plan for measured figures and important caveats.
 - [ ] Map every dynamic Next.js route to a compatible target runtime; retain Node-only routes where needed.
 - [ ] Prototype the static site on Cloudflare Pages without DNS cutover.
 - [ ] Compare Pages/Workers against the existing Cloud Run container pilot and production rollback baseline.
