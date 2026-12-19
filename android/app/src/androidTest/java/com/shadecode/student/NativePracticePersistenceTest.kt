@@ -270,11 +270,11 @@ class NativePracticePersistenceTest {
                 )
                 db.lessons().savePackCheckpoint(initial)
                 db.lessons().persistPackPage(packKey, initial.copy(
-                    scannedRows=2L, cursorUpdatedAt="2026-12-19T00:00:02Z", cursorId="lesson-b",
+                    scannedRows=2L, cursorUpdatedAt="2026-12-19T00:00:03Z", cursorId="lesson-b",
                 ), listOf(lesson("lesson-a","Vectors A"), lesson("lesson-b","Vectors B")))
                 val first = db.lessons().packCheckpoint(packKey)!!
                 db.lessons().persistPackPage(packKey, first.copy(
-                    scannedRows=3L, cursorUpdatedAt="2026-12-19T00:00:03Z", cursorId="lesson-c",
+                    scannedRows=3L, cursorUpdatedAt="2026-12-19T00:00:02Z", cursorId="lesson-c",
                 ), listOf(lesson("lesson-c","Vectors C")))
                 val checkpoint = db.lessons().packCheckpoint(packKey)!!
                 assertEquals(3L, checkpoint.stagedLessonCount)
