@@ -115,7 +115,7 @@ class NativeLessonPackRoomTest {
             )
             dao.persistPackPage(
                 packKey = packKey,
-                checkpoint = checkpoint(packKey, "Vectors", scannedRows = 10),
+                checkpoint = checkpoint(packKey, "Vectors", scannedRows = 1),
                 lessons = listOf(firstPageLesson),
             )
 
@@ -125,7 +125,7 @@ class NativeLessonPackRoomTest {
             val rejected = runCatching {
                 dao.persistPackPage(
                     packKey = packKey,
-                    checkpoint = checkpoint(packKey, "Vectors", scannedRows = 9),
+                    checkpoint = checkpoint(packKey, "Vectors", scannedRows = 0),
                     lessons = listOf(
                         lesson(
                             id = "must-not-be-staged",
