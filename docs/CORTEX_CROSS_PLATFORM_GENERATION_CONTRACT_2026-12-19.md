@@ -265,3 +265,5 @@ The Android lesson reader now records `lesson_opened` through the native memory 
 **Event-write reliability alignment:** the shared Web learner-memory writer now returns an explicit persistence result. Web returns HTTP 503 when idempotency lookup or storage fails, matching the native Edge Function's retryable failure behavior; duplicate event IDs remain accepted as idempotent replays.
 
 Compatibility refinement: existing `rememberLearnerSignal` callers retain their original `Promise<void>` API; the Web memory route opts into a separate explicit-result helper for retryable POST semantics.
+
+**Native UI follow-up:** the Android lesson reader now emits both `lesson_opened` and stable-ID `lesson_section_viewed` events. Section exposure is not treated as understanding. Check-in/active-reading duration instrumentation and offline event queueing remain open.
