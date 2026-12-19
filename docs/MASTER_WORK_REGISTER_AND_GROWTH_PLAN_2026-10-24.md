@@ -325,3 +325,22 @@ Source commits: `a8981ad735d2df1102930e1d94b72508c10c84dd`, `d5f9e5a741da8490d33
 - [ ] Add native-client API integration and offline-safe draft queue.
 
 **Integrity note:** The system records school-entered financial evidence. It does not initiate payment or independently verify external settlement. Parent/guardian access is not enabled until the relationship/consent model is audited.
+
+
+## Implementation checkpoint: EICS-24, SCS Finance Desk
+
+**Status:** In Progress. Committed:
+- [x] Secure institution discovery for active administrator/staff memberships.
+- [x] Authenticated institution/learner discovery endpoint.
+- [x] Finance Desk web route at `/school-finance`.
+- [x] Fee-charge and reported-payment entry forms.
+- [x] Currency-separated balance summary and recent ledger activity.
+- [x] Explicit confirm/reject controls for pending payment reports.
+- [ ] Add a role-aware school-administration navigation entry without exposing finance tools to ordinary student accounts.
+- [ ] Apply migrations and test the schema/RPCs in a disposable Supabase project.
+- [ ] Run type-check, lint, unit tests, and browser acceptance.
+- [ ] Implement guardian relationship/consent model before parent access.
+- [ ] Implement native administration UI against the same shared APIs.
+- [ ] Add offline drafts, idempotent synchronization, and conflict handling.
+
+**Verification boundary:** GitHub confirms the source commits only. No successful build, test run, database migration application, browser session, or live deployment has been verified in this execution. Keep EICS-22, EICS-23, and EICS-24 In Progress.
