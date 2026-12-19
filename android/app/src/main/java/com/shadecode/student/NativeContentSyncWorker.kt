@@ -56,15 +56,75 @@ class NativeContentSyncWorker(
                 if (!canDownloadNextPage()) throw NativeContentSyncPausedException()
                 val savedCursor = database.lessonSync().state(subject.id)
                 if (savedCursor == null) {
-                    // Establish the cursor before the snapshot. Any change committed
-                    // during the snapshot is replayed on the next incremental pass.
+                    // The first full-subject snapshot uses the same durable staging
+                    // protocol as an explicitly downloaded topic pack. A pause or
+                    // process death therefore resumes from the last committed page.
+                    val packKey = NativeLessonPackWorker.packStorageKey(
+                        subject.id,
+                        SUBJECT_SNAPSHOT_TOPIC,
+                    )
                     val watermark = api.loadLessonChangeWatermark(activeSession, subject.id)
-                    val remoteLessons = api.loadLessons(activeSession, subject.id) {
-                        canDownloadNextPage()
+                    val previousCheckpoint = database.lessons().packCheckpoint(packKey)
+                    val checkpoint = if (
+                        previousCheckpoint == null ||
+                        previousCheckpoint.subjectId != subject.id ||
+                        previousCheckpoint.topic != SUBJECT_SNAPSHOT_TOPIC ||
+                        !nativeLessonPackCheckpointMatches(previousCheckpoint.revision, watermark)
+                    ) {
+                        database.lessons().resetPackTransfer(packKey)
+                        NativeLessonPackCheckpointEntity(
+                            packKey = packKey,
+                            subjectId = subject.id,
+                            topic = SUBJECT_SNAPSHOT_TOPIC,
+                            revision = watermark,
+                            scannedRows = 0,
+                            cursorUpdatedAt = null,
+                            cursorId = null,
+                        ).also { database.lessons().savePackCheckpoint(it) }
+                    } else {
+                        previousCheckpoint
                     }
-                    val completedUsage = NativeDataUsageTracker.sample(applicationContext)
-                    if (!completedUsage.supported || completedUsage.budgetReached) return
-                    database.lessonSync().replaceSnapshot(subject.id, remoteLessons, watermark)
+
+                    api.loadLessons(
+                        session = activeSession,
+                        subjectId = subject.id,
+                        pageSize = 10,
+                        canContinue = ::canDownloadNextPage,
+                        initialScannedRows = checkpoint.scannedRows,
+                        initialCursorUpdatedAt = checkpoint.cursorUpdatedAt,
+                        initialCursorId = checkpoint.cursorId,
+                        onPage = { page ->
+                            // Commit page content and cursor together before fetching
+                            // another page. Re-fetching an uncommitted page is safe.
+                            kotlinx.coroutines.runBlocking(Dispatchers.IO) {
+                                if (!canDownloadNextPage()) throw NativeContentSyncPausedException()
+                                database.lessons().persistPackPage(
+                                    packKey = packKey,
+                                    checkpoint = NativeLessonPackCheckpointEntity(
+                                        packKey = packKey,
+                                        subjectId = subject.id,
+                                        topic = SUBJECT_SNAPSHOT_TOPIC,
+                                        revision = watermark,
+                                        scannedRows = page.scannedRows,
+                                        cursorUpdatedAt = page.cursorUpdatedAt,
+                                        cursorId = page.cursorId,
+                                    ),
+                                    lessons = page.lessons,
+                                )
+                            }
+                        },
+                    )
+
+                    if (!canDownloadNextPage()) throw NativeContentSyncPausedException()
+                    // The snapshot is publishable only if no server-side lesson
+                    // mutation occurred while its pages were being downloaded.
+                    val finalWatermark = api.loadLessonChangeWatermark(activeSession, subject.id)
+                    if (!nativeLessonPackCheckpointMatches(watermark, finalWatermark)) {
+                        database.lessons().resetPackTransfer(packKey)
+                        throw IllegalStateException("The subject changed during its initial download. Retrying a fresh snapshot.")
+                    }
+                    if (!canDownloadNextPage()) throw NativeContentSyncPausedException()
+                    database.lessons().publishStagedSubject(packKey, subject.id, watermark)
                     continue
                 }
 
@@ -124,6 +184,7 @@ class NativeContentSyncWorker(
         private const val INITIAL_WORK_PREFIX = "shadecode-content-initial-v2-"
         private const val LEGACY_PERIODIC_WORK_PREFIX = "shadecode-content-refresh-"
         private const val PERIODIC_WORK_PREFIX = "shadecode-content-refresh-v2-"
+        private const val SUBJECT_SNAPSHOT_TOPIC = "__full_subject_snapshot__"
 
         fun schedule(context: Context, accountId: String) {
             if (accountId.isBlank()) return
