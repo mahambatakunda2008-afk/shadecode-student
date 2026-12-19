@@ -121,5 +121,5 @@ export function convertMoney(
 }
 
 export const defaultMinorUnitDigits: Readonly<Record<string, number>> = Object.freeze({
-  USD: 2, ZWG: 2, ZAR: 2, BWP: 2, KES: 2, NGN: 2, GHS: 2, GBP: 2, EUR: 2,
+  JPY: 0, KRW: 0, USD: 2, ZWG: 2, ZAR: 2, BWP: 2, KES: 2, NGN: 2, GHS: 2, GBP: 2, EUR: 2,
 });
