@@ -158,3 +158,20 @@ Dashboard inspection showed two runtime secrets (AMBASSADOR_ADMIN_SECRET and CRO
 The main-site branch uses Next.js, React 19, vinext and the Cloudflare Vite plugin, with Node 26 declared for local tooling. The Cloudflare deployment is therefore a distinct compatibility track. Validate route coverage, form/API behaviour, caching, runtime secrets, observability and rollback before treating it as equivalent to the standard Next.js/Vercel deployment.
 
 Do not redirect the main domain or assume the Worker is a complete backend replacement solely because its production environment is deployed. Confirm all user journeys and external dependencies first.
+
+## Additional cost-minimisation proposal (2026-12-19)
+
+A separate, more aggressive $0-first capacity proposal is now documented in [ZERO_COST_INFRASTRUCTURE_AND_AI_CAPACITY_PLAN_2026-12-19.md](ZERO_COST_INFRASTRUCTURE_AND_AI_CAPACITY_PLAN_2026-12-19.md).
+
+This proposal evaluates Cloudflare Pages for static assets and compatible edge routes, Supabase Free, R2 and a quota-aware multi-provider AI gateway. It is **not yet a production host decision** and does not replace the existing Cloud Run container pilot. The reason is technical: the current Next.js app has Node-specific dependencies, long-running API routes, auth/cookie flows and scheduled work that cannot be assumed to run unchanged on Pages/Workers.
+
+The cost proposal also corrects several overstatements in the submitted estimate:
+- Pages static assets are free/unlimited, but Pages Functions consume the shared Workers Free request allowance (100,000/day).
+- Supabase Free currently lists 50,000 MAU, 500 MB database, 5 GB uncached + 5 GB cached egress, and 1 GB file storage; inactivity pausing remains a reliability risk.
+- Cloudflare Workers AI is 10,000 Neurons/day, not 10,000 generic requests.
+- OpenRouter's default free-model allowance is 50 requests/day; 1,000/day requires at least USD 10 of credits and is therefore not a $0 allowance.
+- Groq limits are model/account-specific; the current published free row for gpt-oss-120b shows 100 requests/day and 200K tokens/day, not a universal 1,000 requests/day.
+- Gemini limits are project/model-specific and must be read from AI Studio; free-tier data-use terms require a separate privacy review.
+- The proposed 70%+ token saving is a hypothesis to measure, not a guarantee.
+
+No migration, DNS cutover, new provider key, paid activation or production data movement is authorised. The existing production baseline and rollback path remain untouched until route parity, load tests, security review and cost measurements pass.
