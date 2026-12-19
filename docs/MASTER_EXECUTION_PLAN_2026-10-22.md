@@ -325,3 +325,5 @@ This is an implementation checkpoint, not a release-complete parity claim. No pr
 **13.9 follow-up:** aligned Web and native learner-memory POST acceptance semantics. Storage/idempotency failures now return a retryable 503 on both transports; duplicate stable event IDs remain accepted without a second insert.
 
 Compatibility refinement: existing `rememberLearnerSignal` callers retain their original `Promise<void>` contract. The Web memory route uses the new explicit-result helper to return retryable failures consistently with native.
+
+**13.9 follow-up:** Android's lesson reader now also emits a stable-ID `lesson_section_viewed` signal for the active block. It is treated as exposure only; no mastery inference is made. Check-in and active-reading duration events still await UI instrumentation, and events created while offline are not yet queued.
