@@ -165,16 +165,16 @@ class NativeApi {
     ): List<NativeLessonEntity> {
         require(pageSize in 1..LESSON_PAGE_SIZE)
         require(initialScannedRows in 0..NATIVE_MAX_OFFLINE_LESSON_ROWS)
-        require(nativeLessonPackCursorIsValid(initialScannedRows, initialCursorUpdatedAt, initialCursorId, MAX_LESSON_ROWS)) {
+        require(nativeLessonPackCursorIsValid(initialScannedRows, initialCursorUpdatedAt, initialCursorId, NATIVE_MAX_OFFLINE_LESSON_ROWS)) {
             "The saved lesson snapshot cursor is incomplete or outside the supported row limit."
         }
         val result = mutableListOf<NativeLessonEntity>()
         var scannedRows = initialScannedRows
         var cursorUpdatedAt = initialCursorUpdatedAt
         var cursorId = initialCursorId
-        while (scannedRows <= MAX_LESSON_ROWS) {
+        while (scannedRows <= NATIVE_MAX_OFFLINE_LESSON_ROWS) {
             if (!canContinue()) throw NativeContentSyncPausedException()
-            val pageLimit = nativeLessonPageLimit(scannedRows, pageSize, MAX_LESSON_ROWS)
+            val pageLimit = nativeLessonPageLimit(scannedRows, pageSize, NATIVE_MAX_OFFLINE_LESSON_ROWS)
             val cursorFilter = if (cursorUpdatedAt != null && cursorId != null) {
                 nativeLessonKeysetFilter(cursorUpdatedAt, cursorId)
             } else ""
@@ -182,7 +182,7 @@ class NativeApi {
             val path = "/rest/v1/learn_lessons?select=id,subject_id,topic,title,description,difficulty,blocks,progress,updated_at" +
                 "&user_id=eq.${session.userId}&subject_id=eq.$subjectId$topicFilter&order=updated_at.desc,id.asc&limit=$pageLimit$cursorFilter"
             val array = JSONArray(request("GET", path, accessToken = session.accessToken))
-            if (nativeLessonSnapshotOverflowed(scannedRows, array.length(), MAX_LESSON_ROWS)) {
+            if (nativeLessonSnapshotOverflowed(scannedRows, array.length(), NATIVE_MAX_OFFLINE_LESSON_ROWS)) {
                 throw IllegalStateException("This topic has more than 1,000 lessons. The offline pack was left unchanged.")
             }
             val pageLessons = mutableListOf<NativeLessonEntity>()
