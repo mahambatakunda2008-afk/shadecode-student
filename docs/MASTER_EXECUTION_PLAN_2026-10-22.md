@@ -268,3 +268,17 @@ The split pipeline is a verified parity risk. No generation flow was replaced an
 - [ ] Unify the active Web and Android generation application/provider contract without routing Android through hosted Next.js.
 - [ ] Add equivalent Android learner-context GET/POST operations for `/api/learn/memory`.
 - [ ] Preserve durable Web checkpoints and Android native pending-save recovery while sharing orchestration/quality policy.
+
+
+### 13.6 Shared Cortex request-contract implementation (2026-12-19)
+
+- [x] Added a runtime-neutral v1 lesson-generation request validator shared by Next.js and Supabase Edge Functions.
+- [x] Applied it to active Web `POST /api/learn` lesson requests and Android `native-learn-generate`.
+- [x] Updated Web section/persist/pending-sync requests and Android generation requests to send `contractVersion: 1`.
+- [x] Added request-shape, UUID, bounds, difficulty and version-rejection tests.
+- [ ] Verify TypeScript, lint, Vitest, Next build and Android workflows on the resulting commits.
+- [ ] Unify provider orchestration and generation quality policy without routing Android through hosted Next.js.
+- [ ] Align response/error schemas, curriculum/evidence retrieval and durable job/checkpoint semantics.
+- [ ] Implement Android learner-context memory GET/POST parity with offline-safe snapshots.
+
+This milestone is request-envelope parity only. Provider/runtime parity remains incomplete.
