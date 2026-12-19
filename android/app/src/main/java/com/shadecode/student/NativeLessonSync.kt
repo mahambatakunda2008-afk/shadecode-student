@@ -163,6 +163,31 @@ internal fun nativeLessonTopicCatalogCursorFilter(topic: String, id: String): St
 internal fun nativeLessonTopicFilter(topic: String): String =
     "&topic=eq." + java.net.URLEncoder.encode(nativePostgrestQuotedValue(topic), "UTF-8").replace("+", "%20")
 
+internal data class NativeLessonTopicManifest(
+    val topic: String,
+    val lessonCount: Long,
+    val estimatedBytes: Long,
+)
+
+internal fun parseNativeLessonTopicManifest(rows: org.json.JSONArray, maxTopics: Int = 500): List<NativeLessonTopicManifest> {
+    require(maxTopics in 1..500)
+    require(rows.length() <= maxTopics) { "This subject has too many topics for one compact catalogue. Narrow the subject selection." }
+    val manifests = mutableListOf<NativeLessonTopicManifest>()
+    val seen = mutableSetOf<String>()
+    for (index in 0 until rows.length()) {
+        val row = rows.optJSONObject(index) ?: error("The topic catalogue contains an invalid row.")
+        val topic = row.optString("topic").trim()
+        val count = row.optLong("lesson_count", -1L)
+        val bytes = row.optLong("estimated_bytes", -1L)
+        require(topic.isNotBlank() && topic != "null" && seen.add(topic.lowercase())) {
+            "The topic catalogue contains a duplicate or empty topic."
+        }
+        require(count > 0 && bytes >= 0) { "The topic catalogue contains invalid size metadata." }
+        manifests += NativeLessonTopicManifest(topic, count, bytes)
+    }
+    return manifests.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.topic })
+}
+
 internal data class NativeLessonChangePage(
     val nextRevision: Long,
     val rowCount: Int,
