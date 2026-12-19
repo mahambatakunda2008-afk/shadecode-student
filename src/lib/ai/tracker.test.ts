@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { calculateCost, getModelCost } from "./tracker";
+import { calculateCost, getModelCost, setModelCost } from "./tracker";
 
 describe("AI usage pricing", () => {
   it("calculates a cost for a model with an explicitly configured rate", () => {
-    expect(calculateCost("gpt-4o-mini", 1_000_000, 1_000_000)).toBeCloseTo(0.75);
-    expect(getModelCost("gpt-4o-mini")).toEqual({ input: 0.15, output: 0.6 });
+    setModelCost("test-priced-model", 0.15, 0.6);
+    expect(calculateCost("test-priced-model", 1_000_000, 1_000_000)).toBeCloseTo(0.75);
+    expect(getModelCost("test-priced-model")).toEqual({ input: 0.15, output: 0.6 });
   });
 
   it("does not invent a generic OpenRouter price for an unpriced model", () => {
