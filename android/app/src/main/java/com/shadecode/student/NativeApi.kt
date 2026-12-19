@@ -7,6 +7,18 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 class NativeApi {
+    /** Resolve a learner-owned subject name for memory events emitted by an offline-capable lesson reader. */
+    fun loadSubjectName(session: NativeSession, subjectId: String): String? {
+        val rows = JSONArray(request(
+            "GET",
+            "/rest/v1/subjects?select=name&id=eq.$subjectId&user_id=eq.${session.userId}&limit=1",
+            accessToken = session.accessToken,
+            connectTimeoutMs = 8_000,
+            readTimeoutMs = 10_000,
+        ))
+        return rows.optJSONObject(0)?.optString("name")?.trim()?.takeIf { it.isNotBlank() }
+    }
+
     /** Load private cross-device learner context through the authenticated native Edge Function. */
     fun loadLearnerMemoryContext(session: NativeSession, subject: String, topic: String): String {
         val query = "subject=" + java.net.URLEncoder.encode(subject.take(120), Charsets.UTF_8.name()) +
@@ -33,7 +45,7 @@ class NativeApi {
         require(eventType in setOf("lesson_opened", "lesson_checkin", "lesson_section_viewed", "lesson_reading_time")) {
             "Unsupported learner memory event."
         }
-        if (eventType != "lesson_opened") require(!eventId.isNullOrBlank()) {
+        if (eventType != "lesson_opened") require(!eventId.isNullOrBlank() && Regex("^le_[a-f0-9]{32}$").matches(eventId)) {
             "A canonical event identity is required."
         }
         val body = JSONObject()
