@@ -64,6 +64,7 @@ internal fun StudentDestinationHost(
     var showNotifications by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showAnnouncements by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showSchoolMessages by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var showStudentFinance by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var selectedConversationId by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     var selectedAnnouncementId by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     var unreadNotifications by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -80,6 +81,7 @@ internal fun StudentDestinationHost(
         showNotifications = route == "notifications"
         showAnnouncements = route == "announcements" || route.startsWith("announcements/")
         showSchoolMessages = route == "school-messages" || route.startsWith("school-messages/")
+        showStudentFinance = route == "my-school-finance"
         selectedConversationId = route.substringAfter("school-messages/", "").takeIf { it.matches(Regex("[0-9a-fA-F-]{36}")) }
         selectedAnnouncementId = route.substringAfter("announcements/", "").takeIf { it.matches(Regex("[0-9a-fA-F-]{36}")) }
     }
@@ -96,11 +98,12 @@ internal fun StudentDestinationHost(
         }
     }
 
-    androidx.activity.compose.BackHandler(enabled = showNotifications || showAnnouncements || showSchoolMessages || showExamHub || showExamSimulation || showVirtualLab || showTasks) {
+    androidx.activity.compose.BackHandler(enabled = showNotifications || showAnnouncements || showSchoolMessages || showStudentFinance || showExamHub || showExamSimulation || showVirtualLab || showTasks) {
         when {
             showNotifications -> showNotifications = false
             showAnnouncements -> { showAnnouncements = false; selectedAnnouncementId = null }
             showSchoolMessages -> { showSchoolMessages = false; selectedConversationId = null }
+            showStudentFinance -> showStudentFinance = false
             showVirtualLab -> showVirtualLab = false
             showTasks -> showTasks = false
             showExamSimulation -> showExamSimulation = false
@@ -124,6 +127,7 @@ internal fun StudentDestinationHost(
                 ) {
                     Text("Shadecode Student", style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.weight(1f))
+                    TextButton(onClick = { showStudentFinance = true }) { Text("Fees") }
                     IconButton(onClick = { showSchoolMessages = true; selectedConversationId = null }) {
                         Icon(Icons.Default.Email, contentDescription = "Teacher messages")
                     }
@@ -152,6 +156,10 @@ internal fun StudentDestinationHost(
                 padding = padding, session = session, api = api,
                 initialConversationId = selectedConversationId,
                 onBack = { showSchoolMessages = false; selectedConversationId = null },
+            )
+            showStudentFinance -> NativeMySchoolFinanceScreen(
+                padding = padding, session = session, api = api,
+                onBack = { showStudentFinance = false },
             )
             showAnnouncements -> NativeAnnouncementsScreen(
                 padding = padding,
