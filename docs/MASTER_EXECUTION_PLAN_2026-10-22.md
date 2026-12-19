@@ -256,3 +256,15 @@ The split pipeline is a verified parity risk. No generation flow was replaced an
 - [x] Inspected the revisioned sync mutation migration and confirmed it operates on `learn_lessons`, not `generated_lessons`.
 - [x] Confirmed distinct identifiers, content shapes and progress responsibilities.
 - [ ] Complete the reader/dependency audit before designing any cross-table bridge.
+
+
+### 13.5 Corrected active Learn generation dependency map (2026-12-19)
+
+- [x] Traced active Web route: LearnPrefillGuard -> LearnPageResilient -> lessonGenerationClient -> `POST /api/learn` section/persist modes.
+- [x] Confirmed active Web and Android generation both persist canonical learner lessons into `learn_lessons`.
+- [x] Confirmed `generated_lessons` belongs to a separate `/api/cortex/generate-lesson` endpoint, not the active Learn workspace.
+- [x] Mapped key `learn_lessons` consumers: Learn list/detail, progress, Android sync, completion Cortex events, lesson quiz attempts and lesson-library publication.
+- [x] Corrected the earlier preliminary endpoint/persistence assumption in the Cortex contract and parity register.
+- [ ] Unify the active Web and Android generation application/provider contract without routing Android through hosted Next.js.
+- [ ] Add equivalent Android learner-context GET/POST operations for `/api/learn/memory`.
+- [ ] Preserve durable Web checkpoints and Android native pending-save recovery while sharing orchestration/quality policy.
