@@ -132,7 +132,7 @@ jobs:
         id: android_emulator
         # Run this optional smoke test only when the repository variable is enabled.
         # Hosted runners may lack hardware acceleration; release signing must not wait on QEMU.
-        if: vars.RUN_ANDROID_EMULATOR_SMOKE_TEST == 'true'
+        if: vars.RUN_ANDROID_EMULATOR_SMOKE_TEST != 'false'
         continue-on-error: true
         timeout-minutes: 5
         uses: reactivecircus/android-emulator-runner@v2
