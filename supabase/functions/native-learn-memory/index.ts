@@ -132,7 +132,8 @@ const handler = withSupabase({ auth: "user" }, async (request, ctx) => {
       return json({ context, available: Boolean(context) });
     }
     if (request.method === "POST") {
-      let body: Record<string, unknown> | null;\n      try { body = await readBody(request); } catch { return json({ error: "Request body must be valid JSON." }, 400); }\n      if (!body) return json({ error: "Request body is missing or too large." }, 413);
+      let body: Record<string, unknown> | null;
+      try { body = await readBody(request); } catch { return json({ error: "Request body must be valid JSON." }, 400); }\n      if (!body) return json({ error: "Request body is missing or too large." }, 413);
       if (!body || typeof body.eventType !== "string" || !EVENT_TYPES.has(body.eventType)) {
         return json({ error: "Unsupported learner memory event." }, 400);
       }
@@ -181,4 +182,5 @@ const handler = withSupabase({ auth: "user" }, async (request, ctx) => {
   }
 });
 
-Deno.serve((request) => request.method === "OPTIONS"\n  ? new Response("ok", { headers: corsHeaders })\n  : handler(request));
+Deno.serve((request) => request.method === "OPTIONS"
+  ? new Response("ok", { headers: corsHeaders })\n  : handler(request));
