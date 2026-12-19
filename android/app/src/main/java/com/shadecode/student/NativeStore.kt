@@ -276,6 +276,15 @@ class NativeStore(private val context: Context) {
     }
 
 
+    suspend fun cacheLearnerSubjectName(accountId: String, subjectId: String, subjectName: String) {
+        if (accountId.isBlank() || subjectId.isBlank() || subjectName.isBlank()) return
+        context.nativeStore.edit { it[stringPreferencesKey("learner_subject_name_${accountId}_${subjectId}")] = subjectName.take(120) }
+    }
+
+    suspend fun readCachedLearnerSubjectName(accountId: String, subjectId: String): String? =
+        context.nativeStore.data.first()[stringPreferencesKey("learner_subject_name_${accountId}_${subjectId}")]
+            ?.takeIf { it.isNotBlank() }
+
     /** Durable, account-scoped queue for changes created while the network is unavailable. */
     suspend fun enqueuePendingOperation(accountId: String, operation: String, payload: JSONObject): NativePendingOperation {
         val item = NativePendingOperation(
