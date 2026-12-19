@@ -289,7 +289,7 @@ Commits:
 
 The cache route matcher deliberately excludes fixed Learn routes such as history, paper, subjects, tutorials and components. The lesson-page cache is retained during worker activation and removed on sign-out alongside authenticated page and RSC caches. The warming request is fire-and-forget after the local save, so it cannot delay or invalidate the saved lesson.
 
-**Verification status:** code and tests are committed, but not yet CI-verified. The latest main CI run is queued at run [10776](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/50532844370). The Android workflow for that same SHA was cancelled during the rapid sequence of main commits; no Android build result is claimed. The commit status also reports the existing Vercel integration failure, “Account is blocked,” which is separate from GitHub CI.
+**Verification status:** code and tests are committed, but not yet CI-verified. The latest main SHA after this documentation update is `b423fe004db0796443607606f9eb368bb73ae3de`. Its CI run [10794](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/50532934274) is still queued. Its Android workflow run [4355](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/50532934298) was cancelled before producing jobs or artifacts during the rapid sequence of main commits; no Android build result is claimed. The commit status also reports the existing Vercel integration failure, “Account is blocked,” which is separate from GitHub CI.
 
 ### #703 quiz-retake failure
 
