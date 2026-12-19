@@ -260,3 +260,5 @@ Remaining before parity can be declared complete:
 
 No remote function deployment, production database change or provider setting change was performed in this implementation step.
 
+The Android lesson reader now records `lesson_opened` through the native memory transport after resolving the learner-owned subject name. It does not block lesson rendering and treats network failure as non-fatal. Other activity event types are accepted by the API client but await UI integration and offline queueing.
+
