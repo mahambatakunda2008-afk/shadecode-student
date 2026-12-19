@@ -25,7 +25,7 @@ describe("native learner memory transport contract", () => {
     expect(edge).toContain('UUID_EVENT_RE.test(body.eventId)');
     expect(edge).toContain('.contains("metadata", { eventId })');
     expect(edge).toContain("12_000");
-    expect(edge).toContain('Cache-Control');
+    expect(edge).toContain('"cache-control": "private, no-store, max-age=0"');
     expect(edge).toContain('event_type: body.eventType');
   });
 
