@@ -35,7 +35,7 @@ cd android
 ./gradlew assembleDebug
 ```
 
-The Android release workflow always produces an unsigned debug APK for preview/testing. Once the persistent signing secrets are configured, it also builds a signed release APK and Play Store AAB, generates a SHA-256 checksum manifest, and attaches these files to a tagged GitHub release. The signed path has not yet been verified by a production-signed build.
+The Android release workflow always produces an unsigned debug APK for preview/testing. With the persistent signing secrets configured, it also builds a signed release APK and Play Store AAB, verifies their signatures and Android package metadata, and generates a SHA-256 checksum manifest. This signed build path was successfully verified in Android workflow run [#4022](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/50395129364) for source commit `711d9d24ea4556c2523d406cbddbdc098d3bd81c` on 2026-12-19. The APK, AAB and checksum manifest are available from that run's artifacts. The emulator smoke test was skipped in run #4022; a subsequent workflow change (commit `5f84dbac7f56be6a148fd23d35e5d0142de058cf`) makes the emulator install-and-launch check run by default. A successful signed build is not the same as a real-device acceptance test or a published tagged GitHub release.
 
 ## Production signing
 
