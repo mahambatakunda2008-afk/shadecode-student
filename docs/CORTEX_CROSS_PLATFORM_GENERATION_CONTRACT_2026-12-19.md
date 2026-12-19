@@ -127,3 +127,15 @@ The current Web generation route writes `generated_lessons`; Android sync writes
 - retention, RLS and duplicate/replay constraints.
 
 Do not choose one table or add a migration until that dependency map is verified. The target should provide one canonical learner-facing lesson identity/progress model, with any generated-content cache or provenance table clearly separated from canonical lesson state.
+
+
+## 8. Persistence schema evidence (2026-12-19)
+
+Migration inspection confirms these are deliberately distinct schemas, not merely different names for the same table:
+
+- `generated_lessons` uses a text primary key (the Web generator creates `lesson_<timestamp>_<random>` IDs), stores `content` and `metadata` JSONB, format and validation score, and has owner-scoped RLS for select/insert/delete.
+- `learn_lessons` uses UUID primary keys, subject ownership, structured `blocks`, integer progress and update timestamps. It is part of the native sync contract.
+- The sync mutation function supports `learn_lessons` content writes and separate progress-only updates. It protects ownership, revision conflicts and replay semantics, and explicitly prevents a progress-delete operation from deleting the parent lesson.
+- The generated lesson sync migration does not sync the `generated_lessons` table. It manages `learn_lessons` records.
+
+Therefore, a single canonical lesson model cannot be assumed from the existing schema. The safest immediate direction is to keep generated-content provenance/cache and canonical learner lesson/progress as explicitly separate concepts, then define a tested bridge only if product readers require one. The earlier proposal to converge persistence into one table is not approved by this evidence and must not be implemented without a full reader/dependency audit.
