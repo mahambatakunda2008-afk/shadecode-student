@@ -304,3 +304,19 @@ This milestone is request-envelope parity only. Provider/runtime parity remains 
 
 The green Web CI run verifies repository checks only. Android release readiness, complete memory parity, provider parity and the scheduled outbox remain open.
 
+### 13.9 Native Learn memory transport implementation (2026-12-19)
+
+- [x] Added authenticated `native-learn-memory` Supabase Edge Function with GET context and POST lesson-activity operations.
+- [x] Added server-side signed-in user verification, learner-subject authorization, request-size bounds and an allow-listed event schema.
+- [x] Added idempotency checks for stable non-open activity event IDs.
+- [x] Added Android NativeApi methods for learner context reads and activity writes.
+- [x] Wired native lesson generation to use cross-device memory when available without making generation depend on the memory service.
+- [x] Added source-level contract tests for the native transport and generation integration.
+- [ ] Verify CI, including Android build, on the new implementation.
+- [ ] Wire native lesson screens to emit open/check-in/section/read-time events.
+- [ ] Add timestamped cloud-memory snapshots with safe offline behavior.
+- [ ] Run isolated Supabase integration tests for cross-user isolation, subject authorization and idempotency.
+- [ ] Deploy the Edge Function only after CI and explicit release approval.
+
+This is an implementation checkpoint, not a release-complete parity claim. No production Edge Function deployment or database mutation was performed.
+
