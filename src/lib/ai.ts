@@ -393,7 +393,7 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
           // spend several seconds rediscovering the same outage.
           throw new ProviderRequestError(
             `Gemini HTTP 503: ${detail}`,
-            parseRetryAfterMs(res.headers.get("retry-after")) ?? 90_000,
+            parseRetryAfterMs(res.headers?.get?.("retry-after") ?? null) ?? 90_000,
           );
         }
         throw new Error(`Gemini HTTP ${res.status}: ${detail}`);
