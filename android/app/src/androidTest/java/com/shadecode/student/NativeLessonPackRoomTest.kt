@@ -150,6 +150,29 @@ class NativeLessonPackRoomTest {
         }
     }
 
+    @Test
+    fun rejectedKeysetCursorRegressionPreservesCommittedPageAndCursor() = runBlocking {
+        val accountId = "lesson-pack-cursor-${UUID.randomUUID()}"
+        val databaseName = NativeDatabase.databaseName(accountId)
+        context.deleteDatabase(databaseName)
+        val database = NativeDatabase.get(context, accountId)
+        try {
+            val dao = database.lessons()
+            val packKey = NativeLessonPackWorker.packStorageKey("subject-a", "Vectors")
+            dao.persistPackPage(packKey, checkpoint(packKey, "Vectors", scannedRows = 1), listOf(lesson("cursor-first", "Vectors", "First valid lesson.")))
+            val committed = requireNotNull(dao.packCheckpoint(packKey))
+            val staged = dao.stagedPackLessons(packKey)
+            val regression = committed.copy(scannedRows = 2, cursorUpdatedAt = "2026-12-20T00:00:00Z", cursorId = "cursor-later")
+            val rejected = runCatching { dao.persistPackPage(packKey, regression, listOf(lesson("cursor-regression", "Vectors", "Must not be staged."))) }
+            assertFalse(rejected.isSuccess)
+            assertEquals(committed, dao.packCheckpoint(packKey))
+            assertEquals(staged, dao.stagedPackLessons(packKey))
+        } finally {
+            database.close()
+            context.deleteDatabase(databaseName)
+        }
+    }
+
     private fun checkpoint(
         packKey: String,
         topic: String,
