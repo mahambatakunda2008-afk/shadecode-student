@@ -49,6 +49,37 @@ export function parseMajorAmount(value: string, currency: string, minorUnitDigit
   return money(match[1] === "-" ? -absolute : absolute, currency);
 }
 
+/** Format integer minor units without converting large balances through floating point. */
+export function formatMinorUnits(minor: string | bigint | number, currency: string, locale = "en"): string {
+  const code = currencyCode(currency);
+  const digits = defaultMinorUnitDigits[code] ?? 2;
+  if (typeof minor === "number" && !Number.isSafeInteger(minor)) {
+    throw new Error("Money amount must be a safe integer in minor units");
+  }
+  const raw = typeof minor === "bigint" ? minor.toString() : String(minor);
+  if (!/^-?\d+$/.test(raw)) throw new Error("Minor-unit amount must be an integer");
+  const value = BigInt(raw);
+  const negative = value < 0n;
+  const absolute = negative ? -value : value;
+  const scale = 10n ** BigInt(digits);
+  const whole = absolute / scale;
+  const fraction = (absolute % scale).toString().padStart(digits, "0");
+  const groupedWhole = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(whole);
+  const parts = new Intl.NumberFormat(locale, {
+    style: "currency", currency: code,
+    minimumFractionDigits: digits, maximumFractionDigits: digits,
+  }).formatToParts(negative ? -1 : 0);
+  let integerWritten = false;
+  return parts.map((part) => {
+    if (part.type === "integer" && !integerWritten) {
+      integerWritten = true;
+      return groupedWhole;
+    }
+    if (part.type === "fraction") return fraction;
+    return part.value;
+  }).join("");
+}
+
 export function formatMoney(value: Money, locale = "en"): string {
   const digits = defaultMinorUnitDigits[value.currency] ?? 2;
   return new Intl.NumberFormat(locale, {
