@@ -296,7 +296,7 @@ Do not present one-time setup fees or gross payment volume as recurring software
 | EICS-18 | Assess capped revision-programme pilot | Planned | Safeguarding plan, delivery cap, budget, learning measures and go/no-go decision |
 | EICS-19 | Complete payment-provider commercial and technical assessment | Planned | Provider capability/terms matrix, sandbox findings, fee-flow map and legal review |
 | EICS-20 | Establish per-stream revenue and contribution-margin reporting | Planned | Separate recurring, setup, content, programme and partner revenue reporting |
-| EICS-21 | Establish hardware deferral and exception criteria | Planned | Written working-capital, warranty, demand and margin approval gates |
+| EICS-21 | Establish hardware deferral and exception criteria | Planned | Written working-capital, warranty, demand and margin approval gates |\n| EICS-22 | Implement shared exact-money and auditable FX primitives | In Progress | Shared TypeScript module, deterministic tests, explicit currency/rate provenance and safe integer boundaries |
 
 ## 14. Execution priority for near-term cash flow
 
@@ -307,3 +307,15 @@ Do not present one-time setup fees or gross payment volume as recurring software
 5. Defer inventory-heavy hardware and unrelated labour-intensive services.
 
 **Decision rule:** Choose the next revenue experiment by expected contribution margin, time-to-cash, founder hours, execution risk, customer value, and strategic pull-through into SCS/Student—not headline revenue or assumed margin percentages.
+
+
+## 15. Implementation has started
+
+The first shared software foundation is now in the repository:
+
+- `src/lib/money/currency.ts` defines integer-minor-unit money values, strict decimal parsing, formatting, and explicit-ratio FX conversion.
+- `src/lib/money/currency.test.ts` covers parsing, precision rejection, conversion, half-away-from-zero rounding, and rate validation.
+- No exchange rate is fetched, assumed, or hardcoded as a live market rate. Callers must supply the rate, effective timestamp, and source.
+- This is a domain foundation, not a payment processor, fee ledger, settlement system, or complete SCS finance module. Those require subsequent schema, API, permission, UI, offline-sync, and integration work.
+
+**Implementation status:** EICS-03 and EICS-05 are In Progress. EICS-22 is In Progress. Tests have been authored but still require execution in the project environment before acceptance.
