@@ -105,3 +105,25 @@ The server derives the authenticated user from the verified access token. It mus
 - No production database migration or deployment is implied by this design note.
 - Do not route Android through a hosted Next.js URL; native transport must remain independently reachable.
 - iOS and desktop clients are not marked supported/implemented until their source and release targets exist and pass the same contract suite.
+
+
+## 7. Android save/recovery call-site trace (2026-12-19)
+
+The Android call sites in `MainActivity.kt` show:
+- Lesson creation and regeneration call `NativeCloudCortex.generateLesson` on `Dispatchers.IO`.
+- Regeneration preserves the existing lesson ID and progress, then queues a cloud-backed `lesson_create` operation.
+- New generation queues a cloud-backed save operation and reports local/cloud sync state to the learner.
+- `NativeApi.saveGeneratedLesson` requires stable UUID lesson and subject IDs, validates readable blocks, and writes the lesson through authenticated Supabase REST to `learn_lessons`.
+- The save method deliberately omits progress so replay cannot reset learner progress.
+
+This confirms Android has an offline/retry-aware persistence path. It must not be replaced by a naive direct write or by a Web-hosted route dependency.
+
+### 7.1 Canonical persistence decision still required
+
+The current Web generation route writes `generated_lessons`; Android sync writes `learn_lessons`. These are different persistence surfaces and may serve different downstream readers. Before merging them, inspect:
+- all readers of both tables;
+- sync triggers/projections and generated-lesson-to-learn-lesson mapping;
+- progress, quiz-attempt and topic-mastery ownership;
+- retention, RLS and duplicate/replay constraints.
+
+Do not choose one table or add a migration until that dependency map is verified. The target should provide one canonical learner-facing lesson identity/progress model, with any generated-content cache or provenance table clearly separated from canonical lesson state.
