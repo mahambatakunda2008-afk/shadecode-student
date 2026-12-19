@@ -336,7 +336,7 @@ Source commits: `a8981ad735d2df1102930e1d94b72508c10c84dd`, `d5f9e5a741da8490d33
 - [x] Fee-charge and reported-payment entry forms.
 - [x] Currency-separated balance summary and recent ledger activity.
 - [x] Explicit confirm/reject controls for pending payment reports.
-- [ ] Add a role-aware school-administration navigation entry without exposing finance tools to ordinary student accounts.
+- [x] Add a role-aware sidebar link, shown only when the authenticated discovery endpoint confirms an active school administrator/staff membership.
 - [ ] Apply migrations and test the schema/RPCs in a disposable Supabase project.
 - [ ] Run type-check, lint, unit tests, and browser acceptance.
 - [ ] Implement guardian relationship/consent model before parent access.
