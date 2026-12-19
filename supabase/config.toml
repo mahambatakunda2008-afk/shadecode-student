@@ -5,3 +5,6 @@ project_id = "shadecode-student"
 # @supabase/server performs a second, request-scoped user verification.
 [functions.native-speech-pronunciation]
 verify_jwt = true
+
+[functions.native-learn-memory]
+verify_jwt = true
