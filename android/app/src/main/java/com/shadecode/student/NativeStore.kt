@@ -276,6 +276,48 @@ class NativeStore(private val context: Context) {
     }
 
 
+    private fun learnerMemoryContextKey(accountId: String, subject: String, topic: String) =
+        stringPreferencesKey(
+            "learner_memory_" + java.security.MessageDigest.getInstance("SHA-256")
+                .digest(
+                    listOf(accountId, subject.trim().lowercase(), topic.trim().lowercase())
+                        .joinToString("|").toByteArray(Charsets.UTF_8),
+                )
+                .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') },
+        )
+
+    suspend fun saveLearnerMemoryContext(
+        accountId: String,
+        subject: String,
+        topic: String,
+        memoryContext: String,
+        savedAtMillis: Long = System.currentTimeMillis(),
+    ) {
+        if (accountId.isBlank() || subject.isBlank() || topic.isBlank() || memoryContext.isBlank()) return
+        val encoded = JSONObject()
+            .put("context", memoryContext.take(1800))
+            .put("savedAtMillis", savedAtMillis)
+            .toString()
+        context.nativeStore.edit { it[learnerMemoryContextKey(accountId, subject, topic)] = encoded }
+    }
+
+    suspend fun readLearnerMemoryContext(
+        accountId: String,
+        subject: String,
+        topic: String,
+        nowMillis: Long = System.currentTimeMillis(),
+        maxAgeMillis: Long = 30L * 24L * 60L * 60L * 1000L,
+    ): String {
+        if (accountId.isBlank() || subject.isBlank() || topic.isBlank()) return ""
+        val encoded = context.nativeStore.data.first()[learnerMemoryContextKey(accountId, subject, topic)] ?: return ""
+        return runCatching {
+            val json = JSONObject(encoded)
+            val savedAt = json.optLong("savedAtMillis", 0L)
+            val age = nowMillis - savedAt
+            if (savedAt <= 0L || age < 0L || age > maxAgeMillis) "" else json.optString("context").take(1800)
+        }.getOrDefault("")
+    }
+
     suspend fun cacheLearnerSubjectName(accountId: String, subjectId: String, subjectName: String) {
         if (accountId.isBlank() || subjectId.isBlank() || subjectName.isBlank()) return
         context.nativeStore.edit { it[stringPreferencesKey("learner_subject_name_${accountId}_${subjectId}")] = subjectName.take(120) }
