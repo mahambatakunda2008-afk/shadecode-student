@@ -239,3 +239,34 @@ Following the prior subject-management status above, onboarding has been updated
 - [ ] Complete deployed web testing and adaptive learning integration.
 
 Source commits: `a8981ad735d2df1102930e1d94b72508c10c84dd`, `d5f9e5a741da8490d337b116a2be9aa7d168356a`, `9c1e4473b30cb72589723101dccf083a6035a1a8`. Focused checklist: `docs/roadmaps/SUBJECT_MANAGEMENT_AND_PERSONALISATION_WORK_REGISTER_2026-10-27.md`. Cortex checklist: `.cortex/tasks.md`.
+
+
+---
+
+# Priority 7: Economic intelligence and commercial systems (2026-12-19)
+
+**Canonical strategy and milestone register:** `docs/strategy/SHADECODE_ECONOMIC_INTELLIGENCE_AND_COMMERCIAL_SYSTEMS_2026-12-19.md`
+
+**Status:** Strategic workstream approved; all implementation milestones remain Planned until evidence is recorded.
+
+- [ ] Establish a dated source register for Zimbabwe macroeconomic, currency, education-budget, payment-provider, and school-calendar claims. Verify original sources; label forecasts and third-party commentary.
+- [ ] Conduct consent-based discovery with school heads, bursars, parents, and learners. Record who uses, approves, and pays; test affordability and willingness to pay.
+- [ ] Define a shared currency/money-domain contract for USD and ZiG. Preserve original amounts, currencies, applied rates, timestamps, sources, and conversion calculations. Never hardcode rates or rewrite transaction history.
+- [ ] Design SCS fee accounts, configurable fee categories, invoices, balances, reminders, receipts, statements, and reconciliation exception handling.
+- [ ] Prototype dual-currency recordkeeping without initiating or processing payments.
+- [ ] Verify shared API contracts across web and every native client; test local persistence, offline queues, account isolation, reconnect, idempotency, and conflicts.
+- [ ] Validate Student pricing against learner affordability and full cost-to-serve, including AI inference, bandwidth, support, content, and payment costs.
+- [ ] Validate SCS pricing against procurement authority, institutional budgets, adoption, support burden, and measured value.
+- [ ] Assess authorized payment providers and country-specific legal/regulatory requirements before any payment initiation, collection, settlement, FX, custody, or lending capability.
+- [ ] Pilot payment reconciliation only through an appropriately authorized partner after security, legal, operational, and acceptance gates.
+- [ ] Build commercial campaigns around verified official school calendars and measured customer cash-flow patterns; do not assume all schools share the same payment cycle.
+- [ ] Build country-readiness packs before regional launches, covering currency, curriculum, payment rails, law, privacy, tax, connectivity, language, support, and local pricing.
+- [ ] Report recurring software revenue, gross margin, contribution margin, churn, retention, and gross payment volume separately.
+
+**Pricing guardrail:** Candidate prices discussed in strategy conversations are hypotheses, not approved tariffs. Test willingness to pay and unit economics before publishing prices or committing to discounts.
+
+**Financial integrity guardrail:** A payment record or parent-reported transfer is not confirmed settlement. Receipts and balances must reflect verified provider/bank evidence. Never conflate gross payment volume with ShadeCode revenue.
+
+**Cross-platform guardrail:** Economic, currency, billing, and reporting capabilities must use shared APIs and consistent domain rules across web and native applications. Offline clients may preserve records and queue permitted actions, but must never claim that server-dependent payment settlement occurred offline.
+
+**Definition of done:** Each milestone requires source/evidence links, implementation or research artifacts, relevant tests, security/privacy review where applicable, and an updated status. Strategy documentation is not proof of shipped functionality.
