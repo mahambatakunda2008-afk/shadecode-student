@@ -33,8 +33,11 @@ describe("native learner memory transport contract", () => {
     const nativeApi = read("android/app/src/main/java/com/shadecode/student/NativeApi.kt");
     const nativeClient = read("android/app/src/main/java/com/shadecode/student/NativeCloudCortex.kt");
     const generator = read("supabase/functions/native-learn-generate/index.ts");
+    const reader = read("android/app/src/main/java/com/shadecode/student/NativeLessonReader.kt");
     expect(nativeApi).toContain("/functions/v1/native-learn-memory?$query");
     expect(nativeApi).toContain("/functions/v1/native-learn-memory");
+    expect(nativeApi).toContain("fun loadSubjectName(session: NativeSession, subjectId: String)");
+    expect(reader).toContain('api.recordLearnerMemoryEvent(session, "lesson_opened", subjectName, lesson.topic)');
     expect(nativeClient).toContain("nativeApi.loadLearnerMemoryContext(session, subject, topic)");
     expect(nativeClient).toContain('.put("learnerMemory", learnerMemory.take(1800))');
     expect(generator).toContain("const learnerMemory=clean(");
