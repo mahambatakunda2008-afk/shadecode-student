@@ -5,6 +5,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NativeLessonReaderTest {
+    @Test fun learnerMemoryEventIdentityIsStableAndAccountScoped() {
+        val first = nativeLearnerMemoryEventId("account-a", "lesson-1", "lesson_section_viewed", 2)
+        assertEquals(first, nativeLearnerMemoryEventId("account-a", "lesson-1", "lesson_section_viewed", 2))
+        assertTrue(Regex("^le_[a-f0-9]{32}$").matches(first))
+        assertTrue(first != nativeLearnerMemoryEventId("account-b", "lesson-1", "lesson_section_viewed", 2))
+        assertTrue(first != nativeLearnerMemoryEventId("account-a", "lesson-1", "lesson_section_viewed", 3))
+        assertTrue(first != nativeLearnerMemoryEventId("account-a", "lesson-1", "lesson_opened"))
+    }
+
     @Test fun parsesWorkedExamplesStepsFormulasAndPracticeAnswers() {
         val blocks = parseNativeLessonBlocks(
             """[
