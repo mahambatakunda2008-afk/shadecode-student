@@ -283,3 +283,20 @@ Before any paid tier is enabled, produce a cost model from measured 30-day and p
 ## 11. Source notes
 
 Provider pricing and limits change. Re-check official provider documentation and the account-specific dashboard before each deployment decision. The third-party links in the original proposal are useful leads, not authoritative evidence for quotas or commercial terms.
+
+
+## 12. Initial read-only production baseline (2026-12-19)
+
+Supabase project `shadecode-student` (`zczdtffwzkctkxwmvalb`) was confirmed `ACTIVE_HEALTHY`, PostgreSQL 17.6.1.104, region `eu-west-1`. Read-only aggregate queries only; no rows were inserted, updated or deleted.
+
+- Database size: 108 MB (112,921,747 bytes) at capture time.
+- AI usage log table: 4,007 rows total.
+- Storage: 58 objects; sum of object metadata sizes approximately 40,462,742 bytes. This is metadata-derived and should be reconciled with the provider's storage dashboard.
+- AI activity in the rolling 30-day query: 698 provider attempts across six providers, 438 successes and 260 failures (62.8% overall attempt success rate).
+- Provider breakdown: Gemini 368/498 (73.9%); Groq 68/103 (66.0%); Vercel AI Gateway 0/56; Caimex 1/14 (7.1%); OpenRouter 0/14; Cloudflare Workers AI 1/13 (7.7%).
+- Gemini p50/p95 latency: 2.91 s / 10.00 s. Groq p50/p95: 1.89 s / 4.42 s.
+- AI usage logs show only two distinct user IDs in the period. This is not a platform MAU count and must not be presented as total Student adoption.
+- Latest AI usage log was 2026-12-11 03:32:45 UTC. No newer AI log was present at capture time; check whether telemetry stopped, traffic moved, or users simply did not invoke AI before drawing conclusions.
+- The AI tracker cost estimate is not an invoice or dependable provider-cost measure. `src/lib/ai/tracker.ts` lacks current model-specific rates for several active model IDs and falls back to a generic OpenRouter rate. Do not use its logged cost sum for financial forecasts until the pricing map and provider invoices/account usage are reconciled.
+
+Still not measured: complete MAU/DAU, page/API request volume, egress, storage dashboard totals, peak concurrency, provider account quota consumption, and actual billed spend. These require host/provider dashboards or dedicated privacy-minimised metrics.
