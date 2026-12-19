@@ -184,6 +184,10 @@ jobs:
         run: |
           docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
             < supabase/migrations/20261219073814_native_lesson_topic_manifest.sql
+      - name: Apply stale-upsert tombstone migration
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
+            < supabase/migrations/20261219164600_native_lesson_feed_stale_upserts_as_tombstones.sql
       - name: Verify insert, update, delete, reassignment, paging watermark and RLS contract
         run: |
           docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
