@@ -33,7 +33,7 @@ export function normalizeLearnerTopic(subject: string, topic: string): string {
   return `${normalizePart(subject)}|${normalizePart(topic)}`.slice(0, 240);
 }
 
-export async function rememberLearnerSignal(
+export async function rememberLearnerSignalWithResult(
   supabase: SupabaseClient,
   userId: string,
   signal: LearnerBrainSignal,
@@ -65,6 +65,15 @@ export async function rememberLearnerSignal(
     return false;
   }
   return true;
+}
+
+/** Backwards-compatible fire-and-forget-style helper for existing callers. */
+export async function rememberLearnerSignal(
+  supabase: SupabaseClient,
+  userId: string,
+  signal: LearnerBrainSignal,
+): Promise<void> {
+  await rememberLearnerSignalWithResult(supabase, userId, signal);
 }
 
 
