@@ -277,11 +277,20 @@ class NativePracticePersistenceTest {
                 assertTrue(db.lessons().verifyPackStagingIntegrity(
                     packKey, checkpoint.stagedLessonCount, checkpoint.stagedPageCount, checkpoint.stagingDigest,
                 ))
+                val previouslyPublished = lesson("previously-published", "Saved offline copy")
+                db.lessons().replaceAll(listOf(previouslyPublished))
                 val tampered = db.lessons().stagedPackLessonsForPage(packKey,0).first().copy(title="Tampered lesson")
                 db.lessons().stagePackLessons(listOf(tampered))
                 assertFalse(db.lessons().verifyPackStagingIntegrity(
                     packKey, checkpoint.stagedLessonCount, checkpoint.stagedPageCount, checkpoint.stagingDigest,
                 ))
+                assertFalse(runCatching {
+                    db.lessons().publishStagedPack(packKey, "subject-a", "Vectors")
+                }.isSuccess)
+                assertEquals(
+                    listOf("previously-published"),
+                    db.lessons().forTopic("subject-a", "Vectors").map { it.id },
+                )
             } finally { db.close() }
         } finally { context.deleteDatabase(databaseName) }
     }

@@ -234,6 +234,7 @@ interface NativeLessonDao {
             "The staged topic pack failed its integrity check."
         }
         require(checkpoint.stagedLessonCount > 0L) { "The staged topic pack is empty." }
+        require(checkpoint.scannedRows == checkpoint.stagedLessonCount) { "The staged topic pack row count does not match its cursor." }
         clearRemoteTopic(subjectId, topic)
         for (index in 0 until checkpoint.stagedPageCount) {
             val page = stagedPackLessonsForPage(packKey, index).map { it.toLesson() }
@@ -259,6 +260,9 @@ interface NativeLessonDao {
         }
         require(verifyPackStagingIntegrity(packKey, checkpoint.stagedLessonCount, checkpoint.stagedPageCount, checkpoint.stagingDigest)) {
             "The staged subject snapshot failed its integrity check."
+        }
+        require(checkpoint.scannedRows == checkpoint.stagedLessonCount) {
+            "The staged subject snapshot row count does not match its cursor."
         }
         clearSubject(subjectId)
         for (index in 0 until checkpoint.stagedPageCount) {
@@ -306,7 +310,7 @@ data class NativeLessonPackPageDigestEntity(
 @Entity(tableName = "lesson_pack_staging", primaryKeys = ["packKey", "id"])
 data class NativeLessonPackStagingEntity(
     val packKey: String,
-    val pageIndex: Int,
+    @androidx.room.ColumnInfo(defaultValue = "-1") val pageIndex: Int,
     val id: String,
     val subjectId: String,
     val topic: String,
