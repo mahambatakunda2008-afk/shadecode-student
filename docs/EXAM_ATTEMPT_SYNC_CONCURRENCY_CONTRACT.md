@@ -1,6 +1,6 @@
 # Exam Attempt Sync: Concurrency Contract
 
-Status: design gate for PR #688. This document is a required contract before any migration or cross-device sync release.
+Status: implementation contract for R1.2. The server-revision CAS migration and SQL regression test are committed; client integration and database execution remain release gates.
 
 ## Problem
 
@@ -14,25 +14,27 @@ Use a server-owned monotonically increasing revision and optimistic compare-and-
 
 Each local pending snapshot must carry:
 - `baseServerRevision`: the exact server revision last observed by this device for this attempt. New attempts start at 0.
-- `operationId`: a durable unique ID for this snapshot operation, persisted before the network request and reused for every retry.
+- `operationId`: a durable UUID for this snapshot operation, persisted before the network request and reused for every retry.
 - `deviceId`: stable device identity for diagnostics only, not conflict ordering.
 - `status` and the full validated attempt payload.
 
 The server row stores:
 - `server_revision`: monotonically increased only by the database, starting at 1.
-- `last_operation_id`: idempotency key for the most recently accepted operation.
+- `exam_attempt_sync_operations`: durable operation ledger keyed by `(user_id, attempt_id, operation_id)`, retaining the accepted request identity and resulting server revision so retries remain idempotent even after later operations.
 - `last_device_id`, `status`, `payload`, and `updated_at`.
 
 ### Atomic RPC behavior
 
 Within one transaction, scoped by `auth.uid()` and `(user_id, attempt_id)`:
 
-1. If the supplied operation ID equals the row's last operation ID, return `already-applied` with the current server revision. Do not write again.
-2. For a missing row, accept only when `baseServerRevision = 0`; insert at server revision 1.
-3. For an existing row, accept only when `baseServerRevision = server_revision`; update the payload and increment `server_revision` by exactly one.
-4. A stale or future base revision returns `conflict` with the authoritative server revision and cloud snapshot. It never overwrites the row.
-5. A submitted attempt is terminal. No active snapshot may replace a submitted row, even when the base revision matches.
-6. An accepted retry returns the same outcome when replayed with its operation ID.
+1. Serialize each `(user_id, attempt_id)` transaction, including first insert, with a transaction-scoped advisory lock.
+2. If the operation ledger contains the operation ID and the request fields match exactly, return `already-applied` with the original accepted server revision. Do not write again.
+3. Reusing an operation ID with a different base, status, or payload is rejected as an idempotency-key mismatch.
+4. For a missing row, accept only when `baseServerRevision = 0`; insert at server revision 1.
+5. For an existing row, accept only when `baseServerRevision = server_revision`; update the payload and increment `server_revision` by exactly one.
+6. A stale or future base revision returns `conflict` with the authoritative server revision and cloud snapshot. It never overwrites the row.
+7. A submitted attempt is terminal. No active snapshot may replace a submitted row, even when the base revision matches.
+8. Accepted operations are recorded in a durable ledger, so retries remain idempotent after later snapshots have been accepted.
 
 The compare-and-swap must be enforced in SQL, not implemented as a client-side read followed by a separate write. RLS and authenticated-only RPC execution remain mandatory.
 
@@ -58,4 +60,4 @@ The compare-and-swap must be enforced in SQL, not implemented as a client-side r
 
 ## Release gate
 
-Do not merge PR #688, apply its migration, or enable production sync until the SQL RPC, route validation, IndexedDB operation persistence, conflict UI, and the tests above agree on this contract. Validate the migration and RPC against a disposable/preview database first.
+Do not enable production sync until the authenticated route, IndexedDB operation persistence, exact-operation acknowledgement, conflict recovery UI, and the tests above agree on this contract. Validate the migration and RPC against a disposable/preview database first. The migration is committed but has not been applied to any database.
