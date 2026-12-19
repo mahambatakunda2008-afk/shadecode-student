@@ -59,6 +59,28 @@ class NativeLessonSyncTest {
         assertEquals(listOf("lesson-gone"), page.deletedIds)
     }
 
+    @Test fun rejectsChangeFeedPayloadsForAnotherLessonOrSubject() {
+        val wrongLesson = org.json.JSONArray()
+            .put(org.json.JSONObject()
+                .put("revision", 2).put("lesson_id", "lesson-a").put("deleted", false)
+                .put("lesson", org.json.JSONObject()
+                    .put("id", "lesson-b").put("subject_id", "subject-a")
+                    .put("blocks", org.json.JSONArray().put(org.json.JSONObject().put("content", "Readable")))))
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            parseNativeLessonChanges(wrongLesson, "subject-a", 1)
+        }
+
+        val wrongSubject = org.json.JSONArray()
+            .put(org.json.JSONObject()
+                .put("revision", 2).put("lesson_id", "lesson-a").put("deleted", false)
+                .put("lesson", org.json.JSONObject()
+                    .put("id", "lesson-a").put("subject_id", "subject-b")
+                    .put("blocks", org.json.JSONArray().put(org.json.JSONObject().put("content", "Readable")))))
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            parseNativeLessonChanges(wrongSubject, "subject-a", 1)
+        }
+    }
+
     @Test fun missingOrUnreadableLessonContentDoesNotBecomeAFalseUpsert() {
         val rows = org.json.JSONArray()
             .put(org.json.JSONObject().put("revision", 2).put("lesson_id", "missing-row").put("deleted", false))
