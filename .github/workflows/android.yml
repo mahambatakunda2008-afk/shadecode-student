@@ -21,8 +21,9 @@ permissions:
 # Keep only the newest Android build active for a branch while code is changing.
 concurrency:
   group: android-${{ github.workflow }}-${{ github.ref }}
-  # Let an active APK build finish; rapid main pushes must not cancel packaging.
-  cancel-in-progress: false
+  # On the working feature branch, cancel stale builds so the newest commit is not
+  # blocked behind an emulator/Gradle job that has stopped making progress. Protect main/tag releases.
+  cancel-in-progress: ${{ github.ref == 'refs/heads/feat/low-data-foundation' }}
 
 env:
   ANDROID_VERSION_CODE: ${{ github.run_number }}
