@@ -75,7 +75,7 @@ These requirements apply to every relevant milestone and must be preserved when 
 
 ## Current active work queue
 
-1. **Finish A3 before advancing the low-data sequence:** run the lesson change-feed SQL regression test and branch CI; verify the migration is present in the target database.
+1. **Finish A3 before advancing the low-data sequence:** run the lesson change-feed SQL regression test and branch CI; verify the migration is present in the target database. Android CI exposed a Kotlin syntax failure in the vector preset description matcher; rewritten as a subject-based `when (key)` matcher in commit `659636a`. Re-run Android CI before continuing release claims.
 2. Audit remaining server-side lesson writers and verify pagination, snapshot replacement, delta cursor recovery and account isolation end to end.
 3. Complete compact manifests, selective retrieval, resumability and cache-integrity recovery.
 4. Then proceed to A4, ASCII/vector learning engine.
@@ -85,3 +85,5 @@ These requirements apply to every relevant milestone and must be preserved when 
 
 - **2026-12-19:** Established this canonical milestone register, restoring the ten-stage low-data roadmap and recording native parity, Cortex OS, release acceptance and cross-cutting speech/offline requirements. Initial statuses are conservative and must be updated only with evidence.
 - **2026-12-19:** A3 audit confirmed the existing `native_lesson_changes` trigger records direct `learn_lessons` inserts, updates and deletes transactionally, including tombstones and subject reassignment; Android bounded revision delta-sync code is already present. Added SQL regression coverage for subject reassignment, an isolated PostgreSQL fixture and a dedicated CI contract job on this branch. The new workflow run is pending; deployed-migration verification remains outstanding. A3 is not marked verified.
+
+- **2026-12-19:** Fixed the Android Kotlin compilation blocker in `NativeVectorPresets.kt` by converting the subjectless boolean `when` description matcher into a subject-based `when (key)` matcher. Commit `659636ab182f2349f1d2fbe6f950a0591c9aa5c8`; Android CI rerun pending. No A3 completion status change.
