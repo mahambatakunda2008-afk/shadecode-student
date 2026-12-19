@@ -373,3 +373,19 @@ The first fee-ledger implementation is now committed:
 - [ ] Integrate the same read-only experience into native clients through the shared endpoint.
 
 **Privacy boundary:** The learner endpoint does not accept an arbitrary learner ID or institution ID. It discovers the caller's own active student memberships and requests ledger records for the authenticated user only. Parent/guardian access remains disabled.
+
+
+## 19. Android learner finance integration checkpoint: EICS-26
+
+**Status:** In Progress. The Android Student client now has a native read-only school-fees screen connected to the same secured Supabase RPC contract used by the web learner view.
+
+- [x] Add native API calls for the caller's active student institution memberships.
+- [x] Fetch ledger rows using the authenticated session user ID, never a client-selected learner ID.
+- [x] Compute balances with arbitrary-precision integer minor units; keep currencies separate.
+- [x] Add a native Compose learner finance screen with charges, confirmed payments, pending reports, and fee activity.
+- [x] Add a native top-bar entry and route handling.
+- [ ] Run Android compile, unit tests, and emulator smoke test.
+- [ ] Add encrypted/local read-only cache and freshness metadata for offline viewing; do not cache beyond the signed-in learner's account scope.
+- [ ] Extend the same contract to other native clients as they are introduced.
+
+**Parity boundary:** Android currently calls the same authenticated database RPCs directly through the existing native Supabase client. The web app uses Next.js server routes over those RPCs. This is shared backend authorization and data semantics, not a claim that the Android app calls the Next.js HTTP route. Offline cache and runtime verification remain outstanding.
