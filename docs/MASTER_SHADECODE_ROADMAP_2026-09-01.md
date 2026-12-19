@@ -256,3 +256,23 @@ ShadeCode will build around verified economic realities affecting schools, paren
 **Non-negotiable controls:** Never hardcode exchange rates; preserve original amount/currency and dated rate provenance; distinguish payment records from confirmed settlement; do not process or custody funds without appropriate authorization; separate gross payment volume from ShadeCode revenue; verify economic claims against original dated sources; maintain web/native capability parity and safe offline boundaries.
 
 See the canonical workstream document for detailed scope, acceptance evidence, security/privacy requirements, research protocol, and execution order.
+
+
+### Software-linked revenue extensions
+
+**Canonical strategy:** `docs/strategy/SHADECODE_ECONOMIC_INTELLIGENCE_AND_COMMERCIAL_SYSTEMS_2026-12-19.md`
+
+ShadeCode will test high-fit, software-linked revenue beyond subscriptions while protecting engineering focus. Candidate streams: fixed-scope SCS onboarding/data migration; rights-cleared digital revision packs; capped exam revision programmes; and, only after provider/legal approval, payment-partner integrations. Inventory-heavy hardware and unrelated labour-intensive services are deferred.
+
+| ID | Milestone | Status |
+|---|---|---|
+| EICS-14 | Define fixed-scope SCS onboarding and migration offer | ⚪ Planned |
+| EICS-15 | Pilot onboarding/migration with a consenting institution | ⚪ Planned |
+| EICS-16 | Audit content rights and define revision-pack production workflow | ⚪ Planned |
+| EICS-17 | Validate paid digital revision-pack demand | ⚪ Planned |
+| EICS-18 | Assess capped revision-programme pilot | ⚪ Planned |
+| EICS-19 | Complete payment-provider commercial and technical assessment | ⚪ Planned |
+| EICS-20 | Establish per-stream revenue and contribution-margin reporting | ⚪ Planned |
+| EICS-21 | Establish hardware deferral and exception criteria | ⚪ Planned |
+
+**Guardrails:** No assumed 70–90% margins or guaranteed revenue. Measure actual costs, hours, taxes, provider fees, refunds, disputes, and contribution margin. Obtain authority/consent for school-data migration; verify content rights and quality; apply safeguarding for minors; never impose undisclosed payment fees or process/custody funds without required authorization. Separate one-time revenue and gross payment volume from recurring software revenue.
