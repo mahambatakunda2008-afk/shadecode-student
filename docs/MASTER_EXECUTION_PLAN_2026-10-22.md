@@ -320,3 +320,5 @@ The green Web CI run verifies repository checks only. Android release readiness,
 
 This is an implementation checkpoint, not a release-complete parity claim. No production Edge Function deployment or database mutation was performed.
 
+**13.9 follow-up:** Android's lesson reader now records a best-effort `lesson_opened` event through the native Edge Function after resolving the learner-owned subject name. Check-in/section/read-time UI wiring and offline event queueing remain incomplete.
+
