@@ -174,3 +174,136 @@ A milestone is complete only when implementation or research evidence exists, th
 9. Expand country by country using evidence-backed readiness packs.
 
 **North star:** Help schools operate more efficiently and help learners access useful education affordably, while building a financially sustainable and trustworthy African software platform.
+
+
+---
+
+## 11. Software-linked revenue extensions
+
+**Purpose:** Improve near-term cash flow without turning ShadeCode into a hardware reseller, general IT repair shop, or labour-heavy training agency. These are candidate revenue experiments, not approved offers or guaranteed margins.
+
+### Golden rule
+
+A non-subscription revenue stream is strategically suitable when it either:
+- accelerates adoption, activation, retention, or successful use of ShadeCode software; or
+- becomes repeatable and largely automated after the product and operating controls are built.
+
+Protect engineering time and the core product roadmap. Prefer bounded, documented, repeatable services with clear scope, delivery limits, and positive contribution margin.
+
+### Candidate streams and validation priority
+
+| Candidate | Strategic fit | Initial treatment | Key constraints |
+|---|---|---|---|
+| SCS onboarding, configuration, and data migration | High | Test a fixed-scope one-time fee | Data quality, consent, security, staff time, support and migration liability |
+| Digital revision packs and offline content bundles | High | Test paid downloadable/print-ready content | Copyright/licensing, syllabus accuracy, versioning, print/distribution costs |
+| Payment-provider integration and reconciliation | High, conditional | Partner-led assessment and sandbox first | Provider approval, legal review, fee disclosure, settlement, refunds, disputes and payment security |
+| Holiday revision programmes | Medium-high | Small, capped pilot only if it feeds Student adoption | Instructor time, safeguarding, venue/platform costs, quality and scheduling |
+| Hardware procurement/resale | Low initially | Defer | Working capital, import duties, warranty, inventory, repairs and low contribution margins |
+| General IT repair or unrelated consulting | Low | Do not make a core growth engine | Labour dependence and distraction from scalable products |
+
+Do not assume quoted margins, term revenue, customer counts, or sales potential from informal estimates. Measure actual delivery cost, support load, payment fees, refunds, tax, and contribution margin in each pilot.
+
+### A. SCS onboarding and data migration
+
+Potential deliverables:
+- School configuration and approved user/role setup.
+- Structured import of student, class, guardian, and historical records.
+- Data-cleaning report and exception list.
+- Staff onboarding and handover documentation.
+- Post-launch support window with explicit boundaries.
+
+Controls:
+- Obtain written school authority and appropriate consent/notice for personal-data processing.
+- Use least-privilege access, secure transfer, audit logs, and approved retention/deletion rules.
+- Validate imports with counts, sample checks, duplicate detection, and school sign-off.
+- Separate one-time setup/migration fees from recurring software subscriptions.
+- Define included record volumes, complexity limits, turnaround, change requests, and support period before quoting.
+- Never promise a migration is complete until reconciliation and customer acceptance are recorded.
+
+### B. Digital revision packs and offline content
+
+Potential formats include downloadable PDFs, print-ready booklets, and school-authorized offline distribution packages. Reuse content infrastructure only where the material is accurate, reviewed, and licensed for the intended distribution.
+
+Controls:
+- Verify syllabus alignment and revision dates.
+- Human-review generated explanations, answers, diagrams, and marking guidance.
+- Respect copyright in past papers, textbooks, diagrams, and third-party marking schemes; sell only original, licensed, or otherwise lawfully distributable material.
+- State the syllabus, level, subject, edition, and coverage clearly.
+- Track content corrections and version updates.
+- Calculate production, review, printing, packaging, delivery, and support costs before setting prices.
+
+### C. Exam bootcamps and revision programmes
+
+Treat these as optional, capped acquisition and activation experiments, not a new labour-intensive core business.
+
+- Prefer online or partner-hosted delivery with clear responsibilities.
+- Cap cohort size and instructor hours.
+- Publish learning outcomes, timetable, price, refund/cancellation terms, and what is included.
+- Apply appropriate safeguarding, consent, privacy, and child-protection procedures for minors.
+- Use original/licensed teaching materials and qualified review.
+- Measure attendance, completion, learner outcomes, conversion to active Student users, and contribution margin.
+- Stop or redesign if delivery consumes disproportionate founder/engineering time.
+
+### D. Payment-linked revenue: partner first
+
+Payment processing is not simply a software feature and must not be treated as guaranteed high-margin revenue.
+
+- Begin with provider discovery, documentation review, sandbox testing, and legal/regulatory assessment.
+- Evaluate authorized providers and supported rails, including relevant mobile-money and bank channels, without implying an integration or commercial agreement exists.
+- Determine who is legally permitted to charge each fee and whether a convenience fee, surcharge, referral fee, or revenue share is permitted for the transaction and customer type.
+- Disclose all charges before payment; never add an undisclosed fee or assume the school, parent, or provider will accept a surcharge.
+- Model provider fees, taxes, settlement timing, refunds, chargebacks/disputes, failed transactions, fraud, reconciliation, support, and foreign-exchange exposure.
+- Keep ShadeCode revenue distinct from gross payment volume and amounts collected on behalf of schools.
+- Use provider-hosted/approved checkout and verified callbacks/webhooks; do not store PINs or card credentials.
+- Do not receive, pool, hold, route, or settle customer funds unless the required authorization and partner structure have been confirmed.
+
+A payment integration may improve SCS retention and convenience even when ShadeCode earns no direct transaction fee. Do not force monetization where it harms adoption or violates provider terms or law.
+
+### E. Hardware and physical delivery
+
+Defer inventory-heavy hardware sales, imports, repairs, and physical infrastructure commitments until there is validated demand, working capital, warranty capacity, and a defensible contribution margin. Where needed, prefer customer-owned equipment, procurement through established suppliers, or clearly disclosed referral/partner arrangements.
+
+## 12. Revenue architecture and pricing controls
+
+Maintain separate revenue lines and unit economics for:
+1. Recurring SCS software subscriptions/licences.
+2. Student subscriptions or term passes.
+3. One-time onboarding, configuration, and migration.
+4. Digital content sales/licensing.
+5. Capped educational programmes.
+6. Authorized partner integration/revenue-share fees.
+
+For every offer, record:
+- Customer, buyer, approver, user, and beneficiary.
+- Published price, currency, tax treatment, and payment terms.
+- Direct delivery and variable costs.
+- Founder/staff hours and opportunity cost.
+- Provider charges, refunds, disputes, and bad debt.
+- Gross margin and contribution margin.
+- Recurring versus one-time revenue.
+- Impact on software activation, retention, and referrals.
+
+Do not present one-time setup fees or gross payment volume as recurring software revenue. Investors and management reporting must show revenue quality transparently.
+
+## 13. Additional milestones: software-linked revenue
+
+| ID | Milestone | Status | Acceptance evidence |
+|---|---|---|---|
+| EICS-14 | Define fixed-scope SCS onboarding and migration offer | Planned | Scope, consent/security process, delivery checklist, costing and acceptance criteria |
+| EICS-15 | Pilot onboarding/migration with a consenting institution | Planned | Signed scope, migration reconciliation, customer sign-off, hours and contribution margin |
+| EICS-16 | Audit content rights and define revision-pack production workflow | Planned | Rights register, syllabus review, QA checklist, versioning and cost model |
+| EICS-17 | Validate paid digital revision-pack demand | Planned | Customer evidence, lawful content sample, conversion and contribution-margin results |
+| EICS-18 | Assess capped revision-programme pilot | Planned | Safeguarding plan, delivery cap, budget, learning measures and go/no-go decision |
+| EICS-19 | Complete payment-provider commercial and technical assessment | Planned | Provider capability/terms matrix, sandbox findings, fee-flow map and legal review |
+| EICS-20 | Establish per-stream revenue and contribution-margin reporting | Planned | Separate recurring, setup, content, programme and partner revenue reporting |
+| EICS-21 | Establish hardware deferral and exception criteria | Planned | Written working-capital, warranty, demand and margin approval gates |
+
+## 14. Execution priority for near-term cash flow
+
+1. Validate SCS customer demand and define a repeatable, fixed-scope onboarding/migration offer.
+2. Test whether schools and learners will pay for reviewed, rights-cleared digital revision content.
+3. Assess payment providers and regulation in parallel, but do not charge transaction fees or process payments until the model is authorized and commercially verified.
+4. Consider a small, capped revision programme only if it demonstrably drives software adoption and does not derail engineering.
+5. Defer inventory-heavy hardware and unrelated labour-intensive services.
+
+**Decision rule:** Choose the next revenue experiment by expected contribution margin, time-to-cash, founder hours, execution risk, customer value, and strategic pull-through into SCS/Student—not headline revenue or assumed margin percentages.
