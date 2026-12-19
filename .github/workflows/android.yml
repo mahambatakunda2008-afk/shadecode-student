@@ -145,8 +145,8 @@ jobs:
           arch: x86_64
           profile: pixel_2
           working-directory: android
-          emulator-boot-timeout: 300
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 2048 -cores 2
+          emulator-boot-timeout: 420
+          emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim -memory 3072 -cores 2
           script: |
             set -euo pipefail
 
@@ -156,8 +156,16 @@ jobs:
             PACKAGE_MANAGER_READY=false
             for attempt in $(seq 1 24); do
               if adb shell cmd package list packages >/dev/null 2>&1; then
-                PACKAGE_MANAGER_READY=true
-                break
+                # Require the system package service to stay responsive across
+                # multiple probes; boot-complete alone is not sufficient.
+                sleep 5
+                if adb shell cmd package list packages >/dev/null 2>&1; then
+                  sleep 5
+                  if adb shell cmd package list packages >/dev/null 2>&1; then
+                    PACKAGE_MANAGER_READY=true
+                    break
+                  fi
+                fi
               fi
               adb wait-for-device
               sleep 5
@@ -167,7 +175,7 @@ jobs:
             install_with_retry() {
               local apk_path="$1"
               for attempt in 1 2 3; do
-                if adb install -r "$apk_path"; then
+                if adb install --no-streaming -r "$apk_path"; then
                   return 0
                 fi
                 adb wait-for-device
