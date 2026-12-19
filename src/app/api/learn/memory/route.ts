@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { buildLearnerBrainContext, normalizeLearnerTopic, rememberLearnerSignal } from "@/lib/learn/learnerBrain";
+import { buildLearnerBrainContext, normalizeLearnerTopic, rememberLearnerSignalWithResult } from "@/lib/learn/learnerBrain";
 import { resolveLearnerSubject } from "@/lib/academic/subjectAccess";
 
 export const dynamic = "force-dynamic";
@@ -69,7 +69,7 @@ export async function POST(req: Request) {
     if (!subjectAccess.ok) {
       return NextResponse.json({ error: subjectAccess.error, code: "SUBJECT_NOT_ALLOWED" }, { status: subjectAccess.status });
     }
-    const accepted = await rememberLearnerSignal(admin, user.id, {
+    const accepted = await rememberLearnerSignalWithResult(admin, user.id, {
       subject: subjectAccess.subject,
       topic,
       topic_key: normalizeLearnerTopic(subjectAccess.subject, topic),
