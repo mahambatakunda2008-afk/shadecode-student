@@ -1,0 +1,86 @@
+# Shadecode Student Project Milestones
+
+**Canonical planning and acceptance register**  
+**Last updated:** 2026-12-19  
+**Applies to:** Web, Android, Windows, Cortex OS and the low-data programme
+
+This file is the single durable reference for project scope, milestone order, status and acceptance evidence. Update it in the same change whenever a milestone is added, split, reordered, materially re-scoped, or completed. Do not rely on chat history as the project register.
+
+## Status rules
+
+- **Not started:** no implementation work evidenced.
+- **In progress:** implementation exists but required acceptance evidence is incomplete.
+- **Implemented, verification pending:** code is present; the stated tests or live workflow have not all been verified.
+- **Verified:** acceptance criteria have passing, reproducible evidence recorded in this file or linked evidence.
+- **Blocked:** a named dependency prevents progress.
+
+A navigation item, source file, successful compile, or generated package alone does not establish end-to-end completion. Never mark a milestone verified from an assumed or stale CI result. Record commit SHA, workflow/run, test scope and remaining limitations.
+
+## Programme A: Low-data learning roadmap
+
+The sequence below is deliberate. Complete each stage in order unless a dependency requires a documented adjustment. In particular, do not ship delta sync until every lesson mutation path has durable change tracking and deletion tombstones.
+
+| # | Milestone | Current status | Exit criteria |
+|---:|---|---|---|
+| A1 | Network detection and data policy | Implemented, verification evidence to consolidate | Reliable connectivity classification; user/data policy applied consistently; safe behavior across network changes. |
+| A2 | Data usage accounting and budgets | Implemented, verification evidence to consolidate | Usage accounting and configurable budgets enforced at all relevant download boundaries; tests cover budget exhaustion and reset. |
+| A3 | Efficient lesson and content delivery | **In progress** | Pagination verified; complete insert/update/delete revision capture; safe delta sync; compact manifests; selective retrieval; resumable downloads; cache integrity and offline snapshot recovery. |
+| A4 | ASCII/vector learning engine | Not started | Lightweight text/vector rendering path supports low-data lessons and educational diagrams with tested fallback behavior. |
+| A5 | Live classroom system | Not started | Low-bandwidth classroom communication and lesson participation workflows with reconnect/recovery behavior. |
+| A6 | Adaptive audio and SC Student-managed speech | In progress at programme level; native integration and packaged voice verification pending | App-owned speech pipeline, voice assets, voice selection and playback; offline operation without reliance on Android system TTS providers or Windows system voices; documented storage, CPU, language and licensing constraints. |
+| A7 | Optional video delivery | Not started | Explicitly optional, budget-aware video with adaptive quality, resumability and non-video fallback. |
+| A8 | Local-network infrastructure | Not started | Useful local-network content/service exchange with discovery, security, integrity and no-internet workflows. |
+| A9 | WhatsApp integration | Not started | Permissioned, reliable communication integration with clear data/cost controls. |
+| A10 | Carrier partnerships | Not started | Partnership proposition and technical/commercial evidence for affordable or sponsored access. |
+
+### A3 implementation guardrails
+
+- Keep existing pagination safety: bounded page sizes, hard row caps, timestamp ordering, budget re-checks between pages, and preservation of the previous offline snapshot if a page fails, a budget is exceeded, or a safety cap is reached.
+- Audit every lesson insert, update and delete path, including admin/content tooling, imports, Edge Functions, database jobs and direct database operations.
+- Revision history must be durable and transactionally coupled to the mutation. Deletes require tombstones retained long enough for offline clients to observe them.
+- Only then introduce revision-cursor delta sync. Handle cursor expiry, missing revisions, duplicate delivery, interrupted pages and full-resync fallback.
+- Use compact manifests and fetch only requested content; make downloads resumable and validate content before replacing a known-good cache.
+- Keep offline lessons and learner work available without requiring a page to have been opened online first.
+
+## Programme B: Native platform parity and release
+
+Android and Windows must retain the applicable learner-facing capabilities of the web product. Native delivery adds durable local storage and device integration; it must not silently remove online capabilities. Connected native clients must retain applicable cloud AI, curriculum/content, account, sync, communication and assessment workflows. Offline operation must preserve supported learning and learner-owned work and reconcile safely later.
+
+| # | Milestone | Current status | Exit criteria |
+|---:|---|---|---|
+| B1 | Android capability parity | In progress | Capability-by-capability workflow parity with web, tested on supported Android versions and real devices. |
+| B2 | Windows capability parity | In progress | Capability-by-capability workflow parity with web, tested in installed builds on supported Windows systems. |
+| B3 | Durable local-first storage and recovery | In progress | Account-scoped persistence, atomic writes, restart recovery, safe sync/conflict behavior and tested data migration. |
+| B4 | Cortex OS learning loop | In progress | Observe → Understand → Predict → Act → Evaluate → Learn is backed by real learner evidence, explainable decisions, feedback and measurable outcomes. |
+| B5 | Native notifications and device workflows | In progress | Permissioned, reliable reminders and relevant native integrations; no false success when permissions or platform services are unavailable. |
+| B6 | Release verification and distribution | Not started | Reproducible release builds, signing, install/upgrade tests, offline and online acceptance, artifact integrity, versioning and documented rollback/recovery. |
+
+### Native acceptance rules
+
+- A feature is not complete merely because a screen or route exists.
+- Verify both connected and disconnected workflows, persistence across restart, account isolation, failure recovery and accessibility where applicable.
+- Distinguish source-level checks, CI compilation/tests, packaging checks, service integration tests and physical-device acceptance.
+- Where a real device or live service is unavailable, record the exact pending acceptance rather than claiming parity.
+
+## Programme C: Cross-cutting product requirements
+
+These requirements apply to every relevant milestone and must be preserved when scope changes.
+
+1. **Offline-first, not offline-only:** connected users retain web-equivalent online capabilities; offline users retain supported learning and saved work.
+2. **SC Student owns speech:** do not depend on Android's installed TTS provider or Windows system voices. The app-managed engine runs on device CPU and requires voice assets; plan storage, performance and supported languages honestly.
+3. **Data thrift:** avoid unnecessary network requests, large payloads and surprise media downloads. Make expensive/optional transfers explicit and budget-aware.
+4. **Data integrity:** use atomic persistence, validation, account isolation, safe retry and recovery. Never replace a valid offline snapshot with a partial or corrupt one.
+5. **Cortex scientific inspiration:** use implementable principles such as specialized processing, feedback, associative memory, prediction/error correction, attention, plasticity, consolidation and uncertainty/self-monitoring. Do not make literal claims that the software is a human brain.
+6. **Learner usefulness first:** prioritize reliable study workflows and verified learning outcomes over adding more menu items.
+
+## Current active work queue
+
+1. **Finish A3 before advancing the low-data sequence:** inspect the actual lesson schema, all mutation paths, revision writers and pagination tests on `feat/low-data-foundation`.
+2. Prove revision capture for inserts, updates and deletes, including tombstones, before implementing delta sync.
+3. Complete A3 manifests, selective retrieval, resumability and cache-integrity recovery.
+4. Then proceed to A4, ASCII/vector learning engine.
+5. Keep native Android/Windows parity work tracked in Programme B without treating it as a reason to skip Programme A.
+
+## Change log
+
+- **2026-12-19:** Established this canonical milestone register, restoring the ten-stage low-data roadmap and recording native parity, Cortex OS, release acceptance and cross-cutting speech/offline requirements. Initial statuses are conservative and must be updated only with evidence.
