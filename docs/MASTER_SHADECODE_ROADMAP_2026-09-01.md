@@ -224,3 +224,35 @@ Whenever engineering changes a capability, update the relevant architecture/stat
 4. Audit Learn completion/question evidence call sites.
 5. Add the next Primary activity only after the first loop is verified.
 6. Continue filling the capability registry in dependency order, while keeping default UI release progressive.
+
+
+---
+
+## 9. Economic Intelligence & Commercial Systems
+
+**Status:** 🟣 Strategic workstream approved; research and implementation planned.  
+**Canonical workstream:** `docs/strategy/SHADECODE_ECONOMIC_INTELLIGENCE_AND_COMMERCIAL_SYSTEMS_2026-12-19.md`
+
+ShadeCode will build around verified economic realities affecting schools, parents, and learners. This workstream covers Zimbabwe-first macroeconomic intelligence, affordability research, SCS institutional finance operations, dual-currency recordkeeping, Student pricing/unit economics, school-calendar commercial planning, and country-by-country African market readiness.
+
+### Workstream milestones
+
+| ID | Milestone | Status |
+|---|---|---|
+| EICS-01 | Establish dated economic source register and verify macro/education claims | ⚪ Planned |
+| EICS-02 | Conduct school, bursar, parent, and learner affordability discovery | ⚪ Planned |
+| EICS-03 | Define shared currency and money-domain contract | ⚪ Planned |
+| EICS-04 | Design SCS fee-account, reminder, receipt, and reconciliation workflows | ⚪ Planned |
+| EICS-05 | Prototype USD/ZiG recordkeeping without processing payments | ⚪ Planned |
+| EICS-06 | Verify web/native API parity and offline-safe behavior | ⚪ Planned |
+| EICS-07 | Validate Student pricing and cost-to-serve | ⚪ Planned |
+| EICS-08 | Validate SCS pricing and institutional procurement | ⚪ Planned |
+| EICS-09 | Complete payment-provider and regulatory assessment | ⚪ Planned |
+| EICS-10 | Pilot reconciliation through an authorized partner, subject to gates | ⚪ Planned |
+| EICS-11 | Establish official-calendar-based commercial operations | ⚪ Planned |
+| EICS-12 | Complete first regional country-readiness pack | ⚪ Planned |
+| EICS-13 | Establish recurring-revenue and contribution-margin reporting | ⚪ Planned |
+
+**Non-negotiable controls:** Never hardcode exchange rates; preserve original amount/currency and dated rate provenance; distinguish payment records from confirmed settlement; do not process or custody funds without appropriate authorization; separate gross payment volume from ShadeCode revenue; verify economic claims against original dated sources; maintain web/native capability parity and safe offline boundaries.
+
+See the canonical workstream document for detailed scope, acceptance evidence, security/privacy requirements, research protocol, and execution order.
