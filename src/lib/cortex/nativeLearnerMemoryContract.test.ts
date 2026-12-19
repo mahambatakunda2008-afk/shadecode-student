@@ -50,6 +50,8 @@ describe("native learner memory transport contract", () => {
     expect(nativeApi).toContain("/functions/v1/native-learn-memory");
     expect(nativeApi).toContain("fun loadSubjectName(session: NativeSession, subjectId: String)");
     expect(reader).toContain('api.recordLearnerMemoryEvent(session, "lesson_opened", subjectName, lesson.topic)');
+    expect(reader).toContain('"lesson_section_viewed"');
+    expect(reader).toContain('"sectionId", "block:$current"');
     expect(nativeClient).toContain("nativeApi.loadLearnerMemoryContext(session, subject, topic)");
     expect(nativeClient).toContain('.put("learnerMemory", learnerMemory.take(1800))');
     expect(generator).toContain("const learnerMemory=clean(");
