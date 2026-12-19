@@ -376,3 +376,20 @@ Source commits: `a8981ad735d2df1102930e1d94b72508c10c84dd`, `d5f9e5a741da8490d33
 - [ ] Extend to additional native clients.
 
 **Parity note:** Android uses the shared Supabase RPC authorization/data contract directly, while web uses authenticated Next.js routes over those RPCs. This provides backend semantics parity without falsely claiming a shared HTTP transport.
+
+
+## Implementation checkpoint: EICS-27, school administration API foundation
+
+**Status:** In Progress. Committed `src/app/api/school/admin/route.ts`:
+- [x] Authenticated institution group discovery.
+- [x] Account directory search through the administrator-only database function.
+- [x] Institution membership assignment through the administrator-only database function.
+- [x] Class/group creation with supported group-type and parent-group validation.
+- [x] Group membership assignment with group/institution and matching-role checks delegated to the database.
+- [x] Request validation and normalized authorization/error responses.
+- [ ] Build the administration UI for enrolment and class management.
+- [ ] Add invitations and acceptance/identity verification.
+- [ ] Add role-matrix/API tests and verify against a test Supabase project.
+- [ ] Integrate equivalent administration workflows into native clients.
+
+**Boundary:** This route manages existing ShadeCode accounts under active institution administrator authority. It is not open registration, does not verify real-world student identity, and does not establish parent/guardian relationships or grant parent access.
