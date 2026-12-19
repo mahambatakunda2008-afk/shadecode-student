@@ -202,3 +202,24 @@ Implemented on `main`:
 - Tests cover Web and Android request envelopes, validation failures, field bounds and version rejection. A source-level parity test checks both clients send v1 and both server transports invoke the shared validator.
 
 **Scope boundary:** this is request-envelope parity only. It does not yet unify provider selection, curriculum/evidence retrieval, prompt construction, quality/repair policy, section checkpoints, rate limits or response/error semantics. Existing transport-specific recovery remains intact. CI must pass before this checkpoint is considered verified.
+
+
+## 11. Provider-runtime parity inventory (2026-12-19)
+
+A direct source comparison of `src/lib/ai.ts` and `supabase/functions/native-learn-generate/index.ts` shows the remaining provider split:
+
+| Capability | Web shared `callAI` runtime | Android generation Edge Function |
+|---|---|---|
+| Vercel AI Gateway | Configured provider, first cloud route | Not implemented |
+| Gemini | Multiple configured keys/models, cooldown and bounded phase | Gemini helper |
+| Groq | Configurable model chain, bounded provider phase and retry-after | One configured model |
+| OpenRouter | Free router, retry-after handling | Free router |
+| Cloudflare Workers AI | Configurable primary/fallback model and retry-after | Not implemented |
+| Caimex | Configurable router/fallback models | Not implemented |
+| OpenAI | Explicit opt-in only via `ALLOW_PAID_AI=true` | Not implemented |
+| Ollama | Optional local/dev server path | Not implemented |
+| Shared safeguards | Per-provider circuit breakers, bounded chain/provider budgets, usage telemetry, curriculum grounding integration and provider failure classification | Separate function-local timeouts and provider error categories; no equivalent shared breaker/telemetry policy established by this audit |
+
+The provider list is not a requirement to enable every provider or spend money. The shared runtime must preserve $0-first defaults, optional paid-provider opt-in and server-side credentials. Provider parity means the same configured, policy-eligible provider capabilities are reachable through both client transports, not that every provider must always be active.
+
+**Next runtime decision:** move the authoritative provider orchestration behind a backend-neutral server operation that both Web and Android can call. Do not simply copy more provider code into `native-learn-generate`; that would increase drift. Preserve the existing Web chain's reliability work and native independent transport. Before changing routing, map every consumer of `callAI`, because it serves more than lesson generation and includes optional multimodal paths.
