@@ -124,13 +124,10 @@ export default function SchoolAdminPage() {
   async function addMember() {
     if (!selectedUserId) return;
     try {
-      const existing = members.some((member) => member.user_id === selectedUserId);
-      if (!existing) {
-        await submit("add_member", { userId: selectedUserId, role: selectedRole });
-        await loadWorkspace(institutionId);
-      }
+      await submit("add_member", { userId: selectedUserId, role: selectedRole });
+      await loadWorkspace(institutionId);
       setAssignRole(selectedRole);
-      setNotice(existing ? "Existing institution member selected." : "Institution membership added.");
+      setNotice("Institution membership and role saved.");
     } catch (err) { setError(err instanceof Error ? err.message : "Could not add institution member"); }
   }
 
@@ -193,7 +190,7 @@ export default function SchoolAdminPage() {
               {selectedUser && <div className="mt-4 space-y-3 rounded-xl bg-[var(--surface-2)] p-3">
                 <p className="text-sm font-medium">Selected: {selectedUser.display_name}</p>
                 <label className="block text-xs font-medium">Institution role<select value={selectedRole} onChange={(event) => setSelectedRole(event.target.value as (typeof ROLES)[number])} className="mt-1 w-full rounded-lg border border-[var(--card-border)] bg-[var(--background)] px-3 py-2 text-sm">{ROLES.map((role) => <option key={role} value={role}>{role}</option>)}</select></label>
-                <button type="button" onClick={addMember} disabled={busy || members.some((member) => member.user_id === selectedUserId)} className="w-full rounded-lg border border-[var(--card-border)] px-3 py-2 text-sm font-medium disabled:opacity-50">Add to institution</button>
+                <button type="button" onClick={addMember} disabled={busy} className="w-full rounded-lg border border-[var(--card-border)] px-3 py-2 text-sm font-medium disabled:opacity-50">Save institution role</button>
               </div>}
             </div>
 
