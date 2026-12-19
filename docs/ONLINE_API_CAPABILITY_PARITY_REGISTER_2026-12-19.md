@@ -183,3 +183,26 @@ Migration review confirms `generated_lessons` and `learn_lessons` are distinct b
 - The sync mutation function handles `learn_lessons`, including separate progress-only updates and replay/conflict protection. It does not sync `generated_lessons`.
 
 Do not merge these tables based on superficial naming. Keep generated-content provenance and canonical learner lesson/progress as separate concepts unless a complete reader audit justifies a bridge or migration.
+
+
+## 10. Corrected active Learn generation audit (2026-12-19)
+
+A deeper call-site trace corrected the initial endpoint assumption:
+- The active Web Learn page is `LearnPrefillGuard` -> `LearnPageResilient` -> `lessonGenerationClient`.
+- Active Web generation calls authenticated `POST /api/learn` for durable sections and final persistence, with stable generation job ID/lease/checkpoints; final persistence writes UUID records to `learn_lessons`.
+- Android calls authenticated Supabase Edge Function `native-learn-generate`, then persists through the native pending-operation queue to the same `learn_lessons` model.
+- `generated_lessons` is used by the separate `/api/cortex/generate-lesson` route. It is not the active Learn workspace persistence target.
+- `learn_lessons` also feeds Web Learn list/detail/progress, Android lesson reads/sync, completion-to-Cortex events, lesson quiz attempts and lesson-library publication.
+
+**Supersedes the earlier preliminary note in section 9** that treated the separate `/api/cortex/generate-lesson` path and `generated_lessons` as the active Web Learn path.
+
+The actual active-path gap is duplicated generation orchestration and contract drift:
+- Web: shared `executeCortexText`, durable section generation, leases/checkpoints, verified curriculum context, learner evidence and quality/repair policy.
+- Android: separate Gemini -> Groq -> OpenRouter Edge Function pipeline, native curriculum/evidence retrieval, independent parsing/quality gate and native pending-save queue.
+
+Memory parity:
+- Web active generation reads/writes learner context through `/api/learn/memory`.
+- Android's inspected insights screen reads `cortex_insights` and `learner_brain_events` directly; equivalent learner-context GET/POST integration was not established.
+- This is distinct from `/api/cortex/memory`, which serves broader memory statistics/insights.
+
+No production code or database was changed by this correction. See [Cortex contract and corrected workflow map](CORTEX_CROSS_PLATFORM_GENERATION_CONTRACT_2026-12-19.md).
