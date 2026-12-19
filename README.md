@@ -8,6 +8,10 @@ Built with a strong focus on Cambridge and ZIMSEC learners, Shadecode is expandi
 
 > **Observe → Understand → Predict → Act → Evaluate → Learn**
 
+## Project tracking
+
+The canonical roadmap, milestone order, status definitions and acceptance criteria are maintained in [docs/PROJECT_MILESTONES.md](docs/PROJECT_MILESTONES.md). Update that register whenever project scope or milestone status changes.
+
 ## Current product surface
 
 - **Cortex** — learning-intelligence foundations, insights, weak-area signals and recommendations
