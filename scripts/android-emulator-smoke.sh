@@ -41,7 +41,7 @@ install_with_retry() {
 install_with_retry app/build/outputs/apk/debug/app-debug.apk
 # Launch the declared native entry activity directly. "monkey" can return zero
 # even when it reports that no launchable activity was found.
-LAUNCH_OUTPUT="$(adb shell am start -W -n com.shadecode.student.debug/.MainActivity 2>&1 | tr -d '\r')"
+LAUNCH_OUTPUT="$(adb shell am start -W -n com.shadecode.student.debug/com.shadecode.student.MainActivity 2>&1 | tr -d '\r')"
 printf '%s\n' "$LAUNCH_OUTPUT"
 printf '%s\n' "$LAUNCH_OUTPUT" | grep -Fq "Status: ok"
 adb shell pm path com.shadecode.student.debug
