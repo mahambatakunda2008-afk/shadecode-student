@@ -93,7 +93,12 @@ internal class NativeLessonPackWorker(
             savedCheckpoint == null ||
             savedCheckpoint.subjectId != subjectId ||
             savedCheckpoint.topic != topic ||
-            !nativeLessonPackCheckpointMatches(savedCheckpoint.revision, revision)
+            !nativeLessonPackCheckpointMatches(savedCheckpoint.revision, revision) ||
+            !database.lessons().verifyPackStagingIntegrity(
+                packKey,
+                savedCheckpoint.stagedLessonCount,
+                savedCheckpoint.stagingDigest,
+            )
         ) {
             database.lessons().resetPackTransfer(packKey)
             NativeLessonPackCheckpointEntity(
