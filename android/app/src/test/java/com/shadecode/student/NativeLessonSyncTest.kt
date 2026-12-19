@@ -248,6 +248,22 @@ class NativeLessonSyncTest {
         assertNotEquals(first, NativeLessonPackWorker.packStorageKey("subject-a", "Linear equations"))
     }
 
+    @Test fun fullSubjectSnapshotUsesItsOwnStableStagingNamespace() {
+        val snapshot = NativeLessonPackWorker.packStorageKey("subject-a", NATIVE_FULL_SUBJECT_SNAPSHOT_TOPIC)
+        assertEquals(
+            snapshot,
+            NativeLessonPackWorker.packStorageKey("subject-a", NATIVE_FULL_SUBJECT_SNAPSHOT_TOPIC),
+        )
+        assertNotEquals(
+            snapshot,
+            NativeLessonPackWorker.packStorageKey("subject-a", "Quadratic equations"),
+        )
+        assertNotEquals(
+            snapshot,
+            NativeLessonPackWorker.packStorageKey("subject-b", NATIVE_FULL_SUBJECT_SNAPSHOT_TOPIC),
+        )
+    }
+
     @Test fun topicPackWorkIdentityIsStableAndIsolatedByAccountSubjectAndTopic() {
         val first = NativeLessonPackWorker.uniqueWorkName(
             "account-a",
