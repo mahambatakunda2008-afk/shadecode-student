@@ -62,3 +62,18 @@ Important corrections:
 Do not add a second fallback router until the existing provider chain in `src/lib/ai.ts` and its call sites have been audited. Preserve task-specific model quality, bounded retries, provider budgets, rate-limit-aware fallback, usage tracking and the all-providers-down no-AI experience.
 
 Shared answer caching must be limited to reviewed, reusable, non-personal curriculum content. Include exam board, syllabus/version, subject/topic, language, task type, prompt version, corpus version and model generation version in the cache contract. Store approval/provenance/expiry/invalidation metadata. Never cache personal learner records or treat a generated answer as verified merely because it was cached.
+
+
+## Rate-limit handling implementation (2026-12-19)
+
+The existing provider chain is in `src/lib/ai.ts`; do not create a parallel router.
+
+- Provider chain audited: optional local Ollama, Vercel AI Gateway, Gemini, Groq, OpenRouter, Cloudflare Workers AI, optional paid OpenAI, and Caimex.
+- Existing controls include bounded chain/per-provider timeouts, independent hard timeout races, per-instance circuit breakers, Gemini model cooldown, Retry-After parsing for Groq/Gemini/Caimex, usage logging and a paid OpenAI opt-in gate (`ALLOW_PAID_AI=true`).
+- Gap found: OpenRouter and Cloudflare treated HTTP 429/503 as generic errors, discarding provider Retry-After guidance.
+- Fixed on main: both providers now parse Retry-After for 429/503 and pass the cooldown to the existing circuit breaker. OpenRouter error bodies are retained in bounded diagnostics; Cloudflare's structured error code/message remains retained.
+- Added regression tests proving a rate-limited OpenRouter is skipped during its advertised cooldown while Cloudflare continues, and a rate-limited Cloudflare account is not repeatedly called during its advertised cooldown.
+- Commits: `4e5bd4bbbd51fc5080513da9144cd49675075885` (runtime), `e9f3fff40ea7c4aba2725b5d1ad5400382ea2390` (tests).
+- Verification status: GitHub Actions had not returned a workflow run for the test commit at the time this note was written. Do not treat tests as passing until CI reports success.
+
+Still outstanding: durable/shared provider budgets across server instances; account-specific live quota capture; cache design and review workflow; task-specific token budgets; quality-validated pre-generated packs; and workload/cost measurements. The current circuit breakers are in-memory per server instance, not a global quota manager.
