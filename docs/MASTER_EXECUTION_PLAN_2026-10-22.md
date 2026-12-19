@@ -365,3 +365,5 @@ Compatibility refinement: existing `rememberLearnerSignal` callers retain their 
 - Context-aware local lesson cache keys include a SHA-256 memory fingerprint so a result generated from a different memory snapshot is not reused.
 - Added Android instrumentation coverage for account/topic separation and stale timestamp rejection.
 - Cloud generation refreshes the local snapshot after retrieving current context.
+
+- Online lesson-reader entry also refreshes the account/subject/topic snapshot in the background, so successful local-model use does not depend on falling back to cloud generation to refresh memory.
