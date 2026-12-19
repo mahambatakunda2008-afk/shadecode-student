@@ -292,3 +292,5 @@ The Android reader now accumulates monotonic time only while its lifecycle is re
 
 ### Offline cloud-memory snapshot
 The Android client caches authenticated memory context per learner account, subject and topic, capped at 1,800 characters and treated as stale after 30 days. Native on-device lesson generation consumes a fresh snapshot when offline. The local lesson cache key includes a SHA-256 memory fingerprint to avoid cross-snapshot reuse. Cloud generation refreshes the snapshot when it retrieves current context. Cached signals remain provisional and private.
+
+The Android lesson reader also refreshes the snapshot on online lesson entry, independently of whether the learner chooses a local or cloud generation path.
