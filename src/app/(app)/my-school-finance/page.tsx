@@ -1,6 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { formatMinorUnits } from "@/lib/money/currency";
+
+type Entry = {
+  id: string; entry_type: string; amount_minor: number | string; currency_code: string;
+  description: string; reference: string | null; payment_status: string; effective_at: string;
+};
+type Balance = { currency: string; chargesMinor: string; confirmedPaymentsMinor: string; pendingPaymentsMinor: string; outstandingMinor: string };
+type Institution = { institution_id: string; institution_name: string; institution_type: string; country_code: string | null; entries: Entry[]; balances: Record<string, Balance> };
+
+use client";
+
+import { useEffect, useState } from "react";
+import { formatMinorUnits } from "@/lib/money/currency";
 
 type Entry = {
   id: string; entry_type: string; amount_minor: number | string; currency_code: string;
