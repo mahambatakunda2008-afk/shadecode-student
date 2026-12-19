@@ -148,9 +148,9 @@ class NativeApi {
     }
 
     /**
-     * Fetch a complete subject snapshot in bounded pages. The caller must not
-     * replace the local snapshot until this method returns successfully: an
-     * interrupted page sequence must never erase lessons already available offline.
+     * Fetch a complete topic snapshot in bounded keyset pages. When onPage is
+     * supplied, each page and its cursor are handed to the caller before the
+     * next request, allowing durable checkpointing between network operations.
      */
     fun loadLessons(
         session: NativeSession,
@@ -158,17 +158,25 @@ class NativeApi {
         topic: String? = null,
         pageSize: Int = LESSON_PAGE_SIZE,
         canContinue: () -> Boolean = { true },
+        initialScannedRows: Int = 0,
+        initialCursorUpdatedAt: String? = null,
+        initialCursorId: String? = null,
+        onPage: ((NativeLessonPackPage) -> Unit)? = null,
     ): List<NativeLessonEntity> {
         require(pageSize in 1..LESSON_PAGE_SIZE)
+        require(initialScannedRows in 0..MAX_LESSON_ROWS)
+        require((initialCursorUpdatedAt == null) == (initialCursorId == null)) {
+            "A lesson snapshot cursor must include both timestamp and ID."
+        }
+        require(initialScannedRows == 0 || initialCursorId != null) {
+            "A resumed lesson snapshot requires its saved keyset cursor."
+        }
         val result = mutableListOf<NativeLessonEntity>()
-        var scannedRows = 0
-        var cursorUpdatedAt: String? = null
-        var cursorId: String? = null
+        var scannedRows = initialScannedRows
+        var cursorUpdatedAt = initialCursorUpdatedAt
+        var cursorId = initialCursorId
         while (scannedRows <= MAX_LESSON_ROWS) {
             if (!canContinue()) throw NativeContentSyncPausedException()
-            // Keyset pagination prevents inserts or timestamp changes ahead of the
-            // current page from shifting later rows as they would with OFFSET.
-            // Probe one row beyond the cap and fail closed if the snapshot is larger.
             val pageLimit = nativeLessonPageLimit(scannedRows, pageSize, MAX_LESSON_ROWS)
             val cursorFilter = if (cursorUpdatedAt != null && cursorId != null) {
                 nativeLessonKeysetFilter(cursorUpdatedAt, cursorId)
@@ -178,18 +186,17 @@ class NativeApi {
                 "&user_id=eq.${session.userId}&subject_id=eq.$subjectId$topicFilter&order=updated_at.desc,id.asc&limit=$pageLimit$cursorFilter"
             val array = JSONArray(request("GET", path, accessToken = session.accessToken))
             if (nativeLessonSnapshotOverflowed(scannedRows, array.length(), MAX_LESSON_ROWS)) {
-                throw IllegalStateException("This subject has more than 1,000 lessons. The offline snapshot was left unchanged.")
+                throw IllegalStateException("This topic has more than 1,000 lessons. The offline pack was left unchanged.")
             }
+            val pageLessons = mutableListOf<NativeLessonEntity>()
             for (i in 0 until array.length()) {
                 val row = array.getJSONObject(i)
                 val rawProgress = row.optDouble("progress", 0.0)
                 val normalizedProgress = if (rawProgress > 1.0) rawProgress / 100.0 else rawProgress
                 val blocksJson = row.opt("blocks")?.toString() ?: "[]"
-                // A remote row is not an offline lesson unless at least one teaching
-                // block survives parsing. Keep older, shorter but readable lessons.
                 if (nativeLessonHasReadableContent(blocksJson)) {
                     val remoteUpdatedAt = nativeLessonUpdatedAtMillis(row.optString("updated_at"), System.currentTimeMillis())
-                    result += NativeLessonEntity(
+                    pageLessons += NativeLessonEntity(
                         id = row.getString("id"), subjectId = row.getString("subject_id"), topic = row.optString("topic"),
                         title = row.optString("title").ifBlank { row.optString("topic") }, description = row.optString("description"),
                         difficulty = row.optString("difficulty").ifBlank { "standard" }, blocksJson = blocksJson,
@@ -198,13 +205,33 @@ class NativeApi {
                 }
             }
             scannedRows += array.length()
-            if (array.length() < pageLimit) return result
-            val lastRow = array.optJSONObject(array.length() - 1)
-                ?: throw IllegalStateException("Lesson page ended without a usable cursor. Offline snapshot was left unchanged.")
-            cursorUpdatedAt = lastRow.optString("updated_at").takeIf { it.isNotBlank() && it != "null" }
-                ?: throw IllegalStateException("Lesson page is missing its update timestamp. Offline snapshot was left unchanged.")
-            cursorId = lastRow.optString("id").takeIf { it.isNotBlank() && it != "null" }
-                ?: throw IllegalStateException("Lesson page is missing its ID. Offline snapshot was left unchanged.")
+            val complete = array.length() < pageLimit
+            if (!complete) {
+                val lastRow = array.optJSONObject(array.length() - 1)
+                    ?: throw IllegalStateException("Lesson page ended without a usable cursor. Offline snapshot was left unchanged.")
+                cursorUpdatedAt = lastRow.optString("updated_at").takeIf { it.isNotBlank() && it != "null" }
+                    ?: throw IllegalStateException("Lesson page is missing its update timestamp. Offline snapshot was left unchanged.")
+                cursorId = lastRow.optString("id").takeIf { it.isNotBlank() && it != "null" }
+                    ?: throw IllegalStateException("Lesson page is missing its ID. Offline snapshot was left unchanged.")
+            } else if (array.length() > 0) {
+                val lastRow = array.optJSONObject(array.length() - 1)
+                    ?: throw IllegalStateException("Lesson page ended without a usable cursor.")
+                cursorUpdatedAt = lastRow.optString("updated_at").takeIf { it.isNotBlank() && it != "null" }
+                    ?: throw IllegalStateException("Lesson page is missing its update timestamp.")
+                cursorId = lastRow.optString("id").takeIf { it.isNotBlank() && it != "null" }
+                    ?: throw IllegalStateException("Lesson page is missing its ID.")
+            }
+            if (onPage == null) result += pageLessons
+            else onPage(
+                NativeLessonPackPage(
+                    lessons = pageLessons,
+                    scannedRows = scannedRows,
+                    cursorUpdatedAt = cursorUpdatedAt,
+                    cursorId = cursorId,
+                    complete = complete,
+                ),
+            )
+            if (complete) return result
         }
         return result
     }
