@@ -88,15 +88,15 @@ internal class NativeLessonPackWorker(
     ): Result {
         if (!canContinue()) return Result.retry()
         val revision = api.loadLessonChangeWatermark(session, subjectId)
-        var checkpoint = database.lessons().packCheckpoint(packKey)
-        if (
-            checkpoint == null ||
-            checkpoint.subjectId != subjectId ||
-            checkpoint.topic != topic ||
-            !nativeLessonPackCheckpointMatches(checkpoint.revision, revision)
+        val savedCheckpoint = database.lessons().packCheckpoint(packKey)
+        val checkpoint = if (
+            savedCheckpoint == null ||
+            savedCheckpoint.subjectId != subjectId ||
+            savedCheckpoint.topic != topic ||
+            !nativeLessonPackCheckpointMatches(savedCheckpoint.revision, revision)
         ) {
             database.lessons().resetPackTransfer(packKey)
-            checkpoint = NativeLessonPackCheckpointEntity(
+            NativeLessonPackCheckpointEntity(
                 packKey = packKey,
                 subjectId = subjectId,
                 topic = topic,
@@ -104,8 +104,9 @@ internal class NativeLessonPackWorker(
                 scannedRows = 0,
                 cursorUpdatedAt = null,
                 cursorId = null,
-            )
-            database.lessons().savePackCheckpoint(checkpoint)
+            ).also { database.lessons().savePackCheckpoint(it) }
+        } else {
+            savedCheckpoint
         }
 
         api.loadLessons(
