@@ -347,7 +347,7 @@ The first fee-ledger implementation is now committed:
 - [x] Add an authenticated endpoint that returns authorized institution choices and active learner roster records.
 - [x] Build a Finance Desk screen for institution selection, learner fee charges, reported payments, currency-separated balances, ledger activity, and payment review.
 - [x] Keep payment reports pending until an authorized school staff member confirms or rejects them.
-- [ ] Add the route to the appropriate school-administration navigation/client entry point after role-aware navigation is designed; do not expose finance navigation indiscriminately to student accounts.
+- [x] Add a role-aware navigation entry that appears only when the signed-in account has an active school administrator/staff membership; ordinary student accounts do not receive the link.
 - [ ] Apply both finance migrations to a test Supabase project and verify schema compatibility.
 - [ ] Run type-check, lint, unit tests, and browser acceptance tests.
 - [ ] Add learner/parent read-only finance views only after guardian relationship and consent rules are implemented.
