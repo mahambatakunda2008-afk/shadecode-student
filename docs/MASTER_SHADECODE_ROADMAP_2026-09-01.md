@@ -354,7 +354,7 @@ Remaining: Android CI/emulator verification, account-scoped offline read cache w
 
 **Status:** 🟡 In progress. Added authenticated `/api/school/admin` transport for institution group listing, directory search, institution membership assignment, group creation, and group membership assignment. It reuses existing database RPCs for authorization rather than duplicating permission rules in the route.
 
-Remaining: administration UI, invitation/acceptance workflow, role-matrix and API tests, database/runtime verification, and native-client integration. This is not a guardian relationship system and does not enable parent access.
+Implemented in source: `/school-admin` workspace for group creation, directory search, institution membership assignment, and class roster management, with a role-aware sidebar entry. Remaining: invitation/acceptance workflow, role-matrix and API tests, database/runtime verification, and native-client integration. This is not a guardian relationship system and does not enable parent access.
 
 | ID | Implementation milestone | Status |
 |---|---|---|
