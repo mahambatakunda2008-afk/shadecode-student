@@ -262,6 +262,19 @@ describe("lesson page cache isolation", () => {
     await fire("message", { data: { type: "WARM_LESSON", route: "//evil.example/learn/abcdefgh" } });
     expect(fetchCalls).toEqual([]);
   });
+  it("migrates previously cached lesson pages out of the shared cache on activation", async () => {
+    const legacy = await cachesMock.api.open("shadecode-pages-v10");
+    await legacy.put(`${ORIGIN}${lesson}`, html("<h1>Previously saved lesson</h1>"));
+    await legacy.put(`${ORIGIN}/dashboard`, html("<h1>Saved dashboard</h1>"));
+    await fire("activate");
+    const lessons = await cachesMock.api.open("shadecode-lesson-pages-v1");
+    expect(await text(await lessons.match(`${ORIGIN}${lesson}`))).toContain("Previously saved lesson");
+    expect(await legacy.match(`${ORIGIN}${lesson}`)).toBeUndefined();
+    expect(await text(await legacy.match(`${ORIGIN}/dashboard`))).toContain("Saved dashboard");
+    offline = true;
+    expect(await text((await get(lesson)).response)).toContain("Previously saved lesson");
+  });
+
 });
 
 describe("a broken worker must never break the site", () => {
