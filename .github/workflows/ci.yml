@@ -183,7 +183,7 @@ jobs:
       - name: Apply compact topic manifest migration
         run: |
           docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
-            < supabase/migrations/20261219120000_native_lesson_topic_manifest.sql
+            < supabase/migrations/20261219073814_native_lesson_topic_manifest.sql
       - name: Verify insert, update, delete, reassignment, paging watermark and RLS contract
         run: |
           docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
