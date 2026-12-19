@@ -44,6 +44,17 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
+internal fun nativeLearnerMemoryEventId(
+    accountId: String,
+    lessonId: String,
+    eventType: String,
+    sectionIndex: Int? = null,
+): String {
+    val identity = listOf(accountId, lessonId, eventType, sectionIndex?.toString().orEmpty()).joinToString("|")
+    val digest = UUID.nameUUIDFromBytes(identity.toByteArray(Charsets.UTF_8)).toString().replace("-", "")
+    return "le_$digest"
+}
+
 internal data class NativeLessonBlock(
     val type: String,
     val title: String,
@@ -142,40 +153,54 @@ fun NativeLessonReader(
     var progress by remember { mutableStateOf(lesson.progress.coerceIn(0f, 1f)) }
     var saved by remember { mutableStateOf(false) }
 
+    val memoryStore = remember(context) { NativeStore(context) }
     var memorySubjectName by remember(session.userId, lesson.subjectId) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(session.userId, lesson.subjectId) {
         memorySubjectName = withContext(Dispatchers.IO) {
-            runCatching { api.loadSubjectName(session, lesson.subjectId) }.getOrNull()
+            val cached = memoryStore.readCachedLearnerSubjectName(session.userId, lesson.subjectId)
+            val remote = runCatching { api.loadSubjectName(session, lesson.subjectId) }.getOrNull()
+            remote?.let { memoryStore.cacheLearnerSubjectName(session.userId, lesson.subjectId, it) }
+            remote ?: cached
         }
     }
 
     LaunchedEffect(session.userId, lesson.id, memorySubjectName) {
-        // Opening a lesson is a lightweight exposure signal, never a mastery signal.
+        // Queue locally first. The network-constrained worker delivers this when online.
         val subjectName = memorySubjectName ?: return@LaunchedEffect
         withContext(Dispatchers.IO) {
-            runCatching {
-                api.recordLearnerMemoryEvent(session, "lesson_opened", subjectName, lesson.topic)
-            }
+            val eventId = nativeLearnerMemoryEventId(session.userId, lesson.id, "lesson_opened")
+            database.sync().enqueue(
+                NativePendingSyncEntity(
+                    operation = "learner_memory_event",
+                    accountId = session.userId,
+                    operationId = eventId,
+                    payload = JSONObject().put("eventType", "lesson_opened")
+                        .put("subject", subjectName).put("topic", lesson.topic)
+                        .put("eventId", eventId).put("metadata", JSONObject()).toString(),
+                ),
+            )
+            NativeSyncWorker.schedule(context)
         }
     }
 
     LaunchedEffect(session.userId, lesson.id, current, memorySubjectName) {
         val subjectName = memorySubjectName ?: return@LaunchedEffect
         if (current !in blocks.indices) return@LaunchedEffect
-        // A section-view event is exposure evidence only. Stable event identity makes retries safe.
-        val eventId = "le_" + UUID.randomUUID().toString().replace("-", "")
+        val eventId = nativeLearnerMemoryEventId(session.userId, lesson.id, "lesson_section_viewed", current)
         withContext(Dispatchers.IO) {
-            runCatching {
-                api.recordLearnerMemoryEvent(
-                    session,
-                    "lesson_section_viewed",
-                    subjectName,
-                    lesson.topic,
-                    eventId,
-                    JSONObject().put("sectionId", "block:$current"),
-                )
-            }
+            database.sync().enqueue(
+                NativePendingSyncEntity(
+                    operation = "learner_memory_event",
+                    accountId = session.userId,
+                    operationId = eventId,
+                    payload = JSONObject().put("eventType", "lesson_section_viewed")
+                        .put("subject", subjectName).put("topic", lesson.topic)
+                        .put("eventId", eventId)
+                        .put("metadata", JSONObject().put("sectionId", "block:$current")).toString(),
+                ),
+            )
+            NativeSyncWorker.schedule(context)
         }
     }
 
