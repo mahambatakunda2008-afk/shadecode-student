@@ -248,3 +248,11 @@ The split pipeline is a verified parity risk. No generation flow was replaced an
 - [x] Identified distinct Web `generated_lessons` and Android `learn_lessons` persistence surfaces.
 - [ ] Map both tables' readers, triggers/projections, RLS and progress/attempt dependencies before selecting a canonical model.
 - [ ] Preserve native offline recovery and idempotency during shared-service migration.
+
+
+### 13.4 Lesson persistence schema finding (2026-12-19)
+
+- [x] Inspected the creation/RLS migrations for `generated_lessons` and `learn_lessons`.
+- [x] Inspected the revisioned sync mutation migration and confirmed it operates on `learn_lessons`, not `generated_lessons`.
+- [x] Confirmed distinct identifiers, content shapes and progress responsibilities.
+- [ ] Complete the reader/dependency audit before designing any cross-table bridge.
