@@ -25,6 +25,7 @@ export type CortexLessonGenerationRequest = {
 
 export type CortexLessonRequestErrorCode =
   | "INVALID_REQUEST"
+  | "UNSUPPORTED_VERSION"
   | "REQUEST_ID_REQUIRED"
   | "INVALID_REQUEST_ID"
   | "INVALID_SUBJECT_ID"
@@ -57,6 +58,9 @@ export function normalizeCortexLessonGenerationRequest(
   }
 
   const body = input as Record<string, unknown>;
+  if (body.contractVersion !== undefined && body.contractVersion !== CORTEX_LESSON_CONTRACT_VERSION) {
+    return { ok: false, code: "UNSUPPORTED_VERSION", message: "This lesson-generation contract version is not supported." };
+  }
   const rawRequestId = body.requestId ?? body.generationJobId ?? body.id;
   const requestId = typeof rawRequestId === "string" ? rawRequestId.trim() : "";
 
