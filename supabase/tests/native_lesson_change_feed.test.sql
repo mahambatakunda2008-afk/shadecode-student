@@ -76,7 +76,7 @@ begin
   if v_deleted is distinct from true then
     raise exception 'Subject reassignment did not tombstone the old subject entry';
   end if;
-  select lesson->>'subject_id' into v_payload
+  select lesson into v_payload
   from public.get_native_lesson_changes(v_second_subject,0,100)
   where lesson_id=v_lesson order by revision desc limit 1;
   if v_payload->>'subject_id' <> v_second_subject::text then
