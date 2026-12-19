@@ -47,3 +47,18 @@ group by provider, success order by provider, success;
 | `Cloudflare HTTP 429: 4006 ... daily free allocation` | Free neurons used up. Resets at 00:00 UTC; set a smaller fallback model. |
 | `Cloudflare HTTP 401/403` | Wrong token, or `CLOUDFLARE_ACCOUNT_ID` does not match the token's account. |
 | Failures with p50 around 100 ms | Immediate rejection (permission denied, bad key). Not a timeout problem. |
+
+
+## Multi-provider capacity and cache policy (2026-12-19)
+
+The proposed $0-first provider strategy and current quota caveats are documented in [ZERO_COST_INFRASTRUCTURE_AND_AI_CAPACITY_PLAN_2026-12-19.md](ZERO_COST_INFRASTRUCTURE_AND_AI_CAPACITY_PLAN_2026-12-19.md).
+
+Important corrections:
+- Gemini free limits are project/model-specific. Read current RPM, input TPM and RPD in AI Studio; adding API keys to the same project does not multiply quota. Review free-tier data-use terms before processing learner content.
+- Groq limits vary by model and account. Do not assume 1,000 free requests/day; the currently published free row for gpt-oss-120b shows 100 RPD and 200K TPD.
+- Cloudflare Workers AI free allowance is 10,000 Neurons/day, not a fixed request count. Some models require a paid Workers plan.
+- OpenRouter free models default to 50 requests/day; the 1,000/day allowance requires at least USD 10 in purchased credits and is not a $0 tier.
+
+Do not add a second fallback router until the existing provider chain in `src/lib/ai.ts` and its call sites have been audited. Preserve task-specific model quality, bounded retries, provider budgets, rate-limit-aware fallback, usage tracking and the all-providers-down no-AI experience.
+
+Shared answer caching must be limited to reviewed, reusable, non-personal curriculum content. Include exam board, syllabus/version, subject/topic, language, task type, prompt version, corpus version and model generation version in the cache contract. Store approval/provenance/expiry/invalidation metadata. Never cache personal learner records or treat a generated answer as verified merely because it was cached.
