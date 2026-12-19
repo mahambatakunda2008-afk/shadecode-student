@@ -30,7 +30,7 @@ const MAX_WARM_ROUTES = 30;
 const isPublicEntry = (pathname) => pathname === "/" || pathname === "/auth" || pathname.startsWith("/auth/");
 const normalizePath = (pathname) => (pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname);
 const pageKey = (pathname) => self.location.origin + normalizePath(pathname);
-const LESSON_ROUTE_RE = /^\\/learn\\/(?!(?:history|paper|subjects|tutorials|components)(?:\\/|$))[^/]+(?:\\/quiz)?$/;
+const LESSON_ROUTE_RE = /^\/learn\/(?!(?:history|paper|subjects|tutorials|components)(?:\/|$))[^/]+(?:\/quiz)?$/;
 const isLessonRoute = (pathname) => LESSON_ROUTE_RE.test(normalizePath(pathname));
 const pageCacheName = (pathname) => isLessonRoute(pathname) ? LESSON_PAGE_CACHE : PAGE_CACHE;
 const pageCacheMax = (name) => name === LESSON_PAGE_CACHE ? MAX_LESSON_PAGES : MAX_PAGES;
