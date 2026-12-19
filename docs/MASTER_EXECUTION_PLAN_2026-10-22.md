@@ -282,3 +282,11 @@ The split pipeline is a verified parity risk. No generation flow was replaced an
 - [ ] Implement Android learner-context memory GET/POST parity with offline-safe snapshots.
 
 This milestone is request-envelope parity only. Provider/runtime parity remains incomplete.
+
+
+### 13.7 Provider-runtime parity finding (2026-12-19)
+
+- [x] Compared the Web `callAI` provider chain with Android `native-learn-generate`.
+- [x] Recorded provider availability and reliability-control differences in the Cortex contract.
+- [ ] Trace all `callAI` consumers and identify a backend-neutral shared provider operation that preserves multimodal/feature requirements.
+- [ ] Migrate active Web and Android lesson generation to that shared operation without creating a second provider router or routing native through hosted Next.js.
