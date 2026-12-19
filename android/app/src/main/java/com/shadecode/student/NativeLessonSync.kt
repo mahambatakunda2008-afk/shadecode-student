@@ -316,6 +316,41 @@ internal fun parseNativeLessonChanges(
 }
 
 
+
+/** A same-revision comparison of one topic download against its full-subject baseline. */
+internal data class NativeLessonTransferComparison(
+    val subjectId: String,
+    val revision: Long,
+    val topic: String,
+    val topicBytes: Long,
+    val subjectBytes: Long,
+    /** Positive means the topic download transferred fewer response-body bytes. */
+    val bytesSaved: Long,
+    /** May be negative when the topic response was larger than the full snapshot. */
+    val percentSaved: Double,
+)
+
+internal fun compareNativeLessonTransfers(
+    topicPack: NativeLessonTransferMetricEntity,
+    subjectSnapshot: NativeLessonTransferMetricEntity,
+): NativeLessonTransferComparison? {
+    if (topicPack.subjectId != subjectSnapshot.subjectId) return null
+    if (topicPack.revision <= 0L || topicPack.revision != subjectSnapshot.revision) return null
+    if (topicPack.transferKind != "topic_pack" || subjectSnapshot.transferKind != "subject_snapshot") return null
+    if (topicPack.topic.isBlank() || subjectSnapshot.topic.isNotEmpty()) return null
+    if (topicPack.responseBodyBytes <= 0L || subjectSnapshot.responseBodyBytes <= 0L) return null
+    val saved = subjectSnapshot.responseBodyBytes - topicPack.responseBodyBytes
+    return NativeLessonTransferComparison(
+        subjectId = topicPack.subjectId,
+        revision = topicPack.revision,
+        topic = topicPack.topic,
+        topicBytes = topicPack.responseBodyBytes,
+        subjectBytes = subjectSnapshot.responseBodyBytes,
+        bytesSaved = saved,
+        percentSaved = saved.toDouble() * 100.0 / subjectSnapshot.responseBodyBytes.toDouble(),
+    )
+}
+
 /** A topic-pack page may proceed only while every local transfer guard remains satisfied. */
 internal fun nativeLessonPackMayContinue(
     connected: Boolean,

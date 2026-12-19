@@ -149,6 +149,8 @@ interface NativeLessonDao {
     suspend fun saveTransferMetric(metric: NativeLessonTransferMetricEntity)
     @androidx.room.Query("SELECT * FROM lesson_transfer_metrics ORDER BY completedAt DESC LIMIT :limit")
     suspend fun recentTransferMetrics(limit: Int = 50): List<NativeLessonTransferMetricEntity>
+    @androidx.room.Query("SELECT * FROM lesson_transfer_metrics WHERE subjectId = :subjectId AND revision = :revision ORDER BY completedAt DESC LIMIT :limit")
+    suspend fun transferMetricsForRevision(subjectId: String, revision: Long, limit: Int = 100): List<NativeLessonTransferMetricEntity>
     @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
     suspend fun savePackCheckpoint(checkpoint: NativeLessonPackCheckpointEntity)
     @androidx.room.Query("DELETE FROM lesson_pack_checkpoints WHERE packKey = :packKey")
@@ -268,6 +270,7 @@ interface NativeLessonDao {
                 subjectId = subjectId,
                 topic = topic,
                 transferKind = "topic_pack",
+                revision = checkpoint.revision,
                 responseBodyBytes = checkpoint.responseBodyBytes,
                 lessonCount = checkpoint.stagedLessonCount,
             ),
@@ -307,6 +310,7 @@ interface NativeLessonDao {
                 subjectId = subjectId,
                 topic = "",
                 transferKind = "subject_snapshot",
+                revision = checkpoint.revision,
                 responseBodyBytes = checkpoint.responseBodyBytes,
                 lessonCount = checkpoint.stagedLessonCount,
             ),
@@ -344,6 +348,7 @@ data class NativeLessonTransferMetricEntity(
     val subjectId: String,
     val topic: String,
     val transferKind: String,
+    @androidx.room.ColumnInfo(defaultValue = "0") val revision: Long = 0L,
     val responseBodyBytes: Long,
     val lessonCount: Long,
     val completedAt: Long = System.currentTimeMillis(),
@@ -510,7 +515,7 @@ interface NativePracticeAttemptDao {
 
 @Database(
     entities = [NativeSubjectEntity::class, NativeLessonEntity::class, NativeLessonSyncStateEntity::class, NativeLessonPackCheckpointEntity::class, NativeLessonPackStagingEntity::class, NativeLessonPackPageDigestEntity::class, NativeLessonTransferMetricEntity::class, NativeLessonProgressEntity::class, NativePendingSyncEntity::class, NativeExamAttemptEntity::class, NativeExamHistoryEntity::class, NativePracticeAttemptEntity::class],
-    version = 17,
+    version = 18,
     exportSchema = false,
 )
 abstract class NativeDatabase : RoomDatabase() {
@@ -681,6 +686,13 @@ abstract class NativeDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_17_18 = object : Migration(17, 18) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Legacy observations have no revision pairing and stay non-comparable.
+                db.execSQL("ALTER TABLE lesson_transfer_metrics ADD COLUMN revision INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         internal val MIGRATION_16_17 = object : Migration(16, 17) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("""
@@ -791,7 +803,7 @@ abstract class NativeDatabase : RoomDatabase() {
                 Room.databaseBuilder(app, NativeDatabase::class.java, name)
                     // Version 1 already contains subjects, lesson_progress and pending_sync.
                     // Add the lesson cache without wiping offline progress or queued work.
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18)
                     .build()
             }
         }

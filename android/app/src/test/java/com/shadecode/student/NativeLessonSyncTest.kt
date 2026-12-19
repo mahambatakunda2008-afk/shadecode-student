@@ -498,4 +498,39 @@ class NativeLessonSyncTest {
         )
     }
 
+    @Test fun transferComparisonRequiresSameSubjectRevisionAndValidTransferKinds() {
+        val topic = NativeLessonTransferMetricEntity(
+            subjectId = "subject-a", topic = "Vectors", transferKind = "topic_pack",
+            revision = 77L, responseBodyBytes = 2_500L, lessonCount = 4L,
+        )
+        val baseline = NativeLessonTransferMetricEntity(
+            subjectId = "subject-a", topic = "", transferKind = "subject_snapshot",
+            revision = 77L, responseBodyBytes = 10_000L, lessonCount = 40L,
+        )
+        val comparison = requireNotNull(compareNativeLessonTransfers(topic, baseline))
+        assertEquals(7_500L, comparison.bytesSaved)
+        assertEquals(75.0, comparison.percentSaved, 0.0001)
+        assertEquals(77L, comparison.revision)
+        assertEquals("Vectors", comparison.topic)
+        assertEquals(null, compareNativeLessonTransfers(topic.copy(revision = 76L), baseline))
+        assertEquals(null, compareNativeLessonTransfers(topic.copy(subjectId = "subject-b"), baseline))
+        assertEquals(null, compareNativeLessonTransfers(topic.copy(transferKind = "subject_snapshot"), baseline))
+        assertEquals(null, compareNativeLessonTransfers(topic.copy(responseBodyBytes = 0L), baseline))
+        assertEquals(null, compareNativeLessonTransfers(topic, baseline.copy(revision = 0L)))
+    }
+
+    @Test fun transferComparisonReportsNegativeSavingsInsteadOfHidingLargerTopicPayload() {
+        val topic = NativeLessonTransferMetricEntity(
+            subjectId = "subject-a", topic = "Vectors", transferKind = "topic_pack",
+            revision = 88L, responseBodyBytes = 12_000L, lessonCount = 4L,
+        )
+        val baseline = NativeLessonTransferMetricEntity(
+            subjectId = "subject-a", topic = "", transferKind = "subject_snapshot",
+            revision = 88L, responseBodyBytes = 10_000L, lessonCount = 40L,
+        )
+        val comparison = requireNotNull(compareNativeLessonTransfers(topic, baseline))
+        assertEquals(-2_000L, comparison.bytesSaved)
+        assertEquals(-20.0, comparison.percentSaved, 0.0001)
+    }
+
 }
