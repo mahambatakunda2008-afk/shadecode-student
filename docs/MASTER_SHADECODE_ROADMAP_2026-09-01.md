@@ -337,3 +337,14 @@ Remaining: apply the migration, test student/staff/admin/unauthenticated access,
 | ID | Implementation milestone | Status |
 |---|---|---|
 | EICS-25 | Build learner self-service school finance view | 🟡 In Progress |
+
+
+### Implementation checkpoint: Android learner finance parity
+
+**Status:** 🟡 In progress. The Android Student client now includes `NativeMySchoolFinanceScreen` and a `NativeApi.loadMySchoolFeeLedgers` method. It discovers only the signed-in learner's active school memberships, then calls the same secured ledger RPC with the authenticated learner ID. Balance arithmetic uses `BigInteger` and preserves currency separation.
+
+Remaining: Android CI/emulator verification, account-scoped offline read cache with freshness metadata, and equivalent integrations for other native clients. Android calls the shared secured Supabase RPC contract directly; it does not call the Next.js server route.
+
+| ID | Implementation milestone | Status |
+|---|---|---|
+| EICS-26 | Integrate learner finance into Android Student | 🟡 In Progress |
