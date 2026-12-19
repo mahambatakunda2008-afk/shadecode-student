@@ -223,3 +223,53 @@ A compare against current `main` showed the sampled branches are divergent and b
 6. #692 — already represented on `main`; verify existing regression coverage and reconcile the stale PR.
 
 The order is provisional and must be re-evaluated against the latest CI, migration state, tests and any more recent changes. No PR was merged or closed during this triage.
+
+## 12. Live re-check on 2026-12-19
+
+A second read-only check was performed after the first R0 baseline was written.
+
+### Updated repository facts
+
+- Current main head observed: b07a2d0a00630cfca7088a73cb63ef1311b1ff03.
+- Latest commit message: docs: correct PR reconciliation after offline auth fix.
+- The preceding commit 28d614b2cca09b9613737c5b70250af6227e5ce5 is fix(offline): restore persisted auth session during offline boot.
+- The repository remains public, active, unarchived and writable by the connected owner account.
+- The repository metadata reports 182 open issues (GitHub's count includes pull requests).
+- The live open-PR search still returns the previously identified release-critical PRs as open; PR status must be checked individually before any merge/close action.
+
+### Corrections and current PR triage
+
+| PR | Live state | Updated decision |
+|---|---|---|
+| #687 offline auth boot | Still open as a PR; its implementation commit is already on current main. | Duplicate/stale PR branch. Do not merge the same change again. Verify CI and installed-client cold start; then close/reconcile the PR as already implemented if its diff contains no additional required changes. |
+| #697 offline RSC prefetch | Open | Not in current main per the prior source comparison. Review and port only after data-saver, service-worker persistence and browser offline tests. |
+| #690 lesson-page cache | Open | Not yet accepted into main; real-device offline validation is explicitly outstanding. |
+| #688 Exam Sim attempt sync | Open, draft | Migration, RLS, concurrency, Android parity and recovery verification remain gates. Do not merge or apply production migration on title/description evidence alone. |
+| #689 lesson quality | Open, draft | Overlaps current main. Diff individual safeguards and tests; do not transplant wholesale. |
+| #699 Cambridge 9618 requirements | Open, draft | 117 requirements are explicitly draft; candidate scope is complete: false and verified: false. Do not expose as verified curriculum coverage. |
+
+### Release-blocker evidence refreshed
+
+- Issue #703 remains open. Its recorded offline quiz retake workflow has a failure waiting for the next-question action after answer confirmation. The screenshot, video, trace and error context must be inspected before deciding whether the product or test is at fault.
+- Issue #627 remains open. It explicitly states that route warming and visited-page caching do not establish universal offline availability; full offline acceptance and Android queue consolidation remain outstanding.
+- Issue #605 remains open. Module isolation, bounded operations, safe recovery and whole-app crash resistance remain a release programme, not a completed claim.
+- Issue #624 remains open. Android process-death/reconnect acceptance for Learn recovery remains outstanding.
+- Issue #573 remains open. Offline independence, persistent student-controlled UI and intent fidelity remain product acceptance requirements.
+
+### Important scope correction
+
+The repository evidence supports a substantial Web application and a real native Android client. It does not establish Windows or iOS as complete native clients. The product's platform promise must therefore be expressed as:
+- Web: existing implementation, with capability-level verification still required.
+- Android: existing native implementation, with capability-level and real-device verification still required.
+- Windows/iOS: not release-ready until their actual native source, workflows and acceptance evidence are established.
+
+### Next execution step
+
+R0 is partially complete, not closed. The next concrete work item is R1.1: reconcile the latest critical PRs and run the exact current-main CI/Android workflows, beginning with:
+1. Confirm the latest CI and Android workflow results for b07a2d0.
+2. Inspect #703's failed workflow artifacts and reproduce the quiz retake progression.
+3. Inspect #690 and #697 diffs against current main, then port only validated missing behavior.
+4. Review #688's SQL/RLS/migration and concurrency tests before any migration action.
+5. Verify Android force-stop/relaunch/reconnect with a non-production learner and test data.
+
+No PR was merged or closed, no production database was changed, and no deployment or release was performed during this live re-check.
