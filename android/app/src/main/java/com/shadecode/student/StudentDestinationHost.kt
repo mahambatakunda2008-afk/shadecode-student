@@ -116,7 +116,7 @@ internal fun StudentDestinationHost(
         },
         containerColor = ShadeBackground,
         topBar = {
-            if (!showNotifications && !showAnnouncements && !showSchoolMessages && !showExamHub && !showExamSimulation && !showVirtualLab && !showTasks) {
+            if (!showNotifications && !showAnnouncements && !showSchoolMessages && !showStudentFinance && !showExamHub && !showExamSimulation && !showVirtualLab && !showTasks) {
                 Row(
                     modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 18.dp),
                     verticalAlignment = Alignment.CenterVertically,
