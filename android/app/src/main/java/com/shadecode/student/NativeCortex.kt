@@ -45,13 +45,15 @@ class NativeCortex {
         subject: String,
         topic: String,
         level: String,
+        learnerMemory: String = "",
     ): NativeLessonEntity? {
         val safeSubject = subject.trim()
         val safeTopic = topic.trim()
         val safeLevel = level.trim().ifBlank { "student" }
         if (safeSubject.isBlank() || safeTopic.isBlank()) return null
 
-        val key = cacheKey(safeSubject, safeTopic, safeLevel)
+        val safeMemory = learnerMemory.trim().take(1800)
+        val key = cacheKey(safeSubject, safeTopic, safeLevel, safeMemory)
         lessonCache[key]?.let { return it }
 
         val route = router.route(
@@ -72,6 +74,7 @@ You are Cortex, the offline teaching engine inside Shadecode Student.
 Generate a compact but genuinely useful lesson for a $safeLevel student.
 Subject: $safeSubject
 Topic: $safeTopic
+${if (safeMemory.isNotBlank()) "Learner context (private, provisional learning signals):\n$safeMemory\nTreat these signals as hints, not proof of mastery." else ""}
 
 Teach the requested topic only. Build understanding, not a generic summary.
 Use correct definitions, intuition, worked reasoning, misconceptions and a small amount of practice when useful.
@@ -108,8 +111,12 @@ Use 8-12 purposeful blocks. Keep the output under 3000 tokens.
         model.close()
     }
 
-    private fun cacheKey(subject: String, topic: String, level: String): String =
-        "${subject.lowercase().trim()}|${topic.lowercase().trim()}|${level.lowercase().trim()}"
+    private fun cacheKey(subject: String, topic: String, level: String, learnerMemory: String): String {
+        val memoryFingerprint = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(learnerMemory.toByteArray(Charsets.UTF_8))
+            .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+        return "${subject.lowercase().trim()}|${topic.lowercase().trim()}|${level.lowercase().trim()}|$memoryFingerprint"
+    }
 
     private fun parseLesson(raw: String, topic: String): NativeLessonEntity? {
         val candidate = extractObject(raw) ?: return null
