@@ -287,6 +287,12 @@ internal fun parseNativeLessonChanges(
         require(nativeLessonHasReadableContent(blocksJson)) {
             "The lesson change feed returned unreadable content; keep the cursor unchanged and retry."
         }
+        val updatedAt = lesson.optString("updated_at").takeIf { it.isNotBlank() && it != "null" }
+            ?: throw IllegalArgumentException("The lesson change feed omitted the lesson update timestamp; keep the cursor unchanged and retry.")
+        val updatedAtMillis = nativeLessonUpdatedAtMillis(updatedAt, Long.MIN_VALUE)
+        require(updatedAtMillis != Long.MIN_VALUE) {
+            "The lesson change feed returned an invalid update timestamp; keep the cursor unchanged and retry."
+        }
         val rawProgress = lesson.optDouble("progress", 0.0)
         val normalizedProgress = if (rawProgress > 1.0) rawProgress / 100.0 else rawProgress
         changedLessons += NativeLessonEntity(
@@ -298,10 +304,7 @@ internal fun parseNativeLessonChanges(
             difficulty = lesson.optString("difficulty").ifBlank { "standard" },
             blocksJson = blocksJson,
             progress = normalizedProgress.toFloat().coerceIn(0f, 1f),
-            updatedAt = nativeLessonUpdatedAtMillis(
-                lesson.optString("updated_at"),
-                System.currentTimeMillis(),
-            ),
+            updatedAt = updatedAtMillis,
         )
     }
     return NativeLessonChangePage(nextRevision, rows.length(), changedLessons, deletedIds)
