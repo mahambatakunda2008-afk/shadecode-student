@@ -335,3 +335,12 @@ The branch's per-attempt local counter is an improvement over using the local-fi
 A review comment was added to [PR #688](https://github.com/mahambatakunda2008-afk/shadecode-student/pull/688). The required protocol is now documented in [EXAM_ATTEMPT_SYNC_CONCURRENCY_CONTRACT.md](EXAM_ATTEMPT_SYNC_CONCURRENCY_CONTRACT.md): server-owned revision, atomic compare-and-swap against the client's last observed server revision, durable idempotency operation IDs, submitted-terminal-state enforcement, exact-operation acknowledgement, and explicit conflict preservation. Required multi-device and retry tests are listed there.
 
 No PR was merged, no database migration was applied, and no production sync was enabled. PR #688 remains blocked until its SQL RPC, client persistence, conflict recovery and tests implement the contract.
+
+
+## R1.2 implementation progress: Exam Sim server CAS foundation
+
+- Added `supabase/migrations/20261219230000_exam_attempt_server_revision_cas.sql`. The cloud copy now uses a server-owned monotonic revision, a transaction-scoped per-attempt lock (including first insert), exact base-revision compare-and-swap, terminal submitted state, and a durable operation ledger. Replayed operation IDs return the original accepted revision; reusing an ID with changed request content is rejected.
+- Added `supabase/tests/exam_attempt_sync_cas.test.sql` for first insert, exact retry, idempotency-key mismatch, stale-base conflict despite an arbitrarily high client-local counter, submitted terminality, and account payload isolation.
+- Updated `docs/EXAM_ATTEMPT_SYNC_CONCURRENCY_CONTRACT.md` to match the implemented database protocol.
+- Commits: migration `7f5b5dea5bef6cee7ede366ec8699f7f733feac1`; SQL regression test `b37dc2f559ce22ede17811fac69ec5c292402303`; contract update `15f3a8148d77ceb9c100a8bf52385870af0c1168`.
+- **Not yet validated or enabled:** SQL test has not been run against a disposable Supabase database. The existing draft #688 client still sends a client revision and uses a non-CAS RPC contract, so it must not be merged or enabled. Next work is the authenticated route, IndexedDB-persisted operation IDs/base revisions, exact-snapshot acknowledgement, cloud/local conflict recovery, and Web/Android regression coverage.
