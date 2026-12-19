@@ -150,6 +150,23 @@ class NativeLessonSyncTest {
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
             parseNativeLessonChanges(missingSubject, "subject-a", 1)
         }
+
+        val missingTimestamp = org.json.JSONArray()
+            .put(org.json.JSONObject().put("revision", 2).put("lesson_id", "lesson-a").put("deleted", false)
+                .put("lesson", org.json.JSONObject().put("id", "lesson-a").put("subject_id", "subject-a")
+                    .put("blocks", org.json.JSONArray().put(org.json.JSONObject().put("content", "Readable lesson")))))
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            parseNativeLessonChanges(missingTimestamp, "subject-a", 1)
+        }
+
+        val invalidTimestamp = org.json.JSONArray()
+            .put(org.json.JSONObject().put("revision", 2).put("lesson_id", "lesson-a").put("deleted", false)
+                .put("lesson", org.json.JSONObject().put("id", "lesson-a").put("subject_id", "subject-a")
+                    .put("updated_at", "not-a-timestamp")
+                    .put("blocks", org.json.JSONArray().put(org.json.JSONObject().put("content", "Readable lesson")))))
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            parseNativeLessonChanges(invalidTimestamp, "subject-a", 1)
+        }
     }
 
     @Test fun rejectsNonMonotonicLessonChangeRevisions() {
