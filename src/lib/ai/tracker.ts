@@ -9,33 +9,7 @@ import { createClient } from '@supabase/supabase-js';
 
 // Historical reference rates per 1M tokens (USD). Unknown/current model IDs are deliberately unpriced.
 // Never substitute a generic provider rate: that makes budget telemetry look authoritative when it is not.
-const MODEL_COSTS: Record<string, { input: number; output: number }> = {
-  // OpenAI
-  'gpt-4-turbo': { input: 10.0, output: 30.0 },
-  'gpt-4': { input: 30.0, output: 60.0 },
-  'gpt-3.5-turbo': { input: 0.5, output: 1.5 },
-  'gpt-4o': { input: 5.0, output: 15.0 },
-  'gpt-4o-mini': { input: 0.15, output: 0.6 },
-  
-  // Claude (Anthropic)
-  'claude-3-opus': { input: 15.0, output: 75.0 },
-  'claude-3-sonnet': { input: 3.0, output: 15.0 },
-  'claude-3-haiku': { input: 0.25, output: 1.25 },
-  'claude-3.5-sonnet': { input: 3.0, output: 15.0 },
-  
-  // Gemini (Google)
-  'gemini-1.5-pro': { input: 3.5, output: 10.5 },
-  'gemini-1.5-flash': { input: 0.075, output: 0.3 },
-  'gemini-pro': { input: 0.5, output: 1.5 },
-  
-  // Cloudflare Workers AI
-  '@cf/meta/llama-2-7b-chat-int8': { input: 0.0, output: 0.0 }, // Free tier
-  '@cf/meta/llama-2-7b-chat-fp16': { input: 0.0, output: 0.0 }, // Free tier
-  '@cf/mistral/mistral-7b-instruct': { input: 0.0, output: 0.0 }, // Free tier
-  
-  // OpenRouter (varies by model)
-  'openrouter-default': { input: 1.0, output: 2.0 },
-};
+const MODEL_COSTS: Record<string, { input: number; output: number }> = {};
 
 export interface AIUsageLog {
   userId?: string;
@@ -67,7 +41,7 @@ export function calculateCost(
   model: string,
   promptTokens: number,
   completionTokens: number
-): number {
+): number | null {
   const costs = MODEL_COSTS[model];
   if (!costs) return null;
   
