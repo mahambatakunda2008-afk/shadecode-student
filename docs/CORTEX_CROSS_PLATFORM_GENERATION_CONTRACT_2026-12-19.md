@@ -262,3 +262,4 @@ No remote function deployment, production database change or provider setting ch
 
 The Android lesson reader now records `lesson_opened` through the native memory transport after resolving the learner-owned subject name. It does not block lesson rendering and treats network failure as non-fatal. Other activity event types are accepted by the API client but await UI integration and offline queueing.
 
+**Event-write reliability alignment:** the shared Web learner-memory writer now returns an explicit persistence result. Web returns HTTP 503 when idempotency lookup or storage fails, matching the native Edge Function's retryable failure behavior; duplicate event IDs remain accepted as idempotent replays.
