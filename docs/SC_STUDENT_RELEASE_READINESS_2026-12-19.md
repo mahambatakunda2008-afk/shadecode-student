@@ -316,3 +316,22 @@ No migration was applied and no production database was changed.
 5. Re-run the Android workflow from a stable main SHA, then complete installed-device force-stop/reconnect acceptance when a test device is available.
 
 No release, deployment, production migration or PR merge was performed as part of this R1.1 update.
+
+
+## 14. R1.1 review: RSC prefetch and Exam Sim concurrency
+
+### #697 RSC prefetch decision
+
+The #697 branch was reviewed against the current main service worker and offline navigation architecture. Its service-worker changes are obsolete: main already has keyed RSC caching, separating `__rsc=prefetch` from `__rsc=full`, and the navigation payload inventory deliberately counts only full Flight payloads.
+
+The proposed E2E test is not sufficient acceptance evidence. It calls `router.prefetch()` and clicks the route in the same live Next.js session. The client-side router cache can satisfy that navigation without the service worker proving it can restore the route after reload or process restart. The app's `OfflineNavigationFallback` relies on a saved full navigation payload or a cached HTML document, and otherwise preserves the current screen. A prefetch shell is not a durable full navigation response.
+
+A review comment was added to [PR #697](https://github.com/mahambatakunda2008-afk/shadecode-student/pull/697): redesign acceptance around a cold/reloaded offline session and prove that the service worker supplies a full navigation payload or cached document. No stale service-worker implementation was ported. The independent sync-status correction from the branch is already present on main.
+
+### #688 Exam Sim sync concurrency contract
+
+The branch's per-attempt local counter is an improvement over using the local-first store's global Lamport clock, but a client counter still cannot establish cross-device freshness. A stale device may accumulate a high local revision while offline and submit content based on an old cloud snapshot. A server rule that accepts any numerically larger client revision can still overwrite newer cloud work.
+
+A review comment was added to [PR #688](https://github.com/mahambatakunda2008-afk/shadecode-student/pull/688). The required protocol is now documented in [EXAM_ATTEMPT_SYNC_CONCURRENCY_CONTRACT.md](EXAM_ATTEMPT_SYNC_CONCURRENCY_CONTRACT.md): server-owned revision, atomic compare-and-swap against the client's last observed server revision, durable idempotency operation IDs, submitted-terminal-state enforcement, exact-operation acknowledgement, and explicit conflict preservation. Required multi-device and retry tests are listed there.
+
+No PR was merged, no database migration was applied, and no production sync was enabled. PR #688 remains blocked until its SQL RPC, client persistence, conflict recovery and tests implement the contract.
