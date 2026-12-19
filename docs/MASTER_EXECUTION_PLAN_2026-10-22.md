@@ -184,3 +184,17 @@ The cost-minimisation plan is maintained in [ZERO_COST_INFRASTRUCTURE_AND_AI_CAP
 - [ ] Obtain explicit approval before DNS cutover, paid activation, database migration or production routing changes.
 
 No exact student-count upgrade threshold can be responsibly stated until workload and provider usage are measured. Free-tier quotas are separate, mutable and not a pooled capacity guarantee.
+
+
+## 12. Mandatory Web + all-native capability parity (2026-12-19)
+
+Shadecode Student is one cross-platform product. All capabilities we build, including APIs, online services, AI/Cortex, provider integrations, data services, synchronisation, communications, content delivery and future connected services, must be available on Web and every supported native platform. Native is not a reduced edition and Web is not a privileged edition.
+
+- [ ] Maintain a platform-by-platform capability registry for Web, Android, iOS, desktop and each future supported native target.
+- [ ] Define shared, versioned API/service contracts before implementing client-specific feature flows.
+- [ ] Expose all online services and AI/Cortex workflows to every client through the shared server-side architecture; keep provider secrets out of clients.
+- [ ] Implement platform-appropriate adapters for storage, notifications, speech, files, background work and device integrations without dropping the shared user capability.
+- [ ] Require Web plus all supported native clients in the acceptance criteria and tests for every new capability.
+- [ ] Record genuine platform limitations and equivalent fallbacks explicitly; never mark a feature complete while a supported client is missing it.
+
+The detailed binding architecture, parity gate and acceptance criteria are in [CROSS_PLATFORM_CAPABILITY_PARITY.md](CROSS_PLATFORM_CAPABILITY_PARITY.md). This requirement applies to all existing workstreams, not only future features.
