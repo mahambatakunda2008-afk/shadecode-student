@@ -336,3 +336,10 @@ Compatibility refinement: existing `rememberLearnerSignal` callers retain their 
 - Extended the network-constrained sync worker to deliver queued memory events and refresh expired sessions safely.
 - These are exposure signals only, not mastery evidence. Check-in and active-reading-time instrumentation remain open.
 - Source and unit-test changes committed; Android CI/build must be checked independently. No Edge Function deployment or production database change.
+
+
+## 2026-12-19 — Idempotent local memory-event queue
+- Room now checks the account-scoped operation identity inside a transaction before inserting a queued event.
+- Reopening or recomposing the same lesson reader no longer accumulates duplicate local queue rows for the same deterministic event ID.
+- Added Android instrumentation coverage for duplicate suppression and account isolation.
+- Server-side event idempotency remains the final protection across retries and devices.
