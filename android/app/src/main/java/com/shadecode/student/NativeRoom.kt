@@ -143,8 +143,18 @@ interface NativeProgressDao {
 interface NativeSyncDao {
     @androidx.room.Query("SELECT * FROM pending_sync WHERE accountId = :accountId ORDER BY createdAt ASC, id ASC")
     suspend fun pendingForAccount(accountId: String): List<NativePendingSyncEntity>
+    @androidx.room.Query("SELECT EXISTS(SELECT 1 FROM pending_sync WHERE accountId = :accountId AND operationId = :operationId)")
+    suspend fun containsOperation(accountId: String, operationId: String): Boolean
     @androidx.room.Insert
     suspend fun enqueue(item: NativePendingSyncEntity)
+
+    /** Avoid accumulating duplicate durable rows when a reader is reopened or recomposed. */
+    @androidx.room.Transaction
+    suspend fun enqueueIfAbsent(item: NativePendingSyncEntity) {
+        val account = item.accountId ?: return
+        if (!containsOperation(account, item.operationId)) enqueue(item)
+    }
+
     @androidx.room.Delete
     suspend fun delete(item: NativePendingSyncEntity)
 }
