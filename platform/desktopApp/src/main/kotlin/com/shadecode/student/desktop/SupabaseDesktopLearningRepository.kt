@@ -60,6 +60,7 @@ internal data class DesktopLesson(
     val topic: String,
     val description: String,
     val difficulty: String,
+    val progress: Float,
     val blocksJson: String,
     val contentVersion: String,
 )
@@ -127,7 +128,7 @@ internal class SupabaseDesktopLearningRepository(
         var cachedCount = 0
         for (subject in subjects) {
             val rows = JSONArray(get(
-                "/rest/v1/learn_lessons?select=id,subject_id,topic,title,description,difficulty,blocks,updated_at&user_id=eq.${encode(learnerId)}&subject_id=eq.${encode(subject.id)}&order=updated_at.desc&limit=100",
+                "/rest/v1/learn_lessons?select=id,subject_id,topic,title,description,difficulty,blocks,progress,updated_at&user_id=eq.${encode(learnerId)}&subject_id=eq.${encode(subject.id)}&order=updated_at.desc&limit=100",
                 learnerId,
             ))
             for (index in 0 until rows.length()) {
@@ -145,6 +146,9 @@ internal class SupabaseDesktopLearningRepository(
                     topic = row.optString("topic"),
                     description = row.optString("description"),
                     difficulty = row.optString("difficulty").ifBlank { "standard" },
+                    progress = row.optDouble("progress", 0.0).let { raw ->
+                        (if (raw > 1.0) raw / 100.0 else raw).toFloat().coerceIn(0f, 1f)
+                    },
                     blocksJson = blocks,
                     contentVersion = version,
                 )
