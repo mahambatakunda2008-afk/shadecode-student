@@ -1,6 +1,6 @@
 # Windows authentication implementation plan
 
-Status: DPAPI vault, Supabase session engine, packaged public Supabase configuration, and native sign-in/session UI implemented; authenticated lesson/progress API integration and CI verification pending.
+Status: DPAPI vault, Supabase session engine, packaged public Supabase configuration, native sign-in/session UI, and authenticated learner profile/subject/lesson reads implemented; full lesson reader, progress sync and fresh CI verification pending.
 
 ## Existing Android contract (source of truth)
 
@@ -54,7 +54,7 @@ The Windows implementation uses current-user Windows DPAPI through JNA, with int
 - HTTP errors do not include raw response bodies, tokens or passwords in exception messages. The Supabase URL must be HTTPS.
 - Added provider tests for sign-in, credential minimization, refresh rotation, stale 401 retries, network retry, expired credentials, account mismatch, sign-out, diagnostic redaction and HTTPS endpoint validation.
 
-## Required tests before connecting the desktop UI
+## Required tests and remaining implementation
 
 1. Passwords are not persisted and never appear in diagnostics.
 2. Protected credential round-trip works for the current Windows user.
@@ -68,7 +68,11 @@ The Windows implementation uses current-user Windows DPAPI through JNA, with int
 
 ## Deliberately not included yet
 
-- The sign-in UI now restores the saved session on startup, accepts email/password, displays authenticated learner identity, and supports sign-out. It does not yet load profile, lessons or progress.
+- The sign-in UI restores the saved session on startup, accepts email/password, displays authenticated learner identity, and supports sign-out.
+- `SupabaseDesktopLearningRepository` reads the signed-in learner's profile, selected subjects and lesson rows using the memory-only access token. Queries explicitly scope `profiles.id`, `subjects.user_id`, and `learn_lessons.user_id` to the authenticated learner, and the database RLS policies remain the final authorization boundary.
+- A 401 response triggers one serialized refresh through the session provider and retries the request once. The repository never uses a service-role key.
+- Readable lesson block payloads are written to the learner-scoped local lesson store. Unknown non-empty block types are preserved rather than discarded, so future lesson formats do not silently disappear.
+- The current UI displays the profile summary, selected subjects and lesson catalogue. It does not yet render full lesson blocks, write progress, reopen cached lessons from an offline index, or synchronize pending offline operations.
 - The packaged public Supabase configuration path has tests for packaged fallback, runtime override precedence, and missing-configuration fail-closed behavior.
 - DPAPI and session-provider tests are authored but have not yet passed on the latest branch commit.
 - No Android authentication refactor.
