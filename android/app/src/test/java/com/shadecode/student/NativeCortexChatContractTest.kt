@@ -48,6 +48,15 @@ class NativeCortexChatContractTest {
         assertEquals(NativeCortexTeachingStyle.DEEP_LEARNING, parsed.style)
     }
 
+    @Test fun rejectsUnknownTeachingStyleInsteadOfSilentlyChangingIt() {
+        val json = JSONObject()
+            .put("contractVersion", 1)
+            .put("requestId", UUID.randomUUID().toString())
+            .put("style", "Unrecognised")
+            .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", "Teach me.")))
+        assertFalse(runCatching { NativeCortexChatRequest.parse(json) }.isSuccess)
+    }
+
     @Test fun parsesExecutionProvenanceAndRejectsMismatchedRequest() {
         val id = UUID.randomUUID().toString()
         val response = JSONObject()
