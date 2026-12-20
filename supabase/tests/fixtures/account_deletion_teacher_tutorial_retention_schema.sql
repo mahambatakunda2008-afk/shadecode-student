@@ -44,7 +44,7 @@ create table public.teacher_tutorials (
 );
 
 create table public.teacher_tutorial_reviews (
-  id uuid primary key,
+  id uuid primary key default gen_random_uuid(),
   tutorial_id uuid not null references public.teacher_tutorials(id) on delete cascade,
   tutorial_version integer not null,
   reviewer_id uuid not null references auth.users(id) on delete cascade,
