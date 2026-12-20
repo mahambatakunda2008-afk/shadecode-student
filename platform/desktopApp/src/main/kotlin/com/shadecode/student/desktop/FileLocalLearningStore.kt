@@ -18,11 +18,9 @@ import java.security.MessageDigest
 
 /**
  * Windows/JVM adapter for the shared learning-store contract.
- *
- * Data is separated by learner and lesson using SHA-256-derived filenames.
- * Writes are staged in the destination directory and atomically replaced where
- * the filesystem supports it. Corrupt records fail loudly rather than silently
- * appearing as missing learning data.
+ * Records are learner-scoped, versioned, and atomically replaced where supported.
+ * This is persistence, not encryption: callers must choose an appropriate private
+ * per-user application-data directory and must not put credentials here.
  */
 class FileLocalLearningStore(private val root: Path) : LocalLearningStore {
     override suspend fun saveLesson(lesson: CachedLesson) = withContext(Dispatchers.IO) {
@@ -43,18 +41,18 @@ class FileLocalLearningStore(private val root: Path) : LocalLearningStore {
             if (!Files.exists(path)) return@withContext null
             readRecord(path) {
                 require(readInt() == FORMAT_VERSION) { "Unsupported cached lesson format" }
-                CachedLesson(
+                val lesson = CachedLesson(
                     learnerId = readString(),
                     lessonId = readString(),
                     title = readString(),
                     content = readString(),
                     contentVersion = readString(),
                     cachedAtEpochMillis = readLong(),
-                ).also {
-                    require(it.learnerId == learnerId && it.lessonId == lessonId) {
-                        "Cached lesson identity does not match its storage key"
-                    }
+                )
+                require(lesson.learnerId == learnerId && lesson.lessonId == lessonId) {
+                    "Cached lesson identity does not match its storage key"
                 }
+                lesson
             }
         }
 
@@ -65,7 +63,7 @@ class FileLocalLearningStore(private val root: Path) : LocalLearningStore {
             writeString(progress.lessonId)
             writeBoolean(progress.completed)
             writeBoolean(progress.lastSectionId != null)
-            progress.lastSectionId?.let(::writeString)
+            progress.lastSectionId?.let { writeString(it) }
             writeLong(progress.updatedAtEpochMillis)
             writeLong(progress.revision)
         }
@@ -95,7 +93,7 @@ class FileLocalLearningStore(private val root: Path) : LocalLearningStore {
     private fun pathFor(kind: String, learnerId: String, lessonId: String): Path {
         require(learnerId.isNotBlank()) { "Learner id must not be blank" }
         require(lessonId.isNotBlank()) { "Lesson id must not be blank" }
-        val key = sha256("$learnerId\\u0000$lessonId")
+        val key = sha256("$learnerId\u0000$lessonId")
         return root.resolve(kind).resolve("$key.bin")
     }
 
@@ -104,10 +102,10 @@ class FileLocalLearningStore(private val root: Path) : LocalLearningStore {
         Files.createDirectories(parent)
         val temporary = Files.createTempFile(parent, ".shadecode-", ".tmp")
         try {
-            DataOutputStream(BufferedOutputStream(Files.newOutputStream(temporary))).use {
-                it.write(MAGIC)
-                it.write()
-                it.flush()
+            DataOutputStream(BufferedOutputStream(Files.newOutputStream(temporary))).use { output ->
+                output.write(MAGIC)
+                write(output)
+                output.flush()
             }
             try {
                 Files.move(temporary, target, ATOMIC_MOVE, REPLACE_EXISTING)
@@ -120,11 +118,11 @@ class FileLocalLearningStore(private val root: Path) : LocalLearningStore {
     }
 
     private fun <T> readRecord(path: Path, read: DataInputStream.() -> T): T =
-        DataInputStream(BufferedInputStream(Files.newInputStream(path))).use {
+        DataInputStream(BufferedInputStream(Files.newInputStream(path))).use { input ->
             val magic = ByteArray(MAGIC.size)
-            it.readFully(magic)
+            input.readFully(magic)
             require(magic.contentEquals(MAGIC)) { "Invalid Shadecode local record" }
-            it.read()
+            read(input)
         }
 
     private fun DataOutputStream.writeString(value: String) {
