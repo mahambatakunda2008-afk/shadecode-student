@@ -307,6 +307,9 @@ jobs:
       - name: Typecheck speech pronunciation Edge Function
         run: deno check --node-modules-dir=auto supabase/functions/native-speech-pronunciation/index.ts
 
+      - name: Typecheck canonical Cortex chat Edge Function
+        run: deno check --unstable-sloppy-imports --node-modules-dir=auto supabase/functions/cortex-chat/index.ts
+
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
