@@ -661,3 +661,46 @@ The browser app's ordinary sign-out intentionally preserves local learner work a
 8. Keep the server-side deletion status honest: an account can be deleted from the server while known offline devices still require local cleanup. Do not report complete device erasure until the device state is accounted for.
 
 Status: BLOCKED. This audit found intentional persistence-preserving sign-out behavior, a generic sync RPC, direct project sync writes, separate learning-event/exam/generation queues, unscoped learner-memory storage and local project records without an owner field. No local device data, production data, schema, account or queue was modified.
+
+
+## 15. First additional writer fence: authenticated offline sync (branch implementation, validation pending)
+
+Following the live sync ingress finding in sections 13.2 and 14.1, the branch now includes an additive fence for the existing authenticated sync RPC.
+
+### 15.1 Implementation
+
+New migration: supabase/migrations/20261220270000_sync_mutation_deletion_fence.sql
+
+- Adds public.lock_active_account_for_write(), a narrowly scoped SECURITY DEFINER helper with no user-supplied account ID. It derives identity only from auth.uid().
+- The helper acquires the exact advisory transaction lock used by freeze_account_for_deletion: hashtextextended(user_id::text, 928374).
+- It checks account_deletion_lifecycle after acquiring the lock and raises the stable Account is frozen error for frozen accounts.
+- Replaces apply_sync_mutation with the same allowlist, ownership checks, optimistic revision protocol and task/subject/lesson behavior as the live implementation, but calls the lifecycle helper before any revision or domain-row read/write.
+- Preserves authenticated sync semantics for active accounts. A frozen account cannot create, update or delete tasks, subjects or lessons through this RPC.
+- The helper is executable by authenticated users but takes no arbitrary user ID; public and anon execution are revoked. The sync RPC retains explicit authenticated/service_role grants.
+
+API response:
+- src/app/api/sync/route.ts maps the exact frozen-account error to HTTP 423 with code ACCOUNT_FROZEN.
+- The response does not disclose database details and does not acknowledge/remove the queued local mutation.
+
+### 15.2 Isolated contract
+
+New fixture/test/workflow:
+- supabase/tests/fixtures/account_deletion_sync_fence_schema.sql
+- supabase/tests/account_deletion_sync_fence.test.sql
+- .github/workflows/account-deletion-sync-fence.yml
+
+The isolated PostgreSQL contract covers:
+1. Normal task create/update, subject create and lesson-progress update.
+2. Frozen-account rejection before either domain rows or sync revisions change.
+3. Account B remaining able to sync while account A is frozen.
+4. A write-first race where an in-flight sync holds the shared advisory lock and freeze waits; after freeze commits, a delayed replay is rejected.
+
+The API unit test adds a 423 ACCOUNT_FROZEN assertion in src/tests/server/api/sync.test.ts.
+
+### 15.3 Validation status and limitations
+
+At the time of this manifest update, the new PostgreSQL workflow has been queued by GitHub Actions but has not yet completed. The test is therefore **not yet claimed as passing**. The migration has not been applied to the connected production database.
+
+This fence covers only the authenticated tasks/subjects/learn_lessons revision-aware relay. It does not yet fence direct project sync, pending lesson generation, exam submissions, native focus, native exams, Cortex events/projections, AI generation limits, push/engagement workers, or local device queues. Those remain separate release blockers.
+
+Status: **IMPLEMENTED IN BRANCH; VALIDATION PENDING; NOT DEPLOYED**.
