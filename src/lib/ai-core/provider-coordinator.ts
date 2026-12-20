@@ -62,13 +62,25 @@ export async function runProviderCoordinator<T>(
 
   const primary = pair[0];
   const secondary = pair[1];
+  let secondaryStarted = false;
   const hedge = await runHedgedAttempts(
     run(primary),
-    () => run(secondary),
+    () => {
+      secondaryStarted = true;
+      return run(secondary);
+    },
     input.hedgeDelayMs ?? 0,
   );
   if (hedge.value) {
     return { ...hedge.value, attemptedProviders };
+  }
+
+  // A fast, unusable primary can finish before the hedge delay. In that case
+  // the generic hedge helper correctly avoids parallel work; the coordinator
+  // must still give the secondary its ordinary sequential fallback turn.
+  if (!secondaryStarted) {
+    const secondaryResult = await run(secondary);
+    if (secondaryResult) return { ...secondaryResult, attemptedProviders };
   }
 
   for (const provider of input.orderedProviders) {
