@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 
 type Block = { id: string; type: string; content?: string; title?: string; caption?: string; alt?: string; storagePath?: string; provider?: string; providerId?: string };
-type Tutorial = { id: string; author_id: string; title: string; subject: string; topic: string | null; summary: string; blocks: Block[]; status: string; version: number; updated_at: string };
-const label: Record<string, string> = { in_review: "Awaiting review", verified: "Verified · awaiting publication", published: "Published" };
+type Tutorial = { id: string; author_id: string | null; author_label: string; author_departed_at: string | null; author_deletion_review_status: "not_required" | "manual_review"; title: string; subject: string; topic: string | null; summary: string; blocks: Block[]; status: string; version: number; updated_at: string };
+const label: Record<string, string> = { in_review: "Awaiting review", verified: "Verified · awaiting publication", published: "Published", changes_requested: "Changes requested", rejected: "Rejected" };
 
 export function TutorialReviewClient({ isAdmin }: { isAdmin: boolean }) {
   const [items, setItems] = useState<Tutorial[]>([]);
@@ -79,7 +79,7 @@ export function TutorialReviewClient({ isAdmin }: { isAdmin: boolean }) {
     } catch (e) { setError(e instanceof Error ? e.message : "Could not open tutorial."); }
   }
 
-  const queue = items.filter((item) => item.status === "in_review" || (isAdmin && item.status === "verified"));
+  const queue = items.filter((item) => item.status === "in_review" || (isAdmin && item.status === "verified") || item.author_deletion_review_status === "manual_review");
 
   return (
     <div className="space-y-4">
@@ -90,7 +90,7 @@ export function TutorialReviewClient({ isAdmin }: { isAdmin: boolean }) {
         <div className="space-y-2">
           {queue.length === 0 && <div className="rounded-2xl border border-dashed border-[var(--card-border)] p-8 text-center text-sm text-[var(--muted-foreground)]">No tutorials are waiting in your queue.</div>}
           {queue.map((item) => <button key={item.id} onClick={() => { void openTutorial(item); }} className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-4 text-left hover:border-[var(--primary)]">
-            <span className="min-w-0"><span className="block truncate font-medium">{item.title}</span><span className="mt-1 block text-xs text-[var(--muted-foreground)]">{item.subject}{item.topic ? ` · ${item.topic}` : ""} · v{item.version}</span></span>
+            <span className="min-w-0"><span className="block truncate font-medium">{item.title}</span><span className="mt-1 block text-xs text-[var(--muted-foreground)]">{item.subject}{item.topic ? ` · ${item.topic}` : ""} · v{item.version}</span>{item.author_deletion_review_status === "manual_review" && <span className="mt-1 block text-xs font-medium text-[var(--warning)]">{item.author_label || "Former teacher"} · fresh review required</span>}</span>
             <span className="shrink-0 rounded-full bg-[var(--surface-2)] px-3 py-1 text-xs">{label[item.status]}</span>
           </button>)}
         </div>
@@ -101,6 +101,7 @@ export function TutorialReviewClient({ isAdmin }: { isAdmin: boolean }) {
             <p className="text-xs text-[var(--muted-foreground)]">{selected.subject}{selected.topic ? ` · ${selected.topic}` : ""} · Version {selected.version}</p>
             <h2 className="text-lg font-semibold">{selected.title}</h2>
             {selected.summary && <p className="text-sm text-[var(--muted-foreground)]">{selected.summary}</p>}
+            {selected.author_deletion_review_status === "manual_review" && <p role="status" className="rounded-xl border border-[var(--warning)]/30 bg-[var(--surface-2)] p-3 text-sm">The original author account has departed. Re-check this retained version before publication.</p>}
           </div>
           <div className="space-y-3">
             {selected.blocks.map((block, index) => <article key={block.id} className="space-y-2 rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-4">
@@ -113,7 +114,7 @@ export function TutorialReviewClient({ isAdmin }: { isAdmin: boolean }) {
               {block.type === "video" && <div className="space-y-1 text-sm"><p className="font-medium">{block.title}</p><p className="text-xs text-[var(--muted-foreground)]">{block.provider === "youtube" ? "YouTube" : "Google Drive"} video</p><a target="_blank" rel="noreferrer" href={block.provider === "youtube" ? `https://www.youtube.com/watch?v=${block.providerId}` : `https://drive.google.com/file/d/${block.providerId}/view`} className="text-[var(--primary)] underline">Open video in a new tab</a></div>}
             </article>)}
           </div>
-          {selected.status === "in_review" && <div className="space-y-3 rounded-2xl border border-[var(--card-border)] bg-[var(--surface-2)] p-4">
+          {(selected.status === "in_review" || selected.author_deletion_review_status === "manual_review") && <div className="space-y-3 rounded-2xl border border-[var(--card-border)] bg-[var(--surface-2)] p-4">
             <label className="block space-y-1 text-sm"><span>Reviewer note</span><textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} rows={3} placeholder="Explain factual corrections, missing diagrams, syllabus issues or accessibility problems…" className="w-full rounded-xl border border-[var(--card-border)] bg-[var(--card)] px-3 py-2" /></label>
             <div className="flex flex-wrap gap-2">
               <button disabled={busy} onClick={() => review("verified")} className="rounded-xl bg-[var(--success)] px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">Verify</button>
@@ -121,7 +122,7 @@ export function TutorialReviewClient({ isAdmin }: { isAdmin: boolean }) {
               <button disabled={busy} onClick={() => review("rejected")} className="rounded-xl border border-[var(--danger)]/50 px-3 py-2 text-sm text-[var(--danger)] disabled:opacity-50">Reject</button>
             </div>
           </div>}
-          {selected.status === "verified" && isAdmin && <button disabled={busy} onClick={publish} className="rounded-xl bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Publish verified version</button>}
+          {selected.status === "verified" && isAdmin && selected.author_deletion_review_status !== "manual_review" && <button disabled={busy} onClick={publish} className="rounded-xl bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Publish verified version</button>}
         </section>
       )}
     </div>
