@@ -24,8 +24,7 @@ set search_path = public, pg_temp
 as $$
 begin
   update public.school_announcements
-     set author_id = null,
-         author_label = 'Former school staff',
+     set author_label = 'Former school staff',
          author_departed_at = coalesce(author_departed_at, now())
    where author_id = old.id;
   return old;
@@ -37,7 +36,7 @@ revoke all on function public.track_school_announcement_author_departure()
 
 drop trigger if exists auth_user_school_announcement_author_departure on auth.users;
 create trigger auth_user_school_announcement_author_departure
-after delete on auth.users
+before delete on auth.users
 for each row execute function public.track_school_announcement_author_departure();
 
 comment on column public.school_announcements.author_label is
