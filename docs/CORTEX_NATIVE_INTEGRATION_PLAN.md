@@ -22,6 +22,12 @@ The Android tree contains `NativeCortex.kt`, `NativeCortexOrchestrator.kt`, `Nat
 
 **Conclusion:** Android already has meaningful native Cortex learning-generation components and a cloud-independent route for local lesson generation when a supported local model is available. Do not overstate this as full native companion-chat parity. General chat, shared memory/tool orchestration, and cross-platform contracts still need implementation and tests.
 
+### Shared conversation contract implementation
+
+The Cortex repository now defines versioned JSON Schemas for chat requests, responses and errors under `contracts/v1/`. Android now has a Kotlin implementation in `NativeCortexChatContract.kt`, with unit tests for request validation, role restrictions, request/response correlation, execution provenance and stable errors.
+
+This is a contract foundation, not a live chat client yet. The current web route still returns its legacy `{ reply, mode: "live" }` response. The next integration work must adapt the service boundary and add a native authenticated chat transport without routing Android or Windows through the website. The Android unit-test workflow for the contract change is running; do not call it verified until the workflow completes successfully.
+
 ## Target architecture
 
 1. **Shared Cortex contracts:** Versioned, platform-neutral request/response types for conversations, teaching modes, tool requests/results, memory operations, capability declarations, and errors.
