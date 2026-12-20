@@ -459,12 +459,17 @@ begin
     return found;
   end if;
 
+  -- Successful completion is reserved for process_exam_completion_outbox,
+  -- which commits all learner side effects and the status transition together.
+  if p_error is null then
+    return false;
+  end if;
+
   update public.exam_completion_outbox
-  set status=case when p_error is null then 'completed' else 'pending' end,
-      completed_at=case when p_error is null then now() else null end,
-      last_error=case when p_error is null then null else left(p_error,1000) end,
-      next_attempt_at=case when p_error is null then next_attempt_at
-        else now() + make_interval(secs => least(3600, power(2,least(attempts,10))::integer * 15)) end,
+  set status='pending',
+      completed_at=null,
+      last_error=left(p_error,1000),
+      next_attempt_at=now() + make_interval(secs => least(3600, power(2,least(attempts,10))::integer * 15)),
       updated_at=now()
   where id=p_id and claim_token=p_claim_token and status='processing';
 
