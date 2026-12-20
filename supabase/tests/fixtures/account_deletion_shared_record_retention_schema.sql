@@ -2,10 +2,10 @@
 -- before running the contract tests, so FK actions are exercised rather than
 -- simulated by manually nulling references.
 create schema if not exists auth;
-do $ begin
+do $roles$ begin
   if not exists(select 1 from pg_roles where rolname='anon') then create role anon; end if;
   if not exists(select 1 from pg_roles where rolname='authenticated') then create role authenticated; end if;
-end $;
+end $roles$;
 create table auth.users (id uuid primary key);
 
 create table public.teacher_learner_conversations (
