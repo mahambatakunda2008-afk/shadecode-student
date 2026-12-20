@@ -168,7 +168,8 @@ class FileLocalLearningStore(private val root: Path) : LocalLearningStore {
         expectedLearnerId: String? = null,
         expectedLessonId: String? = null,
     ): CachedLesson = readRecord(path) {
-        require(readInt() == FORMAT_VERSION) { "Unsupported cached lesson format" }
+        val version = readInt()
+        require(version in 1..FORMAT_VERSION) { "Unsupported cached lesson format" }
         val lesson = CachedLesson(
             learnerId = readString(),
             lessonId = readString(),
