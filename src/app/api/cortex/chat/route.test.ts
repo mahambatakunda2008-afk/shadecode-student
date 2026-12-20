@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { callAIMock, getUserMock, rateLimitMock } = vi.hoisted(() => ({
   callAIMock: vi.fn(),
@@ -16,10 +16,8 @@ vi.mock("@/lib/rate-limit/limiter", () => ({
 import { POST, buildCortexChatPrompt } from "./route";
 
 describe("Cortex companion chat API", () => {
-  afterEach(() => {
-    callAIMock.mockReset();
-    getUserMock.mockReset();
-    rateLimitMock.mockReset();
+  beforeEach(() => {
+    vi.clearAllMocks();
     getUserMock.mockResolvedValue("verified-user");
     rateLimitMock.mockResolvedValue(null);
   });
