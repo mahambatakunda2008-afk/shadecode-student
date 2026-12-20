@@ -90,6 +90,7 @@ internal fun DesktopLessonReader(
     var currentIndex by remember(learnerId, lesson.id) { mutableIntStateOf(0) }
     var progress by remember(learnerId, lesson.id) { mutableStateOf(lesson.progress.coerceIn(0f, 1f)) }
     var restored by remember(learnerId, lesson.id) { mutableStateOf(false) }
+    var completionRequested by remember(learnerId, lesson.id) { mutableStateOf(false) }
     var savedMessage by remember(learnerId, lesson.id) { mutableStateOf("Progress is saved on this device.") }
 
     LaunchedEffect(learnerId, lesson.id, blocks.size) {
@@ -103,11 +104,12 @@ internal fun DesktopLessonReader(
                 ?.toIntOrNull()
                 ?.coerceIn(0, blocks.lastIndex)
             currentIndex = maxOf(remoteIndex, localIndex ?: 0)
+            completionRequested = local?.completed == true || lesson.progress >= 1f
             progress = maxOf(
                 lesson.progress.coerceIn(0f, 1f),
                 when {
-                    local?.completed == true -> 1f
-                    localIndex != null -> (localIndex + 1).toFloat() / blocks.size
+                    completionRequested -> 1f
+                    localIndex != null -> localIndex.toFloat() / blocks.size
                     else -> 0f
                 },
             ).coerceIn(0f, 1f)
@@ -115,12 +117,12 @@ internal fun DesktopLessonReader(
         restored = true
     }
 
-    LaunchedEffect(learnerId, lesson.id, currentIndex, restored, blocks.size) {
+    LaunchedEffect(learnerId, lesson.id, currentIndex, restored, blocks.size, completionRequested) {
         if (!restored || blocks.isEmpty()) return@LaunchedEffect
-        val completed = currentIndex == blocks.lastIndex && progress >= 1f
+        val completed = completionRequested
         val now = System.currentTimeMillis()
         val nextProgress = if (completed) 1f else {
-            maxOf(progress, (currentIndex + 1).toFloat() / blocks.size).coerceIn(0f, 1f)
+            maxOf(progress, currentIndex.toFloat() / blocks.size).coerceIn(0f, 1f)
         }
         progress = nextProgress
         onProgressChanged(nextProgress)
@@ -218,6 +220,7 @@ internal fun DesktopLessonReader(
                         if (currentIndex < blocks.lastIndex) {
                             currentIndex++
                         } else {
+                            completionRequested = true
                             progress = 1f
                         }
                     },
