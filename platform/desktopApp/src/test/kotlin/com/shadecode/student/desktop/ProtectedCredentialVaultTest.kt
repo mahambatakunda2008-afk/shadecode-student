@@ -4,12 +4,28 @@ import kotlinx.coroutines.runBlocking
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertContentEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ProtectedCredentialVaultTest {
+    @Test
+    fun windowsDpapiProtectsAndRestoresForCurrentUser() {
+        if (!System.getProperty("os.name").startsWith("Windows", ignoreCase = true)) return
+        val protector = WindowsDpapiCredentialProtector()
+        val plaintext = "dpapi-round-trip-test".toByteArray(Charsets.UTF_8)
+        val encrypted = protector.protect(plaintext)
+        try {
+            assertFalse(encrypted.contentEquals(plaintext))
+            assertContentEquals(plaintext, protector.unprotect(encrypted))
+        } finally {
+            plaintext.fill(0)
+            encrypted.fill(0)
+        }
+    }
+
     @Test
     fun savesOnlyProtectedBytesAndRestoresRefreshCredentials() = withTempDirectory { root ->
         val protector = TestCredentialProtector()
