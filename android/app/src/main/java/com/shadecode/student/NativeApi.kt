@@ -67,12 +67,12 @@ class NativeApi {
 
 
     /** Send a conversation to the canonical Cortex Edge Function only when the caller has explicit cloud consent. */
-    fun generateCortexChat(session: NativeSession, request: NativeCortexChatRequest): JSONObject {
-        request.validate()
-        return JSONObject(request(
+    fun generateCortexChat(session: NativeSession, chatRequest: NativeCortexChatRequest): JSONObject {
+        chatRequest.validate()
+        return JSONObject(this.request(
             "POST",
             "/functions/v1/cortex-chat",
-            request.toJson().toString(),
+            chatRequest.toJson().toString(),
             accessToken = session.accessToken,
             connectTimeoutMs = 8_000,
             readTimeoutMs = 35_000,
