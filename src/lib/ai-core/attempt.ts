@@ -18,11 +18,9 @@ export async function runWithHardTimeout<T>(
   const boundedTimeout = Math.max(0, Number.isFinite(timeoutMs) ? timeoutMs : 0);
   const boundedGrace = Math.max(0, Number.isFinite(graceMs) ? graceMs : 0);
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let timedOut = false;
 
   const timeout = new Promise<HardTimeoutResult<T>>(resolve => {
     timer = setTimeout(() => {
-      timedOut = true;
       resolve({ timedOut: true });
     }, boundedTimeout + boundedGrace);
   });
@@ -35,8 +33,5 @@ export async function runWithHardTimeout<T>(
     return result;
   } finally {
     if (timer !== undefined) clearTimeout(timer);
-    // Keep the flag intentionally local: it documents that timeout completion
-    // is represented by the discriminated result, not a sentinel provider value.
-    void timedOut;
   }
 }
