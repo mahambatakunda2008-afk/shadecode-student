@@ -55,7 +55,7 @@ create or replace function public.touch_teacher_tutorial_submission()
 returns trigger
 language plpgsql
 set search_path = public
-as $
+as $$
 begin
   if new.status = 'in_review' and old.status in ('draft','changes_requested') then
     new.submitted_at := now();
@@ -66,7 +66,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 -- The marker is private and can only be written by the SECURITY DEFINER auth.users
 -- trigger below. It gives the tutorial guard a transaction-scoped, non-spoofable
