@@ -37,6 +37,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
 
 private data class DesktopAppServices(
     val localLearningStore: FileLocalLearningStore,
@@ -111,6 +112,7 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
     var workspaceRefreshKey by remember { mutableStateOf(0) }
     var pendingSyncCount by remember { mutableStateOf(0) }
     var syncBusy by remember { mutableStateOf(false) }
+    val progressSyncMutex = remember { Mutex() }
     var networkAdapterAvailable by remember { mutableStateOf<Boolean?>(null) }
     val scope = rememberCoroutineScope()
     val learnerId = (sessionState as? LearnerSessionState.SignedIn)?.learner?.id
@@ -130,7 +132,7 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
                 DesktopNetworkAvailabilityMonitor.hasActiveNetworkAdapter()
             }
             networkAdapterAvailable = available
-            if (transitionTracker.shouldRetry(available) && !syncBusy) {
+            if (transitionTracker.shouldRetry(available) && progressSyncMutex.tryLock()) {
                 syncBusy = true
                 try {
                     withContext(Dispatchers.IO) { repository.syncPendingProgress(id) }
@@ -141,6 +143,7 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
                     // Keep the durable queue untouched; a later recovery or manual retry can try again.
                 } finally {
                     syncBusy = false
+                    progressSyncMutex.unlock()
                 }
             }
             delay(15_000)
@@ -157,7 +160,10 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
         try {
             workspace = withContext(Dispatchers.IO) { repository.loadWorkspace(id) }
             // Retry any offline progress queue as soon as this learner has a usable session.
-            runCatching { repository.syncPendingProgress(id) }
+            if (progressSyncMutex.tryLock()) {
+                try { runCatching { repository.syncPendingProgress(id) } }
+                finally { progressSyncMutex.unlock() }
+            }
             pendingSyncCount = withContext(Dispatchers.IO) {
                 services.localLearningStore.listPendingProgress(id).size
             }
@@ -280,8 +286,10 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
                             Button(
                                 onClick = {
                                     val repository = services.learningRepository ?: return@Button
+                                    if (!progressSyncMutex.tryLock()) return@Button
                                     syncBusy = true
                                     scope.launch {
+                                        try {
                                         runCatching {
                                             withContext(Dispatchers.IO) {
                                                 repository.syncPendingProgress(state.learner.id)
@@ -290,7 +298,10 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
                                         pendingSyncCount = withContext(Dispatchers.IO) {
                                             services.localLearningStore.listPendingProgress(state.learner.id).size
                                         }
-                                        syncBusy = false
+                                        } finally {
+                                            syncBusy = false
+                                            progressSyncMutex.unlock()
+                                        }
                                     }
                                 },
                                 enabled = !syncBusy && !workspaceLoading && services.learningRepository != null,
