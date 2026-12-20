@@ -13,7 +13,8 @@ vi.mock("@/lib/rate-limit/limiter", () => ({
   aiEndpointLimiter: {},
 }));
 
-import { POST, buildCortexChatPrompt } from "./route";
+import { POST } from "./route";
+import { buildCortexChatPrompt } from "@/lib/ai-core/cortex-chat-contract";
 
 describe("Cortex companion chat API", () => {
   beforeEach(() => {
