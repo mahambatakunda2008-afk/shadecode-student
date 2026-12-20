@@ -4,6 +4,7 @@ import { logAIUsage } from "@/lib/ai/tracker";
 import { getVerifiedCurriculumPromptContext } from "@/lib/curriculum/ai-grounding";
 import { createCircuitBreaker, type CircuitBreaker } from "@/lib/ai-core/circuit-breaker";
 import { buildGroqModelChain, parseRetryAfterMs } from "@/lib/ai-core/policy";
+import { runWithHardTimeout } from "@/lib/ai-core/attempt";
 
 const CF_ACCOUNT = process.env.CLOUDFLARE_ACCOUNT_ID || "6a119f6052c02197d301e50f0d4a56cc";
 // Workers AI retires models over time, so the model must be changeable without a deploy. Only plain @cf/... ids
@@ -226,21 +227,14 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
     // the platform with no response to the user at all). This guarantees tryProvider itself always
     // settles within `timeout` plus a small grace period, whatever the underlying request does; an
     // abandoned request's eventual result, if any, is simply discarded.
-    let hardTimedOut = false;
-    let hardTimeoutTimer: ReturnType<typeof setTimeout> | undefined;
-    const hardTimeout = new Promise<null>(resolve => {
-      hardTimeoutTimer = setTimeout(() => {
-        hardTimedOut = true;
-        resolve(null);
-      }, timeout + HARD_TIMEOUT_GRACE_MS);
-    });
     try {
-      const text = await Promise.race([request(timeout), hardTimeout]);
-      if (hardTimedOut) {
+      const attempt = await runWithHardTimeout(() => request(timeout), timeout, HARD_TIMEOUT_GRACE_MS);
+      if (attempt.timedOut) {
         breaker.recordFailure();
         logResult({ provider, model, startTime, success: false, err: new Error(`Hard timeout: provider did not respond within its ${timeout}ms budget`) });
         return null;
       }
+      const text = attempt.value;
       if (text && text.trim().length > 20) { breaker.recordSuccess(); logResult({ provider, model, startTime, success: true, text }); return text; }
       breaker.recordFailure();
       logResult({ provider, model, startTime, success: false, err: "Empty or unusable AI response" });
@@ -249,11 +243,6 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
       breaker.recordFailure(cooldownMs);
       logResult({ provider, model, startTime, success: false, err });
       console.error(`[AI] ${provider} failed:`, err);
-    } finally {
-      // Successful/failed provider calls should not leave their timeout scheduled.
-      // Apart from wasting serverless work, many completed calls can otherwise keep
-      // the event loop alive after the response has already been decided.
-      if (hardTimeoutTimer) clearTimeout(hardTimeoutTimer);
     }
     return null;
   }
