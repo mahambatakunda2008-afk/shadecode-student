@@ -57,7 +57,7 @@ export async function executeProviderAttempt<T>(
       return value;
     }
 
-    const error = new Error("Empty or unusable AI response");
+    const error = "Empty or unusable AI response";
     input.breaker.recordFailure();
     input.onFailure?.(error, startedAt);
     return null;
