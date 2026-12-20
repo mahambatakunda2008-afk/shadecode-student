@@ -16,6 +16,12 @@ Writes are staged in the same directory and atomically replace the previous reco
 
 This is local persistence only. The desktop composition root now initializes the adapter under `%LOCALAPPDATA%\\Shadecode\\Student` on Windows (falling back to the user's `AppData\\Local` directory if `LOCALAPPDATA` is absent). Other JVM platforms use `~/.local/share/Shadecode/Student`. The path resolver has tests for Windows environment, Windows fallback, and Linux fallback. The adapter is initialized but is not yet connected to authenticated learner sessions or lesson screens. It does not encrypt data at rest, authenticate learners, or synchronize pending changes. Authentication secrets must never be stored in lesson files. Android continues to use its existing account-scoped Room and DataStore implementation; it should receive a separate adapter over those existing stores rather than a duplicate database.
 
+## Learner authentication boundary
+
+The shared module now defines `LearnerSessionProvider` and explicit session states (`Restoring`, `SignedOut`, `SignedIn`, and `Unavailable`). The shared contract exposes only a `LearnerIdentity`; it does not contain access tokens, refresh tokens, or passwords. Common tests cover the state model.
+
+This is an interface contract, not a working sign-in implementation. The Windows provider still needs to implement the existing Supabase password/refresh flow, store refresh credentials using Windows-protected credential storage, restore sessions safely, and clear credentials on sign-out. Passwords must remain transient and must never be written to the local lesson store or logs. The Android app retains its existing session implementation; a future adapter should bridge it to this contract without duplicating Android credential storage.
+
 ## Build
 
 Requires JDK 17 and Gradle 8.13 or compatible installed Gradle:
