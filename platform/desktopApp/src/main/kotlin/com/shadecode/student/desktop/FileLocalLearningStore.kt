@@ -54,8 +54,9 @@ class FileLocalLearningStore(private val root: Path) : LocalLearningStore {
                     val path = iterator.next()
                     if (!Files.isRegularFile(path) || !path.fileName.toString().endsWith(".bin")) continue
                     // A corrupt cache entry must not hide healthy entries or escape its learner scope.
-                    val lesson = runCatching { readCachedLesson(path) }.getOrNull()
-                    if (lesson?.learnerId == learnerId) lessons += lesson
+                    runCatching { readCachedLesson(path) }.getOrNull()
+                        ?.takeIf { it.learnerId == learnerId }
+                        ?.let(lessons::add)
                 }
             }
             lessons.sortedByDescending { it.cachedAtEpochMillis }
