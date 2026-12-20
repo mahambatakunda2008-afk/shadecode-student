@@ -43,6 +43,12 @@ class PlatformContractsTest {
                 LearnerSessionState.Unavailable(SessionUnavailableReason.NETWORK),
             ).reason,
         )
+        assertEquals(
+            SessionUnavailableReason.INVALID_CREDENTIALS,
+            assertIs<LearnerSessionState.Unavailable>(
+                LearnerSessionState.Unavailable(SessionUnavailableReason.INVALID_CREDENTIALS),
+            ).reason,
+        )
     }
 
     @Test
