@@ -9,6 +9,7 @@ import { buildProviderPlan } from "@/lib/ai-core/provider-plan";
 import { ProviderRequestError } from "@/lib/ai-core/provider-error";
 import { runHedgedAttempts } from "@/lib/ai-core/hedge";
 import { executeProviderAttempt } from "@/lib/ai-core/provider-attempt";
+import { buildChatCompletionsBody, readChatCompletionText } from "@/lib/ai-core/chat-completions";
 
 const CF_ACCOUNT = process.env.CLOUDFLARE_ACCOUNT_ID || "6a119f6052c02197d301e50f0d4a56cc";
 // Workers AI retires models over time, so the model must be changeable without a deploy. Only plain @cf/... ids
@@ -546,10 +547,7 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
         throw new ProviderRequestError(`Caimex HTTP ${res.status}: ${detail}`, retryAfterMs);
       }
       const data = await res.json() as any;
-      const content = data?.choices?.[0]?.message?.content;
-      if (typeof content === "string") return content;
-      if (Array.isArray(content)) return content.map((part: any) => typeof part?.text === "string" ? part.text : "").filter(Boolean).join("\\n");
-      return null;
+      return readChatCompletionText(data);
     });
     if (text) return text;
   }
