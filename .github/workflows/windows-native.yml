@@ -40,7 +40,7 @@ jobs:
         with:
           name: shadecode-student-windows-foundation-${{ github.run_number }}
           path: |
-            platform/desktopApp/build/compose/binaries/main/msi/*.msi
-            platform/desktopApp/build/compose/binaries/main/exe/*.exe
+            platform/desktopApp/build/compose/binaries/main-release/msi/*.msi
+            platform/desktopApp/build/compose/binaries/main-release/exe/*.exe
           if-no-files-found: error
           retention-days: 14
