@@ -191,6 +191,7 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
     hasMedia: Boolean(media.length),
     shareChainBudget: Boolean(options.shareChainBudget),
   });
+  const providerEnabled = (provider: string) => (providerPlan.orderedProviders as string[]).includes(provider);
   const shareable = new Set<string>(providerPlan.shareableProviders);
   const attempted = new Set<string>();
   const SHAREABLE_PROVIDER_MAX_MS = 10000;
@@ -242,7 +243,7 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
   }
 
   // Optional local Ollama path. If Ollama is unavailable, fail fast and continue to cloud providers.
-  if (!options.remoteOnly && !media.length && (options.preferLocal || OLLAMA_BASE_URL) && OLLAMA_BASE_URL && canTry()) {
+  if (providerEnabled("ollama") && canTry()) {
     const text = await tryProvider("ollama", OLLAMA_MODEL, async timeout => {
       const res = await fetchWithTimeout(`${OLLAMA_BASE_URL}/api/chat`, {
         method: "POST",
@@ -259,7 +260,7 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
   // Production text generation goes through Vercel AI Gateway first. This removes
   // provider-specific roulette from the application and lets the gateway fail over
   // when an inference provider is degraded.
-  if (!media.length && process.env.AI_GATEWAY_API_KEY && canTry()) {
+  if (providerEnabled("vercel-ai-gateway") && canTry()) {
     // Pinning a single model ID has already broken twice in a few hours: google/gemini-3.8-flash
     // (original default, unconfirmed free) and openai/gpt-oss-120b (first fix, since vanished from
     // Vercel's live catalog entirely). Rather than keep guessing one name, use Gateway's own native
@@ -396,9 +397,9 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
   // at a share of the chain so a Gemini outage cannot starve them; media requests have no
   // alternative provider, so they keep the full budget.
   async function runGeminiPhase(): Promise<string | null> {
-    if (!geminiKeys.length) return null;
+    if (!providerEnabled("gemini") || !geminiKeys.length) return null;
     const hasOtherTextProviders = !media.length && Boolean(
-      process.env.GROQ_API_KEY || process.env.OPENROUTER_API_KEY || process.env.CLOUDFLARE_API_TOKEN,
+      providerEnabled("groq") || providerEnabled("openrouter") || providerEnabled("cloudflare"),
     );
     const phaseEndsAt = hasOtherTextProviders
       ? Date.now() + Math.floor(remaining() * GEMINI_PHASE_SHARE)
@@ -422,7 +423,7 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
   // (unlike OpenRouter's free router, which recently returned empty responses), the most likely to
   // succeed. No-op until GROQ_API_KEY is set (free sign-up at console.groq.com, no card required).
   async function runGroqPhase(): Promise<string | null> {
-    if (media.length || !process.env.GROQ_API_KEY || !canTry()) return null;
+    if (!providerEnabled("groq") || !canTry()) return null;
     for (const groqModel of groqModelChain()) {
       if (!canTry()) break;
       const text = await tryProvider("groq", groqModel, async timeout => {
@@ -462,7 +463,7 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
   const first = await Promise.race([geminiRun.then((text) => ({ text })), hedgeTimer]);
   if (hedgeHandle) clearTimeout(hedgeHandle);
   if (first !== "hedge" && first.text) return first.text;
-  if (first === "hedge" && process.env.GROQ_API_KEY && !media.length) {
+  if (first === "hedge" && providerEnabled("groq")) {
     const winner = await new Promise<string | null>((resolve) => {
       let pending = 2;
       const settle = (text: string | null) => {
@@ -490,7 +491,7 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
   // rate (see ai_usage_logs 2026-09-19/20: ~64% vs Gemini's 0% and Cloudflare's 0% over the
   // same window). Keep it as a real fallback after the Gateway attempt, not just Cloudflare/
   // Gemini/OpenAI, until Gateway is confirmed working end-to-end in production.
-  if (!media.length && process.env.OPENROUTER_API_KEY && canTry()) {
+  if (providerEnabled("openrouter") && canTry()) {
     const text = await tryProvider("openrouter", "openrouter/free", async timeout => {
       const res = await fetchWithTimeout("https://openrouter.ai/api/v1/chat/completions", {
         method: "POST",
@@ -513,7 +514,7 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
     if (text) return text;
   }
 
-  if (!media.length && process.env.CLOUDFLARE_API_TOKEN && canTry()) {
+  if (providerEnabled("cloudflare") && canTry()) {
     const cloudflareModels = [CF_MODEL, CF_FALLBACK_MODEL].filter((model, index, all) => model && all.indexOf(model) === index);
     for (const cloudflareModel of cloudflareModels) {
       if (!canTry()) break;
@@ -535,7 +536,7 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
 
 
 
-  if (!media.length && ALLOW_PAID_AI && process.env.OPENAI_API_KEY && canTry()) {
+  if (providerEnabled("openai") && canTry()) {
     const text = await tryProvider("openai", "gpt-5.5", async timeout => {
       const res = await fetchWithTimeout("https://api.openai.com/v1/chat/completions", {
         method: "POST", headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
@@ -551,7 +552,7 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
 // Caimex is the competition-provided model gateway. It speaks OpenAI Chat Completions
   // and exposes its own model router, so Cortex can use the competition tool directly
   // without adding a second client stack or exposing credentials to the browser.
-  if (!media.length && process.env.CAIMEX_API_KEY && canTry()) {
+  if (providerEnabled("caimex") && canTry()) {
     const caimexModel = process.env.CAIMEX_MODEL?.trim() || "caimex/auto";
     const caimexFallbackModels = (process.env.CAIMEX_FALLBACK_MODELS?.trim() || "")
       .split(",").map(model => model.trim()).filter(Boolean);
