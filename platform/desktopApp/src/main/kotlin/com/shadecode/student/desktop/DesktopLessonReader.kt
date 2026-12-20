@@ -85,6 +85,7 @@ internal fun DesktopLessonReader(
     localStore: LocalLearningStore,
     onBack: () -> Unit,
     onProgressChanged: (Float) -> Unit,
+    onProgressSaved: suspend (LearningProgress) -> Int = { 0 },
 ) {
     val blocks = remember(lesson.blocksJson) { parseDesktopLessonBlocks(lesson.blocksJson) }
     var currentIndex by remember(learnerId, lesson.id) { mutableIntStateOf(0) }
@@ -126,21 +127,30 @@ internal fun DesktopLessonReader(
         }
         progress = nextProgress
         onProgressChanged(nextProgress)
+        val requestedProgress = LearningProgress(
+            learnerId = learnerId,
+            lessonId = lesson.id,
+            completed = completed,
+            lastSectionId = "block:$currentIndex",
+            updatedAtEpochMillis = now,
+            revision = now,
+            progress = nextProgress,
+            syncPending = true,
+        )
         runCatching {
             withContext(Dispatchers.IO) {
-                localStore.saveProgress(
-                    LearningProgress(
-                        learnerId = learnerId,
-                        lessonId = lesson.id,
-                        completed = completed,
-                        lastSectionId = "block:$currentIndex",
-                        updatedAtEpochMillis = now,
-                        revision = now,
-                    ),
-                )
+                localStore.saveProgress(requestedProgress)
+                localStore.getProgress(learnerId, lesson.id)
+                    ?: error("Saved progress could not be read back.")
             }
-        }.onSuccess {
-            savedMessage = "Progress saved on this device."
+        }.onSuccess { durableProgress ->
+            // Cloud sync starts only after the durable local revision exists.
+            val synced = runCatching { onProgressSaved(durableProgress) }.getOrDefault(0)
+            savedMessage = if (synced > 0) {
+                "Progress saved on this device and synced."
+            } else {
+                "Progress saved on this device. Sync will retry when online."
+            }
         }.onFailure {
             savedMessage = "Progress could not be saved locally. Try again."
         }
