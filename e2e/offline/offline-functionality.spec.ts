@@ -150,7 +150,7 @@ test("lesson: read and navigate a saved lesson offline", async ({ page, context 
     row.lesson = href ?? "none found";
     row.skippedLessons = found.skipped;
     if (!href) {
-      test.skip(true, found.candidates ? `No saved lesson rendered for offline reading; checked ${found.candidates}: ${found.skipped.join(", ")}` : "The E2E learner has no saved lesson fixture for offline reading.");
+      throw new Error(found.candidates ? `REQUIRED OFFLINE LESSON FIXTURE MISSING: checked ${found.candidates} saved lesson(s): ${found.skipped.join(", ")}` : "REQUIRED OFFLINE LESSON FIXTURE MISSING: the E2E learner has no saved lesson.");
       return;
     }
 
@@ -189,7 +189,7 @@ test("lesson quiz: answers survive offline reload and verify after reconnect", a
     const href = found.href;
     row.skippedLessons = found.skipped;
     if (!href) {
-      test.skip(true, found.candidates ? `No saved lesson quiz rendered; checked ${found.candidates}: ${found.skipped.join(", ")}` : "The E2E learner has no saved lesson fixture for quiz recovery.");
+      throw new Error(found.candidates ? `REQUIRED OFFLINE QUIZ FIXTURE MISSING: checked ${found.candidates} saved lesson(s): ${found.skipped.join(", ")}` : "REQUIRED OFFLINE QUIZ FIXTURE MISSING: the E2E learner has no saved lesson.");
       return;
     }
 
@@ -341,7 +341,7 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
     "/quiz",
     (p) => p.getByText("Quiz Complete").or(p.getByRole("radiogroup", { name: "Answer options" })),
   );
-  test.skip(!found.href, found.candidates ? `No usable saved quiz rendered; checked ${found.candidates}: ${found.skipped.join(", ")}` : "The E2E learner has no saved lesson fixture for quiz retake.");
+  if (!found.href) throw new Error(found.candidates ? `REQUIRED QUIZ RETAKE FIXTURE MISSING: checked ${found.candidates} saved lesson(s): ${found.skipped.join(", ")}` : "REQUIRED QUIZ RETAKE FIXTURE MISSING: the E2E learner has no saved lesson.");
   await page.goto(`${found.href}/quiz`, { waitUntil: "domcontentloaded" });
 
   const answerGroup = page.getByRole("radiogroup", { name: "Answer options" });
