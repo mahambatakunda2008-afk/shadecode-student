@@ -7,11 +7,22 @@ import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SupabaseDesktopSessionProviderTest {
+    @Test
+    fun authClientRejectsInsecureOrIncompleteEndpointConfiguration() {
+        assertFailsWith<DesktopAuthException> {
+            JdkSupabaseAuthClient("http://supabase.example.test", "anon-key")
+        }
+        assertFailsWith<DesktopAuthException> {
+            JdkSupabaseAuthClient("https://supabase.example.test", "")
+        }
+    }
+
     @Test
     fun signInPersistsOnlyProtectedRefreshCredentialAndReturnsIdentity() = withTempDirectory { root ->
         val client = FakeSupabaseAuthClient()
