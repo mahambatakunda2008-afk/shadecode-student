@@ -144,3 +144,31 @@ The outbox claim function must also exclude frozen/deleting accounts, and finish
 - `teacher_tutorial_reviews` has a cascading FK to tutorials as well as a cascading reviewer FK. The retention policy must distinguish a review disappearing because its author account is deleted from a review disappearing because its tutorial is deleted. These are separate ownership dimensions.
 
 This is a read-only schema/source finding. No production schema, records, storage objects, users, or functions were changed.
+
+
+## Fresh identity-column metadata refresh (2026-12-20)
+
+A second read-only query against the active project's `information_schema.columns` refreshed the inventory using the canonical identity-column names `user_id`, `owner_id`, `author_id`, `reviewer_id`, `created_by`, `contributor_id`, `teacher_id`, `learner_id`, `student_id`, `moderator_id`, `published_by`, and `account_id`.
+
+Results:
+- 98 matching identity columns across 95 public tables.
+- 13 matching identity columns across 13 tables have no foreign-key constraint on that exact column:
+  - `curriculum_verification_events.reviewer_id`
+  - `daily_focus.user_id`
+  - `exam_logs.user_id` (text, not UUID)
+  - `generated_course_drafts.user_id`
+  - `insights_archive.user_id`
+  - `learning_events.user_id`
+  - `platform_channel_identities.user_id`
+  - `platform_channel_link_codes.user_id`
+  - `platform_channel_message_receipts.user_id`
+  - `revisions.user_id`
+  - `topic_mastery.user_id`
+  - `user_careers.user_id`
+  - `user_cortex.user_id`
+
+This is a bounded metadata query, not a complete personal-data inventory. It does not find identifiers stored under other column names, JSON fields, text blobs, Storage object names, external processors, or identifiers embedded in shared records. It also does not mean every matching column is safe to delete. The exact table semantics and downstream references still govern cleanup.
+
+A separate foreign-key query reconfirmed eight direct `profiles.id` cascade relationships: `achievements`, `cortex_insights`, `exams`, `study_topics`, `subjects`, `tasks`, and `timetable`, plus the existing profile-linked projection relationship as recorded in the original audit. No public foreign key to `auth.users` was returned by that query.
+
+No production data, schema, Storage objects, policies or Auth accounts were modified by this refresh.

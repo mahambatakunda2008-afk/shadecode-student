@@ -132,6 +132,17 @@ internal fun NativeSchoolMessagesScreen(
                 ) {
                     items(messages, key = { it.id }) { message ->
                         val mine = message.senderId == session.userId
+                        val senderLabel = when {
+                            mine -> "You"
+                            message.senderId == null -> when (message.senderRole) {
+                                "teacher" -> "Former teacher"
+                                "learner" -> "Former learner"
+                                else -> "Former participant"
+                            }
+                            message.senderRole == "teacher" -> "Teacher"
+                            message.senderRole == "learner" -> "Learner"
+                            else -> "School contact"
+                        }
                         Column(
                             Modifier.fillMaxWidth()
                                 .background(if (mine) ShadeSurfaceVariant else ShadeSurface, RoundedCornerShape(16.dp))
@@ -139,7 +150,7 @@ internal fun NativeSchoolMessagesScreen(
                             horizontalAlignment = if (mine) Alignment.End else Alignment.Start,
                             verticalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
-                            Text(if (mine) "You" else "Teacher · ${message.kind.replace('_',' ').replaceFirstChar { it.uppercase() }}",
+                            Text(if (mine) senderLabel else "$senderLabel · ${message.kind.replace('_',' ').replaceFirstChar { it.uppercase() }}",
                                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                             message.contextLabel?.let { Text(it, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold) }
                             Text(message.body, style = MaterialTheme.typography.bodyMedium)
@@ -147,7 +158,7 @@ internal fun NativeSchoolMessagesScreen(
                         }
                     }
                 }
-                if (selected?.status == "open") {
+                if (selected?.status == "open" && selected?.teacherId != null && selected?.learnerId != null) {
                     OutlinedTextField(
                         value = draft, onValueChange = { draft = it.take(8000) },
                         modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 4,
@@ -176,7 +187,13 @@ internal fun NativeSchoolMessagesScreen(
                     }
                 } else {
                     Spacer(Modifier.height(4.dp))
-                    Text("This conversation is closed.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        if (selected?.teacherId == null || selected?.learnerId == null)
+                            "This conversation is archived because a participant has left."
+                        else "This conversation is closed.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
             }
         }

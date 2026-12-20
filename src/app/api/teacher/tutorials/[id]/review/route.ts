@@ -20,6 +20,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     p_verdict: body.verdict,
     p_note: note || null,
   });
-  if (error) return NextResponse.json({ error: error.message.includes("no longer awaiting") ? "This tutorial has changed or is no longer awaiting review. Refresh the queue." : "Could not save review." }, { status: 409 });
+  if (error) return NextResponse.json({ error: error.message.includes("no longer eligible for review") ? "This tutorial has changed or is no longer awaiting review. Refresh the queue." : "Could not save review." }, { status: 409 });
   return NextResponse.json({ ok: true, status: data });
 }

@@ -1,0 +1,234 @@
+# Account Deletion Current-Schema Manifest
+
+**Version:** 0.1.0 (inventory and disposition gate; non-executable)  
+**Audit date:** 2026-12-20  
+**Branch:** `fix/account-deletion-outbox-fence`  
+**Status:** BLOCKED for worker implementation. This document is a reviewed inventory baseline, not permission to run cleanup.  
+**Production boundary:** metadata/source inspection only. No production rows, Auth users, Storage objects, schema, policies or functions were changed.
+
+## 1. Rules for interpreting this manifest
+
+- `PROPOSED_DELETE` means the row is a candidate for account-scoped deletion, not yet approved for execution.
+- `RETAIN_OR_ANONYMIZE` means the shared/institutional record must survive; the account identity may be removed only after a dedicated migration and policy review.
+- `RETAIN` means shared ShadeCode/curriculum resources are outside account cleanup.
+- `MANUAL_REVIEW` means ownership, legal, safeguarding, content or reference semantics are unresolved.
+- `BLOCKED` means the worker must stop rather than guess.
+- Every row must be scoped by the verified account UUID from the authenticated request. Never accept a client-supplied target user ID.
+- FK cascade behavior is not an ownership decision. Service-role workers bypass RLS and must implement this manifest explicitly.
+- No wildcard table discovery, dynamic SQL based only on column-name patterns, bucket-wide delete, prefix-only object delete, or Auth deletion before all stages are verified.
+
+## 2. Live metadata baseline
+
+A read-only `information_schema` inventory found **98 canonical identity-bearing columns across 95 public tables**. Thirteen identity columns across thirteen tables have no FK on that exact column: `curriculum_verification_events.reviewer_id`, `daily_focus.user_id`, `exam_logs.user_id` (text), `generated_course_drafts.user_id`, `insights_archive.user_id`, `learning_events.user_id`, `platform_channel_identities.user_id`, `platform_channel_link_codes.user_id`, `platform_channel_message_receipts.user_id`, `revisions.user_id`, `topic_mastery.user_id`, `user_careers.user_id`, and `user_cortex.user_id`.
+
+This is not a complete personal-data inventory. It does not discover every alternate identifier, JSON payload, free-text field, local device copy, external processor or identifier embedded in shared content. It must be reconciled against migrations and write paths before any row is approved.
+
+## 3. Table disposition register
+
+For every entry below, the verification query must be parameterised by `:account_id` and run in a disposable integration database. The common fixture is **A + B**: two disposable accounts, with A the deletion target and B the other participant/owner. Assert the target's personal data is removed while B's data, shared parent records, curriculum assets and references remain. Each entry remains `BLOCKED` until its exact columns, dependencies, writers, triggers, RLS, payloads and test are reviewed.
+
+### 3.1 Personal learning state and activity
+
+| Table(s) | Proposed treatment | Dependency / verification requirement | Test fixture | Status |
+|---|---|---|---|---|
+| `academic_contexts`, `daily_focus`, `study_plans`, `study_topics`, `subjects`, `tasks`, `timetable` | PROPOSED_DELETE for account-owned rows only | Inspect PK/FK graph, subject references, triggers, legacy/general subject behavior; count rows by exact owner key before/after | A has records; B has separate records; shared subject references remain valid | BLOCKED |
+| `cortex_events`, `cortex_memory`, `cortex_insights`, `insights`, `insights_archive`, `user_cortex`, `learning_events`, `learner_brain_events`, `learning_signals`, `lesson_activity_events` | PROPOSED_DELETE; inspect derived/aggregate payloads first | Inspect JSON/text for prompts, names, session/device identifiers; inspect downstream projections and trigger side effects | A's event/memory chain disappears; B's chain and non-identifying global aggregates survive | BLOCKED |
+| `paper_learning_attempts`, `paper_learning_sessions`, `paper_learning_transfer_questions`, `native_exam_attempts`, `native_exam_papers`, `exam_results`, `exam_result_questions`, `exam_submission_ledger`, `exam_mastery_projection_ledger`, `user_question_attempts`, `user_past_paper_state`, `user_saved_questions`, `topic_mastery`, `revisions`, `revision_queue` | PROPOSED_DELETE for private learner records; retain shared question/paper parents | Inspect paper/question FK direction, text IDs, grading/audit requirements, result visibility, outbox dependencies and child tables | A's attempts/results removed; shared paper/questions and B's attempts unchanged | BLOCKED |
+| `learner_baseline_attempts`, `learner_baseline_response_operations`, `learner_curriculum_assessment_attempts`, `learner_curriculum_objective_progress`, `primary_activity_progress`, `focus_sessions`, `lesson_notes`, `lesson_quiz_attempts` | PROPOSED_DELETE for personal progress/content | Inspect content ownership, child records, completion triggers and notification/cortex side effects | A's notes/progress removed; lesson/activity catalogue and B's progress retained | BLOCKED |
+| `achievements`, `user_achievements`, `user_careers`, `projects`, `project_evidence`, `project_milestones`, `daily_challenges`, `challenge_attempts` | PROPOSED_DELETE for personal state; MANUAL_REVIEW for shared challenge/community results | Determine whether challenge/project results are public/shared; inspect JSON evidence, media and cross-user references | A's private projects removed; shared challenge and B's results remain | BLOCKED |
+| `generated_lessons`, `learn_lessons`, `native_lesson_changes`, `generated_course_drafts`, `experiment_assignments` | MANUAL_REVIEW: distinguish unpublished personal drafts from published/shared educational assets | Inspect publication status, library-copy triggers, author, licence, votes, lesson references and downstream content; apply retention policy | A's private draft removed; retained published lesson remains accessible without personal attribution; B's lesson untouched | BLOCKED |
+
+### 3.2 Identity, account settings and platform participation
+
+| Table(s) | Proposed treatment | Dependency / verification requirement | Test fixture | Status |
+|---|---|---|---|---|
+| `user_profiles`, `profiles`, `notification_preferences`, `app_notifications`, `push_device_tokens`, `native_ai_generation_limits` | PROPOSED_DELETE after notification delivery drain/cancel | Inspect profile projection triggers, push outbox references, notification enqueue triggers and local/native sync | A's tokens/preferences/notifications removed; B's notification and push queue unaffected | BLOCKED |
+| `platform_channel_identities`, `platform_channel_link_codes`, `platform_channel_message_receipts` | PROPOSED_DELETE for the departing account's link/receipt rows | No FK on some user_id columns; inspect provider IDs, message payloads, external account unlink and retention | A's channel identity and codes removed; B's provider link and receipts retained | BLOCKED |
+| `platform_group_members`, `platform_institution_members` | PROPOSED_DELETE only the member row | Confirm membership row composite keys; never delete group/institution because a member leaves | A removed from group; group and B's membership remain | BLOCKED |
+| `platform_user_relationships` | MANUAL_REVIEW / remove only relationship involving A after role semantics confirmed | Inspect both `subject_user_id` and `related_user_id`, approval and creator attribution; preserve B's unrelated relationships | A-B relationship removed or neutralised; B-C relationship survives | BLOCKED |
+| `sync_revisions`, `canonical_learning_projection_ledger`, `recommendation_cache_versions`, `recommendation_cache_invalidation_events` | PROPOSED_DELETE for A-scoped projections/ledgers | Inspect replay/idempotency behavior and whether deletion itself emits a new invalidation | A's rows removed only after sync freeze; B's projection/replay state remains valid | BLOCKED |
+
+### 3.3 Shared school, communication, moderation and published content
+
+| Table(s) | Proposed treatment | Dependency / verification requirement | Test fixture | Status |
+|---|---|---|---|---|
+| `school_announcements`, `school_announcement_recipients` | RETAIN_OR_ANONYMIZE announcement; remove only A's recipient row where applicable | `author_id` is NOT NULL and restrictive; preserve institution/group and recipient history; define author transfer/anonymisation migration | A-authored announcement remains under neutral institutional attribution; B recipients/history remain | BLOCKED |
+| `school_attendance_sessions`, `school_attendance_records` | RETAIN_OR_ANONYMIZE; do not erase school attendance history | Creator/marker/learner references include restrictive FKs; establish school retention period and neutral identity model | A's legitimate attendance record retained under policy; B's record/session remains intact | BLOCKED |
+| `teacher_learner_conversations`, `teacher_learner_messages` | MANUAL_REVIEW; preserve other participant's records; separate identity from message-content policy | Both participant IDs and sender IDs matter; inspect message body, attachments, safeguarding and institution retention | A-B conversation does not erase B's copy; sensitive content routed to review | BLOCKED |
+| `teacher_tutorials`, `teacher_tutorial_reviews`, `content_reviews`, `exam_question_topic_proposals`, `curriculum_verification_events` | RETAIN_OR_ANONYMIZE or MANUAL_REVIEW | Non-null/cascade author and reviewer FKs; review/tutor history; restrictive reviewer references; published attribution and audit needs | Retained tutorial/review remains valid; reviewer identity neutralised without deleting other reviewers' work | BLOCKED |
+| `community_uploads` | Pending/private: PROPOSED_DELETE; approved/published: RETAIN_OR_ANONYMIZE or MANUAL_REVIEW | `contributor_id` cascades; inspect status, `file_path`, resulting_paper_id and moderation history; promoted paper is shared | Pending A upload and exact pending object removed; approved shared paper remains; B contribution untouched | BLOCKED |
+| `teacher_invites` | PROPOSED_DELETE unused invites created by A; retain/neutralise used invite history | Inspect invite state, used_by, invitee account and audit requirements | Unused A invite revoked; B's used invite and membership remain | BLOCKED |
+| `published_learning_assets` and all curriculum/catalogue tables | RETAIN shared resources; reviewer attribution may be neutralised only with review | Inspect curriculum FK graph and source/license lineage; never delete shared parent content through user cleanup | Shared assets and curriculum tree unchanged | BLOCKED |
+
+### 3.4 Analytics, AI, logs and operational records
+
+| Table(s) | Proposed treatment | Dependency / verification requirement | Test fixture | Status |
+|---|---|---|---|---|
+| `ai_usage_logs` | PROPOSED_DELETE or verified irreversible aggregation | Inspect `request_metadata`, `response_metadata`, `error_message`, session IDs and provider payloads; user_id nulling is insufficient | A prompts/session traces absent; B logs remain; aggregate cannot re-identify A | BLOCKED |
+| `traction_events` | PROPOSED_DELETE of A-linked rows unless a separately approved irreversible scrub exists | Inspect anonymous_id/session_id/path/properties; only remove anonymous/session IDs proven linked to A; do not sweep unrelated anonymous events | A-linked event graph removed; unrelated anonymous visitor and B events remain | BLOCKED |
+| `exam_logs` | PROPOSED_DELETE by canonical UUID string after content review | `user_id` is TEXT, not UUID; inspect exam_text/prompt and references; verify exact string match | A's text-keyed rows removed; B and nonmatching text IDs retained | BLOCKED |
+| `exam_completion_outbox` | CANCEL/settle under atomic deletion fence before personal cleanup | Both claim and processor/finish must share database lifecycle lock; no post-freeze side effects; verify payload and state constraint | Pause after claim, freeze A, resume worker: no side effect commits; B completes normally | BLOCKED |
+| `push_delivery_outbox` | Cancel pending deliveries through A's notifications; do not delete by assumed user_id | It is keyed through notification_id; inspect delivery state, retry leases and notification ownership | A's pending push delivery cancelled; B's delivery remains queued/delivered | BLOCKED |
+| `export_logs`, `feedback`, `survey_responses`, `ai_anomalies` | MANUAL_REVIEW / minimise / delete by explicit retention policy | Inspect payload, support/security/legal purpose and cross-user references; SET NULL is not sufficient proof of anonymisation | A's personal content removed or minimised; B's records and necessary aggregate remain | BLOCKED |
+| `user_roles` | MANUAL_REVIEW before account deletion | Revoke A's grants; inspect `assigned_by` references and admin succession; ensure last-admin/tenant-owner safeguards | A loses grants; B retains valid role; institution never becomes ownerless | BLOCKED |
+
+### 3.5 Storage object manifest
+
+All four buckets are private. Live object counts: `past-papers` 58; `community-uploads-pending` 0; `shadecode-backups` 0; `teacher-media` 0.
+
+| Bucket | Verified path / ownership evidence | Treatment | Required verification | Test fixture | Status |
+|---|---|---|---|---|---|
+| `shadecode-backups` | Source writes `<account UUID>/latest.scsync` | PROPOSED_DELETE exact object only | Enumerate exact bucket + exact first path segment + exact key; verify no manifest/ref; do not use broad prefix | A backup deleted; B backup retained; near-match UUID key retained | BLOCKED |
+| `community-uploads-pending` | DB row `community_uploads.contributor_id` is authoritative; upload policy does not enforce UUID path segment | Pending upload only: PROPOSED_DELETE after row and object key cross-check | Require exact DB `file_path`, bucket and pending status; reject unknown path or missing row; approved items excluded | A pending object removed; approved object/shared paper and B object retained | BLOCKED |
+| `teacher-media` | Source constructs `<teacher UUID>/<tutorial UUID>/<random filename>` | MANUAL_REVIEW / retain if published content is retained; delete only confirmed private/unpublished media | Check tutorial status and all media references before exact object deletion or transfer | A private tutorial media deleted; retained published tutorial media remains readable; B media unchanged | BLOCKED |
+| `past-papers` | 58 objects; null owner_id; shared curriculum bucket | RETAIN, never account-delete | Assert object count and exact object key set unchanged through deletion test | A deletion leaves all 58 shared objects unchanged | BLOCKED |
+
+No Storage bucket is currently eligible for broad deletion. Empty buckets are not proof that future objects are safe to remove.
+
+## 4. Dependency and execution order (proposed, not enabled)
+
+1. Authenticate request; verify recent-auth server-side; derive account ID from JWT only.
+2. Atomically create idempotent request and freeze account using the same per-account lifecycle lock as exam completion.
+3. Stop sync, platform ingress, lesson-generation, notification and other asynchronous writers. Inventory every worker/trigger/RPC that can recreate user data.
+4. Drain/cancel all queued and leased work; prove no stale worker can commit after freeze.
+5. Snapshot a deterministic per-account manifest of exact database row keys and Storage object keys. Persist a checksum and manifest version.
+6. Process only approved `PROPOSED_DELETE` entries in dependency order. `MANUAL_REVIEW` and `BLOCKED` entries stop finalisation.
+7. Apply reviewed retain/anonymise/transfer migrations only after policy and test approval.
+8. Delete exact owned Storage objects only after database references and published-content dependencies are verified.
+9. Verify zero remaining personal references using the explicit inventory, including text IDs and JSON/session identifiers.
+10. Remove Auth identity last, then mark request complete. Any failed stage remains incomplete and retryable; never treat missing Auth user as proof of completed cleanup.
+
+## 5. Required verification contract
+
+For each table entry, implementation must ship:
+- exact reviewed primary-key and owner predicate (no inferred column names);
+- preflight row count and deterministic row-key snapshot;
+- dependency order and expected cascade effects;
+- writer inventory: API routes, Edge Functions, cron jobs, RPCs and database triggers;
+- postflight assertion that A-owned data is gone or treated according to retention policy;
+- negative assertion that B's records and shared resources remain;
+- idempotent retry test after failure at every stage;
+- concurrent write/freeze test for each asynchronous writer class.
+
+Generic query shape for test code only (not a production cleanup statement):
+
+```sql
+-- Replace only after the table's owner column and semantics are approved.
+select count(*)
+from public.<reviewed_table>
+where <reviewed_owner_column> = :account_id;
+```
+
+For text identifiers such as `exam_logs.user_id`, use a separate canonical-string assertion. For JSON, anonymous/session IDs and free text, use table-specific extraction and a reviewed identifier map. A UUID-only sweep is not sufficient.
+
+## 6. Release blockers
+
+- [ ] Reconcile the 95-table / 98-column identity inventory with every migration and active write path, including alternate identifiers and JSON.
+- [ ] Complete exact column/PK/FK/reference and trigger review for every row above.
+- [ ] Resolve school, communication, teacher-author, reviewer, community-contributor and institutional retention semantics.
+- [ ] Define retention schedule and legal/privacy/child-consent review for school, messages, moderation, security and operational records.
+- [ ] Review external processors, backups, logs, analytics, AI providers and device-local data.
+- [ ] Implement worker against this manifest with per-stage checkpoints and fail-closed behavior.
+- [ ] Add disposable two-account integration fixtures and concurrency/retry tests.
+- [ ] Verify Web and every native client's request/status and local-cleanup behavior.
+- [ ] Keep request endpoint and worker disabled until all gates pass and a separate release decision is recorded.
+
+## 7. Safety record
+
+This manifest is documentation only. It does not authorise production cleanup, schema changes, public deletion requests, account freezes, worker activation, or Auth deletion. Production inspection performed for this version was read-only.
+
+
+## 8. Deep source + live-constraint trace (verified 2026-12-20)
+
+This section supersedes any generic interpretation of the corresponding rows above. It is a bounded deep trace of the highest-risk shared-record tables, using live production metadata read-only and the exact checked-in migrations/source paths listed below. It does not claim that all 95 tables have now received equivalent review.
+
+### 8.1 Teacher-learner conversations: account deletion currently destroys both participants' history
+
+**Live schema and source:** `supabase/migrations/20261216120000_teacher_learner_private_conversations.sql` and `20261216123000_harden_teacher_learner_conversations.sql`.
+
+- `teacher_learner_conversations.id` is the primary key.
+- `teacher_id` and `learner_id` are NOT NULL FKs to `auth.users(id) ON DELETE CASCADE`.
+- `teacher_learner_messages.id` is the primary key; `conversation_id` cascades from the conversation and `sender_id` independently cascades from Auth.
+- RLS allows either participant to read the conversation and messages. RPCs create/reply only for active institution/group participants.
+
+**Consequence:** deleting either participant currently deletes the conversation and all messages, including messages written by the other participant. The sender cascade is a second destructive path. A user-scoped cleanup must not rely on Auth cascade here.
+
+**Disposition:** `BLOCKED / MANUAL_REVIEW`. Before enabling deletion, design a privacy-preserving retention model: preserve the other participant's permitted record, redact the departing participant's identity, handle message body/attachments and safeguarding retention explicitly, and revise both participant FKs plus sender FK behavior. Test teacher A / learner B, then learner A / teacher B, including messages authored by each party. Verify unrelated conversation C-D remains unchanged.
+
+### 8.2 School announcements: author RESTRICT, recipient-only cascade
+
+**Live schema and source:** `supabase/migrations/20261216100000_school_announcements_and_teacher_feedback_notifications.sql`.
+
+- `school_announcements.id` is the primary key.
+- `author_id` is NOT NULL and references Auth with `ON DELETE RESTRICT`.
+- `institution_id` and optional `group_id` reference shared institution/group rows with `ON DELETE CASCADE`.
+- `school_announcement_recipients` has composite primary key `(announcement_id,user_id)`; announcement FK cascades from its parent and recipient `user_id` cascades from Auth.
+- Publishing snapshots recipient rows and a trigger creates a notification for each recipient.
+
+**Consequence:** Auth deletion is blocked while A-authored announcements remain. Deleting A as a recipient removes only A's recipient snapshot, but deleting an announcement or its group/institution can remove all recipients' history. The account workflow must not delete shared groups/institutions.
+
+**Disposition:** announcements are `RETAIN_OR_ANONYMIZE`; recipient rows for A may be removed only after notification/delivery handling. A durable neutral/institutional author identity or reviewed nullable author migration is required before Auth deletion. Test that B's recipient snapshot and notification remain after A leaves.
+
+### 8.3 Attendance: learner and staff identity FKs RESTRICT deletion
+
+**Live schema and source:** `supabase/migrations/20261216150000_school_attendance_sessions_and_records.sql` and `20261216152000_harden_school_attendance_save.sql`.
+
+- `school_attendance_sessions.id` is the primary key; unique key `(group_id,attendance_date,subject)`.
+- `created_by` and `updated_by` are NOT NULL Auth FKs with `ON DELETE RESTRICT`.
+- `school_attendance_records.id` is the primary key; unique key `(session_id,learner_id)`.
+- `learner_id` and `marked_by` are NOT NULL Auth FKs with `ON DELETE RESTRICT`; `session_id` cascades from the session.
+- The SECURITY DEFINER save RPC validates active class membership and records every active learner. Publishing emits notifications.
+
+**Consequence:** a learner cannot currently be Auth-deleted while attendance records reference them. A teacher/admin cannot be Auth-deleted while they are recorded as session creator/updater or attendance marker. Deleting a session cascades every learner's attendance record.
+
+**Disposition:** `BLOCKED / RETAIN_OR_ANONYMIZE`. Attendance is shared institutional history. Define school retention and a neutral former-member identity strategy for learner, creator, updater and marker fields; do not delete sessions to make account deletion pass. Test a two-learner class with teacher A marking B and C, then delete/neutralise A and B separately while preserving all session and other learner records.
+
+### 8.4 Community uploads: contributor cascade plus independent Storage object
+
+**Live schema and source:** `supabase/migrations/0030_create_community_uploads.sql`.
+
+- `community_uploads.id` is the primary key.
+- `contributor_id` is NOT NULL Auth FK `ON DELETE CASCADE`.
+- `moderator_id` is nullable Auth FK `ON DELETE SET NULL`.
+- `resulting_paper_id` is nullable FK to `past_papers.id ON DELETE SET NULL`.
+- `file_path` is a required text object key. Upload policy permits authenticated insert into pending bucket but does not enforce that first path segment equals the authenticated UUID.
+- Approved contributions are promoted into shared `past_papers`.
+
+**Consequence:** Auth deletion cascades the contribution/moderation row but does not itself remove the Storage object. A promoted past-paper object is shared and must survive.
+
+**Disposition:** pending contribution may be removed only after exact DB-row status + exact bucket + exact object key verification; approved contribution must be retained/anonymized or manually reviewed, and its promoted paper retained. Test pending and approved A submissions, a B submission, and an object key whose prefix merely resembles A's UUID.
+
+### 8.5 AI and analytics logs: FK nulling does not anonymise payloads
+
+**Live schema:**
+- `ai_usage_logs.id` is primary key; `user_id` is nullable and `ON DELETE SET NULL`; `session_id`, `error_message`, `request_metadata` and `response_metadata` remain.
+- `traction_events.id` is primary key; nullable `user_id` is `ON DELETE SET NULL`; `anonymous_id`, `session_id`, `path`, `properties` and `client_event_id` remain.
+- `exam_logs.id` is primary key; `user_id` is required TEXT, and `prompt` and `exam_text` are required TEXT. RLS denies public data API access.
+
+**Source:** `src/app/api/traction/event/route.ts` authenticates optional user identity via JWT claims, then service-role upserts user_id alongside client-supplied anonymous/session IDs, path and bounded arbitrary JSON properties.
+
+**Consequence:** Auth cascade leaves AI/traction rows with potentially identifying content. For traction events, a client may supply anonymous/session IDs; do not assume all such values uniquely belong to A. Exam logs need canonical UUID-string matching and content inspection.
+
+**Disposition:** delete A's AI log rows or prove irreversible aggregation after payload review; remove traction rows linked to A and only separately proven associated anonymous/session identifiers; remove exact text-keyed exam logs after prompt/exam_text review. Test A, B and anonymous visitor events with deliberately overlapping/unrelated IDs.
+
+### 8.6 Memberships and relationships: composite ownership, no shared-parent deletion
+
+- `platform_group_members` composite primary key is `(group_id,user_id)`; group FK cascades from group and user FK cascades from Auth. Removing A should remove only A's membership row, not the group.
+- `platform_institution_members` has the same composite key pattern and user-scoped cascade. Removing A must not remove the institution.
+- `platform_user_relationships` has PK `id`, unique relationship tuple `(subject_user_id,related_user_id,relationship_type)`; both participant FKs cascade, while `created_by` and `approved_by` are nullable SET NULL. Delete only relationships involving A; B-C relationships must remain.
+- `user_roles` has PK `id`, unique `(user_id,role_id)`; user FK cascades, but `assigned_by` is nullable FK with `ON DELETE NO ACTION`. If A assigned a role to another user, Auth deletion can be blocked by that surviving row. Role revocation/assignment history must be reconciled; do not remove B's grant merely to permit A's deletion.
+
+### 8.7 Exact code and migration evidence inspected
+
+- `supabase/migrations/20261216100000_school_announcements_and_teacher_feedback_notifications.sql`
+- `supabase/migrations/20261216120000_teacher_learner_private_conversations.sql`
+- `supabase/migrations/20261216123000_harden_teacher_learner_conversations.sql`
+- `supabase/migrations/20261216150000_school_attendance_sessions_and_records.sql`
+- `supabase/migrations/20261216152000_harden_school_attendance_save.sql`
+- `supabase/migrations/0030_create_community_uploads.sql`
+- `src/app/api/traction/event/route.ts`
+- `src/app/api/teacher/tutorials/upload/route.ts`
+
+### 8.8 Revised implementation gate
+
+Do not implement the account-deletion worker as a sequence of Auth cascades. The current schema has both destructive cascades across participants and RESTRICT constraints that intentionally preserve institutional records. The next implementation specification must include explicit reviewed schema migrations for neutral attribution/retention before the Auth identity can be removed. These migrations must be tested on disposable databases and must not be applied to production as part of this audit.

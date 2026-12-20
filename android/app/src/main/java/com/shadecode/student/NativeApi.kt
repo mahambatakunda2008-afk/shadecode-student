@@ -752,8 +752,8 @@ class NativeApi {
                 val row = rows.optJSONObject(index) ?: continue
                 add(NativeTeacherConversation(
                     id = row.optString("id"),
-                    teacherId = row.optString("teacher_id"),
-                    learnerId = row.optString("learner_id"),
+                    teacherId = row.optNullableString("teacher_id"),
+                    learnerId = row.optNullableString("learner_id"),
                     subject = row.optString("subject"),
                     topic = row.optString("topic"),
                     status = row.optString("status", "open"),
@@ -767,7 +767,7 @@ class NativeApi {
         require(conversationId.matches(Regex("[0-9a-fA-F-]{36}"))) { "Invalid conversation ID." }
         val rows = JSONArray(request(
             "GET",
-            "/rest/v1/teacher_learner_messages?select=id,conversation_id,sender_id,message_kind,body,context_label,created_at,read_at&conversation_id=eq.$conversationId&order=created_at.asc&limit=200",
+            "/rest/v1/teacher_learner_messages?select=id,conversation_id,sender_id,sender_role,message_kind,body,context_label,created_at,read_at&conversation_id=eq.$conversationId&order=created_at.asc&limit=200",
             accessToken = session.accessToken,
         ))
         return buildList {
@@ -775,7 +775,8 @@ class NativeApi {
                 val row = rows.optJSONObject(index) ?: continue
                 add(NativeTeacherMessage(
                     id = row.optString("id"),
-                    senderId = row.optString("sender_id"),
+                    senderId = row.optNullableString("sender_id"),
+                    senderRole = row.optString("sender_role", "participant"),
                     kind = row.optString("message_kind", "message"),
                     body = row.optString("body"),
                     contextLabel = row.optString("context_label").takeIf { it.isNotBlank() && it != "null" },
@@ -1012,12 +1013,16 @@ internal fun isSafeNativeNotificationHref(href: String): Boolean {
     return true
 }
 
+
+private fun JSONObject.optNullableString(key: String): String? =
+    optString(key).takeIf { it.isNotBlank() && it != "null" }
+
 data class NativeTeacherConversation(
-    val id: String, val teacherId: String, val learnerId: String,
+    val id: String, val teacherId: String?, val learnerId: String?,
     val subject: String, val topic: String, val status: String, val lastMessageAt: String
 )
 
 data class NativeTeacherMessage(
-    val id: String, val senderId: String, val kind: String, val body: String,
+    val id: String, val senderId: String?, val senderRole: String, val kind: String, val body: String,
     val contextLabel: String?, val createdAt: String, val readAt: String?
 )
