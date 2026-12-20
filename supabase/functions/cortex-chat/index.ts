@@ -63,9 +63,8 @@ function providerConfiguration() {
   const cloudflareAccount = Deno.env.get("CLOUDFLARE_ACCOUNT_ID")?.trim();
   const openAiKey = Deno.env.get("OPENAI_API_KEY")?.trim();
   const caimexKey = Deno.env.get("CAIMEX_API_KEY")?.trim();
-  const caimexUrl = Deno.env.get("CAIMEX_API_URL")?.trim();
   return {
-    secrets: { geminiKeys, groqKey, openRouterKey, cloudflareToken, cloudflareAccount, openAiKey, caimexKey, caimexUrl },
+    secrets: { geminiKeys, groqKey, openRouterKey, cloudflareToken, cloudflareAccount, openAiKey, caimexKey },
     config: {
       providers: {
         gemini: { enabled: geminiKeys.length > 0, credentialsAvailable: geminiKeys.length > 0 },
@@ -73,7 +72,7 @@ function providerConfiguration() {
         openrouter: { enabled: Boolean(openRouterKey), credentialsAvailable: Boolean(openRouterKey) },
         cloudflare: { enabled: Boolean(cloudflareToken && cloudflareAccount), credentialsAvailable: Boolean(cloudflareToken), endpointAvailable: Boolean(cloudflareAccount) },
         openai: { enabled: Boolean(openAiKey), credentialsAvailable: Boolean(openAiKey) },
-        caimex: { enabled: Boolean(caimexKey && caimexUrl), credentialsAvailable: Boolean(caimexKey), endpointAvailable: Boolean(caimexUrl) },
+        caimex: { enabled: Boolean(caimexKey), credentialsAvailable: Boolean(caimexKey) },
       },
       policy: {
         preferLocal: false,
@@ -162,16 +161,21 @@ async function requestProvider(
     });
   }
 
-  if (provider === "caimex" && secrets.caimexKey && secrets.caimexUrl) {
-    const model = Deno.env.get("CAIMEX_MODEL")?.trim() || "default";
+  if (provider === "caimex" && secrets.caimexKey) {
+    const model = Deno.env.get("CAIMEX_MODEL")?.trim() || "caimex/auto";
+    const fallbackModels = (Deno.env.get("CAIMEX_FALLBACK_MODELS")?.trim() || "")
+      .split(",").map(value => value.trim()).filter(Boolean);
     return requestChatCompletion({
-      url: secrets.caimexUrl,
+      url: "https://api.caimex.ai/v1/chat/completions",
       request: {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${secrets.caimexKey}` },
-        body: JSON.stringify(buildChatCompletionsBody({ model, prompt, maxTokens: MAX_OUTPUT_TOKENS })),
+        body: JSON.stringify(buildChatCompletionsBody({
+          model, prompt, maxTokens: MAX_OUTPUT_TOKENS, fallbackModels,
+        })),
       },
-      timeoutMs, fetchWithTimeout, errorPrefix: "Caimex", includeErrorDetail: false,
+      timeoutMs, fetchWithTimeout, errorPrefix: "Caimex", includeErrorDetail: true,
+      errorDetailLimit: 240, retryAfterStatuses: [429, 503], parseRetryAfterMs: retryAfterMs,
     });
   }
   return null;
