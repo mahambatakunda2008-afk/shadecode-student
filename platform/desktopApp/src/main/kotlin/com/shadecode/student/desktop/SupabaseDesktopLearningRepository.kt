@@ -103,6 +103,9 @@ internal class SupabaseDesktopLearningRepository(
         val profileRow = profileRows.getJSONObject(0)
         require(profileRow.optString("id") == learnerId) { "Learner identity mismatch" }
         val subjectNames = profileRow.optJSONArray("subjects").toStringList()
+        val studyLevel = profileRow.optString("study_level").ifBlank { "upper-secondary" }
+        val activeSubjectKeys = subjectNames.flatMap { subjectAliases(it, studyLevel) }
+            .map(::normalizeSubjectKey).toSet()
         val subjectRows = JSONArray(get(
             "/rest/v1/subjects?select=id,name&user_id=eq.${encode(learnerId)}&order=name.asc",
             learnerId,
@@ -111,7 +114,11 @@ internal class SupabaseDesktopLearningRepository(
             for (index in 0 until subjectRows.length()) {
                 val row = subjectRows.getJSONObject(index)
                 val name = row.optString("name").trim()
-                if (name.isNotBlank() && subjectNames.any { it.equals(name, ignoreCase = true) }) {
+                if (
+                    name.isNotBlank() &&
+                    !name.equals("general", ignoreCase = true) &&
+                    normalizeSubjectKey(name) in activeSubjectKeys
+                ) {
                     add(DesktopSubject(row.getString("id"), name))
                 }
             }
@@ -154,7 +161,7 @@ internal class SupabaseDesktopLearningRepository(
         DesktopLearningWorkspace(
             DesktopLearnerProfile(
                 learner = learner,
-                studyLevel = profileRow.optString("study_level").ifBlank { "upper-secondary" },
+                studyLevel = studyLevel,
                 subjects = subjects,
                 onboardingCompleted = profileRow.optBoolean("onboarding_completed", false),
             ),
@@ -172,11 +179,11 @@ internal class SupabaseDesktopLearningRepository(
             return first.body
         }
         val refreshed = sessions.refreshAfterUnauthorized(learnerId, firstToken)
-            ?: throw IllegalStateException("Your session expired. Sign in again.")
+            ?: throw IllegalStateException("Could not refresh the sign-in session. Retry the request or sign in again.")
         val retry = request(path, refreshed)
         if (retry.status !in 200..299) {
             throw IllegalStateException(
-                if (retry.status == HttpURLConnection.HTTP_UNAUTHORIZED) "Your session expired. Sign in again."
+                if (retry.status == HttpURLConnection.HTTP_UNAUTHORIZED) "Your session could not be refreshed. Sign in again."
                 else "Learning data request failed (${retry.status}).",
             )
         }
@@ -206,6 +213,29 @@ internal class SupabaseDesktopLearningRepository(
             connection.disconnect()
         }
     }
+
+    private fun subjectAliases(value: String, studyLevel: String): List<String> {
+        val normalized = value.trim().lowercase()
+        return when (normalized.replace('_', '-')) {
+            "maths", "mathematics" -> listOf(value, "Mathematics", "Maths")
+            "computer-science", "computer science", "coding" ->
+                listOf(value, "Computer Science", "computer-science", "coding")
+            "english" -> if (studyLevel.equals("a-level", ignoreCase = true)) {
+                listOf(value, "English Language")
+            } else {
+                listOf(value, "English")
+            }
+            "business" -> if (studyLevel.equals("lower-secondary", ignoreCase = true)) {
+                listOf(value, "Business Studies")
+            } else {
+                listOf(value, "Business")
+            }
+            else -> listOf(value)
+        }
+    }
+
+    private fun normalizeSubjectKey(value: String): String =
+        value.lowercase().filter(Char::isLetterOrDigit)
 
     private fun hasReadableBlocks(raw: String): Boolean = runCatching {
         val blocks = JSONArray(raw)
