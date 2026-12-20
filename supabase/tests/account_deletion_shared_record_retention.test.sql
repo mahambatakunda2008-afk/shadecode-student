@@ -23,7 +23,7 @@ values
 -- New messages still receive a stable role without depending on display-name PII.
 insert into public.teacher_learner_messages(id,conversation_id,sender_id,message_kind,body)
 values ('30000000-0000-0000-0000-000000000004','20000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000003','message','New teacher message');
-do $
+do $$
 begin
  if not exists(select 1 from public.teacher_learner_messages where id='30000000-0000-0000-0000-000000000004' and sender_role='teacher') then
    raise exception 'new message sender role was not assigned';
@@ -50,7 +50,7 @@ end $$;
 
 -- The remaining participant may read the archived thread but cannot reopen it.
 select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
-do $
+do $$
 declare v_rejected boolean:=false;
 begin
   begin
