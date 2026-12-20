@@ -65,9 +65,11 @@ class FileLocalLearningStore(private val root: Path) : LocalLearningStore {
     override suspend fun saveProgress(progress: LearningProgress) = withContext(Dispatchers.IO) {
         val previous = readProgress(pathFor("progress", progress.learnerId, progress.lessonId), progress.learnerId, progress.lessonId)
         val mergedValue = maxOf(previous?.progress ?: 0f, progress.progress).coerceIn(0f, 1f)
+        val incomingIsCurrentOrNewer = previous == null || progress.revision >= previous.revision
         val merged = progress.copy(
             completed = previous?.completed == true || progress.completed || mergedValue >= 1f,
             progress = if (previous?.completed == true || progress.completed || mergedValue >= 1f) 1f else mergedValue,
+            lastSectionId = if (incomingIsCurrentOrNewer) progress.lastSectionId else previous?.lastSectionId,
             updatedAtEpochMillis = maxOf(progress.updatedAtEpochMillis, previous?.updatedAtEpochMillis ?: 0L),
             revision = maxOf(progress.revision, (previous?.revision ?: -1L) + 1L),
             syncPending = true,
