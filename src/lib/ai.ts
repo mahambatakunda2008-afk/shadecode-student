@@ -3,6 +3,7 @@
 import { logAIUsage } from "@/lib/ai/tracker";
 import { getVerifiedCurriculumPromptContext } from "@/lib/curriculum/ai-grounding";
 import { createCircuitBreaker, type CircuitBreaker } from "@/lib/aiCircuitBreaker";
+import { buildGroqModelChain, parseRetryAfterMs } from "@/lib/ai-core/policy";
 
 const CF_ACCOUNT = process.env.CLOUDFLARE_ACCOUNT_ID || "6a119f6052c02197d301e50f0d4a56cc";
 // Workers AI retires models over time, so the model must be changeable without a deploy. Only plain @cf/... ids
@@ -42,19 +43,7 @@ const OLLAMA_MODEL = process.env.OLLAMA_MODEL || "qwen2.5:7b";
 // sooner. One probe request per provider tests recovery once the pause ends. State is per server instance.
 const providerBreakers = new Map<string, CircuitBreaker>();
 
-/** Parse the standard Retry-After header (delta-seconds or HTTP-date). */
-export function parseRetryAfterMs(value: string | null, now = Date.now()): number | undefined {
-  if (!value?.trim()) return undefined;
-  const header = value.trim();
-  if (/^\d+(?:\.\d+)?$/.test(header)) {
-    const milliseconds = Number(header) * 1000;
-    return Number.isFinite(milliseconds) && milliseconds > 0 ? Math.ceil(milliseconds) : undefined;
-  }
-  const timestamp = Date.parse(header);
-  if (!Number.isFinite(timestamp)) return undefined;
-  const milliseconds = timestamp - now;
-  return milliseconds > 0 ? milliseconds : undefined;
-}
+export { parseRetryAfterMs } from "@/lib/ai-core/policy";
 
 class ProviderRequestError extends Error {
   readonly retryAfterMs?: number;
@@ -111,9 +100,7 @@ function fetchWithTimeout(url: string, options: RequestInit, timeout: number): P
  * in order; set GROQ_MODEL to put a specific model first when Groq retires another one.
  */
 export function groqModelChain(override = process.env.GROQ_MODEL): string[] {
-  const defaults = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"];
-  const first = override?.trim();
-  return first ? [first, ...defaults.filter((model) => model !== first)] : defaults;
+  return buildGroqModelChain(override);
 }
 
 export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOptions = {}): Promise<string | null> {
