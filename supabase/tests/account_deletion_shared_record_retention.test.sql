@@ -1,4 +1,4 @@
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 -- Contract tests for the proposed retention shape. The UPDATE statements
 -- represent a future deletion worker's reviewed anonymisation stage. No
 -- production tables, Auth users, Storage objects or real account are touched.
