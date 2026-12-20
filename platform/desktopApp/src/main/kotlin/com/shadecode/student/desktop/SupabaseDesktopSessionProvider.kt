@@ -267,6 +267,52 @@ internal class SupabaseDesktopSessionProvider(
         credentialVault.clear()
     }
 
+    /**
+     * Refreshes only the exact access token rejected by an authenticated API call.
+     * If another request already rotated it, return the newer in-memory token.
+     */
+    internal suspend fun refreshAfterUnauthorized(
+        learnerId: String,
+        rejectedAccessToken: String,
+    ): String? = mutex.withLock {
+        val current = activeTokens ?: return@withLock null
+        if (current.learnerId != learnerId) return@withLock null
+        if (current.accessToken != rejectedAccessToken) return@withLock current.accessToken
+
+        val stored = try {
+            credentialVault.load()
+        } catch (_: Exception) {
+            return@withLock null
+        } ?: return@withLock null
+        if (stored.learnerId != learnerId) return@withLock null
+
+        val refreshed = try {
+            withContext(Dispatchers.IO) {
+                authClient.refresh(stored.refreshToken, stored.email)
+            }
+        } catch (error: DesktopAuthException) {
+            if (error.failure == DesktopAuthFailure.REJECTED) {
+                activeTokens = null
+                runCatching { credentialVault.clear() }
+            }
+            return@withLock null
+        } catch (_: Exception) {
+            return@withLock null
+        }
+
+        if (refreshed.learnerId != learnerId) {
+            activeTokens = null
+            return@withLock null
+        }
+        try {
+            credentialVault.save(refreshed.persistedCredentials())
+        } catch (_: Exception) {
+            return@withLock null
+        }
+        activeTokens = refreshed
+        refreshed.accessToken
+    }
+
     /** Token access is restricted to platform networking code and is never exposed to UI. */
     internal suspend fun accessTokenFor(learnerId: String): String? = mutex.withLock {
         activeTokens?.takeIf { it.learnerId == learnerId }?.accessToken
