@@ -12,6 +12,7 @@ import { executeProviderAttempt } from "@/lib/ai-core/provider-attempt";
 import { buildChatCompletionsBody, readChatCompletionText } from "@/lib/ai-core/chat-completions";
 import { buildGeminiGenerateContentBody, readGeminiGenerateContent } from "@/lib/ai-core/gemini-content";
 import { requestChatCompletion } from "@/lib/ai-core/chat-completion-transport";
+import { requestCloudflareAi } from "@/lib/ai-core/cloudflare-ai";
 
 const CF_ACCOUNT = process.env.CLOUDFLARE_ACCOUNT_ID || "6a119f6052c02197d301e50f0d4a56cc";
 // Workers AI retires models over time, so the model must be changeable without a deploy. Only plain @cf/... ids
@@ -23,18 +24,6 @@ const cfModelFromEnv = (value: string | undefined) => (value && CF_MODEL_ID.test
 const CF_MODEL = cfModelFromEnv(process.env.CLOUDFLARE_AI_MODEL) || CF_DEFAULT_MODEL;
 const CF_FALLBACK_MODEL = cfModelFromEnv(process.env.CLOUDFLARE_AI_FALLBACK_MODEL);
 
-/** Cloudflare explains failures in the response body (e.g. daily free allocation used up); keep that reason. */
-async function cloudflareErrorMessage(res: Response): Promise<string> {
-  let detail = "";
-  try {
-    const body = (await res.json()) as { errors?: Array<{ code?: number | string; message?: string }> } | null;
-    const first = body?.errors?.[0];
-    if (first) detail = [first.code, String(first.message ?? "").slice(0, 160)].filter(Boolean).join(" ");
-  } catch {
-    // The body is optional; the status code alone is still reported.
-  }
-  return `Cloudflare HTTP ${res.status}${detail ? `: ${detail}` : ""}`;
-}
 const DEFAULT_MAX_CHAIN_MS = 28000;
 const DEFAULT_PER_PROVIDER_MAX_MS = 6500;
 const TELEMETRY_BUDGET_MS = 500;
@@ -478,16 +467,15 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
     for (const cloudflareModel of cloudflareModels) {
       if (!canTry()) break;
       const text = await tryProvider("cloudflare", cloudflareModel.replace(/^@cf\/[^/]+\//, ""), async timeout => {
-        const res = await fetchWithTimeout(`https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/ai/run/${cloudflareModel}`, {
-          method: "POST", headers: { Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`, "Content-Type": "application/json" },
-          body: JSON.stringify({ messages: [{ role: "user", content: groundedPrompt }], max_tokens: maxTokens }),
-        }, timeout);
-        if (!res.ok) {
-          const retryAfterMs = [429, 503].includes(res.status) ? parseRetryAfterMs(res.headers?.get?.("retry-after") ?? null) : undefined;
-          throw new ProviderRequestError(await cloudflareErrorMessage(res), retryAfterMs);
-        }
-        const data = await res.json() as any;
-        return typeof data?.result?.response === "string" ? data.result.response : null;
+        return requestCloudflareAi({
+          url: `https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/ai/run/${cloudflareModel}`,
+          apiToken: process.env.CLOUDFLARE_API_TOKEN!,
+          prompt: groundedPrompt,
+          maxTokens,
+          timeoutMs: timeout,
+          fetchWithTimeout,
+          parseRetryAfterMs,
+        });
       });
       if (text) return text;
     }
