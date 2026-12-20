@@ -182,7 +182,7 @@ alter table public.school_attendance_records
   add column if not exists marked_by_departed_at timestamptz;
 
 create or replace function public.track_school_attendance_departure()
-returns trigger language plpgsql set search_path=public,pg_temp as $
+returns trigger language plpgsql set search_path=public,pg_temp as $function$
 begin
   if tg_table_name='school_attendance_sessions' then
     if old.created_by is not null and new.created_by is null then
@@ -204,7 +204,7 @@ begin
     end if;
   end if;
   return new;
-end $;
+end $function$;
 
 drop trigger if exists school_attendance_session_departure on public.school_attendance_sessions;
 create trigger school_attendance_session_departure
