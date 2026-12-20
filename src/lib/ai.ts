@@ -8,6 +8,7 @@ import { runWithHardTimeout } from "@/lib/ai-core/attempt";
 import { calculateProviderTimeout } from "@/lib/ai-core/budget";
 import { buildProviderPlan } from "@/lib/ai-core/provider-plan";
 import { ProviderRequestError } from "@/lib/ai-core/provider-error";
+import { runHedgedAttempts } from "@/lib/ai-core/hedge";
 
 const CF_ACCOUNT = process.env.CLOUDFLARE_ACCOUNT_ID || "6a119f6052c02197d301e50f0d4a56cc";
 // Workers AI retires models over time, so the model must be changeable without a deploy. Only plain @cf/... ids
@@ -450,26 +451,12 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
   // Hedge: a slow (not failed) Gemini would otherwise burn most of the chain before Groq gets a turn.
   // Past GROQ_HEDGE_AFTER_MS, race Groq against it and take the first usable answer.
   const geminiRun = runGeminiPhase();
-  let hedgeHandle: ReturnType<typeof setTimeout> | undefined;
-  const hedgeTimer = new Promise<"hedge">((resolve) => { hedgeHandle = setTimeout(() => resolve("hedge"), GROQ_HEDGE_AFTER_MS); });
-  const first = await Promise.race([geminiRun.then((text) => ({ text })), hedgeTimer]);
-  if (hedgeHandle) clearTimeout(hedgeHandle);
-  if (first !== "hedge" && first.text) return first.text;
-  if (first === "hedge" && providerEnabled("groq")) {
-    const winner = await new Promise<string | null>((resolve) => {
-      let pending = 2;
-      const settle = (text: string | null) => {
-        if (text) return resolve(text);
-        if (--pending === 0) resolve(null);
-      };
-      geminiRun.then(settle, () => settle(null));
-      startGroqPhase().then(settle, () => settle(null));
-    });
-    if (winner) return winner;
-  } else if (first === "hedge") {
-    const geminiLate = await geminiRun;
-    if (geminiLate) return geminiLate;
-  }
+  const hedgeResult = await runHedgedAttempts(
+    geminiRun,
+    providerEnabled("groq") ? startGroqPhase : undefined,
+    GROQ_HEDGE_AFTER_MS,
+  );
+  if (hedgeResult.value) return hedgeResult.value;
 
   // Groq: sequential path when Gemini failed fast (or the hedge already tried it, in which case this reuses that result).
   // Groq is a genuinely free (no card required), independent-vendor provider with typically sub-2s inference,
