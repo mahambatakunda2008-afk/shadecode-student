@@ -108,6 +108,8 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
     var cachedLessons by remember { mutableStateOf<List<CachedLesson>>(emptyList()) }
     var workspaceLoading by remember { mutableStateOf(false) }
     var workspaceRefreshKey by remember { mutableStateOf(0) }
+    var pendingSyncCount by remember { mutableStateOf(0) }
+    var syncBusy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val learnerId = (sessionState as? LearnerSessionState.SignedIn)?.learner?.id
 
@@ -128,6 +130,9 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
             workspace = withContext(Dispatchers.IO) { repository.loadWorkspace(id) }
             // Retry any offline progress queue as soon as this learner has a usable session.
             runCatching { repository.syncPendingProgress(id) }
+            pendingSyncCount = withContext(Dispatchers.IO) {
+                services.localLearningStore.listPendingProgress(id).size
+            }
         } catch (error: Exception) {
             message = error.message ?: "Could not load your learning workspace."
             cachedLessons = withContext(Dispatchers.IO) {
@@ -228,8 +233,42 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
             }
             is LearnerSessionState.SignedIn -> {
                 item {
-                    Text("Welcome, ${state.learner.displayName}", style = MaterialTheme.typography.headlineSmall)
-                    Text("Your learning space")
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text("Welcome, ${state.learner.displayName}", style = MaterialTheme.typography.headlineSmall)
+                        Text("Your learning space")
+                        Text(
+                            if (pendingSyncCount == 0) "Progress sync: up to date"
+                            else "Progress sync: $pendingSyncCount update(s) waiting for a connection",
+                            color = MaterialTheme.colorScheme.secondary,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        if (pendingSyncCount > 0) {
+                            Button(
+                                onClick = {
+                                    val repository = services.learningRepository ?: return@Button
+                                    syncBusy = true
+                                    scope.launch {
+                                        runCatching {
+                                            withContext(Dispatchers.IO) {
+                                                repository.syncPendingProgress(state.learner.id)
+                                            }
+                                        }
+                                        pendingSyncCount = withContext(Dispatchers.IO) {
+                                            services.localLearningStore.listPendingProgress(state.learner.id).size
+                                        }
+                                        syncBusy = false
+                                    }
+                                },
+                                enabled = !syncBusy && !workspaceLoading && services.learningRepository != null,
+                            ) {
+                                if (syncBusy) CircularProgressIndicator()
+                                else Text("Retry progress sync")
+                            }
+                        }
+                    }
                 }
                 if (workspaceLoading) {
                     item {
@@ -258,6 +297,9 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
                             },
                             onProgressSaved = {
                                 services.learningRepository?.syncPendingProgress(state.learner.id) ?: 0
+                                pendingSyncCount = withContext(Dispatchers.IO) {
+                                    services.localLearningStore.listPendingProgress(state.learner.id).size
+                                }
                             },
                         )
                     }
