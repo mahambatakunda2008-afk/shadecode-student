@@ -231,6 +231,7 @@ internal class SupabaseDesktopSessionProvider(
         }
 
         if (refreshed.learnerId != stored.learnerId) {
+            runCatching { credentialVault.clear() }
             return@withLock LearnerSessionState.Unavailable(SessionUnavailableReason.UNKNOWN)
         }
         try {
@@ -302,6 +303,7 @@ internal class SupabaseDesktopSessionProvider(
 
         if (refreshed.learnerId != learnerId) {
             activeTokens = null
+            runCatching { credentialVault.clear() }
             return@withLock null
         }
         try {
