@@ -1,21 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-type OutboxPayload = {
-  eventId: string;
-  examId: string;
-  subject: string;
-  syllabusId?: string | null;
-  difficulty?: string;
-  score: number;
-  maxScore: number;
-  percentage: number;
-  grade: string;
-  weakAreas: string[];
-  strongAreas: string[];
-  timeTaken: number;
-  topicScores: Array<{ topic: string; percentage: number; curriculumTopicKey?: string | null }>;
-};
-
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -35,22 +19,6 @@ async function matchesCronSecret(provided: string | null, expected: string | und
   let difference = 0;
   for (let index = 0; index < left.length; index += 1) difference |= left[index] ^ right[index];
   return difference === 0;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value && typeof value === "object" && !Array.isArray(value));
-}
-
-function validatePayload(value: unknown): value is OutboxPayload {
-  if (!isRecord(value) || typeof value.eventId !== "string" ||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value.eventId) ||
-      typeof value.examId !== "string" || typeof value.subject !== "string" || !value.subject.trim() ||
-      !Number.isFinite(value.score) || !Number.isFinite(value.maxScore) || Number(value.maxScore) <= 0 ||
-      !Number.isFinite(value.percentage) || Number(value.percentage) < 0 || Number(value.percentage) > 100 ||
-      !Number.isFinite(value.timeTaken) || !Array.isArray(value.topicScores)) return false;
-  return value.topicScores.every((item) => isRecord(item) &&
-    typeof item.topic === "string" && Boolean(item.topic.trim()) &&
-    Number.isFinite(item.percentage) && Number(item.percentage) >= 0 && Number(item.percentage) <= 100);
 }
 
 Deno.serve(async (request: Request) => {
