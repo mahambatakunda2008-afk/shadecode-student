@@ -107,7 +107,7 @@ export async function POST(req: Request) {
   if (isV1 && (typeof candidate.style !== "string" || !CORTEX_TEACHING_STYLES.includes(candidate.style as CortexTeachingStyle))) {
     return fail("Unknown or missing teaching style.", 400);
   }
-  if (!isV1 && candidate.style !== undefined && (typeof candidate.style !== "string" || !Object.hasOwn(STYLE_GUIDANCE, candidate.style))) {
+  if (!isV1 && candidate.style !== undefined && (typeof candidate.style !== "string" || !CORTEX_TEACHING_STYLES.includes(candidate.style as CortexTeachingStyle))) {
     return fail("Unknown teaching style. Choose Guided, Casual, Deep Learning, or Socratic.", 400);
   }
   const style = (typeof candidate.style === "string" ? candidate.style : "Guided") as CortexTeachingStyle;
