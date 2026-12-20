@@ -194,6 +194,17 @@ describe("POST /api/sync", () => {
       expect(await res.json()).toEqual({ ok: false, error: "Record ownership does not match authenticated user" });
     });
 
+    it("returns 423 without exposing database details when the account is frozen", async () => {
+      rpc.mockResolvedValue({ data: null, error: { code: "P0001", message: "Account is frozen" } });
+      const res = await post(validBody());
+      expect(res.status).toBe(423);
+      expect(await res.json()).toEqual({
+        ok: false,
+        code: "ACCOUNT_FROZEN",
+        error: "This account is frozen. Pending changes were not synchronized.",
+      });
+    });
+
     it("never reports success for an unrecognised RPC result", async () => {
       rpc.mockResolvedValue({ data: { ok: true, status: "mystery" }, error: null });
       const res = await post(validBody());
