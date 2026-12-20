@@ -176,7 +176,7 @@ describe("callAI provider fallback chain", () => {
   });
 
   it("tries OpenRouter before Cloudflare, falling through on failure", async () => {
-    vi.stubEnv("gw-key");
+    vi.stubEnv("GROQ_API_KEY", "groq-key");
     vi.stubEnv("OPENROUTER_API_KEY", "or-key");
     vi.stubEnv("CLOUDFLARE_API_TOKEN", "cf-key");
     fetchMock.mockImplementation(async (url: string) => {
@@ -344,7 +344,7 @@ describe("callAI shareChainBudget and Cloudflare diagnostics", () => {
   }, 10000);
 
   it("reserves a bounded turn for every configured shareable provider", async () => {
-    vi.stubEnv("gw-key");
+    vi.stubEnv("GROQ_API_KEY", "groq-key");
     vi.stubEnv("GROQ_API_KEY", "groq-key");
     vi.stubEnv("OPENROUTER_API_KEY", "or-key");
     vi.stubEnv("CLOUDFLARE_API_TOKEN", "cf-key");
