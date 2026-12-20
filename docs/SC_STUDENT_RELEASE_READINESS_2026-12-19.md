@@ -359,3 +359,28 @@ The latest inspected scheduled outbox runs failed before making a request becaus
 The repository does not yet contain a Cloudflare deployment configuration, and this update does not perform a hosting cutover. The Cloudflare-first hosting target remains unverified until a compatible deployment pipeline, environment configuration, route compatibility checks and rollback path are implemented.
 
 Current platform evidence remains unchanged: Android has a substantial native implementation; complete Web-to-Android capability parity is not verified; Windows native application source is not present in the inspected repository; iOS source is not present. Do not publish these platforms as complete.
+
+
+
+## 13. Verified CI and Android progress (2026-12-20)
+
+Latest verified main commit at this check: `c67d4015e0c4f3746ac8a2c025344f42c9a89fa9`.
+
+### Checks completed on the exact commit
+
+- Web CI [run 4433](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/50623444564): **success**. The workflow completed its typecheck, lint, automated tests and production build.
+- Push-on-main / CodeQL [run 10742](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/50623443965): **success**.
+- Android emulator smoke workflow [run 452](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/50623444468): Android unit tests passed; debug APK build was still running at the time of this update. Architecture verification and emulator install/launch were not yet completed on this SHA.
+- Android App workflow [run 4432](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/50623444542): queued/pending at the time of this update.
+
+### Older Android evidence (not the current release candidate)
+
+Android App [run 4431](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/50621993791), on prior commit `acab93ddd24dc5cf33f8af969934d2cfe7bfd452`, completed the following steps successfully: Android unit tests, instrumentation-test compilation, installable debug APK build, ARMv7 runtime packaging verification, artifact upload, emulator setup, and APK installation/launch on a Pixel 6 emulator.
+
+Its signed APK/AAB build was still in progress at the last available job-step inspection. These older-commit results are useful engineering evidence, but must not be substituted for verification of `c67d401`. No signed release artifact or published Android release is claimed by this update.
+
+### Release interpretation
+
+The exact current commit has a green Web production build and successful CodeQL workflow. Android unit tests are green on the exact commit, but its debug APK/emulator smoke and signed release packaging remain unverified. The current production Web deployment SHA, Supabase outbox configuration/runtime, offline real-device acceptance, full Web/Android API parity, and Windows native application remain open release gates.
+
+No deployment, production database change, tag, or public release was performed as part of this update.
