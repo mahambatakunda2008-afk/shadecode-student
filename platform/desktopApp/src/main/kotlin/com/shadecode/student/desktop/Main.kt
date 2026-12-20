@@ -17,11 +17,19 @@ import com.shadecode.student.core.ConnectivityState
 
 private data class DesktopAppServices(
     val localLearningStore: FileLocalLearningStore,
+    val credentialVault: ProtectedCredentialVault?,
 )
 
 fun main() = application {
+    val dataDirectory = DesktopAppPaths.dataDirectory()
+    val isWindows = System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
     val services = DesktopAppServices(
-        localLearningStore = FileLocalLearningStore(DesktopAppPaths.dataDirectory()),
+        localLearningStore = FileLocalLearningStore(dataDirectory),
+        credentialVault = if (isWindows) {
+            ProtectedCredentialVault(dataDirectory, WindowsDpapiCredentialProtector())
+        } else {
+            null
+        },
     )
     Window(onCloseRequest = ::exitApplication, title = "Shadecode Student") {
         MaterialTheme {
@@ -44,6 +52,13 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
         Text("Shared Kotlin domain: ready")
         Text("Connectivity adapter: " + ConnectivityState.UNKNOWN.name.lowercase())
         Text("Local storage service: " + services.localLearningStore.javaClass.simpleName)
+        Text(
+            if (services.credentialVault != null) {
+                "Windows DPAPI credential vault: configured, sign-in not connected"
+            } else {
+                "Windows credential vault: unavailable on this operating system"
+            }
+        )
         Text("Sign-in, learner sync and lesson screens are not connected in this foundation build.")
     }
 }
