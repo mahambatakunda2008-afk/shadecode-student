@@ -1,5 +1,5 @@
-import { ProviderRequestError } from "./provider-error";
-import { readChatCompletionText } from "./chat-completions";
+import { ProviderRequestError } from "./provider-error.ts";
+import { readChatCompletionText } from "./chat-completions.ts";
 
 export interface ChatCompletionTransportOptions {
   url: string;
