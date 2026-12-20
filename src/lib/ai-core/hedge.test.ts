@@ -48,6 +48,14 @@ describe("runHedgedAttempts", () => {
     await expect(result).resolves.toEqual({ kind: "hedged", value: "secondary" });
   });
 
+  it("clears the hedge timer when the primary rejects before the delay", async () => {
+    vi.useFakeTimers();
+    const primary = Promise.reject<string | null>(new Error("primary failed"));
+    await expect(runHedgedAttempts(primary, async () => "secondary", 100))
+      .rejects.toThrow("primary failed");
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("does not start a secondary when it is not configured", async () => {
     await expect(runHedgedAttempts(Promise.resolve(null), undefined, 5))
       .resolves.toEqual({ kind: "primary", value: null });
