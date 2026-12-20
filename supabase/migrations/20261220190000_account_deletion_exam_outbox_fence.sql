@@ -244,7 +244,7 @@ begin
   select * into v_existing from public.cortex_events
   where id=(v_payload->>'eventId')::uuid;
   if not found or v_existing.user_id <> v_job.user_id
-     or v_existing.type <> 'exam.completed' or v_existing.source <> 'exam' then
+     or v_existing.type <> 'exam.completed' or v_existing.source <> 'exam'\n     or v_existing.data is distinct from v_event then
     raise exception 'Cortex event identity conflict';
   end if;
 
