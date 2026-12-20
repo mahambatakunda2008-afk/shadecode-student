@@ -156,7 +156,7 @@ internal fun StudentDestinationHost(
         },
     ) { padding ->
         when {
-            showCortexChat -> NativeCortexChatScreen(padding = padding, onBack = { showCortexChat = false })
+            showCortexChat -> NativeCortexChatScreen(padding = padding, session = session, api = api, onBack = { showCortexChat = false })
             showSchoolMessages -> NativeSchoolMessagesScreen(
                 padding = padding, session = session, api = api,
                 initialConversationId = selectedConversationId,
