@@ -25,3 +25,51 @@ data class PendingOperation(
         require(createdAtEpochMillis >= 0) { "Creation time cannot be negative" }
     }
 }
+
+
+/** Immutable lesson material that has been deliberately cached for offline reading. */
+data class CachedLesson(
+    val learnerId: String,
+    val lessonId: String,
+    val title: String,
+    val content: String,
+    val contentVersion: String,
+    val cachedAtEpochMillis: Long,
+) {
+    init {
+        require(learnerId.isNotBlank()) { "Cached lesson must belong to a learner" }
+        require(lessonId.isNotBlank()) { "Lesson id must not be blank" }
+        require(title.isNotBlank()) { "Lesson title must not be blank" }
+        require(contentVersion.isNotBlank()) { "Content version must not be blank" }
+        require(cachedAtEpochMillis >= 0) { "Cache time cannot be negative" }
+    }
+}
+
+/** A learner's locally recorded progress. It is not considered remotely synced until acknowledged. */
+data class LearningProgress(
+    val learnerId: String,
+    val lessonId: String,
+    val completed: Boolean,
+    val lastSectionId: String?,
+    val updatedAtEpochMillis: Long,
+    val revision: Long,
+) {
+    init {
+        require(learnerId.isNotBlank()) { "Progress must belong to a learner" }
+        require(lessonId.isNotBlank()) { "Lesson id must not be blank" }
+        require(lastSectionId == null || lastSectionId.isNotBlank()) { "Section id cannot be blank" }
+        require(updatedAtEpochMillis >= 0) { "Update time cannot be negative" }
+        require(revision >= 0) { "Revision cannot be negative" }
+    }
+}
+
+/**
+ * Platform adapters implement durable local storage (Android database / Windows
+ * application data). Implementations must scope every read and write by learnerId.
+ */
+interface LocalLearningStore {
+    suspend fun saveLesson(lesson: CachedLesson)
+    suspend fun getLesson(learnerId: String, lessonId: String): CachedLesson?
+    suspend fun saveProgress(progress: LearningProgress)
+    suspend fun getProgress(learnerId: String, lessonId: String): LearningProgress?
+}
