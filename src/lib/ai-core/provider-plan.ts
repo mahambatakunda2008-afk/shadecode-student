@@ -8,7 +8,6 @@
 
 export type ProviderId =
   | "ollama"
-  | "vercel-ai-gateway"
   | "gemini"
   | "groq"
   | "openrouter"
@@ -20,7 +19,6 @@ export interface ProviderPlanInput {
   hasOllama: boolean;
   preferLocal: boolean;
   remoteOnly: boolean;
-  hasGateway: boolean;
   hasGemini: boolean;
   hasGroq: boolean;
   hasOpenRouter: boolean;
@@ -44,7 +42,6 @@ export function buildProviderPlan(input: ProviderPlanInput): {
   if (!input.remoteOnly && !input.hasMedia && (input.preferLocal || input.hasOllama) && input.hasOllama) {
     orderedProviders.push("ollama");
   }
-  if (textOnly && input.hasGateway) orderedProviders.push("vercel-ai-gateway");
   if (input.hasGemini) orderedProviders.push("gemini");
   if (textOnly && input.hasGroq) orderedProviders.push("groq");
   if (textOnly && input.hasOpenRouter) orderedProviders.push("openrouter");
@@ -54,7 +51,6 @@ export function buildProviderPlan(input: ProviderPlanInput): {
 
   const shareableProviders: ProviderId[] = [];
   if (input.shareChainBudget && textOnly) {
-    if (input.hasGateway) shareableProviders.push("vercel-ai-gateway");
     if (input.hasGroq) shareableProviders.push("groq");
     if (input.hasOpenRouter) shareableProviders.push("openrouter");
     if (input.hasCloudflare) shareableProviders.push("cloudflare");
