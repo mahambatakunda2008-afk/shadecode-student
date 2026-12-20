@@ -199,3 +199,11 @@ Cortex is not considered native-ready until Android and Windows launch independe
 - Groq, OpenRouter, OpenAI and Caimex now use this adapter from the existing application router. Their endpoint URLs, credentials, model selection, custom headers, model fallback settings and retry status rules remain provider-specific at the call site.
 - Tests cover injected transport arguments, successful response parsing, provider-labelled HTTP errors, bounded details and Retry-After normalization.
 - This extraction reduces duplicated HTTP mechanics, but the router still owns provider selection, environment configuration, grounding, telemetry, chain budgeting and provider-specific policy. It is not yet the canonical cross-platform provider runtime.
+
+## Portable Cloudflare Workers AI adapter extraction
+
+- Added `src/lib/ai-core/cloudflare-ai.ts` to own the Cloudflare Workers AI request body, authenticated request, response parsing and bounded upstream error detail.
+- Credentials, endpoint, prompt, token limit, timeout transport and Retry-After parsing are injected. The adapter does not read environment variables or depend on Next.js.
+- The application router now delegates Cloudflare requests to this adapter while retaining model selection, account configuration, provider budgeting, circuit-breaker execution and telemetry.
+- Tests cover request construction, authentication header, successful output, malformed success responses, upstream error details and Retry-After.
+- The portable provider layer now has shared OpenAI-compatible transport plus dedicated Gemini and Cloudflare protocol adapters. Ollama, Gateway and the overall provider registry/orchestration are still application-owned.
