@@ -99,8 +99,10 @@ export async function POST(req: Request) {
     return errorResponse("The latest message must be from the user.", 400);
   }
 
-  const requestedStyle = typeof candidate.style === "string" ? candidate.style : "Guided";
-  const style = Object.hasOwn(STYLE_GUIDANCE, requestedStyle) ? requestedStyle : "Guided";
+  if (candidate.style !== undefined && (typeof candidate.style !== "string" || !Object.hasOwn(STYLE_GUIDANCE, candidate.style))) {
+    return errorResponse("Unknown teaching style. Choose Guided, Casual, Deep Learning, or Socratic.", 400);
+  }
+  const style = typeof candidate.style === "string" ? candidate.style : "Guided";
 
   try {
     const reply = await callAI(buildCortexChatPrompt(messages, style), MAX_OUTPUT_TOKENS, {
