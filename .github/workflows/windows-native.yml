@@ -29,7 +29,7 @@ jobs:
       - name: Run shared Kotlin tests
         working-directory: platform
         run: gradle :shared:allTests --no-daemon
-      - name: Compile native Windows desktop app
+      - name: Test Windows local learning storage\n        working-directory: platform\n        run: gradle :desktopApp:test --no-daemon\n      - name: Compile native Windows desktop app
         working-directory: platform
         run: gradle :desktopApp:compileKotlin --no-daemon
       - name: Package Windows MSI and EXE
