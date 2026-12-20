@@ -17,7 +17,7 @@ import java.nio.file.StandardCopyOption.REPLACE_EXISTING
  * Minimal refresh-session material. Access tokens are intentionally memory-only.
  * Never add passwords or access tokens to this persisted record.
  */
-internal class StoredLearnerCredentials(
+internal data class StoredLearnerCredentials(
     val refreshToken: String,
     val learnerId: String,
     val email: String,
@@ -27,6 +27,9 @@ internal class StoredLearnerCredentials(
         require(learnerId.isNotBlank()) { "Learner id must not be blank" }
         require(email.isNotBlank()) { "Email must not be blank" }
     }
+
+    override fun toString(): String =
+        "StoredLearnerCredentials(learnerId=$learnerId, email=$email, refreshToken=[REDACTED])"
 }
 
 /** Boundary around an operating-system data protection facility. */
