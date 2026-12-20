@@ -1,6 +1,6 @@
 # Windows authentication implementation plan
 
-Status: DPAPI vault implemented; live Supabase session provider and CI verification pending.
+Status: DPAPI vault and Supabase session engine implemented; user-facing sign-in and CI verification pending.
 
 ## Existing Android contract (source of truth)
 
@@ -44,6 +44,16 @@ The Windows implementation uses current-user Windows DPAPI through JNA, with int
 - Wired the vault into the desktop composition root only on Windows; sign-in remains disconnected.
 - Added lifecycle tests for save/load, ciphertext-at-rest, corruption, replacement and clearing, plus a Windows-only real DPAPI round-trip test.
 
+## Session engine implemented in this milestone
+
+- Added an HTTPS-only Supabase Auth client for password and refresh grants, using the existing public runtime configuration variable names.
+- Added a platform-internal session provider. It keeps access tokens in memory, persists only refresh credentials through the DPAPI vault, and exposes only learner identity through the shared contract.
+- Serialized restore, sign-in and sign-out so a late refresh cannot race past sign-out.
+- On restore, refreshed credentials are accepted only when the returned learner ID matches the stored learner. Rotated refresh credentials are saved only after identity validation.
+- Network failures preserve the stored refresh credential for retry. Rejected refresh credentials are cleared and reported as expired. Invalid sign-in credentials have a distinct shared state.
+- HTTP errors do not include raw response bodies, tokens or passwords in exception messages. The Supabase URL must be HTTPS.
+- Added provider tests for sign-in, credential minimization, refresh rotation, network retry, expired credentials, account mismatch, sign-out and endpoint validation.
+
 ## Required tests before connecting the desktop UI
 
 1. Passwords are not persisted and never appear in diagnostics.
@@ -58,8 +68,8 @@ The Windows implementation uses current-user Windows DPAPI through JNA, with int
 
 ## Deliberately not included yet
 
-- No Windows sign-in form or live Supabase requests.
-- DPAPI vault code exists, but its Windows CI round-trip has not yet passed on the latest branch commit.
+- No user-facing Windows sign-in form or authenticated lesson/progress API wiring yet.
+- DPAPI and session-provider tests are authored but have not yet passed on the latest branch commit.
 - No Android authentication refactor.
 - No changes to production Supabase configuration, policies or user data.
 
