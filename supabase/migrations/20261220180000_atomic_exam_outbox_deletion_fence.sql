@@ -334,6 +334,10 @@ begin
   if v_event_existing.user_id is distinct from v_job.user_id
     or v_event_existing.type is distinct from 'exam.completed'
     or v_event_existing.source is distinct from 'exam'
+    or v_event_existing.data is distinct from jsonb_build_object(
+      'subject',v_subject,'score',v_score,'maxScore',v_max_score,
+      'percentage',round((v_score/v_max_score)*100)
+    )
   then
     raise exception 'Cortex event identity conflicts with an existing event';
   end if;
