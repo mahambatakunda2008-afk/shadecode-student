@@ -13,6 +13,7 @@ import { buildChatCompletionsBody, readChatCompletionText } from "@/lib/ai-core/
 import { requestChatCompletion } from "@/lib/ai-core/chat-completion-transport";
 import { requestCloudflareAi } from "@/lib/ai-core/cloudflare-ai";
 import { requestGeminiContent } from "@/lib/ai-core/gemini-transport";
+import { requestOllamaChat } from "@/lib/ai-core/ollama-transport";
 
 const CF_ACCOUNT = process.env.CLOUDFLARE_ACCOUNT_ID || "6a119f6052c02197d301e50f0d4a56cc";
 // Workers AI retires models over time, so the model must be changeable without a deploy. Only plain @cf/... ids
@@ -220,16 +221,16 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
 
   // Optional local Ollama path. If Ollama is unavailable, fail fast and continue to cloud providers.
   if (providerEnabled("ollama") && canTry()) {
-    const text = await tryProvider("ollama", OLLAMA_MODEL, async timeout => {
-      const res = await fetchWithTimeout(`${OLLAMA_BASE_URL}/api/chat`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model: OLLAMA_MODEL, messages: [{ role: "user", content: groundedPrompt }], stream: false, format: "json", options: { temperature: 0.25, num_predict: maxTokens } }),
-      }, Math.min(timeout, 3500));
-      if (!res.ok) throw new Error(`Ollama HTTP ${res.status}`);
-      const data = await res.json() as any;
-      return typeof data?.message?.content === "string" ? data.message.content : null;
-    });
+    const text = await tryProvider("ollama", OLLAMA_MODEL, timeout =>
+      requestOllamaChat({
+        url: `${OLLAMA_BASE_URL}/api/chat`,
+        model: OLLAMA_MODEL,
+        prompt: groundedPrompt,
+        maxTokens,
+        timeoutMs: Math.min(timeout, 3500),
+        fetchWithTimeout,
+      }),
+    );
     if (text) return text;
   }
 
