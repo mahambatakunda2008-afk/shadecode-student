@@ -1,4 +1,4 @@
-import { runHedgedAttempts } from "./hedge";
+import { runHedgedAttempts } from "./hedge.ts";
 
 export interface ProviderCoordinatorResult<T> {
   value: T;
