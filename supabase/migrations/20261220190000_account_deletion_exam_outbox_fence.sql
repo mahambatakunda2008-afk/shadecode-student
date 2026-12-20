@@ -199,10 +199,10 @@ begin
      or nullif(v_payload->>'eventId','') is null
      or nullif(v_payload->>'examId','') is null
      or nullif(v_payload->>'subject','') is null
-     or (v_payload->>'score') !~ '^-?[0-9]+([.][0-9]+)?$'
-     or (v_payload->>'maxScore') !~ '^[0-9]+([.][0-9]+)?$'
-     or (v_payload->>'percentage') !~ '^[0-9]+([.][0-9]+)?$'
-     or (v_payload->>'timeTaken') !~ '^[0-9]+([.][0-9]+)?$'
+     or coalesce(v_payload->>'score','') !~ '^-?[0-9]+([.][0-9]+)?$'
+     or coalesce(v_payload->>'maxScore','') !~ '^[0-9]+([.][0-9]+)?$'
+     or coalesce(v_payload->>'percentage','') !~ '^[0-9]+([.][0-9]+)?$'
+     or coalesce(v_payload->>'timeTaken','') !~ '^[0-9]+([.][0-9]+)?$'
      or (v_payload->>'maxScore')::numeric <= 0
      or (v_payload->>'percentage')::numeric < 0
      or (v_payload->>'percentage')::numeric > 100
@@ -219,7 +219,7 @@ begin
   loop
     if jsonb_typeof(v_topic) <> 'object'
        or nullif(v_topic->>'topic','') is null
-       or (v_topic->>'percentage') !~ '^[0-9]+([.][0-9]+)?$'
+       or coalesce(v_topic->>'percentage','') !~ '^[0-9]+([.][0-9]+)?$'
        or (v_topic->>'percentage')::numeric < 0
        or (v_topic->>'percentage')::numeric > 100 then
       raise exception 'Exam topic mastery payload failed validation';
