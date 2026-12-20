@@ -172,10 +172,49 @@ alter table public.school_attendance_records
 
 alter table public.school_attendance_sessions
   add column if not exists created_by_label text not null default 'School staff',
-  add column if not exists updated_by_label text not null default 'School staff';
+  add column if not exists updated_by_label text not null default 'School staff',
+  add column if not exists created_by_departed_at timestamptz,
+  add column if not exists updated_by_departed_at timestamptz;
 alter table public.school_attendance_records
   add column if not exists learner_label text not null default 'Learner',
-  add column if not exists marked_by_label text not null default 'School staff';
+  add column if not exists marked_by_label text not null default 'School staff',
+  add column if not exists learner_departed_at timestamptz,
+  add column if not exists marked_by_departed_at timestamptz;
+
+create or replace function public.track_school_attendance_departure()
+returns trigger language plpgsql set search_path=public,pg_temp as $
+begin
+  if tg_table_name='school_attendance_sessions' then
+    if old.created_by is not null and new.created_by is null then
+      new.created_by_departed_at:=coalesce(new.created_by_departed_at,now());
+      new.created_by_label:='Former school staff';
+    end if;
+    if old.updated_by is not null and new.updated_by is null then
+      new.updated_by_departed_at:=coalesce(new.updated_by_departed_at,now());
+      new.updated_by_label:='Former school staff';
+    end if;
+  else
+    if old.learner_id is not null and new.learner_id is null then
+      new.learner_departed_at:=coalesce(new.learner_departed_at,now());
+      new.learner_label:='Former learner';
+    end if;
+    if old.marked_by is not null and new.marked_by is null then
+      new.marked_by_departed_at:=coalesce(new.marked_by_departed_at,now());
+      new.marked_by_label:='Former school staff';
+    end if;
+  end if;
+  return new;
+end $;
+
+drop trigger if exists school_attendance_session_departure on public.school_attendance_sessions;
+create trigger school_attendance_session_departure
+before update of created_by,updated_by on public.school_attendance_sessions
+for each row execute function public.track_school_attendance_departure();
+drop trigger if exists school_attendance_record_departure on public.school_attendance_records;
+create trigger school_attendance_record_departure
+before update of learner_id,marked_by on public.school_attendance_records
+for each row execute function public.track_school_attendance_departure();
+revoke all on function public.track_school_attendance_departure() from public,anon,authenticated;
 
 create or replace function public.save_school_attendance(
     p_institution_id uuid,p_group_id uuid,p_attendance_date date,p_records jsonb,
