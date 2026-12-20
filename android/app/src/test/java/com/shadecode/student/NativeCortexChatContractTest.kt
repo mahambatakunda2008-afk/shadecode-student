@@ -70,6 +70,19 @@ class NativeCortexChatContractTest {
         assertFalse(runCatching { NativeCortexChatResponse.parse(response, UUID.randomUUID().toString()) }.isSuccess)
     }
 
+    @Test fun parsesExplicitCloudExecutionProvenance() {
+        val id = UUID.randomUUID().toString()
+        val response = JSONObject()
+            .put("contractVersion", 1)
+            .put("requestId", id)
+            .put("reply", "A cloud response.")
+            .put("execution", JSONObject().put("mode", "cloud").put("provider", "gemini").put("offline", false))
+        val parsed = NativeCortexChatResponse.parse(response, id)
+        assertEquals(NativeCortexExecutionMode.CLOUD, parsed.mode)
+        assertEquals("gemini", parsed.provider)
+        assertFalse(parsed.offline == true)
+    }
+
     @Test fun rejectsCloudResponseMarkedOffline() {
         val id = UUID.randomUUID().toString()
         val response = JSONObject()
