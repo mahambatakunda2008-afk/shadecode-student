@@ -12,6 +12,34 @@ import java.net.URLEncoder
 import java.net.URL
 import java.nio.charset.StandardCharsets
 
+internal data class DesktopSupabaseConfiguration(
+    val url: String,
+    val anonKey: String,
+) {
+    companion object {
+        fun load(
+            environment: Map<String, String> = System.getenv(),
+            packaged: Map<String, String> = loadPackaged(),
+        ): DesktopSupabaseConfiguration = DesktopSupabaseConfiguration(
+            url = environment["NEXT_PUBLIC_SUPABASE_URL"]?.takeIf { it.isNotBlank() }
+                ?: packaged["supabase.url"].orEmpty(),
+            anonKey = environment["NEXT_PUBLIC_SUPABASE_ANON_KEY"]?.takeIf { it.isNotBlank() }
+                ?: packaged["supabase.anonKey"].orEmpty(),
+        )
+
+        private fun loadPackaged(): Map<String, String> {
+            val properties = java.util.Properties()
+            DesktopSupabaseConfiguration::class.java
+                .getResourceAsStream("/shadecode-supabase.properties")
+                ?.use { stream -> properties.load(stream) }
+            return mapOf(
+                "supabase.url" to properties.getProperty("supabase.url").orEmpty(),
+                "supabase.anonKey" to properties.getProperty("supabase.anonKey").orEmpty(),
+            )
+        }
+    }
+}
+
 internal data class DesktopLearnerProfile(
     val learner: LearnerIdentity,
     val studyLevel: String,
