@@ -12,7 +12,7 @@ export async function GET(_request: Request, { params }: Context) {
   const { id } = await params;
   const { data, error } = await reviewer.supabase
     .from("teacher_tutorials")
-    .select("id,author_id,title,subject,topic,summary,blocks,status,version,created_at,updated_at,submitted_at,verified_at,published_at")
+    .select("id,author_id,author_label,author_departed_at,author_deletion_review_status,title,subject,topic,summary,blocks,status,version,created_at,updated_at,submitted_at,verified_at,published_at")
     .eq("id", id)
     .maybeSingle();
   if (error) return NextResponse.json({ error: "Could not load tutorial." }, { status: 500 });
