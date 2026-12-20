@@ -138,6 +138,9 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
             cachedLessons = withContext(Dispatchers.IO) {
                 services.localLearningStore.listCachedLessons(id)
             }
+            pendingSyncCount = withContext(Dispatchers.IO) {
+                services.localLearningStore.listPendingProgress(id).size
+            }
         } finally {
             workspaceLoading = false
         }
