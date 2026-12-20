@@ -104,6 +104,7 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var workspace by remember { mutableStateOf<DesktopLearningWorkspace?>(null) }
+    var selectedLesson by remember { mutableStateOf<DesktopLesson?>(null) }
     var cachedLessons by remember { mutableStateOf<List<CachedLesson>>(emptyList()) }
     var workspaceLoading by remember { mutableStateOf(false) }
     var workspaceRefreshKey by remember { mutableStateOf(0) }
@@ -234,6 +235,28 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
                         Text("Loading your profile, subjects and lessons…")
                     }
                 }
+                if (selectedLesson != null) {
+                    item {
+                        DesktopLessonReader(
+                            learnerId = state.learner.id,
+                            lesson = selectedLesson!!,
+                            localStore = services.localLearningStore,
+                            onBack = { selectedLesson = null },
+                            onProgressChanged = { updatedProgress ->
+                                selectedLesson = selectedLesson?.copy(progress = updatedProgress)
+                                workspace = workspace?.let { current ->
+                                    current.copy(
+                                        lessons = current.lessons.map { lesson ->
+                                            if (lesson.id == selectedLesson?.id) {
+                                                lesson.copy(progress = updatedProgress)
+                                            } else lesson
+                                        },
+                                    )
+                                }
+                            },
+                        )
+                    }
+                } else {
                 if (workspace == null && !workspaceLoading && cachedLessons.isNotEmpty()) {
                     item { HorizontalDivider() }
                     item { Text("Saved on this device", style = MaterialTheme.typography.titleLarge) }
@@ -254,10 +277,24 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.secondary,
                             )
-                            Text(
-                                "Offline lesson reader is the next integration step.",
-                                style = MaterialTheme.typography.labelSmall,
-                            )
+                            Button(
+                                onClick = {
+                                    selectedLesson = DesktopLesson(
+                                        id = lesson.lessonId,
+                                        subjectId = "cached",
+                                        subjectName = "Saved offline",
+                                        title = lesson.title,
+                                        topic = "",
+                                        description = "",
+                                        difficulty = "offline",
+                                        progress = 0f,
+                                        blocksJson = lesson.content,
+                                        contentVersion = lesson.contentVersion,
+                                    )
+                                },
+                            ) {
+                                Text("Open offline lesson")
+                            }
                         }
                         HorizontalDivider()
                     }
@@ -322,10 +359,15 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
                                     "Offline copy saved · ${lesson.blocksJson.length} characters of lesson blocks",
                                     style = MaterialTheme.typography.labelSmall,
                                 )
+                                Button(onClick = { selectedLesson = lesson }) {
+                                    Text("Open lesson")
+                                }
                             }
                             HorizontalDivider()
                         }
                     }
+                }
+
                 }
                 message?.let { error ->
                     item {
@@ -362,6 +404,7 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
                                 }
                                 password = ""
                                 workspace = null
+                                selectedLesson = null
                                 cachedLessons = emptyList()
                                 busy = false
                             }
