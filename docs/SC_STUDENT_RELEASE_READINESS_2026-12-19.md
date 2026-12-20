@@ -384,3 +384,45 @@ Its signed APK/AAB build was still in progress at the last available job-step in
 The exact current commit has a green Web production build and successful CodeQL workflow. Android unit tests are green on the exact commit, but its debug APK/emulator smoke and signed release packaging remain unverified. The current production Web deployment SHA, Supabase outbox configuration/runtime, offline real-device acceptance, full Web/Android API parity, and Windows native application remain open release gates.
 
 No deployment, production database change, tag, or public release was performed as part of this update.
+
+
+
+## 14. Signed Android build verified (2026-12-20)
+
+Exact source commit: `afefd221ccf3bd0a21f07f316da5920a3a359f2b`.
+
+Android App workflow [run 4433](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/50624106577) completed successfully.
+
+### Acceptance evidence
+
+- Android project validation: passed.
+- Android unit tests: passed.
+- Instrumentation test compilation: passed.
+- Debug APK build: passed.
+- Native runtime packaging check: passed for armeabi-v7a, arm64-v8a and x86_64.
+- Pixel 6 emulator: APK installation and app launch passed.
+- Production signing key preparation: passed.
+- Signed release APK and Play Store AAB build: passed.
+- APK signature verification with apksigner: passed.
+- AAB signature verification with jarsigner and certificate inspection: passed.
+- Package metadata checks: passed for application ID, version code 4433, version name 0.2.0, min SDK 26 and target SDK 36.
+- Release APK, AAB and SHA-256 checksum artifacts: uploaded successfully.
+
+### Artifacts
+
+| Artifact | GitHub Actions artifact |
+|---|---|
+| Signed APK | [shadecode-student-android-release-4433](https://github.com/github/actions/runs/50624106577/artifacts/17366116266) |
+| Play Store AAB | [shadecode-student-android-aab-4433](https://github.com/github/actions/runs/50624106577/artifacts/17365704379) |
+| SHA-256 checksums | [shadecode-student-android-checksums-4433](https://github.com/github/actions/runs/50624106577/artifacts/17365609834) |
+| Debug APK | [shadecode-student-android-debug-4433](https://github.com/github/actions/runs/50624106577/artifacts/17365673362) |
+
+APK SHA-256: `edffc30186f14bbfc787395a740fc16ebf8bfdd25f3bc8267376c01c6fd97f94`
+
+AAB SHA-256: `f1603f13c1c3774a4ca14941cac52698eb56d4eae2e0d336f036ede384d66ab1`
+
+### Release interpretation
+
+This closes the CI signing and emulator-smoke evidence gap for this Android build. It does not establish real-device acceptance, production backend readiness, offline acceptance, full Web/Android capability parity, or public Play Store availability. No production tag or public GitHub release was published. The artifacts are temporary GitHub Actions artifacts and expire according to their listed retention dates.
+
+The Android client is therefore build-verified and signed, but the overall ShadeCode Student product is not yet release-complete.
