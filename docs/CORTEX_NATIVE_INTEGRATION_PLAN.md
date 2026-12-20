@@ -22,6 +22,12 @@ The Android tree contains `NativeCortex.kt`, `NativeCortexOrchestrator.kt`, `Nat
 
 **Conclusion:** Android already has meaningful native Cortex learning-generation components and a cloud-independent route for local lesson generation when a supported local model is available. Do not overstate this as full native companion-chat parity. General chat, shared memory/tool orchestration, and cross-platform contracts still need implementation and tests.
 
+### Android offline companion-chat foundation
+
+Android now has `NativeCortexChatPrompt.kt`, `NativeCortexChatOrchestrator.kt`, and an on-device reply method in `NativeCortex.kt`. The orchestrator tries an installed, supported GGUF model through the existing llama.cpp runtime, then the ML Kit GenAI Prompt adapter. It returns an explicitly local/offline execution result, or `null` when no supported local model can answer.
+
+This is an offline inference foundation, not a complete chat feature: it does not yet provide the conversation screen, durable user-approved conversation history, remote fallback, or a native authenticated companion-chat endpoint. It deliberately does not pretend to have cloud capability when disconnected.
+
 ### Shared conversation contract implementation
 
 The Cortex repository now defines versioned JSON Schemas for chat requests, responses and errors under `contracts/v1/`. Android now has a Kotlin implementation in `NativeCortexChatContract.kt`, with unit tests for request validation, role restrictions, request/response correlation, execution provenance and stable errors.
