@@ -1,14 +1,14 @@
 import { createClient } from "npm:@supabase/supabase-js@2.103.3";
-import { parseCortexChatRequest, buildCortexChatPrompt } from "../../../src/lib/ai-core/cortex-chat-contract.ts";
-import { buildProviderPlanFromConfig, type ProviderId } from "../../../src/lib/ai-core/provider-registry.ts";
-import { runProviderCoordinator } from "../../../src/lib/ai-core/provider-coordinator.ts";
-import { executeProviderAttempt } from "../../../src/lib/ai-core/provider-attempt.ts";
-import { createCircuitBreaker } from "../../../src/lib/ai-core/circuit-breaker.ts";
-import { calculateProviderTimeout } from "../../../src/lib/ai-core/budget.ts";
-import { requestGeminiContent } from "../../../src/lib/ai-core/gemini-transport.ts";
-import { requestChatCompletion } from "../../../src/lib/ai-core/chat-completion-transport.ts";
-import { buildChatCompletionsBody } from "../../../src/lib/ai-core/chat-completions.ts";
-import { requestCloudflareAi } from "../../../src/lib/ai-core/cloudflare-ai.ts";
+import { parseCortexChatRequest, buildCortexChatPrompt } from "./_shared/ai-core/cortex-chat-contract.ts";
+import { buildProviderPlanFromConfig, type ProviderId } from "./_shared/ai-core/provider-registry.ts";
+import { runProviderCoordinator } from "./_shared/ai-core/provider-coordinator.ts";
+import { executeProviderAttempt } from "./_shared/ai-core/provider-attempt.ts";
+import { createCircuitBreaker } from "./_shared/ai-core/circuit-breaker.ts";
+import { calculateProviderTimeout } from "./_shared/ai-core/budget.ts";
+import { requestGeminiContent } from "./_shared/ai-core/gemini-transport.ts";
+import { requestChatCompletion } from "./_shared/ai-core/chat-completion-transport.ts";
+import { buildChatCompletionsBody } from "./_shared/ai-core/chat-completions.ts";
+import { requestCloudflareAi } from "./_shared/ai-core/cloudflare-ai.ts";
 
 const MAX_BODY_BYTES = 24_000;
 const MAX_OUTPUT_TOKENS = 1_200;
