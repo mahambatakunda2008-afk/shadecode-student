@@ -163,3 +163,12 @@ Cortex is not considered native-ready until Android and Windows launch independe
 - Added tests for primary wins, delayed secondary start, null results, rejected attempts, disabled secondary, invalid delays, and timer cleanup.
 - `src/lib/ai.ts` now delegates the Gemini/Groq hedge to this shared helper. Existing sequential fallback remains in place when the primary completes before the hedge delay or when both hedged attempts fail.
 - Verification status: committed; GitHub CI is pending. Existing end-to-end provider-chain tests remain the compatibility guard.
+
+### Portable provider-attempt execution extraction (2026-12-20)
+
+- Added `src/lib/ai-core/provider-attempt.ts` to coordinate one bounded provider attempt using injected transport, timeout policy, circuit breaker, retry-delay extraction, output validation and observability callbacks.
+- The shared executor now owns the attempt lifecycle: budget gate, breaker gate, hard timeout, usable-output check, breaker success/failure recording and failure callback.
+- The Next.js adapter still owns provider-specific HTTP calls, secrets, telemetry formatting and console logging. Those remain outside the portable core by design.
+- `src/lib/ai.ts` now delegates its former `tryProvider` implementation to this executor. The existing provider chain continues to determine ordering and fallback.
+- Added tests for successful output, empty output, hard timeout, Retry-After cooldown propagation, open-breaker skipping and exhausted-budget skipping.
+- Verification status: source and tests committed; CI has not yet reported a result for this extraction.
