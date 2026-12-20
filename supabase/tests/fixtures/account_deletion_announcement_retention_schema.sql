@@ -1,4 +1,4 @@
-do $
+do $$
 begin
   if not exists (select 1 from pg_roles where rolname = 'anon') then
     create role anon nologin;
@@ -7,7 +7,7 @@ begin
     create role authenticated nologin;
   end if;
 end
-$;
+$$;
 
 create schema if not exists auth;
 create table auth.users (id uuid primary key);
