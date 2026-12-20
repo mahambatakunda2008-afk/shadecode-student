@@ -356,7 +356,7 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
     const cloudflareModels = [CF_MODEL, CF_FALLBACK_MODEL].filter((model, index, all) => model && all.indexOf(model) === index);
     for (const cloudflareModel of cloudflareModels) {
       if (!canTry()) break;
-      const text = await tryProvider("cloudflare", cloudflareModel.replace(/^@cf\\/[^/]+\\//, ""), async timeout =>
+      const text = await tryProvider("cloudflare", cloudflareModel.replace(/^@cf\/[^/]+\//, ""), async timeout =>
         requestCloudflareAi({
           url: `https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/ai/run/${cloudflareModel}`,
           apiToken: process.env.CLOUDFLARE_API_TOKEN!,
