@@ -1,16 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { executeProviderAttempt, type ProviderAttemptBreaker } from "./provider-attempt";
 
-function makeBreaker(): ProviderAttemptBreaker & { shouldAttempt: ReturnType<typeof vi.fn>; recordSuccess: ReturnType<typeof vi.fn>; recordFailure: ReturnType<typeof vi.fn> } {
+function makeBreaker() {
   return {
-    shouldAttempt: vi.fn(() => true),
-    recordSuccess: vi.fn(),
-    recordFailure: vi.fn(),
-  } as unknown as ProviderAttemptBreaker & {
-    shouldAttempt: ReturnType<typeof vi.fn>;
-    recordSuccess: ReturnType<typeof vi.fn>;
-    recordFailure: ReturnType<typeof vi.fn>;
-  };
+    shouldAttempt: vi.fn((): boolean => true),
+    recordSuccess: vi.fn((): void => {}),
+    recordFailure: vi.fn((_cooldownMs?: number): void => {}),
+  } satisfies ProviderAttemptBreaker;
 }
 
 const defaults = (breaker = makeBreaker()) => ({
