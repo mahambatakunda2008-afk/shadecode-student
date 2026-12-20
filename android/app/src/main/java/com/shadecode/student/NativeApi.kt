@@ -66,6 +66,19 @@ class NativeApi {
     }
 
 
+    /** Send a conversation to the canonical Cortex Edge Function only when the caller has explicit cloud consent. */
+    fun generateCortexChat(session: NativeSession, request: NativeCortexChatRequest): JSONObject {
+        request.validate()
+        return JSONObject(request(
+            "POST",
+            "/functions/v1/cortex-chat",
+            request.toJson().toString(),
+            accessToken = session.accessToken,
+            connectTimeoutMs = 8_000,
+            readTimeoutMs = 35_000,
+        ))
+    }
+
     private val baseUrl = BuildConfig.SUPABASE_URL.trimEnd('/')
     private val anonKey = BuildConfig.SUPABASE_ANON_KEY
 
