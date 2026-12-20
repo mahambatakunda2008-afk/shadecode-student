@@ -110,3 +110,13 @@ Cortex is not considered native-ready until Android and Windows launch independe
 - This is the first small extraction seam only. Provider adapters, orchestration, deadlines, hedging, circuit-breaker state and telemetry are still inside the Student-specific `callAI` implementation. Do not call the provider core extracted or the canonical Edge service ready.
 - The CI run on the v1 route-test fix commit `a3aa62a` is separate from the later policy-module commits. A fresh CI run for current head `cff6335` is queued as run `50659441006`; wait for its full typecheck/lint/test/build result before marking the latest source verified.
 - Android release workflow `50657131562` is complete and successful. This proves the pipeline can produce verified signed artifacts; it is not yet a tagged public release and does not establish Web/Android/Windows feature parity.
+
+## Portable provider-core extraction update (2026-12-20)
+
+- CI run `50659373594` completed successfully for its recorded head: typecheck, lint, tests, production build, and the enabled database contract jobs passed. This run predates the circuit-breaker extraction below.
+- Extracted the circuit-breaker state machine into `src/lib/ai-core/circuit-breaker.ts`. It is runtime-portable and has no Node, Next.js, Supabase, environment, or Student imports.
+- `src/lib/aiCircuitBreaker.ts` remains as a compatibility facade for existing application imports and continues to export the exam-specific breaker. The main `src/lib/ai.ts` router now imports the portable implementation directly.
+- This preserves the current closed/open/half-open behaviour, rolling failure window, single recovery probe, and provider-supplied cooldown handling. Existing circuit-breaker tests continue to exercise the compatibility surface; the new CI run must confirm both import paths typecheck and pass.
+- Commits: `50c09e1` (portable state machine), `8ef62ff` (compatibility facade), `cb21ac8` (main router uses portable core).
+- CI run `50660015292` was queued for the compatibility-facade commit when this checkpoint was written. Do not mark the new extraction verified until a run covering the final source head passes.
+- Provider request adapters, orchestration, deadlines, hedging, and telemetry are still coupled to the Student app. The next extraction should characterize provider ordering and attempt lifecycle before moving that logic, rather than copy the 36 KB router wholesale.
