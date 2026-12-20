@@ -354,3 +354,78 @@ This trace did not establish:
 - Complete provenance from approved generated drafts to every copied/shared lesson and downstream cache.
 
 The manifest remains **BLOCKED**. No schema, production rows, Auth users, channel identities, link codes, receipts, analytics, files or Storage objects were changed by this audit.
+
+
+## 11. Focus, Cortex memory and course-generation writer reconciliation (read-only, 2026-12-20)
+
+This follow-up resolves several open questions from section 10. It combines branch source inspection with read-only live catalog queries. It does not establish that every Edge Function is deployed or that every local-device record is synchronised.
+
+### 11.1 Focus completion: two source paths, one missing live RPC
+
+Web path:
+
+- `src/app/api/focus/complete/route.js` authenticates the caller, then invokes `public.complete_focus_session` with the authenticated user's client session ID, duration, start time and mode.
+- The repository migration `supabase/migrations/20261217160000_atomic_focus_session_xp.sql` defines that RPC. It inserts a row into `focus_sessions` and updates `profiles.xp/level` in one transaction, with idempotency on `(user_id, client_session_id)`.
+- The live `pg_proc` catalog query for `public.complete_focus_session` returned **no matching function** in the inspected Supabase project. The migration file therefore cannot be treated as proof that the RPC is installed in the live schema. The web route's RPC dependency is a deployment/schema-drift issue that must be reconciled before release.
+
+Native/Edge path:
+
+- `supabase/functions/native-focus-complete/index.ts` is a second source-defined writer. It authenticates a user token, directly upserts `focus_sessions` using `user_id` and `client_session_id`, then separately calls `increment_profile_xp`.
+- This path does not call `complete_focus_session`; the session insert and XP update are separate operations. It has no account-deletion lifecycle/advisory lock check in the inspected source. Its deployed status and all callers remain unverified.
+- The native path therefore cannot be assumed to inherit the web RPC's idempotency, atomicity or any future deletion fence. It must be either retired in favour of one canonical fenced writer or independently updated and race-tested before worker approval.
+
+Additional focus data:
+
+- `focus_sessions` has an AFTER INSERT/UPDATE notification trigger, `notify_focus_session_completed`, which emits a learner notification for qualifying completed sessions. Notification/outbox side effects must be included in the fence and drain plan.
+- `src/lib/local-first/focus.ts` stores a current focus-session snapshot and daily statistics in the device's local-first store, keyed by account ID. Server-side deletion cannot erase disconnected devices; local logout/account-removal cleanup and eventual sync conflict behavior need a separate device-data policy.
+- The source-defined web and native focus writers do not establish any writer for `daily_focus`. No automatic disposition is approved for that table.
+
+Status: **BLOCKED** for focus-session worker cleanup until live RPC/migration drift is reconciled, both source paths and deployment state are inventoried, notification side effects are fenced, and device-local copies are covered.
+
+### 11.2 Cortex memory: actual server table and local copies
+
+Observed source and schema:
+
+- `src/lib/cortex/memory.ts` reads and upserts `cortex_memory` by exact `user_id`. The live table contains learner-derived JSON arrays (subjects, weak/strong subjects, preferred study hours, exam scores, streak history), performance summaries and generated insight text.
+- `src/lib/cortex/memoryTracker.ts` updates that memory from study sessions, exam results, lesson completion and streak updates. `updateStreak` also writes a mirror value to `profiles.streak` through a service-role client.
+- The same module can write a complete local copy through `src/lib/local-first/cortex-memory.ts`, where records are keyed by account ID in the local-first store.
+- `src/lib/cortex/localLearnerMemory.ts` additionally stores recent topics, mistakes and learning objectives in browser `localStorage` under one fixed key that is not scoped by account ID in the inspected implementation. Its clear/transfer behavior on logout or account switch needs review; do not assume deleting a server row removes it.
+- `GET /api/cortex/memory` can generate learning/recommendation summaries when the stored values are absent. `POST /api/insights/generate` and `POST /api/cortex/insight` persist generated text in `cortex_insights`. The `cortex_insights` insert trigger emits a notification, so insight creation is also a notification writer.
+- The `user_cortex` table remains in the schema inventory, but this targeted source trace did not establish a current writer for it. It must not be conflated with the actively used `cortex_memory` table.
+
+Deletion implications:
+
+1. Fence the memory-tracker entry points and all callers that can update memory after the account freeze. A deletion snapshot taken before an in-flight tracker write is not stable.
+2. Delete the exact account-owned `cortex_memory` and `cortex_insights` rows only after dependent event/projection writers are stopped.
+3. Treat generated insight text and JSON summaries as personal content, not harmless counters.
+4. Define how web/native local-first records and the unscoped browser localStorage memory are cleared on each device, including offline devices that reconnect after deletion.
+5. Keep `daily_focus`, `insights_archive` and `user_cortex` blocked until their writers and payloads are positively identified or their dormant status is independently verified against all deployed clients and jobs.
+
+Status: **BLOCKED** for complete Cortex-memory erasure until server writers, projections, notification side effects, device-local persistence and cross-device reconnect behavior are tested.
+
+### 11.3 Generated courses: direct generation path in addition to moderation approval
+
+Additional source path:
+
+- `src/lib/cortex/generateCourse.ts` defines `generateCourseDraft`, which inserts a user-owned `generated_course_drafts` row containing the generated course JSON.
+- The same module defines `generateCourseForUser`, which can immediately create a learner subject, insert generated `learn_lessons`, insert prerequisite edges and upsert a `learning_paths` row. This is a second content-creation path distinct from the admin approval path described in section 10.3.
+- The direct path performs multiple Supabase writes rather than one transaction in the inspected source. The AI generation call also receives the user ID for usage accounting.
+- The admin approval route has its own multi-step writes and local JSON fallback. These paths must both be fenced; stopping only the moderation endpoint is insufficient.
+
+Deletion implications:
+
+- Freeze must stop generation before the first write and prevent an in-flight generation from creating drafts, subjects, lessons, prerequisite edges or learning paths after the snapshot.
+- Every generated lesson/subject must be traced to its originating draft and classified as private learner content or retained/shared educational content. A draft's deletion does not prove its copied content has been removed.
+- The local JSON fallback, AI usage logs, caches and any exported course content remain separate persistence surfaces requiring explicit ownership and retention decisions.
+
+Status: **BLOCKED** pending a complete caller inventory, atomic/fenced generation design, provenance mapping and A/B integration tests.
+
+### 11.4 Remaining source and deployment gaps
+
+- The native focus Edge Function's deployed state, caller inventory and retry behavior have not been established.
+- All callers of `trackStudySession`, `trackExamResult`, `trackLessonCompletion` and `updateStreak` have not yet been reconciled against the account lifecycle.
+- Device-local deletion and offline-device reconnect handling are not implemented or verified by this audit.
+- `daily_focus`, `insights_archive` and `user_cortex` do not have a complete positive writer/consumer disposition in this pass.
+- No production schema, row, Auth user, local device, Storage object, Edge Function or provider state was changed.
+
+The manifest remains **BLOCKED**. The new findings expand the writer inventory; they do not authorise a deletion worker, migration application, account freeze or cleanup.
