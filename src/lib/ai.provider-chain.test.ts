@@ -1,15 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Regression coverage for the callAI provider fallback chain (src/lib/ai.ts).
-//
-// Context: commit a3dedf4 ("route production generation through stable gateway") deleted the
-// OpenRouter fallback and replaced it with a Vercel AI Gateway call gated on AI_GATEWAY_API_KEY.
-// In production that env var was unset, so the Gateway branch never ran (zero logged calls,
-// success or failure), and OpenRouter — the only provider with any real success rate that week —
-// was gone. With Cloudflare and Gemini both failing, lesson generation had effectively no working
-// fallback for ~22 hours. These tests pin: OpenRouter is present and reachable, it is skipped
-// cleanly when its key is absent (never throws), and the chain order is Gateway -> Gemini -> Groq ->
-// OpenRouter -> Cloudflare -> OpenAI, so no provider silently drops out of the chain again.
+// Regression coverage for the current provider-neutral callAI chain (src/lib/ai.ts).
+// Each provider is configured independently and no hosting-provider AI gateway is required.
 
 vi.mock("@/lib/ai/tracker", () => ({ logAIUsage: vi.fn().mockResolvedValue({}) }));
 vi.mock("@/lib/curriculum/ai-grounding", () => ({ getVerifiedCurriculumPromptContext: vi.fn().mockResolvedValue("") }));
@@ -27,7 +19,7 @@ describe("callAI provider fallback chain", () => {
     vi.stubGlobal("fetch", fetchMock);
     vi.unstubAllEnvs();
     // Skip-friendly baseline: no provider configured. Each test opts in the ones it needs.
-    for (const key of ["OLLAMA_BASE_URL", "AI_GATEWAY_API_KEY", "OPENROUTER_API_KEY", "CLOUDFLARE_API_TOKEN", "GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3", "OPENAI_API_KEY", "ALLOW_PAID_AI"]) {
+    for (const key of ["OLLAMA_BASE_URL", "OPENROUTER_API_KEY", "CLOUDFLARE_API_TOKEN", "GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3", "OPENAI_API_KEY", "ALLOW_PAID_AI"]) {
       vi.stubEnv(key, "");
     }
   });
@@ -183,55 +175,11 @@ describe("callAI provider fallback chain", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("sends Gateway's native model-fallback list, not just a single pinned model", async () => {
-    // Regression, corrected multiple times: pinning one model ID broke twice within hours
-    // (google/gemini-3.8-flash was unconfirmed free and the same vendor as the Gemini calls later
-    // in the chain; the replacement, openai/gpt-oss-120b, vanished from Vercel's live catalog
-    // entirely). A third candidate, poolside/laguna-s-2.1-free, was rejected before shipping: it's a
-    // coding/agentic-terminal specialist model (poor fit for non-CS lesson generation) and, per
-    // Vercel's own launch announcement, only "free for a limited time," not a durable listing. Rather
-    // than keep guessing one name, use Gateway's own providerOptions.gateway.models fallback
-    // (confirmed in Vercel's docs to work on this REST endpoint) so Gateway's own infrastructure
-    // absorbs a model being retired. Primary verified 2026-09-30 against vercel.com/ai-gateway/
-    // models as genuinely $0/$0 priced, general-purpose, and carrying the "-free" suffix Vercel's
-    // docs describe as a durable-listing convention -- unlike the similarly-named
-    // ling-3.0-flash-sante-free, a healthcare-specialized model whose free period ends 2026-10-04.
-    vi.stubEnv("AI_GATEWAY_API_KEY", "gw-key");
-    fetchMock.mockResolvedValue(jsonResponse({ choices: [{ message: { content: "a lesson from the gateway" } }] }));
-    const { callAI } = await import("./ai");
-    await callAI("teach me quadratics", 500, { skipCurriculumGrounding: true, curriculumContext: "" });
-    const [, init] = fetchMock.mock.calls[0];
-    const body = JSON.parse((init as RequestInit).body as string);
-    expect(body.model).toBe("inclusionai/ling-3.0-flash-free");
-    expect(body.model).not.toMatch(/gemini/i);
-    expect(body.model).not.toContain("sante");
-    expect(body.providerOptions.gateway.models).toEqual(["stealth/pixel-canary"]);
-    expect(body.providerOptions.gateway.models).not.toContain("poolside/laguna-s-2.1-free");
-    // Each listed model is independently not a Gemini/time-limited/coding-specialist listing.
-    for (const model of body.providerOptions.gateway.models) {
-      expect(model).not.toMatch(/gemini/i);
-      expect(model).not.toContain("sante");
-      expect(model).not.toContain("laguna");
-    }
-  });
-
-  it("lets AI_GATEWAY_FALLBACK_MODELS override the default fallback list (comma-separated)", async () => {
-    vi.stubEnv("AI_GATEWAY_API_KEY", "gw-key");
-    vi.stubEnv("AI_GATEWAY_FALLBACK_MODELS", "vendor-a/model-one, vendor-b/model-two");
-    fetchMock.mockResolvedValue(jsonResponse({ choices: [{ message: { content: "a lesson from the gateway" } }] }));
-    const { callAI } = await import("./ai");
-    await callAI("teach me quadratics", 500, { skipCurriculumGrounding: true, curriculumContext: "" });
-    const body = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string);
-    expect(body.providerOptions.gateway.models).toEqual(["vendor-a/model-one", "vendor-b/model-two"]);
-  });
-
-
-  it("tries OpenRouter after the Gateway and before Cloudflare, falling through on failure", async () => {
-    vi.stubEnv("AI_GATEWAY_API_KEY", "gw-key");
+  it("tries OpenRouter before Cloudflare, falling through on failure", async () => {
+    vi.stubEnv("gw-key");
     vi.stubEnv("OPENROUTER_API_KEY", "or-key");
     vi.stubEnv("CLOUDFLARE_API_TOKEN", "cf-key");
     fetchMock.mockImplementation(async (url: string) => {
-      if (url.includes("ai-gateway.vercel.sh")) return jsonResponse(null, false, 503);
       if (url.includes("openrouter.ai")) return jsonResponse(null, false, 429);
       if (url.includes("cloudflare.com")) return jsonResponse({ result: { response: "a lesson from cloudflare" } });
       throw new Error(`unexpected url: ${url}`);
@@ -241,7 +189,6 @@ describe("callAI provider fallback chain", () => {
     expect(result).toBe("a lesson from cloudflare");
     const calledUrls = fetchMock.mock.calls.map(([url]) => String(url));
     expect(calledUrls).toEqual([
-      "https://ai-gateway.vercel.sh/v1/chat/completions",
       "https://openrouter.ai/api/v1/chat/completions",
       expect.stringContaining("cloudflare.com"),
     ]);
@@ -355,7 +302,7 @@ describe("callAI shareChainBudget and Cloudflare diagnostics", () => {
     vi.clearAllMocks();
     vi.stubGlobal("fetch", fetchMock);
     vi.unstubAllEnvs();
-    for (const key of ["OLLAMA_BASE_URL", "AI_GATEWAY_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY", "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_AI_MODEL", "CLOUDFLARE_AI_FALLBACK_MODEL", "GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3", "OPENAI_API_KEY", "ALLOW_PAID_AI"]) {
+    for (const key of ["OLLAMA_BASE_URL", "GROQ_API_KEY", "OPENROUTER_API_KEY", "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_AI_MODEL", "CLOUDFLARE_AI_FALLBACK_MODEL", "GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3", "OPENAI_API_KEY", "ALLOW_PAID_AI"]) {
       vi.stubEnv(key, "");
     }
   });
@@ -397,7 +344,7 @@ describe("callAI shareChainBudget and Cloudflare diagnostics", () => {
   }, 10000);
 
   it("reserves a bounded turn for every configured shareable provider", async () => {
-    vi.stubEnv("AI_GATEWAY_API_KEY", "gw-key");
+    vi.stubEnv("gw-key");
     vi.stubEnv("GROQ_API_KEY", "groq-key");
     vi.stubEnv("OPENROUTER_API_KEY", "or-key");
     vi.stubEnv("CLOUDFLARE_API_TOKEN", "cf-key");
@@ -423,9 +370,8 @@ describe("callAI shareChainBudget and Cloudflare diagnostics", () => {
 
     expect(result).toBe("a complete lesson from gemini");
     const calledUrls = fetchMock.mock.calls.map(([url]) => String(url));
-    expect(calledUrls).toHaveLength(2);
-    expect(calledUrls[0]).toContain("ai-gateway.vercel.sh");
-    expect(calledUrls[1]).toContain("generativelanguage.googleapis.com");
+    expect(calledUrls).toHaveLength(1);
+    expect(calledUrls[0]).toContain("generativelanguage.googleapis.com");
   }, 12000);
 
   it("records Cloudflare's own reason for a failure, not just the status code", async () => {
@@ -497,18 +443,17 @@ describe("callAI shareChainBudget and Cloudflare diagnostics", () => {
   });
 
   describe("Gemini priority", () => {
-    const ALL_KEYS: Record<string, string> = { AI_GATEWAY_API_KEY: "gw-key", GROQ_API_KEY: "groq-key", OPENROUTER_API_KEY: "or-key", CLOUDFLARE_API_TOKEN: "cf-key", GEMINI_API_KEY: "gemini-key" };
+    const ALL_KEYS: Record<string, string> = { GROQ_API_KEY: "groq-key", OPENROUTER_API_KEY: "or-key", CLOUDFLARE_API_TOKEN: "cf-key", GEMINI_API_KEY: "gemini-key" };
     const geminiOk = () => jsonResponse({ candidates: [{ content: { parts: [{ text: "a complete lesson from gemini" }] } }] });
 
-    it("reaches Gemini right after a failing Gateway and never calls the slower providers", async () => {
+    it("reaches Gemini first and never calls slower providers when it answers quickly", async () => {
       for (const [k, v] of Object.entries(ALL_KEYS)) vi.stubEnv(k, v);
       fetchMock.mockImplementation(async (url: string) => (String(url).includes("generativelanguage") ? geminiOk() : jsonResponse({ error: "card required" }, false, 403)));
       const { callAI } = await import("./ai");
       expect(await callAI("teach me waves", 500, { skipCurriculumGrounding: true, curriculumContext: "" })).toBe("a complete lesson from gemini");
       const urls = fetchMock.mock.calls.map(([url]) => String(url));
-      expect(urls).toHaveLength(2);
-      expect(urls[0]).toContain("ai-gateway.vercel.sh");
-      expect(urls[1]).toContain("generativelanguage");
+      expect(urls).toHaveLength(1);
+      expect(urls[0]).toContain("generativelanguage");
     });
 
     it("still reaches the other providers when Gemini hangs (Gemini phase is budget-capped)", async () => {
