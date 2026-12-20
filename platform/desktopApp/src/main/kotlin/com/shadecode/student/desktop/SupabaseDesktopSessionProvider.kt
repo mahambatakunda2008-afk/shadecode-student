@@ -67,10 +67,15 @@ internal class JdkSupabaseAuthClient(
         val uri = runCatching { URI(baseUrl.trim().trimEnd('/')) }.getOrNull()
         if (
             anonKey.isBlank() ||
+            anonKey.contains('\\r') ||
+            anonKey.contains('\\n') ||
             uri == null ||
             uri.scheme != "https" ||
             uri.host.isNullOrBlank() ||
-            uri.rawUserInfo != null
+            uri.rawUserInfo != null ||
+            (!uri.rawPath.isNullOrEmpty() && uri.rawPath != "/") ||
+            uri.rawQuery != null ||
+            uri.rawFragment != null
         ) {
             throw DesktopAuthException(DesktopAuthFailure.CONFIGURATION)
         }
