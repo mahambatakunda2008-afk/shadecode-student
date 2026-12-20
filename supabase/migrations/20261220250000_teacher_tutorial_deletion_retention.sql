@@ -241,13 +241,6 @@ begin
   delete from public.teacher_tutorials
    where author_id = old.id and status = 'draft';
 
-  update public.teacher_tutorials
-     set author_id = null,
-         author_label = 'Former teacher',
-         author_departed_at = coalesce(author_departed_at, now()),
-         author_deletion_review_status = 'manual_review'
-   where author_id = old.id;
-
   -- Review notes can contain personal details about the departing author.
   -- Keep verdicts and reviewer attribution, but redact all free text on their tutorials.
   update public.teacher_tutorial_reviews r
@@ -257,6 +250,13 @@ begin
      and r.tutorial_id in (
        select t.id from public.teacher_tutorials t where t.author_id = old.id
      );
+
+  update public.teacher_tutorials
+     set author_id = null,
+         author_label = 'Former teacher',
+         author_departed_at = coalesce(author_departed_at, now()),
+         author_deletion_review_status = 'manual_review'
+   where author_id = old.id;
 
   -- Preserve verdicts, redact free-text reviewer notes conservatively.
   update public.teacher_tutorial_reviews
