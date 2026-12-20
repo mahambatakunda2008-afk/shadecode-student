@@ -10,6 +10,18 @@
 - The dedicated `shadecode-cortex` repository currently contains a web preview and Cloudflare Pages adapter. That web preview is an integration prototype, not a requirement for native execution.
 - The Student web API route `POST /api/cortex/chat` uses the existing `callAI` provider router. It requires an authenticated bearer token and server-side Supabase credentials. The Supabase service-role key must remain server-only.
 
+### Android Cortex source audit
+
+The Android tree contains `NativeCortex.kt`, `NativeCortexOrchestrator.kt`, `NativeCortexRouter.kt`, `NativeCloudCortex.kt`, and `NativeCortexInsights.kt`.
+
+- The orchestrator currently exposes lesson generation: it attempts a ready GGUF model, then the on-device Gemini Nano adapter, then the authenticated Supabase Edge Function.
+- `NativeCortex.kt` implements local lesson generation through ML Kit GenAI Prompt. It is not, by itself, a general-purpose chat implementation.
+- `NativeCloudCortex.kt` calls the native lesson-generation Edge Function directly. It does not depend on the Next.js website.
+- The router enumerates broader task types (including chat and explanation), but the inspected orchestrator path only demonstrates lesson generation. An enum entry is not proof that a feature is implemented.
+- `NativeCortexInsights.kt` displays account insights and practice activity; it is not the general companion conversation interface.
+
+**Conclusion:** Android already has meaningful native Cortex learning-generation components and a cloud-independent route for local lesson generation when a supported local model is available. Do not overstate this as full native companion-chat parity. General chat, shared memory/tool orchestration, and cross-platform contracts still need implementation and tests.
+
 ## Target architecture
 
 1. **Shared Cortex contracts:** Versioned, platform-neutral request/response types for conversations, teaching modes, tool requests/results, memory operations, capability declarations, and errors.
