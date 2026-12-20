@@ -37,7 +37,7 @@ export async function runProviderCoordinator<T>(
 
   const pair = input.hedgedProviders;
   const firstPairIndex = pair
-    ? input.orderedProviders.findIndex(provider => pair.includes(provider))
+    ? input.orderedProviders.findIndex(provider => (pair as readonly string[]).includes(provider))
     : -1;
   const hasCompletePair = Boolean(
     pair &&
