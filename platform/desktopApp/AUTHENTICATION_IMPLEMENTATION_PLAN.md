@@ -1,6 +1,6 @@
 # Windows authentication implementation plan
 
-Status: DPAPI vault, Supabase session engine, packaged public Supabase configuration, native sign-in/session UI, and authenticated learner profile/subject/lesson reads implemented; full lesson reader, progress sync and fresh CI verification pending.
+Status: DPAPI vault, Supabase session engine, packaged public Supabase configuration, native sign-in/session UI, authenticated learner profile/subject/lesson reads, native lesson reader and local progress persistence implemented; remote progress sync and fresh CI verification pending.
 
 ## Existing Android contract (source of truth)
 
@@ -74,7 +74,9 @@ The Windows implementation uses current-user Windows DPAPI through JNA, with int
 - Readable lesson block payloads are written to the learner-scoped local lesson store. Unknown non-empty block types are preserved rather than discarded, so future lesson formats do not silently disappear.
 - The current UI displays the profile summary, selected subjects, lesson catalogue and server-recorded progress percentage. If the network catalogue is unavailable, it lists cached lesson records for the authenticated learner.
 - The shared `LocalLearningStore` contract now offers learner-scoped cached lesson listing with a default empty implementation for legacy platform adapters. Windows enumerates its binary lesson records, verifies embedded learner identity, skips corrupt files without hiding healthy records, and sorts by most recently cached.
-- The offline list is discovery only: a full lesson reader, progress writes and queued synchronization remain outstanding.
+- `DesktopLessonReader` parses the current and legacy lesson block fields used by Android, supports previous/next section navigation, restores the furthest known section, and saves section/completion progress locally.
+- The same reader opens both online lesson payloads and cached lesson payloads after network failure. It preserves the remote progress floor so reopening a lesson does not move progress backwards.
+- Remote progress writes, cross-device conflict handling, media rendering and queued synchronization remain outstanding.
 - The packaged public Supabase configuration path has tests for packaged fallback, runtime override precedence, and missing-configuration fail-closed behavior.
 - DPAPI and session-provider tests are authored but have not yet passed on the latest branch commit.
 - No Android authentication refactor.
