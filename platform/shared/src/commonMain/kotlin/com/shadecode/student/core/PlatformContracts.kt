@@ -70,6 +70,8 @@ data class LearningProgress(
 interface LocalLearningStore {
     suspend fun saveLesson(lesson: CachedLesson)
     suspend fun getLesson(learnerId: String, lessonId: String): CachedLesson?
+    /** Lists only this learner's cached lessons. Legacy adapters may return an empty list until implemented. */
+    suspend fun listCachedLessons(learnerId: String): List<CachedLesson> = emptyList()
     suspend fun saveProgress(progress: LearningProgress)
     suspend fun getProgress(learnerId: String, lessonId: String): LearningProgress?
 }
