@@ -13,7 +13,8 @@ enum class NativeCortexTeachingStyle(val wireValue: String) {
 
     companion object {
         fun fromWire(value: String): NativeCortexTeachingStyle =
-            entries.firstOrNull { it.wireValue == value } ?: GUIDED
+            entries.firstOrNull { it.wireValue == value }
+                ?: throw IllegalArgumentException("Unknown Cortex teaching style.")
     }
 }
 
