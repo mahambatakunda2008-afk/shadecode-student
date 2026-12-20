@@ -116,3 +116,31 @@ Critical retention conflict: `teacher_tutorials.author_id` is NOT NULL and refer
 `src/app/api/traction/event/route.ts` accepts anonymous_id, session_id, path and bounded arbitrary JSON properties alongside a verified user_id. Account deletion must remove events by user_id and separately identify only anonymous/session identifiers demonstrably associated with that account. Do not delete unrelated anonymous visitor events merely because a client supplied a matching identifier.
 
 These source traces were read-only. No production records, Storage objects, schema, policies, Auth accounts or functions were changed.
+
+## Transactional worker-fence finding (verified against live production definitions, 2026-12-20)
+
+The live definitions of `claim_exam_completion_outbox` and `finish_exam_completion_outbox` confirm that the current worker lifecycle is not deletion-safe:
+
+- `claim_exam_completion_outbox` locks and claims eligible outbox rows with `FOR UPDATE SKIP LOCKED`, then commits the claim before the Edge Function or Next.js worker performs its subsequent network requests.
+- The claim query has no account-deletion-state predicate and does not lock a per-user lifecycle row.
+- Both worker implementations then perform multiple independent Supabase writes/RPC calls: Cortex event persistence, score memory, topic mastery, analytics, recommendation invalidation and, in the Edge Function, a result notification.
+- `finish_exam_completion_outbox` only checks the outbox row ID, claim token and `processing` status. It does not check whether the account has entered deletion.
+- The outbox status constraint currently permits only `pending`, `processing`, and `completed`. A future `cancelled` state requires a reviewed schema migration and worker behavior change.
+
+Therefore, adding a simple `NOT EXISTS deletion request` filter to the claim function is insufficient: a job claimed just before the deletion fence is raised can continue writing after the fence. A separate preflight check in TypeScript is also insufficient because deletion can begin between that check and the next write.
+
+### Required concurrency design before implementation
+
+Use one database-owned per-user lifecycle gate and make every outbox side effect participate in the same transactional gate. The worker's durable mutation step must acquire/hold the gate lock while it verifies that deletion has not started and performs the complete set of database mutations atomically. The deletion transition must acquire the same gate lock before changing the account to frozen/deleting. This gives a serial order: either the worker's complete mutation transaction commits before deletion freezes the account, or deletion freezes first and the worker transaction refuses to write.
+
+Do not implement this as a TypeScript check followed by a series of independent REST/RPC calls. The current worker's multi-call architecture must be refactored so the side effects that need atomicity are inside a database transaction/RPC (or a formally equivalent durable lease protocol that proves the same exclusion property). Both the Next.js route and Edge Function must use the same safe path; there must not be a legacy bypass.
+
+The outbox claim function must also exclude frozen/deleting accounts, and finish/retry must never resurrect a cancelled job. The account deletion worker must wait for or safely invalidate any pre-existing processing lease before cleanup. Add concurrency tests that deliberately pause a worker after claim, start deletion, and prove no post-freeze side effect can commit.
+
+### Additional ownership consequences
+
+- `community_uploads.contributor_id` is `NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE`; deleting Auth removes the moderation record. Pending submissions can be removed with their verified pending-bucket object. Approved submissions must be treated as retained contribution/audit records and require an explicit contributor-anonymization or transfer rule before Auth deletion. Never delete their promoted `past_papers` object.
+- `traction_events.user_id` is `ON DELETE SET NULL`, while `anonymous_id`, `session_id`, `path`, and arbitrary JSON properties remain. Auth deletion alone therefore leaves potentially linkable event data. The deletion policy must decide whether to delete user-linked rows entirely or scrub identifiers and sensitive properties using a tested allow-list.
+- `teacher_tutorial_reviews` has a cascading FK to tutorials as well as a cascading reviewer FK. The retention policy must distinguish a review disappearing because its author account is deleted from a review disappearing because its tutorial is deleted. These are separate ownership dimensions.
+
+This is a read-only schema/source finding. No production schema, records, storage objects, users, or functions were changed.
