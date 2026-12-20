@@ -15,6 +15,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -33,6 +34,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private data class CortexChatLine(val role: String, val content: String)
 
@@ -43,6 +46,8 @@ private data class CortexChatLine(val role: String, val content: String)
 @Composable
 internal fun NativeCortexChatScreen(
     padding: androidx.compose.foundation.layout.PaddingValues,
+    session: NativeSession,
+    api: NativeApi,
     onBack: () -> Unit,
 ) {
     val engine = remember { runCatching { NativeCortexChatOrchestrator() }.getOrNull() }
@@ -51,6 +56,7 @@ internal fun NativeCortexChatScreen(
     var draft by remember { mutableStateOf("") }
     var style by remember { mutableStateOf(NativeCortexTeachingStyle.GUIDED) }
     var sending by remember { mutableStateOf(false) }
+    var cloudFallbackAllowed by remember { mutableStateOf(false) }
     var status by remember {
         mutableStateOf(
             if (engine == null) "The on-device runtime could not initialise on this device."
@@ -77,6 +83,13 @@ internal fun NativeCortexChatScreen(
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("PRIVATE · ON DEVICE", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 Text(status, style = MaterialTheme.typography.bodySmall)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = cloudFallbackAllowed, onCheckedChange = { cloudFallbackAllowed = it })
+                    Column {
+                        Text("Allow cloud fallback", style = MaterialTheme.typography.labelLarge)
+                        Text("Only if local AI cannot answer. Your chat is sent to ShadeCode cloud AI.", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
             }
         }
         Text("Teaching style", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
@@ -148,28 +161,50 @@ internal fun NativeCortexChatScreen(
                 onClick = {
                     val question = draft.trim()
                     if (question.isNotEmpty() && !sending) {
-                        if (engine == null) {
-                            status = "Local AI is unavailable. This screen does not send your chat to the cloud."
+                        if (engine == null && !cloudFallbackAllowed) {
+                            status = "Local AI is unavailable. Enable cloud fallback explicitly if you want to send this conversation to ShadeCode cloud AI."
                         } else {
                             val history = (transcript.map { NativeCortexChatMessage(it.role, it.content) } +
                                 NativeCortexChatMessage("user", question)).takeLast(24)
                             transcript.add(CortexChatLine("user", question))
                             draft = ""
                             sending = true
-                            status = "Generating locally. Your conversation remains on this device."
+                            status = "Trying on-device AI first. Cloud fallback is ${if (cloudFallbackAllowed) "enabled by your choice" else "off"}."
                             scope.launch {
                                 try {
-                                    val request = NativeCortexChatRequest(style = style, messages = history)
-                                    val response = engine.reply(request)
+                                    val request = NativeCortexChatRequest(
+                                        style = style,
+                                        messages = history,
+                                        capabilities = NativeCortexCapabilities(
+                                            localModelAvailable = engine != null,
+                                            networkAvailable = cloudFallbackAllowed,
+                                        ),
+                                    )
+                                    val localResponse = engine?.reply(request)
+                                    val response = if (localResponse != null) {
+                                        localResponse
+                                    } else if (cloudFallbackAllowed) {
+                                        status = "Local AI could not answer. Sending this turn to cloud AI as you allowed…"
+                                        withContext(Dispatchers.IO) {
+                                            val json = api.generateCortexChat(session, request)
+                                            NativeCortexChatResponse.parse(json, request.requestId)
+                                        }
+                                    } else {
+                                        null
+                                    }
                                     if (response == null) {
-                                        status = "No compatible on-device model is ready. Install a supported local model to use Cortex offline."
+                                        status = "No compatible on-device model is ready. Cloud fallback is off, so nothing was sent to a server."
                                     } else {
                                         response.validate(request.requestId)
                                         transcript.add(CortexChatLine("assistant", response.reply))
-                                        status = "Answered locally by ${response.provider ?: "on-device model"} · not sent to a server."
+                                        status = if (response.mode == NativeCortexExecutionMode.CLOUD) {
+                                            "Answered by cloud AI · ${response.provider ?: "provider"} · sent only because you enabled cloud fallback."
+                                        } else {
+                                            "Answered locally by ${response.provider ?: "on-device model"} · not sent to a server."
+                                        }
                                     }
                                 } catch (error: Exception) {
-                                    status = error.message?.take(240) ?: "The local model could not complete this response."
+                                    status = error.message?.take(240) ?: "Cortex could not complete this response."
                                 } finally {
                                     sending = false
                                 }
