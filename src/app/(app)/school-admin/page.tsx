@@ -140,10 +140,10 @@ export default function SchoolAdminPage() {
     } catch (err) { setError(err instanceof Error ? err.message : "Could not assign group membership"); }
   }
 
-  if (loading) return <main className="mx-auto max-w-6xl px-4 py-10 text-sm text-[var(--muted-foreground)]">Opening School Administration…</main>;
+  if (loading) return <div className="mx-auto max-w-6xl px-4 py-10 text-sm text-[var(--muted-foreground)]">Opening School Administration…</div>;
 
   return (
-    <main className="mx-auto w-full max-w-6xl space-y-7 px-4 py-7 md:px-8">
+    <div className="mx-auto w-full max-w-6xl space-y-7 px-4 py-7 md:px-8">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--primary)]">School operations</p>
@@ -208,6 +208,6 @@ export default function SchoolAdminPage() {
           </section>
         </div>
       )}
-    </main>
+    </div>
   );
 }

@@ -33,7 +33,7 @@ describe("shared money primitives", () => {
 
   it("formats very large balances exactly without floating-point conversion", () => {
     expect(formatMinorUnits("9007199254740993123", "USD")).toContain("90,071,992,547,409,931.23");
-    expect(formatMinorUnits("-125", "USD")).toContain("-1.25");
+    expect(formatMinorUnits("-125", "USD")).toBe("-$1.25");
     expect(formatMinorUnits("125", "JPY")).toContain("125");
     expect(() => formatMinorUnits("1.2", "USD")).toThrow(/integer/);
   });

@@ -41,7 +41,7 @@ export default function MySchoolFinancePage() {
   const selected = institutions.find((item) => item.institution_id === selectedId);
 
   return (
-    <main className="mx-auto w-full max-w-5xl space-y-7 px-4 py-7 md:px-8">
+    <div className="mx-auto w-full max-w-5xl space-y-7 px-4 py-7 md:px-8">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--primary)]">School account</p>
@@ -99,6 +99,6 @@ export default function MySchoolFinancePage() {
           </section>
         </>
       )}
-    </main>
+    </div>
   );
 }

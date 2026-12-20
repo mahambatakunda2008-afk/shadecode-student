@@ -134,7 +134,7 @@ describe("install and activate", () => {
   it("removes old shadecode caches but keeps current ones and unrelated ones", async () => {
     for (const name of ["shadecode-shell-v6", "shadecode-static-v9", "shadecode-pages-v9", "other-app", "shadecode-lesson-pages-v1"]) await cachesMock.api.open(name);
     await fire("activate");
-    expect([...cachesMock.stores.keys()].sort()).toEqual(["other-app", "shadecode-static-v9", "shadecode-lesson-pages-v1"]);
+    expect([...cachesMock.stores.keys()].sort()).toEqual(["other-app", "shadecode-lesson-pages-v1", "shadecode-pages-v10", "shadecode-static-v9"]);
   });
 });
 
@@ -212,6 +212,11 @@ describe("page navigation", () => {
 
 describe("lesson page cache isolation", () => {
   const lesson = "/learn/3f9c2a1e-aaaa-bbbb-cccc-1234567890ab";
+
+  beforeEach(async () => {
+    network.set("/offline.html", () => html("<h1>OFFLINE PAGE</h1>"));
+    await fire("install");
+  });
 
   it("serves a visited lesson and its quiz offline", async () => {
     network.set(lesson, () => html("<h1>Gas laws lesson</h1>"));
