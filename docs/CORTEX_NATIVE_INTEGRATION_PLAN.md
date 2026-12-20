@@ -246,3 +246,7 @@ Cortex is not considered native-ready until Android and Windows launch independe
 - This is an internal TypeScript contract, not yet the final cross-language JSON contract used by Kotlin/Windows/Deno. The next step is to add runtime-safe validation and fixtures shared by the canonical Edge Function and clients.
 - Commits: registry `d999f719e73443960c06a0dad295266d56fae776`; provider plan `934f58397aa66ddd6f2da4edb270e64d1c7d404e`; tests `848945b1ce23647c923e2ee77305556017931aae`; application adapter `72565ddc5abeb5544238241f22273e3c5ad24034`.
 - Verification: awaiting GitHub Actions. These changes are committed but not yet CI-verified.
+
+
+- Follow-up hardening: provider eligibility now consults registry capability and paid-policy metadata, while shared-budget membership is filtered from the registry's declared participation flag. This reduces the risk that registry descriptions and provider-plan behaviour drift apart. Commit: `06d0f48edb766757ac32cba717b106839268b575`.
+- Runtime validation rejects unknown provider IDs and malformed availability/policy values. The provider-registry test suite was repaired after its first generated edit placed a test inside the base fixture; the corrected suite is committed as `8efa5551a70608eb038549931545e022c2d50b85`.
