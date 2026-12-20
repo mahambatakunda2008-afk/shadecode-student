@@ -29,6 +29,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+import com.shadecode.student.core.CachedLesson
 import com.shadecode.student.core.ConnectivityState
 import com.shadecode.student.core.LearnerSessionState
 import com.shadecode.student.core.SessionUnavailableReason
@@ -103,6 +104,7 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var workspace by remember { mutableStateOf<DesktopLearningWorkspace?>(null) }
+    var cachedLessons by remember { mutableStateOf<List<CachedLesson>>(emptyList()) }
     var workspaceLoading by remember { mutableStateOf(false) }
     var workspaceRefreshKey by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
@@ -116,6 +118,7 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
 
     LaunchedEffect(learnerId, services.learningRepository, workspaceRefreshKey) {
         workspace = null
+        cachedLessons = emptyList()
         val id = learnerId ?: return@LaunchedEffect
         val repository = services.learningRepository ?: return@LaunchedEffect
         workspaceLoading = true
@@ -124,6 +127,9 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
             workspace = withContext(Dispatchers.IO) { repository.loadWorkspace(id) }
         } catch (error: Exception) {
             message = error.message ?: "Could not load your learning workspace."
+            cachedLessons = withContext(Dispatchers.IO) {
+                services.localLearningStore.listCachedLessons(id)
+            }
         } finally {
             workspaceLoading = false
         }
@@ -228,6 +234,34 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
                         Text("Loading your profile, subjects and lessons…")
                     }
                 }
+                if (workspace == null && !workspaceLoading && cachedLessons.isNotEmpty()) {
+                    item { HorizontalDivider() }
+                    item { Text("Saved on this device", style = MaterialTheme.typography.titleLarge) }
+                    item {
+                        Text(
+                            "The network catalogue is unavailable. These lesson records belong to this signed-in learner.",
+                            color = MaterialTheme.colorScheme.secondary,
+                        )
+                    }
+                    items(cachedLessons, key = { "offline-${it.lessonId}" }) { lesson ->
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Text(lesson.title, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "Saved version ${lesson.contentVersion} · ${lesson.content.length} characters",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.secondary,
+                            )
+                            Text(
+                                "Offline lesson reader is the next integration step.",
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        }
+                        HorizontalDivider()
+                    }
+                }
                 workspace?.let { loaded ->
                     item {
                         Column(
@@ -328,6 +362,7 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
                                 }
                                 password = ""
                                 workspace = null
+                                cachedLessons = emptyList()
                                 busy = false
                             }
                         },
