@@ -34,6 +34,7 @@ import com.shadecode.student.core.ConnectivityState
 import com.shadecode.student.core.LearnerSessionState
 import com.shadecode.student.core.SessionUnavailableReason
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -110,12 +111,39 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
     var workspaceRefreshKey by remember { mutableStateOf(0) }
     var pendingSyncCount by remember { mutableStateOf(0) }
     var syncBusy by remember { mutableStateOf(false) }
+    var networkAdapterAvailable by remember { mutableStateOf<Boolean?>(null) }
     val scope = rememberCoroutineScope()
     val learnerId = (sessionState as? LearnerSessionState.SignedIn)?.learner?.id
 
     LaunchedEffect(provider) {
         if (provider != null) {
             sessionState = withContext(Dispatchers.IO) { provider.currentState() }
+        }
+    }
+
+    LaunchedEffect(learnerId, services.learningRepository) {
+        val id = learnerId ?: return@LaunchedEffect
+        val repository = services.learningRepository ?: return@LaunchedEffect
+        val transitionTracker = NetworkAvailabilityTransitionTracker()
+        while (true) {
+            val available = withContext(Dispatchers.IO) {
+                DesktopNetworkAvailabilityMonitor.hasActiveNetworkAdapter()
+            }
+            networkAdapterAvailable = available
+            if (transitionTracker.shouldRetry(available) && !syncBusy) {
+                syncBusy = true
+                try {
+                    withContext(Dispatchers.IO) { repository.syncPendingProgress(id) }
+                    pendingSyncCount = withContext(Dispatchers.IO) {
+                        services.localLearningStore.listPendingProgress(id).size
+                    }
+                } catch (_: Exception) {
+                    // Keep the durable queue untouched; a later recovery or manual retry can try again.
+                } finally {
+                    syncBusy = false
+                }
+            }
+            delay(15_000)
         }
     }
 
@@ -160,7 +188,7 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
                 Text("Shadecode Student", style = MaterialTheme.typography.headlineLarge)
                 Text("Study smarter. Live sharper.", style = MaterialTheme.typography.titleMedium)
                 Text("Shared Kotlin domain: ready")
-                Text("Connectivity adapter: " + ConnectivityState.UNKNOWN.name.lowercase())
+                Text("Network adapter: " + (networkAdapterAvailable?.let { if (it) "available" else "offline" } ?: ConnectivityState.UNKNOWN.name.lowercase()))
             }
         }
 
