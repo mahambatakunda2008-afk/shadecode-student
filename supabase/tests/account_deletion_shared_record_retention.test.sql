@@ -48,7 +48,25 @@ begin
  end if;
 end $$;
 
--- Deleting learner B must preserve the same thread and neutralise learner attribution.
+-- The remaining participant may read the archived thread but cannot reopen it.
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+do $
+declare v_rejected boolean:=false;
+begin
+  begin
+    perform public.reply_teacher_learner_conversation(
+      '20000000-0000-0000-0000-000000000001','Attempted reply','message',null
+    );
+  exception when others then
+    if sqlerrm='This conversation is archived because a participant has left' then
+      v_rejected:=true;
+    else
+      raise;
+    end if;
+  end;
+  if not v_rejected then raise exception 'archived conversation accepted a new reply'; end if;
+end $;
+\n-- Deleting learner B must preserve the same thread and neutralise learner attribution.
 delete from auth.users where id='10000000-0000-0000-0000-000000000002';
 do $$
 begin
