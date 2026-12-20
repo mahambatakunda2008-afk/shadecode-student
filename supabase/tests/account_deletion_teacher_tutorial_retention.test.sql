@@ -37,6 +37,16 @@ begin
   exception when others then
     if sqlerrm = 'Unauthorised attribution neutralization unexpectedly succeeded' then raise; end if;
   end;
+  begin
+    update public.teacher_tutorials
+       set author_label = 'Former teacher',
+           author_departed_at = now(),
+           author_deletion_review_status = 'manual_review'
+     where id = '61000000-0000-0000-0000-000000000001';
+    raise exception 'Author changed internal departure metadata unexpectedly';
+  exception when others then
+    if sqlerrm = 'Author changed internal departure metadata unexpectedly' then raise; end if;
+  end;
 end
 $$;
 select set_config('request.jwt.claim.sub','',true);
@@ -48,13 +58,21 @@ delete from auth.users where id='60000000-0000-0000-0000-000000000001';
 -- A departure-held submitted or verified lesson cannot be published until a
 -- different active reviewer records a fresh version-bound verification.
 select set_config('request.jwt.claim.sub','60000000-0000-0000-0000-000000000002',true);
-do $$
+do $
 begin
   if public.publish_teacher_tutorial('61000000-0000-0000-0000-000000000005',1) then
     raise exception 'Verified lesson bypassed the departure manual-review hold';
   end if;
+  begin
+    update public.teacher_tutorials
+       set status='published', published_by='60000000-0000-0000-0000-000000000002', published_at=now()
+     where id='61000000-0000-0000-0000-000000000005';
+    raise exception 'Direct admin update bypassed the departure manual-review hold';
+  exception when others then
+    if sqlerrm = 'Direct admin update bypassed the departure manual-review hold' then raise; end if;
+  end;
 end
-$$;
+$;
 select public.review_teacher_tutorial('61000000-0000-0000-0000-000000000003',1,'verified',null);
 select public.review_teacher_tutorial('61000000-0000-0000-0000-000000000005',1,'verified',null);
 select public.publish_teacher_tutorial('61000000-0000-0000-0000-000000000003',1);
