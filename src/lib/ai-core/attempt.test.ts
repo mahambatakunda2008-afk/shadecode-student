@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { runWithHardTimeout } from "./ai-core/attempt";
+import { runWithHardTimeout } from "./attempt";
 
 afterEach(() => {
   vi.useRealTimers();
