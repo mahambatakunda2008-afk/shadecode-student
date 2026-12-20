@@ -2,7 +2,7 @@
 // Local inference is available for desktop/dev builds; the zero-cost cloud chain remains the production fallback.
 import { logAIUsage } from "@/lib/ai/tracker";
 import { getVerifiedCurriculumPromptContext } from "@/lib/curriculum/ai-grounding";
-import { createCircuitBreaker, type CircuitBreaker } from "@/lib/aiCircuitBreaker";
+import { createCircuitBreaker, type CircuitBreaker } from "@/lib/ai-core/circuit-breaker";
 import { buildGroqModelChain, parseRetryAfterMs } from "@/lib/ai-core/policy";
 
 const CF_ACCOUNT = process.env.CLOUDFLARE_ACCOUNT_ID || "6a119f6052c02197d301e50f0d4a56cc";
