@@ -181,3 +181,12 @@ Cortex is not considered native-ready until Android and Windows launch independe
 - The existing application router now uses these helpers for Groq, OpenRouter, OpenAI and Caimex request/response handling. Provider URLs, authentication headers, retry rules, model selection and provider-specific errors remain in the application adapter.
 - Tests cover the common request shape, optional fields, standard content, multipart text content and malformed responses.
 - This is a protocol extraction, not yet a complete portable provider registry or canonical service. Gemini's distinct generateContent protocol, HTTP transport, secrets, grounding, telemetry and authentication remain outside this helper.
+
+## Portable Gemini content protocol extraction
+
+- Added `src/lib/ai-core/gemini-content.ts` for Google's distinct `generateContent` request and response envelope.
+- The request builder keeps the existing 40-image cap, page labels, token limit, temperature and opt-in JSON response behavior.
+- The response parser joins all text parts and preserves prompt-level, safety and recitation block signals for the application adapter to turn into provider failures.
+- The router still owns API-key rotation, HTTP transport, timeout handling, model availability tracking, retry/circuit-breaker behavior and telemetry.
+- Unit tests cover text-only requests, bounded labelled media, JSON mode, multi-part responses and blocked/missing content.
+- The OpenAI-compatible and Gemini protocol helpers are portable protocol modules, not a complete provider runtime. Authentication, provider registry and service orchestration remain to be extracted.
