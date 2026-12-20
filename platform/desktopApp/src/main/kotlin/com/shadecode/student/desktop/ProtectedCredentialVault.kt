@@ -17,7 +17,7 @@ import java.nio.file.StandardCopyOption.REPLACE_EXISTING
  * Minimal refresh-session material. Access tokens are intentionally memory-only.
  * Never add passwords or access tokens to this persisted record.
  */
-data class StoredLearnerCredentials(
+internal data class StoredLearnerCredentials(
     val refreshToken: String,
     val learnerId: String,
     val email: String,
@@ -30,7 +30,7 @@ data class StoredLearnerCredentials(
 }
 
 /** Boundary around an operating-system data protection facility. */
-interface CredentialProtector {
+internal interface CredentialProtector {
     fun protect(plaintext: ByteArray): ByteArray
     fun unprotect(ciphertext: ByteArray): ByteArray
 }
@@ -42,7 +42,7 @@ interface CredentialProtector {
  * This class must only be constructed on Windows. There is deliberately no
  * plaintext, machine-wide or cross-platform fallback.
  */
-class WindowsDpapiCredentialProtector : CredentialProtector {
+internal class WindowsDpapiCredentialProtector : CredentialProtector {
     init {
         check(System.getProperty("os.name").startsWith("Windows", ignoreCase = true)) {
             "Windows DPAPI credential protection is available only on Windows."
@@ -65,7 +65,7 @@ class WindowsDpapiCredentialProtector : CredentialProtector {
  * Stores only DPAPI-protected refresh credentials. Temporary files contain
  * ciphertext only and are atomically moved into place where supported.
  */
-class ProtectedCredentialVault(
+internal class ProtectedCredentialVault(
     private val root: Path,
     private val protector: CredentialProtector,
 ) {
