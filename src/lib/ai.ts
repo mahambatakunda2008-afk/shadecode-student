@@ -297,7 +297,7 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
         throw new Error(`AI Gateway HTTP ${res.status}: ${detail}`);
       }
       const data = await res.json() as any;
-      return typeof data?.choices?.[0]?.message?.content === "string" ? data.choices[0].message.content : null;
+      return readChatCompletionText(data);
     });
     if (text) return text;
   }
@@ -418,20 +418,17 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
             Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({
-            model: groqModel,
-            messages: [{ role: "user", content: groundedPrompt }],
-            max_tokens: maxTokens,
-            // gpt-oss models reason before answering; keep latency low for lesson sections.
-            ...(groqModel.startsWith("openai/gpt-oss") ? { reasoning_effort: "low" } : {}),
-          }),
+          body: JSON.stringify(buildChatCompletionsBody({
+            model: groqModel, prompt: groundedPrompt, maxTokens,
+            ...(groqModel.startsWith("openai/gpt-oss") ? { reasoningEffort: "low" as const } : {}),
+          })),
         }, timeout);
         if (!res.ok) {
           const retryAfterMs = res.status === 429 ? parseRetryAfterMs(res.headers?.get?.("retry-after") ?? null) : undefined;
           throw new ProviderRequestError(`Groq HTTP ${res.status} (${groqModel})`, retryAfterMs);
         }
         const data = await res.json() as any;
-        return typeof data?.choices?.[0]?.message?.content === "string" ? data.choices[0].message.content : null;
+        return readChatCompletionText(data);
       });
       if (text) return text;
     }
@@ -472,7 +469,7 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
           "HTTP-Referer": "https://shadecodestudent.vercel.app",
           "X-Title": "Shadecode Student",
         },
-        body: JSON.stringify({ model: "openrouter/free", messages: [{ role: "user", content: groundedPrompt }], max_tokens: maxTokens }),
+        body: JSON.stringify(buildChatCompletionsBody({ model: "openrouter/free", prompt: groundedPrompt, maxTokens })),
       }, timeout);
       if (!res.ok) {
         const retryAfterMs = [429, 503].includes(res.status) ? parseRetryAfterMs(res.headers?.get?.("retry-after") ?? null) : undefined;
@@ -480,7 +477,7 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
         throw new ProviderRequestError(`OpenRouter HTTP ${res.status}: ${detail}`, retryAfterMs);
       }
       const data = await res.json() as any;
-      return typeof data?.choices?.[0]?.message?.content === "string" ? data.choices[0].message.content : null;
+      return readChatCompletionText(data);
     });
     if (text) return text;
   }
@@ -511,11 +508,11 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
     const text = await tryProvider("openai", "gpt-5.5", async timeout => {
       const res = await fetchWithTimeout("https://api.openai.com/v1/chat/completions", {
         method: "POST", headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "gpt-5.5", messages: [{ role: "user", content: groundedPrompt }], max_tokens: maxTokens }),
+        body: JSON.stringify(buildChatCompletionsBody({ model: "gpt-5.5", prompt: groundedPrompt, maxTokens })),
       }, timeout);
       if (!res.ok) throw new Error(`OpenAI HTTP ${res.status}`);
       const data = await res.json() as any;
-      return typeof data?.choices?.[0]?.message?.content === "string" ? data.choices[0].message.content : null;
+      return readChatCompletionText(data);
     });
     if (text) return text;
   }
@@ -534,12 +531,9 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
           Authorization: `Bearer ${process.env.CAIMEX_API_KEY}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          model: caimexModel,
-          messages: [{ role: "user", content: groundedPrompt }],
-          max_tokens: maxTokens,
-          ...(caimexFallbackModels.length ? { fallback_models: caimexFallbackModels } : {}),
-        }),
+        body: JSON.stringify(buildChatCompletionsBody({
+          model: caimexModel, prompt: groundedPrompt, maxTokens, fallbackModels: caimexFallbackModels,
+        })),
       }, timeout);
       if (!res.ok) {
         const retryAfterMs = [429, 503].includes(res.status) ? parseRetryAfterMs(res.headers?.get?.("retry-after") ?? null) : undefined;
