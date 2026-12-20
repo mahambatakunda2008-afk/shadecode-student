@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.103.3";
 import { callGemini } from "./_shared/gemini.ts";
-import { normalizeCortexLessonGenerationRequest } from "../_shared/cortex-generation-contract.ts";
+import { normalizeCortexLessonGenerationRequest } from "./_shared/cortex-generation-contract.ts";
 
 const corsHeaders = {
   "access-control-allow-origin": "*",
