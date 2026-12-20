@@ -60,8 +60,9 @@ delete from auth.users where id='60000000-0000-0000-0000-000000000001';
 select set_config('request.jwt.claim.sub','60000000-0000-0000-0000-000000000002',true);
 do $$
 begin
-  if public.publish_teacher_tutorial('61000000-0000-0000-0000-000000000005',1) then
-    raise exception 'Verified lesson bypassed the departure manual-review hold';
+  if public.publish_teacher_tutorial('61000000-0000-0000-0000-000000000005',1)
+     or public.publish_teacher_tutorial('61000000-0000-0000-0000-000000000002',2) then
+    raise exception 'Departure-held lesson bypassed the manual-review hold';
   end if;
   begin
     update public.teacher_tutorials
@@ -73,8 +74,10 @@ begin
   end;
 end
 $$;
+select public.review_teacher_tutorial('61000000-0000-0000-0000-000000000002',2,'verified',null);
 select public.review_teacher_tutorial('61000000-0000-0000-0000-000000000003',1,'verified',null);
 select public.review_teacher_tutorial('61000000-0000-0000-0000-000000000005',1,'verified',null);
+select public.publish_teacher_tutorial('61000000-0000-0000-0000-000000000002',2);
 select public.publish_teacher_tutorial('61000000-0000-0000-0000-000000000003',1);
 select public.publish_teacher_tutorial('61000000-0000-0000-0000-000000000005',1);
 select set_config('request.jwt.claim.sub','',true);
@@ -114,7 +117,7 @@ begin
     select 1 from public.teacher_tutorial_reviews
     where id='62000000-0000-0000-0000-000000000001'
       and reviewer_id='60000000-0000-0000-0000-000000000002'
-      and verdict='verified' and note='Review by B remains intact'
+      and verdict='verified' and note is null and note_redacted_at is not null
   ) then raise exception 'Unrelated review history was altered'; end if;
 
   if not exists (
@@ -134,11 +137,13 @@ begin
 
   if not exists (
     select 1 from private.account_deletion_storage_cleanup
-    where object_name='60000000-0000-0000-0000-000000000001/61000000-0000-0000-0000-000000000001/draft.png'
+    where object_name='60000000-0000-0000-0000-000000000001/61000000-0000-0000-0000-000000000002/published.pdf'
+      and cleanup_status='manual_review'
   ) or exists (
     select 1 from private.account_deletion_storage_cleanup
     where object_name='60000000-0000-0000-0000-000000000001/61000000-0000-0000-0000-000000000002/published.pdf'
-  ) then raise exception 'Published media should not be queued for deletion'; end if;
+      and cleanup_status='pending'
+  ) then raise exception 'Published media must be retained for review, not queued for deletion'; end if;
 
   if not exists (
     select 1 from private.account_deletion_storage_cleanup
