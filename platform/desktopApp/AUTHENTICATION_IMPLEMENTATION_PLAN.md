@@ -1,6 +1,6 @@
 # Windows authentication implementation plan
 
-Status: design checkpoint; no Windows credentials are stored yet.
+Status: DPAPI vault implemented; live Supabase session provider and CI verification pending.
 
 ## Existing Android contract (source of truth)
 
@@ -22,7 +22,7 @@ Relevant implementation:
 
 Android currently stores access and refresh tokens as string values in Preferences DataStore. DataStore provides durable app-private storage, but it is not itself an encryption layer. Windows must not copy that storage pattern or place credentials in the lesson/progress files.
 
-The Windows implementation must use an operating-system-protected credential mechanism. The initial candidate is Windows DPAPI with user-scoped protection, with the encrypted credential blob kept separately from academic data. The implementation must fail closed when protection or unprotection fails. Do not add a plaintext fallback.
+The Windows implementation uses current-user Windows DPAPI through JNA, with interactive prompts disabled. `ProtectedCredentialVault` stores only the refresh token, learner ID and email in a versioned payload, protects the bytes before writing, and atomically replaces a ciphertext-only file separately from academic data. Access tokens remain memory-only. The implementation fails closed when protection or unprotection fails. There is no plaintext fallback. The test-only fake protector is explicitly not cryptographic; a Windows-only test exercises the real DPAPI API on the Windows runner.
 
 ## Windows implementation boundaries
 
@@ -36,6 +36,13 @@ The Windows implementation must use an operating-system-protected credential mec
 - On sign-out, clear in-memory credentials and delete the protected credential blob. Retain learner-scoped academic cache and pending work, matching the existing Android sign-out policy.
 - Never accept a learner ID supplied by the UI as proof of authentication. The authenticated user ID must come from the validated Supabase response.
 - Treat network unavailability, expired/revoked refresh credentials, missing configuration and unexpected responses as distinct unavailable states.
+
+## Implementation completed in this milestone
+
+- Added `WindowsDpapiCredentialProtector` using the JNA `Crypt32Util` current-user DPAPI functions with `CRYPTPROTECT_UI_FORBIDDEN`.
+- Added `ProtectedCredentialVault` with bounded/versioned serialization, ciphertext-only temporary files, atomic replacement, corruption rejection and explicit clearing.
+- Wired the vault into the desktop composition root only on Windows; sign-in remains disconnected.
+- Added lifecycle tests for save/load, ciphertext-at-rest, corruption, replacement and clearing, plus a Windows-only real DPAPI round-trip test.
 
 ## Required tests before connecting the desktop UI
 
@@ -52,7 +59,7 @@ The Windows implementation must use an operating-system-protected credential mec
 ## Deliberately not included yet
 
 - No Windows sign-in form or live Supabase requests.
-- No Windows credential persistence implementation.
+- DPAPI vault code exists, but its Windows CI round-trip has not yet passed on the latest branch commit.
 - No Android authentication refactor.
 - No changes to production Supabase configuration, policies or user data.
 
