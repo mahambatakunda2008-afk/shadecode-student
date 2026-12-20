@@ -523,3 +523,21 @@ Deletion implications:
 5. Test freeze-versus-engagement, freeze-versus-claim, freeze-after-claim/before-send, retry-after-freeze and token-registration races. External FCM delivery must be treated as a separate irreversible boundary.
 
 Status: **BLOCKED**. The active push/engagement worker graph and live claim/finish RPCs are not lifecycle-fenced in the inspected deployment. No notification, push token, outbox row or provider state was modified.
+
+
+### 12.7 Active AI generation limits and remaining native activity ingress
+
+Additional deployed-source and live-RPC checks:
+
+- `native-cortex-verify` is **ACTIVE, version 3** and `native-learn-generate` is **ACTIVE, version 15**. Both call `consume_native_ai_generation_slot(p_user_id)`.
+- The live `consume_native_ai_generation_slot` definition inserts or updates `native_ai_generation_limits` for the supplied user ID. It does not check `account_deletion_lifecycle` or acquire the account lifecycle advisory lock. These calls are account-specific writes that can continue during deletion unless fenced.
+- `native-past-paper-activity` is **ACTIVE, version 1** and inserts account-owned `learner_brain_events` after paper activity.
+- `native-learn-memory` is **ACTIVE, version 2** and inserts account-owned `learner_brain_events` for lesson opens/check-ins/reading signals.
+- `native-task-complete` is **ACTIVE, version 6**. It updates the account's `tasks` row and then separately calls `insert_canonical_cortex_event`; the two writes are not one transaction in the Edge Function source.
+- `native-exam-sim` is **ACTIVE, version 8** and creates `native_exam_papers` before it calls the unfenced completion RPC. The paper row is a separate account-owned object requiring exact deletion or retention treatment.
+- `generate-learning-engagement` is **ACTIVE, version 1**. It reads `daily_focus` to personalise a reminder when no in-progress lesson is available, then writes an `app_notifications` row. This confirms a consumer of `daily_focus`, not a writer; the `daily_focus` writer remains unresolved.
+- `cortex-ai-health` and `cortex-gemini-probe` are also listed ACTIVE, but this pass did not establish account-owned data writes in their retrieved source.
+
+The above functions show that the current writer inventory must include native lesson memory, past-paper activity, task completion, AI rate-limit state and native exam paper creation, not only the obvious account-data tables. External AI requests and provider-side logs also need to be stopped/reconciled before the final deletion snapshot.
+
+Status: **BLOCKED**. No deployed function or RPC was modified. The registry/source inspection did not establish all callers, retries, scheduled invocations or provider retention for these functions.
