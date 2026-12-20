@@ -97,6 +97,19 @@ Use 8-12 purposeful blocks. Keep the output under 3000 tokens.
         }
     }
 
+    /** Generate a conversation reply locally. Returns null when the on-device model is unavailable. */
+    suspend fun generateChatReply(request: NativeCortexChatRequest): String? {
+        request.validate()
+        if (!isAvailable()) return null
+        val prompt = buildNativeCortexChatPrompt(request)
+        return inferenceLock.withLock {
+            runCatching {
+                model.generateContent(prompt).candidates.firstOrNull()?.text
+                    ?.trim()?.takeIf { it.isNotBlank() && it.length <= 30_000 }
+            }.getOrNull()
+        }
+    }
+
     suspend fun warmup(): Boolean = runCatching {
         if (!isAvailable()) return false
         inferenceLock.withLock { model.warmup() }
