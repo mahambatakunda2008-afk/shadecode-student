@@ -15,14 +15,25 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import com.shadecode.student.core.ConnectivityState
 
+private data class DesktopAppServices(
+    val localLearningStore: FileLocalLearningStore,
+)
+
 fun main() = application {
+    val services = DesktopAppServices(
+        localLearningStore = FileLocalLearningStore(DesktopAppPaths.dataDirectory()),
+    )
     Window(onCloseRequest = ::exitApplication, title = "Shadecode Student") {
-        MaterialTheme { Surface(modifier = Modifier.fillMaxSize()) { DesktopFoundationScreen() } }
+        MaterialTheme {
+            Surface(modifier = Modifier.fillMaxSize()) {
+                DesktopFoundationScreen(services)
+            }
+        }
     }
 }
 
 @Composable
-private fun DesktopFoundationScreen() {
+private fun DesktopFoundationScreen(services: DesktopAppServices) {
     Column(
         modifier = Modifier.fillMaxSize().padding(32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
@@ -32,6 +43,7 @@ private fun DesktopFoundationScreen() {
         Text("Native Windows foundation")
         Text("Shared Kotlin domain: ready")
         Text("Connectivity adapter: " + ConnectivityState.UNKNOWN.name.lowercase())
-        Text("Sign-in, learner sync and offline storage are not connected in this foundation build.")
+        Text("Local storage service: " + services.localLearningStore.javaClass.simpleName)
+        Text("Sign-in, learner sync and lesson screens are not connected in this foundation build.")
     }
 }
