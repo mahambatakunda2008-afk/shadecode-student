@@ -1,4 +1,4 @@
-import { buildProviderPlan, type ProviderPlan } from "./provider-plan";
+import { buildProviderPlan, type ProviderPlan } from "./provider-plan.ts";
 
 export type ProviderId =
   | "ollama"
