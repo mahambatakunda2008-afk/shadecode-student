@@ -126,6 +126,8 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
         message = null
         try {
             workspace = withContext(Dispatchers.IO) { repository.loadWorkspace(id) }
+            // Retry any offline progress queue as soon as this learner has a usable session.
+            runCatching { repository.syncPendingProgress(id) }
         } catch (error: Exception) {
             message = error.message ?: "Could not load your learning workspace."
             cachedLessons = withContext(Dispatchers.IO) {
