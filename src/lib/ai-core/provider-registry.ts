@@ -109,12 +109,6 @@ export interface ProviderConfiguration {
   };
 }
 
-export interface ProviderPlan {
-  orderedProviders: ProviderId[];
-  shareableProviders: ProviderId[];
-  hedgedProviders: ["gemini", "groq"];
-}
-
 export function isProviderConfigured(
   definition: ProviderDefinition,
   entry: ProviderConfigurationEntry | undefined,
@@ -123,6 +117,59 @@ export function isProviderConfigured(
   if (definition.credentialNames.length > 0 && entry.credentialsAvailable !== true) return false;
   if (definition.requiresEndpoint && entry.endpointAvailable !== true) return false;
   return true;
+}
+
+
+const PROVIDER_IDS = PROVIDER_REGISTRY.map(provider => provider.id) as ProviderId[];
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Validate a server-owned provider configuration snapshot at runtime. */
+export function parseProviderConfiguration(value: unknown): ProviderConfiguration {
+  if (!isRecord(value) || !isRecord(value.providers) || !isRecord(value.policy)) {
+    throw new TypeError("Invalid provider configuration.");
+  }
+  for (const key of Object.keys(value.providers)) {
+    if (!PROVIDER_IDS.includes(key as ProviderId)) {
+      throw new TypeError(`Unknown provider configuration: ${key}`);
+    }
+  }
+  const providers: ProviderConfiguration["providers"] = {};
+  for (const id of PROVIDER_IDS) {
+    const raw = value.providers[id];
+    if (raw === undefined) continue;
+    if (!isRecord(raw) || typeof raw.enabled !== "boolean") {
+      throw new TypeError(`Invalid configuration for provider: ${id}`);
+    }
+    if (raw.credentialsAvailable !== undefined && typeof raw.credentialsAvailable !== "boolean") {
+      throw new TypeError(`Invalid credential availability for provider: ${id}`);
+    }
+    if (raw.endpointAvailable !== undefined && typeof raw.endpointAvailable !== "boolean") {
+      throw new TypeError(`Invalid endpoint availability for provider: ${id}`);
+    }
+    providers[id] = {
+      enabled: raw.enabled,
+      ...(raw.credentialsAvailable === undefined ? {} : { credentialsAvailable: raw.credentialsAvailable }),
+      ...(raw.endpointAvailable === undefined ? {} : { endpointAvailable: raw.endpointAvailable }),
+    };
+  }
+  const policy = value.policy;
+  const policyKeys = ["preferLocal", "remoteOnly", "allowPaidAI", "hasMedia", "shareChainBudget"] as const;
+  for (const key of policyKeys) {
+    if (typeof policy[key] !== "boolean") throw new TypeError(`Invalid provider policy flag: ${key}`);
+  }
+  return {
+    providers,
+    policy: {
+      preferLocal: policy.preferLocal as boolean,
+      remoteOnly: policy.remoteOnly as boolean,
+      allowPaidAI: policy.allowPaidAI as boolean,
+      hasMedia: policy.hasMedia as boolean,
+      shareChainBudget: policy.shareChainBudget as boolean,
+    },
+  };
 }
 
 /** Convert a secret-free configuration snapshot into the shared execution plan. */
