@@ -104,7 +104,12 @@ export async function installOfflineLessonFixture(page: Page): Promise<void> {
     }
 
     if (url.pathname === "/api/learn/quiz/submit" && method === "POST") {
-      const body = await request.postDataJSON().catch(() => ({})) as { attemptId?: string; answers?: number[] };
+      let body: { attemptId?: string; answers?: number[] } = {};
+      try {
+        body = request.postDataJSON() as { attemptId?: string; answers?: number[] };
+      } catch {
+        // Keep malformed or empty request bodies as an empty object for validation below.
+      }
       const attempt = typeof body.attemptId === "string" ? attempts.get(body.attemptId) : undefined;
       if (!attempt || !Array.isArray(body.answers) || body.answers.length !== QUESTIONS.length) {
         return json(route, { error: "Fixture received an invalid quiz submission." }, 400);
