@@ -37,7 +37,7 @@ returns boolean
 language plpgsql
 security invoker
 set search_path = pg_catalog, public
-as $
+as $fn$
 declare
   updated_count integer;
 begin
@@ -71,7 +71,7 @@ begin
   get diagnostics updated_count = row_count;
   return updated_count=1;
 end;
-$;
+$fn$;
 
 create or replace function public.complete_exam_submission(
   p_user_id uuid,
@@ -85,7 +85,7 @@ returns boolean
 language plpgsql
 security invoker
 set search_path = pg_catalog, public
-as $
+as $fn$
 declare
   updated_count integer;
 begin
@@ -130,14 +130,14 @@ begin
 
   return true;
 end;
-$;
+$fn$;
 
 create or replace function public.claim_exam_completion_outbox(p_limit integer default 10)
 returns table(id uuid,user_id uuid,attempt_id text,payload jsonb,claim_token uuid,attempts integer)
 language plpgsql
 security invoker
 set search_path = pg_catalog, public
-as $$
+as $fn$
 begin
   return query
   with candidates as (
@@ -167,7 +167,7 @@ begin
   )
   select * from claimed;
 end;
-$$;
+$fn$;
 
 create or replace function public.freeze_account_for_deletion(
   p_user_id uuid,
@@ -177,7 +177,7 @@ returns boolean
 language plpgsql
 security definer
 set search_path = pg_catalog, public
-as $$
+as $fn$
 begin
   if p_user_id is null then
     raise exception 'Account identity is required';
@@ -202,7 +202,7 @@ begin
 
   return true;
 end;
-$$;
+$fn$;
 
 create or replace function public.process_exam_completion_outbox(
   p_id uuid,
@@ -212,7 +212,7 @@ returns boolean
 language plpgsql
 security definer
 set search_path = pg_catalog, public
-as $$
+as $fn$
 declare
   v_job public.exam_completion_outbox%rowtype;
   v_payload jsonb;
@@ -425,7 +425,7 @@ begin
 
   return true;
 end;
-$$;
+$fn$;
 
 create or replace function public.finish_exam_completion_outbox(
   p_id uuid,
@@ -436,7 +436,7 @@ returns boolean
 language plpgsql
 security definer
 set search_path = pg_catalog, public
-as $$
+as $fn$
 declare
   v_user_id uuid;
   v_updated integer;
@@ -471,7 +471,7 @@ begin
   get diagnostics v_updated = row_count;
   return v_updated=1;
 end;
-$$;
+$fn$;
 
 revoke all on function public.freeze_account_for_deletion(uuid,uuid) from public,anon,authenticated;
 revoke all on function public.process_exam_completion_outbox(uuid,uuid) from public,anon,authenticated;
@@ -598,7 +598,7 @@ grant execute on function public.finish_exam_completion_outbox(uuid,uuid,text) t
 
   return true;
 end;
-$$;
+$fn$;
 
 create or replace function public.finish_exam_completion_outbox(
   p_id uuid,
@@ -609,7 +609,7 @@ returns boolean
 language plpgsql
 security definer
 set search_path = pg_catalog, public
-as $$
+as $fn$
 declare
   v_user_id uuid;
   v_updated integer;
@@ -644,7 +644,7 @@ begin
   get diagnostics v_updated = row_count;
   return v_updated=1;
 end;
-$$;
+$fn$;
 
 revoke all on function public.freeze_account_for_deletion(uuid,uuid) from public,anon,authenticated;
 revoke all on function public.process_exam_completion_outbox(uuid,uuid) from public,anon,authenticated;
