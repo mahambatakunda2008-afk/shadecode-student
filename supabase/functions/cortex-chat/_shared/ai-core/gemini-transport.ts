@@ -1,5 +1,5 @@
-import { ProviderRequestError } from "./provider-error";
-import { buildGeminiGenerateContentBody, readGeminiGenerateContent, type GeminiMediaPart } from "./gemini-content";
+import { ProviderRequestError } from "./provider-error.ts";
+import { buildGeminiGenerateContentBody, readGeminiGenerateContent, type GeminiMediaPart } from "./gemini-content.ts";
 
 export interface GeminiHttpRequestOptions {
   model: string;
