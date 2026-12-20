@@ -25,17 +25,21 @@ The desktop module now includes a `JdkSupabaseAuthClient` and `SupabaseDesktopSe
 
 See [the Windows authentication implementation plan](desktopApp/AUTHENTICATION_IMPLEMENTATION_PLAN.md) for the traced Android flow, the credential-storage security finding, the Windows implementation boundaries and required tests. In particular, Android Preferences DataStore is durable app-private storage but is not itself an encryption layer; the Windows implementation must not copy that pattern.
 
-## Build
+## Build and public Supabase configuration
 
-Requires JDK 17 and Gradle 8.13 or compatible installed Gradle:
+Requires JDK 17 and Gradle 8.13 or compatible installed Gradle. The desktop build packages the public Supabase project URL and anon/publishable key into a generated application resource, so an installed app does not depend on the developer's shell environment. Supply them through Gradle properties or the existing `NEXT_PUBLIC_` environment variables:
 
 ```powershell
 cd platform
+$env:NEXT_PUBLIC_SUPABASE_URL = "https://YOUR-PROJECT.supabase.co"
+$env:NEXT_PUBLIC_SUPABASE_ANON_KEY = "YOUR-PUBLIC-ANON-OR-PUBLISHABLE-KEY"
 gradle :shared:allTests
 gradle :desktopApp:test
 gradle :desktopApp:run
 gradle :desktopApp:packageReleaseMsi :desktopApp:packageReleaseExe
 ```
+
+Alternatively, pass `-PsupabaseUrl=... -PsupabaseAnonKey=...` to Gradle. Gradle properties take precedence over environment variables; at runtime, explicit environment values override the packaged defaults. These values are public client configuration, not secrets. Never place the Supabase service-role key or any privileged server credential in a desktop build. If the public values are missing, authentication fails closed rather than falling back to a privileged key.
 
 ## Re-running validation on the current branch
 
