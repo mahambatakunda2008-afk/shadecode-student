@@ -7,6 +7,7 @@ import { buildGroqModelChain, parseRetryAfterMs } from "@/lib/ai-core/policy";
 import { runWithHardTimeout } from "@/lib/ai-core/attempt";
 import { calculateProviderTimeout } from "@/lib/ai-core/budget";
 import { buildProviderPlan } from "@/lib/ai-core/provider-plan";
+import { ProviderRequestError } from "@/lib/ai-core/provider-error";
 
 const CF_ACCOUNT = process.env.CLOUDFLARE_ACCOUNT_ID || "6a119f6052c02197d301e50f0d4a56cc";
 // Workers AI retires models over time, so the model must be changeable without a deploy. Only plain @cf/... ids
@@ -48,15 +49,6 @@ const providerBreakers = new Map<string, CircuitBreaker>();
 
 export { parseRetryAfterMs } from "@/lib/ai-core/policy";
 
-class ProviderRequestError extends Error {
-  readonly retryAfterMs?: number;
-
-  constructor(message: string, retryAfterMs?: number) {
-    super(message);
-    this.name = "ProviderRequestError";
-    this.retryAfterMs = retryAfterMs;
-  }
-}
 function providerBreaker(provider: string): CircuitBreaker {
   let breaker = providerBreakers.get(provider);
   if (!breaker) {
