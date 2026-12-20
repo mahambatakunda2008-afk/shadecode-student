@@ -34,7 +34,7 @@ describe("executeProviderAttempt", () => {
     const onFailure = vi.fn();
     await expect(executeProviderAttempt({ ...defaults(breaker), request: async () => "x", onFailure })).resolves.toBeNull();
     expect(breaker.recordFailure).toHaveBeenCalledOnce();
-    expect(onFailure.mock.calls[0][0]).toMatchObject({ message: "Empty or unusable AI response" });
+    expect(onFailure.mock.calls[0][0]).toBe("Empty or unusable AI response");
   });
 
   it("enforces the hard timeout", async () => {
