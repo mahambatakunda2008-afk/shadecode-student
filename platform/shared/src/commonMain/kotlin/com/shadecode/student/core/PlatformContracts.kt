@@ -53,6 +53,10 @@ data class LearningProgress(
     val lastSectionId: String?,
     val updatedAtEpochMillis: Long,
     val revision: Long,
+    /** Normalised completion fraction, monotonically increasing for a learner/lesson pair. */
+    val progress: Float = if (completed) 1f else 0f,
+    /** True until the server confirms this exact revision. */
+    val syncPending: Boolean = false,
 ) {
     init {
         require(learnerId.isNotBlank()) { "Progress must belong to a learner" }
@@ -60,6 +64,8 @@ data class LearningProgress(
         require(lastSectionId == null || lastSectionId.isNotBlank()) { "Section id cannot be blank" }
         require(updatedAtEpochMillis >= 0) { "Update time cannot be negative" }
         require(revision >= 0) { "Revision cannot be negative" }
+        require(progress.isFinite() && progress in 0f..1f) { "Progress must be a finite fraction" }
+        require(!completed || progress == 1f) { "Completed progress must equal 100%" }
     }
 }
 
@@ -74,4 +80,8 @@ interface LocalLearningStore {
     suspend fun listCachedLessons(learnerId: String): List<CachedLesson> = emptyList()
     suspend fun saveProgress(progress: LearningProgress)
     suspend fun getProgress(learnerId: String, lessonId: String): LearningProgress?
+    /** Durable coalesced queue: one latest progress snapshot per learner and lesson. */
+    suspend fun listPendingProgress(learnerId: String): List<LearningProgress> = emptyList()
+    /** Acknowledge only the exact revision that was uploaded. */
+    suspend fun acknowledgeProgressSync(learnerId: String, lessonId: String, revision: Long): Boolean = false
 }
