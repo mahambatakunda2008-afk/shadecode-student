@@ -147,3 +147,11 @@ Cortex is not considered native-ready until Android and Windows launch independe
 - `src/lib/ai.ts` now builds this plan from server configuration and uses it to gate provider execution and populate the shared timeout-budget policy. Provider transports, authentication, environment access, telemetry, and orchestration remain in the application adapter; this extraction does not yet make the whole router Deno-ready.
 - The existing Vercel AI Gateway remains an optional provider adapter, not a required hosting/runtime dependency. Direct providers remain configured independently.
 - Verification status: source and tests are committed, but the workflow for this commit must pass before this extraction is marked CI-verified.
+
+### Portable provider error extraction (2026-12-20)
+
+- Added `src/lib/ai-core/provider-error.ts` with a runtime-portable `ProviderRequestError`. It preserves a safe error message and accepts only finite, positive retry delays.
+- Added tests for error identity, message preservation, retry-delay rounding, and invalid-delay rejection.
+- `src/lib/ai.ts` now imports the shared error type; Gemini, Groq, OpenRouter and Cloudflare retry handling continues to use the same `retryAfterMs` field.
+- This removes another application-local type from the provider execution boundary. HTTP response parsing and provider-specific error interpretation remain adapter responsibilities.
+- Verification status: committed; CI is pending.
