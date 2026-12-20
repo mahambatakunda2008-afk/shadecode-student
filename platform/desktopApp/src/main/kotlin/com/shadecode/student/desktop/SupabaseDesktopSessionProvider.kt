@@ -15,7 +15,7 @@ import java.net.URI
 import java.net.URL
 
 /** Auth material stays inside the desktop platform module, never in shared UI state. */
-internal class DesktopAuthTokens(
+internal data class DesktopAuthTokens(
     val accessToken: String,
     val refreshToken: String,
     val learnerId: String,
@@ -33,6 +33,9 @@ internal class DesktopAuthTokens(
     fun identity() = LearnerIdentity(learnerId, displayName)
 
     fun persistedCredentials() = StoredLearnerCredentials(refreshToken, learnerId, email)
+
+    override fun toString(): String =
+        "DesktopAuthTokens(learnerId=$learnerId, email=$email, accessToken=[REDACTED], refreshToken=[REDACTED])"
 }
 
 internal enum class DesktopAuthFailure {
