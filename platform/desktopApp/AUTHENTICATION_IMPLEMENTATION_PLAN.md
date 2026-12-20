@@ -41,7 +41,7 @@ The Windows implementation uses current-user Windows DPAPI through JNA, with int
 
 - Added `WindowsDpapiCredentialProtector` using the JNA `Crypt32Util` current-user DPAPI functions with `CRYPTPROTECT_UI_FORBIDDEN`.
 - Added `ProtectedCredentialVault` with bounded/versioned serialization, ciphertext-only temporary files, atomic replacement, corruption rejection and explicit clearing.
-- Wired the vault into the desktop composition root only on Windows; sign-in remains disconnected.
+- Wired the vault into the desktop composition root only on Windows; the native sign-in UI restores sessions, signs in and signs out through the session provider.
 - Added lifecycle tests for save/load, ciphertext-at-rest, corruption, replacement and clearing, plus a Windows-only real DPAPI round-trip test.
 
 ## Session engine implemented in this milestone
