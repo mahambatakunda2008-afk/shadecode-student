@@ -234,3 +234,15 @@ Cortex is not considered native-ready until Android and Windows launch independe
 - Updated provider-plan tests to assert the direct-provider order without a Vercel Gateway slot.
 - This removes the production inference dependency on `ai-gateway.vercel.sh`; it does not by itself migrate hosting or prove that every direct provider is configured in a deployment.
 - Verification is pending the GitHub Actions run for these commits. Keep any obsolete Gateway secrets out of future deployment configuration; do not delete deployment secrets automatically as part of code migration.
+
+
+## Portable provider registry and configuration contract (2026-12-20)
+
+- Added `src/lib/ai-core/provider-registry.ts` with a static provider catalogue for Ollama, Gemini, Groq, OpenRouter, Cloudflare, OpenAI and Caimex.
+- The registry records execution location (local/remote), supported capabilities (text/media), credential variable names (names only, never values), endpoint requirements, paid-provider policy and shared-budget participation.
+- Added a secret-free `ProviderConfiguration` snapshot and `buildProviderPlanFromConfig`. It converts runtime availability flags and request policy into the existing portable provider plan.
+- Updated `src/lib/ai-core/provider-plan.ts` to consume the shared `ProviderId` type. Updated `src/lib/ai.ts` so environment reads remain in the Next.js adapter and only boolean availability information crosses into the portable registry.
+- Added tests for registry completeness, local endpoint requirements, remote credential requirements, paid-provider gating, existing provider order, media restrictions, remote-only policy and shared-budget eligibility.
+- This is an internal TypeScript contract, not yet the final cross-language JSON contract used by Kotlin/Windows/Deno. The next step is to add runtime-safe validation and fixtures shared by the canonical Edge Function and clients.
+- Commits: registry `d999f719e73443960c06a0dad295266d56fae776`; provider plan `934f58397aa66ddd6f2da4edb270e64d1c7d404e`; tests `848945b1ce23647c923e2ee77305556017931aae`; application adapter `72565ddc5abeb5544238241f22273e3c5ad24034`.
+- Verification: awaiting GitHub Actions. These changes are committed but not yet CI-verified.
