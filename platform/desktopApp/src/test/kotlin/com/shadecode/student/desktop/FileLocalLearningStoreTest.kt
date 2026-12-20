@@ -47,7 +47,9 @@ class FileLocalLearningStoreTest {
             assertEquals(first, store.getLesson("learner-a", "same-lesson"))
             assertEquals(second, store.getLesson("learner-b", "same-lesson"))
             assertNull(store.getLesson("learner-c", "same-lesson"))
-            assertEquals(progress, store.getProgress("learner-a", "same-lesson"))
+            val savedProgress = store.getProgress("learner-a", "same-lesson")
+            assertNotNull(savedProgress)
+            assertEquals(progress.copy(syncPending = true), savedProgress)
             assertNull(store.getProgress("learner-b", "same-lesson"))
         }
     }
@@ -70,6 +72,46 @@ class FileLocalLearningStoreTest {
         assertEquals(listOf("lesson-a"), learnerA.map { it.lessonId })
         assertEquals(listOf("lesson-b"), learnerB.map { it.lessonId })
         assertTrue(learnerC.isEmpty())
+    }
+
+    @Test
+    fun pendingProgressSurvivesStoreRecreationAndCoalescesToTheNewestMonotonicValue() = withTempDirectory { root ->
+        val store = FileLocalLearningStore(root)
+        runBlocking {
+            store.saveProgress(LearningProgress("learner-a", "lesson-1", false, "block:1", 100, 10, 0.25f))
+            store.saveProgress(LearningProgress("learner-a", "lesson-1", false, "block:3", 200, 11, 0.60f))
+            // A stale local snapshot must not lower progress or move the revision backwards.
+            store.saveProgress(LearningProgress("learner-a", "lesson-1", false, "block:2", 150, 9, 0.40f))
+        }
+
+        val reopened = FileLocalLearningStore(root)
+        runBlocking {
+            val pending = reopened.listPendingProgress("learner-a")
+            assertEquals(1, pending.size)
+            assertEquals(0.60f, pending.single().progress)
+            assertEquals(12L, pending.single().revision)
+            assertEquals("block:3", pending.single().lastSectionId)
+            assertTrue(pending.single().syncPending)
+        }
+    }
+
+    @Test
+    fun acknowledgementOnlyClearsTheExactUploadedRevision() = withTempDirectory { root ->
+        val store = FileLocalLearningStore(root)
+        runBlocking {
+            store.saveProgress(LearningProgress("learner-a", "lesson-1", false, "block:1", 100, 10, 0.25f))
+            val uploaded = store.getProgress("learner-a", "lesson-1")!!
+            store.saveProgress(LearningProgress("learner-a", "lesson-1", false, "block:2", 200, 11, 0.50f))
+
+            assertTrue(!store.acknowledgeProgressSync("learner-a", "lesson-1", uploaded.revision))
+            val stillPending = store.listPendingProgress("learner-a").single()
+            assertEquals(0.50f, stillPending.progress)
+            assertTrue(stillPending.syncPending)
+
+            assertTrue(store.acknowledgeProgressSync("learner-a", "lesson-1", stillPending.revision))
+            assertTrue(store.listPendingProgress("learner-a").isEmpty())
+            assertEquals(stillPending.revision, store.getProgress("learner-a", "lesson-1")?.revision)
+        }
     }
 
     @Test
