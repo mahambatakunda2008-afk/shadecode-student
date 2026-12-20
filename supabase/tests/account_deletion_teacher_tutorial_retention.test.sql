@@ -177,6 +177,14 @@ begin
   ) then raise exception 'Reviewer departure erased or failed to neutralize review history'; end if;
   if not exists (select 1 from public.teacher_tutorials where id='61000000-0000-0000-0000-000000000004') then
     raise exception 'Departing reviewer deleted another teacher tutorial'; end if;
+
+  if not exists (
+    select 1 from public.teacher_tutorials
+    where id='61000000-0000-0000-0000-000000000002'
+      and published_by is null
+      and published_by_label='Former administrator'
+      and published_by_departed_at is not null
+  ) then raise exception 'Departing publisher attribution was not neutralized safely'; end if;
 end
 $$;
 
