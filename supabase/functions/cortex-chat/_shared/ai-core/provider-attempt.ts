@@ -1,4 +1,4 @@
-import { runWithHardTimeout } from "./attempt";
+import { runWithHardTimeout } from "./attempt.ts";
 
 export interface ProviderAttemptBreaker {
   shouldAttempt(): boolean;
