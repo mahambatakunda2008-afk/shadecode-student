@@ -4,12 +4,14 @@ on:
   push:
     branches: [fix/account-deletion-outbox-fence]
     paths:
+      - "supabase/migrations/20261220200000_shared_school_record_deletion_retention.sql"
       - "supabase/tests/fixtures/account_deletion_shared_record_retention_schema.sql"
       - "supabase/tests/account_deletion_shared_record_retention.test.sql"
       - ".github/workflows/account-deletion-shared-record-retention.yml"
   pull_request:
     branches: [main]
     paths:
+      - "supabase/migrations/20261220200000_shared_school_record_deletion_retention.sql"
       - "supabase/tests/fixtures/account_deletion_shared_record_retention_schema.sql"
       - "supabase/tests/account_deletion_shared_record_retention.test.sql"
       - ".github/workflows/account-deletion-shared-record-retention.yml"
@@ -42,11 +44,15 @@ jobs:
           POSTGRES_CONTAINER="$(docker ps -q --filter ancestor=postgres:17 | head -n 1)"
           test -n "$POSTGRES_CONTAINER"
           echo "POSTGRES_CONTAINER=$POSTGRES_CONTAINER" >> "$GITHUB_ENV"
-      - name: Prepare isolated retention contract fixture
+      - name: Prepare pre-migration schema fixture
         run: |
           docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
             < supabase/tests/fixtures/account_deletion_shared_record_retention_schema.sql
-      - name: Verify both conversation departure directions and attendance preservation
+      - name: Apply shared-record retention migration
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
+            < supabase/migrations/20261220200000_shared_school_record_deletion_retention.sql
+      - name: Verify Auth deletion preserves shared conversations and attendance
         run: |
           docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
             < supabase/tests/account_deletion_shared_record_retention.test.sql
