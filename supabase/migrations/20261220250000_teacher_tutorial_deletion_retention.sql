@@ -116,6 +116,9 @@ begin
       raise exception 'Authors may only save drafts or submit them for review';
     end if;
     if new.author_id is distinct from old.author_id
+       or new.author_label is distinct from old.author_label
+       or new.author_departed_at is distinct from old.author_departed_at
+       or new.author_deletion_review_status is distinct from old.author_deletion_review_status
        or new.published_at is not null
        or new.published_by is not null then
       raise exception 'Authors cannot transfer or publish tutorials';
@@ -131,9 +134,13 @@ begin
       raise exception 'A title, subject and at least one content block are required';
     end if;
   elsif old.status = 'verified'
+        and old.author_deletion_review_status = 'not_required'
         and new.status = 'published'
         and has_role(auth.uid(), 'admin'::text) then
     if new.author_id is distinct from old.author_id
+       or new.author_label is distinct from old.author_label
+       or new.author_departed_at is distinct from old.author_departed_at
+       or new.author_deletion_review_status is distinct from old.author_deletion_review_status
        or new.title is distinct from old.title
        or new.subject is distinct from old.subject
        or new.topic is distinct from old.topic
