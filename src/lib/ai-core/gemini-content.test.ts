@@ -14,7 +14,7 @@ describe("buildGeminiGenerateContentBody", () => {
     const body = buildGeminiGenerateContentBody({ prompt: "Read paper", media, maxTokens: 900, temperature: 0.1, jsonResponse: true });
     const parts = (body.contents as Array<{ parts: unknown[] }>)[0].parts;
     expect(parts).toHaveLength(42);
-    expect(parts[1]).toEqual({ inlineData: { mimeType: "image/png", data: "0" } });
+    expect(parts[2]).toEqual({ inlineData: { mimeType: "image/png", data: "0" } });
     expect(body.generationConfig).toMatchObject({ responseMimeType: "application/json" });
   });
 });
