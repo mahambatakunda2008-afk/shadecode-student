@@ -7,6 +7,7 @@ This is the isolated Kotlin Multiplatform foundation for the native Windows clie
 - `:shared`: Kotlin Multiplatform domain contracts compiled for JVM today, with common source sets and common tests.
 - `:desktopApp`: native Compose Desktop application. On Windows it can produce MSI and EXE distributions.
 - `FileLocalLearningStore`: Windows/JVM adapter for cached lessons and learner progress.
+- `ProtectedCredentialVault`: DPAPI-backed Windows refresh-credential storage, separate from academic files.
 
 ## Windows local learning storage
 
@@ -20,7 +21,7 @@ This is local persistence only. The desktop composition root now initializes the
 
 The shared module now defines `LearnerSessionProvider` and explicit session states (`Restoring`, `SignedOut`, `SignedIn`, and `Unavailable`). The shared contract exposes only a `LearnerIdentity`; it does not contain access tokens, refresh tokens, or passwords. Common tests cover the state model.
 
-This is an interface contract, not a working sign-in implementation. The Windows provider still needs to implement the existing Supabase password/refresh flow, store refresh credentials using Windows-protected credential storage, restore sessions safely, and clear credentials on sign-out. Passwords must remain transient and must never be written to the local lesson store or logs. The Android app retains its existing session implementation; a future adapter should bridge it to this contract without duplicating Android credential storage.
+The shared interface is still not connected to a working sign-in flow. The desktop module now has a `WindowsDpapiCredentialProtector` and `ProtectedCredentialVault`: only the refresh token, learner ID and email are serialized before the bytes are protected for the current Windows user; access tokens remain memory-only and passwords are never part of the vault format. The encrypted blob is written separately from lesson data using a temporary ciphertext file and atomic replacement where supported. The desktop composition root configures this vault only on Windows. A Windows-only round-trip test exercises the real DPAPI call on the Windows CI runner; the other vault lifecycle tests use an explicitly test-only fake protector, not encryption. The Supabase HTTP/session provider, live restore/refresh logic and sign-in UI are still not implemented. The Android app retains its existing session implementation; a future adapter should bridge it to this contract without duplicating Android credential storage.
 
 See [the Windows authentication implementation plan](desktopApp/AUTHENTICATION_IMPLEMENTATION_PLAN.md) for the traced Android flow, the credential-storage security finding, the Windows implementation boundaries and required tests. In particular, Android Preferences DataStore is durable app-private storage but is not itself an encryption layer; the Windows implementation must not copy that pattern.
 
@@ -39,6 +40,10 @@ gradle :desktopApp:packageReleaseMsi :desktopApp:packageReleaseExe
 ## Re-running validation on the current branch
 
 Both the repository CI workflow and Windows Native Foundation workflow now support manual runs. In GitHub, open **Actions**, select **CI** or **Windows Native Foundation**, choose **Run workflow**, and select `feat/windows-kmp-foundation`. Run both workflows after the latest branch commit. The CI workflow's main verification job runs TypeScript, lint, tests and build; database contract jobs remain scoped to their intended branches/events. The Windows workflow runs shared Kotlin tests, desktop storage tests, compilation and MSI/EXE packaging.
+
+## Windows credential vault
+
+`ProtectedCredentialVault` stores a versioned record containing only refresh credentials and learner identity. `WindowsDpapiCredentialProtector` uses current-user DPAPI with interactive prompts disabled. If DPAPI is unavailable or fails, the vault fails closed; there is no plaintext fallback. This protects the credential blob, not the rest of the local academic cache. The Windows CI test must pass its real DPAPI round trip before this adapter is treated as verified on Windows. See [the detailed authentication plan](desktopApp/AUTHENTICATION_IMPLEMENTATION_PLAN.md).
 
 ## Deliberate limits
 
