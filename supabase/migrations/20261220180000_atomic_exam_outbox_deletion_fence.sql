@@ -125,18 +125,19 @@ declare
   v_strong_areas jsonb;
   v_score_result jsonb;
   v_notification_key text;
+  v_user_id uuid;
 begin
   if p_id is null or p_claim_token is null then
     raise exception 'Outbox job and claim token are required';
   end if;
 
   -- Read the account key, then take the same transaction lock used by deletion.
-  select o.user_id into v_job.user_id
+  select o.user_id into v_user_id
   from public.exam_completion_outbox o
   where o.id=p_id;
   if not found then return false; end if;
 
-  perform pg_advisory_xact_lock(hashtextextended(v_job.user_id::text, 928374));
+  perform pg_advisory_xact_lock(hashtextextended(v_user_id::text, 928374));
 
   select * into v_job
   from public.exam_completion_outbox o
@@ -181,20 +182,191 @@ begin
   v_weak_areas := coalesce(v_payload->'weakAreas','[]'::jsonb);
   v_strong_areas := coalesce(v_payload->'strongAreas','[]'::jsonb);
 
-  if v_max_score <= 0 or v_score < 0 or v_score > v_max_score
-    or v_result_percentage < 0 or v_result_percentage > 100
-    or v_time_taken < 0
+  if v_score is null or v_max_score is null or v_result_percentage is null
+    or v_time_taken is null or v_max_score <= 0 or v_score < 0 or v_score > v_max_score
+    or v_result_percentage < 0 or v_result_percentage > 100 or v_time_taken < 0
   then
     raise exception 'Outbox score values are invalid';
   end if;
 
   if exists (
-    select 1 from jsonb_array_elements(v_payload->'topicScores') item
-    where jsonb_typeof(item) <> 'object'
-      or nullif(btrim(item->>'topic'),'') is null
-      or coalesce(item->>'percentage','') !~ '^[0-9]+([.][0-9]+)?$'
-      or (item->>'percentage')::numeric < 0
-      or (item->>'percentage')::numeric > 100
+    select 1 from jsonb_array_elements(v_payload->'topicScores') as entries(value)
+    where jsonb_typeof(value) <> 'object'
+      or nullif(btrim(value->>'topic'),'') is null
+      or coalesce(value->>'percentage','') !~ '^[0-9]+([.][0-9]+)?
+  ) then
+    raise exception 'Exam topic mastery payload failed validation';
+  end if;
+
+  insert into public.cortex_events(id,user_id,type,source,data,created_at)
+  values (
+    v_event_id,v_job.user_id,'exam.completed','exam',
+    jsonb_build_object(
+      'subject',v_subject,'score',v_score,'maxScore',v_max_score,
+      'percentage',round((v_score/v_max_score)*100)
+    ),v_observed_at
+  )
+  on conflict(id) do nothing;
+
+  select * into v_event_existing
+  from public.cortex_events where id=v_event_id;
+  if v_event_existing.user_id is distinct from v_job.user_id
+    or v_event_existing.type is distinct from 'exam.completed'
+    or v_event_existing.source is distinct from 'exam'
+  then
+    raise exception 'Cortex event identity conflicts with an existing event';
+  end if;
+
+  v_score_result := public.record_exam_score(
+    v_job.user_id,
+    jsonb_build_object(
+      'examId',v_exam_id,
+      'submissionIdentity','attempt:'||v_job.attempt_id,
+      'subject',v_subject,
+      'score',v_score,
+      'totalMarks',v_max_score,
+      'percentage',v_result_percentage,
+      'grade',v_grade,
+      'weakAreas',v_weak_areas,
+      'strongAreas',v_strong_areas,
+      'date',v_observed_at
+    )
+  );
+
+  for v_topic in select value from jsonb_array_elements(v_payload->'topicScores')
+  loop
+    v_topic_name := normalize(regexp_replace(
+      lower(normalize(btrim(v_topic->>'topic'),NFKC)),
+      '[^[:alnum:]]+',' ','g'
+    ),NFKC);
+    v_topic_name := left(btrim(regexp_replace(v_topic_name,'[[:space:]]+',' ','g')),180);
+    v_subject := left(btrim(regexp_replace(
+      lower(normalize(btrim(v_payload->>'subject'),NFKC)),
+      '[^[:alnum:]]+',' ','g'
+    )),180);
+    v_percentage := (v_topic->>'percentage')::numeric;
+
+    perform public.project_exam_topic_mastery(
+      v_job.user_id,
+      v_job.attempt_id,
+      v_subject,
+      v_topic_name,
+      v_percentage,
+      v_observed_at,
+      nullif(v_payload->>'syllabusId',''),
+      nullif(v_topic->>'curriculumTopicKey','')
+    );
+  end loop;
+
+  perform public.record_exam_completion_analytics(
+    v_job.user_id,
+    v_event_id,
+    v_job.attempt_id,
+    btrim(v_payload->>'subject'),
+    v_result_percentage,
+    v_time_taken,
+    jsonb_build_object(
+      'examId',v_exam_id,
+      'difficulty',v_payload->'difficulty',
+      'score',v_score,
+      'maxScore',v_max_score,
+      'grade',v_grade,
+      'weakAreas',v_weak_areas,
+      'strongAreas',v_strong_areas,
+      'topicCount',jsonb_array_length(v_payload->'topicScores')
+    )
+  );
+
+  perform public.invalidate_recommendation_cache(v_job.user_id,v_event_id);
+
+  v_notification_key := left('exam-result:'||v_exam_id||':'||v_event_id::text,180);
+  insert into public.app_notifications(
+    user_id,type,priority,title,body,href,dedupe_key,metadata
+  ) values (
+    v_job.user_id,
+    'exam_result',
+    case when v_result_percentage < 50 then 'high' else 'normal' end,
+    left('Your '||(v_payload->>'subject')||' result is ready',120),
+    left(
+      'You scored '||v_score::text||'/'||v_max_score::text||' ('||
+      round(v_result_percentage)::text||'%). Review your result and use the feedback to guide your next study session.',
+      1200
+    ),
+    '/past-papers',
+    v_notification_key,
+    jsonb_build_object('examId',v_exam_id,'percentage',round(v_result_percentage),'grade',v_grade)
+  )
+  on conflict(dedupe_key) do nothing;
+
+  update public.exam_completion_outbox
+  set status='completed',completed_at=now(),last_error=null,updated_at=now()
+  where id=p_id and status='processing' and claim_token=p_claim_token;
+
+  if not found then
+    raise exception 'Outbox lease changed during atomic processing';
+  end if;
+
+  return true;
+end;
+$$;
+
+create or replace function public.finish_exam_completion_outbox(
+  p_id uuid,
+  p_claim_token uuid,
+  p_error text default null
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+  v_user_id uuid;
+  v_updated integer;
+begin
+  select user_id into v_user_id
+  from public.exam_completion_outbox
+  where id=p_id;
+  if not found then return false; end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(v_user_id::text, 928374));
+
+  if exists (
+    select 1 from public.account_deletion_lifecycle d
+    where d.user_id=v_user_id and d.state='frozen'
+  ) then
+    update public.exam_completion_outbox
+    set status='cancelled',last_error='Cancelled because account deletion is frozen',
+        completed_at=null,updated_at=now()
+    where id=p_id and claim_token=p_claim_token and status in ('pending','processing');
+    return found;
+  end if;
+
+  update public.exam_completion_outbox
+  set status=case when p_error is null then 'completed' else 'pending' end,
+      completed_at=case when p_error is null then now() else null end,
+      last_error=case when p_error is null then null else left(p_error,1000) end,
+      next_attempt_at=case when p_error is null then next_attempt_at
+        else now() + make_interval(secs => least(3600, power(2,least(attempts,10))::integer * 15)) end,
+      updated_at=now()
+  where id=p_id and claim_token=p_claim_token and status='processing';
+
+  get diagnostics v_updated = row_count;
+  return v_updated=1;
+end;
+$$;
+
+revoke all on function public.freeze_account_for_deletion(uuid,uuid) from public,anon,authenticated;
+revoke all on function public.process_exam_completion_outbox(uuid,uuid) from public,anon,authenticated;
+revoke all on function public.claim_exam_completion_outbox(integer) from public,anon,authenticated;
+revoke all on function public.finish_exam_completion_outbox(uuid,uuid,text) from public,anon,authenticated;
+grant execute on function public.freeze_account_for_deletion(uuid,uuid) to service_role;
+grant execute on function public.process_exam_completion_outbox(uuid,uuid) to service_role;
+grant execute on function public.claim_exam_completion_outbox(integer) to service_role;
+grant execute on function public.finish_exam_completion_outbox(uuid,uuid,text) to service_role;
+
+      or (value->>'percentage')::numeric < 0
+      or (value->>'percentage')::numeric > 100
   ) then
     raise exception 'Exam topic mastery payload failed validation';
   end if;
