@@ -275,6 +275,11 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.secondary,
                                 )
+                                Text(
+                                    "Progress: ${(lesson.progress * 100).toInt()}%",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.secondary,
+                                )
                                 if (lesson.description.isNotBlank()) {
                                     Text(lesson.description, style = MaterialTheme.typography.bodyMedium)
                                 }
