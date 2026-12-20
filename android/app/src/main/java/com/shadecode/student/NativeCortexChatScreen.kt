@@ -172,15 +172,10 @@ internal fun NativeCortexChatScreen(
                             status = "Trying on-device AI first. Cloud fallback is ${if (cloudFallbackAllowed) "enabled by your choice" else "off"}."
                             scope.launch {
                                 try {
-                                    val request = NativeCortexChatRequest(
-                                        style = style,
-                                        messages = history,
-                                        capabilities = NativeCortexCapabilities(
-                                            localModelAvailable = engine != null,
-                                            networkAvailable = cloudFallbackAllowed,
-                                        ),
-                                    )
-                                    val localResponse = engine?.reply(request)
+                                    val request = NativeCortexChatRequest(style = style, messages = history)
+                                    // A local model error is treated like an unavailable local model.
+                                    // Cloud is still attempted only when the learner explicitly opted in.
+                                    val localResponse = runCatching { engine?.reply(request) }.getOrNull()
                                     val response = if (localResponse != null) {
                                         localResponse
                                     } else if (cloudFallbackAllowed) {
