@@ -1,6 +1,6 @@
 # Windows authentication implementation plan
 
-Status: DPAPI vault, Supabase session engine, and packaged public Supabase configuration implemented; user-facing sign-in and CI verification pending.
+Status: DPAPI vault, Supabase session engine, packaged public Supabase configuration, and native sign-in/session UI implemented; authenticated lesson/progress API integration and CI verification pending.
 
 ## Existing Android contract (source of truth)
 
@@ -68,7 +68,7 @@ The Windows implementation uses current-user Windows DPAPI through JNA, with int
 
 ## Deliberately not included yet
 
-- No user-facing Windows sign-in form or authenticated lesson/progress API wiring yet.
+- The sign-in UI now restores the saved session on startup, accepts email/password, displays authenticated learner identity, and supports sign-out. It does not yet load profile, lessons or progress.
 - The packaged public Supabase configuration path has tests for packaged fallback, runtime override precedence, and missing-configuration fail-closed behavior.
 - DPAPI and session-provider tests are authored but have not yet passed on the latest branch commit.
 - No Android authentication refactor.
