@@ -7,7 +7,7 @@ import { buildGroqModelChain, parseRetryAfterMs } from "@/lib/ai-core/policy";
 import { calculateProviderTimeout } from "@/lib/ai-core/budget";
 import { buildProviderPlanFromConfig } from "@/lib/ai-core/provider-registry";
 import { ProviderRequestError } from "@/lib/ai-core/provider-error";
-import { runHedgedAttempts } from "@/lib/ai-core/hedge";
+import { runProviderCoordinator } from "@/lib/ai-core/provider-coordinator";
 import { executeProviderAttempt } from "@/lib/ai-core/provider-attempt";
 import { buildChatCompletionsBody } from "@/lib/ai-core/chat-completions";
 import { requestChatCompletion } from "@/lib/ai-core/chat-completion-transport";
@@ -342,13 +342,13 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
 
   // Hedge: a slow (not failed) Gemini would otherwise burn most of the chain before Groq gets a turn.
   // Past GROQ_HEDGE_AFTER_MS, race Groq against it and take the first usable answer.
-  const geminiRun = runGeminiPhase();
-  const hedgeResult = await runHedgedAttempts(
-    geminiRun,
-    providerEnabled("groq") ? startGroqPhase : undefined,
-    GROQ_HEDGE_AFTER_MS,
-  );
-  if (hedgeResult.value) return hedgeResult.value;
+  const hedgeResult = await runProviderCoordinator({
+    orderedProviders: providerPlan.orderedProviders.filter(provider => provider === "gemini" || provider === "groq"),
+    hedgedProviders: providerPlan.hedgedProviders,
+    hedgeDelayMs: GROQ_HEDGE_AFTER_MS,
+    runProvider: provider => provider === "gemini" ? runGeminiPhase() : startGroqPhase(),
+  });
+  if (hedgeResult?.value) return hedgeResult.value;
 
   // Groq: sequential path when Gemini failed fast (or the hedge already tried it, in which case this reuses that result).
   // Groq is a genuinely free (no card required), independent-vendor provider with typically sub-2s inference,
