@@ -55,6 +55,38 @@ class SupabaseDesktopLearningRepositoryTest {
     }
 
     @Test
+    fun failedSessionRefreshLeavesTheSnapshotPendingWithoutRetryingWithOldToken() = withStore { store ->
+        val sessions = FakeSession(refreshedToken = null)
+        val transport = RecordingTransport { _, _, token, _ ->
+            assertEquals("access-token", token)
+            DesktopProgressHttpResponse(401, "")
+        }
+        val repository = repository(store, sessions, transport)
+
+        seedPending(store, 0.4f)
+        val acknowledged = runBlocking { repository.syncPendingProgress("learner-a") }
+
+        assertEquals(0, acknowledged)
+        assertEquals(1, transport.calls)
+        assertEquals(1, sessions.refreshCalls)
+        assertEquals(1, runBlocking { store.listPendingProgress("learner-a").size })
+    }
+
+    @Test
+    fun responseForAnotherLearnerCannotAcknowledgeLocalProgress() = withStore { store ->
+        val transport = RecordingTransport { _, _, _, _ ->
+            DesktopProgressHttpResponse(200, """[{"id":"lesson-1","user_id":"learner-b","progress":40}]""")
+        }
+        val repository = repository(store, FakeSession(), transport)
+
+        seedPending(store, 0.4f)
+        val acknowledged = runBlocking { repository.syncPendingProgress("learner-a") }
+
+        assertEquals(0, acknowledged)
+        assertEquals(1, runBlocking { store.listPendingProgress("learner-a").size })
+    }
+
+    @Test
     fun rejectedUploadRemainsPendingForLaterRetry() = withStore { store ->
         val transport = RecordingTransport { _, _, _, _ ->
             DesktopProgressHttpResponse(403, """{"message":"denied"}""")
@@ -123,7 +155,7 @@ class SupabaseDesktopLearningRepositoryTest {
     }
 
     private class FakeSession(
-        private val refreshedToken: String = "fresh-access-token",
+        private val refreshedToken: String? = "fresh-access-token",
     ) : DesktopProgressSession {
         var refreshCalls = 0
             private set
