@@ -611,3 +611,53 @@ A particularly important shared-content rule: `publish_lesson_to_library` can co
 - `consume_native_ai_generation_slot` is SECURITY DEFINER and writes `native_ai_generation_limits` by supplied user ID, without lifecycle validation. Only trusted service-role callers currently have execute permission in the inspected catalog, but all deployed callers must be fenced.
 
 Status: **BLOCKED**. The active registry, authenticated sync ingress and trigger graph expand the writer inventory substantially. This section does not claim the full 95-table inventory is complete, nor that every application writer, scheduled invocation, Storage object, external processor or offline client has been reconciled.
+
+
+## 14. Offline sync, device persistence and sign-out lifecycle audit (read-only, 2026-12-20)
+
+The branch's offline sync contract and implementation were inspected alongside the live apply_sync_mutation RPC. This section distinguishes account-scoped local records from unscoped browser storage and from queued writes that can replay after reconnect.
+
+### 14.1 Authenticated sync relay and queued mutations
+
+- src/app/api/sync/route.ts authenticates with the Supabase server client and calls the live apply_sync_mutation RPC for tasks, subjects and learn_lessons.
+- src/lib/offline/sync.ts reads queued mutations only for the currently authenticated user.id, validates payload ownership, then sends them to /api/sync. It also syncs projects, pending generated lessons and exam submissions through separate paths.
+- src/lib/offline/mutationQueue.ts stores mutations in IndexedDB database shadecode-offline-mutations, keyed by mutation ID and indexed by ownerId. The approved mutation stores include tasks, subjects, lessons, projects, project evidence and project milestones.
+- The queue is owner-scoped, which helps prevent cross-account replay, but the inspected queue has no bulk clearUser/purge API. The general local-first store has clearUser(userId), but it deletes only that store's records, operations and conflicts.
+- src/contexts/UserContext.tsx handles SIGNED_OUT by clearing service-worker route caches, clearing the remembered user ID, stopping auto-sync and clearing in-memory user/profile state. It does not call localFirstStore.clearUser, purge the mutation queue, clear offline lessons/notes/quizzes, clear account-specific profile cache entries or clear all other local persistence.
+- This behavior is consistent with preserving offline work across ordinary sign-out, but it is not an account-deletion erasure flow. A later sign-in by the same user can make queued writes eligible for replay unless the server-side freeze blocks every ingress.
+
+### 14.2 Additional sync paths outside the revision-aware relay
+
+- src/lib/projects/sync.ts sends queued projects and project_evidence directly through Supabase table upsert/delete calls. It does not use /api/sync or apply_sync_mutation, so it needs its own lifecycle gate or a database-level write barrier.
+- src/lib/offline/sync.ts also flushes pending generated lessons through retryPendingGeneratedLessonSync and queued exam submissions through /api/exam/mark. Those are separate account-data ingress paths and must be included in freeze/drain tests.
+- src/lib/cortex/verify/learning-event-outbox.ts keeps up to 100 compact learning events per account in localStorage under a user-specific key and flushes them to authenticated POST /api/intelligence/events. That route writes cortex_events through insert_canonical_cortex_event and then attempts mastery projection through a service-role client. Neither the authenticated RPC nor the service-role projection currently checks the deletion lifecycle.
+- The generic local mutation queue also allows project_milestones, but the inspected syncProjectMutations implementation only flushes projects and project_evidence. The actual milestone writer/consumer path still needs to be located and reconciled.
+
+### 14.3 Local data surfaces and ownership gaps
+
+| Local surface | Observed identity/cleanup behavior | Deletion implication |
+|---|---|---|
+| shadecode-local-first IndexedDB | Records, operations and conflicts indexed by user ID; clearUser exists | Not called by the inspected sign-out handler; account deletion needs explicit device cleanup |
+| shadecode-offline-mutations IndexedDB | Queue rows carry ownerId; no bulk owner purge method found | Pending mutations can remain on device; add explicit owner-scoped cancellation/purge after freeze and preserve an auditable completion result |
+| Offline lessons/notes/quizzes storage | Several stores use owner-scoped keys/indexes | No account-deletion clear method was identified in the inspected storage module |
+| Cortex memory localFirst copy | Exact account ID in record key and owner field | Clear exact user record on each device |
+| Focus localFirst copy | Exact account ID in record key and owner field | Clear exact user record and statistics on each device |
+| Verify learning-event outbox | localStorage key includes account ID; bounded to 100 events | Cancel queued events and ensure server rejects delayed flushes after freeze |
+| shadecode:cortex:learner-memory:v1 | Fixed localStorage key with no account ID in key or stored object | Ownership cannot be safely attributed across account switches; needs account-scoped versioning or explicit manual review/clearing policy |
+| shadecode:profile:{userId} | Per-account localStorage cache | Clear exact departing account's profile cache on that device |
+| shadecode-student-local IndexedDB projects | StudentProject records have no owner field in the inspected type/store; get/put/delete operate by project ID only | Unresolved ownership. Do not delete these records by guessed account association; add explicit ownership and migration/review path first |
+
+The browser app's ordinary sign-out intentionally preserves local learner work and does not prove that local data is deleted. A server-side Auth deletion cannot remotely erase an offline device. The release contract must therefore distinguish (a) server deletion completion, (b) known online device cleanup, and (c) outstanding offline devices whose local copies can only be cleared when they reconnect or are manually handled.
+
+### 14.4 Required lifecycle and offline deletion contract
+
+1. Freeze the account at the database boundary before accepting new sync, event, project, lesson-generation, exam, focus or AI-generation writes.
+2. Serialize all authenticated and service-role writers with the same per-user lifecycle lock; ordinary RLS is not sufficient for service-role paths.
+3. Stop auto-sync and reject delayed requests for frozen users. Drain/cancel server-side queues and record the status of each offline queue family.
+4. Add owner-scoped local cleanup for the mutation queue, local-first records/operations/conflicts, offline lessons/notes/quizzes, exam submissions/results, focus/memory records, verify-event outbox, profile cache and all additional stores.
+5. Resolve unscoped local learner memory and unowned project records before promising complete device erasure.
+6. On a frozen account reconnect, the client must receive a clear deletion status and must not replay pending mutations. It should clear the exact account's local data only after safely distinguishing that account from any other local user.
+7. Add two-account/device tests: account A pending writes must never replay as B; freeze A while offline; reconnect A after Auth deletion; duplicate replay after freeze; shared-device sign-out/account-switch; local data ownership ambiguity; and partial cleanup retry.
+8. Keep the server-side deletion status honest: an account can be deleted from the server while known offline devices still require local cleanup. Do not report complete device erasure until the device state is accounted for.
+
+Status: BLOCKED. This audit found intentional persistence-preserving sign-out behavior, a generic sync RPC, direct project sync writes, separate learning-event/exam/generation queues, unscoped learner-memory storage and local project records without an owner field. No local device data, production data, schema, account or queue was modified.
