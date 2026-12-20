@@ -130,3 +130,12 @@ Cortex is not considered native-ready until Android and Windows launch independe
 - Commits: `8119d5c` (portable attempt primitive), `afdff04` (initial focused tests), `7c5fa6b` (router integration), `e5fd88e` (helper cleanup), `371e82c` (test import correction).
 - This is deliberately not a full provider orchestrator extraction. Provider eligibility/order, budget allocation, Gemini/Groq hedging, Retry-After classification, provider adapters, telemetry and breaker lifecycle coordination remain in `src/lib/ai.ts`. The next safe step is to characterize and extract pure budget/eligibility policy while keeping provider transports and application telemetry behind adapters.
 - CI for the final attempt-helper source commit must pass before calling this checkpoint verified.
+
+## Provider budget-policy extraction update (2026-12-20)
+
+- Extracted `calculateProviderTimeout` into `src/lib/ai-core/budget.ts`. The policy is deterministic and runtime-portable: the app supplies the remaining chain time, provider set, attempted providers, per-provider cap, hard-timeout grace, and Gemini phase share.
+- The policy preserves the existing behaviour: non-shareable providers use the fixed cap; shareable providers receive a fair slice of remaining time; repeat model attempts reserve another slot; Gemini can receive its configured priority share; no attempt can exceed the remaining chain budget.
+- Added focused tests for fixed caps, fair sharing, repeat attempts, Gemini priority, exhausted budgets and zero remaining time.
+- `src/lib/ai.ts` now delegates its provider timeout calculation to the portable policy. Environment-based provider discovery, clock ownership and attempted-provider state remain in the app orchestrator.
+- Commits: `09e694f` (portable budget policy), `85d987b` (policy tests), `e23ee71` (router integration).
+- The attempt-helper CI for final source commit `371e82c` was queued at the time of this update. The budget-policy commits also require a fresh CI run. Do not mark either extraction verified until their tests, typecheck, lint and production build pass.
