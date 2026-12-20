@@ -26,13 +26,15 @@ The Android tree contains `NativeCortex.kt`, `NativeCortexOrchestrator.kt`, `Nat
 
 Android now has `NativeCortexChatPrompt.kt`, `NativeCortexChatOrchestrator.kt`, and an on-device reply method in `NativeCortex.kt`. The orchestrator tries an installed, supported GGUF model through the existing llama.cpp runtime, then the ML Kit GenAI Prompt adapter. It returns an explicitly local/offline execution result, or `null` when no supported local model can answer.
 
-This is an offline inference foundation, not a complete chat feature: it does not yet provide the conversation screen, durable user-approved conversation history, remote fallback, or a native authenticated companion-chat endpoint. It deliberately does not pretend to have cloud capability when disconnected.
+A native Compose conversation screen is now connected from the Student top bar. It supports the four teaching styles, bounded multi-turn context, a temporary in-memory transcript, explicit local-provider status, clear/close actions, and a visible unavailable state when no local model can answer. It does not persist the transcript and does not send messages to a server.
+
+This is now a usable local-chat UI foundation, not complete cross-platform companion chat: there is no authenticated remote fallback or native companion-chat endpoint yet, and the screen has not been verified by the latest CI run at the time of this update. It deliberately does not pretend to have cloud capability when disconnected.
 
 ### Shared conversation contract implementation
 
 The Cortex repository now defines versioned JSON Schemas for chat requests, responses and errors under `contracts/v1/`. Android now has a Kotlin implementation in `NativeCortexChatContract.kt`, with unit tests for request validation, role restrictions, request/response correlation, execution provenance and stable errors.
 
-This is a contract foundation, not a live chat client yet. The current web route still returns its legacy `{ reply, mode: "live" }` response. The next integration work must adapt the service boundary and add a native authenticated chat transport without routing Android or Windows through the website. The Android unit-test workflow for the contract change is running; do not call it verified until the workflow completes successfully.
+The Android client now consumes the local contract types for its in-memory chat flow. The current web route still returns its legacy `{ reply, mode: "live" }` response. The next integration work must adapt the service boundary and add a native authenticated chat transport without routing Android or Windows through the website. CI and emulator verification for the screen and strict contract parser are pending.
 
 ## Target architecture
 
