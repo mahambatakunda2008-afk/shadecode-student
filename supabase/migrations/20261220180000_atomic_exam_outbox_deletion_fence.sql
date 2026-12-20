@@ -309,7 +309,12 @@ begin
     select 1 from jsonb_array_elements(v_payload->'topicScores') as entries(value)
     where jsonb_typeof(value) <> 'object'
       or nullif(btrim(value->>'topic'),'') is null
-      or coalesce(value->>'percentage','') !~ '^[0-9]+([.][0-9]+)?
+      or jsonb_typeof(value->'percentage') is distinct from 'number'
+      or case
+        when jsonb_typeof(value->'percentage') = 'number'
+        then (value->>'percentage')::numeric < 0 or (value->>'percentage')::numeric > 100
+        else false
+      end
   ) then
     raise exception 'Exam topic mastery payload failed validation';
   end if;
