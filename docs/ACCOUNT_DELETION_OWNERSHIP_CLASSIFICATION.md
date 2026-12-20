@@ -66,3 +66,26 @@ Then encode the approved list as a versioned deletion manifest and test it again
 ## Safety
 
 Read-only metadata inspection only. No production rows, policies, Storage objects, users, migrations or functions were modified.
+
+## Storage policy and path-convention findings (verified 2026-12-20)
+
+The live storage.objects policies establish these path rules:
+
+- shadecode-backups: the first path segment must equal the authenticated user's UUID for INSERT, SELECT, UPDATE and DELETE. There are currently zero objects. On deletion, remove only objects whose first path segment exactly equals the departing account UUID; enumerate and verify before deletion.
+- community-uploads-pending: authenticated uploads are allowed; reads are restricted to the uploader UUID in the first path segment (or an admin). There are currently zero objects. The upload policy itself does not enforce that the first segment equals auth.uid(), so the future deletion worker must not assume the path is safe without checking actual upload code and object names.
+- teacher-media: upload and author-delete policies use the first path segment as the teacher/author UUID. Read access also allows admins, teachers reviewing eligible tutorials, and eligible published tutorial access. There are currently zero objects. If objects exist in future, remove only the departing author's own folder after checking whether any published/shared tutorial still references those objects. If content is retained, transfer or preserve media under an explicit content-retention rule instead of deleting it blindly.
+- past-papers: 58 objects, all with null owner_id; authenticated users may read the bucket. These are shared curriculum resources, not per-account uploads. They must be preserved during account deletion.
+
+Storage RLS policies describe access, not automatic cleanup. A service-role deletion worker bypasses those policies, so it must independently enforce exact bucket + first-path-segment ownership and shared-content reference checks. Never use a broad bucket delete or a substring/prefix match that can match another UUID.
+
+## Operational table details confirmed from live columns
+
+- exam_completion_outbox stores a UUID user_id, text attempt_id, JSONB payload, status, claim token, attempts and retry timestamps. The deletion workflow must stop new work for the account, cancel or safely drain its pending rows, and ensure workers cannot re-create exam records after cleanup.
+- push_delivery_outbox is keyed through notification_id, not directly by user. Cancel or remove pending deliveries through the departing user's notifications and device tokens; do not assume a user_id column exists.
+- ai_usage_logs includes user_id, session_id, provider/model, error text and JSONB request/response metadata. The JSONB and error fields must be treated as potentially containing learner prompts or personal context until write paths and stored examples are reviewed.
+- traction_events includes user_id, anonymous_id, session_id, path and arbitrary JSONB properties. Deleting or nulling only user_id is insufficient if another field still links the event to the account.
+- exam_logs.user_id is text, not UUID. Cleanup must compare a canonical UUID string and inspect whether prompt/exam_text contains learner content.
+- Group and institution memberships each have group_id/institution_id and user_id; remove only the departing member's row. Shared groups and institutions must remain intact.
+- Announcements and attendance sessions have institutional/group ownership plus author/creator attribution. Teacher conversations identify both teacher and learner. Tutorials and reviews retain authorship/reviewer attribution. These need record-by-record policy decisions, not account-wide deletes.
+
+No production data, Storage objects, policies, schema or Auth accounts were changed during this inspection.
