@@ -209,11 +209,11 @@ internal class SupabaseDesktopLearningRepository(
 
     private fun hasReadableBlocks(raw: String): Boolean = runCatching {
         val blocks = JSONArray(raw)
+        // Preserve new and legacy block types. A non-empty object is content;
+        // rendering support can evolve independently without hiding valid lessons.
         (0 until blocks.length()).any { index ->
-            val block = blocks.optJSONObject(index) ?: return@any false
-            val type = block.optString("type").lowercase()
-            type in setOf("text", "heading", "paragraph", "example", "question", "code", "image", "video") &&
-                block.toString().length > 2
+            val block = blocks.optJSONObject(index)
+            block != null && block.length() > 0
         }
     }.getOrDefault(false)
 
