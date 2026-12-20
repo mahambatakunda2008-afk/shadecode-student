@@ -13,6 +13,7 @@ import { buildChatCompletionsBody, readChatCompletionText } from "@/lib/ai-core/
 import { buildGeminiGenerateContentBody, readGeminiGenerateContent } from "@/lib/ai-core/gemini-content";
 import { requestChatCompletion } from "@/lib/ai-core/chat-completion-transport";
 import { requestCloudflareAi } from "@/lib/ai-core/cloudflare-ai";
+import { requestGeminiContent } from "@/lib/ai-core/gemini-transport";
 
 const CF_ACCOUNT = process.env.CLOUDFLARE_ACCOUNT_ID || "6a119f6052c02197d301e50f0d4a56cc";
 // Workers AI retires models over time, so the model must be changeable without a deploy. Only plain @cf/... ids
@@ -307,49 +308,29 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
   async function callGemini(key: string, model: string): Promise<string | null> {
     if (unavailableGeminiModels.has(model)) return null;
     return tryProvider("gemini", model, async timeout => {
-      let res: Response;
       try {
-        res = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(buildGeminiGenerateContentBody({
-            prompt: groundedPrompt,
-            media,
-            maxTokens,
-            temperature: media.length ? 0.1 : 0.35,
-            jsonResponse: options.jsonResponse,
-          })),
-        }, timeout);
+        return await requestGeminiContent({
+          model,
+          apiKey: key,
+          prompt: groundedPrompt,
+          media,
+          maxTokens,
+          temperature: media.length ? 0.1 : 0.35,
+          jsonResponse: options.jsonResponse,
+          timeoutMs: timeout,
+          fetchWithTimeout,
+          parseRetryAfterMs,
+        });
       } catch (error) {
-        // An aborted request is not proof the key is bad, but retrying the same slow model with
-        // every backup key wastes this request's entire budget. Try a different model instead.
-        if (error instanceof Error && (error.name === "AbortError" || /timeout|aborted/i.test(error.message))) {
-          unavailableGeminiModels.add(model);
-        }
+        // An aborted request or model-capacity response is not proof the API key is bad.
+        // Avoid retrying the same unavailable model with every backup key.
+        if (error instanceof Error && (
+          error.name === "AbortError" ||
+          /timeout|aborted/i.test(error.message) ||
+          error.message.startsWith("Gemini HTTP 503:")
+        )) unavailableGeminiModels.add(model);
         throw error;
       }
-      if (!res.ok) {
-        const detail = (await res.text().catch(() => "")).slice(0, 300);
-        if (res.status === 503) unavailableGeminiModels.add(model);
-        if (res.status === 503) {
-          // Capacity failures affect the model, not an individual API key. Share the
-          // breaker across keys and pause this model so every lesson section does not
-          // spend several seconds rediscovering the same outage.
-          throw new ProviderRequestError(
-            `Gemini HTTP 503: ${detail}`,
-            parseRetryAfterMs(res.headers?.get?.("retry-after") ?? null) ?? 90_000,
-          );
-        }
-        throw new Error(`Gemini HTTP ${res.status}: ${detail}`);
-      }
-      const data = await res.json() as any;
-      // Vision responses can contain more than one text part. Joining every textual
-      // part avoids silently truncating OCR output to the first segment. A blocked
-      // candidate is not a successful empty transcription and must fall through
-      // to the next configured Gemini model/key.
-      const parsed = readGeminiGenerateContent(data);
-      if (parsed.kind === "blocked") throw new Error(`Gemini vision response blocked: ${parsed.reason}`);
-      return parsed.text;
     }, `gemini:${model}`);
   }
 
