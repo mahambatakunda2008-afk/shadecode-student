@@ -10,6 +10,7 @@ import { ProviderRequestError } from "@/lib/ai-core/provider-error";
 import { runHedgedAttempts } from "@/lib/ai-core/hedge";
 import { executeProviderAttempt } from "@/lib/ai-core/provider-attempt";
 import { buildChatCompletionsBody, readChatCompletionText } from "@/lib/ai-core/chat-completions";
+import { buildGeminiGenerateContentBody, readGeminiGenerateContent } from "@/lib/ai-core/gemini-content";
 
 const CF_ACCOUNT = process.env.CLOUDFLARE_ACCOUNT_ID || "6a119f6052c02197d301e50f0d4a56cc";
 // Workers AI retires models over time, so the model must be changeable without a deploy. Only plain @cf/... ids
@@ -321,18 +322,13 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
         res = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{
-              parts: [
-                { text: groundedPrompt },
-                ...media.slice(0, 40).flatMap(part => [
-                  ...(part.label ? [{ text: `SOURCE PAGE IMAGE: ${part.label}. Inspect this page image as part of the supplied paper.` }] : []),
-                  { inlineData: { mimeType: part.mimeType, data: part.data } },
-                ]),
-              ],
-            }],
-            generationConfig: { maxOutputTokens: maxTokens, temperature: media.length ? 0.1 : 0.35, ...(media.length && options.jsonResponse ? { responseMimeType: "application/json" } : {}) },
-          }),
+          body: JSON.stringify(buildGeminiGenerateContentBody({
+            prompt: groundedPrompt,
+            media,
+            maxTokens,
+            temperature: media.length ? 0.1 : 0.35,
+            jsonResponse: options.jsonResponse,
+          })),
         }, timeout);
       } catch (error) {
         // An aborted request is not proof the key is bad, but retrying the same slow model with
@@ -361,18 +357,9 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
       // part avoids silently truncating OCR output to the first segment. A blocked
       // candidate is not a successful empty transcription and must fall through
       // to the next configured Gemini model/key.
-      if (data?.promptFeedback?.blockReason) {
-        throw new Error(`Gemini blocked the vision request: ${String(data.promptFeedback.blockReason).slice(0, 120)}`);
-      }
-      const candidate = data?.candidates?.[0];
-      if (candidate?.finishReason === "SAFETY" || candidate?.finishReason === "RECITATION") {
-        throw new Error(`Gemini vision response blocked: ${String(candidate.finishReason)}`);
-      }
-      const parts = Array.isArray(candidate?.content?.parts) ? candidate.content.parts : [];
-      const textParts = parts
-        .map((part: { text?: unknown }) => typeof part?.text === "string" ? part.text : "")
-        .filter(Boolean);
-      return textParts.length ? textParts.join("\n") : null;
+      const parsed = readGeminiGenerateContent(data);
+      if (parsed.kind === "blocked") throw new Error(`Gemini vision response blocked: ${parsed.reason}`);
+      return parsed.text;
     }, `gemini:${model}`);
   }
 
