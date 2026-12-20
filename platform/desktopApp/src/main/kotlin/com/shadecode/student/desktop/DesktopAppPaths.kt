@@ -19,7 +19,7 @@ object DesktopAppPaths {
         val base = if (isWindows) {
             environment["LOCALAPPDATA"]
                 ?.takeIf { it.isNotBlank() }
-                ?.let(Path::of)
+                ?.let { Path.of(it) }
                 ?: Path.of(userHome, "AppData", "Local")
         } else {
             Path.of(userHome, ".local", "share")
