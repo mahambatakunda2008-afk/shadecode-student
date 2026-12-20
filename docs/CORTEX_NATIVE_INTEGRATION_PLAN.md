@@ -215,3 +215,13 @@ Cortex is not considered native-ready until Android and Windows launch independe
 - The application router retains Gemini API-key rotation, model selection, model-outage memory, timeout-abort policy, provider breaker scope, budget and telemetry.
 - Tests cover authenticated URL construction, multi-part text output, 503 default cooldown, upstream Retry-After and safety-block handling.
 - The Gemini protocol builder/parser and HTTP adapter are now separated from the application router. The router remains the owner of provider orchestration and environment configuration.
+
+
+## Portable Ollama transport extraction (2026-12-20)
+
+- Added `src/lib/ai-core/ollama-transport.ts`, an environment-independent Ollama `/api/chat` adapter. The caller supplies the endpoint, model, prompt, token limit, timeout and fetch implementation; the adapter owns only request serialization, HTTP status handling and response parsing.
+- Added focused tests for request shape, HTTP failure handling and malformed/missing response content.
+- Updated `src/lib/ai.ts` to delegate its existing local Ollama attempt to the portable adapter. Provider ordering, local-versus-remote policy, breaker state, the 3.5-second cap, overall budget and telemetry remain in the application router.
+- This is a transport extraction, not a claim that Ollama is available on every native device. Android and Windows still need their own local model runtimes and platform adapters.
+- Commits: adapter `6b358ffe26a7d02a3cea7754d888f07a5f0056f5`; tests `dc4e0ef810b3124fcf809f1c8069eb0e1fdd119b`; router integration `03b1b64839c738df53199e7fa103a8610674bb14`.
+- Verification: the new tests and router integration have been committed, but the latest GitHub Actions run is queued. Do not treat this extraction as CI-verified until that run completes successfully.
