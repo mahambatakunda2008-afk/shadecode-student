@@ -63,6 +63,55 @@ class FileLocalLearningStore(private val root: Path) : LocalLearningStore {
         }
 
     override suspend fun saveProgress(progress: LearningProgress) = withContext(Dispatchers.IO) {
+        val previous = readProgress(pathFor("progress", progress.learnerId, progress.lessonId), progress.learnerId, progress.lessonId)
+        val mergedValue = maxOf(previous?.progress ?: 0f, progress.progress).coerceIn(0f, 1f)
+        val merged = progress.copy(
+            completed = previous?.completed == true || progress.completed || mergedValue >= 1f,
+            progress = if (previous?.completed == true || progress.completed || mergedValue >= 1f) 1f else mergedValue,
+            updatedAtEpochMillis = maxOf(progress.updatedAtEpochMillis, previous?.updatedAtEpochMillis ?: 0L),
+            revision = maxOf(progress.revision, (previous?.revision ?: -1L) + 1L),
+            syncPending = true,
+        )
+        writeProgress(merged)
+    }
+
+    override suspend fun getProgress(learnerId: String, lessonId: String): LearningProgress? =
+        withContext(Dispatchers.IO) {
+            readProgress(pathFor("progress", learnerId, lessonId), learnerId, lessonId)
+        }
+
+    override suspend fun listPendingProgress(learnerId: String): List<LearningProgress> =
+        withContext(Dispatchers.IO) {
+            require(learnerId.isNotBlank()) { "Learner id must not be blank" }
+            val directory = root.resolve("progress")
+            if (!Files.isDirectory(directory)) return@withContext emptyList()
+            val pending = mutableListOf<LearningProgress>()
+            Files.list(directory).use { files ->
+                val iterator = files.iterator()
+                while (iterator.hasNext()) {
+                    val path = iterator.next()
+                    if (!Files.isRegularFile(path) || !path.fileName.toString().endsWith(".bin")) continue
+                    runCatching { readProgress(path) }.getOrNull()
+                        ?.takeIf { it.learnerId == learnerId && it.syncPending }
+                        ?.let(pending::add)
+                }
+            }
+            pending.sortedWith(compareBy<LearningProgress> { it.updatedAtEpochMillis }.thenBy { it.lessonId })
+        }
+
+    override suspend fun acknowledgeProgressSync(
+        learnerId: String,
+        lessonId: String,
+        revision: Long,
+    ): Boolean = withContext(Dispatchers.IO) {
+        val current = readProgress(pathFor("progress", learnerId, lessonId), learnerId, lessonId)
+            ?: return@withContext false
+        if (!current.syncPending || current.revision != revision) return@withContext false
+        writeProgress(current.copy(syncPending = false))
+        true
+    }
+
+    private fun writeProgress(progress: LearningProgress) {
         writeRecord(pathFor("progress", progress.learnerId, progress.lessonId)) {
             writeInt(FORMAT_VERSION)
             writeString(progress.learnerId)
@@ -72,29 +121,47 @@ class FileLocalLearningStore(private val root: Path) : LocalLearningStore {
             progress.lastSectionId?.let { writeString(it) }
             writeLong(progress.updatedAtEpochMillis)
             writeLong(progress.revision)
+            writeFloat(progress.progress)
+            writeBoolean(progress.syncPending)
         }
     }
 
-    override suspend fun getProgress(learnerId: String, lessonId: String): LearningProgress? =
-        withContext(Dispatchers.IO) {
-            val path = pathFor("progress", learnerId, lessonId)
-            if (!Files.exists(path)) return@withContext null
-            readRecord(path) {
-                require(readInt() == FORMAT_VERSION) { "Unsupported learning progress format" }
-                val storedLearnerId = readString()
-                val storedLessonId = readString()
-                val completed = readBoolean()
-                val lastSectionId = if (readBoolean()) readString() else null
-                val updatedAt = readLong()
-                val revision = readLong()
-                require(storedLearnerId == learnerId && storedLessonId == lessonId) {
-                    "Learning progress identity does not match its storage key"
-                }
-                LearningProgress(
-                    storedLearnerId, storedLessonId, completed, lastSectionId, updatedAt, revision
-                )
+    private fun readProgress(
+        path: Path,
+        expectedLearnerId: String? = null,
+        expectedLessonId: String? = null,
+    ): LearningProgress? {
+        if (!Files.exists(path)) return null
+        return readRecord(path) {
+            val version = readInt()
+            require(version in 1..FORMAT_VERSION) { "Unsupported learning progress format" }
+            val storedLearnerId = readString()
+            val storedLessonId = readString()
+            val completed = readBoolean()
+            val lastSectionId = if (readBoolean()) readString() else null
+            val updatedAt = readLong()
+            val revision = readLong()
+            // Version 1 records predate remote acknowledgement, so conservatively queue them.
+            val progress = if (version >= 2) readFloat() else if (completed) 1f else 0f
+            val syncPending = if (version >= 2) readBoolean() else true
+            require(expectedLearnerId == null || storedLearnerId == expectedLearnerId) {
+                "Learning progress learner does not match the requested account"
             }
+            require(expectedLessonId == null || storedLessonId == expectedLessonId) {
+                "Learning progress id does not match the requested lesson"
+            }
+            LearningProgress(
+                learnerId = storedLearnerId,
+                lessonId = storedLessonId,
+                completed = completed,
+                lastSectionId = lastSectionId,
+                updatedAtEpochMillis = updatedAt,
+                revision = revision,
+                progress = if (completed) 1f else progress,
+                syncPending = syncPending,
+            )
         }
+    }
 
     private fun readCachedLesson(
         path: Path,
@@ -174,7 +241,7 @@ class FileLocalLearningStore(private val root: Path) : LocalLearningStore {
             .joinToString("") { "%02x".format(it) }
 
     companion object {
-        private const val FORMAT_VERSION = 1
+        private const val FORMAT_VERSION = 2
         private const val MAX_STRING_BYTES = 64 * 1024 * 1024
         private val MAGIC = byteArrayOf(0x53, 0x43, 0x4c, 0x53) // "SCLS"
     }
