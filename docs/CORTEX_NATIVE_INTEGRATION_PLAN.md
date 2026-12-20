@@ -34,7 +34,21 @@ This is now a usable local-chat UI foundation, not complete cross-platform compa
 
 The Cortex repository now defines versioned JSON Schemas for chat requests, responses and errors under `contracts/v1/`. Android now has a Kotlin implementation in `NativeCortexChatContract.kt`, with unit tests for request validation, role restrictions, request/response correlation, execution provenance and stable errors.
 
-The Android client now consumes the local contract types for its in-memory chat flow. The current web route still returns its legacy `{ reply, mode: "live" }` response. The next integration work must adapt the service boundary and add a native authenticated chat transport without routing Android or Windows through the website. CI and emulator verification for the screen and strict contract parser are pending.
+The Android client now consumes the local contract types for its in-memory chat flow. The current web route still returns its legacy `{ reply, mode: "live" }` response. The next integration work must adapt the service boundary and add a native authenticated chat transport without routing Android or Windows through the website. The strict teaching-style parser fix has passed Android unit tests. The latest emulator and Android release workflows are still in progress; do not claim install/launch or release verification until they finish.
+
+## Architecture decisions
+
+- `docs/adr/0001-cortex-intelligence-fabric.md` defines the single cross-platform provider orchestration and authenticated service migration. The canonical native transport is a Supabase Edge Function, but it must use the extracted shared provider core; a second chat-specific provider chain is prohibited.
+- `docs/adr/0002-native-windows-client.md` selects Kotlin/JVM with Compose Multiplatform Desktop for the native Windows client. The existing `.sln` points to missing .NET projects and is stale; it will be retired only after the new Gradle desktop application is verified.
+
+## Latest verification checkpoint (2026-12-20)
+
+- Student CI on commit `9306f8c`: typecheck, lint, test and production build passed; database contract jobs passed (some optional jobs were skipped by workflow conditions).
+- CodeQL on commit `9306f8c`: C/C++, JavaScript/TypeScript and Actions analyses passed.
+- Android unit tests passed on the strict teaching-style parser fix commit `726e2d5`.
+- Android emulator smoke run `50657062569`: debug APK build passed; Pixel 6 install/launch was still running at the checkpoint.
+- Android release run `50657131562`: unit tests passed; instrumentation-test compilation was still running at the checkpoint. APK packaging, emulator launch and signed release artifacts were not yet verified.
+- These workflow results apply to their recorded commit SHAs. Documentation commits after those runs do not change Android source, but a fresh run against the final source commit is still required before release.
 
 ## Target architecture
 
@@ -58,14 +72,14 @@ The Android client now consumes the local contract types for its in-memory chat 
 2. Inventory the existing Android Cortex runtime and map it to the shared contracts. Preserve working native functionality.
 3. Create a platform-neutral contract package and contract tests.
 4. Adapt Android to those contracts and add offline behaviour tests.
-5. Repair the Windows solution references, choose the intended native Windows UI/runtime stack, and build a minimal launchable app before integrating Cortex.
+5. Implement the Kotlin/JVM + Compose Desktop Windows application as defined in ADR 0002; replace the stale .NET solution only after the Gradle app is verified.
 6. Implement Windows local storage and offline Cortex interfaces.
 7. Bring web onto the same contracts and verify capability parity.
 8. Run end-to-end, offline, account-isolation, permission, and recovery tests on each platform.
 
 ## Immediate blockers and release gates
 
-- **Windows buildability:** The current solution references two missing project files. Resolve this before calling Windows native development complete.
+- **Windows buildability:** The current .NET solution references two missing project files. The selected replacement is Kotlin/JVM + Compose Desktop; the desktop app does not yet exist and must be built and verified.
 - **Android runtime inventory:** Confirm which Cortex capabilities are actually implemented in Kotlin source and which are currently only documented or delegated to remote services.
 - **Service authentication:** Verify that the service validates the bearer token server-side. A client-provided user ID is never an identity proof.
 - **End-to-end inference:** The CI test suite is not a live deployment test. Verify a real authenticated request through the deployed service before claiming the live path works.
