@@ -422,10 +422,45 @@ Status: **BLOCKED** pending a complete caller inventory, atomic/fenced generatio
 
 ### 11.4 Remaining source and deployment gaps
 
-- The native focus Edge Function's deployed state, caller inventory and retry behavior have not been established.
+- The native focus Edge Function is deployed ACTIVE (version 3), but its caller inventory and retry behavior have not been established.
 - All callers of `trackStudySession`, `trackExamResult`, `trackLessonCompletion` and `updateStreak` have not yet been reconciled against the account lifecycle.
 - Device-local deletion and offline-device reconnect handling are not implemented or verified by this audit.
 - `daily_focus`, `insights_archive` and `user_cortex` do not have a complete positive writer/consumer disposition in this pass.
 - No production schema, row, Auth user, local device, Storage object, Edge Function or provider state was changed.
 
 The manifest remains **BLOCKED**. The new findings expand the writer inventory; they do not authorise a deletion worker, migration application, account freeze or cleanup.
+
+
+## 12. Deployed Edge Function writer cross-check (read-only, 2026-12-20)
+
+The connected Supabase project's Edge Function registry was inspected, and selected deployed function sources were retrieved. This confirms that some source-defined paths are not hypothetical: they are currently ACTIVE in the inspected project. Registry status is not proof that every external caller is still in use.
+
+### 12.1 Confirmed active focus bypass
+
+- Supabase lists `native-focus-complete` as **ACTIVE, version 3**.
+- Retrieved deployed source confirms it authenticates the user's JWT, upserts `focus_sessions` directly with `user_id = user.id`, then calls `increment_profile_xp` separately.
+- The deployed source contains no read of `account_deletion_lifecycle`, no per-user advisory transaction lock and no call to the account-deletion fence. A freeze that protects only the web `complete_focus_session` RPC would therefore not stop this active native writer.
+- The deployed Edge Function source hash was returned by the Supabase registry; this audit did not deploy or modify the function.
+
+This is a confirmed lifecycle-fence gap, not merely a source/deployment uncertainty. It must be closed before any account freeze or deletion worker is enabled.
+
+### 12.2 Other confirmed active learner-memory writers
+
+The project registry also reports:
+
+- `native-learn-memory`: **ACTIVE, version 2**. Its deployed source reads and writes `learner_brain_events` using the authenticated account's exact `user_id`; it stores learner topic, event type, outcome and metadata. It can be used to append new learning signals after a freeze unless fenced.
+- `native-past-paper-activity`: **ACTIVE, version 1**. Its deployed source inserts `learner_brain_events` rows for completed paper activity with the authenticated account's `user_id`, subject/topic and paper/syllabus metadata.
+- `native-learn-generate`: **ACTIVE, version 15**. Its deployed source reads account-scoped `learner_brain_events` and `topic_mastery` to build learner context, and consumes a per-user AI generation slot. Its complete write/output persistence path and callers require a separate review.
+- `native-task-complete`: **ACTIVE, version 6**. Its deployed source updates the authenticated user's task and calls `insert_canonical_cortex_event` to persist a task-completion Cortex event. The task update and event write are not shown as one transaction in the Edge Function source.
+
+These are additional ingress paths into learner activity and derived state. The account lifecycle fence must cover all deployed native Edge Functions, not just Next.js routes and the exam outbox. The native function list also includes active push/notification functions; their delivery queues and notification rows must be drained or cancelled by exact account ownership before Auth deletion.
+
+### 12.3 Required next verification
+
+1. Inventory every ACTIVE Edge Function and classify whether it reads, creates or mutates account-owned data, derived state, notifications, external provider state or AI usage records.
+2. For each writer, establish the authenticated user identity, service-role use, transaction boundary, idempotency key, retries, and whether the same account lifecycle lock is acquired before the first write.
+3. Add disposable A/B race tests for freeze-versus-native-focus, learner-memory event insertion, task completion, paper activity and generation.
+4. Verify all deployed function versions after any proposed code change; repository source alone is not deployment evidence.
+5. Include device-local state and offline reconnect in the same account-removal policy, without pretending a server-side Auth deletion can remotely erase an offline device.
+
+Status: **BLOCKED**. No Edge Function was deployed, disabled or modified. No production data, schema, Auth account, Storage object, notification or provider identity was changed.
