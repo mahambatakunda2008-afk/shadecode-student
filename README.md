@@ -119,7 +119,7 @@ The product should prove value and retention before aggressive monetization. Pos
 - **Framework:** Next.js App Router + TypeScript
 - **Database/Auth:** Supabase Postgres, RLS and Auth
 - **AI:** routed provider chain with local/cloud research evolving independently of deterministic learning state
-- **Current deployment baseline:** Vercel (migration not approved); Cloud Run container pilot and Cloudflare static/edge path are under evaluation
+- **Hosting direction:** Cloudflare-first web delivery with Supabase services. A production cutover is not yet verified; do not treat Cloudflare as live or Vercel as retired until the deployed SHA, route compatibility, secrets, data flows, and rollback are tested.
 - **PWA:** `@ducanh2912/next-pwa`
 - **Testing:** Vitest
 - **CI:** GitHub Actions

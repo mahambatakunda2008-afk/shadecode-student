@@ -344,3 +344,18 @@ No PR was merged, no database migration was applied, and no production sync was 
 - Updated `docs/EXAM_ATTEMPT_SYNC_CONCURRENCY_CONTRACT.md` to match the implemented database protocol.
 - Commits: migration `7f5b5dea5bef6cee7ede366ec8699f7f733feac1`; SQL regression test `b37dc2f559ce22ede17811fac69ec5c292402303`; contract update `15f3a8148d77ceb9c100a8bf52385870af0c1168`.
 - **Not yet validated or enabled:** SQL test has not been run against a disposable Supabase database. The existing draft #688 client still sends a client revision and uses a non-CAS RPC contract, so it must not be merged or enabled. Next work is the authenticated route, IndexedDB-persisted operation IDs/base revisions, exact-snapshot acknowledgement, cloud/local conflict recovery, and Web/Android regression coverage.
+
+
+## 12. Release execution update (2026-12-20)
+
+The repository's exam-completion outbox has two scheduled GitHub Actions workers. The legacy `process-exam-outbox.yml` worker calls the Vercel application URL, while `process-exam-outbox-supabase.yml` calls the Supabase Edge Function. The Vercel-targeted worker is removed so new scheduled processing no longer deliberately routes through the Vercel application. The Supabase worker remains the single scheduled worker.
+
+The latest inspected scheduled outbox runs failed before making a request because the repository secret `CRON_SECRET` is not configured. This is a configuration/deployment blocker, not a passing worker test. Before relying on exam-result processing in production:
+- Configure the same high-entropy `CRON_SECRET` in GitHub Actions and the deployed Supabase Edge Function environment.
+- Verify the Edge Function is deployed and has `SUPABASE_SERVICE_ROLE_KEY` available.
+- Trigger the worker manually and verify a real, consented test event is claimed, persisted idempotently, and completed.
+- Confirm failure/retry behavior and notification delivery without exposing learner data in logs.
+
+The repository does not yet contain a Cloudflare deployment configuration, and this update does not perform a hosting cutover. The Cloudflare-first hosting target remains unverified until a compatible deployment pipeline, environment configuration, route compatibility checks and rollback path are implemented.
+
+Current platform evidence remains unchanged: Android has a substantial native implementation; complete Web-to-Android capability parity is not verified; Windows native application source is not present in the inspected repository; iOS source is not present. Do not publish these platforms as complete.
