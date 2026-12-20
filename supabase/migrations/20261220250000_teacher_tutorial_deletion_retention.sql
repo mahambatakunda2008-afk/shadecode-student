@@ -31,7 +31,9 @@ alter table public.teacher_tutorials
   add column if not exists author_label text not null default 'ShadeCode teacher',
   add column if not exists author_departed_at timestamptz,
   add column if not exists author_deletion_review_status text not null default 'not_required'
-    check (author_deletion_review_status in ('not_required','manual_review'));
+    check (author_deletion_review_status in ('not_required','manual_review')),
+  add column if not exists published_by_label text not null default 'ShadeCode administrator',
+  add column if not exists published_by_departed_at timestamptz;
 
 alter table public.teacher_tutorial_reviews
   alter column reviewer_id drop not null,
@@ -77,15 +79,52 @@ language plpgsql
 security definer
 set search_path = public, private, pg_temp
 as $$
+declare
+  v_author_departure boolean := false;
+  v_publisher_departure boolean := false;
 begin
-  if old.author_id is not null
-     and new.author_id is null
-     and exists (
-       select 1
-       from private.account_deletion_tutorial_markers m
-       where m.transaction_id = txid_current()
-         and m.user_id = old.author_id
-     ) then
+  v_author_departure :=
+    old.author_id is not null
+    and new.author_id is null
+    and exists (
+      select 1 from private.account_deletion_tutorial_markers m
+      where m.transaction_id = txid_current() and m.user_id = old.author_id
+    );
+  v_publisher_departure :=
+    old.published_by is not null
+    and new.published_by is null
+    and exists (
+      select 1 from private.account_deletion_tutorial_markers m
+      where m.transaction_id = txid_current() and m.user_id = old.published_by
+    );
+
+  if v_author_departure or v_publisher_departure then
+    if (v_author_departure and (
+          new.author_label <> 'Former teacher'
+          or new.author_departed_at is null
+          or new.author_deletion_review_status <> 'manual_review'
+        ))
+       or (not v_author_departure and (
+          new.author_id is distinct from old.author_id
+          or new.author_label is distinct from old.author_label
+          or new.author_departed_at is distinct from old.author_departed_at
+          or new.author_deletion_review_status is distinct from old.author_deletion_review_status
+        )) then
+      raise exception 'Account deletion may only neutralize verified author attribution';
+    end if;
+
+    if (v_publisher_departure and (
+          new.published_by_label <> 'Former administrator'
+          or new.published_by_departed_at is null
+        ))
+       or (not v_publisher_departure and (
+          new.published_by is distinct from old.published_by
+          or new.published_by_label is distinct from old.published_by_label
+          or new.published_by_departed_at is distinct from old.published_by_departed_at
+        )) then
+      raise exception 'Account deletion may only neutralize verified publisher attribution';
+    end if;
+
     if new.title is distinct from old.title
        or new.subject is distinct from old.subject
        or new.topic is distinct from old.topic
@@ -95,11 +134,8 @@ begin
        or new.version is distinct from old.version
        or new.submitted_at is distinct from old.submitted_at
        or new.verified_at is distinct from old.verified_at
-       or new.published_at is distinct from old.published_at
-       or new.published_by is distinct from old.published_by
-       or new.author_label <> 'Former teacher'
-       or new.author_departed_at is null then
-      raise exception 'Account deletion may only neutralize tutorial attribution';
+       or new.published_at is distinct from old.published_at then
+      raise exception 'Account deletion may not alter tutorial content or lifecycle state';
     end if;
     return new;
   end if;
@@ -119,6 +155,8 @@ begin
        or new.author_label is distinct from old.author_label
        or new.author_departed_at is distinct from old.author_departed_at
        or new.author_deletion_review_status is distinct from old.author_deletion_review_status
+       or new.published_by_label is distinct from old.published_by_label
+       or new.published_by_departed_at is distinct from old.published_by_departed_at
        or new.published_at is not null
        or new.published_by is not null then
       raise exception 'Authors cannot transfer or publish tutorials';
@@ -165,6 +203,8 @@ begin
     if new.author_id is distinct from old.author_id
        or new.author_label is distinct from old.author_label
        or new.author_departed_at is distinct from old.author_departed_at
+       or new.published_by_label is distinct from old.published_by_label
+       or new.published_by_departed_at is distinct from old.published_by_departed_at
        or new.title is distinct from old.title
        or new.subject is distinct from old.subject
        or new.topic is distinct from old.topic
@@ -252,11 +292,14 @@ begin
      );
 
   update public.teacher_tutorials
-     set author_id = null,
-         author_label = 'Former teacher',
-         author_departed_at = coalesce(author_departed_at, now()),
-         author_deletion_review_status = 'manual_review'
-   where author_id = old.id;
+     set author_id = case when author_id = old.id then null else author_id end,
+         author_label = case when author_id = old.id then 'Former teacher' else author_label end,
+         author_departed_at = case when author_id = old.id then coalesce(author_departed_at, now()) else author_departed_at end,
+         author_deletion_review_status = case when author_id = old.id then 'manual_review' else author_deletion_review_status end,
+         published_by = case when published_by = old.id then null else published_by end,
+         published_by_label = case when published_by = old.id then 'Former administrator' else published_by_label end,
+         published_by_departed_at = case when published_by = old.id then coalesce(published_by_departed_at, now()) else published_by_departed_at end
+   where author_id = old.id or published_by = old.id;
 
   -- Preserve verdicts, redact free-text reviewer notes conservatively.
   update public.teacher_tutorial_reviews
@@ -290,6 +333,10 @@ comment on column public.teacher_tutorial_reviews.reviewer_label is
   'Neutral reviewer attribution retained after the original reviewer account departs.';
 comment on column public.teacher_tutorial_reviews.note_redacted_at is
   'Timestamp when reviewer free-text was redacted on account departure.';
+comment on column public.teacher_tutorials.published_by_label is
+  'Neutral publisher attribution retained after the publishing administrator departs.';
+comment on column public.teacher_tutorials.published_by_departed_at is
+  'Timestamp when the publishing administrator account departed.';
 
 
 -- A departing author leaves a manual-review hold. A fresh authenticated
