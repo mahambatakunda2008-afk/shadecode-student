@@ -224,8 +224,13 @@ test("lesson quiz: answers survive offline reload and verify after reconnect", a
     const firstConfirm = page.getByRole("button", { name: "Confirm Answer" });
     await expect(firstConfirm).toBeEnabled({ timeout: 10_000 });
     await firstConfirm.click();
-    // Wait for confirm() to finish its IndexedDB commit before reloading.
-    await expect(page.getByRole("button", { name: /^(Next Question|Verify & See Results)$/ })).toBeVisible({ timeout: 15_000 });
+    // The progression control can render while the IndexedDB checkpoint is still saving.
+    // Require it to be enabled before reload so the test cannot interrupt the durable write.
+    const firstProgression = page.getByRole("button", {
+      name: /^(Next Question|Verify & See Results)$/,
+    }).first();
+    await expect(firstProgression).toBeVisible({ timeout: 15_000 });
+    await expect(firstProgression).toBeEnabled({ timeout: 15_000 });
     await page.reload({ waitUntil: "domcontentloaded" });
     await expect(page.getByRole("radiogroup", { name: "Answer options" })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("radio").first()).toHaveAttribute("aria-checked", "true", { timeout: 10_000 });
