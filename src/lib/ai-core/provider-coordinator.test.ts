@@ -75,6 +75,23 @@ describe("runProviderCoordinator", () => {
     expect(result?.value).toBe("recovered");
   });
 
+
+  it("gives the secondary its sequential fallback turn when primary fails before hedge delay", async () => {
+    const order: string[] = [];
+    const result = await runProviderCoordinator({
+      orderedProviders: ["gemini", "groq", "openrouter"],
+      hedgedProviders: ["gemini", "groq"],
+      hedgeDelayMs: 1000,
+      runProvider: async provider => {
+        order.push(provider);
+        return provider === "groq" ? "groq fallback" : null;
+      },
+    });
+    expect(order).toEqual(["gemini", "groq"]);
+    expect(result?.provider).toBe("groq");
+    expect(result?.value).toBe("groq fallback");
+  });
+
   it("returns null after exhausting the ordered providers", async () => {
     const result = await runProviderCoordinator({
       orderedProviders: ["gemini", "groq"],
