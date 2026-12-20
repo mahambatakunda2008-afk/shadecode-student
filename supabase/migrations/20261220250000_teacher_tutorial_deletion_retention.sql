@@ -155,7 +155,7 @@ begin
          (old.status = 'in_review' and new.status in ('verified','changes_requested','rejected'))
          or (
            old.author_deletion_review_status = 'manual_review'
-           and old.status in ('in_review','verified','changes_requested','rejected')
+           and old.status in ('in_review','verified','changes_requested','rejected','published')
            and new.status in ('verified','changes_requested','rejected')
          )
        )
@@ -233,7 +233,7 @@ begin
    and t.author_id = old.id
   where o.bucket_id = 'teacher-media'
     and (storage.foldername(o.name))[1] = old.id::text
-    and (t.id is null or t.status <> 'draft' and t.status <> 'published')
+    and (t.id is null or t.status <> 'draft')
   on conflict (bucket_id, object_name) do nothing;
 
   -- Drafts are unpublished personal work and may be removed. Submitted or
@@ -245,9 +245,18 @@ begin
      set author_id = null,
          author_label = 'Former teacher',
          author_departed_at = coalesce(author_departed_at, now()),
-         author_deletion_review_status =
-           case when status = 'published' then 'not_required' else 'manual_review' end
+         author_deletion_review_status = 'manual_review'
    where author_id = old.id;
+
+  -- Review notes can contain personal details about the departing author.
+  -- Keep verdicts and reviewer attribution, but redact all free text on their tutorials.
+  update public.teacher_tutorial_reviews r
+     set note = null,
+         note_redacted_at = coalesce(r.note_redacted_at, now())
+   where r.note is not null
+     and r.tutorial_id in (
+       select t.id from public.teacher_tutorials t where t.author_id = old.id
+     );
 
   -- Preserve verdicts, redact free-text reviewer notes conservatively.
   update public.teacher_tutorial_reviews
@@ -324,7 +333,7 @@ begin
      or not (
        (v_status = 'in_review' and v_retention_status = 'not_required')
        or (v_retention_status = 'manual_review'
-           and v_status in ('in_review','verified','changes_requested','rejected'))
+           and v_status in ('in_review','verified','changes_requested','rejected','published'))
      )
      or (v_author is null and v_retention_status <> 'manual_review') then
     raise exception 'Tutorial version is no longer eligible for review';
