@@ -190,3 +190,12 @@ Cortex is not considered native-ready until Android and Windows launch independe
 - The router still owns API-key rotation, HTTP transport, timeout handling, model availability tracking, retry/circuit-breaker behavior and telemetry.
 - Unit tests cover text-only requests, bounded labelled media, JSON mode, multi-part responses and blocked/missing content.
 - The OpenAI-compatible and Gemini protocol helpers are portable protocol modules, not a complete provider runtime. Authentication, provider registry and service orchestration remain to be extracted.
+
+## Shared OpenAI-compatible transport extraction
+
+- Added `src/lib/ai-core/chat-completion-transport.ts` as an injectable HTTP adapter around the common chat-completions protocol.
+- It accepts the endpoint, request headers/body, timeout transport and provider-specific error policy as inputs; it does not read environment variables or own credentials.
+- It handles non-success responses, optional bounded error details, configured Retry-After statuses and common response parsing.
+- Groq, OpenRouter, OpenAI and Caimex now use this adapter from the existing application router. Their endpoint URLs, credentials, model selection, custom headers, model fallback settings and retry status rules remain provider-specific at the call site.
+- Tests cover injected transport arguments, successful response parsing, provider-labelled HTTP errors, bounded details and Retry-After normalization.
+- This extraction reduces duplicated HTTP mechanics, but the router still owns provider selection, environment configuration, grounding, telemetry, chain budgeting and provider-specific policy. It is not yet the canonical cross-platform provider runtime.
