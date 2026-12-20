@@ -34,6 +34,44 @@ class SupabaseDesktopSessionProviderTest {
     }
 
     @Test
+    fun packagedSupabaseConfigurationIsUsedWhenRuntimeEnvironmentIsEmpty() {
+        val client = JdkSupabaseAuthClient.fromEnvironment(
+            environment = emptyMap(),
+            packagedConfiguration = mapOf(
+                "supabase.url" to "https://project.supabase.co",
+                "supabase.anonKey" to "public-anon-key",
+            ),
+        )
+        assertIs<JdkSupabaseAuthClient>(client)
+    }
+
+    @Test
+    fun explicitRuntimeSupabaseConfigurationTakesPrecedenceOverPackagedValues() {
+        assertFailsWith<DesktopAuthException> {
+            JdkSupabaseAuthClient.fromEnvironment(
+                environment = mapOf(
+                    "NEXT_PUBLIC_SUPABASE_URL" to "http://insecure.example.test",
+                    "NEXT_PUBLIC_SUPABASE_ANON_KEY" to "runtime-key",
+                ),
+                packagedConfiguration = mapOf(
+                    "supabase.url" to "https://project.supabase.co",
+                    "supabase.anonKey" to "public-anon-key",
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun missingPackagedAndRuntimeSupabaseConfigurationFailsClosed() {
+        assertFailsWith<DesktopAuthException> {
+            JdkSupabaseAuthClient.fromEnvironment(
+                environment = emptyMap(),
+                packagedConfiguration = emptyMap(),
+            )
+        }
+    }
+
+    @Test
     fun signInPersistsOnlyProtectedRefreshCredentialAndReturnsIdentity() = withTempDirectory { root ->
         val client = FakeSupabaseAuthClient()
         val vault = testVault(root)
