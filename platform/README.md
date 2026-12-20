@@ -22,6 +22,8 @@ The shared module now defines `LearnerSessionProvider` and explicit session stat
 
 This is an interface contract, not a working sign-in implementation. The Windows provider still needs to implement the existing Supabase password/refresh flow, store refresh credentials using Windows-protected credential storage, restore sessions safely, and clear credentials on sign-out. Passwords must remain transient and must never be written to the local lesson store or logs. The Android app retains its existing session implementation; a future adapter should bridge it to this contract without duplicating Android credential storage.
 
+See [the Windows authentication implementation plan](desktopApp/AUTHENTICATION_IMPLEMENTATION_PLAN.md) for the traced Android flow, the credential-storage security finding, the Windows implementation boundaries and required tests. In particular, Android Preferences DataStore is durable app-private storage but is not itself an encryption layer; the Windows implementation must not copy that pattern.
+
 ## Build
 
 Requires JDK 17 and Gradle 8.13 or compatible installed Gradle:
@@ -40,7 +42,7 @@ Both the repository CI workflow and Windows Native Foundation workflow now suppo
 
 ## Deliberate limits
 
-This remains an incremental native-client foundation, not a feature-complete Windows client. The desktop shell does not yet authenticate, access Supabase, synchronize offline operations, or integrate Windows calendar/notifications/files. The displayed unknown connectivity state is a contract example, not a live network measurement. The main CI currently has a TypeScript mock-type failure in `src/lib/ai-core/provider-attempt.test.ts`; the test-double typing has been adjusted, but a fresh main-CI run has not yet reported against the latest branch commit.
+This remains an incremental native-client foundation, not a feature-complete Windows client. The desktop shell does not yet authenticate, access Supabase, synchronize offline operations, or integrate Windows calendar/notifications/files. The displayed unknown connectivity state is a contract example, not a live network measurement. The main CI previously reported a TypeScript mock-type failure in `src/lib/ai-core/provider-attempt.test.ts`; the test-double typing has been adjusted, but a fresh main-CI run has not yet reported against the latest branch commit.
 
 The existing Android app remains authoritative and unchanged. Future work must migrate one complete vertical slice at a time. No learner data or production service settings are touched by this module.
 
