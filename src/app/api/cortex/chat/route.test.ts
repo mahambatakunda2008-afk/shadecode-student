@@ -17,7 +17,7 @@ import { POST, buildCortexChatPrompt } from "./route";
 
 describe("Cortex companion chat API", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
     getUserMock.mockResolvedValue("verified-user");
     rateLimitMock.mockResolvedValue(null);
   });
