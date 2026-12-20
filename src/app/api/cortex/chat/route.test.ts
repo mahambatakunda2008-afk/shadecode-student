@@ -45,7 +45,7 @@ describe("Cortex companion chat API", () => {
       execution: { mode: "cloud", offline: false },
     });
     expect(response.headers.get("cache-control")).toBe("no-store");
-    expect(callAIMock).toHaveBeenCalledWith(expect.stringContaining("[USER]\\nExplain feedback loops."), 1200, expect.objectContaining({
+    expect(callAIMock).toHaveBeenCalledWith(expect.stringContaining("[USER]\nExplain feedback loops."), 1200, expect.objectContaining({
       remoteOnly: true,
       userId: "verified-user",
     }));
