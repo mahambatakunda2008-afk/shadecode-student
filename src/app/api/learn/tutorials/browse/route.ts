@@ -29,6 +29,7 @@ export async function GET(request: NextRequest) {
       .from("teacher_tutorials")
       .select("id,title,subject,topic,summary,version,published_at,verified_at")
       .eq("status", "published")
+      .eq("author_deletion_review_status", "not_required")
       .order("published_at", { ascending: false })
       .limit(300);
     if (error) throw error;
