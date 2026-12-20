@@ -258,5 +258,6 @@ Cortex is not considered native-ready until Android and Windows launch independe
 - Added tests for sequential fallback, local-provider priority, delayed hedge-pair execution, successful local short-circuit, rejected provider callbacks and exhausted chains.
 - Integrated the coordinator into the existing `callAI` router for the Gemini/Groq hedge. The current router still owns local Ollama execution and the later OpenRouter, Cloudflare, OpenAI and Caimex fallback phases. This is a staged orchestration extraction, not yet a full migration of the complete provider chain.
 - Commits: coordinator `41b6923f`, tests `8f31a35c`, tuple typing fix `c7a39e5e`, router integration `3532045a`.
+- Follow-up correctness fix: when the primary provider returns an unusable result before the hedge delay, the coordinator now gives the secondary provider its normal sequential fallback turn instead of silently skipping it. Commit: `7f6515e5`.
 - Verification: GitHub Actions must complete for the latest router integration and tests before this checkpoint is marked verified. Do not infer success from a queued or pending run.
 
