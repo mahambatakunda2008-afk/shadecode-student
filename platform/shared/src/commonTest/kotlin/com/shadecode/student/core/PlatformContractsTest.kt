@@ -20,8 +20,6 @@ class PlatformContractsTest {
     fun connectivityHasAnExplicitUnknownState() {
         assertEquals("UNKNOWN", ConnectivityState.UNKNOWN.name)
     }
-}
-
 
     @Test
     fun cachedLessonRequiresLearnerAndVersion() {
@@ -33,7 +31,7 @@ class PlatformContractsTest {
     }
 
     @Test
-    fun learningProgressIsLearnerScopedAndHasMonotonicRevisionField() {
+    fun learningProgressValidatesRevisionAndLearnerScope() {
         val progress = LearningProgress("learner-1", "lesson-1", false, "section-2", 200, 3)
         assertEquals("learner-1", progress.learnerId)
         assertEquals(3, progress.revision)
@@ -41,3 +39,4 @@ class PlatformContractsTest {
             LearningProgress("learner-1", "lesson-1", false, null, 200, -1)
         }
     }
+}
