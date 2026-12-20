@@ -299,10 +299,11 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
                                 }
                             },
                             onProgressSaved = {
-                                services.learningRepository?.syncPendingProgress(state.learner.id) ?: 0
+                                val synced = services.learningRepository?.syncPendingProgress(state.learner.id) ?: 0
                                 pendingSyncCount = withContext(Dispatchers.IO) {
                                     services.localLearningStore.listPendingProgress(state.learner.id).size
                                 }
+                                synced
                             },
                         )
                     }
