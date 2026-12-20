@@ -1,9 +1,44 @@
+import java.util.Properties
+
 plugins {
     id("org.jetbrains.kotlin.jvm")
     id("org.jetbrains.compose")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
 kotlin { jvmToolchain(17) }
+
+val supabaseUrlProvider = providers.gradleProperty("supabaseUrl")
+    .orElse(providers.environmentVariable("NEXT_PUBLIC_SUPABASE_URL"))
+    .orElse("")
+val supabaseAnonKeyProvider = providers.gradleProperty("supabaseAnonKey")
+    .orElse(providers.environmentVariable("NEXT_PUBLIC_SUPABASE_ANON_KEY"))
+    .orElse("")
+val generatedSupabaseConfig = layout.buildDirectory.file(
+    "generated/supabase-config/shadecode-supabase.properties",
+)
+val generateSupabaseConfig by tasks.registering {
+    inputs.property("supabaseUrl", supabaseUrlProvider)
+    inputs.property("supabaseAnonKey", supabaseAnonKeyProvider)
+    outputs.file(generatedSupabaseConfig)
+    doLast {
+        val output = generatedSupabaseConfig.get().asFile
+        output.parentFile.mkdirs()
+        val properties = Properties().apply {
+            setProperty("supabase.url", supabaseUrlProvider.get())
+            setProperty("supabase.anonKey", supabaseAnonKeyProvider.get())
+        }
+        output.outputStream().use { properties.store(it, "Public Supabase client configuration") }
+    }
+}
+
+sourceSets.main {
+    resources.srcDir(layout.buildDirectory.dir("generated/supabase-config"))
+}
+tasks.processResources {
+    dependsOn(generateSupabaseConfig)
+}
+
 dependencies {
     implementation(project(":shared"))
     implementation(compose.desktop.currentOs)
