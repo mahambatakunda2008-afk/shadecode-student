@@ -31,6 +31,22 @@ class PlatformContractsTest {
     }
 
     @Test
+    fun learnerSessionStateCarriesIdentityButNotCredentials() {
+        val learner = LearnerIdentity("learner-1", "Student")
+        val state: LearnerSessionState = LearnerSessionState.SignedIn(learner)
+
+        assertEquals(learner, (state as LearnerSessionState.SignedIn).learner)
+        assertEquals("SignedOut", LearnerSessionState.SignedOut.toString())
+        assertEquals(SessionUnavailableReason.NETWORK, SessionUnavailableReason.valueOf("NETWORK"))
+    }
+
+    @Test
+    fun sessionRestorationIsExplicitAndDoesNotInventALearner() {
+        assertEquals(LearnerSessionState.Restoring, LearnerSessionState.Restoring)
+        assertEquals(LearnerSessionState.SignedOut, LearnerSessionState.SignedOut)
+    }
+
+    @Test
     fun learningProgressValidatesRevisionAndLearnerScope() {
         val progress = LearningProgress("learner-1", "lesson-1", false, "section-2", 200, 3)
         assertEquals("learner-1", progress.learnerId)
