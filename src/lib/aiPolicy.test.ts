@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { groqModelChain, parseRetryAfterMs } from "./ai";
+import { groqModelChain } from "./ai";
+import { buildGroqModelChain, parseRetryAfterMs } from "./ai-core/policy";
 
 describe("AI provider policy primitives", () => {
   it("parses Retry-After delta seconds into milliseconds", () => {
@@ -22,11 +23,12 @@ describe("AI provider policy primitives", () => {
   });
 
   it("keeps the default Groq fallback order deterministic", () => {
+    expect(buildGroqModelChain("")).toEqual(["openai/gpt-oss-120b", "openai/gpt-oss-20b"]);
     expect(groqModelChain("")).toEqual(["openai/gpt-oss-120b", "openai/gpt-oss-20b"]);
   });
 
   it("puts an explicit Groq model override first without duplicating it", () => {
-    expect(groqModelChain("openai/gpt-oss-20b")).toEqual([
+    expect(buildGroqModelChain("openai/gpt-oss-20b")).toEqual([
       "openai/gpt-oss-20b",
       "openai/gpt-oss-120b",
     ]);
