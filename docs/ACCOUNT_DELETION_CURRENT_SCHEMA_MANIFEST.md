@@ -495,3 +495,31 @@ The absence of the lifecycle table and atomic exam processor is consistent with 
 This is another confirmed gap in the live writer graph. The future lifecycle migration must cover this native RPC and any other exam completion path, with transaction-level A/B race tests and idempotent retry behavior.
 
 The manifest remains **BLOCKED**. The active deployed worker/function versions, live catalog objects and branch source have now been distinguished explicitly. No production migrations, function deployments, account freezes, deletions, Storage cleanup or provider changes were performed.
+
+
+### 12.6 Active push and engagement workers are additional lifecycle writers
+
+The Supabase registry reports these functions as ACTIVE in the inspected project:
+
+- `generate-learning-engagement`: version 1.
+- `dispatch-push-outbox`: version 3.
+- `send-push-notification`: version 6.
+- `register-push-device`: version 1.
+
+Observed behavior:
+
+- `generate-learning-engagement` scans active learner profiles, reads notification preferences, unfinished lessons and (when no unfinished lesson is found) the latest `daily_focus` recommendation, then inserts personalised `app_notifications` using the service-role client. It has no lifecycle-state check in the retrieved source. It is a background writer that can recreate a departing user's notification after a cleanup snapshot.
+- `dispatch-push-outbox` claims push jobs through `claim_push_delivery_outbox`, sends them through `send-push-notification`, and finishes/retries the lease.
+- The live `claim_push_delivery_outbox` function claims queued/retry/expired-processing jobs without checking account lifecycle state. The live `finish_push_delivery_outbox` function can mark a claimed job sent or retry it; neither function checks a frozen account.
+- `send-push-notification` resolves the notification, reads the owning user's notification preferences and device tokens, then sends to Firebase Cloud Messaging. A delivery already in flight is an external side effect and cannot be made atomic with a PostgreSQL freeze by simply changing a row afterwards.
+- `register-push-device` writes or deletes `push_device_tokens` through a service-role client after authenticating the user. A frozen account must not be able to re-register a device token during deletion.
+
+Deletion implications:
+
+1. Fence engagement generation before it inserts a notification for a frozen account.
+2. Resolve push job ownership through `notification_id -> app_notifications.user_id`; do not guess an owner column on the outbox.
+3. Stop new push claims for frozen users, invalidate outstanding leases, and wait for in-flight deliveries to settle or explicitly record their external outcome before deleting tokens/notifications.
+4. Prevent device-token registration after freeze; revoke tokens only for the exact departing account and preserve other accounts' devices.
+5. Test freeze-versus-engagement, freeze-versus-claim, freeze-after-claim/before-send, retry-after-freeze and token-registration races. External FCM delivery must be treated as a separate irreversible boundary.
+
+Status: **BLOCKED**. The active push/engagement worker graph and live claim/finish RPCs are not lifecycle-fenced in the inspected deployment. No notification, push token, outbox row or provider state was modified.
