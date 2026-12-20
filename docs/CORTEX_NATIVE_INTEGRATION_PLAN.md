@@ -139,3 +139,11 @@ Cortex is not considered native-ready until Android and Windows launch independe
 - `src/lib/ai.ts` now delegates its provider timeout calculation to the portable policy. Environment-based provider discovery, clock ownership and attempted-provider state remain in the app orchestrator.
 - Commits: `09e694f` (portable budget policy), `85d987b` (policy tests), `e23ee71` (router integration).
 - The attempt-helper CI for final source commit `371e82c` was queued at the time of this update. The budget-policy commits also require a fresh CI run. Do not mark either extraction verified until their tests, typecheck, lint and production build pass.
+
+### Portable provider planning extraction (2026-12-20)
+
+- Added `src/lib/ai-core/provider-plan.ts`, a runtime-portable policy that converts an explicit provider-configuration snapshot into the existing ordered provider list, the eligible shared-budget provider list, and the Gemini/Groq hedge pair.
+- Added unit coverage for provider ordering, media restrictions, remote-only behaviour, budget-sharing eligibility, and the hedge pair.
+- `src/lib/ai.ts` now builds this plan from server configuration and uses it to gate provider execution and populate the shared timeout-budget policy. Provider transports, authentication, environment access, telemetry, and orchestration remain in the application adapter; this extraction does not yet make the whole router Deno-ready.
+- The existing Vercel AI Gateway remains an optional provider adapter, not a required hosting/runtime dependency. Direct providers remain configured independently.
+- Verification status: source and tests are committed, but the workflow for this commit must pass before this extraction is marked CI-verified.
