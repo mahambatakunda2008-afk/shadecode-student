@@ -200,7 +200,7 @@ internal class JdkSupabaseAuthClient(
             val properties = java.util.Properties()
             JdkSupabaseAuthClient::class.java
                 .getResourceAsStream("/shadecode-supabase.properties")
-                ?.use(properties::load)
+                ?.use { stream -> properties.load(stream) }
             return mapOf(
                 "supabase.url" to properties.getProperty("supabase.url").orEmpty(),
                 "supabase.anonKey" to properties.getProperty("supabase.anonKey").orEmpty(),
