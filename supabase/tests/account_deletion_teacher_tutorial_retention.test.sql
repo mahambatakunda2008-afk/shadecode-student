@@ -109,8 +109,8 @@ begin
       and cleanup_status='manual_review'
   ) then raise exception 'Unlinked media was not held for manual review'; end if;
 
-  if exists (select 1 from storage.objects where bucket_id='teacher-media' and name like '60000000-0000-0000-0000-000000000001/%') then
-    raise exception 'Migration must not delete Storage objects directly';
+  if (select count(*) from storage.objects where bucket_id='teacher-media' and name like '60000000-0000-0000-0000-000000000001/%') <> 4 then
+    raise exception 'Migration must leave Storage objects untouched for the later exact-key cleanup worker';
   end if;
 end
 $$;
