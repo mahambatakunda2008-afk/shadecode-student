@@ -7,7 +7,8 @@ insert into auth.users(id) values
  ('10000000-0000-0000-0000-000000000001'), -- teacher A
  ('10000000-0000-0000-0000-000000000002'), -- learner B
  ('10000000-0000-0000-0000-000000000003'), -- teacher C
- ('10000000-0000-0000-0000-000000000004'); -- learner D
+ ('10000000-0000-0000-0000-000000000004'), -- learner D
+ ('10000000-0000-0000-0000-000000000005'); -- attendance marker E
 
 insert into public.teacher_learner_conversations
  (id,teacher_id,learner_id,teacher_label,learner_label,status)
@@ -80,27 +81,27 @@ end $$;
 -- must not erase the session or another learner's attendance.
 insert into public.school_attendance_sessions
  (id,created_by,updated_by,attendance_date)
-values ('40000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000003',date '2026-12-20');
+values ('40000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000005','10000000-0000-0000-0000-000000000005',date '2026-12-20');
 insert into public.school_attendance_records
  (id,session_id,learner_id,marked_by,attendance_status,note)
 values
- ('50000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000003','present',''),
- ('50000000-0000-0000-0000-000000000002','40000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000003','absent','');
+ ('50000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000005','present',''),
+ ('50000000-0000-0000-0000-000000000002','40000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000005','absent','');
 
 update public.school_attendance_sessions
 set created_by=null,updated_by=null,
     created_by_label='Former school staff',updated_by_label='Former school staff'
-where created_by='10000000-0000-0000-0000-000000000003'
-   or updated_by='10000000-0000-0000-0000-000000000003';
+where created_by='10000000-0000-0000-0000-000000000005'
+   or updated_by='10000000-0000-0000-0000-000000000005';
 update public.school_attendance_records
 set marked_by=null,marked_by_label='Former school staff'
-where marked_by='10000000-0000-0000-0000-000000000003';
+where marked_by='10000000-0000-0000-0000-000000000005';
 update public.school_attendance_records
 set learner_id=null,learner_label='Former learner'
 where learner_id='10000000-0000-0000-0000-000000000003';
-delete from auth.users where id='10000000-0000-0000-0000-000000000003';
+delete from auth.users where id='10000000-0000-0000-0000-000000000005';
 
-do $$
+do $
 begin
  if (select count(*) from public.school_attendance_sessions where id='40000000-0000-0000-0000-000000000001')<>1 then
    raise exception 'staff departure deleted attendance session';
