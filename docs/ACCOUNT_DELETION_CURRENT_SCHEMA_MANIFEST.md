@@ -541,3 +541,73 @@ Additional deployed-source and live-RPC checks:
 The above functions show that the current writer inventory must include native lesson memory, past-paper activity, task completion, AI rate-limit state and native exam paper creation, not only the obvious account-data tables. External AI requests and provider-side logs also need to be stopped/reconciled before the final deletion snapshot.
 
 Status: **BLOCKED**. No deployed function or RPC was modified. The registry/source inspection did not establish all callers, retries, scheduled invocations or provider retention for these functions.
+
+
+## 13. Full active Edge Function registry and database-trigger cross-check (read-only, 2026-12-20)
+
+The connected Supabase registry was enumerated in full. It returned **15 ACTIVE Edge Functions**. Each deployed source was retrieved and checked for table/RPC targets. This is a deployment snapshot, not proof that every scheduled trigger or external caller is known.
+
+### 13.1 Active Edge Function inventory
+
+| Active function | Version | Observed account/data behavior | Lifecycle finding |
+|---|---:|---|---|
+| `native-learn-memory` | 2 | Reads profiles/subjects and inserts `learner_brain_events` | No lifecycle check found |
+| `process-exam-outbox` | 6 | Calls score/mastery/analytics/cache/notification functions, then claim/finish outbox RPCs | Deployed source is older multi-step processor; branch atomic processor is absent live |
+| `cortex-ai-health` | 5 | Health endpoint; no database table/RPC target found in source scan | No account row write observed; provider/telemetry behavior still requires review |
+| `cortex-gemini-probe` | 3 | Gemini probe; no database table/RPC target found in source scan | No account row write observed; request/provider logging and caller context remain to review |
+| `native-focus-complete` | 3 | Upserts `focus_sessions`, separately increments profile XP | No lifecycle check found |
+| `native-exam-sim` | 8 | Creates `native_exam_papers`; consumes AI generation slot; calls native exam completion RPC | Completion RPC has no lifecycle lock; paper creation also unfenced |
+| `native-task-complete` | 6 | Updates `tasks`; calls canonical Cortex event RPC; reads curriculum data | Separate task/event writes; no lifecycle check found |
+| `register-push-device` | 1 | Upserts/deletes `push_device_tokens` | No lifecycle check found |
+| `native-cortex-verify` | 3 | Reads learner profile/curriculum/mastery/events; consumes AI generation slot | Rate-limit row write has no lifecycle check |
+| `send-push-notification` | 6 | Reads notification/preferences/device tokens and sends FCM; can prune invalid device tokens | External delivery is not transactional with account freeze |
+| `generate-learning-engagement` | 1 | Reads profiles, preferences, lessons and daily-focus; inserts `app_notifications` | Background notification writer has no lifecycle check |
+| `dispatch-push-outbox` | 3 | Claims, sends and finishes push delivery jobs | Live claim/finish functions have no lifecycle check |
+| `native-learn-generate` | 15 | Reads learner events/mastery and consumes AI generation slot | Per-user rate-limit row write has no lifecycle check; generation outputs/callers need full trace |
+| `native-past-paper-activity` | 1 | Reads papers/syllabi and inserts `learner_brain_events` | No lifecycle check found |
+| `native-exam-paper` | 4 | Reads profiles/subjects/past papers and uses `past-papers` Storage | Exact generated object ownership/cleanup and upload cancellation need review |
+
+The source scan found no literal lifecycle table, freeze RPC or advisory lock reference in these active Edge Function sources. Some functions call database RPCs, so the database definitions were separately inspected where relevant. No function was deployed, disabled or modified.
+
+### 13.2 Authenticated offline-sync RPC is a high-priority write ingress
+
+Live database catalog and routine grants establish:
+
+- `public.apply_sync_mutation(text,text,text,jsonb,bigint,bigint,text)` is executable by the `authenticated` role.
+- It accepts only `tasks`, `subjects` and `learn_lessons`, derives the account from `auth.uid()`, and checks record ownership.
+- It performs create/update/delete operations on those tables and updates `sync_revisions`.
+- It uses per-record optimistic versioning, but it does **not** check `account_deletion_lifecycle` or acquire the account lifecycle advisory lock.
+
+This is a direct authenticated write ingress, not merely a background job. A user/device that remains authenticated during a deletion freeze could continue syncing task, subject or lesson changes unless this RPC is fenced. A snapshot taken before queued offline mutations arrive would be incomplete.
+
+Required treatment:
+1. Make lifecycle state and sync mutation serialize on the same per-user transaction lock.
+2. Reject new mutations for frozen users before any revision or domain-row write.
+3. Drain or explicitly cancel already queued mutations, with deterministic device/client version handling.
+4. Test create/update/delete for all three stores racing against freeze, including delayed offline reconnect and duplicate retries.
+5. Preserve the existing ownership and conflict semantics.
+
+### 13.3 Database trigger graph adds hidden writes and shared-content side effects
+
+The live `information_schema.triggers` inventory shows important trigger-driven behavior:
+
+- `learn_lessons` inserts/updates create traction events; completion transitions create Cortex events; lesson changes are recorded for native sync; curriculum objectives are synchronised; and sufficiently complete lessons can be copied into `lesson_library`.
+- `focus_sessions` insert/update can create notifications.
+- `cortex_insights` inserts create notifications.
+- `app_notifications` inserts enqueue push delivery rows.
+- `profiles` insert/update synchronises subject catalog and leaderboard projections.
+- `teacher_learner_messages`, `school_announcement_recipients`, `teacher_tutorial_reviews`, `lesson_quiz_attempts`, `study_plans` and `user_achievements` have notification-producing triggers.
+
+These triggers execute within the transaction of their parent write, but they do not independently establish that the account is active. The lifecycle gate must therefore sit at the database write boundary or be enforced by every relevant writer/RPC, and the trigger's secondary rows must be included in deletion/retention classification.
+
+A particularly important shared-content rule: `publish_lesson_to_library` can copy lesson title/topic/blocks/search text into shared `lesson_library` after a learner's lesson reaches the configured progress/content threshold. Deletion must trace source provenance and classify the published copy before deleting the private source. It must not assume every generated lesson is purely private or delete shared library material by a broad user predicate.
+
+### 13.4 RPC privilege and boundary observations
+
+- `apply_sync_mutation` and `insert_canonical_cortex_event` are executable by `authenticated`.
+- The examined worker claim/finish RPCs, native exam completion RPC and native AI generation-slot RPC are executable by `service_role` and `postgres`, not `authenticated` in the live routine grants. Their Edge Function callers still need lifecycle enforcement because service-role calls bypass ordinary RLS.
+- `insert_canonical_cortex_event` checks `auth.uid() = p_user_id`, but has no lifecycle check. It inserts a `cortex_events` row; its trigger invalidates/rebuilds recommendation cache state.
+- `complete_native_exam_attempt` is SECURITY DEFINER and performs score, topic mastery, learning analytics and paper-completion writes in one transaction, but it does not acquire the account lifecycle lock. It needs a shared-lock/frozen-state check at the start of the same transaction.
+- `consume_native_ai_generation_slot` is SECURITY DEFINER and writes `native_ai_generation_limits` by supplied user ID, without lifecycle validation. Only trusted service-role callers currently have execute permission in the inspected catalog, but all deployed callers must be fenced.
+
+Status: **BLOCKED**. The active registry, authenticated sync ingress and trigger graph expand the writer inventory substantially. This section does not claim the full 95-table inventory is complete, nor that every application writer, scheduled invocation, Storage object, external processor or offline client has been reconciled.
