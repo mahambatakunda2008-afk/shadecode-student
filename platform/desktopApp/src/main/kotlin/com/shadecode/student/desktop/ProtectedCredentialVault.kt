@@ -30,7 +30,7 @@ data class StoredLearnerCredentials(
 }
 
 /** Boundary around an operating-system data protection facility. */
-internal interface CredentialProtector {
+interface CredentialProtector {
     fun protect(plaintext: ByteArray): ByteArray
     fun unprotect(ciphertext: ByteArray): ByteArray
 }
@@ -74,23 +74,30 @@ class ProtectedCredentialVault(
         } finally {
             plaintext.fill(0)
         }
-        require(protectedBytes.isNotEmpty()) { "Credential protection returned empty data." }
-        writeAtomically(protectedBytes)
-        protectedBytes.fill(0)
+        try {
+            require(protectedBytes.isNotEmpty()) { "Credential protection returned empty data." }
+            writeAtomically(protectedBytes)
+        } finally {
+            protectedBytes.fill(0)
+        }
     }
 
     suspend fun load(): StoredLearnerCredentials? = withContext(Dispatchers.IO) {
         val path = credentialFile
         if (!Files.exists(path)) return@withContext null
-        val encrypted = Files.readAllBytes(path)
-        require(encrypted.isNotEmpty() && encrypted.size <= MAX_PROTECTED_BYTES) {
+        val fileSize = Files.size(path)
+        require(fileSize in 1..MAX_PROTECTED_BYTES.toLong()) {
             "Protected credential record has an invalid size."
         }
-        val plaintext = protector.unprotect(encrypted)
+        val encrypted = Files.readAllBytes(path)
         try {
-            decode(plaintext)
+            val plaintext = protector.unprotect(encrypted)
+            try {
+                decode(plaintext)
+            } finally {
+                plaintext.fill(0)
+            }
         } finally {
-            plaintext.fill(0)
             encrypted.fill(0)
         }
     }
