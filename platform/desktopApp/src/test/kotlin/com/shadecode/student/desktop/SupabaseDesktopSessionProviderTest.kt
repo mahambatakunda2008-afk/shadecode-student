@@ -176,7 +176,7 @@ class SupabaseDesktopSessionProviderTest {
         assertTrue(client.receivedPassword == "wrong-password")
     }
 
-    private class FakeSupabaseAuthClient : SupabaseAuthClient {
+    private inner class FakeSupabaseAuthClient : SupabaseAuthClient {
         var receivedPassword: String? = null
         var receivedRefreshToken: String? = null
         var refreshCalls: Int = 0
