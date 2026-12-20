@@ -2,8 +2,6 @@ import type { Metadata, Viewport } from "next";
 import { Michroma } from "next/font/google";
 import "./globals.css";
 import "./brand-polish.css";
-import { Analytics } from "@vercel/analytics/react";
-import { SpeedInsights } from "@vercel/speed-insights/next";
 import { BandwidthProvider } from "@/contexts/BandwidthContext";
 import { ThemeContextProvider } from "@/contexts/ThemeContext";
 import { RouteNavigationGuard } from "@/components/layout/RouteNavigationGuard";
@@ -19,7 +17,6 @@ import { IosStandaloneSafeArea } from "@/components/layout/IosStandaloneSafeArea
 const michroma = Michroma({ weight: "400", subsets: ["latin"], variable: "--font-brand" });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://shadecodestudent.vercel.app"),
   title: { default: "Shadecode Student", template: "%s — Shadecode Student" },
   description: "AI-powered learning platform for students. Study smarter. Live sharper.",
   keywords: ["Shadecode Student", "AI learning platform", "Computer Science", "A Level", "AS Level", "Zimbabwe students", "education"],
@@ -27,7 +24,7 @@ export const metadata: Metadata = {
   creator: "Shadecode",
   alternates: { canonical: "/" },
   manifest: "/manifest.json",
-  openGraph: { type: "website", locale: "en_US", url: "https://shadecodestudent.vercel.app", siteName: "Shadecode Student", title: "Shadecode Student", description: "Study smarter. Live sharper. An AI-powered learning platform for students.", images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "Shadecode Student — Study smarter. Live sharper." }] },
+  openGraph: { type: "website", locale: "en_US", siteName: "Shadecode Student", title: "Shadecode Student", description: "Study smarter. Live sharper. An AI-powered learning platform for students.", images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "Shadecode Student — Study smarter. Live sharper." }] },
   twitter: { card: "summary_large_image", title: "Shadecode Student", description: "Study smarter. Live sharper.", images: ["/og-image.png"] },
   appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Shadecode Student" },
   icons: {
@@ -83,8 +80,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <PWAInstallPrompt />
             <InAppSurvey />
             <TractionBootstrap />
-            <Analytics />
-            <SpeedInsights />
           </BandwidthProvider>
         </ThemeContextProvider>
       </body>
