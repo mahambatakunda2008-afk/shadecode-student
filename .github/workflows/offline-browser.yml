@@ -6,6 +6,18 @@ name: Offline navigation checks
 # Legacy web-client verification only. Student release checks run against the native Android app.
 # Run manually with an explicitly supplied web URL when a web build is intentionally under test.
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "e2e/offline/**"
+      - "src/**"
+      - "public/**"
+      - "supabase/**"
+      - "middleware.ts"
+      - "next.config.*"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/offline-browser.yml"
   workflow_dispatch:
     inputs:
       base_url:
@@ -23,11 +35,34 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci --ignore-scripts
+      - run: npm run generate:brand
       - run: npx playwright install --with-deps chromium
+
+      - name: Build the PR's production web app
+        if: github.event_name == 'pull_request'
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: npm run build
+
+      - name: Start the PR's local production server
+        if: github.event_name == 'pull_request'
+        run: |
+          npm run start -- --hostname 127.0.0.1 > /tmp/shadecode-next.log 2>&1 &
+          echo $! > /tmp/shadecode-next.pid
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:3000/ >/dev/null; then
+              echo "BASE_URL=http://127.0.0.1:3000" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/shadecode-next.log
+          exit 1
 
       - name: Run offline navigation checks
         env:
-          BASE_URL: ${{ inputs.base_url }}
+          BASE_URL: ${{ github.event_name == 'pull_request' && 'http://127.0.0.1:3000' || inputs.base_url }}
           E2E_EMAIL: ${{ secrets.E2E_EMAIL }}
           E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
         run: npx playwright test e2e/offline --reporter=github,list --retries=0
