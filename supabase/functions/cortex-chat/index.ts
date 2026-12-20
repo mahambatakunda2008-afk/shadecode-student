@@ -13,6 +13,15 @@ import { requestCloudflareAi } from "../../../src/lib/ai-core/cloudflare-ai.ts";
 const MAX_BODY_BYTES = 24_000;
 const MAX_OUTPUT_TOKENS = 1_200;
 const MAX_CHAIN_MS = 26_000;
+const providerBreakers = new Map<ProviderId, ReturnType<typeof createCircuitBreaker>>();
+function breakerFor(provider: ProviderId) {
+  let breaker = providerBreakers.get(provider);
+  if (!breaker) {
+    breaker = createCircuitBreaker({ failureThreshold: 3, windowMs: 60_000, openMs: 20_000 });
+    providerBreakers.set(provider, breaker);
+  }
+  return breaker;
+}
 const PER_PROVIDER_MAX_MS = 6_500;
 const corsHeaders = {
   "access-control-allow-origin": "*",
@@ -178,8 +187,7 @@ Deno.serve(async (req: Request) => {
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
-  if (!supabaseUrl || !serviceRoleKey || !anonKey) {
+  if (!supabaseUrl || !serviceRoleKey) {
     return json({ error: { code: "service_unavailable", message: "Cortex is temporarily unavailable.", retryable: true } }, 503);
   }
 
@@ -255,7 +263,7 @@ Deno.serve(async (req: Request) => {
         geminiPhaseShare: 0.6,
       });
       if (timeoutMs <= 0) return null;
-      const breaker = createCircuitBreaker({ failureThreshold: 2, windowMs: 30_000, openMs: 15_000 });
+      const breaker = breakerFor(provider);
       return executeProviderAttempt({
         canAttempt: () => Date.now() - startedAt < MAX_CHAIN_MS,
         breaker,
