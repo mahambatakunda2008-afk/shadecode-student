@@ -1,7 +1,5 @@
 import { NextResponse } from "next/server";
 import { createClient as createSupabaseServiceClient } from "@supabase/supabase-js";
-import { updateCortexFromExam } from "@/lib/cortex";
-import { normalizeLearningContextLabel } from "@/lib/intelligence/learningContextKey";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -56,6 +54,7 @@ async function processOutbox(req: Request) {
 
   let completed = 0;
   let failed = 0;
+  let cancelled = 0;
 
   for (const job of jobs ?? []) {
     const payload = job.payload as OutboxPayload;
@@ -70,93 +69,14 @@ async function processOutbox(req: Request) {
         throw new Error("Outbox payload failed validation");
       }
 
-      await updateCortexFromExam({
-        userId: job.user_id,
-        subject: payload.subject,
-        score: payload.score,
-        maxScore: payload.maxScore,
-        eventId: payload.eventId,
-      });
-
-      const scoreIdentity = `attempt:${job.attempt_id}`;
-      const { error: memoryError } = await svc.rpc("record_exam_score", {
-        p_user_id: job.user_id,
-        p_score: {
-          examId: payload.examId,
-          submissionIdentity: scoreIdentity,
-          subject: payload.subject,
-          score: payload.score,
-          totalMarks: payload.maxScore,
-          percentage: payload.percentage,
-          grade: payload.grade,
-          weakAreas: payload.weakAreas ?? [],
-          strongAreas: payload.strongAreas ?? [],
-          date: new Date().toISOString(),
-        },
-      });
-      if (memoryError) throw new Error(`Cortex score memory: ${memoryError.message}`);
-
-      for (const topicScore of payload.topicScores ?? []) {
-        if (
-          !topicScore ||
-          typeof topicScore.topic !== "string" ||
-          !topicScore.topic.trim() ||
-          !Number.isFinite(topicScore.percentage) ||
-          topicScore.percentage < 0 ||
-          topicScore.percentage > 100
-        ) {
-          throw new Error("Exam topic mastery payload failed validation");
-        }
-        const { error: projectionError } = await svc.rpc("project_exam_topic_mastery", {
-          p_user_id: job.user_id,
-          p_attempt_id: job.attempt_id,
-          p_subject: normalizeLearningContextLabel(payload.subject),
-          p_topic: normalizeLearningContextLabel(topicScore.topic),
-          p_percentage: topicScore.percentage,
-          p_observed_at: new Date().toISOString(),
-          p_syllabus_id: payload.syllabusId ?? null,
-          p_curriculum_topic_key: topicScore.curriculumTopicKey ?? null,
-        });
-        if (projectionError) {
-          throw new Error(`Topic mastery projection (${topicScore.topic}): ${projectionError.message}`);
-        }
-      }
-
-      const { error: analyticsError } = await svc.rpc("record_exam_completion_analytics", {
-        p_user_id: job.user_id,
-        p_event_id: payload.eventId,
-        p_attempt_id: job.attempt_id,
-        p_subject: payload.subject,
-        p_percentage: payload.percentage,
-        p_time_spent: Math.max(0, Math.floor(payload.timeTaken)),
-        p_metadata: {
-          examId: payload.examId,
-          difficulty: payload.difficulty ?? null,
-          score: payload.score,
-          maxScore: payload.maxScore,
-          grade: payload.grade,
-          weakAreas: payload.weakAreas ?? [],
-          strongAreas: payload.strongAreas ?? [],
-          topicCount: payload.topicScores?.length ?? 0,
-        },
-      });
-      if (analyticsError) throw new Error(`Exam analytics persistence: ${analyticsError.message}`);
-
-      const { error: invalidationError } = await svc.rpc("invalidate_recommendation_cache", {
-        p_user_id: job.user_id,
-        p_event_id: payload.eventId,
-      });
-      if (invalidationError) {
-        throw new Error(`Recommendation cache invalidation: ${invalidationError.message}`);
-      }
-
-      const { data: finished, error: finishError } = await svc.rpc("finish_exam_completion_outbox", {
+      const { data: processed, error: processError } = await svc.rpc("process_exam_completion_outbox", {
         p_id: job.id,
         p_claim_token: job.claim_token,
-        p_error: null,
       });
-      if (finishError || finished !== true) {
-        throw new Error(finishError?.message || "Outbox completion lease was lost");
+      if (processError) throw new Error(processError.message);
+      if (processed !== true) {
+        cancelled += 1;
+        continue;
       }
       completed += 1;
     } catch (error) {
@@ -175,6 +95,7 @@ async function processOutbox(req: Request) {
     claimed: jobs?.length ?? 0,
     completed,
     failed,
+    cancelled,
   });
 }
 
