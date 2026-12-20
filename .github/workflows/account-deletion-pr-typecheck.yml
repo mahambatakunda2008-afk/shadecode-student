@@ -5,6 +5,7 @@ on:
     branches: [fix/account-deletion-outbox-fence]
     paths:
       - "src/app/api/teacher/tutorials/**"
+      - "src/app/api/learn/tutorials/**"
       - "src/app/teacher/tutorials/review/TutorialReviewClient.tsx"
       - "src/lib/ai-core/**"
       - "package.json"
@@ -14,6 +15,7 @@ on:
     branches: [main]
     paths:
       - "src/app/api/teacher/tutorials/**"
+      - "src/app/api/learn/tutorials/**"
       - "src/app/teacher/tutorials/review/TutorialReviewClient.tsx"
       - "src/lib/ai-core/**"
       - "package.json"
