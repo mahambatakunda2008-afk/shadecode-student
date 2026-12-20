@@ -10,7 +10,6 @@ import { ProviderRequestError } from "@/lib/ai-core/provider-error";
 import { runHedgedAttempts } from "@/lib/ai-core/hedge";
 import { executeProviderAttempt } from "@/lib/ai-core/provider-attempt";
 import { buildChatCompletionsBody, readChatCompletionText } from "@/lib/ai-core/chat-completions";
-import { buildGeminiGenerateContentBody, readGeminiGenerateContent } from "@/lib/ai-core/gemini-content";
 import { requestChatCompletion } from "@/lib/ai-core/chat-completion-transport";
 import { requestCloudflareAi } from "@/lib/ai-core/cloudflare-ai";
 import { requestGeminiContent } from "@/lib/ai-core/gemini-transport";
