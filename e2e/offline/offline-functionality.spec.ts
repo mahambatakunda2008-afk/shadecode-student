@@ -2,6 +2,7 @@ import { test, devices, expect, type Locator, type Page } from "@playwright/test
 import fs from "node:fs";
 import { signIn } from "../learn/auth";
 import { classify, visitThenGoOffline, clock } from "./helpers";
+import { installOfflineLessonFixture } from "./lesson-fixture";
 
 /**
  * Offline FUNCTIONALITY, not just page loading: use the features with the network off, reload offline to prove the
@@ -141,6 +142,7 @@ test("focus: timer starts and counts down offline", async ({ page, context }) =>
 test("lesson: read and navigate a saved lesson offline", async ({ page, context }) => {
   test.setTimeout(180_000);
   await signIn(page);
+  await installOfflineLessonFixture(page);
   const row: Record<string, unknown> = { page: "lesson offline reading" };
   try {
     // Completed lessons show a Completed badge instead of a Mark Complete button.
@@ -183,6 +185,7 @@ test("lesson: read and navigate a saved lesson offline", async ({ page, context 
 test("lesson quiz: answers survive offline reload and verify after reconnect", async ({ page, context }) => {
   test.setTimeout(240_000);
   await signIn(page);
+  await installOfflineLessonFixture(page);
   const row: Record<string, unknown> = { page: "lesson quiz offline recovery and reconnect" };
   try {
     const found = await findUsableLesson(page, "/quiz", (p) => p.getByRole("radiogroup", { name: "Answer options" }));
@@ -310,6 +313,7 @@ test("lesson quiz: answers survive offline reload and verify after reconnect", a
 test("lesson quiz: retake creates a fresh attempt without losing the previous result", async ({ page }) => {
   test.setTimeout(240_000);
   await signIn(page);
+  await installOfflineLessonFixture(page);
   const observedAttemptIds = new Set<string>();
   const observedHistoryIds = new Set<string>();
   page.on("response", async (response) => {
