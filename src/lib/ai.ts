@@ -224,21 +224,6 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
     });
   }
 
-  // Optional local Ollama path. If Ollama is unavailable, fail fast and continue to cloud providers.
-  if (providerEnabled("ollama") && canTry()) {
-    const text = await tryProvider("ollama", OLLAMA_MODEL, timeout =>
-      requestOllamaChat({
-        url: `${OLLAMA_BASE_URL}/api/chat`,
-        model: OLLAMA_MODEL,
-        prompt: groundedPrompt,
-        maxTokens,
-        timeoutMs: Math.min(timeout, 3500),
-        fetchWithTimeout,
-      }),
-    );
-    if (text) return text;
-  }
-
   // Direct Google Gemini. Model list is explicit and stable; secondary keys cover key-specific
   // quota buckets. Keyless installs skip this phase entirely.
   const geminiKeys = [process.env.GEMINI_API_KEY_4, process.env.GEMINI_API_KEY, process.env.GEMINI_API_KEY_2, process.env.GEMINI_API_KEY_3].filter(Boolean) as string[];
@@ -340,30 +325,10 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
   let groqPhase: Promise<string | null> | null = null;
   const startGroqPhase = () => (groqPhase ??= runGroqPhase());
 
-  // Hedge: a slow (not failed) Gemini would otherwise burn most of the chain before Groq gets a turn.
-  // Past GROQ_HEDGE_AFTER_MS, race Groq against it and take the first usable answer.
-  const hedgeResult = await runProviderCoordinator({
-    orderedProviders: providerPlan.orderedProviders.filter(provider => provider === "gemini" || provider === "groq"),
-    hedgedProviders: providerPlan.hedgedProviders,
-    hedgeDelayMs: GROQ_HEDGE_AFTER_MS,
-    runProvider: provider => provider === "gemini" ? runGeminiPhase() : startGroqPhase(),
-  });
-  if (hedgeResult?.value) return hedgeResult.value;
-
-  // Groq: sequential path when Gemini failed fast (or the hedge already tried it, in which case this reuses that result).
-  // Groq is a genuinely free (no card required), independent-vendor provider with typically sub-2s inference,
-  // added 2026-09-23 after Gemini, OpenRouter and Cloudflare were all found failing simultaneously in production.
-  {
-    const groqText = await startGroqPhase();
-    if (groqText) return groqText;
-  }
-
-  // OpenRouter's free tier is currently the only provider with a proven production success
-  // rate (see ai_usage_logs 2026-09-19/20: ~64% vs Gemini's 0% and Cloudflare's 0% over the
-  // same window). Keep it as a direct provider fallback after Gemini/Groq and before OpenAI.
-  if (providerEnabled("openrouter") && canTry()) {
-    const text = await tryProvider("openrouter", "openrouter/free", async timeout => {
-      return requestChatCompletion({
+  async function runOpenRouterPhase(): Promise<string | null> {
+    if (!providerEnabled("openrouter") || !canTry()) return null;
+    return tryProvider("openrouter", "openrouter/free", async timeout =>
+      requestChatCompletion({
         url: "https://openrouter.ai/api/v1/chat/completions",
         request: {
           method: "POST",
@@ -382,17 +347,17 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
         errorDetailLimit: 240,
         retryAfterStatuses: [429, 503],
         parseRetryAfterMs,
-      });
-    });
-    if (text) return text;
+      }),
+    );
   }
 
-  if (providerEnabled("cloudflare") && canTry()) {
+  async function runCloudflarePhase(): Promise<string | null> {
+    if (!providerEnabled("cloudflare") || !canTry()) return null;
     const cloudflareModels = [CF_MODEL, CF_FALLBACK_MODEL].filter((model, index, all) => model && all.indexOf(model) === index);
     for (const cloudflareModel of cloudflareModels) {
       if (!canTry()) break;
-      const text = await tryProvider("cloudflare", cloudflareModel.replace(/^@cf\/[^/]+\//, ""), async timeout => {
-        return requestCloudflareAi({
+      const text = await tryProvider("cloudflare", cloudflareModel.replace(/^@cf\\/[^/]+\\//, ""), async timeout =>
+        requestCloudflareAi({
           url: `https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/ai/run/${cloudflareModel}`,
           apiToken: process.env.CLOUDFLARE_API_TOKEN!,
           prompt: groundedPrompt,
@@ -400,17 +365,17 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
           timeoutMs: timeout,
           fetchWithTimeout,
           parseRetryAfterMs,
-        });
-      });
+        }),
+      );
       if (text) return text;
     }
+    return null;
   }
 
-
-
-  if (providerEnabled("openai") && canTry()) {
-    const text = await tryProvider("openai", "gpt-5.5", async timeout => {
-      return requestChatCompletion({
+  async function runOpenAIPhase(): Promise<string | null> {
+    if (!providerEnabled("openai") || !canTry()) return null;
+    return tryProvider("openai", "gpt-5.5", async timeout =>
+      requestChatCompletion({
         url: "https://api.openai.com/v1/chat/completions",
         request: {
           method: "POST",
@@ -420,20 +385,17 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
         timeoutMs: timeout,
         fetchWithTimeout,
         errorPrefix: "OpenAI",
-      });
-    });
-    if (text) return text;
+      }),
+    );
   }
 
-// Caimex is the competition-provided model gateway. It speaks OpenAI Chat Completions
-  // and exposes its own model router, so Cortex can use the competition tool directly
-  // without adding a second client stack or exposing credentials to the browser.
-  if (providerEnabled("caimex") && canTry()) {
+  async function runCaimexPhase(): Promise<string | null> {
+    if (!providerEnabled("caimex") || !canTry()) return null;
     const caimexModel = process.env.CAIMEX_MODEL?.trim() || "caimex/auto";
     const caimexFallbackModels = (process.env.CAIMEX_FALLBACK_MODELS?.trim() || "")
       .split(",").map(model => model.trim()).filter(Boolean);
-    const text = await tryProvider("caimex", caimexModel, async timeout => {
-      return requestChatCompletion({
+    return tryProvider("caimex", caimexModel, async timeout =>
+      requestChatCompletion({
         url: "https://api.caimex.ai/v1/chat/completions",
         request: {
           method: "POST",
@@ -449,10 +411,48 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
         errorDetailLimit: 240,
         retryAfterStatuses: [429, 503],
         parseRetryAfterMs,
-      });
-    });
-    if (text) return text;
+      }),
+    );
   }
+
+  // One portable coordinator now consumes the complete provider plan. The app
+  // adapter supplies provider-specific model retries and transports; the
+  // coordinator owns provider ordering, the Gemini/Groq hedge and fallback.
+  const coordinated = await runProviderCoordinator({
+    orderedProviders: providerPlan.orderedProviders,
+    hedgedProviders: providerPlan.hedgedProviders,
+    hedgeDelayMs: GROQ_HEDGE_AFTER_MS,
+    runProvider: provider => {
+      switch (provider) {
+        case "ollama":
+          return tryProvider("ollama", OLLAMA_MODEL, timeout =>
+            requestOllamaChat({
+              url: `${OLLAMA_BASE_URL}/api/chat`,
+              model: OLLAMA_MODEL,
+              prompt: groundedPrompt,
+              maxTokens,
+              timeoutMs: Math.min(timeout, 3500),
+              fetchWithTimeout,
+            }),
+          );
+        case "gemini":
+          return runGeminiPhase();
+        case "groq":
+          return startGroqPhase();
+        case "openrouter":
+          return runOpenRouterPhase();
+        case "cloudflare":
+          return runCloudflarePhase();
+        case "openai":
+          return runOpenAIPhase();
+        case "caimex":
+          return runCaimexPhase();
+        default:
+          return Promise.resolve(null);
+      }
+    },
+  });
+  if (coordinated?.value) return coordinated.value;
 
   console.error(`[AI] Provider chain exhausted within ${maxChainMs}ms.`);
   return null;
