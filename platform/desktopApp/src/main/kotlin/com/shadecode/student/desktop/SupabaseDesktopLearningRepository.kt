@@ -4,6 +4,7 @@ import com.shadecode.student.core.CachedLesson
 import com.shadecode.student.core.LearnerIdentity
 import com.shadecode.student.core.LocalLearningStore
 import com.shadecode.student.core.LearningProgress
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -247,8 +248,10 @@ internal class SupabaseDesktopLearningRepository(
                 if (localStore.acknowledgeProgressSync(learnerId, snapshot.lessonId, snapshot.revision)) {
                     acknowledged++
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
-                // Offline, interrupted, or malformed responses are retried on the next sync.
+                // Offline or malformed responses are retried on the next sync.
                 break
             }
         }
