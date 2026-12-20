@@ -15,7 +15,7 @@ import java.net.URI
 import java.net.URL
 
 /** Auth material stays inside the desktop platform module, never in shared UI state. */
-internal data class DesktopAuthTokens(
+internal class DesktopAuthTokens(
     val accessToken: String,
     val refreshToken: String,
     val learnerId: String,
