@@ -28,7 +28,7 @@ begin
  if not exists(select 1 from public.teacher_learner_messages where id='30000000-0000-0000-0000-000000000004' and sender_role='teacher') then
    raise exception 'new message sender role was not assigned';
  end if;
-end $;
+end $$;
 
 -- Deleting teacher A must SET NULL only A's references and preserve B's thread.
 delete from auth.users where id='10000000-0000-0000-0000-000000000001';
@@ -65,7 +65,7 @@ begin
     end if;
   end;
   if not v_rejected then raise exception 'archived conversation accepted a new reply'; end if;
-end $;
+end $$;
 -- Deleting learner B must preserve the same thread and neutralise learner attribution.
 delete from auth.users where id='10000000-0000-0000-0000-000000000002';
 do $$
