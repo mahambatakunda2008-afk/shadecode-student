@@ -70,8 +70,8 @@ internal class JdkSupabaseAuthClient(
         val uri = runCatching { URI(baseUrl.trim().trimEnd('/')) }.getOrNull()
         if (
             anonKey.isBlank() ||
-            anonKey.contains('\\r') ||
-            anonKey.contains('\\n') ||
+            anonKey.contains('\r') ||
+            anonKey.contains('\n') ||
             uri == null ||
             uri.scheme != "https" ||
             uri.host.isNullOrBlank() ||
@@ -280,9 +280,11 @@ internal class SupabaseDesktopSessionProvider(
         LearnerSessionState.SignedIn(authenticated.identity())
     }
 
-    override suspend fun signOut() = mutex.withLock {
-        activeTokens = null
-        credentialVault.clear()
+    override suspend fun signOut() {
+        mutex.withLock {
+            activeTokens = null
+            credentialVault.clear()
+        }
     }
 
     /**
