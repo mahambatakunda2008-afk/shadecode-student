@@ -129,7 +129,7 @@ class SupabaseDesktopSessionProviderTest {
     }
 
     @Test
-    fun refreshForDifferentLearnerIsRejectedWithoutReplacingStoredIdentity() = withTempDirectory { root ->
+    fun refreshForDifferentLearnerIsRejectedAndStoredCredentialIsCleared() = withTempDirectory { root ->
         val vault = testVault(root)
         runBlocking { vault.save(StoredLearnerCredentials("refresh-old", "learner-1", "student@example.test")) }
         val client = FakeSupabaseAuthClient().apply {
@@ -143,7 +143,7 @@ class SupabaseDesktopSessionProviderTest {
             SessionUnavailableReason.UNKNOWN,
             assertIs<LearnerSessionState.Unavailable>(state).reason,
         )
-        assertEquals("refresh-old", runBlocking { vault.load() }?.refreshToken)
+        assertNull(runBlocking { vault.load() })
         assertNull(runBlocking { provider.accessTokenFor("learner-2") })
     }
 
