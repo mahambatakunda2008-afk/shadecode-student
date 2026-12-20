@@ -53,6 +53,26 @@ class FileLocalLearningStoreTest {
     }
 
     @Test
+    fun cachedLessonListingReturnsOnlyTheRequestedLearnerAndSkipsCorruptEntries() = withTempDirectory { root ->
+        val store = FileLocalLearningStore(root)
+        runBlocking {
+            store.saveLesson(CachedLesson("learner-a", "lesson-a", "A", "content A", "v1", 10))
+            store.saveLesson(CachedLesson("learner-b", "lesson-b", "B", "content B", "v1", 20))
+        }
+        val recordDirectory = root.resolve("lessons")
+        val corrupt = Files.createTempFile(recordDirectory, "corrupt-", ".bin")
+        Files.write(corrupt, byteArrayOf(1, 2, 3))
+
+        val learnerA = runBlocking { store.listCachedLessons("learner-a") }
+        val learnerB = runBlocking { store.listCachedLessons("learner-b") }
+        val learnerC = runBlocking { store.listCachedLessons("learner-c") }
+
+        assertEquals(listOf("lesson-a"), learnerA.map { it.lessonId })
+        assertEquals(listOf("lesson-b"), learnerB.map { it.lessonId })
+        assertTrue(learnerC.isEmpty())
+    }
+
+    @Test
     fun replacementDoesNotLeaveTemporaryFiles() = withTempDirectory { root ->
         val store = FileLocalLearningStore(root)
         val original = CachedLesson("learner-a", "lesson-1", "Title", "old", "v1", 1)
