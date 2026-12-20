@@ -25,6 +25,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.13"
+          validate-wrappers: false
       - name: Run shared Kotlin tests
         working-directory: platform
         run: gradle :shared:allTests --no-daemon
