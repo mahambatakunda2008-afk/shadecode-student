@@ -1,6 +1,12 @@
 name: Atomic exam outbox deletion fence database contract
 
 on:
+  push:
+    branches: [fix/account-deletion-outbox-fence]
+    paths:
+      - "supabase/migrations/20261220180000_atomic_exam_outbox_deletion_fence.sql"
+      - "supabase/tests/**"
+      - ".github/workflows/atomic-exam-outbox-deletion-fence.yml"
   pull_request:
     branches: [main]
     paths:
