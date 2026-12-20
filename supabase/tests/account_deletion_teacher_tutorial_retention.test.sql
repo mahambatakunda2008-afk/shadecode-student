@@ -128,7 +128,7 @@ begin
       and note is null and reviewer_label='Former reviewer'
   ) then raise exception 'Reviewer departure erased or failed to neutralize review history'; end if;
   if not exists (select 1 from public.teacher_tutorials where id='61000000-0000-0000-0000-000000000004') then
-    raise exception 'Reviewer's departure deleted another teacher tutorial'; end if;
+    raise exception 'Departing reviewer deleted another teacher tutorial'; end if;
 end
 $$;
 
