@@ -1,11 +1,20 @@
 # Shadecode Student native platform foundation
 
-This is the first isolated Kotlin Multiplatform foundation for the native Windows client. It lives outside the existing Android Gradle build so the current Android app and release pipeline remain untouched.
+This is the isolated Kotlin Multiplatform foundation for the native Windows client. It lives outside the existing Android Gradle build so the current Android app and release pipeline remain untouched.
 
 ## Projects
 
 - `:shared`: Kotlin Multiplatform domain contracts compiled for JVM today, with common source sets and common tests.
 - `:desktopApp`: native Compose Desktop application. On Windows it can produce MSI and EXE distributions.
+- `FileLocalLearningStore`: Windows/JVM adapter for cached lessons and learner progress.
+
+## Windows local learning storage
+
+The desktop adapter stores lesson and progress records below the application data directory supplied by the desktop app. Each record filename is a SHA-256 digest of the learner and lesson identifiers, so raw identifiers are not exposed in filenames and different learners cannot overwrite one another's records.
+
+Writes are staged in the same directory and atomically replace the previous record when the filesystem supports atomic moves. Records use a small versioned binary format with length-prefixed UTF-8 strings, avoiding the 65 KB limit of Java's `writeUTF`. File operations run on the coroutine IO dispatcher. A malformed or unsupported record raises an error rather than silently being treated as absent.
+
+This is local persistence only. It does not yet encrypt data at rest, authenticate learners, synchronize pending changes, or connect the storage adapter to the desktop learning interface. The app must provide a per-user application-data directory and must not store authentication secrets in lesson files. Android continues to use its existing account-scoped Room and DataStore implementation; it should receive a separate adapter over those existing stores rather than a duplicate database.
 
 ## Build
 
@@ -14,12 +23,13 @@ Requires JDK 17 and Gradle 8.13 or compatible installed Gradle:
 ```powershell
 cd platform
 gradle :shared:allTests
+gradle :desktopApp:test
 gradle :desktopApp:run
 gradle :desktopApp:packageReleaseMsi :desktopApp:packageReleaseExe
 ```
 
 ## Deliberate limits
 
-This is a native shell and shared-domain starting point, not a feature-complete Windows client. It does not yet authenticate, access Supabase, store learner data, synchronize offline operations, or integrate Windows calendar/notifications/files. The displayed unknown connectivity state is a contract example, not a live network measurement.
+This remains an incremental native-client foundation, not a feature-complete Windows client. The desktop shell does not yet authenticate, access Supabase, synchronize offline operations, or integrate Windows calendar/notifications/files. The displayed unknown connectivity state is a contract example, not a live network measurement.
 
 The existing Android app remains authoritative and unchanged. Future work must migrate one complete vertical slice at a time. No learner data or production service settings are touched by this module.
