@@ -12,6 +12,9 @@ import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URLEncoder
 import java.net.URL
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
 import java.time.Duration
 import java.nio.charset.StandardCharsets
 
@@ -357,6 +360,8 @@ internal class SupabaseDesktopLearningRepository(
 
     private fun encode(value: String): String =
         URLEncoder.encode(value, StandardCharsets.UTF_8)
+
+    private data class HttpResult(val status: Int, val body: String)
 
     private companion object {
         const val MAX_RESPONSE_BYTES = 8 * 1024 * 1024
