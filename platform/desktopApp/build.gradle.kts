@@ -8,7 +8,11 @@ dependencies {
     implementation(project(":shared"))
     implementation(compose.desktop.currentOs)
     implementation(compose.material3)
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+
+    testImplementation(kotlin("test"))
 }
+tasks.test { useJUnitPlatform() }
 compose.desktop {
     application {
         mainClass = "com.shadecode.student.desktop.MainKt"
