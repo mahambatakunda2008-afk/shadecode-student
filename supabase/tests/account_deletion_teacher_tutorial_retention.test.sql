@@ -11,7 +11,8 @@ values
  ('61000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','Private draft','Mathematics','[{"type":"text","value":"draft"}]','draft',1,null),
  ('61000000-0000-0000-0000-000000000002','60000000-0000-0000-0000-000000000001','Published lesson','Physics','[{"type":"text","value":"published"}]','published',2,now()),
  ('61000000-0000-0000-0000-000000000003','60000000-0000-0000-0000-000000000001','Submitted lesson','Computer Science','[{"type":"text","value":"submitted"}]','in_review',1,null),
- ('61000000-0000-0000-0000-000000000004','60000000-0000-0000-0000-000000000003','Other teacher lesson','Chemistry','[{"type":"text","value":"other"}]','published',1,now());
+ ('61000000-0000-0000-0000-000000000004','60000000-0000-0000-0000-000000000003','Other teacher lesson','Chemistry','[{"type":"text","value":"other"}]','published',1,now()),
+ ('61000000-0000-0000-0000-000000000005','60000000-0000-0000-0000-000000000001','Verified held lesson','Biology','[{"type":"text","value":"verified"}]','verified',1,null);
 
 insert into public.teacher_tutorial_reviews(id,tutorial_id,tutorial_version,reviewer_id,verdict,note)
 values
@@ -44,7 +45,23 @@ select set_config('request.jwt.claim.sub','',true);
 -- preserves review verdicts, redacts A's note, and queues exact media keys.
 delete from auth.users where id='60000000-0000-0000-0000-000000000001';
 
-do $$
+-- A departure-held submitted or verified lesson cannot be published until a
+-- different active reviewer records a fresh version-bound verification.
+select set_config('request.jwt.claim.sub','60000000-0000-0000-0000-000000000002',true);
+do $
+begin
+  if public.publish_teacher_tutorial('61000000-0000-0000-0000-000000000005',1) then
+    raise exception 'Verified lesson bypassed the departure manual-review hold';
+  end if;
+end
+$;
+select public.review_teacher_tutorial('61000000-0000-0000-0000-000000000003',1,'verified',null);
+select public.review_teacher_tutorial('61000000-0000-0000-0000-000000000005',1,'verified',null);
+select public.publish_teacher_tutorial('61000000-0000-0000-0000-000000000003',1);
+select public.publish_teacher_tutorial('61000000-0000-0000-0000-000000000005',1);
+select set_config('request.jwt.claim.sub','',true);
+
+do $
 begin
   if exists (select 1 from public.teacher_tutorials where id='61000000-0000-0000-0000-000000000001') then
     raise exception 'Departing author draft was not removed';
@@ -63,9 +80,16 @@ begin
     select 1 from public.teacher_tutorials
     where id='61000000-0000-0000-0000-000000000003'
       and author_id is null and author_label='Former teacher'
-      and author_deletion_review_status='manual_review'
-      and status='in_review'
-  ) then raise exception 'Submitted tutorial was not retained for manual review'; end if;
+      and author_deletion_review_status='not_required'
+      and status='published'
+  ) then raise exception 'Submitted tutorial was not re-reviewed and safely published'; end if;
+
+  if not exists (
+    select 1 from public.teacher_tutorials
+    where id='61000000-0000-0000-0000-000000000005'
+      and author_id is null and author_deletion_review_status='not_required'
+      and status='published'
+  ) then raise exception 'Previously verified tutorial bypassed or failed fresh review'; end if;
 
   if not exists (
     select 1 from public.teacher_tutorial_reviews
