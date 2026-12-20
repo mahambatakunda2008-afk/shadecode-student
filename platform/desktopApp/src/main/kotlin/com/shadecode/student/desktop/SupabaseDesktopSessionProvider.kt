@@ -15,7 +15,7 @@ import java.net.URI
 import java.net.URL
 
 /** Auth material stays inside the desktop platform module, never in shared UI state. */
-data class DesktopAuthTokens(
+internal data class DesktopAuthTokens(
     val accessToken: String,
     val refreshToken: String,
     val learnerId: String,
@@ -35,20 +35,20 @@ data class DesktopAuthTokens(
     fun persistedCredentials() = StoredLearnerCredentials(refreshToken, learnerId, email)
 }
 
-enum class DesktopAuthFailure {
+internal enum class DesktopAuthFailure {
     CONFIGURATION,
     NETWORK,
     REJECTED,
     UNKNOWN,
 }
 
-class DesktopAuthException(
+internal class DesktopAuthException(
     val failure: DesktopAuthFailure,
     cause: Throwable? = null,
 ) : Exception("Desktop authentication request failed.", cause)
 
 /** Synchronous protocol boundary; callers execute it on Dispatchers.IO. */
-interface SupabaseAuthClient {
+internal interface SupabaseAuthClient {
     fun signIn(email: String, password: String): DesktopAuthTokens
     fun refresh(refreshToken: String, fallbackEmail: String): DesktopAuthTokens
 }
@@ -57,7 +57,7 @@ interface SupabaseAuthClient {
  * Supabase Auth password and refresh grants. Response bodies and credentials are
  * deliberately never included in exceptions or diagnostics.
  */
-class JdkSupabaseAuthClient(
+internal class JdkSupabaseAuthClient(
     baseUrl: String,
     private val anonKey: String,
 ) : SupabaseAuthClient {
@@ -188,7 +188,7 @@ class JdkSupabaseAuthClient(
  * Session lifecycle coordinator. A mutex serializes sign-in, restore/refresh and
  * sign-out so a late refresh cannot resurrect a session after sign-out.
  */
-class SupabaseDesktopSessionProvider(
+internal class SupabaseDesktopSessionProvider(
     private val authClient: SupabaseAuthClient,
     private val credentialVault: ProtectedCredentialVault,
 ) : LearnerSessionProvider {
