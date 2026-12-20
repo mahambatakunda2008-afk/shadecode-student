@@ -33,3 +33,7 @@ gradle :desktopApp:packageReleaseMsi :desktopApp:packageReleaseExe
 This remains an incremental native-client foundation, not a feature-complete Windows client. The desktop shell does not yet authenticate, access Supabase, synchronize offline operations, or integrate Windows calendar/notifications/files. The displayed unknown connectivity state is a contract example, not a live network measurement.
 
 The existing Android app remains authoritative and unchanged. Future work must migrate one complete vertical slice at a time. No learner data or production service settings are touched by this module.
+
+## Validation record
+
+Windows Native Foundation workflow run #19 passed on GitHub Actions: shared Kotlin tests, Windows local-learning-storage tests, desktop Kotlin compilation, MSI/EXE packaging, and artifact upload. This validates the build and storage adapter, not end-to-end learner workflows or a physical Windows installation.
