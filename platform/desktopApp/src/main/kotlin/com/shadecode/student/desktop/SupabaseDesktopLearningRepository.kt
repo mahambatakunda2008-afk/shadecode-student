@@ -114,13 +114,14 @@ internal class SupabaseDesktopLearningRepository(
         val subjects = buildList {
             for (index in 0 until subjectRows.length()) {
                 val row = subjectRows.getJSONObject(index)
+                val subjectId = row.optString("id")
                 val name = row.optString("name").trim()
                 if (
                     name.isNotBlank() &&
                     !name.equals("general", ignoreCase = true) &&
                     normalizeSubjectKey(name) in activeSubjectKeys
                 ) {
-                    add(DesktopSubject(row.getString("id"), name))
+                    if (subjectId.isNotBlank()) add(DesktopSubject(subjectId, name))
                 }
             }
         }
@@ -133,11 +134,12 @@ internal class SupabaseDesktopLearningRepository(
             ))
             for (index in 0 until rows.length()) {
                 val row = rows.getJSONObject(index)
+                if (row.optString("subject_id") != subject.id) continue
                 val blocks = row.opt("blocks")?.toString() ?: "[]"
                 if (!hasReadableBlocks(blocks)) continue
                 val id = row.getString("id")
                 val title = row.optString("title").ifBlank { row.optString("topic").ifBlank { "Untitled lesson" } }
-                val version = row.optString("updated_at").ifBlank { "v1" }
+                val version = row.optString("updated_at").takeIf { it.isNotBlank() && it != "null" } ?: "v1"
                 lessons += DesktopLesson(
                     id = id,
                     subjectId = subject.id,
@@ -147,7 +149,8 @@ internal class SupabaseDesktopLearningRepository(
                     description = row.optString("description"),
                     difficulty = row.optString("difficulty").ifBlank { "standard" },
                     progress = row.optDouble("progress", 0.0).let { raw ->
-                        (if (raw > 1.0) raw / 100.0 else raw).toFloat().coerceIn(0f, 1f)
+                        val finite = raw.takeIf { it.isFinite() } ?: 0.0
+                        (if (finite > 1.0) finite / 100.0 else finite).toFloat().coerceIn(0f, 1f)
                     },
                     blocksJson = blocks,
                     contentVersion = version,
