@@ -164,11 +164,19 @@ begin
     or nullif(v_payload->>'eventId','') is null
     or nullif(v_payload->>'examId','') is null
     or nullif(btrim(v_payload->>'subject'),'') is null
-    or jsonb_typeof(v_payload->'topicScores') <> 'array'
+    or jsonb_typeof(v_payload->'topicScores') is distinct from 'array'
     or jsonb_typeof(coalesce(v_payload->'weakAreas','[]'::jsonb)) <> 'array'
     or jsonb_typeof(coalesce(v_payload->'strongAreas','[]'::jsonb)) <> 'array'
   then
     raise exception 'Outbox payload failed validation';
+  end if;
+
+  if jsonb_typeof(v_payload->'score') is distinct from 'number'
+    or jsonb_typeof(v_payload->'maxScore') is distinct from 'number'
+    or jsonb_typeof(v_payload->'percentage') is distinct from 'number'
+    or jsonb_typeof(v_payload->'timeTaken') is distinct from 'number'
+  then
+    raise exception 'Outbox numeric values are missing or invalid';
   end if;
 
   v_event_id := (v_payload->>'eventId')::uuid;
@@ -239,11 +247,12 @@ begin
       lower(normalize(btrim(v_topic->>'topic'),NFKC)),
       '[^[:alnum:]]+',' ','g'
     ),NFKC);
-    v_topic_name := left(btrim(regexp_replace(v_topic_name,'[[:space:]]+',' ','g')),180);
+    v_topic_name := coalesce(nullif(left(btrim(regexp_replace(v_topic_name,'[[:space:]]+',' ','g')),180),''),left(btrim(v_topic->>'topic'),180));
     v_subject := left(btrim(regexp_replace(
       lower(normalize(btrim(v_payload->>'subject'),NFKC)),
       '[^[:alnum:]]+',' ','g'
     )),180);
+    v_subject := coalesce(nullif(v_subject,''),left(btrim(v_payload->>'subject'),180));
     v_percentage := (v_topic->>'percentage')::numeric;
 
     perform public.project_exam_topic_mastery(
