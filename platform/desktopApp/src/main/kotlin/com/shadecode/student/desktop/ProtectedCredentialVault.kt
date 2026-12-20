@@ -39,8 +39,8 @@ internal interface CredentialProtector {
 }
 
 /**
- * Windows DPAPI adapter. The one-argument Crypt32Util methods use the current
- * Windows user's protection scope and suppress interactive UI.
+ * Windows DPAPI adapter. The default protection scope is the current Windows
+ * user; the UI-forbidden flag prevents interactive credential prompts.
  *
  * This class must only be constructed on Windows. There is deliberately no
  * plaintext, machine-wide or cross-platform fallback.
