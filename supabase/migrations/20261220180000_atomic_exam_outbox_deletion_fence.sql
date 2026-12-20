@@ -24,6 +24,55 @@ create index exam_completion_outbox_pending_idx
   on public.exam_completion_outbox(next_attempt_at,created_at)
   where status in ('pending','processing');
 
+-- Preserve the older five-argument overload, but make it obey the same
+-- per-account deletion fence. It remains a legacy ledger-only operation.
+create or replace function public.complete_exam_submission(
+  p_user_id uuid,
+  p_attempt_id text,
+  p_payload_hash text,
+  p_claim_token uuid,
+  p_result jsonb
+)
+returns boolean
+language plpgsql
+security invoker
+set search_path = pg_catalog, public
+as $
+declare
+  updated_count integer;
+begin
+  if p_result is null then
+    raise exception 'Exam result is required';
+  end if;
+  if p_user_id is null or nullif(trim(p_attempt_id),'') is null then
+    raise exception 'Exam submission identity is required';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(p_user_id::text, 928374));
+
+  if exists (
+    select 1 from public.account_deletion_lifecycle d
+    where d.user_id=p_user_id and d.state='frozen'
+  ) then
+    return false;
+  end if;
+
+  update public.exam_submission_ledger
+  set status='completed',
+      result=p_result,
+      completed_at=coalesce(completed_at,now()),
+      updated_at=now()
+  where user_id=p_user_id
+    and attempt_id=trim(p_attempt_id)
+    and payload_hash=p_payload_hash
+    and lease_token=p_claim_token
+    and status='processing';
+
+  get diagnostics updated_count = row_count;
+  return updated_count=1;
+end;
+$;
+
 create or replace function public.complete_exam_submission(
   p_user_id uuid,
   p_attempt_id text,
