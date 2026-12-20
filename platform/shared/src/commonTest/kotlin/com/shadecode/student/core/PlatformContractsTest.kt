@@ -3,6 +3,7 @@ package com.shadecode.student.core
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 
 class PlatformContractsTest {
     @Test
@@ -35,15 +36,19 @@ class PlatformContractsTest {
         val learner = LearnerIdentity("learner-1", "Student")
         val state: LearnerSessionState = LearnerSessionState.SignedIn(learner)
 
-        assertEquals(learner, (state as LearnerSessionState.SignedIn).learner)
-        assertEquals("SignedOut", LearnerSessionState.SignedOut.toString())
-        assertEquals(SessionUnavailableReason.NETWORK, SessionUnavailableReason.valueOf("NETWORK"))
+        assertEquals(learner, assertIs<LearnerSessionState.SignedIn>(state).learner)
+        assertEquals(
+            SessionUnavailableReason.NETWORK,
+            assertIs<LearnerSessionState.Unavailable>(
+                LearnerSessionState.Unavailable(SessionUnavailableReason.NETWORK),
+            ).reason,
+        )
     }
 
     @Test
     fun sessionRestorationIsExplicitAndDoesNotInventALearner() {
-        assertEquals(LearnerSessionState.Restoring, LearnerSessionState.Restoring)
-        assertEquals(LearnerSessionState.SignedOut, LearnerSessionState.SignedOut)
+        assertIs<LearnerSessionState.Restoring>(LearnerSessionState.Restoring)
+        assertIs<LearnerSessionState.SignedOut>(LearnerSessionState.SignedOut)
     }
 
     @Test
