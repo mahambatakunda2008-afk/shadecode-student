@@ -161,5 +161,5 @@ private const val MAX_MESSAGE_CHARS = 8_000
 private const val MAX_REPLY_CHARS = 30_000
 private val ERROR_CODES = setOf(
     "unauthorized", "invalid_request", "rate_limited",
-    "provider_unavailable", "timeout", "internal_error",
+    "provider_unavailable", "service_unavailable", "method_not_allowed", "timeout", "internal_error",
 )
