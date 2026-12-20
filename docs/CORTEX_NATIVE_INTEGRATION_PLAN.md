@@ -34,7 +34,7 @@ This is now a usable local-chat UI foundation, not complete cross-platform compa
 
 The Cortex repository now defines versioned JSON Schemas for chat requests, responses and errors under `contracts/v1/`. Android now has a Kotlin implementation in `NativeCortexChatContract.kt`, with unit tests for request validation, role restrictions, request/response correlation, execution provenance and stable errors.
 
-The Android client now consumes the local contract types for its in-memory chat flow. The web route now accepts the versioned v1 request contract and returns correlated responses with explicit cloud provenance, while retaining the legacy `{ reply, mode: "live" }` response for existing callers. It forces remote-only inference so a configured server-local Ollama instance cannot be mislabelled as cloud. This remains an interim Next.js adapter using `callAI`; it is not yet the canonical Supabase Edge service. Android still has no authenticated remote companion-chat transport. The strict teaching-style parser fix has passed Android unit tests. Emulator smoke run `50657062569` passed: debug APK built, native runtime architectures checked, and the app installed and launched on a Pixel 6 emulator. Android release workflow `50657131562` passed unit tests but was still compiling instrumentation tests at the checkpoint; packaging, signed APK/AAB, signatures and checksums are not yet verified.
+The Android client now consumes the local contract types for its in-memory chat flow. The web route now accepts the versioned v1 request contract and returns correlated responses with explicit cloud provenance, while retaining the legacy `{ reply, mode: "live" }` response for existing callers. It forces remote-only inference so a configured server-local Ollama instance cannot be mislabelled as cloud. This remains an interim Next.js adapter using `callAI`; it is not yet the canonical Supabase Edge service. Android still has no authenticated remote companion-chat transport. The strict teaching-style parser fix has passed Android unit tests. Emulator smoke run `50657062569` passed: debug APK built, native runtime architectures checked, and the app installed and launched on a Pixel 6 emulator. Android release workflow `50657131562` subsequently completed successfully: unit tests, instrumentation-test compilation, debug APK build, Pixel 6 emulator install/launch, signed release APK and Play Store AAB builds, signature/package metadata verification, uploads, and release checksums all passed.
 
 ## Architecture decisions
 
@@ -46,8 +46,8 @@ The Android client now consumes the local contract types for its in-memory chat 
 - Student CI on commit `9306f8c`: typecheck, lint, test and production build passed; database contract jobs passed (some optional jobs were skipped by workflow conditions).
 - CodeQL on commit `9306f8c`: C/C++, JavaScript/TypeScript and Actions analyses passed.
 - Android unit tests passed on the strict teaching-style parser fix commit `726e2d5`.
-- Android emulator smoke run `50657062569`: debug APK build passed; Pixel 6 install/launch was still running at the checkpoint.
-- Android release run `50657131562`: unit tests passed; instrumentation-test compilation was still running at the checkpoint. APK packaging, emulator launch and signed release artifacts were not yet verified.
+- Android emulator smoke run `50657062569`: debug APK built and installed/launched on a Pixel 6 emulator successfully.
+- Android release run `50657131562`: completed successfully. Signed release APK and Play Store AAB were built, package metadata and signatures verified, both artifacts uploaded, and checksums generated/uploaded.
 - These workflow results apply to their recorded commit SHAs. Documentation commits after those runs do not change Android source, but a fresh run against the final source commit is still required before release.
 
 ## Web contract migration checkpoint (2026-12-20)
@@ -98,3 +98,15 @@ The Android client now consumes the local contract types for its in-memory chat 
 ## Definition of done
 
 Cortex is not considered native-ready until Android and Windows launch independently of the website, preserve useful local functionality offline, use the shared versioned contracts, keep privileged secrets server-side, and pass platform-specific tests. A web deployment alone does not satisfy this definition.
+
+
+## Provider-core extraction checkpoint (2026-12-20)
+
+- The v1 chat route regression test initially failed because its assertion expected a literal backslash-n and the old raw transcript shape. The route's structured teaching-style prompt was correct; the test was corrected to assert the actual newline-delimited user turn. Commit: `a3aa62a`.
+- Added `src/lib/ai-core/policy.ts`, a runtime-portable module containing Retry-After parsing and deterministic Groq model-chain construction. It has no Node, Next.js, Supabase, Student, or environment imports.
+- `src/lib/ai.ts` now delegates these two policy primitives to the portable module while preserving the existing exported `groqModelChain` and `parseRetryAfterMs` compatibility surface.
+- Added policy tests for delta-seconds, HTTP-date, invalid/expired values, default model order, and explicit model overrides.
+- Commits: `83aa24e` (wire portable policy into existing router), `2383f5b` (portable policy module), `cff6335` (tests).
+- This is the first small extraction seam only. Provider adapters, orchestration, deadlines, hedging, circuit-breaker state and telemetry are still inside the Student-specific `callAI` implementation. Do not call the provider core extracted or the canonical Edge service ready.
+- The CI run on the v1 route-test fix commit `a3aa62a` is separate from the later policy-module commits. A fresh CI run for current head `cff6335` is queued as run `50659441006`; wait for its full typecheck/lint/test/build result before marking the latest source verified.
+- Android release workflow `50657131562` is complete and successful. This proves the pipeline can produce verified signed artifacts; it is not yet a tagged public release and does not establish Web/Android/Windows feature parity.
