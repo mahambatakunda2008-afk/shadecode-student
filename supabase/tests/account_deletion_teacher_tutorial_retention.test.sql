@@ -26,7 +26,7 @@ insert into storage.objects(bucket_id,name) values
  ('teacher-media','60000000-0000-0000-0000-000000000001/unlinked/unknown.bin');
 
 -- An authenticated author must not be able to exploit the internal deletion exception.
-select set_config('request.jwt.claim.sub','60000000-0000-0000-0000-000000000001',true);
+select set_config('request.jwt.claim.sub','60000000-0000-0000-0000-000000000001',false);
 do $$
 begin
   begin
@@ -49,7 +49,7 @@ begin
   end;
 end
 $$;
-select set_config('request.jwt.claim.sub','',true);
+select set_config('request.jwt.claim.sub','',false);
 
 -- Deleting A retains published and submitted content, removes only drafts,
 -- preserves review verdicts, redacts A's note, and queues exact media keys.
@@ -57,7 +57,7 @@ delete from auth.users where id='60000000-0000-0000-0000-000000000001';
 
 -- A departure-held submitted or verified lesson cannot be published until a
 -- different active reviewer records a fresh version-bound verification.
-select set_config('request.jwt.claim.sub','60000000-0000-0000-0000-000000000002',true);
+select set_config('request.jwt.claim.sub','60000000-0000-0000-0000-000000000002',false);
 do $$
 begin
   if public.publish_teacher_tutorial('61000000-0000-0000-0000-000000000005',1)
@@ -80,7 +80,7 @@ select public.review_teacher_tutorial('61000000-0000-0000-0000-000000000005',1,'
 select public.publish_teacher_tutorial('61000000-0000-0000-0000-000000000002',2);
 select public.publish_teacher_tutorial('61000000-0000-0000-0000-000000000003',1);
 select public.publish_teacher_tutorial('61000000-0000-0000-0000-000000000005',1);
-select set_config('request.jwt.claim.sub','',true);
+select set_config('request.jwt.claim.sub','',false);
 
 do $$
 begin
