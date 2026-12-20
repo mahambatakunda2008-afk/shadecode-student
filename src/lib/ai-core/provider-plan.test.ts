@@ -37,7 +37,6 @@ describe("buildProviderPlan", () => {
     expect(buildProviderPlan({
       ...empty,
       hasMedia: true,
-      hasGateway: true,
       hasGemini: true,
       hasGroq: true,
       hasOpenRouter: true,
@@ -64,7 +63,6 @@ describe("buildProviderPlan", () => {
     expect(buildProviderPlan({
       ...empty,
       shareChainBudget: true,
-      hasGateway: true,
       hasGemini: true,
       hasGroq: true,
       hasOpenRouter: true,
