@@ -225,3 +225,12 @@ Cortex is not considered native-ready until Android and Windows launch independe
 - This is a transport extraction, not a claim that Ollama is available on every native device. Android and Windows still need their own local model runtimes and platform adapters.
 - Commits: adapter `6b358ffe26a7d02a3cea7754d888f07a5f0056f5`; tests `dc4e0ef810b3124fcf809f1c8069eb0e1fdd119b`; router integration `03b1b64839c738df53199e7fa103a8610674bb14`.
 - Verification: the new tests and router integration have been committed, but the latest GitHub Actions run is queued. Do not treat this extraction as CI-verified until that run completes successfully.
+
+
+## Vercel AI Gateway removal checkpoint (2026-12-20)
+
+- Removed the Vercel AI Gateway provider from the production `callAI` execution path and from the portable provider plan. The router now proceeds through the configured direct providers, retaining existing provider-specific fallback, budget, breaker and telemetry behaviour.
+- Removed the Gateway-only response parser import and Gateway credential/model environment reads from the production router. Existing direct provider adapters remain responsible for their own authenticated upstream requests.
+- Updated provider-plan tests to assert the direct-provider order without a Vercel Gateway slot.
+- This removes the production inference dependency on `ai-gateway.vercel.sh`; it does not by itself migrate hosting or prove that every direct provider is configured in a deployment.
+- Verification is pending the GitHub Actions run for these commits. Keep any obsolete Gateway secrets out of future deployment configuration; do not delete deployment secrets automatically as part of code migration.
