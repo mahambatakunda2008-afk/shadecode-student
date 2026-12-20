@@ -34,7 +34,7 @@ This is now a usable local-chat UI foundation, not complete cross-platform compa
 
 The Cortex repository now defines versioned JSON Schemas for chat requests, responses and errors under `contracts/v1/`. Android now has a Kotlin implementation in `NativeCortexChatContract.kt`, with unit tests for request validation, role restrictions, request/response correlation, execution provenance and stable errors.
 
-The Android client now consumes the local contract types for its in-memory chat flow. The current web route still returns its legacy `{ reply, mode: "live" }` response. The next integration work must adapt the service boundary and add a native authenticated chat transport without routing Android or Windows through the website. The strict teaching-style parser fix has passed Android unit tests. The latest emulator and Android release workflows are still in progress; do not claim install/launch or release verification until they finish.
+The Android client now consumes the local contract types for its in-memory chat flow. The web route now accepts the versioned v1 request contract and returns correlated responses with explicit cloud provenance, while retaining the legacy `{ reply, mode: "live" }` response for existing callers. It forces remote-only inference so a configured server-local Ollama instance cannot be mislabelled as cloud. This remains an interim Next.js adapter using `callAI`; it is not yet the canonical Supabase Edge service. Android still has no authenticated remote companion-chat transport. The strict teaching-style parser fix has passed Android unit tests. Emulator smoke run `50657062569` passed: debug APK built, native runtime architectures checked, and the app installed and launched on a Pixel 6 emulator. Android release workflow `50657131562` passed unit tests but was still compiling instrumentation tests at the checkpoint; packaging, signed APK/AAB, signatures and checksums are not yet verified.
 
 ## Architecture decisions
 
@@ -49,6 +49,16 @@ The Android client now consumes the local contract types for its in-memory chat 
 - Android emulator smoke run `50657062569`: debug APK build passed; Pixel 6 install/launch was still running at the checkpoint.
 - Android release run `50657131562`: unit tests passed; instrumentation-test compilation was still running at the checkpoint. APK packaging, emulator launch and signed release artifacts were not yet verified.
 - These workflow results apply to their recorded commit SHAs. Documentation commits after those runs do not change Android source, but a fresh run against the final source commit is still required before release.
+
+## Web contract migration checkpoint (2026-12-20)
+
+- `POST /api/cortex/chat` accepts the versioned v1 request envelope (`contractVersion`, UUID `requestId`, one of the four supported teaching styles, bounded messages, optional boolean capability hints) and rejects unsupported properties.
+- V1 success responses echo `requestId`, return `contractVersion: 1`, and identify the remote execution as `{ mode: "cloud", offline: false }`.
+- V1 errors use stable error codes and retryability metadata when a valid request ID is available. Authenticated requests remain rate-limited and responses are `no-store`.
+- Legacy request/response compatibility remains for existing web callers. Unknown teaching styles are rejected rather than silently converted to Guided.
+- `callAI` now supports a `remoteOnly` option. The Cortex web route uses it so the response cannot be a server-local Ollama result mislabeled as cloud.
+- Regression tests cover v1 success, request correlation, authentication errors, unsupported fields and unknown teaching styles. The CI run for the v1 changes is queued/running; do not mark these changes verified until that run passes.
+- This is a contract migration, not the final service architecture: the route still invokes the Next.js `callAI` facade. The canonical authenticated Edge service and portable provider-core extraction remain outstanding.
 
 ## Target architecture
 
