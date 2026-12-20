@@ -1,0 +1,292 @@
+import { createClient } from "npm:@supabase/supabase-js@2.103.3";
+import { parseCortexChatRequest, buildCortexChatPrompt } from "../../../src/lib/ai-core/cortex-chat-contract.ts";
+import { buildProviderPlanFromConfig, type ProviderId } from "../../../src/lib/ai-core/provider-registry.ts";
+import { runProviderCoordinator } from "../../../src/lib/ai-core/provider-coordinator.ts";
+import { executeProviderAttempt } from "../../../src/lib/ai-core/provider-attempt.ts";
+import { createCircuitBreaker } from "../../../src/lib/ai-core/circuit-breaker.ts";
+import { calculateProviderTimeout } from "../../../src/lib/ai-core/budget.ts";
+import { requestGeminiContent } from "../../../src/lib/ai-core/gemini-transport.ts";
+import { requestChatCompletion } from "../../../src/lib/ai-core/chat-completion-transport.ts";
+import { buildChatCompletionsBody } from "../../../src/lib/ai-core/chat-completions.ts";
+import { requestCloudflareAi } from "../../../src/lib/ai-core/cloudflare-ai.ts";
+
+const MAX_BODY_BYTES = 24_000;
+const MAX_OUTPUT_TOKENS = 1_200;
+const MAX_CHAIN_MS = 26_000;
+const PER_PROVIDER_MAX_MS = 6_500;
+const corsHeaders = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-headers": "authorization, apikey, content-type, x-client-info",
+  "access-control-allow-methods": "POST, OPTIONS",
+  "cache-control": "no-store",
+  "content-type": "application/json; charset=utf-8",
+};
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status, headers: corsHeaders });
+}
+
+function retryAfterMs(value: string | null): number | undefined {
+  if (!value) return undefined;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds) && seconds > 0) return Math.ceil(seconds * 1000);
+  const date = Date.parse(value);
+  return Number.isFinite(date) ? Math.max(0, date - Date.now()) : undefined;
+}
+
+async function fetchWithTimeout(url: string, request: RequestInit, timeoutMs: number): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), Math.max(1, timeoutMs));
+  try {
+    return await fetch(url, { ...request, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function providerConfiguration() {
+  const geminiKeys = ["GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3", "GEMINI_API_KEY_4"]
+    .map(name => Deno.env.get(name)?.trim())
+    .filter((value): value is string => Boolean(value));
+  const groqKey = Deno.env.get("GROQ_API_KEY")?.trim();
+  const openRouterKey = Deno.env.get("OPENROUTER_API_KEY")?.trim();
+  const cloudflareToken = Deno.env.get("CLOUDFLARE_API_TOKEN")?.trim();
+  const cloudflareAccount = Deno.env.get("CLOUDFLARE_ACCOUNT_ID")?.trim();
+  const openAiKey = Deno.env.get("OPENAI_API_KEY")?.trim();
+  const caimexKey = Deno.env.get("CAIMEX_API_KEY")?.trim();
+  const caimexUrl = Deno.env.get("CAIMEX_API_URL")?.trim();
+  return {
+    secrets: { geminiKeys, groqKey, openRouterKey, cloudflareToken, cloudflareAccount, openAiKey, caimexKey, caimexUrl },
+    config: {
+      providers: {
+        gemini: { enabled: geminiKeys.length > 0, credentialsAvailable: geminiKeys.length > 0 },
+        groq: { enabled: Boolean(groqKey), credentialsAvailable: Boolean(groqKey) },
+        openrouter: { enabled: Boolean(openRouterKey), credentialsAvailable: Boolean(openRouterKey) },
+        cloudflare: { enabled: Boolean(cloudflareToken && cloudflareAccount), credentialsAvailable: Boolean(cloudflareToken), endpointAvailable: Boolean(cloudflareAccount) },
+        openai: { enabled: Boolean(openAiKey), credentialsAvailable: Boolean(openAiKey) },
+        caimex: { enabled: Boolean(caimexKey && caimexUrl), credentialsAvailable: Boolean(caimexKey), endpointAvailable: Boolean(caimexUrl) },
+      },
+      policy: {
+        preferLocal: false,
+        remoteOnly: true,
+        allowPaidAI: Deno.env.get("ALLOW_PAID_AI") === "true",
+        hasMedia: false,
+        shareChainBudget: true,
+      },
+    },
+  };
+}
+
+async function requestProvider(
+  provider: ProviderId,
+  prompt: string,
+  timeoutMs: number,
+  secrets: ReturnType<typeof providerConfiguration>["secrets"],
+): Promise<string | null> {
+  if (provider === "gemini") {
+    const model = Deno.env.get("GEMINI_MODEL")?.trim() || "gemini-2.5-flash";
+    for (const apiKey of secrets.geminiKeys) {
+      try {
+        const text = await requestGeminiContent({
+          model, apiKey, prompt, maxTokens: MAX_OUTPUT_TOKENS, temperature: 0.35,
+          timeoutMs, fetchWithTimeout, parseRetryAfterMs: retryAfterMs,
+        });
+        if (text?.trim()) return text.trim();
+      } catch {
+        // Rotate to the next configured Gemini key; provider failure stays private.
+      }
+    }
+    return null;
+  }
+
+  if (provider === "groq" && secrets.groqKey) {
+    const model = Deno.env.get("GROQ_MODEL")?.trim() || "openai/gpt-oss-120b";
+    return requestChatCompletion({
+      url: "https://api.groq.com/openai/v1/chat/completions",
+      request: {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${secrets.groqKey}` },
+        body: JSON.stringify(buildChatCompletionsBody({ model, prompt, maxTokens: MAX_OUTPUT_TOKENS })),
+      },
+      timeoutMs, fetchWithTimeout, errorPrefix: "Groq", includeErrorDetail: false,
+    });
+  }
+
+  if (provider === "openrouter" && secrets.openRouterKey) {
+    const model = Deno.env.get("OPENROUTER_MODEL")?.trim() || "openrouter/free";
+    return requestChatCompletion({
+      url: "https://openrouter.ai/api/v1/chat/completions",
+      request: {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${secrets.openRouterKey}`,
+          "HTTP-Referer": "https://shadecode.com",
+          "X-Title": "ShadeCode Cortex",
+        },
+        body: JSON.stringify(buildChatCompletionsBody({ model, prompt, maxTokens: MAX_OUTPUT_TOKENS })),
+      },
+      timeoutMs, fetchWithTimeout, errorPrefix: "OpenRouter", includeErrorDetail: false,
+      retryAfterStatuses: [429, 503], parseRetryAfterMs: retryAfterMs,
+    });
+  }
+
+  if (provider === "cloudflare" && secrets.cloudflareToken && secrets.cloudflareAccount) {
+    const model = Deno.env.get("CLOUDFLARE_AI_MODEL")?.trim() || "@cf/meta/llama-3.1-8b-instruct";
+    return requestCloudflareAi({
+      url: `https://api.cloudflare.com/client/v4/accounts/${secrets.cloudflareAccount}/ai/run/${model}`,
+      apiToken: secrets.cloudflareToken, prompt, maxTokens: MAX_OUTPUT_TOKENS,
+      timeoutMs, fetchWithTimeout, parseRetryAfterMs: retryAfterMs,
+    });
+  }
+
+  if (provider === "openai" && secrets.openAiKey) {
+    const model = Deno.env.get("OPENAI_MODEL")?.trim() || "gpt-4.1-mini";
+    return requestChatCompletion({
+      url: "https://api.openai.com/v1/chat/completions",
+      request: {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${secrets.openAiKey}` },
+        body: JSON.stringify(buildChatCompletionsBody({ model, prompt, maxTokens: MAX_OUTPUT_TOKENS })),
+      },
+      timeoutMs, fetchWithTimeout, errorPrefix: "OpenAI", includeErrorDetail: false,
+    });
+  }
+
+  if (provider === "caimex" && secrets.caimexKey && secrets.caimexUrl) {
+    const model = Deno.env.get("CAIMEX_MODEL")?.trim() || "default";
+    return requestChatCompletion({
+      url: secrets.caimexUrl,
+      request: {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${secrets.caimexKey}` },
+        body: JSON.stringify(buildChatCompletionsBody({ model, prompt, maxTokens: MAX_OUTPUT_TOKENS })),
+      },
+      timeoutMs, fetchWithTimeout, errorPrefix: "Caimex", includeErrorDetail: false,
+    });
+  }
+  return null;
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json({ error: { code: "method_not_allowed", message: "Method not allowed.", retryable: false } }, 405);
+
+  const authorization = req.headers.get("authorization") ?? "";
+  const token = authorization.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
+  if (!token) return json({ error: { code: "unauthorized", message: "Sign in to use Cortex.", retryable: false } }, 401);
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  if (!supabaseUrl || !serviceRoleKey || !anonKey) {
+    return json({ error: { code: "service_unavailable", message: "Cortex is temporarily unavailable.", retryable: true } }, 503);
+  }
+
+  const supabase = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data: authData, error: authError } = await supabase.auth.getUser(token);
+  if (authError || !authData.user) {
+    return json({ error: { code: "unauthorized", message: "Your session is invalid or expired.", retryable: false } }, 401);
+  }
+
+  const declaredLength = Number(req.headers.get("content-length") || 0);
+  if (declaredLength > MAX_BODY_BYTES) {
+    return json({ contractVersion: 1, error: { code: "invalid_request", message: "Request is too large.", retryable: false } }, 413);
+  }
+
+  let raw: string;
+  try {
+    raw = await req.text();
+  } catch {
+    return json({ contractVersion: 1, error: { code: "invalid_request", message: "Expected a valid JSON request.", retryable: false } }, 400);
+  }
+  if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) {
+    return json({ contractVersion: 1, error: { code: "invalid_request", message: "Request is too large.", retryable: false } }, 413);
+  }
+
+  let parsedBody: unknown;
+  try { parsedBody = JSON.parse(raw); } catch {
+    return json({ contractVersion: 1, error: { code: "invalid_request", message: "Expected a valid JSON request.", retryable: false } }, 400);
+  }
+  const parsed = parseCortexChatRequest(parsedBody);
+  if (!parsed.ok) {
+    return json({ contractVersion: 1, error: { code: "invalid_request", message: "The Cortex chat request is invalid.", retryable: false } }, 400);
+  }
+
+  const { data: allowed, error: limitError } = await supabase.rpc("consume_native_ai_generation_slot", { p_user_id: authData.user.id });
+  if (limitError || allowed !== true) {
+    return json({
+      contractVersion: 1,
+      requestId: parsed.value.requestId,
+      error: { code: "rate_limited", message: "Cortex request limit reached. Please wait before trying again.", retryable: true },
+    }, 429);
+  }
+
+  const { config, secrets } = providerConfiguration();
+  const providerConfig = {
+    ...config,
+    providers: {
+      ...config.providers,
+      // The paid-provider flag is an explicit server policy, never a client capability.
+    },
+  };
+  const plan = buildProviderPlanFromConfig(providerConfig);
+  const prompt = buildCortexChatPrompt(parsed.value.messages, parsed.value.style);
+  const startedAt = Date.now();
+  const attempted: ProviderId[] = [];
+
+  const result = await runProviderCoordinator({
+    orderedProviders: plan.orderedProviders,
+    hedgedProviders: plan.hedgedProviders,
+    hedgeDelayMs: 700,
+    runProvider: async (providerName) => {
+      const provider = providerName as ProviderId;
+      attempted.push(provider);
+      const timeoutMs = calculateProviderTimeout({
+        provider,
+        remainingMs: Math.max(0, MAX_CHAIN_MS - (Date.now() - startedAt)),
+        perProviderMaxMs: PER_PROVIDER_MAX_MS,
+        shareableProviders: plan.shareableProviders,
+        attemptedProviders: attempted.slice(0, -1),
+        shareableProviderMaxMs: PER_PROVIDER_MAX_MS,
+        hardTimeoutGraceMs: 250,
+        geminiPhaseShare: 0.6,
+      });
+      if (timeoutMs <= 0) return null;
+      const breaker = createCircuitBreaker({ failureThreshold: 2, windowMs: 30_000, openMs: 15_000 });
+      return executeProviderAttempt({
+        canAttempt: () => Date.now() - startedAt < MAX_CHAIN_MS,
+        breaker,
+        getTimeoutMs: () => timeoutMs,
+        request: () => requestProvider(provider, prompt, timeoutMs, secrets),
+        isUsable: (value): value is string => typeof value === "string" && value.trim().length > 0,
+        getCooldownMs: (error) => {
+          const delay = error && typeof error === "object" ? (error as { retryAfterMs?: unknown }).retryAfterMs : undefined;
+          return typeof delay === "number" && Number.isFinite(delay) ? delay : undefined;
+        },
+      });
+    },
+  });
+
+  if (!result?.value?.trim()) {
+    return json({
+      contractVersion: 1,
+      requestId: parsed.value.requestId,
+      error: { code: "provider_unavailable", message: "Cortex could not reach an available AI provider. Please try again shortly.", retryable: true },
+    }, 503);
+  }
+
+  return json({
+    contractVersion: 1,
+    requestId: parsed.value.requestId,
+    reply: result.value.trim().slice(0, 30_000),
+    execution: {
+      mode: "cloud",
+      offline: false,
+      provider: result.provider,
+      attemptedProviders: result.attemptedProviders,
+    },
+  });
+});
