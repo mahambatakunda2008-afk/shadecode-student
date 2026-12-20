@@ -262,3 +262,11 @@ Cortex is not considered native-ready until Android and Windows launch independe
 - The router now passes the full ordered provider plan, including Ollama and every configured cloud fallback, to the portable coordinator. Provider-specific model retries and transport remain injected in the app adapter. This replaces the former hand-written top-level sequence. A follow-up fixed the Cloudflare model-path regex and added a regression test for a fast Gemini failure followed by Groq's sequential fallback. Commits: full-chain integration `68bf1c7d`, regex fix `aac5b7e3`, fallback regression test `1fd3a1e2`.
 - Verification: GitHub Actions must complete for the latest router integration and tests before this checkpoint is marked verified. Do not infer success from a queued or pending run.
 
+## Portable Cortex chat contract extraction (2026-12-20)
+
+- Added `src/lib/ai-core/cortex-chat-contract.ts` as a runtime-portable v1 request parser and prompt builder. It validates the versioned envelope, UUID request ID, exact teaching-style enum, 1–24 user/assistant messages, per-message size, final-user turn, and allow-listed boolean capability hints.
+- The prompt builder labels transcript roles and explicitly treats transcript content as untrusted conversation data. It does not persist messages or treat client capability hints as authority.
+- Added focused Vitest coverage for valid parsing, unknown fields, invalid IDs/styles, invalid message roles/content/turn order, malformed capability hints, and prompt safety framing.
+- The existing Next.js Cortex chat route now imports the shared prompt builder and teaching-style list. Existing legacy request/response compatibility is retained; its validation remains in the route pending the canonical Edge Function migration.
+- Commits: module `ed63547050bd3c7d77b3aabf656333110172245a`, tests `11a30b59099fff15404c279fb7de32ded9a3ee7b`, route integration `1b7d54b1c9df214b998db573021eeb097ae62d13`, legacy style validation fix `697608649048a66024108e2f948e3d7864c9ce62`.
+- Verification is pending GitHub Actions. The CI and Android workflow runs from the preceding coordinator checkpoint remain queued/pending; no success is inferred.
