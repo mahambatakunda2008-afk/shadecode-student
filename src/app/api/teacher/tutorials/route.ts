@@ -10,7 +10,7 @@ export async function GET() {
 
   const query = reviewer.supabase
     .from("teacher_tutorials")
-    .select("id,author_id,title,subject,topic,summary,status,version,created_at,updated_at,submitted_at,verified_at,published_at")
+    .select("id,author_id,author_label,author_departed_at,author_deletion_review_status,title,subject,topic,summary,status,version,created_at,updated_at,submitted_at,verified_at,published_at")
     .order("updated_at", { ascending: false })
     .limit(200);
   const { data, error } = await query;
