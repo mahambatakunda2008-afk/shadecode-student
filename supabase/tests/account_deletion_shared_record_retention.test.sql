@@ -20,6 +20,16 @@ values
  ('30000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002','question','Learner B reply'),
  ('30000000-0000-0000-0000-000000000003','20000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000003','message','Unrelated C message');
 
+-- New messages still receive a stable role without depending on display-name PII.
+insert into public.teacher_learner_messages(id,conversation_id,sender_id,message_kind,body)
+values ('30000000-0000-0000-0000-000000000004','20000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000003','message','New teacher message');
+do $
+begin
+ if not exists(select 1 from public.teacher_learner_messages where id='30000000-0000-0000-0000-000000000004' and sender_role='teacher') then
+   raise exception 'new message sender role was not assigned';
+ end if;
+end $;
+
 -- Deleting teacher A must SET NULL only A's references and preserve B's thread.
 delete from auth.users where id='10000000-0000-0000-0000-000000000001';
 do $$
