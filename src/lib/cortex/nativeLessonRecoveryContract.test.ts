@@ -45,11 +45,14 @@ describe("native generated lesson recovery contract", () => {
 
   it("uses the shared platform-neutral request validator in both active generation transports", () => {
     const sharedContract = read("supabase/functions/_shared/cortex-generation-contract.ts");
+    const contractImplementation = read("supabase/functions/native-learn-generate/_shared/cortex-generation-contract.ts");
     const webRoute = read("src/app/api/learn/route.ts");
     const nativeFunction = read("supabase/functions/native-learn-generate/index.ts");
     const webClient = read("src/lib/cortex/lessonGenerationClient.ts");
     const nativeClient = read("android/app/src/main/java/com/shadecode/student/NativeCloudCortex.kt");
-    expect(sharedContract).toContain("CORTEX_LESSON_CONTRACT_VERSION");
+    expect(sharedContract).toContain("native-learn-generate/_shared/cortex-generation-contract");
+    expect(contractImplementation).toContain("CORTEX_LESSON_CONTRACT_VERSION");
+    expect(contractImplementation).toContain("normalizeCortexLessonGenerationRequest");
     expect(webRoute).toContain("normalizeCortexLessonGenerationRequest");
     expect(nativeFunction).toContain("normalizeCortexLessonGenerationRequest");
     expect(nativeFunction).toContain("requireRequestId:true");
