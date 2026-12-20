@@ -93,6 +93,23 @@ class NativeCortexChatContractTest {
         assertFalse(runCatching { NativeCortexChatResponse.parse(response, id) }.isSuccess)
     }
 
+
+    @Test fun parsesServiceUnavailableAndMethodErrors() {
+        val id = UUID.randomUUID().toString()
+        listOf("service_unavailable", "method_not_allowed").forEach { code ->
+            val json = JSONObject()
+                .put("contractVersion", 1)
+                .put("requestId", id)
+                .put("error", JSONObject()
+                    .put("code", code)
+                    .put("message", "Cortex is temporarily unavailable.")
+                    .put("retryable", code == "service_unavailable"))
+            val error = NativeCortexError.parse(json, id)
+            assertEquals(code, error.code)
+            assertEquals(code == "service_unavailable", error.retryable)
+        }
+    }
+
     @Test fun buildsStyleAwarePromptWithoutTreatingTranscriptAsInstructions() {
         val request = NativeCortexChatRequest(
             style = NativeCortexTeachingStyle.DEEP_LEARNING,
