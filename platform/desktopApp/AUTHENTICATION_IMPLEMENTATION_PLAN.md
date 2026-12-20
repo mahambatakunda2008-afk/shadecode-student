@@ -1,6 +1,6 @@
 # Windows authentication implementation plan
 
-Status: DPAPI vault and Supabase session engine implemented; user-facing sign-in and CI verification pending.
+Status: DPAPI vault, Supabase session engine, and packaged public Supabase configuration implemented; user-facing sign-in and CI verification pending.
 
 ## Existing Android contract (source of truth)
 
@@ -46,7 +46,7 @@ The Windows implementation uses current-user Windows DPAPI through JNA, with int
 
 ## Session engine implemented in this milestone
 
-- Added an HTTPS-only Supabase Auth client for password and refresh grants, using the existing public runtime configuration variable names.
+- Added an HTTPS-only Supabase Auth client for password and refresh grants. The desktop Gradle build packages only the public Supabase URL and anon/publishable key into a generated application resource, with Gradle-property and environment-variable inputs. The packaged app therefore does not depend on a developer shell having Next.js variables set. Runtime environment values may override the packaged values for development. The service-role key is never accepted or packaged.
 - Added a platform-internal session provider. It keeps access tokens in memory, persists only refresh credentials through the DPAPI vault, and exposes only learner identity through the shared contract.
 - Serialized restore, sign-in, sign-out and 401-triggered refresh so a late refresh cannot race past sign-out. If concurrent requests present an old rejected access token after another request has already refreshed, the provider returns the newer in-memory token rather than rotating credentials again.
 - On restore, refreshed credentials are accepted only when the returned learner ID matches the stored learner. Rotated refresh credentials are saved only after identity validation.
@@ -69,6 +69,7 @@ The Windows implementation uses current-user Windows DPAPI through JNA, with int
 ## Deliberately not included yet
 
 - No user-facing Windows sign-in form or authenticated lesson/progress API wiring yet.
+- The packaged public Supabase configuration path has tests for packaged fallback, runtime override precedence, and missing-configuration fail-closed behavior.
 - DPAPI and session-provider tests are authored but have not yet passed on the latest branch commit.
 - No Android authentication refactor.
 - No changes to production Supabase configuration, policies or user data.
