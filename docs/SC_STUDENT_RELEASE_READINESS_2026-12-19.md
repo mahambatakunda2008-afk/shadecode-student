@@ -412,10 +412,10 @@ Android App workflow [run 4433](https://github.com/mahambatakunda2008-afk/shadec
 
 | Artifact | GitHub Actions artifact |
 |---|---|
-| Signed APK | [shadecode-student-android-release-4433](https://github.com/github/actions/runs/50624106577/artifacts/17366116266) |
-| Play Store AAB | [shadecode-student-android-aab-4433](https://github.com/github/actions/runs/50624106577/artifacts/17365704379) |
-| SHA-256 checksums | [shadecode-student-android-checksums-4433](https://github.com/github/actions/runs/50624106577/artifacts/17365609834) |
-| Debug APK | [shadecode-student-android-debug-4433](https://github.com/github/actions/runs/50624106577/artifacts/17365673362) |
+| Signed APK | [shadecode-student-android-release-4433](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/50624106577/artifacts/17366116266) |
+| Play Store AAB | [shadecode-student-android-aab-4433](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/50624106577/artifacts/17365704379) |
+| SHA-256 checksums | [shadecode-student-android-checksums-4433](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/50624106577/artifacts/17365609834) |
+| Debug APK | [shadecode-student-android-debug-4433](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/50624106577/artifacts/17365673362) |
 
 APK SHA-256: `edffc30186f14bbfc787395a740fc16ebf8bfdd25f3bc8267376c01c6fd97f94`
 
