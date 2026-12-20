@@ -254,6 +254,9 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
                                     )
                                 }
                             },
+                            onProgressSaved = {
+                                services.learningRepository?.syncPendingProgress(state.learner.id) ?: 0
+                            },
                         )
                     }
                 } else {
