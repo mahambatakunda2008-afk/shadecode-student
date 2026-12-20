@@ -174,11 +174,14 @@ export function parseProviderConfiguration(value: unknown): ProviderConfiguratio
 
 /** Convert a secret-free configuration snapshot into the shared execution plan. */
 export function buildProviderPlanFromConfig(config: ProviderConfiguration): ProviderPlan {
+  const definitionFor = (id: ProviderId) => PROVIDER_REGISTRY.find(provider => provider.id === id);
   const configured = (id: ProviderId) => {
-    const definition = PROVIDER_REGISTRY.find(provider => provider.id === id);
-    return Boolean(definition && isProviderConfigured(definition, config.providers[id]));
+    const definition = definitionFor(id);
+    if (!definition || (definition.paidPolicyControlled && !config.policy.allowPaidAI)) return false;
+    if (config.policy.hasMedia && !definition.capabilities.includes("media")) return false;
+    return isProviderConfigured(definition, config.providers[id]);
   };
-  return buildProviderPlan({
+  const plan = buildProviderPlan({
     hasOllama: configured("ollama"),
     preferLocal: config.policy.preferLocal,
     remoteOnly: config.policy.remoteOnly,
@@ -192,4 +195,8 @@ export function buildProviderPlanFromConfig(config: ProviderConfiguration): Prov
     hasMedia: config.policy.hasMedia,
     shareChainBudget: config.policy.shareChainBudget,
   });
+  plan.shareableProviders = plan.shareableProviders.filter(id =>
+    definitionFor(id)?.participatesInSharedBudget === true,
+  );
+  return plan;
 }
