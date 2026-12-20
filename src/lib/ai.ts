@@ -96,6 +96,8 @@ export interface CallAIOptions {
    * aborts and no successful lesson responses across many attempts. Every attempt is hard-bounded.
    */
   shareChainBudget?: boolean;
+  /** Force remote providers only; prevents a server-local Ollama response being mislabelled as cloud. */
+  remoteOnly?: boolean;
 }
 
 function fetchWithTimeout(url: string, options: RequestInit, timeout: number): Promise<Response> {
@@ -270,7 +272,7 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
   }
 
   // Optional local Ollama path. If Ollama is unavailable, fail fast and continue to cloud providers.
-  if (!media.length && (options.preferLocal || OLLAMA_BASE_URL) && OLLAMA_BASE_URL && canTry()) {
+  if (!options.remoteOnly && !media.length && (options.preferLocal || OLLAMA_BASE_URL) && OLLAMA_BASE_URL && canTry()) {
     const text = await tryProvider("ollama", OLLAMA_MODEL, async timeout => {
       const res = await fetchWithTimeout(`${OLLAMA_BASE_URL}/api/chat`, {
         method: "POST",
