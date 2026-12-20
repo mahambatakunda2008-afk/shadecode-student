@@ -9,7 +9,7 @@ import java.net.NetworkInterface
  */
 internal object DesktopNetworkAvailabilityMonitor {
     fun hasActiveNetworkAdapter(): Boolean = runCatching {
-        NetworkInterface.getNetworkInterfaces()?.toList()?.any { network ->
+        NetworkInterface.getNetworkInterfaces()?.let(java.util.Collections::list)?.any { network ->
             network.isUp && !network.isLoopback && !network.isVirtual
         } ?: false
     }.getOrDefault(false)
