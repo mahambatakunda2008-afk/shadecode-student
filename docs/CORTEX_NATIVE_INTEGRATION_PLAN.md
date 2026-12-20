@@ -172,3 +172,12 @@ Cortex is not considered native-ready until Android and Windows launch independe
 - `src/lib/ai.ts` now delegates its former `tryProvider` implementation to this executor. The existing provider chain continues to determine ordering and fallback.
 - Added tests for successful output, empty output, hard timeout, Retry-After cooldown propagation, open-breaker skipping and exhausted-budget skipping. Empty-output telemetry retains the previous string-shaped error value to avoid changing existing analytics semantics.
 - Verification status: source and tests committed; CI has not yet reported a result for this extraction.
+
+## Portable chat-completions protocol extraction
+
+- Added `src/lib/ai-core/chat-completions.ts` as a dependency-free protocol helper for providers that expose OpenAI-compatible chat completions.
+- `buildChatCompletionsBody` builds the shared model/messages/max-token shape and supports optional reasoning-effort and provider fallback-model fields without embedding credentials or network transport.
+- `readChatCompletionText` validates the common response envelope and reads either standard string content or text-part arrays.
+- The existing application router now uses these helpers for Groq, OpenRouter, OpenAI and Caimex request/response handling. Provider URLs, authentication headers, retry rules, model selection and provider-specific errors remain in the application adapter.
+- Tests cover the common request shape, optional fields, standard content, multipart text content and malformed responses.
+- This is a protocol extraction, not yet a complete portable provider registry or canonical service. Gemini's distinct generateContent protocol, HTTP transport, secrets, grounding, telemetry and authentication remain outside this helper.
