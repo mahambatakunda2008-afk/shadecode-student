@@ -270,3 +270,13 @@ Cortex is not considered native-ready until Android and Windows launch independe
 - The existing Next.js Cortex chat route now imports the shared prompt builder and teaching-style list. Existing legacy request/response compatibility is retained; its validation remains in the route pending the canonical Edge Function migration.
 - Commits: module `ed63547050bd3c7d77b3aabf656333110172245a`, tests `11a30b59099fff15404c279fb7de32ded9a3ee7b`, route integration `1b7d54b1c9df214b998db573021eeb097ae62d13`, legacy style validation fix `697608649048a66024108e2f948e3d7864c9ce62`.
 - Verification is pending GitHub Actions. The CI and Android workflow runs from the preceding coordinator checkpoint remain queued/pending; no success is inferred.
+
+## Canonical Cortex chat Edge Function scaffold (2026-12-20)
+
+- Added `supabase/functions/cortex-chat/index.ts`, a dedicated authenticated remote chat endpoint. Supabase JWT verification is enabled in `supabase/config.toml`; the handler also resolves the bearer token with Supabase Auth before processing a request.
+- The function uses the shared v1 parser and prompt builder, applies the existing service-role-only `consume_native_ai_generation_slot` RPC, and calls the shared provider registry, plan, coordinator, budget, attempt, breaker and transport modules. It does not implement a second provider chain.
+- Remote providers supported by this adapter: Gemini (configured key rotation), Groq, OpenRouter, Cloudflare Workers AI, OpenAI (only when the server-side `ALLOW_PAID_AI=true` policy is set), and Caimex (when endpoint and key are configured). Ollama is intentionally excluded because this endpoint is remote-only; local Ollama remains a client/device execution option.
+- Provider secrets remain in Supabase Edge Function environment variables. Client capability hints do not control provider eligibility. Responses include request correlation, cloud provenance, winning provider and attempted-provider metadata. Conversation messages are not written to a database.
+- Provider circuit-breaker state is held in a warm Edge Function isolate only. It is opportunistic protection, not durable distributed state; the persistent user rate limit is enforced separately by the database RPC.
+- **Not yet deployed or runtime-verified.** This commit only adds the function source and enables its JWT gate. Required next checks: Deno typecheck, local Supabase function serve/integration tests, configure secrets, deploy the function, then migrate Web and Android clients. Do not point clients at it until those checks pass.
+- Commits: function `7d76dda99382bad4228e03e4771d4bb560bae08b`, isolate-scoped breaker correction `914b2b863212d2f29711efcb6e774bfd4e4ce4e6`, JWT config `161b4d6554ca45301bd13735ccc4fa9ae8e2eeb7`.
