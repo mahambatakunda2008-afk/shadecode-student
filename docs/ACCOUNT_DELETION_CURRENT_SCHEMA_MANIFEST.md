@@ -464,3 +464,34 @@ These are additional ingress paths into learner activity and derived state. The 
 5. Include device-local state and offline reconnect in the same account-removal policy, without pretending a server-side Auth deletion can remotely erase an offline device.
 
 Status: **BLOCKED**. No Edge Function was deployed, disabled or modified. No production data, schema, Auth account, Storage object, notification or provider identity was changed.
+
+
+### 12.4 Live exam worker is still the pre-fence implementation
+
+The active Supabase registry reports `process-exam-outbox` as **ACTIVE, version 6**. Its deployed source was retrieved and compared with the branch source:
+
+- Deployed version 6 calls `claim_exam_completion_outbox`, then performs Cortex event, score, topic mastery, analytics, cache invalidation and notification writes from application code, and finally calls `finish_exam_completion_outbox`.
+- The branch source calls `claim_exam_completion_outbox` and delegates all side effects plus final completion to `process_exam_completion_outbox`. This is the intended atomic processor added by PR #714.
+- The deployed version therefore does **not** yet run the branch's atomic processor. A successful branch test is not proof that the production worker has been upgraded.
+
+Read-only live catalog checks returned:
+
+| Object | Live result |
+|---|---|
+| `public.account_deletion_lifecycle` | Absent |
+| `public.process_exam_completion_outbox(uuid,uuid)` | Absent |
+| `public.complete_focus_session(uuid,integer,integer,timestamptz,text)` | Absent |
+| `public.complete_native_exam_attempt(...)` | Present |
+
+The absence of the lifecycle table and atomic exam processor is consistent with PR #714 remaining unmerged and its migration not being applied. No production migration was applied during this audit.
+
+### 12.5 Native exam completion is a separate unfenced writer
+
+- The active `native-exam-sim` Edge Function is **ACTIVE, version 8**. Its deployed source calls `complete_native_exam_attempt` after marking an exam.
+- The live function definition was retrieved. It inserts into `native_exam_attempts`, records an exam score, projects `topic_mastery`, records `learning_events` analytics through `record_exam_completion_analytics`, and marks the user's `native_exam_papers` row completed.
+- The live definition does not acquire the account lifecycle advisory lock or check a frozen lifecycle row. It is not the same pipeline as `exam_completion_outbox` and is not protected by the branch's exam outbox migration.
+- The active native exam Edge Function also creates user-owned `native_exam_papers` before submission. Both paper creation and attempt completion need a freeze barrier; fencing only the outbox does not cover native exams.
+
+This is another confirmed gap in the live writer graph. The future lifecycle migration must cover this native RPC and any other exam completion path, with transaction-level A/B race tests and idempotent retry behavior.
+
+The manifest remains **BLOCKED**. The active deployed worker/function versions, live catalog objects and branch source have now been distinguished explicitly. No production migrations, function deployments, account freezes, deletions, Storage cleanup or provider changes were performed.
