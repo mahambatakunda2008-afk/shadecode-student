@@ -7,8 +7,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -37,6 +40,7 @@ private data class DesktopAppServices(
     val localLearningStore: FileLocalLearningStore,
     val credentialVault: ProtectedCredentialVault?,
     val sessionProvider: SupabaseDesktopSessionProvider?,
+    val learningRepository: SupabaseDesktopLearningRepository?,
 )
 
 fun main() = application {
@@ -47,15 +51,31 @@ fun main() = application {
     } else {
         null
     }
+    val supabaseConfig = DesktopSupabaseConfiguration.load()
     val sessionProvider = credentialVault?.let { vault ->
         runCatching {
-            SupabaseDesktopSessionProvider(JdkSupabaseAuthClient.fromEnvironment(), vault)
+            SupabaseDesktopSessionProvider(
+                JdkSupabaseAuthClient(supabaseConfig.url, supabaseConfig.anonKey),
+                vault,
+            )
+        }.getOrNull()
+    }
+    val localStore = FileLocalLearningStore(dataDirectory)
+    val learningRepository = sessionProvider?.let {
+        runCatching {
+            SupabaseDesktopLearningRepository(
+                supabaseConfig.url,
+                supabaseConfig.anonKey,
+                it,
+                localStore,
+            )
         }.getOrNull()
     }
     val services = DesktopAppServices(
-        localLearningStore = FileLocalLearningStore(dataDirectory),
+        localLearningStore = localStore,
         credentialVault = credentialVault,
         sessionProvider = sessionProvider,
+        learningRepository = learningRepository,
     )
     Window(onCloseRequest = ::exitApplication, title = "Shadecode Student") {
         MaterialTheme {
@@ -82,7 +102,10 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    var workspace by remember { mutableStateOf<DesktopLearningWorkspace?>(null) }
+    var workspaceLoading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val learnerId = (sessionState as? LearnerSessionState.SignedIn)?.learner?.id
 
     LaunchedEffect(provider) {
         if (provider != null) {
@@ -90,119 +113,229 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
         }
     }
 
-    Column(
-        modifier = Modifier.fillMaxSize().padding(32.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
+    LaunchedEffect(learnerId, services.learningRepository) {
+        workspace = null
+        val id = learnerId ?: return@LaunchedEffect
+        val repository = services.learningRepository ?: return@LaunchedEffect
+        workspaceLoading = true
+        message = null
+        try {
+            workspace = withContext(Dispatchers.IO) { repository.loadWorkspace(id) }
+        } catch (error: Exception) {
+            message = error.message ?: "Could not load your learning workspace."
+        } finally {
+            workspaceLoading = false
+        }
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 32.dp, vertical = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Shadecode Student", style = MaterialTheme.typography.headlineLarge)
-        Text("Study smarter. Live sharper.", style = MaterialTheme.typography.titleMedium)
-        Text("Shared Kotlin domain: ready")
-        Text("Connectivity adapter: " + ConnectivityState.UNKNOWN.name.lowercase())
-        Text("Local learning storage: " + services.localLearningStore.javaClass.simpleName)
+        item {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text("Shadecode Student", style = MaterialTheme.typography.headlineLarge)
+                Text("Study smarter. Live sharper.", style = MaterialTheme.typography.titleMedium)
+                Text("Shared Kotlin domain: ready")
+                Text("Connectivity adapter: " + ConnectivityState.UNKNOWN.name.lowercase())
+            }
+        }
 
         when (val state = sessionState) {
-            LearnerSessionState.Restoring -> {
+            LearnerSessionState.Restoring -> item {
                 CircularProgressIndicator()
                 Text("Restoring your learner session…")
             }
             LearnerSessionState.SignedOut,
             is LearnerSessionState.Unavailable -> {
-                Text("Sign in to your learning space", style = MaterialTheme.typography.titleLarge)
-                OutlinedTextField(
-                    value = email,
-                    onValueChange = { email = it; message = null },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("Email") },
-                    enabled = !busy && provider != null,
-                )
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it; message = null },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    label = { Text("Password") },
-                    enabled = !busy && provider != null,
-                )
-                if (state is LearnerSessionState.Unavailable) {
-                    Text(unavailableMessage(state.reason), color = MaterialTheme.colorScheme.error)
+                item {
+                    Text("Sign in to your learning space", style = MaterialTheme.typography.titleLarge)
                 }
-                message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                Button(
-                    onClick = {
-                        val activeProvider = provider ?: return@Button
-                        if (email.isBlank() || password.isBlank()) {
-                            message = "Enter your email and password."
-                        } else {
-                            busy = true
-                            message = null
-                            scope.launch {
-                                sessionState = withContext(Dispatchers.IO) {
-                                    activeProvider.signIn(email.trim(), password)
-                                }
-                                password = ""
-                                busy = false
-                            }
-                        }
-                    },
-                    enabled = !busy && provider != null,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    if (busy) CircularProgressIndicator()
-                    else Text("Sign in")
+                item {
+                    OutlinedTextField(
+                        value = email,
+                        onValueChange = { email = it; message = null },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Email") },
+                        enabled = !busy && provider != null,
+                    )
+                }
+                item {
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = { password = it; message = null },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        label = { Text("Password") },
+                        enabled = !busy && provider != null,
+                    )
+                }
+                if (state is LearnerSessionState.Unavailable) {
+                    item { Text(unavailableMessage(state.reason), color = MaterialTheme.colorScheme.error) }
                 }
                 if (provider == null) {
-                    Text(
-                        "This build has no valid public Supabase configuration or Windows credential vault. " +
-                            "Build with NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.",
-                        color = MaterialTheme.colorScheme.error,
-                    )
+                    item {
+                        Text(
+                            "This build has no valid public Supabase configuration or Windows credential vault. " +
+                                "Build with NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.",
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+                message?.let { error -> item { Text(error, color = MaterialTheme.colorScheme.error) } }
+                item {
+                    Button(
+                        onClick = {
+                            val activeProvider = provider ?: return@Button
+                            if (email.isBlank() || password.isBlank()) {
+                                message = "Enter your email and password."
+                            } else {
+                                busy = true
+                                message = null
+                                scope.launch {
+                                    sessionState = withContext(Dispatchers.IO) {
+                                        activeProvider.signIn(email.trim(), password)
+                                    }
+                                    password = ""
+                                    busy = false
+                                }
+                            }
+                        },
+                        enabled = !busy && provider != null,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        if (busy) CircularProgressIndicator()
+                        else Text("Sign in")
+                    }
                 }
             }
             is LearnerSessionState.SignedIn -> {
-                Text("Welcome, ${state.learner.displayName}", style = MaterialTheme.typography.headlineSmall)
-                Text("Your account is authenticated. Lesson and progress screens are the next integration step.")
-                Button(
-                    onClick = {
-                        val activeProvider = provider ?: return@Button
-                        busy = true
-                        scope.launch {
-                            val signedOut = runCatching {
-                                withContext(Dispatchers.IO) { activeProvider.signOut() }
-                            }.isSuccess
-                            sessionState = if (signedOut) {
-                                LearnerSessionState.SignedOut
-                            } else {
-                                LearnerSessionState.Unavailable(SessionUnavailableReason.UNKNOWN)
+                item {
+                    Text("Welcome, ${state.learner.displayName}", style = MaterialTheme.typography.headlineSmall)
+                    Text("Your learning space")
+                }
+                if (workspaceLoading) {
+                    item {
+                        CircularProgressIndicator()
+                        Text("Loading your profile, subjects and lessons…")
+                    }
+                }
+                workspace?.let { loaded ->
+                    item {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text("Study level: ${loaded.profile.studyLevel}")
+                            Text("Subjects: ${loaded.profile.subjects.size} · Lessons: ${loaded.lessons.size}")
+                            Text("Lessons cached on this device: ${loaded.cachedLessonCount}")
+                            if (!loaded.profile.onboardingCompleted) {
+                                Text(
+                                    "Finish onboarding to complete your learner profile.",
+                                    color = MaterialTheme.colorScheme.secondary,
+                                )
                             }
-                            message = if (signedOut) {
-                                null
-                            } else {
-                                "The saved sign-in could not be securely cleared. Please retry before closing the app."
-                            }
-                            password = ""
-                            busy = false
                         }
-                    },
-                    enabled = !busy,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    if (busy) CircularProgressIndicator() else Text("Sign out")
+                    }
+                    item { HorizontalDivider() }
+                    item { Text("Your subjects", style = MaterialTheme.typography.titleLarge) }
+                    items(loaded.profile.subjects, key = { "subject-${it.id}" }) { subject ->
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(subject.name, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "${loaded.lessons.count { it.subjectId == subject.id }} lessons available",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.secondary,
+                            )
+                        }
+                    }
+                    item { HorizontalDivider() }
+                    item { Text("Lesson library", style = MaterialTheme.typography.titleLarge) }
+                    if (loaded.lessons.isEmpty()) {
+                        item { Text("No readable lessons are available for your selected subjects yet.") }
+                    } else {
+                        items(loaded.lessons, key = { "lesson-${it.id}" }) { lesson ->
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                verticalArrangement = Arrangement.spacedBy(3.dp),
+                            ) {
+                                Text(lesson.title, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    "${lesson.subjectName} · ${lesson.difficulty}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.secondary,
+                                )
+                                if (lesson.description.isNotBlank()) {
+                                    Text(lesson.description, style = MaterialTheme.typography.bodyMedium)
+                                }
+                                Text(
+                                    "Offline copy saved · ${lesson.blocksJson.length} characters of lesson blocks",
+                                    style = MaterialTheme.typography.labelSmall,
+                                )
+                            }
+                            HorizontalDivider()
+                        }
+                    }
+                }
+                message?.let { error ->
+                    item { Text(error, color = MaterialTheme.colorScheme.error) }
+                }
+                item {
+                    Button(
+                        onClick = {
+                            val activeProvider = provider ?: return@Button
+                            busy = true
+                            scope.launch {
+                                val signedOut = runCatching {
+                                    withContext(Dispatchers.IO) { activeProvider.signOut() }
+                                }.isSuccess
+                                sessionState = if (signedOut) {
+                                    LearnerSessionState.SignedOut
+                                } else {
+                                    LearnerSessionState.Unavailable(SessionUnavailableReason.UNKNOWN)
+                                }
+                                message = if (signedOut) null else {
+                                    "The saved sign-in could not be securely cleared. Please retry before closing the app."
+                                }
+                                password = ""
+                                workspace = null
+                                busy = false
+                            }
+                        },
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        if (busy) CircularProgressIndicator() else Text("Sign out")
+                    }
                 }
             }
         }
 
-        Spacer(Modifier.height(4.dp))
-        Text(
-            if (services.credentialVault != null) {
-                "Windows credential storage: current-user DPAPI"
-            } else {
-                "Secure Windows credential storage is unavailable on this operating system"
-            },
-            style = MaterialTheme.typography.bodySmall,
-        )
+        item {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                if (services.credentialVault != null) {
+                    "Windows credential storage: current-user DPAPI"
+                } else {
+                    "Secure Windows credential storage is unavailable on this operating system"
+                },
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Text(
+                "Local learning storage: ${services.localLearningStore.javaClass.simpleName}",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
     }
 }
 
