@@ -39,21 +39,26 @@ class FileLocalLearningStore(private val root: Path) : LocalLearningStore {
         withContext(Dispatchers.IO) {
             val path = pathFor("lessons", learnerId, lessonId)
             if (!Files.exists(path)) return@withContext null
-            readRecord(path) {
-                require(readInt() == FORMAT_VERSION) { "Unsupported cached lesson format" }
-                val lesson = CachedLesson(
-                    learnerId = readString(),
-                    lessonId = readString(),
-                    title = readString(),
-                    content = readString(),
-                    contentVersion = readString(),
-                    cachedAtEpochMillis = readLong(),
-                )
-                require(lesson.learnerId == learnerId && lesson.lessonId == lessonId) {
-                    "Cached lesson identity does not match its storage key"
+            readCachedLesson(path, learnerId, lessonId)
+        }
+
+    override suspend fun listCachedLessons(learnerId: String): List<CachedLesson> =
+        withContext(Dispatchers.IO) {
+            require(learnerId.isNotBlank()) { "Learner id must not be blank" }
+            val directory = root.resolve("lessons")
+            if (!Files.isDirectory(directory)) return@withContext emptyList()
+            val lessons = mutableListOf<CachedLesson>()
+            Files.list(directory).use { files ->
+                val iterator = files.iterator()
+                while (iterator.hasNext()) {
+                    val path = iterator.next()
+                    if (!Files.isRegularFile(path) || !path.fileName.toString().endsWith(".bin")) continue
+                    // A corrupt cache entry must not hide healthy entries or escape its learner scope.
+                    val lesson = runCatching { readCachedLesson(path) }.getOrNull()
+                    if (lesson?.learnerId == learnerId) lessons += lesson
                 }
-                lesson
             }
+            lessons.sortedByDescending { it.cachedAtEpochMillis }
         }
 
     override suspend fun saveProgress(progress: LearningProgress) = withContext(Dispatchers.IO) {
@@ -89,6 +94,29 @@ class FileLocalLearningStore(private val root: Path) : LocalLearningStore {
                 )
             }
         }
+
+    private fun readCachedLesson(
+        path: Path,
+        expectedLearnerId: String? = null,
+        expectedLessonId: String? = null,
+    ): CachedLesson = readRecord(path) {
+        require(readInt() == FORMAT_VERSION) { "Unsupported cached lesson format" }
+        val lesson = CachedLesson(
+            learnerId = readString(),
+            lessonId = readString(),
+            title = readString(),
+            content = readString(),
+            contentVersion = readString(),
+            cachedAtEpochMillis = readLong(),
+        )
+        require(expectedLearnerId == null || lesson.learnerId == expectedLearnerId) {
+            "Cached lesson learner does not match the requested account"
+        }
+        require(expectedLessonId == null || lesson.lessonId == expectedLessonId) {
+            "Cached lesson id does not match the requested lesson"
+        }
+        lesson
+    }
 
     private fun pathFor(kind: String, learnerId: String, lessonId: String): Path {
         require(learnerId.isNotBlank()) { "Learner id must not be blank" }
