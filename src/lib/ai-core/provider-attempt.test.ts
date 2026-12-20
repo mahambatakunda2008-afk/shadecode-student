@@ -1,12 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 import { executeProviderAttempt, type ProviderAttemptBreaker } from "./provider-attempt";
 
-function makeBreaker() {
+function makeBreaker(): ProviderAttemptBreaker {
   return {
-    shouldAttempt: vi.fn<() => boolean>(() => true),
-    recordSuccess: vi.fn<() => void>(() => undefined),
-    recordFailure: vi.fn<(cooldownMs?: number) => void>(() => undefined),
-  } satisfies ProviderAttemptBreaker;
+    shouldAttempt: vi.fn(() => true),
+    // Vitest's Mock type in the current dependency set is not inferred as a
+    // callable intersection, although the runtime mock is callable. Keep the
+    // assertion at this test-double boundary instead of weakening production
+    // types or changing the breaker contract.
+    recordSuccess: vi.fn(() => undefined) as unknown as ProviderAttemptBreaker["recordSuccess"],
+    recordFailure: vi.fn(() => undefined) as unknown as ProviderAttemptBreaker["recordFailure"],
+  };
 }
 
 const defaults = (breaker = makeBreaker()) => ({
