@@ -26,6 +26,7 @@ export async function GET(request: NextRequest, { params }: Context) {
       .select("id,subject")
       .eq("id", id)
       .eq("status", "published")
+      .eq("author_deletion_review_status", "not_required")
       .maybeSingle();
     if (identityError) throw identityError;
     if (!identity) return NextResponse.json({ error: "Tutorial not found." }, { status: 404 });
@@ -40,6 +41,7 @@ export async function GET(request: NextRequest, { params }: Context) {
       .select("id,title,subject,topic,summary,blocks,version,published_at,verified_at")
       .eq("id", id)
       .eq("status", "published")
+      .eq("author_deletion_review_status", "not_required")
       .maybeSingle();
     if (error) throw error;
     if (!data) return NextResponse.json({ error: "Tutorial not found." }, { status: 404 });
