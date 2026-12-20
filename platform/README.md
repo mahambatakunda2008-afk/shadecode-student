@@ -14,7 +14,7 @@ The desktop adapter stores lesson and progress records below the application dat
 
 Writes are staged in the same directory and atomically replace the previous record when the filesystem supports atomic moves. Records use a small versioned binary format with length-prefixed UTF-8 strings, avoiding the 65 KB limit of Java's `writeUTF`. File operations run on the coroutine IO dispatcher. A malformed or unsupported record raises an error rather than silently being treated as absent.
 
-This is local persistence only. It does not yet encrypt data at rest, authenticate learners, synchronize pending changes, or connect the storage adapter to the desktop learning interface. The app must provide a per-user application-data directory and must not store authentication secrets in lesson files. Android continues to use its existing account-scoped Room and DataStore implementation; it should receive a separate adapter over those existing stores rather than a duplicate database.
+This is local persistence only. The desktop composition root now initializes the adapter under `%LOCALAPPDATA%\\Shadecode\\Student` on Windows (falling back to the user's `AppData\\Local` directory if `LOCALAPPDATA` is absent). Other JVM platforms use `~/.local/share/Shadecode/Student`. The path resolver has tests for Windows environment, Windows fallback, and Linux fallback. The adapter is initialized but is not yet connected to authenticated learner sessions or lesson screens. It does not encrypt data at rest, authenticate learners, or synchronize pending changes. Authentication secrets must never be stored in lesson files. Android continues to use its existing account-scoped Room and DataStore implementation; it should receive a separate adapter over those existing stores rather than a duplicate database.
 
 ## Build
 
@@ -30,7 +30,7 @@ gradle :desktopApp:packageReleaseMsi :desktopApp:packageReleaseExe
 
 ## Deliberate limits
 
-This remains an incremental native-client foundation, not a feature-complete Windows client. The desktop shell does not yet authenticate, access Supabase, synchronize offline operations, or integrate Windows calendar/notifications/files. The displayed unknown connectivity state is a contract example, not a live network measurement.
+This remains an incremental native-client foundation, not a feature-complete Windows client. The desktop shell does not yet authenticate, access Supabase, synchronize offline operations, or integrate Windows calendar/notifications/files. The displayed unknown connectivity state is a contract example, not a live network measurement. The main CI currently has a TypeScript mock-type failure in `src/lib/ai-core/provider-attempt.test.ts`; the test-double typing has been adjusted, but a fresh main-CI run has not yet reported against the latest branch commit.
 
 The existing Android app remains authoritative and unchanged. Future work must migrate one complete vertical slice at a time. No learner data or production service settings are touched by this module.
 
