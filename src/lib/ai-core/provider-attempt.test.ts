@@ -3,9 +3,9 @@ import { executeProviderAttempt, type ProviderAttemptBreaker } from "./provider-
 
 function makeBreaker() {
   return {
-    shouldAttempt: vi.fn((): boolean => true),
-    recordSuccess: vi.fn((): void => undefined),
-    recordFailure: vi.fn((_cooldownMs?: number): void => undefined),
+    shouldAttempt: vi.fn<() => boolean>(() => true),
+    recordSuccess: vi.fn<() => void>(() => undefined),
+    recordFailure: vi.fn<(cooldownMs?: number) => void>(() => undefined),
   } satisfies ProviderAttemptBreaker;
 }
 
