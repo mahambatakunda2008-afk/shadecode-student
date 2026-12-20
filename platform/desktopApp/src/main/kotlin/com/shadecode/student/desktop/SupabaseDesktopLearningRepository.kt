@@ -1,0 +1,207 @@
+package com.shadecode.student.desktop
+
+import com.shadecode.student.core.CachedLesson
+import com.shadecode.student.core.LearnerIdentity
+import com.shadecode.student.core.LocalLearningStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import java.net.HttpURLConnection
+import java.net.URI
+import java.net.URLEncoder
+import java.net.URL
+import java.nio.charset.StandardCharsets
+
+internal data class DesktopLearnerProfile(
+    val learner: LearnerIdentity,
+    val studyLevel: String,
+    val subjects: List<DesktopSubject>,
+    val onboardingCompleted: Boolean,
+)
+
+internal data class DesktopSubject(
+    val id: String,
+    val name: String,
+)
+
+internal data class DesktopLesson(
+    val id: String,
+    val subjectId: String,
+    val subjectName: String,
+    val title: String,
+    val topic: String,
+    val description: String,
+    val difficulty: String,
+    val blocksJson: String,
+    val contentVersion: String,
+)
+
+internal data class DesktopLearningWorkspace(
+    val profile: DesktopLearnerProfile,
+    val lessons: List<DesktopLesson>,
+    val cachedLessonCount: Int,
+)
+
+/**
+ * Reads only learner-owned Supabase rows with the signed-in user's access token.
+ * The anon key is a public client key; all row access remains subject to RLS.
+ */
+internal class SupabaseDesktopLearningRepository(
+    private val baseUrl: String,
+    private val anonKey: String,
+    private val sessions: SupabaseDesktopSessionProvider,
+    private val localStore: LocalLearningStore,
+) {
+    private val normalizedBaseUrl: String
+
+    init {
+        val uri = runCatching { URI(baseUrl.trim().trimEnd('/')) }.getOrNull()
+        require(
+            uri != null && uri.scheme == "https" && !uri.host.isNullOrBlank() &&
+                uri.rawUserInfo == null && uri.rawQuery == null && uri.rawFragment == null &&
+                (uri.rawPath.isNullOrEmpty() || uri.rawPath == "/") &&
+                anonKey.isNotBlank() && !anonKey.contains('\r') && !anonKey.contains('\n')
+        ) { "Invalid public Supabase configuration" }
+        normalizedBaseUrl = uri.toASCIIString()
+    }
+
+    suspend fun loadWorkspace(learnerId: String): DesktopLearningWorkspace = withContext(Dispatchers.IO) {
+        require(learnerId.isNotBlank()) { "Learner id must not be blank" }
+        val profileRows = JSONArray(get(
+            "/rest/v1/profiles?select=id,display_name,study_level,subjects,onboarding_completed&id=eq.${encode(learnerId)}&limit=1",
+            learnerId,
+        ))
+        require(profileRows.length() == 1) { "Your learner profile is not ready yet. Complete onboarding first." }
+        val profileRow = profileRows.getJSONObject(0)
+        require(profileRow.optString("id") == learnerId) { "Learner identity mismatch" }
+        val subjectNames = profileRow.optJSONArray("subjects").toStringList()
+        val subjectRows = JSONArray(get(
+            "/rest/v1/subjects?select=id,name&user_id=eq.${encode(learnerId)}&order=name.asc",
+            learnerId,
+        ))
+        val subjects = buildList {
+            for (index in 0 until subjectRows.length()) {
+                val row = subjectRows.getJSONObject(index)
+                val name = row.optString("name").trim()
+                if (name.isNotBlank() && subjectNames.any { it.equals(name, ignoreCase = true) }) {
+                    add(DesktopSubject(row.getString("id"), name))
+                }
+            }
+        }
+        val lessons = mutableListOf<DesktopLesson>()
+        var cachedCount = 0
+        for (subject in subjects) {
+            val rows = JSONArray(get(
+                "/rest/v1/learn_lessons?select=id,subject_id,topic,title,description,difficulty,blocks,updated_at&user_id=eq.${encode(learnerId)}&subject_id=eq.${encode(subject.id)}&order=updated_at.desc&limit=100",
+                learnerId,
+            ))
+            for (index in 0 until rows.length()) {
+                val row = rows.getJSONObject(index)
+                val blocks = row.opt("blocks")?.toString() ?: "[]"
+                if (!hasReadableBlocks(blocks)) continue
+                val id = row.getString("id")
+                val title = row.optString("title").ifBlank { row.optString("topic").ifBlank { "Untitled lesson" } }
+                val version = row.optString("updated_at").ifBlank { "v1" }
+                lessons += DesktopLesson(
+                    id = id,
+                    subjectId = subject.id,
+                    subjectName = subject.name,
+                    title = title,
+                    topic = row.optString("topic"),
+                    description = row.optString("description"),
+                    difficulty = row.optString("difficulty").ifBlank { "standard" },
+                    blocksJson = blocks,
+                    contentVersion = version,
+                )
+                localStore.saveLesson(
+                    CachedLesson(learnerId, id, title, blocks, version, System.currentTimeMillis()),
+                )
+                cachedCount++
+            }
+        }
+        val learner = LearnerIdentity(
+            learnerId,
+            profileRow.optString("display_name").ifBlank { "Student" },
+        )
+        DesktopLearningWorkspace(
+            DesktopLearnerProfile(
+                learner = learner,
+                studyLevel = profileRow.optString("study_level").ifBlank { "upper-secondary" },
+                subjects = subjects,
+                onboardingCompleted = profileRow.optBoolean("onboarding_completed", false),
+            ),
+            lessons,
+            cachedCount,
+        )
+    }
+
+    private suspend fun get(path: String, learnerId: String): String {
+        val firstToken = sessions.accessTokenFor(learnerId)
+            ?: throw IllegalStateException("Your session has expired. Sign in again.")
+        val first = request(path, firstToken)
+        if (first.status != HttpURLConnection.HTTP_UNAUTHORIZED) {
+            if (first.status !in 200..299) throw IllegalStateException("Learning data request failed (${first.status}).")
+            return first.body
+        }
+        val refreshed = sessions.refreshAfterUnauthorized(learnerId, firstToken)
+            ?: throw IllegalStateException("Your session expired. Sign in again.")
+        val retry = request(path, refreshed)
+        if (retry.status !in 200..299) {
+            throw IllegalStateException(
+                if (retry.status == HttpURLConnection.HTTP_UNAUTHORIZED) "Your session expired. Sign in again."
+                else "Learning data request failed (${retry.status}).",
+            )
+        }
+        return retry.body
+    }
+
+    private fun request(path: String, accessToken: String): HttpResult {
+        val connection = (URL(normalizedBaseUrl + path).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 10_000
+            readTimeout = 15_000
+            instanceFollowRedirects = false
+            setRequestProperty("apikey", anonKey)
+            setRequestProperty("Authorization", "Bearer $accessToken")
+            setRequestProperty("Accept", "application/json")
+        }
+        return try {
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val body = stream?.use { input ->
+                val bytes = input.readNBytes(MAX_RESPONSE_BYTES + 1)
+                require(bytes.size <= MAX_RESPONSE_BYTES) { "Learning response exceeded its size limit." }
+                bytes.toString(StandardCharsets.UTF_8)
+            }.orEmpty()
+            HttpResult(status, body)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun hasReadableBlocks(raw: String): Boolean = runCatching {
+        val blocks = JSONArray(raw)
+        (0 until blocks.length()).any { index ->
+            val block = blocks.optJSONObject(index) ?: return@any false
+            val type = block.optString("type").lowercase()
+            type in setOf("text", "heading", "paragraph", "example", "question", "code", "image", "video") &&
+                block.toString().length > 2
+        }
+    }.getOrDefault(false)
+
+    private fun JSONArray?.toStringList(): List<String> {
+        if (this == null) return emptyList()
+        return (0 until length()).mapNotNull { index ->
+            optString(index).trim().takeIf { it.isNotBlank() }
+        }
+    }
+
+    private fun encode(value: String): String =
+        URLEncoder.encode(value, StandardCharsets.UTF_8)
+
+    private data class HttpResult(val status: Int, val body: String)
+
+    private companion object {
+        const val MAX_RESPONSE_BYTES = 8 * 1024 * 1024
+    }
+}
