@@ -6,7 +6,7 @@ on:
     paths:
       - "src/app/api/teacher/tutorials/**"
       - "src/app/teacher/tutorials/review/TutorialReviewClient.tsx"
-      - "src/lib/ai-core/provider-registry.test.ts"
+      - "src/lib/ai-core/**"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/account-deletion-pr-typecheck.yml"
@@ -15,7 +15,7 @@ on:
     paths:
       - "src/app/api/teacher/tutorials/**"
       - "src/app/teacher/tutorials/review/TutorialReviewClient.tsx"
-      - "src/lib/ai-core/provider-registry.test.ts"
+      - "src/lib/ai-core/**"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/account-deletion-pr-typecheck.yml"
