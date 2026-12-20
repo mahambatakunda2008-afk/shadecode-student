@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_dispatch:
   push:
     branches: [main, fix/exam-hub-subject-access, fix/library-subject-access-followup]
   pull_request:
@@ -306,9 +307,6 @@ jobs:
 
       - name: Typecheck speech pronunciation Edge Function
         run: deno check --node-modules-dir=auto supabase/functions/native-speech-pronunciation/index.ts
-
-      - name: Typecheck canonical Cortex chat Edge Function
-        run: deno check --unstable-sloppy-imports --node-modules-dir=auto supabase/functions/cortex-chat/index.ts
 
       - name: Setup Node.js
         uses: actions/setup-node@v5

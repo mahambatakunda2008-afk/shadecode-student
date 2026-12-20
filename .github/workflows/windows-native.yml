@@ -1,0 +1,49 @@
+name: Windows Native Foundation
+
+on:
+  pull_request:
+    paths: ["platform/**", "src/lib/ai-core/**", ".github/workflows/windows-native.yml"]
+  push:
+    branches: [main, feat/windows-kmp-foundation]
+    paths: ["platform/**", ".github/workflows/windows-native.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-build:
+    name: Build and test native Windows foundation
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+          validate-wrappers: false
+      - name: Run shared Kotlin tests
+        working-directory: platform
+        run: gradle :shared:allTests --no-daemon
+      - name: Test Windows local learning storage
+        working-directory: platform
+        run: gradle :desktopApp:test --no-daemon
+      - name: Compile native Windows desktop app
+        working-directory: platform
+        run: gradle :desktopApp:compileKotlin --no-daemon
+      - name: Package Windows MSI and EXE
+        working-directory: platform
+        run: gradle :desktopApp:packageReleaseMsi :desktopApp:packageReleaseExe --no-daemon
+      - name: Upload Windows installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: shadecode-student-windows-foundation-${{ github.run_number }}
+          path: |
+            platform/desktopApp/build/compose/binaries/main-release/msi/*.msi
+            platform/desktopApp/build/compose/binaries/main-release/exe/*.exe
+          if-no-files-found: error
+          retention-days: 14
