@@ -33,9 +33,14 @@ class NativePracticePersistenceTest {
             "Learner needs scaffolded equation examples.",
             store.readLearnerMemoryContext(accountA, "Mathematics", "Algebra", now),
         )
+        // Each learner must read their own snapshot, never another learner's value.
         assertEquals(
-            "",
+            "Another learner's private context.",
             store.readLearnerMemoryContext(accountB, "Mathematics", "Algebra", now),
+        )
+        assertEquals(
+            "Learner needs scaffolded equation examples.",
+            store.readLearnerMemoryContext(accountA, "Mathematics", "Algebra", now),
         )
         assertEquals(
             "Learner is practising angle rules.",
