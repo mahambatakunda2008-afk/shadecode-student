@@ -2,7 +2,7 @@ name: Windows Native Foundation
 
 on:
   pull_request:
-    paths: ["platform/**", ".github/workflows/windows-native.yml"]
+    paths: ["platform/**", "src/lib/ai-core/**", ".github/workflows/windows-native.yml"]
   push:
     branches: [main]
     paths: ["platform/**", ".github/workflows/windows-native.yml"]
