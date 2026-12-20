@@ -262,3 +262,95 @@ A second, table-specific read-only inspection of all thirteen identity columns w
 - The audit has not yet reconciled all API/Edge Function/cron/client writers, cross-table references, external channel-provider retention, event payload identifiers or downstream consumers. It does not remove the section 6 release blockers or change the manifest's BLOCKED status.
 
 No production rows, schema, policies, functions, Storage objects or Auth accounts were changed by this inspection.
+
+## 10. Application writer trace for selected unconstrained identity tables (read-only, 2026-12-20)
+
+This source inspection followed the database metadata audit for the channel-linking, focus, career, draft, insight and analytics surfaces. It identifies concrete writer paths and additional data dependencies. It does not constitute a complete repository-wide writer inventory.
+
+### 10.1 WhatsApp channel identities and link codes
+
+Observed application paths:
+
+- `POST /api/account/whatsapp/link-code` reads the authenticated account's `user_roles` and calls `createWhatsAppLinkCode({ userId, role })`.
+- `createWhatsAppLinkCode` invalidates earlier unused WhatsApp codes for that `user_id`, then inserts a new row in `platform_channel_link_codes` with a SHA-256 code digest, role and expiry.
+- The public WhatsApp webhook verifies the provider signature, claims a message receipt, consumes a link code and calls `linkChannelIdentity` to write `platform_channel_identities`.
+- `linkChannelIdentity` deactivates the account's other active WhatsApp identity, then upserts the current external identity by `(channel, external_user_id)`.
+- `DELETE /api/account/whatsapp/status` marks active identities unlinked; it does not delete or revoke historical external identifiers or message receipts.
+- The webhook resolves an external identity before personal learning dispatch. Personal learning then calls `CortexCore` with the resolved `userId`.
+
+Deletion implications:
+
+1. Snapshot the user's channel identities and invalidate all unused link codes before identity deletion.
+2. Revoke/unlink provider access and prevent new link-code consumption or identity creation during the deletion lifecycle.
+3. The webhook must participate in a lifecycle fence after identity resolution and before any personal Cortex work. A link code consumed concurrently with account freeze must not create a new active identity for a frozen account.
+4. `platform_channel_message_receipts` is written through the service-role client. The inspected writer inserts `channel`, `external_message_id`, `external_user_id`, `phone_number_id`, status and lease fields, but does **not** set its nullable `user_id`. Receipts may therefore be unowned at the canonical FK/column level even when the external identity is later linked to an account.
+5. Before removing an identity, preserve a deterministic snapshot of its external identifiers so associated receipts can be reviewed. Do not infer receipt ownership from a phone number or external ID without a verified, time-bounded identity mapping.
+6. Receipt `response_text` may contain learner questions, generated explanations or other personal content. Active processing leases and delivery retries must be drained or cancelled before cleanup. External provider message retention must be reviewed separately.
+
+Status: **BLOCKED** for automated receipt deletion and provider unlinking until ownership mapping, webhook freeze semantics, provider revocation and retry behavior are tested.
+
+### 10.2 Traction events and anonymous/session identifiers
+
+Observed writer:
+
+- `POST /api/traction/event` accepts both anonymous and authenticated visitors.
+- It verifies optional JWT claims and writes through the service-role client.
+- The row includes optional canonical `user_id`, client-provided `anonymous_id`, client-provided `session_id`, path and bounded arbitrary JSON properties.
+- The route accepts these alternate identifiers independently of the canonical user ID.
+
+Deletion implications:
+
+- Exact `user_id` deletion handles only rows that were authenticated and associated at ingestion time.
+- Rows with null `user_id` may still be linkable through anonymous/session IDs, paths or properties, but there is no verified ownership mapping in the inspected route.
+- Do not delete another account's events merely because an anonymous/session identifier collides. Do not call the remaining rows anonymous without checking identifiers and payloads.
+- Either establish a consented, reliable identity-linkage ledger and purge exact linked rows, or retain only data that has been irreversibly aggregated and independently verified as non-identifying. Otherwise route to manual review.
+
+Status: **BLOCKED** for blanket anonymous/session cleanup.
+
+### 10.3 Generated course drafts and approval side effects
+
+Observed writer and reader paths:
+
+- `src/app/api/cortex/route.ts` reads `generated_course_drafts` for admin moderation and has a fallback to a local JSON file at `src/app/api/cortex/generate-course/drafts.json`.
+- The same route approves a draft by creating a learner subject, inserting `learn_lessons`, inserting prerequisite edges, writing a `generated_course_approvals` audit row, and updating the draft status/result.
+- Draft records include user-owned generated content and moderation/result JSON. The approval path copies content into separate learner-owned lesson/subject rows and creates a moderation audit record.
+
+Deletion implications:
+
+1. A pending private draft may be deletable after exact owner and JSON-content checks.
+2. An approved draft cannot be deleted in isolation: its generated lessons, subject, prerequisites and approval audit must be classified separately. Shared/published educational value may require stewardship and neutral attribution rather than erasure.
+3. Draft approval is a multi-step application operation, not one transaction in the inspected route. Freeze must prevent an in-flight approval from creating new learner content after the deletion snapshot.
+4. The local JSON fallback is an additional persistence surface outside the relational row model. Its deployment/runtime persistence, backup and ownership behavior must be resolved. The account deletion worker cannot assume deleting the database row removes this file's contents.
+
+Status: **BLOCKED** pending reconciliation of draft-to-generated-content provenance, approval writer concurrency, file fallback, and retention rules.
+
+### 10.4 Careers, focus and insight paths
+
+Observed paths:
+
+- Career follow/unfollow/list helpers write or read `user_careers` using exact `user_id` predicates. The related career catalogue is shared and must not be deleted with a user's follow record.
+- `POST /api/focus/complete` verifies the authenticated user and calls `complete_focus_session` with a client session ID, duration and timestamps. This is a separate focus-completion writer; its source function and any projections into `daily_focus` must be included in the full writer inventory.
+- `POST /api/insights/generate` builds an insight from the authenticated user's profile, tasks, subjects and focus sessions, then persists through `createInsight(user.id, text)`.
+- `GET/POST /api/cortex/insight` reads or creates insights for the authenticated user.
+- `GET /api/cortex/memory` loads learner memory and may generate learning/recommendation insights as a read-side effect.
+
+Deletion implications:
+
+- `user_careers` is a direct account-owned relation; delete only the departing user's rows and preserve shared career catalogue records.
+- Focus completion and memory/insight generation are active writers. They must be stopped or lifecycle-fenced before the deletion snapshot, including any database projection functions and background tasks.
+- Insight text and generated memory may reproduce source learner data. Deleting a profile or clearing only `user_id` is not sufficient if the content remains identifying.
+- The exact writer and consumers for `daily_focus`, `insights_archive` and `user_cortex` are not fully established by this source trace. Their current RLS/column metadata alone does not justify automatic deletion.
+
+Status: **BLOCKED** for automated focus/insight/cortex cleanup until all writers, projections, cached outputs and payloads are reconciled.
+
+### 10.5 Explicitly unverified items
+
+This trace did not establish:
+
+- All callers of the WhatsApp service modules, provider retry/webhook behavior outside the inspected route, or retention controls at the messaging provider.
+- Whether all generated draft fallback writes reach the local JSON file in every deployment mode, or whether any backup/log retains it.
+- Every writer, trigger, scheduled job and consumer for `daily_focus`, `insights_archive` and `user_cortex`.
+- A reliable cross-device mapping from anonymous/session IDs to an account.
+- Complete provenance from approved generated drafts to every copied/shared lesson and downstream cache.
+
+The manifest remains **BLOCKED**. No schema, production rows, Auth users, channel identities, link codes, receipts, analytics, files or Storage objects were changed by this audit.
