@@ -4,11 +4,11 @@ import { logAIUsage } from "@/lib/ai/tracker";
 import { getVerifiedCurriculumPromptContext } from "@/lib/curriculum/ai-grounding";
 import { createCircuitBreaker, type CircuitBreaker } from "@/lib/ai-core/circuit-breaker";
 import { buildGroqModelChain, parseRetryAfterMs } from "@/lib/ai-core/policy";
-import { runWithHardTimeout } from "@/lib/ai-core/attempt";
 import { calculateProviderTimeout } from "@/lib/ai-core/budget";
 import { buildProviderPlan } from "@/lib/ai-core/provider-plan";
 import { ProviderRequestError } from "@/lib/ai-core/provider-error";
 import { runHedgedAttempts } from "@/lib/ai-core/hedge";
+import { executeProviderAttempt } from "@/lib/ai-core/provider-attempt";
 
 const CF_ACCOUNT = process.env.CLOUDFLARE_ACCOUNT_ID || "6a119f6052c02197d301e50f0d4a56cc";
 // Workers AI retires models over time, so the model must be changeable without a deploy. Only plain @cf/... ids
@@ -202,37 +202,28 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
   const canTry = () => remaining() >= 1000;
   // Grace period is included in providerTimeout's fair-share calculation above.
   async function tryProvider(provider: string, model: string, request: (timeout: number) => Promise<string | null>, breakerScope = provider): Promise<string | null> {
-    if (!canTry()) return null;
     const breaker = providerBreaker(breakerScope);
-    if (!breaker.shouldAttempt()) { attempted.add(provider); return null; }
-    const startTime = Date.now();
-    const timeout = providerTimeout(provider);
-    attempted.add(provider);
-    // Hard race, independent of the request's own timeout/AbortController: some providers do not
-    // reliably honor an AbortSignal once the response body starts streaming (observed in production
-    // with OpenRouter: calls completed successfully after 30-49 seconds against a declared 6.5-9s
-    // budget, pushing the whole chain past the route's maxDuration and getting the request killed by
-    // the platform with no response to the user at all). This guarantees tryProvider itself always
-    // settles within `timeout` plus a small grace period, whatever the underlying request does; an
-    // abandoned request's eventual result, if any, is simply discarded.
-    try {
-      const attempt = await runWithHardTimeout(() => request(timeout), timeout, HARD_TIMEOUT_GRACE_MS);
-      if (attempt.timedOut) {
-        breaker.recordFailure();
-        logResult({ provider, model, startTime, success: false, err: new Error(`Hard timeout: provider did not respond within its ${timeout}ms budget`) });
-        return null;
-      }
-      const text = attempt.value;
-      if (text && text.trim().length > 20) { breaker.recordSuccess(); logResult({ provider, model, startTime, success: true, text }); return text; }
-      breaker.recordFailure();
-      logResult({ provider, model, startTime, success: false, err: "Empty or unusable AI response" });
-    } catch (err) {
-      const cooldownMs = err instanceof ProviderRequestError ? err.retryAfterMs : undefined;
-      breaker.recordFailure(cooldownMs);
-      logResult({ provider, model, startTime, success: false, err });
-      console.error(`[AI] ${provider} failed:`, err);
-    }
-    return null;
+    return executeProviderAttempt({
+      canAttempt: canTry,
+      breaker,
+      getTimeoutMs: () => {
+        const timeout = providerTimeout(provider);
+        attempted.add(provider);
+        return timeout;
+      },
+      graceMs: HARD_TIMEOUT_GRACE_MS,
+      request,
+      isUsable: text => Boolean(text && text.trim().length > 20),
+      getCooldownMs: error => error instanceof ProviderRequestError ? error.retryAfterMs : undefined,
+      onSkipped: () => attempted.add(provider),
+      onSuccess: (text, startTime) => logResult({ provider, model, startTime, success: true, text }),
+      onFailure: (error, startTime) => {
+        logResult({ provider, model, startTime, success: false, err: error });
+        if (!(error instanceof Error && (error.message.startsWith("Hard timeout:") || error.message === "Empty or unusable AI response"))) {
+          console.error(`[AI] ${provider} failed:`, error);
+        }
+      },
+    });
   }
 
   // Optional local Ollama path. If Ollama is unavailable, fail fast and continue to cloud providers.
