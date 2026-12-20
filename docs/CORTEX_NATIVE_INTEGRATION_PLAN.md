@@ -250,3 +250,13 @@ Cortex is not considered native-ready until Android and Windows launch independe
 
 - Follow-up hardening: provider eligibility now consults registry capability and paid-policy metadata, while shared-budget membership is filtered from the registry's declared participation flag. This reduces the risk that registry descriptions and provider-plan behaviour drift apart. Commit: `06d0f48edb766757ac32cba717b106839268b575`.
 - Runtime validation rejects unknown provider IDs and malformed availability/policy values. The provider-registry test suite was repaired after its first generated edit placed a test inside the base fixture; the corrected suite is committed as `8efa5551a70608eb038549931545e022c2d50b85`.
+
+## Portable provider coordinator checkpoint (2026-12-20)
+
+- Added `src/lib/ai-core/provider-coordinator.ts`, a runtime-portable execution coordinator that consumes an ordered provider plan and injected provider runners. It executes providers before the hedge pair sequentially, coordinates the configured delayed hedge pair, then proceeds through remaining providers in plan order.
+- The coordinator returns the winning provider ID, result value and attempted-provider sequence. It owns no credentials, environment access, transport, telemetry, breaker state or provider-specific model retries.
+- Added tests for sequential fallback, local-provider priority, delayed hedge-pair execution, successful local short-circuit, rejected provider callbacks and exhausted chains.
+- Integrated the coordinator into the existing `callAI` router for the Gemini/Groq hedge. The current router still owns local Ollama execution and the later OpenRouter, Cloudflare, OpenAI and Caimex fallback phases. This is a staged orchestration extraction, not yet a full migration of the complete provider chain.
+- Commits: coordinator `41b6923f`, tests `8f31a35c`, tuple typing fix `c7a39e5e`, router integration `3532045a`.
+- Verification: GitHub Actions must complete for the latest router integration and tests before this checkpoint is marked verified. Do not infer success from a queued or pending run.
+
