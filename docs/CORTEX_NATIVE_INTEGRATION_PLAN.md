@@ -207,3 +207,11 @@ Cortex is not considered native-ready until Android and Windows launch independe
 - The application router now delegates Cloudflare requests to this adapter while retaining model selection, account configuration, provider budgeting, circuit-breaker execution and telemetry.
 - Tests cover request construction, authentication header, successful output, malformed success responses, upstream error details and Retry-After.
 - The portable provider layer now has shared OpenAI-compatible transport plus dedicated Gemini and Cloudflare protocol adapters. Ollama, Gateway and the overall provider registry/orchestration are still application-owned.
+
+## Portable Gemini HTTP adapter extraction
+
+- Added `src/lib/ai-core/gemini-transport.ts` to execute Gemini `generateContent` requests using injected credentials, timeout transport and retry-after parsing.
+- It owns the HTTP request, bounded upstream error detail, 503 cooldown normalization and response/safety parsing.
+- The application router retains Gemini API-key rotation, model selection, model-outage memory, timeout-abort policy, provider breaker scope, budget and telemetry.
+- Tests cover authenticated URL construction, multi-part text output, 503 default cooldown, upstream Retry-After and safety-block handling.
+- The Gemini protocol builder/parser and HTTP adapter are now separated from the application router. The router remains the owner of provider orchestration and environment configuration.
