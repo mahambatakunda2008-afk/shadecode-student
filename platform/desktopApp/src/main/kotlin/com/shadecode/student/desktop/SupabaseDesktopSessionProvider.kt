@@ -139,7 +139,7 @@ internal class JdkSupabaseAuthClient(
             }
 
             val json = runCatching { JSONObject(responseText) }
-                .getOrElse { throw DesktopAuthException(DesktopAuthFailure.UNKNOWN, it) }
+                .getOrElse { throw DesktopAuthException(DesktopAuthFailure.UNKNOWN) }
             val user = json.optJSONObject("user")
                 ?: throw DesktopAuthException(DesktopAuthFailure.UNKNOWN)
             val userId = user.optString("id")
