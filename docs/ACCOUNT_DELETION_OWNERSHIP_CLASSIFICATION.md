@@ -89,3 +89,30 @@ Storage RLS policies describe access, not automatic cleanup. A service-role dele
 - Announcements and attendance sessions have institutional/group ownership plus author/creator attribution. Teacher conversations identify both teacher and learner. Tutorials and reviews retain authorship/reviewer attribution. These need record-by-record policy decisions, not account-wide deletes.
 
 No production data, Storage objects, policies, schema or Auth accounts were changed during this inspection.
+## Source-code trace: actual upload and worker behavior (2026-12-20)
+
+### Teacher media
+
+`src/app/api/teacher/tutorials/upload/route.ts` authorizes an editable tutorial by matching `teacher_tutorials.author_id` to the signed-in reviewer, then constructs object keys as `<reviewer UUID>/<tutorial UUID>/<random UUID>.<extension>` and issues a 120-second signed upload URL. `src/app/api/teacher/tutorials/media/route.ts` issues five-minute signed read URLs after reviewer authorization.
+
+Critical retention conflict: `teacher_tutorials.author_id` is NOT NULL and references `auth.users(id) ON DELETE CASCADE`; `teacher_tutorial_reviews.reviewer_id` also references `auth.users(id) ON DELETE CASCADE`. Deleting an author currently cascades away their tutorials, including published tutorials; deleting a reviewer cascades away review history. Before enabling deletion for teachers/reviewers, choose and implement an explicit policy: retain content with nullable/deleted-author attribution, transfer ownership to a durable system/institution owner, or explicitly delete it with clear disclosure. Review history needs a separate retention/anonymization decision.
+
+### Community uploads
+
+`supabase/migrations/0030_create_community_uploads.sql` defines `community_uploads.contributor_id` with `ON DELETE CASCADE`, and `file_path` stores the object key. Its Storage INSERT policy checks only bucket and authenticated role; it does not enforce that the first folder equals `auth.uid()`. The deletion worker should enumerate rows by authoritative `contributor_id`, then verify bucket and exact `file_path` before removing only pending objects. Approved contributions may point to shared `past_papers` through `resulting_paper_id`; those shared objects must never be removed as a side effect.
+
+### Encrypted backups
+
+`src/lib/local-first/backup.ts` writes exactly `<user UUID>/latest.scsync` into `shadecode-backups`. The payload is encrypted in the browser before upload, but the stored ciphertext remains user-owned and should be deleted after exact path verification.
+
+### Exam completion worker race
+
+`src/app/api/internal/process-exam-outbox/route.ts` claims jobs through `claim_exam_completion_outbox` and writes Cortex events, score memory, topic mastery projections, completion analytics and recommendation invalidations. `supabase/functions/process-exam-outbox/index.ts` additionally writes an exam-result notification. The outbox Auth FK cascade does not cancel a job already claimed into worker memory. A deletion workflow needs a per-user deletion fence checked by both claim and processing/finish paths, or an equivalent database-enforced lock/state check, before it can declare cleanup complete.
+
+`supabase/functions/register-push-device/index.ts` stores FCM tokens under the authenticated user's UUID and supports unregister by user + installation ID. The token table cascades on Auth deletion, but queued push delivery is keyed by notification_id; cancel pending deliveries through the user's notification set before deleting notifications.
+
+### Traction events
+
+`src/app/api/traction/event/route.ts` accepts anonymous_id, session_id, path and bounded arbitrary JSON properties alongside a verified user_id. Account deletion must remove events by user_id and separately identify only anonymous/session identifiers demonstrably associated with that account. Do not delete unrelated anonymous visitor events merely because a client supplied a matching identifier.
+
+These source traces were read-only. No production records, Storage objects, schema, policies, Auth accounts or functions were changed.
