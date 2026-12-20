@@ -6,6 +6,8 @@
 
 ## Context
 
+The concrete source-code boundary and extraction hazards are recorded in [the provider-core extraction map](./0001-provider-core-extraction-map.md). This map is an implementation inventory, not evidence that extraction is complete.
+
 Cortex must behave consistently across first-class Web, Android, and Windows clients. Native clients must not depend on the Student website being online. Provider credentials must remain server-side. Local inference is a separate execution path and must never be represented as a cloud response.
 
 The current implementation has two materially different server-side AI paths:
