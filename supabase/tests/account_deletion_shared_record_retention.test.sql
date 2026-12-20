@@ -101,7 +101,7 @@ set learner_id=null,learner_label='Former learner'
 where learner_id='10000000-0000-0000-0000-000000000003';
 delete from auth.users where id='10000000-0000-0000-0000-000000000005';
 
-do $
+do $$
 begin
  if (select count(*) from public.school_attendance_sessions where id='40000000-0000-0000-0000-000000000001')<>1 then
    raise exception 'staff departure deleted attendance session';
