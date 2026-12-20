@@ -25,6 +25,8 @@ The first shared remote transport will be a dedicated Supabase Edge Function for
 
 The provider orchestration itself must be a single reusable implementation. Before the canonical chat endpoint is considered production-ready, extract the provider execution policy from `src/lib/ai.ts` into a runtime-portable module that can run in the chosen Edge runtime. Keep application-specific adapters (curriculum retrieval, usage telemetry, rate limiting, and database access) outside that core. Do not copy the provider chain into the new function.
 
+The current `callAI` implementation optionally routes first through Vercel AI Gateway when `AI_GATEWAY_API_KEY` is configured. Vercel AI Gateway must not become a required hosting, deployment, or runtime dependency for ShadeCode. The portable provider core must support direct provider adapters and continue to function with that Gateway disabled. Treat the Gateway adapter as a legacy optional compatibility path during extraction, and remove it from the production path before declaring the shared Intelligence Fabric independent of Vercel.
+
 The shared provider core must own:
 - provider/model registry and configuration;
 - provider ordering, eligibility, fallback, and optional hedging;
@@ -32,7 +34,7 @@ The shared provider core must own:
 - circuit-breaker behaviour and retry-after handling;
 - bounded request/response sizes and cancellation;
 - safe provider error normalization;
-- provider/model execution metadata.
+- provider/model execution metadata. The provider registry must not require Vercel AI Gateway; direct provider adapters remain independently usable.
 
 The service adapters must own:
 - Supabase bearer-token verification and user identity;
@@ -93,6 +95,7 @@ All provider secrets stay in server-side environment variables. Clients may send
 
 This ADR is implemented for Cortex chat only when:
 - one provider-core implementation is used by the canonical service;
+- the canonical service works with Vercel AI Gateway credentials absent and does not depend on Vercel hosting;
 - Web, Android, and Windows pass the same contract fixtures;
 - remote requests authenticate and enforce user-level limits;
 - provider/model and execution provenance are explicit;
