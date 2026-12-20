@@ -5,7 +5,6 @@ const empty = {
   hasOllama: false,
   preferLocal: false,
   remoteOnly: false,
-  hasGateway: false,
   hasGemini: false,
   hasGroq: false,
   hasOpenRouter: false,
@@ -21,7 +20,6 @@ describe("buildProviderPlan", () => {
   it("preserves the configured remote provider order", () => {
     expect(buildProviderPlan({
       ...empty,
-      hasGateway: true,
       hasGemini: true,
       hasGroq: true,
       hasOpenRouter: true,
@@ -30,7 +28,7 @@ describe("buildProviderPlan", () => {
       allowPaidAI: true,
       hasCaimex: true,
     }).orderedProviders).toEqual([
-      "vercel-ai-gateway", "gemini", "groq", "openrouter",
+      "gemini", "groq", "openrouter",
       "cloudflare", "openai", "caimex",
     ]);
   });
@@ -75,7 +73,7 @@ describe("buildProviderPlan", () => {
       allowPaidAI: true,
       hasCaimex: true,
     }).shareableProviders).toEqual([
-      "vercel-ai-gateway", "groq", "openrouter", "cloudflare", "gemini",
+      "groq", "openrouter", "cloudflare", "gemini",
     ]);
   });
 
