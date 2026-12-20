@@ -218,6 +218,7 @@ const handler = withSupabase({ auth: "user" }, async (request, ctx) => {
         topic_key: `${normalize(access.subject)}|${normalize(topic)}`.slice(0, 240),
         event_type: body.eventType, outcome, difficulty: "medium", metadata: safeMetadata,
       });
+      if (error?.code === "23505" && eventId) return json({ accepted: true, duplicate: true }, 202);
       if (error) throw new Error("learner_memory_write_failed");
       return json({ accepted: true }, 202);
     }
