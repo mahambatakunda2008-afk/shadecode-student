@@ -11,6 +11,7 @@
     "test": "vitest run",
     "lint": "eslint",
     "verify": "tsc --noEmit && npm run lint && npm test",
+    "check:cortex-chat-bundle": "node scripts/check-cortex-chat-bundle.mjs",
     "postbuild": "next-sitemap",
     "audit:contrast": "node scripts/audit-contrast.mjs",
     "generate:brand": "node scripts/generate-brand-assets.mjs",
