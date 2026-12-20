@@ -104,6 +104,7 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
     var message by remember { mutableStateOf<String?>(null) }
     var workspace by remember { mutableStateOf<DesktopLearningWorkspace?>(null) }
     var workspaceLoading by remember { mutableStateOf(false) }
+    var workspaceRefreshKey by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
     val learnerId = (sessionState as? LearnerSessionState.SignedIn)?.learner?.id
 
@@ -113,7 +114,7 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
         }
     }
 
-    LaunchedEffect(learnerId, services.learningRepository) {
+    LaunchedEffect(learnerId, services.learningRepository, workspaceRefreshKey) {
         workspace = null
         val id = learnerId ?: return@LaunchedEffect
         val repository = services.learningRepository ?: return@LaunchedEffect
@@ -293,7 +294,20 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
                     }
                 }
                 message?.let { error ->
-                    item { Text(error, color = MaterialTheme.colorScheme.error) }
+                    item {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(error, color = MaterialTheme.colorScheme.error)
+                            Button(
+                                onClick = { workspaceRefreshKey++ },
+                                enabled = !workspaceLoading,
+                            ) {
+                                Text("Retry loading learning space")
+                            }
+                        }
+                    }
                 }
                 item {
                     Button(
