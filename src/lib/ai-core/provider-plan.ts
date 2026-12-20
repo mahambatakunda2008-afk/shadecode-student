@@ -5,15 +5,7 @@
  * imports no application services, and performs no network operations, so
  * Node and Deno runtimes can share the same provider plan.
  */
-
-export type ProviderId =
-  | "ollama"
-  | "gemini"
-  | "groq"
-  | "openrouter"
-  | "cloudflare"
-  | "openai"
-  | "caimex";
+import type { ProviderId } from "./provider-registry";
 
 export interface ProviderPlanInput {
   hasOllama: boolean;
@@ -30,12 +22,14 @@ export interface ProviderPlanInput {
   shareChainBudget: boolean;
 }
 
-/** Preserve the existing execution order and media/local restrictions. */
-export function buildProviderPlan(input: ProviderPlanInput): {
+export interface ProviderPlan {
   orderedProviders: ProviderId[];
   shareableProviders: ProviderId[];
   hedgedProviders: ["gemini", "groq"];
-} {
+}
+
+/** Preserve the existing execution order and media/local restrictions. */
+export function buildProviderPlan(input: ProviderPlanInput): ProviderPlan {
   const textOnly = !input.hasMedia;
   const orderedProviders: ProviderId[] = [];
 
