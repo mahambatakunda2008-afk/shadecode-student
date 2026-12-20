@@ -25,6 +25,15 @@ export async function POST(request: Request) {
   if (typeof payload.user_id === "string" && payload.user_id !== user.id) return bad("Payload owner does not match authenticated user", 403);
   const { data, error } = await supabase.rpc("apply_sync_mutation", { p_store: store, p_operation: operation, p_record_id: id, p_payload: { ...payload, user_id: user.id }, p_base_version: baseVersion, p_client_version: clientVersion, p_device_id: deviceId });
   if (error) {
+    // A frozen account must not replay queued offline mutations. Keep the
+    // account-specific queue intact for the deletion-status/local-cleanup flow.
+    if (error.message === "Account is frozen") {
+      return NextResponse.json({
+        ok: false,
+        code: "ACCOUNT_FROZEN",
+        error: "This account is frozen. Pending changes were not synchronized.",
+      }, { status: 423 });
+    }
     // The RPC raises this exact message for a cross-account write; it is safe to
     // surface and lets the client classify the failure as permanent.
     if (error.message === OWNERSHIP_ERROR) return bad(OWNERSHIP_ERROR, 403);
