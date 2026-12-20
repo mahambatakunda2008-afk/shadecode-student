@@ -704,3 +704,32 @@ At the time of this manifest update, the new PostgreSQL workflow has been queued
 This fence covers only the authenticated tasks/subjects/learn_lessons revision-aware relay. It does not yet fence direct project sync, pending lesson generation, exam submissions, native focus, native exams, Cortex events/projections, AI generation limits, push/engagement workers, or local device queues. Those remain separate release blockers.
 
 Status: **IMPLEMENTED IN BRANCH; VALIDATION PENDING; NOT DEPLOYED**.
+
+
+## 16. Direct authenticated table writes remain an important sync-fence bypass (read-only, 2026-12-20)
+
+A follow-up live RLS and table-grant audit was performed after implementing the RPC-level fence in section 15.
+
+The live project grants authenticated table-level write privileges and matching owner-only RLS policies for several tables. Examples:
+
+- tasks: authenticated INSERT/UPDATE/DELETE, policy permits own user_id.
+- subjects: authenticated INSERT/UPDATE/DELETE, policy permits own user_id.
+- learn_lessons: authenticated INSERT/UPDATE/DELETE, policy permits own user_id.
+- projects, project_evidence and project_milestones: authenticated INSERT/UPDATE/DELETE, policies permit own user_id.
+- focus_sessions: authenticated INSERT/UPDATE/DELETE, owner-only RLS policies are assigned to role public.
+- cortex_events: authenticated INSERT/UPDATE/DELETE grants; INSERT/UPDATE policies are scoped to auth.uid().
+
+RLS provides account ownership isolation, but the inspected policies do not consult account_deletion_lifecycle. The API relay's new apply_sync_mutation fence therefore does not stop a client with a valid authenticated JWT from writing directly through the Supabase REST/Data API to a table where privileges and RLS permit it. Likewise, service_role writers bypass RLS entirely.
+
+This changes the scope of the implementation gate:
+
+1. Do not describe the new sync RPC migration as a complete sync freeze. It only fences callers that use apply_sync_mutation.
+2. Inventory every direct browser/native table write for the affected tables and decide whether it must be routed through a fenced RPC or guarded by a database trigger.
+3. Prefer a shared database-level account write guard for the explicitly classified user-owned tables, using the same advisory lock and lifecycle row. It must cover authenticated and service-role paths.
+4. Design a narrowly scoped, non-user-forgeable cleanup permit before attaching broad triggers. Otherwise a future deletion worker could be blocked by the very trigger intended to stop writes.
+5. Test that direct REST insert/update/delete, RPC sync, service-role writers and cleanup-marker operations all serialize correctly with freeze.
+6. Preserve shared records and public library content; do not install blanket guards or delete triggers on tables whose ownership/retention classification remains ambiguous.
+
+This was a read-only policy/grant inspection. No RLS policy, table grant, table row or production schema was changed.
+
+Status: **BLOCKED**. The authenticated sync RPC fence is useful defense-in-depth but must not be treated as a complete account write barrier until direct table and service-role paths are also fenced.
