@@ -6,6 +6,7 @@ import { createCircuitBreaker, type CircuitBreaker } from "@/lib/ai-core/circuit
 import { buildGroqModelChain, parseRetryAfterMs } from "@/lib/ai-core/policy";
 import { runWithHardTimeout } from "@/lib/ai-core/attempt";
 import { calculateProviderTimeout } from "@/lib/ai-core/budget";
+import { buildProviderPlan } from "@/lib/ai-core/provider-plan";
 
 const CF_ACCOUNT = process.env.CLOUDFLARE_ACCOUNT_ID || "6a119f6052c02197d301e50f0d4a56cc";
 // Workers AI retires models over time, so the model must be changeable without a deploy. Only plain @cf/... ids
@@ -175,20 +176,22 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
   }
 
   const remaining = () => Math.max(0, maxChainMs - (Date.now() - startedAt));
-  const shareable = new Set<string>();
-  if (options.shareChainBudget && !media.length) {
-    if (process.env.AI_GATEWAY_API_KEY) shareable.add("vercel-ai-gateway");
-    if (process.env.GROQ_API_KEY) shareable.add("groq");
-    if (process.env.OPENROUTER_API_KEY) shareable.add("openrouter");
-    if (process.env.CLOUDFLARE_API_TOKEN) shareable.add("cloudflare");
-    // Reserve a fair slice for direct Gemini too (it runs right after the Gateway), so leaving it
-    // outside the shared pool lets earlier providers consume nearly the entire lesson budget before
-    // the newly prioritized Flash-Lite model is reached. Keep each Gemini call hard-bounded; the
-    // model/key circuit still skips unavailable models and the remaining chain can continue. 
-    if (process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY_2 || process.env.GEMINI_API_KEY_3 || process.env.GEMINI_API_KEY_4) {
-      shareable.add("gemini");
-    }
-  }
+  const providerPlan = buildProviderPlan({
+    hasOllama: Boolean(OLLAMA_BASE_URL),
+    preferLocal: Boolean(options.preferLocal),
+    remoteOnly: Boolean(options.remoteOnly),
+    hasGateway: Boolean(process.env.AI_GATEWAY_API_KEY),
+    hasGemini: Boolean(process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY_2 || process.env.GEMINI_API_KEY_3 || process.env.GEMINI_API_KEY_4),
+    hasGroq: Boolean(process.env.GROQ_API_KEY),
+    hasOpenRouter: Boolean(process.env.OPENROUTER_API_KEY),
+    hasCloudflare: Boolean(process.env.CLOUDFLARE_API_TOKEN),
+    hasOpenAI: Boolean(process.env.OPENAI_API_KEY),
+    allowPaidAI: ALLOW_PAID_AI,
+    hasCaimex: Boolean(process.env.CAIMEX_API_KEY),
+    hasMedia: Boolean(media.length),
+    shareChainBudget: Boolean(options.shareChainBudget),
+  });
+  const shareable = new Set<string>(providerPlan.shareableProviders);
   const attempted = new Set<string>();
   const SHAREABLE_PROVIDER_MAX_MS = 10000;
   const HARD_TIMEOUT_GRACE_MS = 250;
