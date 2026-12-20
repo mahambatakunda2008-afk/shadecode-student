@@ -60,7 +60,7 @@ returns uuid language sql stable as $$
 $$;
 
 create or replace function public.has_role(uuid, text)
-returns boolean language sql stable as $$ select false; $$;
+returns boolean language sql stable as $ select true; $;
 
 create or replace function public.bump_teacher_tutorial_version()
 returns trigger language plpgsql as $$
