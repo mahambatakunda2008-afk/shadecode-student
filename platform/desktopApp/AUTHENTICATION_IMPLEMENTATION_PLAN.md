@@ -48,11 +48,11 @@ The Windows implementation uses current-user Windows DPAPI through JNA, with int
 
 - Added an HTTPS-only Supabase Auth client for password and refresh grants, using the existing public runtime configuration variable names.
 - Added a platform-internal session provider. It keeps access tokens in memory, persists only refresh credentials through the DPAPI vault, and exposes only learner identity through the shared contract.
-- Serialized restore, sign-in and sign-out so a late refresh cannot race past sign-out.
+- Serialized restore, sign-in, sign-out and 401-triggered refresh so a late refresh cannot race past sign-out. If concurrent requests present an old rejected access token after another request has already refreshed, the provider returns the newer in-memory token rather than rotating credentials again.
 - On restore, refreshed credentials are accepted only when the returned learner ID matches the stored learner. Rotated refresh credentials are saved only after identity validation.
 - Network failures preserve the stored refresh credential for retry. Rejected refresh credentials are cleared and reported as expired. Invalid sign-in credentials have a distinct shared state.
 - HTTP errors do not include raw response bodies, tokens or passwords in exception messages. The Supabase URL must be HTTPS.
-- Added provider tests for sign-in, credential minimization, refresh rotation, network retry, expired credentials, account mismatch, sign-out and endpoint validation.
+- Added provider tests for sign-in, credential minimization, refresh rotation, stale 401 retries, network retry, expired credentials, account mismatch, sign-out, diagnostic redaction and HTTPS endpoint validation.
 
 ## Required tests before connecting the desktop UI
 
