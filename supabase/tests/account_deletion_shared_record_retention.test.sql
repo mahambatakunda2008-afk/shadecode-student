@@ -66,7 +66,7 @@ begin
   end;
   if not v_rejected then raise exception 'archived conversation accepted a new reply'; end if;
 end $;
-\n-- Deleting learner B must preserve the same thread and neutralise learner attribution.
+-- Deleting learner B must preserve the same thread and neutralise learner attribution.
 delete from auth.users where id='10000000-0000-0000-0000-000000000002';
 do $$
 begin
