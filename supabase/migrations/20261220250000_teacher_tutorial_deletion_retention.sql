@@ -127,19 +127,35 @@ begin
       raise exception 'Publishing cannot alter the verified tutorial version';
     end if;
   else
-    if old.status <> 'in_review'
-       or new.status not in ('verified','changes_requested','rejected')
+    if not (
+         (old.status = 'in_review' and new.status in ('verified','changes_requested','rejected'))
+         or (
+           old.author_deletion_review_status = 'manual_review'
+           and old.status in ('in_review','verified','changes_requested','rejected')
+           and new.status in ('verified','changes_requested','rejected')
+         )
+       )
        or not (has_role(auth.uid(), 'teacher'::text) or has_role(auth.uid(), 'admin'::text)) then
-      raise exception 'Reviewers may only decide on submitted tutorials';
+      raise exception 'Reviewers may only decide on submitted or departure-held tutorials';
     end if;
     if new.author_id is distinct from old.author_id
+       or new.author_label is distinct from old.author_label
+       or new.author_departed_at is distinct from old.author_departed_at
        or new.title is distinct from old.title
        or new.subject is distinct from old.subject
        or new.topic is distinct from old.topic
        or new.summary is distinct from old.summary
        or new.blocks is distinct from old.blocks
        or new.version is distinct from old.version then
-      raise exception 'Reviewers cannot edit tutorial content';
+      raise exception 'Reviewers cannot edit tutorial content or author attribution';
+    end if;
+    if new.author_deletion_review_status is distinct from old.author_deletion_review_status
+       and not (
+         old.author_deletion_review_status = 'manual_review'
+         and new.author_deletion_review_status = 'not_required'
+         and new.status = 'verified'
+       ) then
+      raise exception 'Only a verified departure re-review may clear the manual-review hold';
     end if;
 
     if not exists (
@@ -241,3 +257,95 @@ comment on column public.teacher_tutorial_reviews.reviewer_label is
   'Neutral reviewer attribution retained after the original reviewer account departs.';
 comment on column public.teacher_tutorial_reviews.note_redacted_at is
   'Timestamp when reviewer free-text was redacted on account departure.';
+
+
+-- A departing author leaves a manual-review hold. A fresh authenticated
+-- reviewer must verify the retained version before it can be published.
+create or replace function public.review_teacher_tutorial(
+  p_tutorial_id uuid,
+  p_expected_version integer,
+  p_verdict text,
+  p_note text default null
+) returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_author uuid;
+  v_status text;
+  v_retention_status text;
+begin
+  if auth.uid() is null
+     or not (has_role(auth.uid(), 'teacher'::text) or has_role(auth.uid(), 'admin'::text)) then
+    raise exception 'Reviewer role required';
+  end if;
+  if p_verdict not in ('verified','changes_requested','rejected') then
+    raise exception 'Invalid review verdict';
+  end if;
+  if p_verdict <> 'verified' and (p_note is null or char_length(trim(p_note)) = 0) then
+    raise exception 'A note is required when changes are requested or content is rejected';
+  end if;
+  if p_note is not null and char_length(p_note) > 2000 then
+    raise exception 'Review note is too long';
+  end if;
+
+  select author_id, status, author_deletion_review_status
+    into v_author, v_status, v_retention_status
+  from public.teacher_tutorials
+  where id = p_tutorial_id and version = p_expected_version
+  for update;
+
+  if not found
+     or not (
+       (v_status = 'in_review' and v_retention_status = 'not_required')
+       or (v_retention_status = 'manual_review'
+           and v_status in ('in_review','verified','changes_requested','rejected'))
+     )
+     or (v_author is null and v_retention_status <> 'manual_review') then
+    raise exception 'Tutorial version is no longer eligible for review';
+  end if;
+
+  insert into public.teacher_tutorial_reviews(tutorial_id, tutorial_version, reviewer_id, verdict, note)
+  values (p_tutorial_id, p_expected_version, auth.uid(), p_verdict, nullif(trim(p_note), ''))
+  on conflict (tutorial_id, tutorial_version, reviewer_id)
+  do update set verdict = excluded.verdict, note = excluded.note, created_at = now();
+
+  update public.teacher_tutorials
+     set status = p_verdict,
+         author_deletion_review_status =
+           case when p_verdict = 'verified' then 'not_required' else author_deletion_review_status end
+   where id = p_tutorial_id and version = p_expected_version;
+
+  return p_verdict;
+end;
+$$;
+
+create or replace function public.publish_teacher_tutorial(
+  p_tutorial_id uuid,
+  p_expected_version integer
+) returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null or not has_role(auth.uid(), 'admin'::text) then
+    raise exception 'Admin role required';
+  end if;
+
+  update public.teacher_tutorials
+     set status = 'published', published_by = auth.uid(), published_at = now()
+   where id = p_tutorial_id
+     and version = p_expected_version
+     and status = 'verified'
+     and author_deletion_review_status = 'not_required';
+
+  return found;
+end;
+$$;
+
+revoke all on function public.review_teacher_tutorial(uuid, integer, text, text) from public, anon;
+revoke all on function public.publish_teacher_tutorial(uuid, integer) from public, anon;
+grant execute on function public.review_teacher_tutorial(uuid, integer, text, text) to authenticated;
+grant execute on function public.publish_teacher_tutorial(uuid, integer) to authenticated;
