@@ -71,6 +71,28 @@ class SupabaseDesktopSessionProviderTest {
     }
 
     @Test
+    fun unauthorizedApiRefreshRotatesTokenAndIgnoresLateOldTokenFailures() = withTempDirectory { root ->
+        val client = FakeSupabaseAuthClient().apply {
+            refreshResult = tokens(access = "access-rotated", refresh = "refresh-rotated")
+        }
+        val vault = testVault(root)
+        val provider = SupabaseDesktopSessionProvider(client, vault)
+        runBlocking { provider.signIn("student@example.test", "password") }
+
+        val refreshed = runBlocking {
+            provider.refreshAfterUnauthorized("learner-1", "access-secret-1")
+        }
+        val staleRetry = runBlocking {
+            provider.refreshAfterUnauthorized("learner-1", "access-secret-1")
+        }
+
+        assertEquals("access-rotated", refreshed)
+        assertEquals("access-rotated", staleRetry)
+        assertEquals(1, client.refreshCalls)
+        assertEquals("refresh-rotated", runBlocking { vault.load() }?.refreshToken)
+    }
+
+    @Test
     fun networkFailureKeepsProtectedSessionForRetry() = withTempDirectory { root ->
         val vault = testVault(root)
         runBlocking { vault.save(StoredLearnerCredentials("refresh-old", "learner-1", "student@example.test")) }
@@ -157,6 +179,7 @@ class SupabaseDesktopSessionProviderTest {
     private class FakeSupabaseAuthClient : SupabaseAuthClient {
         var receivedPassword: String? = null
         var receivedRefreshToken: String? = null
+        var refreshCalls: Int = 0
         var signInFailure: DesktopAuthException? = null
         var refreshFailure: DesktopAuthException? = null
         var signInResult = tokens()
@@ -169,6 +192,7 @@ class SupabaseDesktopSessionProviderTest {
         }
 
         override fun refresh(refreshToken: String, fallbackEmail: String): DesktopAuthTokens {
+            refreshCalls += 1
             receivedRefreshToken = refreshToken
             refreshFailure?.let { throw it }
             return refreshResult
