@@ -26,6 +26,8 @@ begin
      and contributor_departed_at is not null
      and status='rejected'
      and storage_cleanup_status='pending'
+     and storage_cleanup_bucket='community-uploads-pending'
+     and cleanup_reason like 'Unpublished contribution quarantined%'
      and file_path='30000000-0000-0000-0000-000000000001/pending.pdf'
  ) then raise exception 'pending contribution was not quarantined for exact-key cleanup'; end if;
 
