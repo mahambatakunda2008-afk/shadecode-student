@@ -21,3 +21,23 @@ class PlatformContractsTest {
         assertEquals("UNKNOWN", ConnectivityState.UNKNOWN.name)
     }
 }
+
+
+    @Test
+    fun cachedLessonRequiresLearnerAndVersion() {
+        val lesson = CachedLesson("learner-1", "lesson-1", "Algorithms", "Lesson text", "v1", 100)
+        assertEquals("learner-1", lesson.learnerId)
+        assertFailsWith<IllegalArgumentException> {
+            CachedLesson("", "lesson-1", "Algorithms", "Lesson text", "v1", 100)
+        }
+    }
+
+    @Test
+    fun learningProgressIsLearnerScopedAndHasMonotonicRevisionField() {
+        val progress = LearningProgress("learner-1", "lesson-1", false, "section-2", 200, 3)
+        assertEquals("learner-1", progress.learnerId)
+        assertEquals(3, progress.revision)
+        assertFailsWith<IllegalArgumentException> {
+            LearningProgress("learner-1", "lesson-1", false, null, 200, -1)
+        }
+    }
