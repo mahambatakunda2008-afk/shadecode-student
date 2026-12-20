@@ -28,11 +28,15 @@ export async function runHedgedAttempts<T>(
     timer = setTimeout(() => resolve("delay"), delayMs);
   });
 
-  const first = await Promise.race([
-    primary.then(value => ({ kind: "primary" as const, value })),
-    delay,
-  ]);
-  if (timer) clearTimeout(timer);
+  let first: { kind: "primary"; value: T | null } | "delay";
+  try {
+    first = await Promise.race([
+      primary.then(value => ({ kind: "primary" as const, value })),
+      delay,
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 
   if (first !== "delay") return first;
 
