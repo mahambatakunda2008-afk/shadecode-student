@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildProviderPlanFromConfig,
   isProviderConfigured,
+  parseProviderConfiguration,
   PROVIDER_REGISTRY,
   type ProviderConfiguration,
 } from "./provider-registry";
@@ -15,6 +16,24 @@ const base = (): ProviderConfiguration => ({
     hasMedia: false,
     shareChainBudget: false,
   },
+  it("parses a valid configuration and rejects unknown providers or malformed flags", () => {
+    const valid = {
+      providers: { gemini: { enabled: true, credentialsAvailable: true } },
+      policy: {
+        preferLocal: false, remoteOnly: true, allowPaidAI: false,
+        hasMedia: false, shareChainBudget: true,
+      },
+    };
+    const parsed = parseProviderConfiguration(valid);
+    expect(buildProviderPlanFromConfig(parsed).orderedProviders).toEqual(["gemini"]);
+    expect(() => parseProviderConfiguration({
+      ...valid, providers: { mystery: { enabled: true } },
+    })).toThrow("Unknown provider configuration");
+    expect(() => parseProviderConfiguration({
+      ...valid, policy: { ...valid.policy, remoteOnly: "false" },
+    })).toThrow("Invalid provider policy flag");
+  });
+
 });
 
 describe("portable provider registry and configuration contract", () => {
