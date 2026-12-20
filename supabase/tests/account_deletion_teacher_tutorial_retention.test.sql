@@ -47,7 +47,7 @@ delete from auth.users where id='60000000-0000-0000-0000-000000000001';
 do $$
 begin
   if exists (select 1 from public.teacher_tutorials where id='61000000-0000-0000-0000-000000000001') then
-    raise exception 'Departing author's unpublished draft was not removed';
+    raise exception 'Departing author draft was not removed';
   end if;
 
   if not exists (
