@@ -76,6 +76,17 @@ describe("Cortex companion chat API", () => {
     expect(callAIMock).not.toHaveBeenCalled();
   });
 
+  it("rejects unknown teaching styles instead of silently changing them to Guided", async () => {
+    const req = new Request("https://student.example/api/cortex/chat", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer test-token" },
+      body: JSON.stringify({ style: "Invented Style", messages: [{ role: "user", content: "Hi" }] }),
+    });
+    const response = await POST(req);
+    expect(response.status).toBe(400);
+    expect(callAIMock).not.toHaveBeenCalled();
+  });
+
   it("builds the selected teaching style into the prompt", () => {
     const prompt = buildCortexChatPrompt([{ role: "user", content: "Explain feedback." }], "Socratic");
     expect(prompt).toContain("Ask one focused question at a time");
