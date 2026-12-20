@@ -120,3 +120,13 @@ Cortex is not considered native-ready until Android and Windows launch independe
 - Commits: `50c09e1` (portable state machine), `8ef62ff` (compatibility facade), `cb21ac8` (main router uses portable core).
 - CI run `50660015292` was queued for the compatibility-facade commit when this checkpoint was written. Do not mark the new extraction verified until a run covering the final source head passes.
 - Provider request adapters, orchestration, deadlines, hedging, and telemetry are still coupled to the Student app. The next extraction should characterize provider ordering and attempt lifecycle before moving that logic, rather than copy the 36 KB router wholesale.
+
+## Provider-attempt lifecycle extraction update (2026-12-20)
+
+- CI completed successfully for the previous circuit-breaker extraction checkpoint: run `50660035888` passed, and the Android workflow `50660035850` passed. These runs cover the circuit-breaker source and documentation checkpoint.
+- Added `src/lib/ai-core/attempt.ts` with a portable `runWithHardTimeout` primitive. It races an operation against a hard deadline, returns an explicit timeout result, propagates provider errors, and always clears its timer. It uses only standard runtime timers and has no application or provider imports.
+- Added focused tests for successful completion/timer cleanup, a never-settling operation, propagated errors, and invalid timeout values.
+- Updated `src/lib/ai.ts` so its existing provider attempt wrapper delegates the hard race to the portable primitive. Breaker accounting, logging, provider-specific error handling and response-quality checks remain in the application layer for now.
+- Commits: `8119d5c` (portable attempt primitive), `afdff04` (initial focused tests), `7c5fa6b` (router integration), `e5fd88e` (helper cleanup), `371e82c` (test import correction).
+- This is deliberately not a full provider orchestrator extraction. Provider eligibility/order, budget allocation, Gemini/Groq hedging, Retry-After classification, provider adapters, telemetry and breaker lifecycle coordination remain in `src/lib/ai.ts`. The next safe step is to characterize and extract pure budget/eligibility policy while keeping provider transports and application telemetry behind adapters.
+- CI for the final attempt-helper source commit must pass before calling this checkpoint verified.
