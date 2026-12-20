@@ -14,6 +14,16 @@ import kotlin.test.assertTrue
 
 class SupabaseDesktopSessionProviderTest {
     @Test
+    fun credentialTypesRedactSecretsFromStringOutput() {
+        val tokens = tokens()
+        val stored = StoredLearnerCredentials("refresh-private", "learner-1", "student@example.test")
+
+        assertFalse(tokens.toString().contains("access-secret-1"))
+        assertFalse(tokens.toString().contains("refresh-1"))
+        assertFalse(stored.toString().contains("refresh-private"))
+    }
+
+    @Test
     fun authClientRejectsInsecureOrIncompleteEndpointConfiguration() {
         assertFailsWith<DesktopAuthException> {
             JdkSupabaseAuthClient("http://supabase.example.test", "anon-key")
