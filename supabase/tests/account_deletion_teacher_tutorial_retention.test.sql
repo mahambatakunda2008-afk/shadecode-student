@@ -6,13 +6,13 @@ insert into auth.users(id) values
  ('60000000-0000-0000-0000-000000000003');
 
 insert into public.teacher_tutorials
- (id,author_id,title,subject,blocks,status,version,published_at)
+ (id,author_id,title,subject,blocks,status,version,verified_at,published_at)
 values
- ('61000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','Private draft','Mathematics','[{"type":"text","value":"draft"}]','draft',1,null),
- ('61000000-0000-0000-0000-000000000002','60000000-0000-0000-0000-000000000001','Published lesson','Physics','[{"type":"text","value":"published"}]','published',2,now()),
- ('61000000-0000-0000-0000-000000000003','60000000-0000-0000-0000-000000000001','Submitted lesson','Computer Science','[{"type":"text","value":"submitted"}]','in_review',1,null),
- ('61000000-0000-0000-0000-000000000004','60000000-0000-0000-0000-000000000003','Other teacher lesson','Chemistry','[{"type":"text","value":"other"}]','published',1,now()),
- ('61000000-0000-0000-0000-000000000005','60000000-0000-0000-0000-000000000001','Verified held lesson','Biology','[{"type":"text","value":"verified"}]','verified',1,null);
+ ('61000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','Private draft','Mathematics','[{"type":"text","value":"draft"}]','draft',1,null,null),
+ ('61000000-0000-0000-0000-000000000002','60000000-0000-0000-0000-000000000001','Published lesson','Physics','[{"type":"text","value":"published"}]','published',2,null,now()),
+ ('61000000-0000-0000-0000-000000000003','60000000-0000-0000-0000-000000000001','Submitted lesson','Computer Science','[{"type":"text","value":"submitted"}]','in_review',1,null,null),
+ ('61000000-0000-0000-0000-000000000004','60000000-0000-0000-0000-000000000003','Other teacher lesson','Chemistry','[{"type":"text","value":"other"}]','published',1,null,now()),
+ ('61000000-0000-0000-0000-000000000005','60000000-0000-0000-0000-000000000001','Verified held lesson','Biology','[{"type":"text","value":"verified"}]','verified',1,'2026-12-19 10:00:00+00',null);
 
 insert into public.teacher_tutorial_reviews(id,tutorial_id,tutorial_version,reviewer_id,verdict,note)
 values
@@ -48,20 +48,20 @@ delete from auth.users where id='60000000-0000-0000-0000-000000000001';
 -- A departure-held submitted or verified lesson cannot be published until a
 -- different active reviewer records a fresh version-bound verification.
 select set_config('request.jwt.claim.sub','60000000-0000-0000-0000-000000000002',true);
-do $
+do $$
 begin
   if public.publish_teacher_tutorial('61000000-0000-0000-0000-000000000005',1) then
     raise exception 'Verified lesson bypassed the departure manual-review hold';
   end if;
 end
-$;
+$$;
 select public.review_teacher_tutorial('61000000-0000-0000-0000-000000000003',1,'verified',null);
 select public.review_teacher_tutorial('61000000-0000-0000-0000-000000000005',1,'verified',null);
 select public.publish_teacher_tutorial('61000000-0000-0000-0000-000000000003',1);
 select public.publish_teacher_tutorial('61000000-0000-0000-0000-000000000005',1);
 select set_config('request.jwt.claim.sub','',true);
 
-do $
+do $$
 begin
   if exists (select 1 from public.teacher_tutorials where id='61000000-0000-0000-0000-000000000001') then
     raise exception 'Departing author draft was not removed';
@@ -89,7 +89,8 @@ begin
     where id='61000000-0000-0000-0000-000000000005'
       and author_id is null and author_deletion_review_status='not_required'
       and status='published'
-  ) then raise exception 'Previously verified tutorial bypassed or failed fresh review'; end if;
+      and verified_at='2026-12-19 10:00:00+00'::timestamptz
+  ) then raise exception 'Previously verified tutorial bypassed or failed fresh review or lost its verification timestamp'; end if;
 
   if not exists (
     select 1 from public.teacher_tutorial_reviews
