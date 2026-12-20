@@ -155,3 +155,11 @@ Cortex is not considered native-ready until Android and Windows launch independe
 - `src/lib/ai.ts` now imports the shared error type; Gemini, Groq, OpenRouter and Cloudflare retry handling continues to use the same `retryAfterMs` field.
 - This removes another application-local type from the provider execution boundary. HTTP response parsing and provider-specific error interpretation remain adapter responsibilities.
 - Verification status: committed; CI is pending.
+
+### Portable provider hedging extraction (2026-12-20)
+
+- Added `src/lib/ai-core/hedge.ts` with a runtime-portable two-attempt coordinator. It starts the primary immediately, starts the secondary only after the configured delay, and returns the first non-null result. If both attempts are unusable, it returns null.
+- The helper does not own cancellation or transport timeouts; each provider attempt remains responsible for enforcing its hard timeout. The helper clears its delay timer on both normal and early-rejection paths.
+- Added tests for primary wins, delayed secondary start, null results, rejected attempts, disabled secondary, invalid delays, and timer cleanup.
+- `src/lib/ai.ts` now delegates the Gemini/Groq hedge to this shared helper. Existing sequential fallback remains in place when the primary completes before the hedge delay or when both hedged attempts fail.
+- Verification status: committed; GitHub CI is pending. Existing end-to-end provider-chain tests remain the compatibility guard.
