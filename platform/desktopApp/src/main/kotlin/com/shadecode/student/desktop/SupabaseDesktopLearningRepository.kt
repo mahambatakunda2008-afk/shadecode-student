@@ -11,9 +11,6 @@ import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URLEncoder
 import java.net.URL
-import java.net.http.HttpClient
-import java.net.http.HttpRequest
-import java.net.http.HttpResponse
 import java.time.Duration
 import java.nio.charset.StandardCharsets
 
@@ -80,11 +77,43 @@ internal data class DesktopLearningWorkspace(
  * Reads only learner-owned Supabase rows with the signed-in user's access token.
  * The anon key is a public client key; all row access remains subject to RLS.
  */
+internal data class DesktopProgressHttpResponse(val status: Int, val body: String)
+
+internal fun interface DesktopProgressTransport {
+    fun patch(uri: URI, anonKey: String, accessToken: String, body: String): DesktopProgressHttpResponse
+}
+
+internal class JdkDesktopProgressTransport : DesktopProgressTransport {
+    override fun patch(
+        uri: URI,
+        anonKey: String,
+        accessToken: String,
+        body: String,
+    ): DesktopProgressHttpResponse {
+        val request = HttpRequest.newBuilder(uri)
+            .timeout(Duration.ofSeconds(15))
+            .header("apikey", anonKey)
+            .header("Authorization", "Bearer $accessToken")
+            .header("Accept", "application/json")
+            .header("Content-Type", "application/json")
+            .header("Prefer", "return=representation")
+            .method("PATCH", HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
+            .build()
+        val response = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(10))
+            .followRedirects(HttpClient.Redirect.NEVER)
+            .build()
+            .send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
+        return DesktopProgressHttpResponse(response.statusCode(), response.body())
+    }
+}
+
 internal class SupabaseDesktopLearningRepository(
     private val baseUrl: String,
     private val anonKey: String,
-    private val sessions: SupabaseDesktopSessionProvider,
+    private val sessions: DesktopProgressSession,
     private val localStore: LocalLearningStore,
+    private val progressTransport: DesktopProgressTransport = JdkDesktopProgressTransport(),
 ) {
     private val normalizedBaseUrl: String
 
@@ -226,26 +255,17 @@ internal class SupabaseDesktopLearningRepository(
         acknowledged
     }
 
-    private fun patchProgress(snapshot: LearningProgress, accessToken: String): HttpResult {
+    private fun patchProgress(snapshot: LearningProgress, accessToken: String): DesktopProgressHttpResponse {
         val path = "/rest/v1/learn_lessons?id=eq.${encode(snapshot.lessonId)}&user_id=eq.${encode(snapshot.learnerId)}"
         val body = org.json.JSONObject()
             .put("progress", kotlin.math.round(snapshot.progress * 100f).toInt())
             .toString()
-        val request = HttpRequest.newBuilder(URI.create(normalizedBaseUrl + path))
-            .timeout(Duration.ofSeconds(15))
-            .header("apikey", anonKey)
-            .header("Authorization", "Bearer $accessToken")
-            .header("Accept", "application/json")
-            .header("Content-Type", "application/json")
-            .header("Prefer", "return=representation")
-            .method("PATCH", HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
-            .build()
-        val response = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(10))
-            .followRedirects(HttpClient.Redirect.NEVER)
-            .build()
-            .send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
-        return HttpResult(response.statusCode(), response.body())
+        return progressTransport.patch(
+            URI.create(normalizedBaseUrl + path),
+            anonKey,
+            accessToken,
+            body,
+        )
     }
 
     private suspend fun get(path: String, learnerId: String): String {
@@ -334,8 +354,6 @@ internal class SupabaseDesktopLearningRepository(
 
     private fun encode(value: String): String =
         URLEncoder.encode(value, StandardCharsets.UTF_8)
-
-    private data class HttpResult(val status: Int, val body: String)
 
     private companion object {
         const val MAX_RESPONSE_BYTES = 8 * 1024 * 1024
