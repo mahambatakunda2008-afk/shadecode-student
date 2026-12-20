@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { callAIMock, getUserMock, rateLimitMock } = vi.hoisted(() => ({
   callAIMock: vi.fn(),
