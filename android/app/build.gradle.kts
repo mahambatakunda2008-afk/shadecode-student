@@ -53,6 +53,15 @@ android {
         }
     }
 
+    // The sherpa-onnx AAR ships desktop runtime binaries as Java resources.
+    // Android loads only the ABI-specific .so files under lib/<abi>, so keep
+    // macOS and Windows runtimes out of Android APK/AAB packages.
+    packaging {
+        resources {
+            excludes += "/sherpa-onnx/native/**"
+        }
+    }
+
     buildFeatures { compose = true; buildConfig = true }
 
     externalNativeBuild {
