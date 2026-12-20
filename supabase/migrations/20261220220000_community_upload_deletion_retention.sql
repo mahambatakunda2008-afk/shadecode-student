@@ -17,7 +17,9 @@ alter table public.community_uploads
   add column if not exists contributor_label text not null default 'ShadeCode community contributor',
   add column if not exists contributor_departed_at timestamptz,
   add column if not exists storage_cleanup_status text not null default 'not_required'
-    check (storage_cleanup_status in ('not_required', 'pending', 'completed', 'manual_review'));
+    check (storage_cleanup_status in ('not_required', 'pending', 'completed', 'manual_review')),
+  add column if not exists storage_cleanup_bucket text,
+  add column if not exists cleanup_reason text;
 
 create or replace function public.prepare_community_uploads_for_contributor_departure()
 returns trigger
@@ -34,10 +36,14 @@ begin
            when status in ('pending', 'rejected') then 'pending'
            else storage_cleanup_status
          end,
-         moderator_notes = case
+         storage_cleanup_bucket = case
+           when status in ('pending', 'rejected') then 'community-uploads-pending'
+           else storage_cleanup_bucket
+         end,
+         cleanup_reason = case
            when status in ('pending', 'rejected')
-             then 'Unpublished contribution quarantined after contributor account deletion; exact-key storage cleanup is required.'
-           else moderator_notes
+             then 'Unpublished contribution quarantined after contributor account deletion; verify exact bucket/key and references before removal.'
+           else cleanup_reason
          end
    where contributor_id = old.id;
   return old;
