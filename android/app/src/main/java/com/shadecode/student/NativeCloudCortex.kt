@@ -15,7 +15,7 @@ class NativeCloudCortex(
     private val anonKey: String = BuildConfig.SUPABASE_ANON_KEY,
     private val nativeApi: NativeApi = NativeApi(),
 ) {
-    fun generateLesson(
+    suspend fun generateLesson(
         session: NativeSession,
         subjectId: String,
         subject: String,
