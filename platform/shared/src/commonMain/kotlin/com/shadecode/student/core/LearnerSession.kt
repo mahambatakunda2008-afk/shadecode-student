@@ -15,6 +15,7 @@ enum class SessionUnavailableReason {
     NETWORK,
     CONFIGURATION,
     EXPIRED,
+    INVALID_CREDENTIALS,
     UNKNOWN,
 }
 
