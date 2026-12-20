@@ -17,7 +17,7 @@ import java.nio.file.StandardCopyOption.REPLACE_EXISTING
  * Minimal refresh-session material. Access tokens are intentionally memory-only.
  * Never add passwords or access tokens to this persisted record.
  */
-internal data class StoredLearnerCredentials(
+internal class StoredLearnerCredentials(
     val refreshToken: String,
     val learnerId: String,
     val email: String,
