@@ -3,6 +3,7 @@ package com.shadecode.student.desktop
 import com.shadecode.student.core.CachedLesson
 import com.shadecode.student.core.LearnerIdentity
 import com.shadecode.student.core.LocalLearningStore
+import com.shadecode.student.core.LearningProgress
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -10,6 +11,10 @@ import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URLEncoder
 import java.net.URL
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.time.Duration
 import java.nio.charset.StandardCharsets
 
 internal data class DesktopSupabaseConfiguration(
@@ -178,6 +183,69 @@ internal class SupabaseDesktopLearningRepository(
             lessons,
             cachedCount,
         )
+    }
+
+    /**
+     * Deliver the durable local queue in revision order. A row is acknowledged only
+     * after PostgREST returns exactly the learner/lesson row and a progress value
+     * at least as high as the uploaded snapshot. Any failure leaves it pending.
+     */
+    suspend fun syncPendingProgress(learnerId: String): Int = withContext(Dispatchers.IO) {
+        require(learnerId.isNotBlank()) { "Learner id must not be blank" }
+        var acknowledged = 0
+        for (snapshot in localStore.listPendingProgress(learnerId)) {
+            try {
+                val firstToken = sessions.accessTokenFor(learnerId) ?: break
+                var response = patchProgress(snapshot, firstToken)
+                if (response.status == HttpURLConnection.HTTP_UNAUTHORIZED) {
+                    val refreshed = sessions.refreshAfterUnauthorized(learnerId, firstToken) ?: break
+                    response = patchProgress(snapshot, refreshed)
+                }
+                if (response.status !in 200..299) break
+                val rows = JSONArray(response.body)
+                if (rows.length() != 1) break
+                val row = rows.getJSONObject(0)
+                val returnedProgress = row.optDouble("progress", Double.NaN)
+                val returnedFraction = if (returnedProgress > 1.0) returnedProgress / 100.0 else returnedProgress
+                val uploadedFraction = snapshot.progress.toDouble()
+                if (
+                    row.optString("id") != snapshot.lessonId ||
+                    row.optString("user_id") != learnerId ||
+                    !returnedFraction.isFinite() ||
+                    returnedFraction + 0.000001 < uploadedFraction
+                ) break
+                // Revision compare prevents an in-flight upload from clearing newer local work.
+                if (localStore.acknowledgeProgressSync(learnerId, snapshot.lessonId, snapshot.revision)) {
+                    acknowledged++
+                }
+            } catch (_: Exception) {
+                // Offline, interrupted, or malformed responses are retried on the next sync.
+                break
+            }
+        }
+        acknowledged
+    }
+
+    private fun patchProgress(snapshot: LearningProgress, accessToken: String): HttpResult {
+        val path = "/rest/v1/learn_lessons?id=eq.${encode(snapshot.lessonId)}&user_id=eq.${encode(snapshot.learnerId)}"
+        val body = org.json.JSONObject()
+            .put("progress", kotlin.math.round(snapshot.progress * 100f).toInt())
+            .toString()
+        val request = HttpRequest.newBuilder(URI.create(normalizedBaseUrl + path))
+            .timeout(Duration.ofSeconds(15))
+            .header("apikey", anonKey)
+            .header("Authorization", "Bearer $accessToken")
+            .header("Accept", "application/json")
+            .header("Content-Type", "application/json")
+            .header("Prefer", "return=representation")
+            .method("PATCH", HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
+            .build()
+        val response = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(10))
+            .followRedirects(HttpClient.Redirect.NEVER)
+            .build()
+            .send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
+        return HttpResult(response.statusCode(), response.body())
     }
 
     private suspend fun get(path: String, learnerId: String): String {
