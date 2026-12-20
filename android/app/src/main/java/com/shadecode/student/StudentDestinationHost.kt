@@ -61,6 +61,7 @@ internal fun StudentDestinationHost(
     var showExamSimulation by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showVirtualLab by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showTasks by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var showCortexChat by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showNotifications by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showAnnouncements by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showSchoolMessages by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
@@ -74,6 +75,7 @@ internal fun StudentDestinationHost(
     androidx.compose.runtime.LaunchedEffect(initialRoute) {
         val route = initialRoute?.substringBefore("?")?.substringBefore("#")?.trimEnd('/')?.lowercase().orEmpty()
         showTasks = route == "tasks" || route.startsWith("tasks/")
+        showCortexChat = route == "cortex" || route.startsWith("cortex/")
         showExamHub = route == "past-papers" || route.startsWith("past-papers/") ||
             route == "exam" || route.startsWith("exam/")
         showExamSimulation = route == "exam-sim" || route.startsWith("exam-sim/")
@@ -98,8 +100,9 @@ internal fun StudentDestinationHost(
         }
     }
 
-    androidx.activity.compose.BackHandler(enabled = showNotifications || showAnnouncements || showSchoolMessages || showStudentFinance || showExamHub || showExamSimulation || showVirtualLab || showTasks) {
+    androidx.activity.compose.BackHandler(enabled = showCortexChat || showNotifications || showAnnouncements || showSchoolMessages || showStudentFinance || showExamHub || showExamSimulation || showVirtualLab || showTasks) {
         when {
+            showCortexChat -> showCortexChat = false
             showNotifications -> showNotifications = false
             showAnnouncements -> { showAnnouncements = false; selectedAnnouncementId = null }
             showSchoolMessages -> { showSchoolMessages = false; selectedConversationId = null }
@@ -119,7 +122,7 @@ internal fun StudentDestinationHost(
         },
         containerColor = ShadeBackground,
         topBar = {
-            if (!showNotifications && !showAnnouncements && !showSchoolMessages && !showStudentFinance && !showExamHub && !showExamSimulation && !showVirtualLab && !showTasks) {
+            if (!showCortexChat && !showNotifications && !showAnnouncements && !showSchoolMessages && !showStudentFinance && !showExamHub && !showExamSimulation && !showVirtualLab && !showTasks) {
                 Row(
                     modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 18.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -127,6 +130,7 @@ internal fun StudentDestinationHost(
                 ) {
                     Text("Shadecode Student", style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.weight(1f))
+                    TextButton(onClick = { showCortexChat = true }) { Text("Cortex") }
                     TextButton(onClick = { showStudentFinance = true }) { Text("Fees") }
                     IconButton(onClick = { showSchoolMessages = true; selectedConversationId = null }) {
                         Icon(Icons.Default.Email, contentDescription = "Teacher messages")
@@ -152,6 +156,7 @@ internal fun StudentDestinationHost(
         },
     ) { padding ->
         when {
+            showCortexChat -> NativeCortexChatScreen(padding = padding, onBack = { showCortexChat = false })
             showSchoolMessages -> NativeSchoolMessagesScreen(
                 padding = padding, session = session, api = api,
                 initialConversationId = selectedConversationId,
