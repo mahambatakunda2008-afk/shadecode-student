@@ -179,10 +179,8 @@ begin
        or new.author_label is distinct from old.author_label
        or new.author_departed_at is distinct from old.author_departed_at
        or new.author_deletion_review_status is distinct from old.author_deletion_review_status
-       or new.published_by is distinct from old.published_by
        or new.published_by_label is distinct from old.published_by_label
        or new.published_by_departed_at is distinct from old.published_by_departed_at
-       or new.published_at is distinct from old.published_at
        or new.title is distinct from old.title
        or new.subject is distinct from old.subject
        or new.topic is distinct from old.topic
@@ -207,8 +205,10 @@ begin
     if new.author_id is distinct from old.author_id
        or new.author_label is distinct from old.author_label
        or new.author_departed_at is distinct from old.author_departed_at
+       or new.published_by is distinct from old.published_by
        or new.published_by_label is distinct from old.published_by_label
        or new.published_by_departed_at is distinct from old.published_by_departed_at
+       or new.published_at is distinct from old.published_at
        or new.title is distinct from old.title
        or new.subject is distinct from old.subject
        or new.topic is distinct from old.topic
