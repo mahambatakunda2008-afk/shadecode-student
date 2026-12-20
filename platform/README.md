@@ -34,6 +34,10 @@ gradle :desktopApp:run
 gradle :desktopApp:packageReleaseMsi :desktopApp:packageReleaseExe
 ```
 
+## Re-running validation on the current branch
+
+Both the repository CI workflow and Windows Native Foundation workflow now support manual runs. In GitHub, open **Actions**, select **CI** or **Windows Native Foundation**, choose **Run workflow**, and select `feat/windows-kmp-foundation`. Run both workflows after the latest branch commit. The CI workflow's main verification job runs TypeScript, lint, tests and build; database contract jobs remain scoped to their intended branches/events. The Windows workflow runs shared Kotlin tests, desktop storage tests, compilation and MSI/EXE packaging.
+
 ## Deliberate limits
 
 This remains an incremental native-client foundation, not a feature-complete Windows client. The desktop shell does not yet authenticate, access Supabase, synchronize offline operations, or integrate Windows calendar/notifications/files. The displayed unknown connectivity state is a contract example, not a live network measurement. The main CI currently has a TypeScript mock-type failure in `src/lib/ai-core/provider-attempt.test.ts`; the test-double typing has been adjusted, but a fresh main-CI run has not yet reported against the latest branch commit.
