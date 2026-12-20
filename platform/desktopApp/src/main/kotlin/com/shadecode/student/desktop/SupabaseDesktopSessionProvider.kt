@@ -213,10 +213,15 @@ internal class JdkSupabaseAuthClient(
  * Session lifecycle coordinator. A mutex serializes sign-in, restore/refresh and
  * sign-out so a late refresh cannot resurrect a session after sign-out.
  */
+internal interface DesktopProgressSession {
+    suspend fun refreshAfterUnauthorized(learnerId: String, rejectedAccessToken: String): String?
+    suspend fun accessTokenFor(learnerId: String): String?
+}
+
 internal class SupabaseDesktopSessionProvider(
     private val authClient: SupabaseAuthClient,
     private val credentialVault: ProtectedCredentialVault,
-) : LearnerSessionProvider {
+) : LearnerSessionProvider, DesktopProgressSession {
     private val mutex = Mutex()
     private var activeTokens: DesktopAuthTokens? = null
 
@@ -291,7 +296,7 @@ internal class SupabaseDesktopSessionProvider(
      * Refreshes only the exact access token rejected by an authenticated API call.
      * If another request already rotated it, return the newer in-memory token.
      */
-    internal suspend fun refreshAfterUnauthorized(
+    override suspend fun refreshAfterUnauthorized(
         learnerId: String,
         rejectedAccessToken: String,
     ): String? = mutex.withLock {
@@ -335,7 +340,7 @@ internal class SupabaseDesktopSessionProvider(
     }
 
     /** Token access is restricted to platform networking code and is never exposed to UI. */
-    internal suspend fun accessTokenFor(learnerId: String): String? = mutex.withLock {
+    override suspend fun accessTokenFor(learnerId: String): String? = mutex.withLock {
         activeTokens?.takeIf { it.learnerId == learnerId }?.accessToken
     }
 
