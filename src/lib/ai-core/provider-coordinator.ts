@@ -46,7 +46,7 @@ export async function runProviderCoordinator<T>(
     input.orderedProviders.includes(pair[1]),
   );
 
-  if (!hasCompletePair) {
+  if (!pair || !hasCompletePair) {
     for (const provider of input.orderedProviders) {
       const result = await run(provider);
       if (result) return { ...result, attemptedProviders };
