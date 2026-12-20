@@ -106,3 +106,12 @@ This ADR is implemented for Cortex chat only when:
 - tests cover malformed requests, unknown styles, unauthenticated access, rate limits, provider exhaustion, timeouts, request correlation, and no-store behaviour.
 
 A successful web build alone does not satisfy these criteria.
+
+
+### Provider registry implementation checkpoint
+
+The first portable registry implementation now exists in `src/lib/ai-core/provider-registry.ts`. It defines the seven direct providers, their local/remote execution class, text/media capabilities, required credential-name metadata, endpoint requirement, paid-policy gate, and shared-budget participation. It accepts a server-owned, secret-free availability snapshot and converts it to the existing provider plan.
+
+The registry also has a strict runtime parser for configuration snapshots. It rejects unknown provider IDs and malformed boolean policy flags. The Student Next.js adapter is currently the only environment reader; it passes availability booleans into the portable contract. Provider secret values are not part of the registry or configuration snapshot.
+
+This is an intermediate internal TypeScript contract. It is not yet the final shared JSON fixture or cross-language contract for the Supabase Edge Function, Android, and Windows.
