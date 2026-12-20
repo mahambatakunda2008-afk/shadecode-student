@@ -183,3 +183,160 @@ This document records the architecture decision only. It does not claim that loc
 Existing Web dependencies include @mlc-ai/web-llm; its presence is not proof that a production local-inference workflow is wired or tested. Android local inference and Windows native implementation require separate source and device verification.
 
 **First engineering target:** establish the shared task contract and capability registry, then prototype and benchmark local inference in Web and Android. Do not ship background device contribution or federated training before the trust controls and evaluation gates are implemented.
+
+
+## 10. Competition and public-impact positioning
+
+### Working title
+
+**ShadeCode: Affordable, Cooperative and Privacy-Preserving AI for Africa**
+
+### Core proposition
+
+ShadeCode aims to make capable AI more accessible by coordinating computation across the most appropriate available resources: a user's own device, approved existing model-provider infrastructure, and (only where explicitly enabled) a bounded cooperative device network. The system is designed for environments where data, electricity, connectivity and access to high-performance hardware can be constrained.
+
+This is not a claim that phones can replace data centres or train frontier-scale models. It is a practical research and product programme to reduce unnecessary centralised inference, improve offline access, use existing infrastructure intelligently and explore cooperative computing where it is demonstrably beneficial.
+
+### Problem statement
+
+Many learners and small organisations face a combination of expensive or unreliable connectivity, limited device capability, constrained budgets and dependence on externally hosted AI services. Conventional cloud-only AI can make every interaction dependent on network availability, provider pricing and remote infrastructure.
+
+### Proposed solution
+
+A cross-platform intelligence layer that:
+- runs appropriately sized models locally when a device supports them;
+- routes harder tasks to existing model providers through a secure server-side gateway;
+- coordinates specialist models selectively rather than calling many models indiscriminately;
+- verifies important outputs against trusted curriculum sources, tools or independent checks;
+- supports opt-in cooperative computation for carefully selected, non-sensitive and verifiable workloads;
+- researches federated model improvement only after consent, privacy and security controls are independently evaluated.
+
+### Why this is differentiated
+
+The differentiator is the complete system, not any single model:
+- offline-first learner experience;
+- adaptive routing across local and remote intelligence;
+- consistent task contracts across Web, Android and Windows;
+- transparent resource and cost governance;
+- privacy-preserving opt-in participation;
+- curriculum-grounded evaluation and learning outcomes;
+- deployment designed around real connectivity and device constraints.
+
+### Demonstration concept: Distributed Cortex
+
+A learner asks Cortex to explain a challenging Physics concept.
+
+1. The client checks available local capabilities and whether the task can be handled offline.
+2. A local model or deterministic learning tool handles the task if it meets the quality threshold.
+3. Otherwise, the shared router selects an eligible external model within the task's privacy and cost policy.
+4. A targeted verification step checks calculations, syllabus alignment or factual claims where needed.
+5. Cortex adapts the next explanation using the learner's permitted learning history.
+6. If connectivity is unavailable, the client provides the best available local or traditional learning path rather than failing silently.
+
+The first demonstration should not depend on peer devices. Cooperative device participation is a later, separately consented demonstration.
+
+### Evidence judges should see
+
+A competition submission must show measured results, not just architecture diagrams or claims. Compare the same defined tasks across cloud-only, local-only and hybrid routes.
+
+| Metric | What to measure |
+|---|---|
+| Answer quality | Accuracy against a reviewed task set and marking rubric |
+| Cost | Total cost per successfully completed, quality-passing task |
+| Latency | Median and tail response times, including cold starts |
+| Data use | Network bytes per task and model download size |
+| Offline reliability | Share of supported tasks completed without network access |
+| Energy | Battery or energy impact on representative devices |
+| Resource footprint | Peak memory, storage and CPU/GPU/NPU usage |
+| Resilience | Behaviour when providers, connectivity or peer participants disappear |
+| Privacy | Data categories transmitted, retention, consent and revocation test results |
+| Learning impact | Improvement on pre/post assessments, not engagement alone |
+
+Use a documented benchmark set, representative low- and mid-range devices, repeatable test conditions and confidence intervals where sample sizes allow. Publish limitations and negative results. Never compare unlike tasks or hide the cost of failed attempts, retries, model downloads or coordination.
+
+### Competition pitch (short form)
+
+ShadeCode is building a cooperative intelligence platform for affordable AI access in Africa. It combines on-device models, existing AI services and carefully governed opt-in computing so that useful intelligence can run closer to the learner, work through unreliable connectivity and avoid unnecessary cloud calls. Its first application is Cortex OS, a learning-control system for students. Rather than claiming that phones replace data centres, ShadeCode will prove where local and cooperative computing reduce cost, data use and infrastructure dependence without compromising privacy or educational quality.
+
+## 11. Commercial and operational model
+
+Potential value streams, subject to validation:
+- ShadeCode Student subscriptions or institutional licensing for premium learning workflows;
+- school and organisation deployments with managed policy, administration and support;
+- paid API access or integration services for the shared intelligence layer, if demand emerges;
+- specialist curriculum-grounded models and tools licensed to institutions;
+- deployment, onboarding and support services.
+
+Do not build a token, speculative compute marketplace or user-payment reward scheme as a prerequisite. Do not promise participants cash, credits or other rewards until the legal, tax, abuse, fraud and economic models are understood. Participation must remain voluntary and must not be required to access core learning.
+
+The cost model must account for model-provider charges, hosting, storage, bandwidth, local model distribution, support, evaluation, security, moderation, failed tasks and the cost of operating the contribution network. Device contributions are only attractive when their full cost is lower than a suitable alternative.
+
+## 12. Risks and mitigations
+
+| Risk | Mitigation |
+|---|---|
+| Device battery, heat or wear | Default-off opt-in, strict resource governor, foreground and charging preferences, thermal/battery stop conditions |
+| Privacy leakage | Data minimisation, task allowlists, local processing, no raw learner content in compute pool, independent review |
+| Malicious or manipulated results | Signed tasks, sandboxing, redundant checks, reputation is not a substitute for verification, robust validation |
+| Poisoned federated updates | Cohort thresholds, secure aggregation, anomaly detection, robust aggregation and rollback |
+| Unequal device access | Never make participation a condition of access, grades, ranking or service quality |
+| Provider outages or price changes | Multiple eligible providers, budget limits, local fallback and transparent degradation |
+| Poor local model quality | Capability checks, task-specific thresholds, verified fallback and clear uncertainty |
+| Coordination costs exceed savings | Benchmark total cost per verified task; discontinue uncompetitive workloads |
+| Legal and child-safety exposure | Age-appropriate defaults, guardian/school review, documented data rights and independent legal/privacy review |
+| Overstated environmental claims | Measure energy use across local devices and remote infrastructure; make no carbon-saving claim without lifecycle evidence |
+
+## 13. Prototype acceptance plan
+
+The first prototype should be deliberately small and measurable.
+
+### Prototype A: Local + cloud hybrid Cortex
+- One bounded learning task, such as a short concept explanation or question classification.
+- A small, appropriately licensed local model in Web and Android where hardware supports it.
+- A shared, versioned task schema and capability response.
+- A server-side provider route for tasks that local inference cannot satisfy.
+- A deterministic offline fallback.
+- A reviewed evaluation set with answer-quality, latency, memory, download-size, data-use and energy measurements.
+
+**Acceptance:** local execution works on documented supported devices; unsupported devices fall back cleanly; no provider secret is shipped to clients; the same task contract is used by Web and Android; and measured quality/cost trade-offs are published internally.
+
+### Prototype B: Cooperative compute sandbox
+Only after Prototype A and the trust controls are established:
+- invited adult testers or an appropriately governed test group;
+- default-off, separate consent;
+- synthetic or public/licensed non-sensitive workloads only;
+- signed, expiring tasks with strict CPU, memory, network, storage and time limits;
+- visible pause, stop and revoke controls;
+- task receipts and resource telemetry;
+- comparison against an equivalent central service.
+
+**Acceptance:** revocation and interruption are demonstrated; no raw private learner data is transmitted; invalid or malicious results are rejected; and the full cost per verified task is better than the baseline for at least one defined workload.
+
+### Prototype C: Federated-learning research
+A research-only phase, not a production promise. It requires data rights, threat modelling, secure aggregation, privacy-budget design, robust aggregation, independent review and a documented utility-versus-privacy evaluation before any real learner data is considered.
+
+## 14. Governance and claims policy
+
+- Distinguish shipped features, prototypes, research and future ambitions in every competition submission.
+- Do not describe external models as ShadeCode-owned models.
+- Do not call a system federated learning unless model updates are actually trained locally and aggregated under a documented protocol.
+- Do not call a system private or anonymous solely because raw data is not intentionally uploaded; assess update leakage, metadata, logs and provider processing.
+- Do not claim lower energy, lower cost or lower emissions until measured against a defined baseline.
+- Keep model and dataset licences, provenance, permitted uses and attribution records.
+- Maintain a public-facing explanation of opt-in participation, data flows, resource limits and withdrawal.
+- Competition judges may inspect the prototype, benchmark methodology, consent flows and evidence supporting every impact claim.
+
+## 15. Current status and next engineering decision
+
+The architecture and competition proposition are documented. They are not implemented product capabilities. The existing local-model dependency in Web is only a dependency signal, not evidence of a working local inference feature. Android and Windows local runtime integration remain to be built and tested.
+
+**Next engineering sequence:**
+1. Resolve the current repository typecheck failure and restore green CI.
+2. Inventory current Web and Android AI entry points, provider routing and local-runtime dependencies.
+3. Define the shared versioned task contract and capability registry with contract tests.
+4. Prototype one local learning task in Web and Android and benchmark it.
+5. Unify provider routing behind a server-owned policy boundary.
+6. Only then design the default-off cooperative-compute beta.
+7. Keep federated learning research-only until privacy and security gates are independently met.
+
+The immediate product priority remains completing and releasing ShadeCode Student. Distributed Intelligence must strengthen Cortex without becoming a reason to postpone the core student product.
