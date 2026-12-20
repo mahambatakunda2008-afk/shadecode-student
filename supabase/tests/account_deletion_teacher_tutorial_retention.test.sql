@@ -58,7 +58,7 @@ delete from auth.users where id='60000000-0000-0000-0000-000000000001';
 -- A departure-held submitted or verified lesson cannot be published until a
 -- different active reviewer records a fresh version-bound verification.
 select set_config('request.jwt.claim.sub','60000000-0000-0000-0000-000000000002',true);
-do $
+do $$
 begin
   if public.publish_teacher_tutorial('61000000-0000-0000-0000-000000000005',1) then
     raise exception 'Verified lesson bypassed the departure manual-review hold';
@@ -72,7 +72,7 @@ begin
     if sqlerrm = 'Direct admin update bypassed the departure manual-review hold' then raise; end if;
   end;
 end
-$;
+$$;
 select public.review_teacher_tutorial('61000000-0000-0000-0000-000000000003',1,'verified',null);
 select public.review_teacher_tutorial('61000000-0000-0000-0000-000000000005',1,'verified',null);
 select public.publish_teacher_tutorial('61000000-0000-0000-0000-000000000003',1);
