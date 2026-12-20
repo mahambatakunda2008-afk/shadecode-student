@@ -136,3 +136,99 @@ For text identifiers such as `exam_logs.user_id`, use a separate canonical-strin
 ## 7. Safety record
 
 This manifest is documentation only. It does not authorise production cleanup, schema changes, public deletion requests, account freezes, worker activation, or Auth deletion. Production inspection performed for this version was read-only.
+
+
+## 8. Deep source + live-constraint trace (verified 2026-12-20)
+
+This section supersedes any generic interpretation of the corresponding rows above. It is a bounded deep trace of the highest-risk shared-record tables, using live production metadata read-only and the exact checked-in migrations/source paths listed below. It does not claim that all 95 tables have now received equivalent review.
+
+### 8.1 Teacher-learner conversations: account deletion currently destroys both participants' history
+
+**Live schema and source:** `supabase/migrations/20261216120000_teacher_learner_private_conversations.sql` and `20261216123000_harden_teacher_learner_conversations.sql`.
+
+- `teacher_learner_conversations.id` is the primary key.
+- `teacher_id` and `learner_id` are NOT NULL FKs to `auth.users(id) ON DELETE CASCADE`.
+- `teacher_learner_messages.id` is the primary key; `conversation_id` cascades from the conversation and `sender_id` independently cascades from Auth.
+- RLS allows either participant to read the conversation and messages. RPCs create/reply only for active institution/group participants.
+
+**Consequence:** deleting either participant currently deletes the conversation and all messages, including messages written by the other participant. The sender cascade is a second destructive path. A user-scoped cleanup must not rely on Auth cascade here.
+
+**Disposition:** `BLOCKED / MANUAL_REVIEW`. Before enabling deletion, design a privacy-preserving retention model: preserve the other participant's permitted record, redact the departing participant's identity, handle message body/attachments and safeguarding retention explicitly, and revise both participant FKs plus sender FK behavior. Test teacher A / learner B, then learner A / teacher B, including messages authored by each party. Verify unrelated conversation C-D remains unchanged.
+
+### 8.2 School announcements: author RESTRICT, recipient-only cascade
+
+**Live schema and source:** `supabase/migrations/20261216100000_school_announcements_and_teacher_feedback_notifications.sql`.
+
+- `school_announcements.id` is the primary key.
+- `author_id` is NOT NULL and references Auth with `ON DELETE RESTRICT`.
+- `institution_id` and optional `group_id` reference shared institution/group rows with `ON DELETE CASCADE`.
+- `school_announcement_recipients` has composite primary key `(announcement_id,user_id)`; announcement FK cascades from its parent and recipient `user_id` cascades from Auth.
+- Publishing snapshots recipient rows and a trigger creates a notification for each recipient.
+
+**Consequence:** Auth deletion is blocked while A-authored announcements remain. Deleting A as a recipient removes only A's recipient snapshot, but deleting an announcement or its group/institution can remove all recipients' history. The account workflow must not delete shared groups/institutions.
+
+**Disposition:** announcements are `RETAIN_OR_ANONYMIZE`; recipient rows for A may be removed only after notification/delivery handling. A durable neutral/institutional author identity or reviewed nullable author migration is required before Auth deletion. Test that B's recipient snapshot and notification remain after A leaves.
+
+### 8.3 Attendance: learner and staff identity FKs RESTRICT deletion
+
+**Live schema and source:** `supabase/migrations/20261216150000_school_attendance_sessions_and_records.sql` and `20261216152000_harden_school_attendance_save.sql`.
+
+- `school_attendance_sessions.id` is the primary key; unique key `(group_id,attendance_date,subject)`.
+- `created_by` and `updated_by` are NOT NULL Auth FKs with `ON DELETE RESTRICT`.
+- `school_attendance_records.id` is the primary key; unique key `(session_id,learner_id)`.
+- `learner_id` and `marked_by` are NOT NULL Auth FKs with `ON DELETE RESTRICT`; `session_id` cascades from the session.
+- The SECURITY DEFINER save RPC validates active class membership and records every active learner. Publishing emits notifications.
+
+**Consequence:** a learner cannot currently be Auth-deleted while attendance records reference them. A teacher/admin cannot be Auth-deleted while they are recorded as session creator/updater or attendance marker. Deleting a session cascades every learner's attendance record.
+
+**Disposition:** `BLOCKED / RETAIN_OR_ANONYMIZE`. Attendance is shared institutional history. Define school retention and a neutral former-member identity strategy for learner, creator, updater and marker fields; do not delete sessions to make account deletion pass. Test a two-learner class with teacher A marking B and C, then delete/neutralise A and B separately while preserving all session and other learner records.
+
+### 8.4 Community uploads: contributor cascade plus independent Storage object
+
+**Live schema and source:** `supabase/migrations/0030_create_community_uploads.sql`.
+
+- `community_uploads.id` is the primary key.
+- `contributor_id` is NOT NULL Auth FK `ON DELETE CASCADE`.
+- `moderator_id` is nullable Auth FK `ON DELETE SET NULL`.
+- `resulting_paper_id` is nullable FK to `past_papers.id ON DELETE SET NULL`.
+- `file_path` is a required text object key. Upload policy permits authenticated insert into pending bucket but does not enforce that first path segment equals the authenticated UUID.
+- Approved contributions are promoted into shared `past_papers`.
+
+**Consequence:** Auth deletion cascades the contribution/moderation row but does not itself remove the Storage object. A promoted past-paper object is shared and must survive.
+
+**Disposition:** pending contribution may be removed only after exact DB-row status + exact bucket + exact object key verification; approved contribution must be retained/anonymized or manually reviewed, and its promoted paper retained. Test pending and approved A submissions, a B submission, and an object key whose prefix merely resembles A's UUID.
+
+### 8.5 AI and analytics logs: FK nulling does not anonymise payloads
+
+**Live schema:**
+- `ai_usage_logs.id` is primary key; `user_id` is nullable and `ON DELETE SET NULL`; `session_id`, `error_message`, `request_metadata` and `response_metadata` remain.
+- `traction_events.id` is primary key; nullable `user_id` is `ON DELETE SET NULL`; `anonymous_id`, `session_id`, `path`, `properties` and `client_event_id` remain.
+- `exam_logs.id` is primary key; `user_id` is required TEXT, and `prompt` and `exam_text` are required TEXT. RLS denies public data API access.
+
+**Source:** `src/app/api/traction/event/route.ts` authenticates optional user identity via JWT claims, then service-role upserts user_id alongside client-supplied anonymous/session IDs, path and bounded arbitrary JSON properties.
+
+**Consequence:** Auth cascade leaves AI/traction rows with potentially identifying content. For traction events, a client may supply anonymous/session IDs; do not assume all such values uniquely belong to A. Exam logs need canonical UUID-string matching and content inspection.
+
+**Disposition:** delete A's AI log rows or prove irreversible aggregation after payload review; remove traction rows linked to A and only separately proven associated anonymous/session identifiers; remove exact text-keyed exam logs after prompt/exam_text review. Test A, B and anonymous visitor events with deliberately overlapping/unrelated IDs.
+
+### 8.6 Memberships and relationships: composite ownership, no shared-parent deletion
+
+- `platform_group_members` composite primary key is `(group_id,user_id)`; group FK cascades from group and user FK cascades from Auth. Removing A should remove only A's membership row, not the group.
+- `platform_institution_members` has the same composite key pattern and user-scoped cascade. Removing A must not remove the institution.
+- `platform_user_relationships` has PK `id`, unique relationship tuple `(subject_user_id,related_user_id,relationship_type)`; both participant FKs cascade, while `created_by` and `approved_by` are nullable SET NULL. Delete only relationships involving A; B-C relationships must remain.
+- `user_roles` has PK `id`, unique `(user_id,role_id)`; user FK cascades, but `assigned_by` is nullable FK with `ON DELETE NO ACTION`. If A assigned a role to another user, Auth deletion can be blocked by that surviving row. Role revocation/assignment history must be reconciled; do not remove B's grant merely to permit A's deletion.
+
+### 8.7 Exact code and migration evidence inspected
+
+- `supabase/migrations/20261216100000_school_announcements_and_teacher_feedback_notifications.sql`
+- `supabase/migrations/20261216120000_teacher_learner_private_conversations.sql`
+- `supabase/migrations/20261216123000_harden_teacher_learner_conversations.sql`
+- `supabase/migrations/20261216150000_school_attendance_sessions_and_records.sql`
+- `supabase/migrations/20261216152000_harden_school_attendance_save.sql`
+- `supabase/migrations/0030_create_community_uploads.sql`
+- `src/app/api/traction/event/route.ts`
+- `src/app/api/teacher/tutorials/upload/route.ts`
+
+### 8.8 Revised implementation gate
+
+Do not implement the account-deletion worker as a sequence of Auth cascades. The current schema has both destructive cascades across participants and RESTRICT constraints that intentionally preserve institutional records. The next implementation specification must include explicit reviewed schema migrations for neutral attribution/retention before the Auth identity can be removed. These migrations must be tested on disposable databases and must not be applied to production as part of this audit.
