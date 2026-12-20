@@ -24,6 +24,65 @@ create index exam_completion_outbox_pending_idx
   on public.exam_completion_outbox(next_attempt_at,created_at)
   where status in ('pending','processing');
 
+create or replace function public.complete_exam_submission(
+  p_user_id uuid,
+  p_attempt_id text,
+  p_payload_hash text,
+  p_claim_token uuid,
+  p_result jsonb,
+  p_event jsonb
+)
+returns boolean
+language plpgsql
+security invoker
+set search_path = pg_catalog, public
+as $
+declare
+  updated_count integer;
+begin
+  if p_result is null or p_event is null or jsonb_typeof(p_event) <> 'object' then
+    raise exception 'Exam result and completion event are required';
+  end if;
+
+  if p_user_id is null or nullif(trim(p_attempt_id),'') is null then
+    raise exception 'Exam submission identity is required';
+  end if;
+
+  -- Enqueue and deletion freeze use the same lock, so no new job can slip in
+  -- after the account has entered the frozen state.
+  perform pg_advisory_xact_lock(hashtextextended(p_user_id::text, 928374));
+
+  if exists (
+    select 1 from public.account_deletion_lifecycle d
+    where d.user_id=p_user_id and d.state='frozen'
+  ) then
+    return false;
+  end if;
+
+  update public.exam_submission_ledger
+  set status = 'completed',
+      result = p_result,
+      completed_at = coalesce(completed_at, now()),
+      updated_at = now()
+  where user_id = p_user_id
+    and attempt_id = trim(p_attempt_id)
+    and payload_hash = p_payload_hash
+    and lease_token = p_claim_token
+    and status = 'processing';
+
+  get diagnostics updated_count = row_count;
+  if updated_count <> 1 then
+    return false;
+  end if;
+
+  insert into public.exam_completion_outbox(user_id,attempt_id,payload)
+  values (p_user_id,trim(p_attempt_id),p_event)
+  on conflict (user_id,attempt_id) do nothing;
+
+  return true;
+end;
+$;
+
 create or replace function public.claim_exam_completion_outbox(p_limit integer default 10)
 returns table(id uuid,user_id uuid,attempt_id text,payload jsonb,claim_token uuid,attempts integer)
 language plpgsql
