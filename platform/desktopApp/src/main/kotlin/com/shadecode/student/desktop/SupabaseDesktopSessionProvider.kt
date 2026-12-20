@@ -184,11 +184,28 @@ internal class JdkSupabaseAuthClient(
         private const val READ_TIMEOUT_MS = 15_000
         private const val MAX_RESPONSE_BYTES = 1024 * 1024
 
-        fun fromEnvironment(environment: Map<String, String> = System.getenv()): JdkSupabaseAuthClient =
-            JdkSupabaseAuthClient(
-                baseUrl = environment["NEXT_PUBLIC_SUPABASE_URL"].orEmpty(),
-                anonKey = environment["NEXT_PUBLIC_SUPABASE_ANON_KEY"].orEmpty(),
+        fun fromEnvironment(
+            environment: Map<String, String> = System.getenv(),
+            packagedConfiguration: Map<String, String> = loadPackagedConfiguration(),
+        ): JdkSupabaseAuthClient = JdkSupabaseAuthClient(
+            baseUrl = environment["NEXT_PUBLIC_SUPABASE_URL"]
+                ?.takeIf { it.isNotBlank() }
+                ?: packagedConfiguration["supabase.url"].orEmpty(),
+            anonKey = environment["NEXT_PUBLIC_SUPABASE_ANON_KEY"]
+                ?.takeIf { it.isNotBlank() }
+                ?: packagedConfiguration["supabase.anonKey"].orEmpty(),
+        )
+
+        private fun loadPackagedConfiguration(): Map<String, String> {
+            val properties = java.util.Properties()
+            JdkSupabaseAuthClient::class.java
+                .getResourceAsStream("/shadecode-supabase.properties")
+                ?.use(properties::load)
+            return mapOf(
+                "supabase.url" to properties.getProperty("supabase.url").orEmpty(),
+                "supabase.anonKey" to properties.getProperty("supabase.anonKey").orEmpty(),
             )
+        }
     }
 }
 
