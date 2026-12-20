@@ -50,10 +50,15 @@ class WindowsDpapiCredentialProtector : CredentialProtector {
     }
 
     override fun protect(plaintext: ByteArray): ByteArray =
-        Crypt32Util.cryptProtectData(plaintext)
+        Crypt32Util.cryptProtectData(plaintext, CRYPTPROTECT_UI_FORBIDDEN)
 
     override fun unprotect(ciphertext: ByteArray): ByteArray =
-        Crypt32Util.cryptUnprotectData(ciphertext)
+        Crypt32Util.cryptUnprotectData(ciphertext, CRYPTPROTECT_UI_FORBIDDEN)
+
+    private companion object {
+        // WinCrypt.CRYPTPROTECT_UI_FORBIDDEN: do not display credential UI.
+        const val CRYPTPROTECT_UI_FORBIDDEN = 0x1
+    }
 }
 
 /**
