@@ -51,6 +51,23 @@ alter table public.teacher_tutorial_reviews
   add constraint teacher_tutorial_reviews_reviewer_id_fkey
   foreign key (reviewer_id) references auth.users(id) on delete set null;
 
+create or replace function public.touch_teacher_tutorial_submission()
+returns trigger
+language plpgsql
+set search_path = public
+as $
+begin
+  if new.status = 'in_review' and old.status in ('draft','changes_requested') then
+    new.submitted_at := now();
+  elsif new.status = 'verified' and old.status <> 'verified' then
+    new.verified_at := coalesce(new.verified_at, now());
+  elsif new.status = 'published' and old.status <> 'published' then
+    new.published_at := coalesce(new.published_at, now());
+  end if;
+  return new;
+end;
+$;
+
 -- The marker is private and can only be written by the SECURITY DEFINER auth.users
 -- trigger below. It gives the tutorial guard a transaction-scoped, non-spoofable
 -- signal for this one account's attribution-only update.
