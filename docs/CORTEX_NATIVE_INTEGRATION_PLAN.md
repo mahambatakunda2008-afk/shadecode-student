@@ -170,5 +170,5 @@ Cortex is not considered native-ready until Android and Windows launch independe
 - The shared executor now owns the attempt lifecycle: budget gate, breaker gate, hard timeout, usable-output check, breaker success/failure recording and failure callback.
 - The Next.js adapter still owns provider-specific HTTP calls, secrets, telemetry formatting and console logging. Those remain outside the portable core by design.
 - `src/lib/ai.ts` now delegates its former `tryProvider` implementation to this executor. The existing provider chain continues to determine ordering and fallback.
-- Added tests for successful output, empty output, hard timeout, Retry-After cooldown propagation, open-breaker skipping and exhausted-budget skipping.
+- Added tests for successful output, empty output, hard timeout, Retry-After cooldown propagation, open-breaker skipping and exhausted-budget skipping. Empty-output telemetry retains the previous string-shaped error value to avoid changing existing analytics semantics.
 - Verification status: source and tests committed; CI has not yet reported a result for this extraction.
