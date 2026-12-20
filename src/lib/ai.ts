@@ -5,7 +5,7 @@ import { getVerifiedCurriculumPromptContext } from "@/lib/curriculum/ai-groundin
 import { createCircuitBreaker, type CircuitBreaker } from "@/lib/ai-core/circuit-breaker";
 import { buildGroqModelChain, parseRetryAfterMs } from "@/lib/ai-core/policy";
 import { calculateProviderTimeout } from "@/lib/ai-core/budget";
-import { buildProviderPlan } from "@/lib/ai-core/provider-plan";
+import { buildProviderPlanFromConfig } from "@/lib/ai-core/provider-registry";
 import { ProviderRequestError } from "@/lib/ai-core/provider-error";
 import { runHedgedAttempts } from "@/lib/ai-core/hedge";
 import { executeProviderAttempt } from "@/lib/ai-core/provider-attempt";
@@ -162,19 +162,25 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
   }
 
   const remaining = () => Math.max(0, maxChainMs - (Date.now() - startedAt));
-  const providerPlan = buildProviderPlan({
-    hasOllama: Boolean(OLLAMA_BASE_URL),
-    preferLocal: Boolean(options.preferLocal),
-    remoteOnly: Boolean(options.remoteOnly),
-    hasGemini: Boolean(process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY_2 || process.env.GEMINI_API_KEY_3 || process.env.GEMINI_API_KEY_4),
-    hasGroq: Boolean(process.env.GROQ_API_KEY),
-    hasOpenRouter: Boolean(process.env.OPENROUTER_API_KEY),
-    hasCloudflare: Boolean(process.env.CLOUDFLARE_API_TOKEN),
-    hasOpenAI: Boolean(process.env.OPENAI_API_KEY),
-    allowPaidAI: ALLOW_PAID_AI,
-    hasCaimex: Boolean(process.env.CAIMEX_API_KEY),
-    hasMedia: Boolean(media.length),
-    shareChainBudget: Boolean(options.shareChainBudget),
+  // Environment access stays in this application adapter. The portable registry
+  // receives only availability flags, never secret values.
+  const providerPlan = buildProviderPlanFromConfig({
+    providers: {
+      ollama: { enabled: Boolean(OLLAMA_BASE_URL), endpointAvailable: Boolean(OLLAMA_BASE_URL) },
+      gemini: { enabled: true, credentialsAvailable: Boolean(process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY_2 || process.env.GEMINI_API_KEY_3 || process.env.GEMINI_API_KEY_4) },
+      groq: { enabled: true, credentialsAvailable: Boolean(process.env.GROQ_API_KEY) },
+      openrouter: { enabled: true, credentialsAvailable: Boolean(process.env.OPENROUTER_API_KEY) },
+      cloudflare: { enabled: true, credentialsAvailable: Boolean(process.env.CLOUDFLARE_API_TOKEN) },
+      openai: { enabled: true, credentialsAvailable: Boolean(process.env.OPENAI_API_KEY) },
+      caimex: { enabled: true, credentialsAvailable: Boolean(process.env.CAIMEX_API_KEY) },
+    },
+    policy: {
+      preferLocal: Boolean(options.preferLocal),
+      remoteOnly: Boolean(options.remoteOnly),
+      allowPaidAI: ALLOW_PAID_AI,
+      hasMedia: Boolean(media.length),
+      shareChainBudget: Boolean(options.shareChainBudget),
+    },
   });
   const providerEnabled = (provider: string) => (providerPlan.orderedProviders as string[]).includes(provider);
   const shareable = new Set<string>(providerPlan.shareableProviders);
