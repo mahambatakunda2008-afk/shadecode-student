@@ -163,15 +163,25 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
             }
             is LearnerSessionState.SignedIn -> {
                 Text("Welcome, ${state.learner.displayName}", style = MaterialTheme.typography.headlineSmall)
-                Text("Signed in as learner ${state.learner.id}")
                 Text("Your account is authenticated. Lesson and progress screens are the next integration step.")
                 Button(
                     onClick = {
                         val activeProvider = provider ?: return@Button
                         busy = true
                         scope.launch {
-                            runCatching { withContext(Dispatchers.IO) { activeProvider.signOut() } }
-                            sessionState = LearnerSessionState.SignedOut
+                            val signedOut = runCatching {
+                                withContext(Dispatchers.IO) { activeProvider.signOut() }
+                            }.isSuccess
+                            sessionState = if (signedOut) {
+                                LearnerSessionState.SignedOut
+                            } else {
+                                LearnerSessionState.Unavailable(SessionUnavailableReason.UNKNOWN)
+                            }
+                            message = if (signedOut) {
+                                null
+                            } else {
+                                "The saved sign-in could not be securely cleared. Please retry before closing the app."
+                            }
                             password = ""
                             busy = false
                         }
