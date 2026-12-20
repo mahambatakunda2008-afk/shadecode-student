@@ -159,11 +159,12 @@ internal fun NativeCortexChatScreen(
                             status = "Generating locally. Your conversation remains on this device."
                             scope.launch {
                                 try {
-                                    val response = engine.reply(NativeCortexChatRequest(style = style, messages = history))
+                                    val request = NativeCortexChatRequest(style = style, messages = history)
+                                    val response = engine.reply(request)
                                     if (response == null) {
                                         status = "No compatible on-device model is ready. Install a supported local model to use Cortex offline."
                                     } else {
-                                        response.validate(history.last().let { NativeCortexChatRequest(messages = history).requestId })
+                                        response.validate(request.requestId)
                                         transcript.add(CortexChatLine("assistant", response.reply))
                                         status = "Answered locally by ${response.provider ?: "on-device model"} · not sent to a server."
                                     }
