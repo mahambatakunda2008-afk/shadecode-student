@@ -1,0 +1,50 @@
+# Cortex Native Integration Plan
+
+**Architecture decision:** Cortex is not required to be a web application. ShadeCode Student's Android and Windows clients are first-class product surfaces. The web client is also first-class, but it must not be a runtime dependency of either native client.
+
+## Current repository evidence (2026-12-20)
+
+- The repository contains an Android application project under `android/`, with Kotlin/Jetpack Compose documented in `android/README.md`. The README describes native authentication, Room storage, DataStore, WorkManager, offline lesson access, and native Cortex runtimes.
+- The repository contains a `windows/ShadecodeStudent.sln` solution file. Its project entries point to `src\Shadecode.Student.Core\Shadecode.Student.Core.csproj` and `src\Shadecode.Student.App\Shadecode.Student.App.csproj`.
+- Those referenced paths are not present in the current repository tree: `src/` contains the Next.js application directories (`app`, `components`, `context`, `contexts`, `hooks`, `lib`, `server`, etc.), and there is no `windows/src/` directory. Therefore the Windows solution currently has unresolved project references and is not evidence of a buildable Windows client.
+- The dedicated `shadecode-cortex` repository currently contains a web preview and Cloudflare Pages adapter. That web preview is an integration prototype, not a requirement for native execution.
+- The Student web API route `POST /api/cortex/chat` uses the existing `callAI` provider router. It requires an authenticated bearer token and server-side Supabase credentials. The Supabase service-role key must remain server-only.
+
+## Target architecture
+
+1. **Shared Cortex contracts:** Versioned, platform-neutral request/response types for conversations, teaching modes, tool requests/results, memory operations, capability declarations, and errors.
+2. **Shared domain behaviour:** Teaching-style selection, prompt/context policy, memory consent rules, safety checks, tool authorization and orchestration. Keep this independent of React, Next.js, Compose UI, and Windows UI frameworks.
+3. **Platform adapters:** Android and Windows implement local persistence, notifications, file access, connectivity, secure credential storage, and offline model adapters using their native APIs.
+4. **Shared intelligence service:** When online inference is requested, clients call a trusted authenticated service that forwards to the existing ShadeCode Intelligence Fabric. Reuse existing provider selection, fallback, budgets, retries and telemetry. Never ship provider secrets or Supabase service-role credentials in client binaries.
+5. **Web client:** Implements the same contracts and core workflows. Browser security constraints may require platform-specific alternatives, but not a deliberately inferior product.
+
+## Offline requirements
+
+- App launch, local settings, local conversations and user-approved memory must work without network access.
+- Offline capability must be explicit: local model, cached content, deterministic tools, or unavailable cloud feature. Never disguise a cached or local answer as a live cloud answer.
+- Cloud sync and cloud inference are enhancements. Authentication may be required for account sync and remote services, but previously provisioned local data must remain accessible under the product's documented local-data policy.
+- User memory is inspectable, editable, exportable and deletable. No silent conversation retention.
+- No device may be silently enrolled in distributed inference or training. Any participation must be opt-in, revocable and resource-bounded.
+
+## Implementation sequence
+
+1. Stabilize and verify the authenticated web/API route without making it a native dependency.
+2. Inventory the existing Android Cortex runtime and map it to the shared contracts. Preserve working native functionality.
+3. Create a platform-neutral contract package and contract tests.
+4. Adapt Android to those contracts and add offline behaviour tests.
+5. Repair the Windows solution references, choose the intended native Windows UI/runtime stack, and build a minimal launchable app before integrating Cortex.
+6. Implement Windows local storage and offline Cortex interfaces.
+7. Bring web onto the same contracts and verify capability parity.
+8. Run end-to-end, offline, account-isolation, permission, and recovery tests on each platform.
+
+## Immediate blockers and release gates
+
+- **Windows buildability:** The current solution references two missing project files. Resolve this before calling Windows native development complete.
+- **Android runtime inventory:** Confirm which Cortex capabilities are actually implemented in Kotlin source and which are currently only documented or delegated to remote services.
+- **Service authentication:** Verify that the service validates the bearer token server-side. A client-provided user ID is never an identity proof.
+- **End-to-end inference:** The CI test suite is not a live deployment test. Verify a real authenticated request through the deployed service before claiming the live path works.
+- **Parity:** A feature is complete only when its supported behaviour and limitations are documented and tested across Web, Android and Windows.
+
+## Definition of done
+
+Cortex is not considered native-ready until Android and Windows launch independently of the website, preserve useful local functionality offline, use the shared versioned contracts, keep privileged secrets server-side, and pass platform-specific tests. A web deployment alone does not satisfy this definition.
