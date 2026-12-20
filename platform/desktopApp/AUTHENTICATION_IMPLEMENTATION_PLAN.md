@@ -72,7 +72,9 @@ The Windows implementation uses current-user Windows DPAPI through JNA, with int
 - `SupabaseDesktopLearningRepository` reads the signed-in learner's profile, selected subjects and lesson rows using the memory-only access token. Queries explicitly scope `profiles.id`, `subjects.user_id`, and `learn_lessons.user_id` to the authenticated learner, and the database RLS policies remain the final authorization boundary.
 - A 401 response triggers one serialized refresh through the session provider and retries the request once. The repository never uses a service-role key.
 - Readable lesson block payloads are written to the learner-scoped local lesson store. Unknown non-empty block types are preserved rather than discarded, so future lesson formats do not silently disappear.
-- The current UI displays the profile summary, selected subjects, lesson catalogue and server-recorded progress percentage. It does not yet render full lesson blocks, write progress, reopen cached lessons from an offline index, or synchronize pending offline operations.
+- The current UI displays the profile summary, selected subjects, lesson catalogue and server-recorded progress percentage. If the network catalogue is unavailable, it lists cached lesson records for the authenticated learner.
+- The shared `LocalLearningStore` contract now offers learner-scoped cached lesson listing with a default empty implementation for legacy platform adapters. Windows enumerates its binary lesson records, verifies embedded learner identity, skips corrupt files without hiding healthy records, and sorts by most recently cached.
+- The offline list is discovery only: a full lesson reader, progress writes and queued synchronization remain outstanding.
 - The packaged public Supabase configuration path has tests for packaged fallback, runtime override precedence, and missing-configuration fail-closed behavior.
 - DPAPI and session-provider tests are authored but have not yet passed on the latest branch commit.
 - No Android authentication refactor.
