@@ -11,6 +11,7 @@ import { runHedgedAttempts } from "@/lib/ai-core/hedge";
 import { executeProviderAttempt } from "@/lib/ai-core/provider-attempt";
 import { buildChatCompletionsBody, readChatCompletionText } from "@/lib/ai-core/chat-completions";
 import { buildGeminiGenerateContentBody, readGeminiGenerateContent } from "@/lib/ai-core/gemini-content";
+import { requestChatCompletion } from "@/lib/ai-core/chat-completion-transport";
 
 const CF_ACCOUNT = process.env.CLOUDFLARE_ACCOUNT_ID || "6a119f6052c02197d301e50f0d4a56cc";
 // Workers AI retires models over time, so the model must be changeable without a deploy. Only plain @cf/... ids
@@ -399,23 +400,23 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
     for (const groqModel of groqModelChain()) {
       if (!canTry()) break;
       const text = await tryProvider("groq", groqModel, async timeout => {
-        const res = await fetchWithTimeout("https://api.groq.com/openai/v1/chat/completions", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
-            "Content-Type": "application/json",
+        return requestChatCompletion({
+          url: "https://api.groq.com/openai/v1/chat/completions",
+          request: {
+            method: "POST",
+            headers: { Authorization: `Bearer ${process.env.GROQ_API_KEY}`, "Content-Type": "application/json" },
+            body: JSON.stringify(buildChatCompletionsBody({
+              model: groqModel, prompt: groundedPrompt, maxTokens,
+              ...(groqModel.startsWith("openai/gpt-oss") ? { reasoningEffort: "low" as const } : {}),
+            })),
           },
-          body: JSON.stringify(buildChatCompletionsBody({
-            model: groqModel, prompt: groundedPrompt, maxTokens,
-            ...(groqModel.startsWith("openai/gpt-oss") ? { reasoningEffort: "low" as const } : {}),
-          })),
-        }, timeout);
-        if (!res.ok) {
-          const retryAfterMs = res.status === 429 ? parseRetryAfterMs(res.headers?.get?.("retry-after") ?? null) : undefined;
-          throw new ProviderRequestError(`Groq HTTP ${res.status} (${groqModel})`, retryAfterMs);
-        }
-        const data = await res.json() as any;
-        return readChatCompletionText(data);
+          timeoutMs: timeout,
+          fetchWithTimeout,
+          errorPrefix: "Groq",
+          errorSuffix: `(${groqModel})`,
+          retryAfterStatuses: [429],
+          parseRetryAfterMs,
+        });
       });
       if (text) return text;
     }
@@ -448,23 +449,26 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
   // Gemini/OpenAI, until Gateway is confirmed working end-to-end in production.
   if (providerEnabled("openrouter") && canTry()) {
     const text = await tryProvider("openrouter", "openrouter/free", async timeout => {
-      const res = await fetchWithTimeout("https://openrouter.ai/api/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
-          "Content-Type": "application/json",
-          "HTTP-Referer": "https://shadecodestudent.vercel.app",
-          "X-Title": "Shadecode Student",
+      return requestChatCompletion({
+        url: "https://openrouter.ai/api/v1/chat/completions",
+        request: {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+            "Content-Type": "application/json",
+            "HTTP-Referer": "https://shadecodestudent.vercel.app",
+            "X-Title": "Shadecode Student",
+          },
+          body: JSON.stringify(buildChatCompletionsBody({ model: "openrouter/free", prompt: groundedPrompt, maxTokens })),
         },
-        body: JSON.stringify(buildChatCompletionsBody({ model: "openrouter/free", prompt: groundedPrompt, maxTokens })),
-      }, timeout);
-      if (!res.ok) {
-        const retryAfterMs = [429, 503].includes(res.status) ? parseRetryAfterMs(res.headers?.get?.("retry-after") ?? null) : undefined;
-        const detail = (await res.text().catch(() => "")).slice(0, 240);
-        throw new ProviderRequestError(`OpenRouter HTTP ${res.status}: ${detail}`, retryAfterMs);
-      }
-      const data = await res.json() as any;
-      return readChatCompletionText(data);
+        timeoutMs: timeout,
+        fetchWithTimeout,
+        errorPrefix: "OpenRouter",
+        includeErrorDetail: true,
+        errorDetailLimit: 240,
+        retryAfterStatuses: [429, 503],
+        parseRetryAfterMs,
+      });
     });
     if (text) return text;
   }
@@ -493,13 +497,17 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
 
   if (providerEnabled("openai") && canTry()) {
     const text = await tryProvider("openai", "gpt-5.5", async timeout => {
-      const res = await fetchWithTimeout("https://api.openai.com/v1/chat/completions", {
-        method: "POST", headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
-        body: JSON.stringify(buildChatCompletionsBody({ model: "gpt-5.5", prompt: groundedPrompt, maxTokens })),
-      }, timeout);
-      if (!res.ok) throw new Error(`OpenAI HTTP ${res.status}`);
-      const data = await res.json() as any;
-      return readChatCompletionText(data);
+      return requestChatCompletion({
+        url: "https://api.openai.com/v1/chat/completions",
+        request: {
+          method: "POST",
+          headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
+          body: JSON.stringify(buildChatCompletionsBody({ model: "gpt-5.5", prompt: groundedPrompt, maxTokens })),
+        },
+        timeoutMs: timeout,
+        fetchWithTimeout,
+        errorPrefix: "OpenAI",
+      });
     });
     if (text) return text;
   }
@@ -512,23 +520,23 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
     const caimexFallbackModels = (process.env.CAIMEX_FALLBACK_MODELS?.trim() || "")
       .split(",").map(model => model.trim()).filter(Boolean);
     const text = await tryProvider("caimex", caimexModel, async timeout => {
-      const res = await fetchWithTimeout("https://api.caimex.ai/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${process.env.CAIMEX_API_KEY}`,
-          "Content-Type": "application/json",
+      return requestChatCompletion({
+        url: "https://api.caimex.ai/v1/chat/completions",
+        request: {
+          method: "POST",
+          headers: { Authorization: `Bearer ${process.env.CAIMEX_API_KEY}`, "Content-Type": "application/json" },
+          body: JSON.stringify(buildChatCompletionsBody({
+            model: caimexModel, prompt: groundedPrompt, maxTokens, fallbackModels: caimexFallbackModels,
+          })),
         },
-        body: JSON.stringify(buildChatCompletionsBody({
-          model: caimexModel, prompt: groundedPrompt, maxTokens, fallbackModels: caimexFallbackModels,
-        })),
-      }, timeout);
-      if (!res.ok) {
-        const retryAfterMs = [429, 503].includes(res.status) ? parseRetryAfterMs(res.headers?.get?.("retry-after") ?? null) : undefined;
-        const detail = (await res.text().catch(() => "")).slice(0, 240);
-        throw new ProviderRequestError(`Caimex HTTP ${res.status}: ${detail}`, retryAfterMs);
-      }
-      const data = await res.json() as any;
-      return readChatCompletionText(data);
+        timeoutMs: timeout,
+        fetchWithTimeout,
+        errorPrefix: "Caimex",
+        includeErrorDetail: true,
+        errorDetailLimit: 240,
+        retryAfterStatuses: [429, 503],
+        parseRetryAfterMs,
+      });
     });
     if (text) return text;
   }
