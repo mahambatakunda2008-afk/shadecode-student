@@ -196,6 +196,26 @@ class AndroidLocalLearningStoreTest {
     }
 
     @Test
+    fun progressListingIncludesAcknowledgedRecordsAndEnforcesLearnerScope() = runBlocking {
+        val db = database()
+        try {
+            val store = AndroidLocalLearningStore(db, "learner-a", inMemoryTestDatabase = true)
+            store.saveProgress(LearningProgress("learner-a", "lesson-a", false, "block:1", 10, 0, 0.25f))
+            val saved = store.listProgress("learner-a").single()
+            assertTrue(saved.syncPending)
+            assertTrue(store.acknowledgeProgressSync("learner-a", "lesson-a", saved.revision))
+            val acknowledged = store.listProgress("learner-a").single()
+            assertFalse(acknowledged.syncPending)
+            assertEquals("lesson-a", acknowledged.lessonId)
+            assertThrows(IllegalArgumentException::class.java) {
+                runBlocking { store.listProgress("learner-b") }
+            }
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun pendingProgressListsOnlyTheLatestUnacknowledgedSnapshot() = runBlocking {
         val db = database()
         try {
