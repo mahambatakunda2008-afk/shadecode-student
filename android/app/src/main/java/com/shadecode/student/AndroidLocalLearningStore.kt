@@ -5,6 +5,8 @@ import androidx.room.withTransaction
 import com.shadecode.student.core.CachedLesson
 import com.shadecode.student.core.LearningProgress
 import com.shadecode.student.core.LocalLearningStore
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * Android adapter for the shared local-learning contract.
@@ -43,7 +45,7 @@ class AndroidLocalLearningStore private constructor(
                     title = lesson.title,
                     description = previous?.description.orEmpty(),
                     difficulty = previous?.difficulty ?: "medium",
-                    blocksJson = lesson.content,
+                    blocksJson = lesson.content.toNativeBlocksJson(),
                     progress = previous?.progress ?: 0f,
                     updatedAt = lesson.cachedAtEpochMillis,
                     contentVersion = lesson.contentVersion,
@@ -133,11 +135,28 @@ class AndroidLocalLearningStore private constructor(
         learnerId = owner,
         lessonId = id,
         title = title,
-        content = blocksJson,
+        content = blocksJson.fromNativeBlocksJson(),
         contentVersion = contentVersion.ifBlank { updatedAt.toString() },
         cachedAtEpochMillis = cachedAtEpochMillis,
         subjectId = subjectId,
     )
+
+    private fun String.toNativeBlocksJson(): String {
+        // Preserve already-structured native lessons byte-for-byte. Plain shared
+        // text is wrapped as one normal reader block rather than weakening the
+        // native JSON parser's malformed-input behaviour.
+        if (runCatching { JSONArray(this) }.isSuccess) return this
+        return JSONArray()
+            .put(JSONObject().put("type", "shared_text").put("content", this))
+            .toString()
+    }
+
+    private fun String.fromNativeBlocksJson(): String {
+        val blocks = runCatching { JSONArray(this) }.getOrNull() ?: return this
+        if (blocks.length() != 1) return this
+        val first = blocks.optJSONObject(0) ?: return this
+        return if (first.optString("type") == "shared_text") first.optString("content") else this
+    }
 
     private fun NativeLessonProgressEntity.toLearningProgress() = LearningProgress(
         learnerId = accountId,
