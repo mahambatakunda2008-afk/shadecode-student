@@ -21,6 +21,7 @@ class FileStudyReminderStoreTest {
 
         val reopened = FileStudyReminderStore(root)
         runBlocking {
+            assertEquals(listOf(reminder), reopened.list("learner-a"))
             assertEquals(listOf(reminder), reopened.due("learner-a", 10_000L))
             reopened.markDelivered("learner-a", "session-1", 10_001L)
             assertTrue(reopened.due("learner-a", 30_000L).isEmpty())
@@ -38,6 +39,7 @@ class FileStudyReminderStoreTest {
             store.schedule(replacement)
             assertEquals(listOf(replacement), store.due("learner-a", 12_000L))
             store.cancel("learner-a", "session-1")
+            assertTrue(store.list("learner-a").isEmpty())
             assertTrue(store.due("learner-a", 30_000L).isEmpty())
         }
     }
