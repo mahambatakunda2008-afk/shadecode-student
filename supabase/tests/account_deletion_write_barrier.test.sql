@@ -1,5 +1,21 @@
 \set ON_ERROR_STOP on
 
+-- Row triggers cannot intercept TRUNCATE. The migration must revoke it from
+-- client and service roles on every table in the guarded tranche.
+do $barrier$
+declare
+  v_table text;
+begin
+  foreach v_table in array array['tasks','subjects','learn_lessons','projects','project_evidence','project_milestones','focus_sessions','cortex_events']
+  loop
+    if has_table_privilege('anon','public.'||v_table,'TRUNCATE')
+      or has_table_privilege('authenticated','public.'||v_table,'TRUNCATE')
+      or has_table_privilege('service_role','public.'||v_table,'TRUNCATE') then
+      raise exception 'TRUNCATE privilege remains on %',v_table;
+    end if;
+  end loop;
+end $barrier$;
+
 -- Active authenticated direct writes remain available for the signed-in owner.
 select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 select set_config('request.jwt.claim.role','authenticated',false);
