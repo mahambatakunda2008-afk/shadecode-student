@@ -4,7 +4,10 @@ import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.joinAll
 
 class FileStudyReminderStoreTest {
     @Test
@@ -47,6 +50,32 @@ class FileStudyReminderStoreTest {
             assertTrue(store.list("learner-a").isEmpty())
             assertTrue(store.due("learner-a", 30_000L).isEmpty())
         }
+    }
+
+    @Test
+    fun separateStoreInstancesDoNotLoseConcurrentReminderUpdates() = withTempDirectory { root ->
+        val firstStore = FileStudyReminderStore(root)
+        val secondStore = FileStudyReminderStore(root)
+        runBlocking {
+            val jobs = listOf(firstStore, secondStore).mapIndexed { index, store ->
+                launch(Dispatchers.IO) {
+                    store.schedule(
+                        DesktopStudyReminder(
+                            learnerId = "learner-a",
+                            sessionId = "session-$index",
+                            title = "Session $index",
+                            startsAtEpochMillis = 30_000L + index,
+                            remindAtEpochMillis = 20_000L + index,
+                        ),
+                    )
+                }
+            }
+            jobs.joinAll()
+        }
+        assertEquals(
+            setOf("session-0", "session-1"),
+            FileStudyReminderStore(root).list("learner-a").map { it.sessionId }.toSet(),
+        )
     }
 
     private inline fun withTempDirectory(block: (java.nio.file.Path) -> Unit) {
