@@ -78,7 +78,7 @@ begin
   end;
 end $barrier$;
 delete from public.tasks where id='20000000-0000-0000-0000-000000000001';
-do $ begin
+do $barrier$ begin
   if exists(select 1 from public.tasks where id='20000000-0000-0000-0000-000000000001') then raise exception 'Permitted cleanup delete failed'; end if;
 end $barrier$;
 commit;
@@ -111,13 +111,13 @@ select pg_sleep(0.25);
 select public.freeze_account_for_deletion('10000000-0000-0000-0000-000000000004');
 select * from dblink_get_result('direct_writer') as t(id uuid);
 select dblink_disconnect('direct_writer');
-do $ begin
+do $barrier$ begin
   if not exists(select 1 from public.tasks where id='20000000-0000-0000-0000-000000000007') then raise exception 'In-flight direct write did not commit before freeze'; end if;
   if not exists(select 1 from public.account_deletion_lifecycle where user_id='10000000-0000-0000-0000-000000000004') then raise exception 'Freeze did not serialize after direct write'; end if;
 end $barrier$;
 select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000004',false);
 select set_config('request.jwt.claim.role','authenticated',false);
-do $ begin
+do $barrier$ begin
   begin
     insert into public.tasks values('20000000-0000-0000-0000-000000000008','10000000-0000-0000-0000-000000000004','Late direct replay',false);
     raise exception 'Late direct write crossed freeze';
