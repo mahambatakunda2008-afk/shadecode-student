@@ -100,7 +100,7 @@ class AndroidLocalLearningStore private constructor(
             )
             // The progress snapshot and its upload instruction are committed in
             // the same Room transaction. A crash cannot leave one without the other.
-            database.sync().enqueueIfAbsent(
+            database.sync().enqueueLatestLessonProgress(
                 NativePendingSyncEntity(
                     operation = "lesson_progress",
                     accountId = learnerId,
