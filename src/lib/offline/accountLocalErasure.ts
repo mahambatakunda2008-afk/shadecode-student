@@ -12,6 +12,7 @@ import { clearLocalProjectsForUser } from "@/lib/projects/localProjectRepository
 import { clearProjectSnapshotsForUser } from "@/lib/projects/recovery";
 import { clearLocalRecordsForUser } from "./indexedDb";
 import { clearLocalProjectsForUser as clearLegacyLocalProjectsForUser } from "./projectStore";
+import { clearAccountServiceWorkerData } from "./accountServiceWorkerErasure";
 
 export interface LocalAccountErasureReport {
   localFirstRecords: number;
@@ -23,6 +24,7 @@ export interface LocalAccountErasureReport {
   legacyLocalProjectRecords: number;
   projectRecoverySnapshots: number;
   localGenericRecords: number;
+  serviceWorkerCachesCleared: boolean;
   unresolvedStores: string[];
 }
 
@@ -46,6 +48,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
 
   clearLocalLearnerMemory(userId);
   try { localStorage.removeItem(`shadecode:profile:${userId}`); } catch {}
+  const serviceWorkerCachesCleared = await clearAccountServiceWorkerData();
 
   return {
     localFirstRecords: localFirst.records,
@@ -57,13 +60,15 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
     legacyLocalProjectRecords,
     projectRecoverySnapshots,
     localGenericRecords,
+    serviceWorkerCachesCleared,
     unresolvedStores: [
       "Legacy Project Studio records without ownerUserId remain preserved and inaccessible pending a verified ownership review.",
       "shadecode-student-local legacy projects without ownerUserId remain preserved and inaccessible pending a verified ownership review.",
       "shadecode-project-recovery: legacy snapshots without ownerUserId remain preserved and inaccessible pending a verified ownership review.",
       "shadecode:cortex:learner-memory:v1: legacy unscoped memory is intentionally not copied or deleted because its owner is unknown.",
       "Writes initiated outside OfflineSync still require separate caller-level shutdown and verification.",
-      "Service-worker/browser caches and device backups require separate verified cleanup.",
+      ...(!serviceWorkerCachesCleared ? ["Service-worker/browser caches could not be confirmed cleared; retry while the registered service worker is available."] : []),
+      "Device backups require separate verified cleanup.",
     ],
   };
 }
