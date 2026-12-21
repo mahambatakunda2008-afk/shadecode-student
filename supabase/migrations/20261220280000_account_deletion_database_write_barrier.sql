@@ -30,7 +30,7 @@ revoke all on account_deletion_private.cleanup_permits from public, anon, authen
 create table if not exists account_deletion_private.retention_permits (
   transaction_id bigint not null,
   user_id uuid not null,
-  table_name text not null check (table_name in ('challenge_attempts','ai_anomalies','generated_course_approvals','curriculum_verification_events','content_reviews','exam_question_topic_proposals')),
+  table_name text not null check (table_name in ('challenge_attempts','ai_anomalies','generated_course_approvals','curriculum_verification_events','content_reviews','exam_question_topic_proposals','generated_course_drafts')),
   operation text not null check (operation = 'UPDATE'),
   created_at timestamptz not null default clock_timestamp(),
   primary key (transaction_id, user_id, table_name, operation)
@@ -735,6 +735,7 @@ for each row execute function public.enforce_nullable_account_deletion_write_bar
 alter table public.curriculum_verification_events add column if not exists reviewer_label text;
 alter table public.generated_course_approvals alter column approved_by drop not null;
 alter table public.generated_course_approvals add column if not exists approved_by_label text;
+alter table public.generated_course_drafts add column if not exists approved_by_label text;
 alter table public.content_reviews alter column reviewer_id drop not null;
 alter table public.content_reviews add column if not exists reviewer_label text;
 alter table public.exam_question_topic_proposals add column if not exists reviewer_label text;
@@ -792,6 +793,10 @@ revoke all on function public.enforce_reviewer_identity_lifecycle_barrier() from
 drop trigger if exists curriculum_reviewer_lifecycle_barrier on public.curriculum_verification_events;
 create trigger curriculum_reviewer_lifecycle_barrier before insert or update on public.curriculum_verification_events
 for each row execute function public.enforce_reviewer_identity_lifecycle_barrier('reviewer_id');
+
+drop trigger if exists generated_course_draft_approver_lifecycle_barrier on public.generated_course_drafts;
+create trigger generated_course_draft_approver_lifecycle_barrier before insert or update on public.generated_course_drafts
+for each row execute function public.enforce_reviewer_identity_lifecycle_barrier('approved_by');
 
 drop trigger if exists content_reviewer_lifecycle_barrier on public.content_reviews;
 create trigger content_reviewer_lifecycle_barrier before insert or update on public.content_reviews
@@ -926,6 +931,9 @@ begin
   insert into account_deletion_private.retention_permits(transaction_id,user_id,table_name,operation)
   values(txid_current(),old.id,'exam_question_topic_proposals','UPDATE')
   on conflict (transaction_id,user_id,table_name,operation) do nothing;
+  insert into account_deletion_private.retention_permits(transaction_id,user_id,table_name,operation)
+  values(txid_current(),old.id,'generated_course_drafts','UPDATE')
+  on conflict (transaction_id,user_id,table_name,operation) do nothing;
 
   delete from public.platform_channel_message_receipts where user_id=old.id;
   delete from public.platform_channel_identities where user_id=old.id;
@@ -953,6 +961,9 @@ begin
      set user_id=null,description='Anomaly record retained without account attribution',recommendation=null
    where user_id=old.id;
   update public.generated_course_approvals
+     set approved_by=null,approved_by_label='Former reviewer'
+   where approved_by=old.id;
+  update public.generated_course_drafts
      set approved_by=null,approved_by_label='Former reviewer'
    where approved_by=old.id;
   update public.curriculum_verification_events
