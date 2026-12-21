@@ -49,6 +49,7 @@ internal fun DesktopStudyPlanner(
     learnerId: String,
     quickStore: FileStudyPlanStore,
     cloudRepository: DesktopStudyPlanRepository?,
+    reminderStore: FileStudyReminderStore,
 ) {
     val scope = rememberCoroutineScope()
     val formatter = remember { DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm") }
@@ -77,6 +78,34 @@ internal fun DesktopStudyPlanner(
         while (activeTimerSessionId != null) {
             elapsedTimerSeconds = ((System.nanoTime() - started).coerceAtLeast(0L) / 1_000_000_000L)
             delay(1_000)
+        }
+    }
+
+    LaunchedEffect(learnerId, reminderStore) {
+        while (true) {
+            val id = learnerId
+            if (id != null) {
+                val due = withContext(Dispatchers.IO) {
+                    reminderStore.due(id, System.currentTimeMillis())
+                }
+                if (due.isNotEmpty()) {
+                    val deliveredAt = System.currentTimeMillis()
+                    due.forEach { reminder ->
+                        withContext(Dispatchers.IO) {
+                            reminderStore.markDelivered(id, reminder.sessionId, deliveredAt)
+                        }
+                    }
+                    message = due.joinToString(
+                        prefix = "Study reminder(s): ",
+                        separator = " · ",
+                    ) { reminder ->
+                        val remaining = (reminder.startsAtEpochMillis - deliveredAt).coerceAtLeast(0L)
+                        val minutes = (remaining + 59_999L) / 60_000L
+                        "${reminder.title} (${if (minutes == 0L) "starting now" else "in $minutes min"})"
+                    }
+                }
+            }
+            delay(15_000)
         }
     }
 
@@ -278,6 +307,36 @@ internal fun DesktopStudyPlanner(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.secondary,
                         )
+                        Button(
+                            enabled = !saving,
+                            onClick = {
+                                val now = System.currentTimeMillis()
+                                if (session.startsAtEpochMillis <= now) {
+                                    message = "This session has already started. Choose an upcoming session for a reminder."
+                                } else {
+                                    val remindAt = maxOf(now, session.startsAtEpochMillis - 10L * 60L * 1000L)
+                                    scope.launch {
+                                        runCatching {
+                                            withContext(Dispatchers.IO) {
+                                                reminderStore.schedule(
+                                                    DesktopStudyReminder(
+                                                        learnerId = learnerId,
+                                                        sessionId = session.id,
+                                                        title = "${session.subject}: ${session.topic ?: session.title}",
+                                                        startsAtEpochMillis = session.startsAtEpochMillis,
+                                                        remindAtEpochMillis = remindAt,
+                                                    ),
+                                                )
+                                            }
+                                        }.onSuccess {
+                                            message = "10-minute reminder saved locally. It appears while Shadecode Student is running; overdue reminders are checked next time you open the app."
+                                        }.onFailure {
+                                            message = "Could not save this study reminder."
+                                        }
+                                    }
+                                }
+                            },
+                        ) { Text("Remind me") }
                         if (session.state == StudySessionState.COMPLETED) {
                             Text("Completed", color = MaterialTheme.colorScheme.primary)
                         } else if (activeTimerSessionId == session.id) {
@@ -454,12 +513,43 @@ internal fun DesktopStudyPlanner(
                                 color = MaterialTheme.colorScheme.secondary,
                             )
                         }
-                        if (session.state == StudySessionState.COMPLETED) {
-                            Text("Done", color = MaterialTheme.colorScheme.primary)
-                        } else {
+                        Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
                             Button(
                                 enabled = !saving,
                                 onClick = {
+                                    val now = System.currentTimeMillis()
+                                    if (session.startsAtEpochMillis <= now) {
+                                        message = "This session has already started. Choose an upcoming session for a reminder."
+                                    } else {
+                                        val remindAt = maxOf(now, session.startsAtEpochMillis - 10L * 60L * 1000L)
+                                        scope.launch {
+                                            runCatching {
+                                                withContext(Dispatchers.IO) {
+                                                    reminderStore.schedule(
+                                                        DesktopStudyReminder(
+                                                            learnerId = learnerId,
+                                                            sessionId = session.id,
+                                                            title = session.title,
+                                                            startsAtEpochMillis = session.startsAtEpochMillis,
+                                                            remindAtEpochMillis = remindAt,
+                                                        ),
+                                                    )
+                                                }
+                                            }.onSuccess {
+                                                message = "10-minute reminder saved locally. It appears while Shadecode Student is running; overdue reminders are checked next time you open the app."
+                                            }.onFailure {
+                                                message = "Could not save this study reminder."
+                                            }
+                                        }
+                                    }
+                                },
+                            ) { Text("Remind me") }
+                            if (session.state == StudySessionState.COMPLETED) {
+                                Text("Done", color = MaterialTheme.colorScheme.primary)
+                            } else {
+                                Button(
+                                    enabled = !saving,
+                                    onClick = {
                                     saving = true
                                     scope.launch {
                                         try {
@@ -485,7 +575,8 @@ internal fun DesktopStudyPlanner(
                                         }
                                     }
                                 },
-                            ) { Text("Done") }
+                                ) { Text("Done") }
+                            }
                         }
                     }
                 }
