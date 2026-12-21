@@ -5,6 +5,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.joinAll
@@ -76,6 +79,30 @@ class FileStudyReminderStoreTest {
             setOf("session-0", "session-1"),
             FileStudyReminderStore(root).list("learner-a").map { it.sessionId }.toSet(),
         )
+    }
+
+    @Test
+    fun concurrentProcessesCanClaimEachDueReminderOnlyOnce() = withTempDirectory { root ->
+        val firstStore = FileStudyReminderStore(root)
+        val secondStore = FileStudyReminderStore(root)
+        runBlocking {
+            firstStore.schedule(
+                DesktopStudyReminder(
+                    learnerId = "learner-a",
+                    sessionId = "due-session",
+                    title = "Physics revision",
+                    startsAtEpochMillis = 30_000L,
+                    remindAtEpochMillis = 20_000L,
+                ),
+            )
+            val claims = coroutineScope {
+                listOf(firstStore, secondStore).map { store ->
+                    async(Dispatchers.IO) { store.claimDue("learner-a", 20_000L) }
+                }.awaitAll()
+            }
+            assertEquals(1, claims.sumOf { it.size })
+            assertTrue(firstStore.due("learner-a", 30_000L).isEmpty())
+        }
     }
 
     private inline fun withTempDirectory(block: (java.nio.file.Path) -> Unit) {
