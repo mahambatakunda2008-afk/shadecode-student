@@ -30,8 +30,8 @@ data class NativeLessonEntity(
     val blocksJson: String,
     val progress: Float,
     val updatedAt: Long = System.currentTimeMillis(),
-    val contentVersion: String = "",
-    val cachedAtEpochMillis: Long = updatedAt,
+    @androidx.room.ColumnInfo(defaultValue = "''") val contentVersion: String = "",
+    @androidx.room.ColumnInfo(defaultValue = "0") val cachedAtEpochMillis: Long = updatedAt,
 )
 
 @Entity(tableName = "lesson_progress", primaryKeys = ["accountId", "lessonId"])
@@ -43,8 +43,8 @@ data class NativeLessonProgressEntity(
     val completed: Boolean,
     val updatedAt: Long = System.currentTimeMillis(),
     val lastSectionId: String? = null,
-    val revision: Long = 0,
-    val syncPending: Boolean = false,
+    @androidx.room.ColumnInfo(defaultValue = "0") val revision: Long = 0,
+    @androidx.room.ColumnInfo(defaultValue = "0") val syncPending: Boolean = false,
 )
 
 @Entity(tableName = "exam_attempts")
