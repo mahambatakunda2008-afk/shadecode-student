@@ -105,6 +105,28 @@ class FileStudyPlanStoreTest {
         runBlocking { assertNull(store.readPlan("learner-a")) }
     }
 
+    @Test
+    fun erasureRemovesOnlyTheRequestedLearnersPlanAndProgress() = withTempDirectory { root ->
+        val store = FileStudyPlanStore(root)
+        val otherPlan = samplePlan().copy(
+            id = "plan-b",
+            learnerId = "learner-b",
+            sessions = samplePlan().sessions.map { it.copy(learnerId = "learner-b", planId = "plan-b") },
+        )
+        runBlocking {
+            store.savePlan(samplePlan())
+            store.saveProgress(sampleProgress())
+            store.savePlan(otherPlan)
+            store.saveProgress(sampleProgress().copy(learnerId = "learner-b", planId = "plan-b"))
+            val result = store.eraseLearner("learner-a")
+            assertEquals(2, result.deletedRecords)
+            assertEquals(0, result.unresolvedRecords)
+            assertNull(store.readPlan("learner-a"))
+            assertEquals("plan-b", store.readPlan("learner-b")?.id)
+            assertNotNull(store.readProgress("learner-b", "plan-b"))
+        }
+    }
+
     private fun samplePlan() = StudyPlanSnapshot(
         id = "plan-1",
         learnerId = "learner-a",
