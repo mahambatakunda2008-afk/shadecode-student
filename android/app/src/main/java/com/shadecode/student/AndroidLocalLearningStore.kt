@@ -1,0 +1,159 @@
+package com.shadecode.student
+
+import android.content.Context
+import androidx.room.withTransaction
+import com.shadecode.student.core.CachedLesson
+import com.shadecode.student.core.LearningProgress
+import com.shadecode.student.core.LocalLearningStore
+
+/**
+ * Android adapter for the shared local-learning contract.
+ *
+ * The database is opened for exactly one authenticated learner. The learner id is
+ * checked on every operation as a second boundary on top of the per-learner Room
+ * database filename. Credentials never enter this adapter.
+ */
+class AndroidLocalLearningStore private constructor(
+    private val learnerId: String,
+    private val database: NativeDatabase,
+) : LocalLearningStore {
+
+    constructor(context: Context, learnerId: String) : this(
+        requireLearnerId(learnerId),
+        NativeDatabase.get(context.applicationContext, learnerId),
+    )
+
+    internal constructor(database: NativeDatabase, learnerId: String, inMemoryTestDatabase: Boolean) : this(
+        requireLearnerId(learnerId),
+        database,
+    ) {
+        require(inMemoryTestDatabase) { "The secondary constructor is reserved for isolated tests." }
+    }
+
+    override suspend fun saveLesson(lesson: CachedLesson) {
+        requireOwner(lesson.learnerId)
+        require(lesson.subjectId.isNotBlank()) { "A cached lesson must have a subject id." }
+        val previous = database.lessons().all().firstOrNull { it.id == lesson.lessonId }
+        database.lessons().replaceAll(
+            listOf(
+                NativeLessonEntity(
+                    id = lesson.lessonId,
+                    subjectId = lesson.subjectId,
+                    topic = lesson.title,
+                    title = lesson.title,
+                    description = previous?.description.orEmpty(),
+                    difficulty = previous?.difficulty ?: "medium",
+                    blocksJson = lesson.content,
+                    progress = previous?.progress ?: 0f,
+                    updatedAt = lesson.cachedAtEpochMillis,
+                    contentVersion = lesson.contentVersion,
+                    cachedAtEpochMillis = lesson.cachedAtEpochMillis,
+                ),
+            ),
+        )
+    }
+
+    override suspend fun getLesson(learnerId: String, lessonId: String): CachedLesson? {
+        requireOwner(learnerId)
+        val lesson = database.lessons().all().firstOrNull { it.id == lessonId } ?: return null
+        return lesson.toCachedLesson(this.learnerId)
+    }
+
+    override suspend fun listCachedLessons(learnerId: String): List<CachedLesson> {
+        requireOwner(learnerId)
+        return database.lessons().all().map { it.toCachedLesson(this.learnerId) }
+    }
+
+    override suspend fun saveProgress(progress: LearningProgress) {
+        requireOwner(progress.learnerId)
+        database.withTransaction {
+            val previous = database.progress().get(learnerId, progress.lessonId)
+            val isCompleted = previous?.completed == true || progress.completed
+            val monotonicProgress = if (isCompleted) {
+                1f
+            } else {
+                maxOf(previous?.progress ?: 0f, progress.progress).coerceIn(0f, 1f)
+            }
+            database.progress().save(
+                NativeLessonProgressEntity(
+                    accountId = learnerId,
+                    lessonId = progress.lessonId,
+                    subjectId = database.lessons().all().firstOrNull { it.id == progress.lessonId }?.subjectId
+                        ?: "uncategorized",
+                    progress = monotonicProgress,
+                    completed = isCompleted,
+                    updatedAt = maxOf(
+                        System.currentTimeMillis(),
+                        progress.updatedAtEpochMillis,
+                        previous?.updatedAt ?: 0L,
+                    ),
+                    lastSectionId = progress.lastSectionId ?: previous?.lastSectionId,
+                    revision = maxOf(previous?.revision ?: 0L, progress.revision) + 1L,
+                    syncPending = true,
+                ),
+            )
+        }
+    }
+
+    override suspend fun getProgress(learnerId: String, lessonId: String): LearningProgress? {
+        requireOwner(learnerId)
+        return database.progress().get(this.learnerId, lessonId)?.toLearningProgress()
+    }
+
+    override suspend fun listPendingProgress(learnerId: String): List<LearningProgress> {
+        requireOwner(learnerId)
+        return database.progress().allForAccount(this.learnerId)
+            .asSequence()
+            .filter { it.syncPending }
+            .map { it.toLearningProgress() }
+            .toList()
+    }
+
+    override suspend fun acknowledgeProgressSync(
+        learnerId: String,
+        lessonId: String,
+        revision: Long,
+    ): Boolean {
+        requireOwner(learnerId)
+        return database.withTransaction {
+            val current = database.progress().get(this.learnerId, lessonId) ?: return@withTransaction false
+            if (!current.syncPending || current.revision != revision) return@withTransaction false
+            database.progress().save(current.copy(syncPending = false))
+            true
+        }
+    }
+
+    private fun requireOwner(requestedLearnerId: String) {
+        require(requestedLearnerId == learnerId) {
+            "This local learning store is bound to a different learner."
+        }
+    }
+
+    private fun NativeLessonEntity.toCachedLesson(owner: String) = CachedLesson(
+        learnerId = owner,
+        lessonId = id,
+        title = title,
+        content = blocksJson,
+        contentVersion = contentVersion.ifBlank { updatedAt.toString() },
+        cachedAtEpochMillis = cachedAtEpochMillis,
+        subjectId = subjectId,
+    )
+
+    private fun NativeLessonProgressEntity.toLearningProgress() = LearningProgress(
+        learnerId = accountId,
+        lessonId = lessonId,
+        completed = completed,
+        lastSectionId = lastSectionId,
+        updatedAtEpochMillis = updatedAt,
+        revision = revision,
+        progress = progress,
+        syncPending = syncPending,
+    )
+
+    companion object {
+        private fun requireLearnerId(value: String): String {
+            require(value.isNotBlank()) { "An authenticated learner is required for local learning storage." }
+            return value
+        }
+    }
+}
