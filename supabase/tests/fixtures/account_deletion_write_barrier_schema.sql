@@ -129,7 +129,7 @@ insert into public.lesson_library(id) values('50000000-0000-0000-0000-0000000000
 create table public.insights(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
 create table public.primary_activity_progress(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
 create table public.exam_logs(id uuid primary key,user_id text not null,payload jsonb not null default '{}'::jsonb);
-create table public.generated_course_drafts(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb,draft jsonb not null default '{}'::jsonb,moderation_issues jsonb default '[]'::jsonb,status text not null default 'pending',result jsonb,error text,approved_at timestamptz,approved_by uuid);
+create table public.generated_course_drafts(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb,draft jsonb not null default '{}'::jsonb,moderation_issues jsonb default '[]'::jsonb,status text not null default 'pending',result jsonb,error text,approved_at timestamptz,approved_by uuid,approved_by_label text);
 create table public.sync_revisions(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
 create table public.exam_mastery_projection_ledger(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
 
