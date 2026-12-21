@@ -11,6 +11,13 @@ function requireOwner(ownerId: string): void {
 }
 function storageKey(ownerId: string): string { return `${STORAGE_PREFIX}${ownerId}`; }
 
+export function clearProjectStudioCache(ownerId: string): boolean {
+  requireOwner(ownerId);
+  if (typeof window === "undefined") return true;
+  window.localStorage.removeItem(storageKey(ownerId));
+  return window.localStorage.getItem(storageKey(ownerId)) === null;
+}
+
 function readOwnedCache(ownerId: string): StudentProject[] {
   if (typeof window === "undefined") return [];
   try {
