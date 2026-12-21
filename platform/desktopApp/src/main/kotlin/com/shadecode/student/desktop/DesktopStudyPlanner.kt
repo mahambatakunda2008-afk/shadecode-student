@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDateTime
@@ -54,6 +55,17 @@ internal fun DesktopStudyPlanner(
     var loading by remember(learnerId) { mutableStateOf(true) }
     var saving by remember(learnerId) { mutableStateOf(false) }
     var message by remember(learnerId) { mutableStateOf<String?>(null) }
+    var activeTimerSessionId by remember(learnerId) { mutableStateOf<String?>(null) }
+    var timerStartedAtNanos by remember(learnerId) { mutableStateOf<Long?>(null) }
+    var elapsedTimerSeconds by remember(learnerId) { mutableStateOf(0L) }
+
+    LaunchedEffect(activeTimerSessionId, timerStartedAtNanos) {
+        val started = timerStartedAtNanos ?: return@LaunchedEffect
+        while (activeTimerSessionId != null) {
+            elapsedTimerSeconds = ((System.nanoTime() - started).coerceAtLeast(0L) / 1_000_000_000L)
+            delay(1_000)
+        }
+    }
 
     LaunchedEffect(learnerId, quickStore, cloudRepository) {
         loading = true
@@ -130,11 +142,15 @@ internal fun DesktopStudyPlanner(
                         )
                         if (session.state == StudySessionState.COMPLETED) {
                             Text("Completed", color = MaterialTheme.colorScheme.primary)
-                        } else {
+                        } else if (activeTimerSessionId == session.id) {
+                            val minutes = elapsedTimerSeconds / 60
+                            val seconds = elapsedTimerSeconds % 60
+                            Text("Focus timer: %02d:%02d".format(minutes, seconds))
                             Button(
                                 enabled = !saving && cloudRepository != null,
                                 onClick = {
                                     val repository = cloudRepository ?: return@Button
+                                    val actualMinutes = (elapsedTimerSeconds / 60).coerceIn(1, 1440).toInt()
                                     saving = true
                                     scope.launch {
                                         try {
@@ -143,10 +159,13 @@ internal fun DesktopStudyPlanner(
                                                     learnerId = learnerId,
                                                     planId = current.id,
                                                     sessionId = session.id,
-                                                    actualDurationMinutes = null,
+                                                    actualDurationMinutes = actualMinutes,
                                                 )
                                             }
-                                            message = "Completion saved. Sync status can be checked now or retried after reconnecting."
+                                            activeTimerSessionId = null
+                                            timerStartedAtNanos = null
+                                            elapsedTimerSeconds = 0L
+                                            message = "Session completed. Recorded study time: $actualMinutes minute(s)."
                                         } catch (error: Exception) {
                                             message = error.message ?: "Could not save study completion."
                                         } finally {
@@ -155,7 +174,18 @@ internal fun DesktopStudyPlanner(
                                     }
                                 },
                             ) {
-                                if (saving) CircularProgressIndicator() else Text("Mark complete")
+                                if (saving) CircularProgressIndicator() else Text("Finish session")
+                            }
+                        } else {
+                            Button(
+                                enabled = !saving && cloudRepository != null,
+                                onClick = {
+                                    activeTimerSessionId = session.id
+                                    timerStartedAtNanos = System.nanoTime()
+                                    elapsedTimerSeconds = 0L
+                                },
+                            ) {
+                                Text("Start focus timer")
                             }
                         }
                     }
