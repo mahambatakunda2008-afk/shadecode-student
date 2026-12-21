@@ -18,6 +18,11 @@ import { clearProjectRecovery } from "@/lib/projects/recovery";
 import { clearProjectStudioCache } from "@/lib/projects/store";
 import { clearLocalRecordsByOwner } from "./indexedDb";
 import { baselineLocalStore } from "@/lib/learner/baseline/localStore";
+import { clearVerifyArtifacts } from "@/lib/cortex/verify/artifact-store";
+import { clearImportedMarkingResources } from "@/lib/cortex/verify/marking-resource-import-store";
+import { clearMarkingResourceReviewDrafts } from "@/lib/cortex/verify/marking-resource-review-store";
+import { clearCachedVerifyResults } from "@/lib/cortex/verify/result-cache";
+import { clearVerifyLearnerModel } from "@/lib/cortex/verify/learner-model-store";
 
 export interface LocalAccountErasureReport {
   accountId: string;
@@ -33,6 +38,11 @@ export interface LocalAccountErasureReport {
   projectStudioCacheCleared: boolean;
   genericProjectRecords: number | null;
   baselineLocal: { attempts: number; responses: number } | null;
+  verifyArtifacts: number | null;
+  importedMarkingResources: number | null;
+  markingResourceReviewDrafts: number | null;
+  cachedVerifyResults: number | null;
+  verifyLearnerModelCleared: boolean;
   offlineStorage: { lessons: number; notes: number; quizzes: number; progress: number; tasks: number; subjects: number } | null;
   serviceWorkerCachesCleared: boolean;
   failures: string[];
@@ -50,7 +60,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
   // to finish before any owner-scoped data is removed.
   await offlineSync.pauseForAccountErasure(userId);
 
-  const [localFirstResult, mutationResult, offlineResult, cortexResult, dashboardResult, projectResult, offlineProjectResult, recoveryResult, projectCacheResult, genericProjectResult, baselineResult, workerResult] = await Promise.allSettled([
+  const [localFirstResult, mutationResult, offlineResult, cortexResult, dashboardResult, projectResult, offlineProjectResult, recoveryResult, projectCacheResult, genericProjectResult, baselineResult, verifyArtifactsResult, importedResourcesResult, reviewDraftsResult, cachedResultsResult, learnerModelResult, workerResult] = await Promise.allSettled([
     localFirstDB.clearUser(userId),
     mutationQueue.clearOwner(userId),
     offlineStorage.clearUser(userId),
@@ -62,6 +72,11 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
     Promise.resolve().then(() => clearProjectStudioCache(userId)),
     clearLocalRecordsByOwner(userId, "student-project"),
     baselineLocalStore.clearOwner(userId),
+    clearVerifyArtifacts(userId),
+    clearImportedMarkingResources(userId),
+    clearMarkingResourceReviewDrafts(userId),
+    clearCachedVerifyResults(userId),
+    Promise.resolve().then(() => clearVerifyLearnerModel(userId)),
     clearAccountServiceWorkerData(),
   ]);
   // Release the exclusive lock, but keep the durable marker and in-page pause.
@@ -79,6 +94,11 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
   const projectStudioCacheCleared = projectCacheResult.status === "fulfilled" && projectCacheResult.value;
   const genericProjectRecords = genericProjectResult.status === "fulfilled" ? genericProjectResult.value : null;
   const baselineLocal = baselineResult.status === "fulfilled" ? baselineResult.value : null;
+  const verifyArtifacts = verifyArtifactsResult.status === "fulfilled" ? verifyArtifactsResult.value : null;
+  const importedMarkingResources = importedResourcesResult.status === "fulfilled" ? importedResourcesResult.value : null;
+  const markingResourceReviewDrafts = reviewDraftsResult.status === "fulfilled" ? reviewDraftsResult.value : null;
+  const cachedVerifyResults = cachedResultsResult.status === "fulfilled" ? cachedResultsResult.value : null;
+  const verifyLearnerModelCleared = learnerModelResult.status === "fulfilled" && learnerModelResult.value;
   const serviceWorkerCachesCleared = workerResult.status === "fulfilled" && workerResult.value;
   const failures: string[] = [];
   if (localFirstResult.status === "rejected") failures.push(`Local-first store cleanup: ${errorMessage(localFirstResult.reason)}`);
@@ -92,6 +112,11 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
   if (projectCacheResult.status === "rejected" || !projectStudioCacheCleared) failures.push("Project Studio account cache was not confirmed cleared");
   if (genericProjectResult.status === "rejected") failures.push(`Generic project record cleanup: ${errorMessage(genericProjectResult.reason)}`);
   if (baselineResult.status === "rejected") failures.push(`Baseline checkpoint cleanup: ${errorMessage(baselineResult.reason)}`);
+  if (verifyArtifactsResult.status === "rejected") failures.push(`Verify artifact cleanup: ${errorMessage(verifyArtifactsResult.reason)}`);
+  if (importedResourcesResult.status === "rejected") failures.push(`Imported marking resource cleanup: ${errorMessage(importedResourcesResult.reason)}`);
+  if (reviewDraftsResult.status === "rejected") failures.push(`Marking resource review cleanup: ${errorMessage(reviewDraftsResult.reason)}`);
+  if (cachedResultsResult.status === "rejected") failures.push(`Verify result cache cleanup: ${errorMessage(cachedResultsResult.reason)}`);
+  if (learnerModelResult.status === "rejected" || !verifyLearnerModelCleared) failures.push("Verify learner model cache was not confirmed cleared");
   if (workerResult.status === "rejected") failures.push(`Service-worker cache cleanup: ${errorMessage(workerResult.reason)}`);
   if (!serviceWorkerCachesCleared) failures.push("Service-worker private caches were not confirmed cleared");
 
@@ -121,6 +146,11 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
     projectStudioCacheCleared,
     genericProjectRecords,
     baselineLocal,
+    verifyArtifacts,
+    importedMarkingResources,
+    markingResourceReviewDrafts,
+    cachedVerifyResults,
+    verifyLearnerModelCleared,
     offlineStorage: offline,
     serviceWorkerCachesCleared,
     failures,
