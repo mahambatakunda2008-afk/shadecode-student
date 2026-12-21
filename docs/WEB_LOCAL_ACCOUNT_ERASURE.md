@@ -35,7 +35,9 @@ CI is required for typecheck, lint, tests, build, and offline navigation. This d
 ## Cross-tab coordination milestone (2026-12-21)
 
 - Sync passes and account erasure now use the same per-account Web Lock name: `shadecode:offline-sync:<account-id>`.
-- A tab performing erasure holds the exclusive lock until the caller explicitly resumes after a safe abort. Other tabs using this sync engine queue behind the lock and re-check their active account before doing work.
+- Before waiting for the exclusive lock, erasure writes an origin-wide, account-keyed localStorage barrier. Waiting tabs and newly opened tabs check this durable marker and refuse to start sync even after the lock is released. The erasure tab holds the exclusive lock until the caller explicitly resumes after a safe abort.
 - The erasure path fails closed when the browser does not expose the Web Locks API. This avoids claiming cross-tab quiescence on browsers where this guarantee cannot be made.
-- Added source-contract tests for lock acquisition, lock lifetime, fail-closed behavior, and account revalidation.
+- Added source-contract tests for lock acquisition, lock lifetime, durable marker persistence/removal, fail-closed behavior, and account revalidation.
 - This does not yet stop independent local writes that bypass the sync engine, other browser profiles/devices, or external application contexts. Those remain explicit production blockers.
+
+- The persistent marker remains in place after local cleanup and across page reloads. It is removed only by the explicit safe-abort resume path. If browser storage cannot read or write the marker, sync/erasure fails closed.
