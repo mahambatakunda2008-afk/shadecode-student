@@ -123,9 +123,9 @@ insert into public.exam_logs(id,user_id) values('52000000-0000-0000-0000-0000000
 insert into public.traction_events(id,user_id,anonymous_id,session_id,name,path,properties,client_event_id) values('54000000-0000-0000-0000-000000000011','10000000-0000-0000-0000-000000000001','anon-A','session-A','lesson.opened','/learn','{"private":true}','event-A');
 insert into public.insights_archive(id,user_id,title,content,metadata) values('54000000-0000-0000-0000-000000000012','10000000-0000-0000-0000-000000000001','Private insight','Archive content','{"secret":true}');
 insert into public.challenge_attempts(id,user_id,user_name,percentage) values('54000000-0000-0000-0000-000000000013','10000000-0000-0000-0000-000000000001','Learner A',88);
-insert into public.generated_course_drafts(id,user_id,draft) values
- ('58000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','{"topic":"private A course"}'),
- ('58000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002','{"topic":"B course"}');
+insert into public.generated_course_drafts(id,user_id,draft,approved_by) values
+ ('58000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','{"topic":"private A course"}','10000000-0000-0000-0000-000000000002'),
+ ('58000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002','{"topic":"B course"}','10000000-0000-0000-0000-000000000001');
 insert into public.generated_course_approvals(id,draft_id,approved_by,notes) values
  ('58100000-0000-0000-0000-000000000001','58000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002','{"review":"A draft"}'),
  ('58100000-0000-0000-0000-000000000002','58000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','{"review":"A approved B draft"}'),
@@ -500,9 +500,12 @@ begin
     insert into public.exam_question_topic_proposals(id,question_id,proposed_topic_id,evidence,source,status,reviewer_id) values('58700000-0000-0000-0000-000000000002','58600000-0000-0000-0000-000000000003','topic-late','late evidence','manual','pending','10000000-0000-0000-0000-000000000001');
   exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
   begin
+    update public.generated_course_drafts set approved_by='10000000-0000-0000-0000-000000000001' where id='58000000-0000-0000-0000-000000000002';
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
     update public.platform_channel_message_receipts set response_text='late update' where id='56200000-0000-0000-0000-000000000001';
   exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
-  if v_failed<>11 then raise exception 'Expected eleven service-role identity-writer rejections, got %',v_failed; end if;
+  if v_failed<>12 then raise exception 'Expected twelve service-role identity-writer rejections, got %',v_failed; end if;
 end $barrier$;
 
 -- The text-keyed exam log path must reject frozen inserts, updates and deletes,
@@ -661,6 +664,7 @@ begin
   if exists(select 1 from public.generated_course_drafts where user_id='10000000-0000-0000-0000-000000000001') then raise exception 'A generated course drafts survived Auth deletion'; end if;
   if exists(select 1 from public.generated_course_approvals where draft_id='58000000-0000-0000-0000-000000000001') then raise exception 'A draft approval survived its private draft deletion'; end if;
   if not exists(select 1 from public.generated_course_drafts where id='58000000-0000-0000-0000-000000000002' and user_id='10000000-0000-0000-0000-000000000002') then raise exception 'B generated course draft was changed'; end if;
+  if not exists(select 1 from public.generated_course_drafts where id='58000000-0000-0000-0000-000000000002' and approved_by is null and approved_by_label='Former reviewer') then raise exception 'A draft approver attribution on B draft was not neutralized'; end if;
   if not exists(select 1 from public.generated_course_approvals where id='58100000-0000-0000-0000-000000000002' and approved_by is null and approved_by_label='Former reviewer') then raise exception 'A approval attribution on B draft was not neutralized'; end if;
   if not exists(select 1 from public.generated_course_approvals where id='58100000-0000-0000-0000-000000000003' and approved_by='10000000-0000-0000-0000-000000000002') then raise exception 'B approval attribution was changed'; end if;
   if not exists(select 1 from public.curriculum_verification_events where id='58200000-0000-0000-0000-000000000001' and reviewer_id is null and reviewer_label='Former reviewer' and action='verified') then raise exception 'A curriculum verification event was not retained with neutral attribution'; end if;
