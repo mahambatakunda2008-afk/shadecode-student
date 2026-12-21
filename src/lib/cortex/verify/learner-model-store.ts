@@ -4,6 +4,7 @@ import {
   type VerifyLearnerModel,
   type VerifyLearningSignal,
 } from "./learner-model";
+import { isAccountErasurePending } from "@/lib/offline/accountWriteBarrier";
 
 const KEY_PREFIX = "shadecode:cortex:verify-learner-model:v1:";
 
@@ -12,7 +13,7 @@ function keyFor(userId: string) {
 }
 
 export function readVerifyLearnerModel(userId: string): VerifyLearnerModel {
-  if (typeof window === "undefined" || !userId) return EMPTY_VERIFY_LEARNER_MODEL;
+  if (typeof window === "undefined" || !userId || isAccountErasurePending(userId)) return EMPTY_VERIFY_LEARNER_MODEL;
   try {
     const value = JSON.parse(localStorage.getItem(keyFor(userId)) || "null") as Partial<VerifyLearnerModel> | null;
     if (!value || value.version !== 1 || !Array.isArray(value.topics)) return EMPTY_VERIFY_LEARNER_MODEL;
@@ -30,8 +31,20 @@ export function readVerifyLearnerModel(userId: string): VerifyLearnerModel {
 }
 
 export function recordVerifyLearningSignal(userId: string, signal: VerifyLearningSignal): VerifyLearnerModel {
-  if (!userId) return EMPTY_VERIFY_LEARNER_MODEL;
+  if (!userId || isAccountErasurePending(userId)) return EMPTY_VERIFY_LEARNER_MODEL;
   const next = learnFromVerifyResult(readVerifyLearnerModel(userId), signal);
   try { localStorage.setItem(keyFor(userId), JSON.stringify(next)); } catch { /* Private local learning must never block Verify. */ }
   return next;
+}
+
+
+export function clearVerifyLearnerModel(userId: string): boolean {
+  if (!userId?.trim()) throw new Error("Verify learner memory requires an exact owner ID");
+  if (typeof window === "undefined") return false;
+  try {
+    localStorage.removeItem(keyFor(userId.trim()));
+    return localStorage.getItem(keyFor(userId.trim())) === null;
+  } catch {
+    return false;
+  }
 }
