@@ -756,14 +756,23 @@ The new migration `supabase/migrations/20261220280000_account_deletion_database_
 - `learner_curriculum_objective_progress`
 - `recommendation_cache_versions`
 - `recommendation_cache_invalidation_events`
+- `learner_curriculum_assessment_attempts`
+- `lesson_activity_events`
+- `lesson_notes`
+- `lesson_quiz_attempts`
+- `generated_lessons`
+- `learner_baseline_attempts`
+- `learner_baseline_response_operations`
+- `cortex_verify_intervention_assessment_links`
+- `cortex_verify_intervention_receipts`
 
-The live schema inspection confirmed that each table in this tranche has a canonical non-null `user_id` UUID column. The selected RLS/grant inspection confirmed authenticated direct-write paths for the primary and learner-progress tables, plus service-role writes for the derived projection/cache tables. This is not a claim that all personal-data writers or all 95 tables are covered.
+The live schema inspection confirmed that each table in this tranche has a canonical non-null `user_id` UUID column. The selected RLS/grant inspection confirmed authenticated direct-write paths for the primary and learner-progress tables, plus service-role writes for the derived projection/cache tables. This is not a claim that all personal-data writers or all 95 tables are covered. The shared `lesson_prerequisites` relation has no `user_id` and is not row-guarded; it is protected from client/service-role TRUNCATE by the global privilege revocation only.
 
 ### 17.2 Guard and cleanup permit design
 
 - The trigger derives the owner from OLD/NEW row values; it does not accept a client-supplied target account ID.
 - Authenticated writes must match `auth.uid()`; ownership cannot be transferred by UPDATE.
-- TRUNCATE bypasses row-level triggers and RLS. The migration therefore revokes TRUNCATE from `anon`, `authenticated` and `service_role` on every table in this tranche. Cleanup must use exact-row DELETE under the transaction permit.
+- TRUNCATE bypasses row-level triggers and RLS. The migration therefore revokes TRUNCATE from `anon`, `authenticated` and `service_role` on **all existing tables in the public schema**, closing both direct TRUNCATE and TRUNCATE ... CASCADE bypasses through referencing tables. Cleanup must use exact-row DELETE under the transaction permit.
 - Both authenticated and service-role writes acquire the same per-user advisory transaction lock and check `account_deletion_lifecycle`.
 - Frozen-account writes fail with the stable `Account is frozen` error.
 - Service-role cleanup requires a **DELETE-only** permit inserted into a private schema table, keyed by `txid_current()`, the exact frozen user UUID and operation. The trigger does not accept this permit for INSERT or UPDATE.
@@ -778,7 +787,7 @@ New isolated PostgreSQL contract files:
 - `supabase/tests/account_deletion_write_barrier.test.sql`
 - `.github/workflows/account-deletion-write-barrier.yml`
 
-The test contract covers active authenticated writes, frozen insert/update/delete rejection across all thirteen first-tranche tables, removal of existing TRUNCATE grants from anon/authenticated/service_role, unaffected account B, service-role writes for an active account, service-role rejection for a frozen account and derived-state writes, transaction-bound DELETE permission with an explicit assertion that the permit cannot UPDATE frozen rows, and a dblink race where an in-flight direct write holds the shared lock while freeze waits. GitHub Actions run `50719564412` was queued at head `a7a492137b30caf62ae3b16d9d649d9fb3c2dbe7` at the time of this update; it is **not yet claimed as passing**. Earlier runs exposed and corrected a missing derived-table fixture and PL/pgSQL quoting errors; those failures are not hidden or counted as passes.
+The test contract covers active authenticated writes, frozen insert/update/delete rejection across all twenty-two guarded user-owned tables, global removal of existing public-schema TRUNCATE grants from anon/authenticated/service_role, unaffected account B, service-role writes for an active account, service-role rejection for a frozen account and derived-state writes, transaction-bound DELETE permission with an explicit assertion that the permit cannot UPDATE frozen rows, and a dblink race where an in-flight direct write holds the shared lock while freeze waits. GitHub Actions run `50719564412` was queued at head `a7a492137b30caf62ae3b16d9d649d9fb3c2dbe7` at the time of this update; it is **not yet claimed as passing**. Earlier runs exposed and corrected a missing derived-table fixture and PL/pgSQL quoting errors; those failures are not hidden or counted as passes.
 
 The migration has not been applied to the live Supabase project. The SQL contract is an isolated fixture, not a production migration rehearsal. Before expanding the barrier, reconcile trigger ordering and cascade effects on the live schema, and verify every service-role writer. Do not add shared school records, published content, moderation records, platform receipts or unresolved tables to this trigger set.
 
