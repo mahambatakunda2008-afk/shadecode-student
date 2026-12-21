@@ -50,9 +50,9 @@ internal fun NativeLearningAnalyticsCard(
     val localLearningStore = remember(context, session.userId) {
         AndroidLocalLearningStore(context, session.userId)
     }
-    var summary by remember(database) { mutableStateOf<NativeLearningSummary?>(null) }
-    var loading by remember(database) { mutableStateOf(true) }
-    var error by remember(database) { mutableStateOf(false) }
+    var summary by remember(database, session.userId) { mutableStateOf<NativeLearningSummary?>(null) }
+    var loading by remember(database, session.userId) { mutableStateOf(true) }
+    var error by remember(database, session.userId) { mutableStateOf(false) }
     val subjectNames = remember(subjects) { subjects.associate { it.id to it.name } }
 
     fun refresh() {
