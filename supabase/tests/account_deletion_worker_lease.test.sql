@@ -22,6 +22,9 @@ set role service_role;
 select set_config('request.jwt.claims','{"role":"service_role"}',false);
 create temporary table claimed as
   select * from public.claim_account_deletion_requests(10);
+reset role;
+-- Inspect table state as the fixture owner, not as service_role (which intentionally
+-- has no direct table-read privilege in production).
 do $$ begin
   if (select count(*) from claimed) <> 2 then raise exception 'worker did not claim both requests'; end if;
   if (select count(distinct claim_token) from claimed) <> 2 then raise exception 'claim tokens are not unique'; end if;
@@ -32,6 +35,7 @@ do $$ begin
 end $$;
 
 -- A stale or wrong token cannot move a request to review.
+set role service_role;
 do $$ declare v_id uuid; begin
   select request_id into v_id from claimed limit 1;
   if public.hold_account_deletion_for_review(v_id,gen_random_uuid(),'wrong token') then
@@ -45,6 +49,10 @@ do $$ declare v_id uuid; v_token uuid; begin
   if not public.hold_account_deletion_for_review(
     v_id,v_token,'Deletion execution is not enabled; ownership manifest review required.'
   ) then raise exception 'valid claim failed review transition'; end if;
+end $$;
+reset role;
+do $$ declare v_id uuid; begin
+  select request_id into v_id from claimed limit 1;
   if (select status from public.account_deletion_requests where request_id=v_id) <> 'manual_review' then
     raise exception 'request did not enter manual review';
   end if;
@@ -54,19 +62,22 @@ do $$ declare v_id uuid; v_token uuid; begin
   end if;
 end $$;
 
-
 -- A manual-review request is not automatically re-queued.
+set role service_role;
 do $$ begin
   if (select count(*) from public.claim_account_deletion_requests(10)) <> 0 then
     raise exception 'manual-review request was reclaimed';
   end if;
 end $$;
+reset role;
 
 -- The second request remains processing until its lease expires; simulate expiry and reclaim.
 update public.account_deletion_requests
 set lease_expires_at=now()-interval '1 second'
 where request_id=(select request_id from claimed order by request_id desc limit 1);
+set role service_role;
 create temporary table reclaimed as select * from public.claim_account_deletion_requests(10);
+reset role;
 do $$ begin
   if (select count(*) from reclaimed) <> 1 then raise exception 'expired lease was not reclaimed'; end if;
   if (select attempts from reclaimed) <> 2 then raise exception 'retry attempt counter did not increment'; end if;
@@ -74,6 +85,9 @@ do $$ begin
     select claim_token from claimed
     where request_id=(select request_id from reclaimed)
   ) then raise exception 'reclaimed lease reused its previous token'; end if;
+end $$;
+set role service_role;
+do $$ begin
   if public.hold_account_deletion_for_review(
     (select request_id from reclaimed),
     (select claim_token from claimed where request_id=(select request_id from reclaimed)),
