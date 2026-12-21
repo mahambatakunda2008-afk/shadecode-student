@@ -10,6 +10,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import java.util.UUID
+import org.json.JSONObject
 
 @Entity(tableName = "subjects")
 data class NativeSubjectEntity(
@@ -162,6 +163,21 @@ interface NativeSyncDao {
     suspend fun enqueueIfAbsent(item: NativePendingSyncEntity) {
         val account = item.accountId ?: return
         if (!containsOperation(account, item.operationId)) enqueue(item)
+    }
+
+    /** Keep only the newest queued snapshot for one learner/lesson pair. */
+    @androidx.room.Transaction
+    suspend fun enqueueLatestLessonProgress(item: NativePendingSyncEntity) {
+        val account = item.accountId ?: return
+        val lessonId = JSONObject(item.payload).getString("lessonId")
+        pendingForAccount(account)
+            .filter { queued ->
+                queued.operation == "lesson_progress" &&
+                    runCatching { JSONObject(queued.payload).optString("lessonId") == lessonId }
+                        .getOrDefault(false)
+            }
+            .forEach { delete(it) }
+        enqueue(item)
     }
 
     @androidx.room.Delete
