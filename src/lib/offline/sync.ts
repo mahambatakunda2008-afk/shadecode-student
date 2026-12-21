@@ -45,6 +45,21 @@ export class OfflineSync {
     return `shadecode:offline-sync:${ownerId}`;
   }
 
+  private ownerErasureMarkerKey(ownerId: string): string {
+    return `shadecode:account-erasure-pending:${ownerId}`;
+  }
+
+  private isOwnerErasurePending(ownerId: string): boolean {
+    if (!ownerId) return false;
+    if (this.pausedOwners.has(ownerId)) return true;
+    try {
+      return typeof localStorage !== "undefined" && localStorage.getItem(this.ownerErasureMarkerKey(ownerId)) === "pending";
+    } catch {
+      // If the durable cross-tab marker cannot be read, fail closed.
+      return true;
+    }
+  }
+
   /** Block new sync in every same-origin tab and hold the account lock through local cleanup. */
   async pauseForAccountErasure(ownerId: string): Promise<void> {
     if (!ownerId) throw new Error("Pausing offline sync requires an exact owner ID");
@@ -52,6 +67,12 @@ export class OfflineSync {
     const auth = await this.getCurrentUser();
     if (!auth || auth.user.id !== ownerId) {
       throw new Error("Account erasure owner does not match the active authenticated account");
+    }
+    try {
+      if (typeof localStorage === "undefined") throw new Error("Persistent cross-tab erasure markers are unavailable");
+      localStorage.setItem(this.ownerErasureMarkerKey(ownerId), "pending");
+    } catch {
+      throw new Error("Could not persist the cross-tab account erasure marker; cleanup is blocked");
     }
     const locks = this.ownerLockManager();
     if (!locks) {
@@ -90,6 +111,11 @@ export class OfflineSync {
     if (!ownerId) throw new Error("Resuming offline sync requires an exact owner ID");
     this.pausedOwners.delete(ownerId);
     mutationQueue.resumeOwner(ownerId);
+    try {
+      if (typeof localStorage !== "undefined") localStorage.removeItem(this.ownerErasureMarkerKey(ownerId));
+    } catch {
+      throw new Error("Could not clear the persistent account erasure marker; sync remains blocked");
+    }
     this.ownerErasureReleases.get(ownerId)?.();
   }
   private syncInterval: ReturnType<typeof setInterval> | null = null;
@@ -99,14 +125,14 @@ export class OfflineSync {
   async syncAll(options: { manual?: boolean } = {}): Promise<void> {
     if (this.syncInProgress || (typeof navigator !== "undefined" && !navigator.onLine)) return;
     const initialAuth = await this.getCurrentUser();
-    if (!initialAuth || this.pausedOwners.has(initialAuth.user.id) || this.syncInProgress) return;
+    if (!initialAuth || this.isOwnerErasurePending(initialAuth.user.id) || this.syncInProgress) return;
     this.syncInProgress = true;
     const activePass = (async () => {
       try {
         const locks = this.ownerLockManager();
         const run = async () => {
           const auth = await this.getCurrentUser();
-          if (!auth || auth.user.id !== initialAuth.user.id || this.pausedOwners.has(initialAuth.user.id)) return;
+          if (!auth || auth.user.id !== initialAuth.user.id || this.isOwnerErasurePending(initialAuth.user.id)) return;
           try {
             await this.bridgeLocalOperations();
           } catch (error) {
