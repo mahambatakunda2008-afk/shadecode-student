@@ -282,3 +282,67 @@ create table public.exam_question_topic_proposals(
   reviewed_at timestamptz,
   created_at timestamptz not null default now()
 );
+
+
+-- Shared institutional relationships retain their parent institution/group,
+-- but each membership and announcement-recipient row is tied to one account.
+create table public.platform_institutions(id uuid primary key);
+create table public.platform_groups(
+  id uuid primary key,
+  institution_id uuid not null references public.platform_institutions(id) on delete cascade
+);
+create table public.platform_institution_members(
+  institution_id uuid not null references public.platform_institutions(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  membership_role text not null,
+  status text not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key(institution_id,user_id)
+);
+create table public.platform_group_members(
+  group_id uuid not null references public.platform_groups(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  membership_role text not null,
+  status text not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key(group_id,user_id)
+);
+create table public.school_announcements(id uuid primary key);
+create table public.school_announcement_recipients(
+  announcement_id uuid not null references public.school_announcements(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  delivered_at timestamptz not null default now(),
+  read_at timestamptz,
+  primary key(announcement_id,user_id)
+);
+
+create table public.roles(id uuid primary key,name text not null unique);
+create table public.user_roles(
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  role_id uuid not null references public.roles(id) on delete cascade,
+  assigned_at timestamptz default now(),
+  assigned_by uuid references auth.users(id),
+  assigned_by_label text,
+  assigned_by_departed_at timestamptz,
+  unique(user_id,role_id)
+);
+create or replace function public.is_current_user_admin()
+returns boolean language sql stable security definer set search_path=public
+as $fixture$
+  select exists(
+    select 1 from public.user_roles ur
+    join public.roles r on r.id=ur.role_id
+    where ur.user_id=auth.uid() and r.name='admin'
+  )
+$fixture$;
+alter table public.user_roles enable row level security;
+create policy user_roles_read_own on public.user_roles for select to authenticated
+using(user_id=auth.uid());
+create policy user_roles_write_admin_only on public.user_roles for all to authenticated
+using(public.is_current_user_admin()) with check(public.is_current_user_admin());
+grant all on public.user_roles to authenticated,service_role;
+grant all on public.platform_institution_members,public.platform_group_members,
+  public.school_announcement_recipients to authenticated,service_role;
