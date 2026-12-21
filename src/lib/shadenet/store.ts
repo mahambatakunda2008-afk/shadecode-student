@@ -1,10 +1,9 @@
 import type { ShadeNetResource } from "./content";
 import type { ShadeNetResearchRecord } from "./research-memory";
 import { isAccountErasurePending, withAccountDataWriteLock } from "@/lib/offline/accountWriteBarrier";
+import { CONTENT_STORE, openShadeNetDatabase } from "./database";
 
-const DB_NAME = "shadecode-shadenet";
-const DB_VERSION = 3;
-const STORE = "resources";
+const STORE = CONTENT_STORE;
 const RESEARCH_STORE = "research";
 
 export class ShadeNetStore {
@@ -12,34 +11,7 @@ export class ShadeNetStore {
 
   async init(): Promise<void> {
     if (this.db) return;
-    if (typeof indexedDB === "undefined") throw new Error("ShadeNet local storage is unavailable in this environment.");
-    await new Promise<void>((resolve, reject) => {
-      const request = indexedDB.open(DB_NAME, DB_VERSION);
-      request.onerror = () => reject(request.error);
-      request.onsuccess = () => {
-        this.db = request.result;
-        this.db.onversionchange = () => { this.db?.close(); this.db = null; };
-        resolve();
-      };
-      request.onupgradeneeded = () => {
-        const db = request.result;
-        if (!db.objectStoreNames.contains(STORE)) {
-          const resources = db.createObjectStore(STORE, { keyPath: "contentHash" });
-          resources.createIndex("type", "metadata.type", { unique: false });
-          resources.createIndex("subject", "metadata.subject", { unique: false });
-        }
-        if (!db.objectStoreNames.contains(RESEARCH_STORE)) {
-          const research = db.createObjectStore(RESEARCH_STORE, { keyPath: "id" });
-          research.createIndex("subject", "curriculum.subject", { unique: false });
-          research.createIndex("ownerId", "ownerId", { unique: false });
-          research.createIndex("savedAt", "savedAt", { unique: false });
-          research.createIndex("lastUsedAt", "lastUsedAt", { unique: false });
-        } else {
-          const research = request.transaction!.objectStore(RESEARCH_STORE);
-          if (!research.indexNames.contains("ownerId")) research.createIndex("ownerId", "ownerId", { unique: false });
-        }
-      };
-    });
+    this.db = await openShadeNetDatabase();
   }
 
   async put<T>(resource: ShadeNetResource<T>): Promise<void> {
