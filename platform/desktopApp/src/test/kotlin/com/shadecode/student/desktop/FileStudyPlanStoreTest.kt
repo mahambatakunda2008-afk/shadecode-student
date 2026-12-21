@@ -60,6 +60,41 @@ class FileStudyPlanStoreTest {
     }
 
     @Test
+    fun stalePlanSnapshotCannotEraseNewerSessionsOrCompletion() = withTempDirectory { root ->
+        val store = FileStudyPlanStore(root)
+        val original = samplePlan()
+        val completedFirst = original.sessions.single().copy(
+            state = StudySessionState.COMPLETED,
+            completedAtEpochMillis = 2_000L,
+            actualDurationMinutes = 45,
+        )
+        val second = StudySession(
+            id = "session-2",
+            learnerId = "learner-a",
+            planId = "plan-1",
+            title = "Electric circuits",
+            subject = "Physics",
+            topic = "Current and voltage",
+            startsAtEpochMillis = 20_000L,
+            durationMinutes = 40,
+        )
+        val newer = original.copy(
+            revision = 2,
+            updatedAtEpochMillis = 2_100L,
+            sessions = listOf(completedFirst, second),
+        )
+
+        runBlocking {
+            store.savePlan(newer)
+            store.savePlan(original) // stale snapshot arrives after the newer write
+            val loaded = store.readPlan("learner-a")!!
+            assertEquals(setOf("session-1", "session-2"), loaded.sessions.map { it.id }.toSet())
+            assertEquals(StudySessionState.COMPLETED, loaded.sessions.first { it.id == "session-1" }.state)
+            assertEquals(2_000L, loaded.sessions.first { it.id == "session-1" }.completedAtEpochMillis)
+        }
+    }
+
+    @Test
     fun corruptOrWrongOwnerRecordsDoNotLoad() = withTempDirectory { root ->
         val store = FileStudyPlanStore(root)
         runBlocking { store.savePlan(samplePlan()) }
