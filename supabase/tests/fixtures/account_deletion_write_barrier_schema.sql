@@ -263,7 +263,7 @@ create table public.content_reviews(
   bank text not null,
   verdict text not null,
   note text,
-  reviewer_id uuid not null,
+  reviewer_id uuid not null references auth.users(id) on delete cascade,
   reviewer_label text,
   reviewed_at timestamptz not null default now()
 );
@@ -276,7 +276,7 @@ create table public.exam_question_topic_proposals(
   source text not null,
   model text,
   status text not null,
-  reviewer_id uuid,
+  reviewer_id uuid references auth.users(id),
   reviewer_label text,
   reviewed_at timestamptz,
   created_at timestamptz not null default now()
