@@ -92,6 +92,14 @@ internal class FileStudyReminderStore(private val root: Path) {
         }
     }
 
+    /** Remove only the reminder file derived from this exact learner ID. */
+    suspend fun eraseLearner(learnerId: String): Boolean = withContext(Dispatchers.IO) {
+        require(learnerId.isNotBlank()) { "Learner id must not be blank" }
+        withFileLock(learnerId) {
+            Files.deleteIfExists(path(learnerId))
+        }
+    }
+
     private fun readUnsafe(learnerId: String): List<DesktopStudyReminder> {
         val file = path(learnerId)
         if (!Files.isRegularFile(file)) return emptyList()
