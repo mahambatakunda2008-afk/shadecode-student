@@ -72,6 +72,11 @@ do $barrier$ begin if (select helpful_up from public.lesson_library where id='50
 select set_config('request.jwt.claim.sub','',false);
 select set_config('request.jwt.claim.role','service_role',false);
 insert into public.exam_logs(id,user_id) values('52000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+insert into public.ai_usage_logs(id,user_id,session_id,request_metadata,response_metadata) values('54000000-0000-0000-0000-000000000010','10000000-0000-0000-0000-000000000001','session-A','{"prompt":"private prompt"}','{"response":"private response"}');
+insert into public.exam_logs(id,user_id) values('52000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001');
+insert into public.traction_events(id,user_id,anonymous_id,session_id,name,path,properties,client_event_id) values('54000000-0000-0000-0000-000000000011','10000000-0000-0000-0000-000000000001','anon-A','session-A','lesson.opened','/learn','{"private":true}','event-A');
+insert into public.insights_archive(id,user_id,title,content,metadata) values('54000000-0000-0000-0000-000000000012','10000000-0000-0000-0000-000000000001','Private insight','Archive content','{"secret":true}');
+insert into public.challenge_attempts(id,user_id,user_name,percentage) values('54000000-0000-0000-0000-000000000013','10000000-0000-0000-0000-000000000001','Learner A',88);
 select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 select set_config('request.jwt.claim.role','authenticated',false);
 
@@ -323,11 +328,7 @@ insert into public.tasks values('20000000-0000-0000-0000-000000000006','10000000
 insert into public.topic_mastery(id,user_id) values('28000000-0000-0000-0000-000000000011','10000000-0000-0000-0000-000000000002');
 insert into public.learning_events(id,user_id) values('43000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002');
 insert into public.app_notifications(id,user_id) values('43000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000002');
-insert into public.ai_usage_logs(id,user_id,session_id,request_metadata,response_metadata) values('54000000-0000-0000-0000-000000000010','10000000-0000-0000-0000-000000000001','session-A','{"prompt":"private prompt"}','{"response":"private response"}');
-insert into public.exam_logs(id,user_id) values('52000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001');
-insert into public.traction_events(id,user_id,anonymous_id,session_id,name,path,properties,client_event_id) values('54000000-0000-0000-0000-000000000011','10000000-0000-0000-0000-000000000001','anon-A','session-A','lesson.opened','/learn','{"private":true}','event-A');
-insert into public.insights_archive(id,user_id,title,content,metadata) values('54000000-0000-0000-0000-000000000012','10000000-0000-0000-0000-000000000001','Private insight','Archive content','{"secret":true}');
-insert into public.challenge_attempts(id,user_id,user_name,percentage) values('54000000-0000-0000-0000-000000000013','10000000-0000-0000-0000-000000000001','Learner A',88);
+
 insert into public.ai_usage_logs(id,user_id,session_id,request_metadata,response_metadata) values('54000000-0000-0000-0000-000000000020','10000000-0000-0000-0000-000000000002','session-B','{"prompt":"B prompt"}','{"response":"B response"}');
 insert into public.traction_events(id,user_id,anonymous_id,session_id,name,path,properties,client_event_id) values('54000000-0000-0000-0000-000000000021','10000000-0000-0000-0000-000000000002','anon-B','session-B','lesson.opened','/learn','{"other":true}','event-B');
 insert into public.insights_archive(id,user_id,title,content,metadata) values('54000000-0000-0000-0000-000000000022','10000000-0000-0000-0000-000000000002','B insight','B archive','{}');
