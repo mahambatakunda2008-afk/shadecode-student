@@ -95,7 +95,7 @@ internal class FileStudyReminderStore(private val root: Path) {
     private fun readUnsafe(learnerId: String): List<DesktopStudyReminder> {
         val file = path(learnerId)
         if (!Files.isRegularFile(file)) return emptyList()
-        return runCatching {
+        return try {
             val array = JSONArray(Files.readString(file))
             (0 until array.length()).map { index ->
                 val item = array.getJSONObject(index)
@@ -110,7 +110,14 @@ internal class FileStudyReminderStore(private val root: Path) {
                         else item.getLong("deliveredAtEpochMillis"),
                 )
             }
-        }.getOrDefault(emptyList())
+        } catch (error: Exception) {
+            // Fail closed: never turn unreadable persisted reminders into an empty list,
+            // because the next schedule/cancel could overwrite recoverable user data.
+            throw IllegalStateException(
+                "Cannot read study reminders for this learner; the saved file was left untouched.",
+                error,
+            )
+        }
     }
 
     private fun writeUnsafe(learnerId: String, records: List<DesktopStudyReminder>) {
