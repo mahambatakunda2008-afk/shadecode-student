@@ -133,8 +133,24 @@ if (-not $makeAppx) { throw "Windows SDK makeappx.exe was not found on this runn
 if (Test-Path $outputPackage) { Remove-Item -Force $outputPackage }
 & $makeAppx.FullName pack /d $stageRoot /p $outputPackage /o
 if ($LASTEXITCODE -ne 0) { throw "MakeAppx package creation failed with exit code $LASTEXITCODE." }
-& $makeAppx.FullName validate /p $outputPackage
-if ($LASTEXITCODE -ne 0) { throw "MakeAppx validation failed with exit code $LASTEXITCODE." }
+# MakeAppx pack performs semantic validation by default. Unpack the result as a
+# second structural check and confirm the packaged manifest is readable.
+$validationRoot = Join-Path $stageRoot "validation"
+if (Test-Path $validationRoot) { Remove-Item -Recurse -Force $validationRoot }
+New-Item -ItemType Directory -Force -Path $validationRoot | Out-Null
+& $makeAppx.FullName unpack /p $outputPackage /d $validationRoot
+if ($LASTEXITCODE -ne 0) { throw "MakeAppx package unpack check failed with exit code $LASTEXITCODE." }
+$validatedManifest = Join-Path $validationRoot "AppxManifest.xml"
+if (-not (Test-Path $validatedManifest -PathType Leaf)) {
+    throw "The packaged AppxManifest.xml was not found after unpacking."
+}
+[xml]$validatedManifestXml = Get-Content -Raw -Path $validatedManifest
+if ($validatedManifestXml.Package.Identity.Name -ne $IdentityName -or
+    $validatedManifestXml.Package.Identity.Publisher -ne $Publisher -or
+    $validatedManifestXml.Package.Identity.ProcessorArchitecture -ne $Architecture -or
+    $validatedManifestXml.Package.Identity.Version -ne $Version) {
+    throw "The packaged identity does not match the requested Store package inputs."
+}
 
-Write-Host "Created unsigned Store submission package: $outputPackage"
+Write-Host "Created and structurally checked unsigned Store submission package: $outputPackage"
 Write-Host "This package is a CI artifact only. It is not signed, certified, or published."
