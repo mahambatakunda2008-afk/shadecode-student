@@ -95,6 +95,18 @@ create table public.exam_submission_ledger(id uuid primary key,user_id uuid not 
 create table public.exam_result_questions(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
 create table public.native_exam_attempts(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
 create table public.native_exam_papers(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.cortex_generation_jobs(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.native_ai_generation_limits(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.app_notifications(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.push_device_tokens(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.notification_preferences(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.user_achievements(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.revision_queue(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.revisions(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.learning_paths(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.platform_channel_identities(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.platform_channel_link_codes(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.user_profiles(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
 
 -- Reproduce both the live broad table grants and default grants for future tables.
 grant truncate on all tables in schema public to anon, authenticated, service_role;
