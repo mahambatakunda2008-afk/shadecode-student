@@ -35,24 +35,31 @@ $rootStore = "Cert:\CurrentUser\Root"
 $peopleStore = "Cert:\CurrentUser\TrustedPeople"
 
 try {
+    Write-Host "CI MSIX test: creating ephemeral signing certificate."
     $cert = New-SelfSignedCertificate -Type Custom -Subject $Publisher -FriendlyName "Shadecode Student ephemeral CI package signer" -CertStoreLocation "Cert:\CurrentUser\My" -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 -KeyUsage DigitalSignature -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3")
 
+    Write-Host "CI MSIX test: exporting and trusting temporary certificate."
     Export-Certificate -Cert $cert -FilePath $certFile -Force | Out-Null
     Export-PfxCertificate -Cert $cert -FilePath $pfxFile -Password $pfxPassword -Force | Out-Null
     Import-Certificate -FilePath $certFile -CertStoreLocation $rootStore | Out-Null
     Import-Certificate -FilePath $certFile -CertStoreLocation $peopleStore | Out-Null
 
+    Write-Host "CI MSIX test: signing package."
     & $signTool.FullName sign /fd SHA256 /f $pfxFile /p $pfxPasswordText $package
     if ($LASTEXITCODE -ne 0) {
         throw "Signing the CI-only MSIX failed with exit code $LASTEXITCODE."
     }
 
+    Write-Host "CI MSIX test: verifying package signature."
     & $signTool.FullName verify /pa /v $package
     if ($LASTEXITCODE -ne 0) {
         throw "Authenticode verification of the CI-only MSIX failed with exit code $LASTEXITCODE."
     }
 
+    Write-Host "CI MSIX test: installing package (Windows AppX deployment may take several minutes for the bundled runtime)."
     Add-AppxPackage -Path $package -ErrorAction Stop
+    Write-Host "CI MSIX test: package installation command returned."
+    Write-Host "CI MSIX test: resolving installed package registration."
     $installedPackage = Get-AppxPackage -Name $IdentityName |
         Where-Object { $_.Publisher -eq $Publisher } |
         Sort-Object Version -Descending |
@@ -70,7 +77,7 @@ try {
 
     $familyName = $installedPackage.PackageFamilyName
     $appEntry = "shell:AppsFolder\$familyName!$ApplicationId"
-    Write-Host "Launching installed package entry: $appEntry"
+    Write-Host "CI MSIX test: launching installed package entry: $appEntry"
     Start-Process -FilePath $appEntry
 
     $manifestExecutable = $application.Node.GetAttribute("Executable")
@@ -92,8 +99,10 @@ try {
     Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
     Wait-Process -Id $process.Id -Timeout 10 -ErrorAction SilentlyContinue
     $process = $null
+    Write-Host "CI MSIX test: removing installed package."
     Remove-AppxPackage -Package $installedPackage.PackageFullName -ErrorAction Stop
 
+    Write-Host "CI MSIX test: verifying package deregistration."
     $uninstallDeadline = (Get-Date).AddSeconds(15)
     do {
         Start-Sleep -Seconds 1
