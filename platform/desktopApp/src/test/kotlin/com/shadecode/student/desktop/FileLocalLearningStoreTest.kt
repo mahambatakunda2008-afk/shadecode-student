@@ -75,6 +75,23 @@ class FileLocalLearningStoreTest {
     }
 
     @Test
+    fun progressListingIncludesAcknowledgedRecordsAndOnlyTheRequestedLearner() = withTempDirectory { root ->
+        val store = FileLocalLearningStore(root)
+        runBlocking {
+            store.saveProgress(LearningProgress("learner-a", "lesson-a", false, "block:1", 100, 1, 0.25f))
+            store.saveProgress(LearningProgress("learner-b", "lesson-b", true, "block:3", 200, 1, 1f))
+            val learnerA = store.listProgress("learner-a")
+            assertEquals(listOf("lesson-a"), learnerA.map { it.lessonId })
+            assertTrue(learnerA.single().syncPending)
+            assertTrue(store.acknowledgeProgressSync("learner-a", "lesson-a", learnerA.single().revision))
+            val afterAck = store.listProgress("learner-a")
+            assertEquals(1, afterAck.size)
+            assertTrue(!afterAck.single().syncPending)
+            assertTrue(store.listProgress("learner-c").isEmpty())
+        }
+    }
+
+    @Test
     fun pendingProgressSurvivesStoreRecreationAndCoalescesToTheNewestMonotonicValue() = withTempDirectory { root ->
         val store = FileLocalLearningStore(root)
         runBlocking {
