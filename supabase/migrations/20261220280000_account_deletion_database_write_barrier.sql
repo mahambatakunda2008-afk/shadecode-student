@@ -283,6 +283,67 @@ drop trigger if exists account_deletion_write_barrier on public.learner_baseline
 create trigger account_deletion_write_barrier before insert or update or delete on public.learner_baseline_attempts
 for each row execute function public.enforce_account_deletion_write_barrier();
 
+
+-- exam_logs is service-role-only and stores its owner as text, so it uses a
+-- separate strict UUID parser rather than the generic user_id UUID trigger.
+create or replace function public.enforce_text_user_account_deletion_barrier()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth, account_deletion_private
+as $fn$
+declare
+  v_owner_text text;
+  v_owner uuid;
+  v_frozen boolean;
+  v_permitted boolean;
+begin
+  if coalesce(auth.role(), '') <> 'service_role' then
+    raise exception 'Service role required';
+  end if;
+
+  if tg_op = 'INSERT' then
+    v_owner_text := to_jsonb(NEW)->>'user_id';
+  elsif tg_op = 'DELETE' then
+    v_owner_text := to_jsonb(OLD)->>'user_id';
+  else
+    if (to_jsonb(OLD)->>'user_id') is distinct from (to_jsonb(NEW)->>'user_id') then
+      raise exception 'Account ownership cannot be changed';
+    end if;
+    v_owner_text := to_jsonb(NEW)->>'user_id';
+  end if;
+
+  begin
+    v_owner := nullif(v_owner_text, '')::uuid;
+  exception when invalid_text_representation then
+    raise exception 'Invalid account identity in exam_logs';
+  end;
+  if v_owner is null then raise exception 'exam_logs requires an account identity'; end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(v_owner::text, 928374));
+  select exists (
+    select 1 from public.account_deletion_lifecycle d
+    where d.user_id=v_owner and d.state='frozen'
+  ) into v_frozen;
+
+  if not v_frozen then
+    if tg_op='DELETE' then return OLD; else return NEW; end if;
+  end if;
+
+  if tg_op='DELETE' then
+    select exists (
+      select 1 from account_deletion_private.cleanup_permits p
+      where p.transaction_id=txid_current() and p.user_id=v_owner and p.operation='DELETE'
+    ) into v_permitted;
+    if v_permitted then return OLD; end if;
+  end if;
+
+  raise exception using errcode='P0001',message='Account is frozen';
+end;
+$fn$;
+
+revoke all on function public.enforce_text_user_account_deletion_barrier() from public, anon, authenticated, service_role;
+
 -- More user-scoped assessment/verification receipts that are written by trusted
 -- server paths and can otherwise be replayed after a lifecycle freeze.
 drop trigger if exists account_deletion_write_barrier on public.learner_baseline_response_operations;
@@ -439,4 +500,8 @@ for each row execute function public.enforce_account_deletion_write_barrier();
 drop trigger if exists account_deletion_write_barrier on public.lesson_votes;
 create trigger account_deletion_write_barrier before insert or update or delete on public.lesson_votes
 for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.exam_logs;
+create trigger account_deletion_write_barrier before insert or update or delete on public.exam_logs
+for each row execute function public.enforce_text_user_account_deletion_barrier();
 
