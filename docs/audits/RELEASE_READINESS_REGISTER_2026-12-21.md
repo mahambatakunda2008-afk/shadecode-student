@@ -128,6 +128,8 @@ The metadata-only inventory is committed at [PRODUCTION_ACCOUNT_IDENTITY_SCHEMA_
 The current Supabase security lint also reports four finding categories: leaked-password protection disabled (warning), 26 SECURITY DEFINER functions callable by authenticated users (warning, each needs authorization review rather than blanket removal), pg_net installed in public (warning), and 18 RLS-enabled tables with no policies (info, classify as intentionally service-only or broken access). These are live baseline findings, not findings introduced by the unmerged PR #721.
 
 ### Production FK, Storage and automation review (read-only, 21 Dec 2026)
+A targeted fix was then committed to the PR #721 branch: `exam_question_topic_proposals.reviewer_id` now has a proposed `ON DELETE SET NULL` migration plus a two-account PostgreSQL contract test and dedicated workflow. The workflow was queued on PR head `d29020d0ec3f901886df99cb041ceefbfd6f4f9d`; verification is pending. The two unresolved direct NO ACTION blockers are now `exam_results.user_id` and `feedback.user_id`, whose data-retention decisions must not be guessed.
+
 A migration-by-migration comparison of PR #721 against the live FK catalog subsequently found **three unresolved Auth-delete blockers** in the branch: `exam_results.user_id`, `feedback.user_id`, and `exam_question_topic_proposals.reviewer_id` (all NO ACTION). The other six direct blockers have proposed retention handling in the school-record, announcement and role-assignment migrations. The teacher-media cleanup queue also retains raw `account_id` and `object_name`; post-cleanup retention/erasure is not defined. See the updated PR #721 implementation review for exact requirements. Keep the PR draft.
 
 
