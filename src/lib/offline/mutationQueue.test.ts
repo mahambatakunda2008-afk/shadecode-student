@@ -67,6 +67,10 @@ describe("offline mutation ownership", () => {
     expect(() => assertMutationOwner("u1", { id: "task-1", user_id: "u2" })).toThrow("Offline mutation payload owner does not match its queue owner");
     expect(() => assertMutationOwner("", { id: "task-1" })).toThrow("Offline mutation requires an authenticated owner");
   });
+
+  it("does not allow owner cleanup without an exact account ID", () => {
+    expect(() => assertMutationOwner("", { id: "task-1" })).toThrow("Offline mutation requires an authenticated owner");
+  });
 });
 
 
