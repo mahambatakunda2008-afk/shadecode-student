@@ -21,24 +21,37 @@ import java.security.MessageDigest
  * is keyed by a SHA-256 digest rather than user-supplied path fragments.
  */
 class FileStudyPlanStore(private val root: Path) {
+    private val lock = Any()
+
     suspend fun savePlan(plan: StudyPlanSnapshot) = withContext(Dispatchers.IO) {
-        write(planPath(plan.learnerId), encodePlan(plan))
+        synchronized(lock) {
+            val path = planPath(plan.learnerId)
+            val previous = if (Files.isRegularFile(path)) {
+                runCatching { decodePlan(Files.readString(path), plan.learnerId) }.getOrNull()
+            } else null
+            val merged = if (previous == null) plan else mergePlans(previous, plan)
+            write(path, encodePlan(merged))
+        }
     }
 
     suspend fun readPlan(learnerId: String): StudyPlanSnapshot? = withContext(Dispatchers.IO) {
         require(learnerId.isNotBlank()) { "Learner id must not be blank" }
-        val path = planPath(learnerId)
-        if (!Files.isRegularFile(path)) return@withContext null
-        runCatching { decodePlan(Files.readString(path), learnerId) }.getOrNull()
+        synchronized(lock) {
+            val path = planPath(learnerId)
+            if (!Files.isRegularFile(path)) null
+            else runCatching { decodePlan(Files.readString(path), learnerId) }.getOrNull()
+        }
     }
 
     suspend fun saveProgress(progress: StudyPlanProgressSnapshot) = withContext(Dispatchers.IO) {
-        val path = progressPath(progress.learnerId, progress.planId)
-        val previous = if (Files.isRegularFile(path)) {
-            runCatching { decodeProgress(Files.readString(path), progress.learnerId, progress.planId) }.getOrNull()
-        } else null
-        val merged = if (previous == null) progress else mergeProgressMonotonically(previous, progress)
-        write(path, encodeProgress(merged))
+        synchronized(lock) {
+            val path = progressPath(progress.learnerId, progress.planId)
+            val previous = if (Files.isRegularFile(path)) {
+                runCatching { decodeProgress(Files.readString(path), progress.learnerId, progress.planId) }.getOrNull()
+            } else null
+            val merged = if (previous == null) progress else mergeProgressMonotonically(previous, progress)
+            write(path, encodeProgress(merged))
+        }
     }
 
     suspend fun readProgress(learnerId: String, planId: String): StudyPlanProgressSnapshot? =
@@ -48,6 +61,28 @@ class FileStudyPlanStore(private val root: Path) {
             if (!Files.isRegularFile(path)) return@withContext null
             runCatching { decodeProgress(Files.readString(path), learnerId, planId) }.getOrNull()
         }
+
+    private fun mergePlans(existing: StudyPlanSnapshot, incoming: StudyPlanSnapshot): StudyPlanSnapshot {
+        require(existing.learnerId == incoming.learnerId && existing.id == incoming.id) {
+            "Cannot replace a learner's study plan with a different identity"
+        }
+        val incomingById = incoming.sessions.associateBy { it.id }
+        val mergedSessions = (existing.sessions + incoming.sessions)
+            .associateBy { it.id }
+            .values
+            .map { candidate ->
+                val old = existing.sessions.firstOrNull { it.id == candidate.id }
+                val new = incomingById[candidate.id]
+                if (old?.state == StudySessionState.COMPLETED && new?.state != StudySessionState.COMPLETED) old
+                else candidate
+            }
+            .sortedBy { it.startsAtEpochMillis }
+        return incoming.copy(
+            sessions = mergedSessions,
+            revision = maxOf(existing.revision, incoming.revision) + 1L,
+            updatedAtEpochMillis = maxOf(existing.updatedAtEpochMillis, incoming.updatedAtEpochMillis),
+        )
+    }
 
     private fun mergeProgressMonotonically(
         existing: StudyPlanProgressSnapshot,
