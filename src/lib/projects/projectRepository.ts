@@ -16,7 +16,7 @@ export async function saveProjectLocally(project: StudentProject): Promise<void>
   await putLocalRecord(record);
 }
 
-export async function getProjectLocally(projectId: string, userId: string): Promise<StudentProject | null> {
+export async function getProjectLocally(projectId: string, userId?: string): Promise<StudentProject | null> {
   if (!projectId || !userId) return null;
   const record = await getLocalRecord(key(projectId));
   if (record?.userId !== userId) return null;
@@ -24,7 +24,7 @@ export async function getProjectLocally(projectId: string, userId: string): Prom
   return project?.ownerUserId === userId ? project : null;
 }
 
-export async function deleteProjectLocally(projectId: string, userId: string): Promise<void> {
+export async function deleteProjectLocally(projectId: string, userId?: string): Promise<void> {
   if (!projectId || !userId) return;
   const current = await getProjectLocally(projectId, userId);
   if (current) await deleteLocalRecord(key(projectId));
