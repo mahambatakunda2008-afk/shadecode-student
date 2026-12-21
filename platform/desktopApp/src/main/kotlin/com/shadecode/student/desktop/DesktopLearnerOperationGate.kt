@@ -11,6 +11,8 @@ import java.nio.ByteBuffer
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.NoSuchFileException
+import java.nio.file.attribute.BasicFileAttributes
 import java.nio.file.StandardOpenOption
 import java.nio.channels.FileChannel
 import java.security.MessageDigest
@@ -111,7 +113,10 @@ internal class DesktopLearnerOperationGate(
     }
 
     private fun markerExistsOrUnknown(learnerId: String): Boolean = try {
-        Files.exists(markerPath(learnerId))
+        Files.readAttributes(markerPath(learnerId), BasicFileAttributes::class.java)
+        true
+    } catch (_: NoSuchFileException) {
+        false
     } catch (_: Exception) {
         // If the marker cannot be inspected, refusing new work is safer.
         true
