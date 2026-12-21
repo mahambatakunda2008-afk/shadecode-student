@@ -74,6 +74,7 @@ export async function saveImportedMarkingResource(
       reject(tx.error || new Error("Resource limit reached or local save was blocked."));
     };
   });
+  });
 }
 
 export async function listImportedMarkingResources(ownerId: string): Promise<ImportedMarkingResource[]> {
