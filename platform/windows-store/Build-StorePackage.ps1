@@ -50,30 +50,30 @@ Copy-Item -Path (Join-Path $appImage "*") -Destination $appRoot -Recurse -Force
 # Generate deterministic Store tile assets in the established navy/cyan/blue/purple brand palette.
 Add-Type -AssemblyName System.Drawing
 function New-StoreLogo([string]$Path, [int]$Size) {
-    $bitmap = New-Object System.Drawing.Bitmap($Size, $Size, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $bitmap = [System.Drawing.Bitmap]::new($Size, $Size, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
     $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
     try {
         $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
         $graphics.Clear([System.Drawing.Color]::FromArgb(11, 16, 32))
         $inset = [Math]::Max(1, [int]($Size * 0.04))
-        $rect = New-Object System.Drawing.Rectangle($inset, $inset, ($Size - 2 * $inset), ($Size - 2 * $inset))
+        $rect = [System.Drawing.Rectangle]::new($inset, $inset, ($Size - 2 * $inset), ($Size - 2 * $inset))
         $radius = [Math]::Max(2, [int]($Size * 0.19))
-        $pathShape = New-Object System.Drawing.Drawing2D.GraphicsPath
+        $pathShape = [System.Drawing.Drawing2D.GraphicsPath]::new()
         $diameter = 2 * $radius
         $pathShape.AddArc($rect.X, $rect.Y, $diameter, $diameter, 180, 90)
         $pathShape.AddArc(($rect.Right - $diameter), $rect.Y, $diameter, $diameter, 270, 90)
         $pathShape.AddArc(($rect.Right - $diameter), ($rect.Bottom - $diameter), $diameter, $diameter, 0, 90)
         $pathShape.AddArc($rect.X, ($rect.Bottom - $diameter), $diameter, $diameter, 90, 90)
         $pathShape.CloseFigure()
-        $fill = New-Object System.Drawing.Drawing2D.LinearGradientBrush($rect, [System.Drawing.Color]::FromArgb(34, 211, 238), [System.Drawing.Color]::FromArgb(139, 92, 246), 35)
+        $fill = [System.Drawing.Drawing2D.LinearGradientBrush]::new($rect, [System.Drawing.Color]::FromArgb(34, 211, 238), [System.Drawing.Color]::FromArgb(139, 92, 246), 35)
         $graphics.FillPath($fill, $pathShape)
         $fontSize = [Math]::Max(12, [float]($Size * 0.68))
-        $font = New-Object System.Drawing.Font("Segoe UI", $fontSize, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
-        $format = New-Object System.Drawing.StringFormat
+        $font = [System.Drawing.Font]::new("Segoe UI", $fontSize, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+        $format = [System.Drawing.StringFormat]::new()
         $format.Alignment = [System.Drawing.StringAlignment]::Center
         $format.LineAlignment = [System.Drawing.StringAlignment]::Center
-        $textBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 11, 16, 32))
-        $graphics.DrawString("S", $font, $textBrush, (New-Object System.Drawing.RectangleF(0, 0, $Size, $Size)), $format)
+        $textBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(255, 11, 16, 32))
+        $graphics.DrawString("S", $font, $textBrush, ([System.Drawing.RectangleF]::new(0, 0, $Size, $Size)), $format)
         $bitmap.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
         $textBrush.Dispose(); $format.Dispose(); $font.Dispose(); $fill.Dispose(); $pathShape.Dispose()
     }
