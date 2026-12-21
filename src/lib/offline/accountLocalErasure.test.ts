@@ -53,6 +53,7 @@ describe("owner-scoped local account erasure coordinator", () => {
     expect(code).toContain("clearCachedVerifyResults(userId)");
     expect(code).toContain("clearVerifyLearnerModel(userId)");
     expect(code).toContain("clearExamWorkspaceCache(userId)");
+    expect(code).toContain("clearExamPaperBlobs(userId)");
   });
 
   it("releases the exclusive lock after cleanup without clearing the durable barrier", () => {
