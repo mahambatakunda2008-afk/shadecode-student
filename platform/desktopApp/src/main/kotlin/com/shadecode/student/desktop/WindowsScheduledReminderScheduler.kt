@@ -20,8 +20,8 @@ internal class WindowsScheduledReminderScheduler(
     private val powershellExecutable: String = "powershell.exe",
     private val processRunner: (List<String>) -> Unit = ::runProcess,
 ) {
-    fun schedule(reminder: DesktopStudyReminder) {
-        if (!isWindows() || reminder.remindAtEpochMillis <= System.currentTimeMillis()) return
+    fun schedule(reminder: DesktopStudyReminder): Boolean {
+        if (!isWindows() || reminder.remindAtEpochMillis <= System.currentTimeMillis()) return false
         installHelperScript()
         val taskName = taskName(reminder.learnerId, reminder.sessionId)
         val payload = payloadPath(taskName)
@@ -39,9 +39,9 @@ internal class WindowsScheduledReminderScheduler(
                 "-PayloadPath", payload.toString(),
             ))
         } catch (error: Exception) {
-            Files.deleteIfExists(payload)
             throw error
         }
+        return true
     }
 
     fun cancel(learnerId: String, sessionId: String) {
