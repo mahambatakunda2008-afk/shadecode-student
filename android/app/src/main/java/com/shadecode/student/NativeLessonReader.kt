@@ -120,9 +120,23 @@ internal fun parseNativeLessonBlocks(json: String): List<NativeLessonBlock> = ru
 internal fun nativeLessonProgressForCurrentBlock(currentIndex: Int, blockCount: Int): Float =
     if (blockCount <= 0) 0f else currentIndex.coerceIn(0, blockCount).toFloat() / blockCount
 
-internal fun nativeLessonResumeIndex(progress: Float, blockCount: Int): Int =
-    if (blockCount <= 0) 0 else
-        (progress.coerceIn(0f, 1f) * blockCount).toInt().coerceIn(0, blockCount - 1)
+internal fun nativeLessonResumeIndex(
+    progress: Float,
+    blockCount: Int,
+    lastSectionId: String? = null,
+): Int {
+    if (blockCount <= 0) return 0
+    // Prefer the exact section the learner last opened. The percentage is a
+    // completion measure and can be ahead of the last visited section because
+    // progress is intentionally monotonic when learners navigate backwards.
+    val savedSectionIndex = lastSectionId
+        ?.takeIf { it.startsWith("block:") }
+        ?.removePrefix("block:")
+        ?.toIntOrNull()
+        ?.takeIf { it in 0 until blockCount }
+    return savedSectionIndex
+        ?: (progress.coerceIn(0f, 1f) * blockCount).toInt().coerceIn(0, blockCount - 1)
+}
 
 internal fun nativeLessonRestoredProgress(cachedProgress: Float?, lessonProgress: Float): Float =
     maxOf(cachedProgress ?: 0f, lessonProgress).coerceIn(0f, 1f)
@@ -296,7 +310,7 @@ fun NativeLessonReader(
         }
         val restored = nativeLessonRestoredProgress(cached?.progress, lesson.progress)
         progress = restored
-        current = nativeLessonResumeIndex(restored, blocks.size)
+        current = nativeLessonResumeIndex(restored, blocks.size, cached?.lastSectionId)
         // A reader can be reused while the signed-in learner or lesson changes.
         // Never carry the previous reader's scroll position into the new lesson.
         listState.scrollToItem(0)
