@@ -34,8 +34,9 @@ $pfxPasswordText = [Guid]::NewGuid().ToString("N")
 $pfxPassword = ConvertTo-SecureString $pfxPasswordText -AsPlainText -Force
 $installedPackage = $null
 $process = $null
-$rootStore = "Cert:\CurrentUser\Root"
-$peopleStore = "Cert:\CurrentUser\TrustedPeople"
+# MSIX test-signing certificates belong in Trusted People. Do not add a
+# leaf code-signing certificate to Trusted Root Certification Authorities.
+$peopleStore = "Cert:\LocalMachine\TrustedPeople"
 
 try {
     Write-Host "CI MSIX test: creating ephemeral signing certificate."
@@ -46,25 +47,21 @@ try {
     Export-Certificate -Cert $cert -FilePath $certFile -Force | Out-Null
     Write-Host "CI MSIX test: exporting temporary signing key."
     Export-PfxCertificate -Cert $cert -FilePath $pfxFile -Password $pfxPassword -Force | Out-Null
-    # Import-Certificate stalled on the hosted Windows 2025 runner before
-    # returning from the CurrentUser Root store. Use the .NET certificate-store
-    # API directly so this operation is synchronous and does not invoke a UI.
+    # Microsoft recommends trusting a self-signed MSIX package signer in the
+    # LocalMachine Trusted People store. A leaf signing certificate must not be
+    # promoted into Trusted Root Certification Authorities.
     $publicCert = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($certFile)
-    foreach ($storePath in @($rootStore, $peopleStore)) {
-        Write-Host "CI MSIX test: trusting temporary certificate in $storePath."
-        $storeParts = $storePath -split "\\"
-        $storeName = $storeParts[-1]
-        $store = [System.Security.Cryptography.X509Certificates.X509Store]::new(
-            $storeName,
-            [System.Security.Cryptography.X509Certificates.StoreLocation]::CurrentUser
-        )
-        try {
-            $store.Open([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite)
-            $store.Add($publicCert)
-        }
-        finally {
-            $store.Close()
-        }
+    Write-Host "CI MSIX test: trusting temporary certificate in $peopleStore."
+    $store = [System.Security.Cryptography.X509Certificates.X509Store]::new(
+        [System.Security.Cryptography.X509Certificates.StoreName]::TrustedPeople,
+        [System.Security.Cryptography.X509Certificates.StoreLocation]::LocalMachine
+    )
+    try {
+        $store.Open([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite)
+        $store.Add($publicCert)
+    }
+    finally {
+        $store.Close()
     }
 
     Write-Host "CI MSIX test: signing package."
@@ -155,7 +152,6 @@ finally {
         Remove-AppxPackage -Package $installedPackage.PackageFullName -ErrorAction SilentlyContinue
     }
     if ($cert) {
-        Remove-Item -LiteralPath "$rootStore\$($cert.Thumbprint)" -Force -ErrorAction SilentlyContinue
         Remove-Item -LiteralPath "$peopleStore\$($cert.Thumbprint)" -Force -ErrorAction SilentlyContinue
         Remove-Item -LiteralPath "Cert:\CurrentUser\My\$($cert.Thumbprint)" -Force -ErrorAction SilentlyContinue
     }
