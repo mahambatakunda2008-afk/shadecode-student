@@ -145,11 +145,19 @@ if (-not (Test-Path $validatedManifest -PathType Leaf)) {
     throw "The packaged AppxManifest.xml was not found after unpacking."
 }
 [xml]$validatedManifestXml = Get-Content -Raw -Path $validatedManifest
-if ($validatedManifestXml.Package.Identity.Name -ne $IdentityName -or
-    $validatedManifestXml.Package.Identity.Publisher -ne $Publisher -or
-    $validatedManifestXml.Package.Identity.ProcessorArchitecture -ne $Architecture -or
-    $validatedManifestXml.Package.Identity.Version -ne $Version) {
+$identityNode = $validatedManifestXml.SelectSingleNode("/*[local-name()='Package']/*[local-name()='Identity']")
+$appNode = $validatedManifestXml.SelectSingleNode("/*[local-name()='Package']/*[local-name()='Applications']/*[local-name()='Application']")
+if (-not $identityNode -or
+    $identityNode.GetAttribute("Name") -ne $IdentityName -or
+    $identityNode.GetAttribute("Publisher") -ne $Publisher -or
+    $identityNode.GetAttribute("ProcessorArchitecture") -ne $Architecture -or
+    $identityNode.GetAttribute("Version") -ne $Version) {
     throw "The packaged identity does not match the requested Store package inputs."
+}
+if (-not $appNode) { throw "The packaged application entry point is missing." }
+$packagedExe = $appNode.GetAttribute("Executable").Replace('\', [System.IO.Path]::DirectorySeparatorChar).Replace('/', [System.IO.Path]::DirectorySeparatorChar)
+if (-not (Test-Path (Join-Path $validationRoot $packagedExe) -PathType Leaf)) {
+    throw "The application executable referenced by the package manifest is missing."
 }
 
 Write-Host "Created and structurally checked unsigned Store submission package: $outputPackage"
