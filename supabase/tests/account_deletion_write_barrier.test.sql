@@ -6,7 +6,7 @@ do $barrier$
 declare
   v_table text;
 begin
-  foreach v_table in array array['tasks','subjects','learn_lessons','projects','project_evidence','project_milestones','focus_sessions','cortex_events','topic_mastery','canonical_learning_projection_ledger','learner_curriculum_objective_progress','recommendation_cache_versions','recommendation_cache_invalidation_events','learner_curriculum_assessment_attempts','lesson_activity_events','lesson_notes','lesson_quiz_attempts','generated_lessons','learner_baseline_attempts','lesson_prerequisites','learner_baseline_response_operations','cortex_verify_intervention_assessment_links','cortex_verify_intervention_receipts','native_lesson_changes','academic_contexts','daily_focus','study_plans','cortex_memory','user_cortex','learning_events','learning_signals','learner_brain_events','user_careers','user_past_paper_state','user_question_attempts','user_saved_questions','paper_learning_attempts','paper_learning_sessions','paper_learning_transfer_questions','exam_submission_ledger','exam_result_questions','native_exam_attempts','native_exam_papers','cortex_generation_jobs','native_ai_generation_limits','app_notifications','push_device_tokens','notification_preferences','user_achievements','revision_queue','revisions','learning_paths','platform_channel_identities','platform_channel_link_codes','user_profiles','insights','primary_activity_progress','lesson_votes','exam_logs','generated_course_drafts','sync_revisions','exam_mastery_projection_ledger','cortex_insights','study_topics','timetable','daily_challenges','exams','exam_results','ai_usage_logs','export_logs','feedback','survey_responses','traction_events','insights_archive','challenge_attempts','platform_channel_message_receipts','ai_anomalies','achievements','experiment_assignments','generated_course_approvals','curriculum_verification_events']
+  foreach v_table in array array['tasks','subjects','learn_lessons','projects','project_evidence','project_milestones','focus_sessions','cortex_events','topic_mastery','canonical_learning_projection_ledger','learner_curriculum_objective_progress','recommendation_cache_versions','recommendation_cache_invalidation_events','learner_curriculum_assessment_attempts','lesson_activity_events','lesson_notes','lesson_quiz_attempts','generated_lessons','learner_baseline_attempts','lesson_prerequisites','learner_baseline_response_operations','cortex_verify_intervention_assessment_links','cortex_verify_intervention_receipts','native_lesson_changes','academic_contexts','daily_focus','study_plans','cortex_memory','user_cortex','learning_events','learning_signals','learner_brain_events','user_careers','user_past_paper_state','user_question_attempts','user_saved_questions','paper_learning_attempts','paper_learning_sessions','paper_learning_transfer_questions','exam_submission_ledger','exam_result_questions','native_exam_attempts','native_exam_papers','cortex_generation_jobs','native_ai_generation_limits','app_notifications','push_device_tokens','notification_preferences','user_achievements','revision_queue','revisions','learning_paths','platform_channel_identities','platform_channel_link_codes','user_profiles','insights','primary_activity_progress','lesson_votes','exam_logs','generated_course_drafts','sync_revisions','exam_mastery_projection_ledger','cortex_insights','study_topics','timetable','daily_challenges','exams','exam_results','ai_usage_logs','export_logs','feedback','survey_responses','traction_events','insights_archive','challenge_attempts','platform_channel_message_receipts','ai_anomalies','achievements','experiment_assignments','generated_course_approvals','curriculum_verification_events','content_reviews','exam_question_topic_proposals']
   loop
     if has_table_privilege('anon','public.'||v_table,'TRUNCATE')
       or has_table_privilege('authenticated','public.'||v_table,'TRUNCATE')
@@ -130,6 +130,12 @@ insert into public.generated_course_approvals(id,draft_id,approved_by,notes) val
  ('58100000-0000-0000-0000-000000000001','58000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002','{"review":"A draft"}'),
  ('58100000-0000-0000-0000-000000000002','58000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','{"review":"A approved B draft"}'),
  ('58100000-0000-0000-0000-000000000003','58000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002','{"review":"B own approval"}');
+insert into public.content_reviews(id,question_id,bank,verdict,note,reviewer_id) values
+ ('58400000-0000-0000-0000-000000000001','question-A','math','approved','A review note','10000000-0000-0000-0000-000000000001'),
+ ('58400000-0000-0000-0000-000000000002','question-B','math','approved','B review note','10000000-0000-0000-0000-000000000002');
+insert into public.exam_question_topic_proposals(id,question_id,proposed_topic_id,evidence,source,status,reviewer_id) values
+ ('58500000-0000-0000-0000-000000000001','58600000-0000-0000-0000-000000000001','topic-A','A evidence','manual','accepted','10000000-0000-0000-0000-000000000001'),
+ ('58500000-0000-0000-0000-000000000002','58600000-0000-0000-0000-000000000002','topic-B','B evidence','manual','accepted','10000000-0000-0000-0000-000000000002');
 insert into public.curriculum_verification_events(id,action,reviewer_id,notes,evidence) values
  ('58200000-0000-0000-0000-000000000001','verified','10000000-0000-0000-0000-000000000001','A reviewer note','{"evidence":"curriculum"}'),
  ('58200000-0000-0000-0000-000000000002','reviewed','10000000-0000-0000-0000-000000000002','B reviewer note','{"evidence":"curriculum"}');
@@ -488,9 +494,15 @@ begin
     insert into public.curriculum_verification_events(id,action,reviewer_id) values('58300000-0000-0000-0000-000000000002','verified','10000000-0000-0000-0000-000000000001');
   exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
   begin
+    insert into public.content_reviews(id,question_id,bank,verdict,reviewer_id) values('58700000-0000-0000-0000-000000000001','late-question','math','approved','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.exam_question_topic_proposals(id,question_id,proposed_topic_id,evidence,source,status,reviewer_id) values('58700000-0000-0000-0000-000000000002','58600000-0000-0000-0000-000000000003','topic-late','late evidence','manual','pending','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
     update public.platform_channel_message_receipts set response_text='late update' where id='56200000-0000-0000-0000-000000000001';
   exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
-  if v_failed<>9 then raise exception 'Expected nine service-role identity-writer rejections, got %',v_failed; end if;
+  if v_failed<>11 then raise exception 'Expected eleven service-role identity-writer rejections, got %',v_failed; end if;
 end $barrier$;
 
 -- The text-keyed exam log path must reject frozen inserts, updates and deletes,
@@ -653,6 +665,11 @@ begin
   if not exists(select 1 from public.generated_course_approvals where id='58100000-0000-0000-0000-000000000003' and approved_by='10000000-0000-0000-0000-000000000002') then raise exception 'B approval attribution was changed'; end if;
   if not exists(select 1 from public.curriculum_verification_events where id='58200000-0000-0000-0000-000000000001' and reviewer_id is null and reviewer_label='Former reviewer' and action='verified') then raise exception 'A curriculum verification event was not retained with neutral attribution'; end if;
   if not exists(select 1 from public.curriculum_verification_events where id='58200000-0000-0000-0000-000000000002' and reviewer_id='10000000-0000-0000-0000-000000000002') then raise exception 'B curriculum reviewer attribution was changed'; end if;
+  if not exists(select 1 from public.content_reviews where id='58400000-0000-0000-0000-000000000001' and reviewer_id is null and reviewer_label='Former reviewer' and verdict='approved') then raise exception 'A content review was not retained with neutral attribution'; end if;
+  if not exists(select 1 from public.content_reviews where id='58400000-0000-0000-0000-000000000002' and reviewer_id='10000000-0000-0000-0000-000000000002') then raise exception 'B content review attribution was changed'; end if;
+  if not exists(select 1 from public.exam_question_topic_proposals where id='58500000-0000-0000-0000-000000000001' and reviewer_id is null and reviewer_label='Former reviewer' and status='accepted') then raise exception 'A exam-topic proposal was not retained with neutral attribution'; end if;
+  if not exists(select 1 from public.exam_question_topic_proposals where id='58500000-0000-0000-0000-000000000002' and reviewer_id='10000000-0000-0000-0000-000000000002') then raise exception 'B exam-topic proposal attribution was changed'; end if;
+
   if exists(select 1 from public.ai_usage_logs where user_id='10000000-0000-0000-0000-000000000001') then raise exception 'A AI usage logs survived Auth deletion'; end if;
   if exists(select 1 from public.traction_events where user_id='10000000-0000-0000-0000-000000000001') then raise exception 'A attributed traction events survived Auth deletion'; end if;
   if exists(select 1 from public.exam_logs where user_id='10000000-0000-0000-0000-000000000001') then raise exception 'A exam logs survived Auth deletion'; end if;
