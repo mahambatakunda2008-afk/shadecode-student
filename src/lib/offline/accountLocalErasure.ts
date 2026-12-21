@@ -48,7 +48,9 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
   try { localStorage.removeItem(`shadecode:profile:${userId}`); } catch {}
 
   return {
-    ...localFirst,
+    localFirstRecords: localFirst.records,
+    localFirstOperations: localFirst.operations,
+    localFirstConflicts: localFirst.conflicts,
     queuedMutations,
     offlineStorageRecords: offline.deleted,
     localProjectRecords,
