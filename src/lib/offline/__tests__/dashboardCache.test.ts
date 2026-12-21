@@ -18,6 +18,7 @@ function installLocalStorageStub() {
     key: (index: number) => Array.from(store.keys())[index] ?? null,
     get length() { return store.size; },
   };
+  vi.stubGlobal("localStorage", localStorageMock);
   vi.stubGlobal("window", { localStorage: localStorageMock });
   return localStorageMock;
 }
