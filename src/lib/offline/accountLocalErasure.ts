@@ -52,6 +52,10 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
     offlineStorage.clearUser(userId),
     clearCortexVerifyAttempts(userId),
     Promise.resolve().then(() => clearDashboardCache(userId)),
+    clearOwnedProjects(userId),
+    clearLocalProjects(userId),
+    clearProjectRecovery(userId),
+    Promise.resolve().then(() => clearProjectStudioCache(userId)),
     clearAccountServiceWorkerData(),
   ]);
   // Release the exclusive lock, but keep the durable marker and in-page pause.
@@ -84,10 +88,11 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
   const unresolvedStores = [
     "Legacy unowned offline stores are preserved because their records cannot be attributed safely to this account.",
     "The legacy localStorage mutation queue has no verified owner field and is preserved rather than assigned to the active account.",
-    "Local Project Studio records have no verified owner field or owner index and are preserved pending a schema-safe ownership migration.",
-    "Legacy project recovery snapshots do not carry a verified owner field and are preserved.",
+    "Legacy ownerless Project Studio records in the old databases and generic local-first collection are preserved; new owner-indexed records are cleaned.",
+    "Legacy recovery snapshots without an owner field are preserved; new owner-indexed snapshots are cleaned.",
     "Legacy Cortex Verify attempts in the v1 unowned store are preserved because their owner cannot be established.",
     "The legacy unscoped Cortex learner-memory key is preserved because its owner cannot be established.",
+    "The old unscoped Project Studio localStorage key is preserved because its projects cannot be attributed safely to an account.",
     "Generic legacy IndexedDB records without an owner field are preserved.",
     "Browser-managed backups and copies outside this origin are not covered by this operation.",
   ];
