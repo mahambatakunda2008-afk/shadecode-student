@@ -75,3 +75,11 @@ The Windows client remains the other implementation of the shared contract. No p
 
 - `f503eb257d3f20dea67122375a131690a38130a2`: capture the lesson section ID before asynchronous progress persistence so navigation cannot retarget an in-flight save.
 - `9c60d0ad0b501294f60a22ff0dc00171bbfbba30`: replace the hosted-runner `Import-Certificate` trust step in the CI-only MSIX lifecycle test with direct .NET certificate-store operations after the import command stalled. This remains a CI test-path change, not a production signing or trust change.
+
+
+## Lesson-cache write atomicity refinement
+
+- Wrapped the shared adapter's lesson metadata read-and-replace in one Room transaction. A concurrent remote content refresh can no longer interleave between reading preserved metadata and writing the shared cache record.
+- Added Android instrumentation coverage verifying that a shared cache refresh preserves native lesson description, difficulty and progress, updates content-version/cache timestamps, and leaves sibling lessons intact.
+- Commits: `14aa2f1eaa8a38ca8bb75264d205e11da7cede38`, `eceb17a6a656e83b3d082a47c7159596bd60261c`.
+- Fresh Android emulator and general CI validation for this change are pending. The new test has not yet been reported as passing.
