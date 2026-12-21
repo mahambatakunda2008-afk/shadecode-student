@@ -123,6 +123,7 @@ insert into public.exam_logs(id,user_id) values('52000000-0000-0000-0000-0000000
 insert into public.traction_events(id,user_id,anonymous_id,session_id,name,path,properties,client_event_id) values('54000000-0000-0000-0000-000000000011','10000000-0000-0000-0000-000000000001','anon-A','session-A','lesson.opened','/learn','{"private":true}','event-A');
 insert into public.insights_archive(id,user_id,title,content,metadata) values('54000000-0000-0000-0000-000000000012','10000000-0000-0000-0000-000000000001','Private insight','Archive content','{"secret":true}');
 insert into public.challenge_attempts(id,user_id,user_name,percentage) values('54000000-0000-0000-0000-000000000013','10000000-0000-0000-0000-000000000001','Learner A',88);
+insert into public.challenges(id,challenger_id,challenger_name,subject) values('54200000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Learner A','Mathematics');
 insert into public.generated_course_drafts(id,user_id,draft,approved_by) values
  ('58000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','{"topic":"private A course"}','10000000-0000-0000-0000-000000000002'),
  ('58000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002','{"topic":"B course"}','10000000-0000-0000-0000-000000000001');
@@ -688,6 +689,7 @@ begin
   if exists(select 1 from public.daily_challenges where user_id='10000000-0000-0000-0000-000000000001') then raise exception 'A daily challenges survived Auth cascade'; end if;
   if exists(select 1 from public.exams where user_id='10000000-0000-0000-0000-000000000001') then raise exception 'A exams survived profile cascade'; end if;
   if not exists(select 1 from public.challenge_attempts where id='54000000-0000-0000-0000-000000000013' and user_id is null and user_name='Former learner') then raise exception 'A challenge attempt was not neutralized'; end if;
+  if not exists(select 1 from public.challenges where id='54200000-0000-0000-0000-000000000001' and challenger_id is null and challenger_name='Former learner') then raise exception 'A challenge display attribution was not neutralized'; end if;
   if not exists(select 1 from public.ai_anomalies where id='54000000-0000-0000-0000-000000000014' and user_id is null and description='Anomaly record retained without account attribution') then raise exception 'A anomaly attribution was not neutralized'; end if;
   if not exists(select 1 from public.ai_usage_logs where id='54000000-0000-0000-0000-000000000020' and user_id='10000000-0000-0000-0000-000000000002') then raise exception 'B AI usage logs were changed'; end if;
   if not exists(select 1 from public.traction_events where id='54000000-0000-0000-0000-000000000021' and user_id='10000000-0000-0000-0000-000000000002') then raise exception 'B traction event was changed'; end if;
