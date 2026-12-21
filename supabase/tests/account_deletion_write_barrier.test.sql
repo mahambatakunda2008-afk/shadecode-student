@@ -55,6 +55,7 @@ end $barrier$;
 -- Active authenticated direct writes remain available for the signed-in owner.
 select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 select set_config('request.jwt.claim.role','authenticated',false);
+update public.profiles set xp=25,level=1,subjects=array['Mathematics'] where id='10000000-0000-0000-0000-000000000001';
 insert into public.tasks values('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Active task',false);
 insert into public.subjects values('24000000-0000-0000-0000-000000000010','10000000-0000-0000-0000-000000000001','Active subject');
 insert into public.learn_lessons(id,user_id,subject_id,title) values
@@ -172,6 +173,17 @@ select set_config('request.jwt.claim.role','authenticated',false);
 
 -- Freeze A, then prove all operation types are rejected across the first-tranche tables.
 select public.freeze_account_for_deletion('10000000-0000-0000-0000-000000000001');
+do $barrier$
+declare v_rejected boolean:=false;
+begin
+  begin
+    update public.profiles set xp=xp+50 where id='10000000-0000-0000-0000-000000000001';
+    raise exception 'Frozen authenticated profile update unexpectedly succeeded';
+  exception when others then
+    if sqlerrm='Account is frozen' then v_rejected:=true; else raise; end if;
+  end;
+  if not v_rejected then raise exception 'Frozen authenticated profile update was not rejected'; end if;
+end $barrier$;
 do $barrier$
 declare
   v_failed integer := 0;
@@ -465,6 +477,17 @@ end $barrier$;
 reset role;
 select set_config('request.jwt.claim.sub','',false);
 select set_config('request.jwt.claim.role','service_role',false);
+
+-- Profile XP awards from service-role application paths must also respect freeze.
+do $barrier$
+begin
+  begin
+    update public.profiles set xp=xp+50 where id='10000000-0000-0000-0000-000000000001';
+    raise exception 'Frozen service-role profile update unexpectedly succeeded';
+  exception when others then
+    if sqlerrm<>'Account is frozen' then raise; end if;
+  end;
+end $barrier$;
 
 -- Service-role nullable-owner writers must also be blocked for frozen accounts.
 do $barrier$
