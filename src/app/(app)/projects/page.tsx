@@ -51,7 +51,7 @@ export default function ProjectsPage() {
     project.workPlan = buildInitialWorkPlan(project);
     const next = [project, ...projects];
     setProjects(next);
-    saveProjects(next, ownerId);
+    void saveProjects(next, ownerId).catch((error) => console.error("[Project Studio] local save failed", error));
     setTitle(""); setSubject(""); setBoard(""); setGrade(""); setBrief(""); setRequirements(initialRequirements); setCreating(false);
   }
 
