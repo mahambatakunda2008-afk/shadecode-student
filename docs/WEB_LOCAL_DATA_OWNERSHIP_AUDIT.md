@@ -46,7 +46,8 @@ The following formats do not carry a trustworthy account owner. They must not be
 - Browser-managed backups outside the application's verified ownership boundary.
 - Legacy ownerless StudySpace work objects and sessions remain preserved; new records are owner-scoped.
 - Legacy ownerless ShadeNet research-memory records remain preserved; new records are owner-scoped. The shared content-hash resource cache remains because it is not a learner saved-research record.
-- Cortex runtime localStorage cache: the cache uses one global key and its complete key-to-user data flow has not yet been traced; preserve it pending call-site review.
+- Cortex runtime localStorage cache: `shadecode:cortex:cache` is one global key. The cache API accepts opaque keys and the full producer/consumer key flow has not yet been traced; preserve it pending call-site review.
+- Cortex event queue: `shadecode:cortex:event-queue` is a shared key containing events with `userId`. The queue has an exact-owner filter/clear helper, but the account-erasure coordinator does not yet call it. Preserve pending a barrier-safe integration so events cannot be re-enqueued during erasure.
 
 A separate review-and-import flow is required before any ownerless project or learning data can be attached to an account.
 
@@ -65,8 +66,10 @@ The primary durable sync path in `src/lib/offline/mutationQueue.ts` is a differe
 ## Remaining audit work
 
 1. Complete a repository-wide call-site trace for the legacy `syncQueue.ts` exports, including dynamic imports and indirect re-exports.
-2. Trace Cortex runtime cache keys to determine whether any entries contain account-specific data.
-3. Keep server-side deletion, storage-object ownership, browser backups and any external provider data as separate inventory tracks. This browser-local audit does not certify those systems.
+2. Trace Cortex runtime cache producers and consumers; determine whether cache keys and values are account-specific before adding selective cleanup.
+3. Integrate Cortex event-queue cleanup only after enqueue operations are protected against concurrent writes during erasure; its records already carry `userId`.
+4. Resolve the ShadeNet IndexedDB collision: `src/lib/shadenet/store.ts` opens `shadecode-shadenet` version 3 and creates `resources` with key path `contentHash`; `src/lib/shadenet/cache.ts` opens the same database at version 1 and expects the same store to use key path `resourceId`. Initialization order can therefore cause `DataError` on writes or `VersionError` on opens. Do not delete or recreate the existing store. Design a versioned, non-destructive migration that preserves both content resources and downloaded binary cache entries.
+5. Keep server-side deletion, storage-object ownership, browser backups and any external provider data as separate inventory tracks. This browser-local audit does not certify those systems.
 
 ## Safety rule
 
