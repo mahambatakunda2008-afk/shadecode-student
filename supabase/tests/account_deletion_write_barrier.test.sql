@@ -477,9 +477,10 @@ do $barrier$ begin
 end $barrier$;
 
 -- Auth deletion uses a private in-transaction permit to remove direct payloads,
--- cascade profile-owned rows, and neutralize shared challenge history.
+-- cascade profile-owned rows, and neutralize shared challenge history. This
+-- models the Auth admin context, not a service-role request JWT.
 select set_config('request.jwt.claim.sub','',false);
-select set_config('request.jwt.claim.role','service_role',false);
+select set_config('request.jwt.claim.role','supabase_auth_admin',false);
 delete from auth.users where id='10000000-0000-0000-0000-000000000001';
 do $barrier$
 begin
