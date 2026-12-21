@@ -6,11 +6,21 @@ import { buildProjectWorkPlan } from "./workPlanBuilder";
 import { withAccountDataWriteLock, isAccountErasurePending } from "@/lib/offline/accountWriteBarrier";
 
 const STORAGE_PREFIX = "shadecode:project-studio:v2:";
+const LEGACY_STORAGE_KEY = "shadecode-project-studio-v1";
 
 function requireOwner(ownerId: string): void {
   if (!ownerId || ownerId.trim() !== ownerId) throw new Error("Project Studio requires an exact owner ID");
 }
 function storageKey(ownerId: string): string { return `${STORAGE_PREFIX}${ownerId}`; }
+
+export function hasLegacyUnownedProjects(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const raw = window.localStorage.getItem(LEGACY_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) && parsed.length > 0;
+  } catch { return false; }
+}
 
 export function clearProjectStudioCache(ownerId: string): boolean {
   requireOwner(ownerId);
