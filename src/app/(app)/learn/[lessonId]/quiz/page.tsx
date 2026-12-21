@@ -851,7 +851,6 @@ export default function QuizPage() {
       } finally {
         setSubmitting(false);
       }
-    }
     } finally {
       checkpointSavingRef.current = false;
       setCheckpointSaving(false);
