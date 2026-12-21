@@ -3,7 +3,8 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, CheckCircle2, ClipboardList, Lightbulb, Plus, ShieldCheck, Wand2 } from "lucide-react";
-import { useParams } from "next/navigation";\nimport { useUser } from "@/contexts/UserContext";
+import { useParams } from "next/navigation";
+import { useUser } from "@/contexts/UserContext";
 import { buildInitialWorkPlan, loadProjectsLocalFirst, saveProjectsLocal } from "@/lib/projects/store";
 import { ProjectEvidenceType, ProjectOutline, StudentProject } from "@/lib/projects/types";
 import { inspectProjectIntegrity } from "@/lib/projects/projectIntegrity";
@@ -25,6 +26,8 @@ function newUuid(): string {
 
 export default function ProjectWorkspacePage() {
   const params = useParams<{ id: string }>();
+  const { user, profile } = useUser();
+  const ownerId = user?.id ?? profile?.id ?? null;
   const [projects, setProjects] = useState<StudentProject[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [evidenceTitle, setEvidenceTitle] = useState("");
@@ -33,7 +36,8 @@ export default function ProjectWorkspacePage() {
 
   useEffect(() => {
     let active = true;
-    if (!ownerId) { setLoaded(true); return () => { active = false; }; }\n    void loadProjectsLocalFirst(ownerId).then((items) => {
+    if (!ownerId) { setLoaded(true); return () => { active = false; }; }
+    void loadProjectsLocalFirst(ownerId).then((items) => {
       if (active) { setProjects(items); setLoaded(true); }
     }).catch(() => { if (active) setLoaded(true); });
     return () => { active = false; };
@@ -55,7 +59,8 @@ export default function ProjectWorkspacePage() {
 
   async function persist(updated: StudentProject[]) {
     setProjects(updated);
-    if (!ownerId) return;\n    try { await saveProjectsLocal(updated, ownerId); } catch (error) { console.error("[Project Studio] local save failed", error); }
+    if (!ownerId) return;
+    try { await saveProjectsLocal(updated, ownerId); } catch (error) { console.error("[Project Studio] local save failed", error); }
   }
 
   function addEvidence(event: FormEvent<HTMLFormElement>) {
