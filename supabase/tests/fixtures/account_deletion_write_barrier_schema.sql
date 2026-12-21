@@ -179,6 +179,14 @@ create table public.traction_events(id uuid primary key,user_id uuid references 
 create table public.insights_archive(id uuid primary key,user_id uuid,title text,content text,metadata jsonb);
 create table public.challenge_attempts(id uuid primary key,user_id uuid references auth.users(id) on delete set null,user_name text,percentage integer,verified boolean default false);
 create table public.ai_anomalies(id uuid primary key,user_id uuid references auth.users(id) on delete set null,resolved_by uuid references auth.users(id) on delete set null,description text,recommendation text);
+create or replace function public.has_role(p_user_id uuid,p_role_name text)
+returns boolean language sql stable security definer set search_path=public
+as $fixture$ select p_user_id='10000000-0000-0000-0000-000000000004' and p_role_name='admin' $fixture$;
+alter table public.ai_anomalies enable row level security;
+create policy "Admins can manage ai_anomalies" on public.ai_anomalies for all to authenticated
+using (true) with check (true);
+grant all on public.ai_anomalies to authenticated,service_role;
+
 
 create table public.platform_channel_message_receipts(
   id uuid primary key,
