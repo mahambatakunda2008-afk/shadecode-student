@@ -32,23 +32,65 @@ export class OfflineSync {
   private activeSyncPromise: Promise<void> | null = null;
   private pausedOwners = new Set<string>();
 
-  /** Block new sync for one account and wait for any current sync pass to quiesce. */
+  private ownerErasureReleases = new Map<string, () => void>();
+  private ownerErasureLockPromises = new Map<string, Promise<void>>();
+
+  private ownerLockManager(): { request<T>(name: string, callback: () => Promise<T>): Promise<T> } | null {
+    if (typeof navigator === "undefined") return null;
+    const locks = (navigator as Navigator & { locks?: { request<T>(name: string, callback: () => Promise<T>): Promise<T> } }).locks;
+    return locks ?? null;
+  }
+
+  private ownerLockName(ownerId: string): string {
+    return `shadecode:offline-sync:${ownerId}`;
+  }
+
+  /** Block new sync in every same-origin tab and hold the account lock through local cleanup. */
   async pauseForAccountErasure(ownerId: string): Promise<void> {
     if (!ownerId) throw new Error("Pausing offline sync requires an exact owner ID");
+    if (this.ownerErasureLockPromises.has(ownerId)) return;
     const auth = await this.getCurrentUser();
     if (!auth || auth.user.id !== ownerId) {
       throw new Error("Account erasure owner does not match the active authenticated account");
     }
-    this.pausedOwners.add(ownerId);
-    mutationQueue.pauseOwner(ownerId);
+    const locks = this.ownerLockManager();
+    if (!locks) {
+      throw new Error("Cross-tab Web Locks are unavailable; account erasure is blocked to prevent concurrent tab writes");
+    }
+
+    let resolveAcquired!: () => void;
+    let rejectAcquired!: (reason: unknown) => void;
+    const acquired = new Promise<void>((resolve, reject) => {
+      resolveAcquired = resolve;
+      rejectAcquired = reject;
+    });
+    const held = locks.request(this.ownerLockName(ownerId), async () => {
+      const current = await this.getCurrentUser();
+      if (!current || current.user.id !== ownerId) {
+        throw new Error("Authenticated account changed while waiting for the account erasure lock");
+      }
+      this.pausedOwners.add(ownerId);
+      mutationQueue.pauseOwner(ownerId);
+      resolveAcquired();
+      await new Promise<void>((resolve) => this.ownerErasureReleases.set(ownerId, resolve));
+    });
+    this.ownerErasureLockPromises.set(ownerId, held);
+    void held.catch(rejectAcquired).finally(() => {
+      if (this.ownerErasureLockPromises.get(ownerId) === held) {
+        this.ownerErasureLockPromises.delete(ownerId);
+        this.ownerErasureReleases.delete(ownerId);
+      }
+    });
+    await acquired;
     if (this.activeSyncPromise) await this.activeSyncPromise;
   }
 
-  /** Roll back an erasure pause only when the caller has safely aborted the workflow. */
+  /** Release the cross-tab lock only when the caller has safely aborted the workflow. */
   resumeAfterAccountErasure(ownerId: string): void {
     if (!ownerId) throw new Error("Resuming offline sync requires an exact owner ID");
     this.pausedOwners.delete(ownerId);
     mutationQueue.resumeOwner(ownerId);
+    this.ownerErasureReleases.get(ownerId)?.();
   }
   private syncInterval: ReturnType<typeof setInterval> | null = null;
   private onlineHandler: (() => void) | null = null;
@@ -60,35 +102,41 @@ export class OfflineSync {
     if (!initialAuth || this.pausedOwners.has(initialAuth.user.id) || this.syncInProgress) return;
     this.syncInProgress = true;
     const activePass = (async () => {
-    try {
       try {
-        await this.bridgeLocalOperations();
+        const locks = this.ownerLockManager();
+        const run = async () => {
+          const auth = await this.getCurrentUser();
+          if (!auth || auth.user.id !== initialAuth.user.id || this.pausedOwners.has(initialAuth.user.id)) return;
+          try {
+            await this.bridgeLocalOperations();
+          } catch (error) {
+            console.error("[OfflineSync] Local operation bridge failed:", error);
+          }
+          try {
+            await syncProjectMutations();
+          } catch (error) {
+            console.error("[OfflineSync] Project sync failed:", error);
+          }
+          await this.syncPendingGeneratedLessons(options);
+          try {
+            await this.syncMutations();
+          } catch (error) {
+            console.error("[OfflineSync] Mutation relay failed:", error);
+          }
+          try {
+            await this.syncExamSubmissions();
+          } catch (error) {
+            console.error("[OfflineSync] Exam submission sync failed:", error);
+          }
+        };
+        if (locks) await locks.request(this.ownerLockName(initialAuth.user.id), run);
+        else await run();
       } catch (error) {
-        console.error("[OfflineSync] Local operation bridge failed:", error);
+        console.error("[OfflineSync] Sync failed:", error);
+      } finally {
+        this.syncInProgress = false;
+        this.activeSyncPromise = null;
       }
-      try {
-        await syncProjectMutations();
-      } catch (error) {
-        console.error("[OfflineSync] Project sync failed:", error);
-      }
-      await this.syncPendingGeneratedLessons(options);
-      try {
-        await this.syncMutations();
-      } catch (error) {
-        // A stalled general mutation relay must not starve exam submissions.
-        console.error("[OfflineSync] Mutation relay failed:", error);
-      }
-      try {
-        await this.syncExamSubmissions();
-      } catch (error) {
-        console.error("[OfflineSync] Exam submission sync failed:", error);
-      }
-    } catch (error) {
-      console.error("[OfflineSync] Sync failed:", error);
-    } finally {
-      this.syncInProgress = false;
-      this.activeSyncPromise = null;
-    }
     })();
     this.activeSyncPromise = activePass;
     await activePass;
