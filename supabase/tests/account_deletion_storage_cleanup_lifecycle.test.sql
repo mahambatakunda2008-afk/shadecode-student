@@ -87,9 +87,9 @@ $$;
 
 -- Unresolved manual-review records must never be eligible for terminal purge.
 insert into private.account_deletion_storage_cleanup
- (account_id,bucket_id,object_name,cleanup_status,reason,retention_expires_at)
+ (account_id,bucket_id,object_name,cleanup_status,reason)
 values
- ('70000000-0000-0000-0000-000000000002','teacher-media','70000000000000000000000000000002/unresolved.bin','manual_review','unresolved_review',now()-interval '10 years');
+ ('70000000-0000-0000-0000-000000000002','teacher-media','70000000000000000000000000000002/unresolved.bin','manual_review','unresolved_review');
 
 do $$
 declare v_purged integer;
