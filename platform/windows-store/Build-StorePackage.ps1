@@ -124,7 +124,7 @@ $manifest = @"
 $manifestPath = Join-Path $stageRoot "AppxManifest.xml"
 [System.IO.File]::WriteAllText($manifestPath, $manifest, [System.Text.UTF8Encoding]::new($false))
 
-$makeAppx = Get-ChildItem -Path "$env:ProgramFiles(x86)\Windows Kits\10\bin" -Filter "makeappx.exe" -File -Recurse |
+$makeAppx = Get-ChildItem -Path "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Filter "makeappx.exe" -File -Recurse |
     Where-Object { $_.FullName -match '\\x64\\makeappx\.exe$' } |
     Sort-Object LastWriteTime -Descending |
     Select-Object -First 1
