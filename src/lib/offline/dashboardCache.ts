@@ -33,7 +33,9 @@ function keyFor(userId: string, slice: string): string {
 
 export function saveDashboardCache<T>(userId: string, slice: string, data: T): void {
   if (typeof window === "undefined") return;
+  if (!userId || userId.trim() !== userId) return;
   try {
+    if (isAccountErasurePending(userId)) return;
     const envelope: CacheEnvelope<T> = { data, cachedAt: Date.now() };
     window.localStorage.setItem(keyFor(userId, slice), JSON.stringify(envelope));
   } catch {
