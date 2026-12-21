@@ -378,3 +378,53 @@ drop trigger if exists account_deletion_write_barrier on public.native_exam_pape
 create trigger account_deletion_write_barrier before insert or update or delete on public.native_exam_papers
 for each row execute function public.enforce_account_deletion_write_barrier();
 
+
+-- User-owned notification, profile, revision and platform-link state from the next live grant tranche.
+drop trigger if exists account_deletion_write_barrier on public.cortex_generation_jobs;
+create trigger account_deletion_write_barrier before insert or update or delete on public.cortex_generation_jobs
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.native_ai_generation_limits;
+create trigger account_deletion_write_barrier before insert or update or delete on public.native_ai_generation_limits
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.app_notifications;
+create trigger account_deletion_write_barrier before insert or update or delete on public.app_notifications
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.push_device_tokens;
+create trigger account_deletion_write_barrier before insert or update or delete on public.push_device_tokens
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.notification_preferences;
+create trigger account_deletion_write_barrier before insert or update or delete on public.notification_preferences
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.user_achievements;
+create trigger account_deletion_write_barrier before insert or update or delete on public.user_achievements
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.revision_queue;
+create trigger account_deletion_write_barrier before insert or update or delete on public.revision_queue
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.revisions;
+create trigger account_deletion_write_barrier before insert or update or delete on public.revisions
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.learning_paths;
+create trigger account_deletion_write_barrier before insert or update or delete on public.learning_paths
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.platform_channel_identities;
+create trigger account_deletion_write_barrier before insert or update or delete on public.platform_channel_identities
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.platform_channel_link_codes;
+create trigger account_deletion_write_barrier before insert or update or delete on public.platform_channel_link_codes
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.user_profiles;
+create trigger account_deletion_write_barrier before insert or update or delete on public.user_profiles
+for each row execute function public.enforce_account_deletion_write_barrier();
+
