@@ -1105,30 +1105,20 @@ create or replace function public.enforce_account_relationship_write_barrier()
 returns trigger
 language plpgsql
 security definer
-set search_path = pg_catalog, public, auth, account_deletion_private
+set search_path = pg_catalog, public, auth
 as $fn$
 declare
   v_role text := coalesce(auth.role(),'');
   v_actor uuid := auth.uid();
   v_owner uuid;
   v_lock_user uuid;
-  v_permitted boolean;
 begin
-  if tg_op='DELETE' then
-    v_owner := OLD.user_id;
-    select exists (
-      select 1 from account_deletion_private.cleanup_permits p
-      where p.transaction_id=txid_current() and p.user_id=v_owner and p.operation='DELETE'
-    ) into v_permitted;
-    if v_permitted then return OLD; end if;
-  else
-    if tg_op='UPDATE' and OLD.user_id is distinct from NEW.user_id then
-      raise exception 'Relationship account ownership cannot be changed';
-    end if;
-    v_owner := NEW.user_id;
+  if tg_op='UPDATE' and OLD.user_id is distinct from NEW.user_id then
+    raise exception 'Relationship account ownership cannot be changed';
   end if;
-
+  v_owner := NEW.user_id;
   if v_owner is null then raise exception 'Relationship requires an account identity'; end if;
+
   if v_role='authenticated' then
     if v_actor is null then raise exception 'Authentication required'; end if;
   elsif v_role<>'service_role' then
@@ -1151,21 +1141,21 @@ begin
     raise exception using errcode='P0001',message='Account is frozen';
   end if;
 
-  if tg_op='DELETE' then return OLD; else return NEW; end if;
+  return NEW;
 end;
 $fn$;
 revoke all on function public.enforce_account_relationship_write_barrier() from public,anon,authenticated,service_role;
 
 drop trigger if exists account_deletion_write_barrier on public.platform_institution_members;
-create trigger account_deletion_write_barrier before insert or update or delete on public.platform_institution_members
+create trigger account_deletion_write_barrier before insert or update on public.platform_institution_members
 for each row execute function public.enforce_account_relationship_write_barrier();
 
 drop trigger if exists account_deletion_write_barrier on public.platform_group_members;
-create trigger account_deletion_write_barrier before insert or update or delete on public.platform_group_members
+create trigger account_deletion_write_barrier before insert or update on public.platform_group_members
 for each row execute function public.enforce_account_relationship_write_barrier();
 
 drop trigger if exists account_deletion_write_barrier on public.school_announcement_recipients;
-create trigger account_deletion_write_barrier before insert or update or delete on public.school_announcement_recipients
+create trigger account_deletion_write_barrier before insert or update on public.school_announcement_recipients
 for each row execute function public.enforce_account_relationship_write_barrier();
 
 
@@ -1181,46 +1171,34 @@ as $fn$
 declare
   v_role text := coalesce(auth.role(),'');
   v_actor uuid := auth.uid();
-  v_owner uuid;
-  v_assigner uuid;
-  v_old_assigner uuid;
+  v_owner uuid := NEW.user_id;
+  v_assigner uuid := NEW.assigned_by;
   v_lock_user uuid;
   v_permitted boolean;
 begin
-  if tg_op='DELETE' then
-    v_owner := OLD.user_id;
-    select exists (
-      select 1 from account_deletion_private.cleanup_permits p
-      where p.transaction_id=txid_current() and p.user_id=v_owner and p.operation='DELETE'
-    ) into v_permitted;
-    if v_permitted then return OLD; end if;
-  else
-    v_owner := NEW.user_id;
-    if v_owner is null then raise exception 'Role assignment requires an account identity'; end if;
-    if tg_op='UPDATE' and OLD.user_id is distinct from NEW.user_id then
-      raise exception 'Role assignment ownership cannot be changed';
-    end if;
+  if v_owner is null then raise exception 'Role assignment requires an account identity'; end if;
+  if tg_op='UPDATE' and OLD.user_id is distinct from NEW.user_id then
+    raise exception 'Role assignment ownership cannot be changed';
+  end if;
 
-    if tg_op='UPDATE' and OLD.assigned_by is not null and NEW.assigned_by is null
-       and NEW.assigned_by_label='Former administrator'
-       and NEW.assigned_by_departed_at is not null then
-      select exists (
-        select 1 from account_deletion_private.retention_permits p
-        where p.transaction_id=txid_current()
-          and p.user_id=OLD.assigned_by
-          and p.table_name='user_roles'
-          and p.operation='UPDATE'
-      ) into v_permitted;
-      if v_permitted then
-        if (to_jsonb(NEW)-'assigned_by'-'assigned_by_label'-'assigned_by_departed_at')
-           is distinct from
-           (to_jsonb(OLD)-'assigned_by'-'assigned_by_label'-'assigned_by_departed_at') then
-          raise exception 'Only role-assigner attribution may be neutralized';
-        end if;
-        return NEW;
+  if tg_op='UPDATE' and OLD.assigned_by is not null and NEW.assigned_by is null
+     and NEW.assigned_by_label='Former administrator'
+     and NEW.assigned_by_departed_at is not null then
+    select exists (
+      select 1 from account_deletion_private.retention_permits p
+      where p.transaction_id=txid_current()
+        and p.user_id=OLD.assigned_by
+        and p.table_name='user_roles'
+        and p.operation='UPDATE'
+    ) into v_permitted;
+    if v_permitted then
+      if (to_jsonb(NEW)-'assigned_by'-'assigned_by_label'-'assigned_by_departed_at')
+         is distinct from
+         (to_jsonb(OLD)-'assigned_by'-'assigned_by_label'-'assigned_by_departed_at') then
+        raise exception 'Only role-assigner attribution may be neutralized';
       end if;
+      return NEW;
     end if;
-    v_assigner := NEW.assigned_by;
   end if;
 
   if v_role='authenticated' then
@@ -1248,10 +1226,10 @@ begin
     raise exception using errcode='P0001',message='Account is frozen';
   end if;
 
-  if tg_op='DELETE' then return OLD; else return NEW; end if;
+  return NEW;
 end;
 $fn$;
 revoke all on function public.enforce_user_role_account_deletion_barrier() from public,anon,authenticated,service_role;
 drop trigger if exists account_deletion_write_barrier on public.user_roles;
-create trigger account_deletion_write_barrier before insert or update or delete on public.user_roles
+create trigger account_deletion_write_barrier before insert or update on public.user_roles
 for each row execute function public.enforce_user_role_account_deletion_barrier();
