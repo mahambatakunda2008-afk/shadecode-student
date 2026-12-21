@@ -4,11 +4,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
+import java.nio.file.StandardOpenOption.CREATE
+import java.nio.file.StandardOpenOption.WRITE
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 internal data class DesktopStudyReminder(
     val learnerId: String,
@@ -21,8 +27,6 @@ internal data class DesktopStudyReminder(
 
 /** Atomic, learner-scoped reminder persistence. Reminders never leave this device. */
 internal class FileStudyReminderStore(private val root: Path) {
-    private val lock = Any()
-
     suspend fun schedule(reminder: DesktopStudyReminder) = withContext(Dispatchers.IO) {
         require(reminder.learnerId.isNotBlank() && reminder.sessionId.isNotBlank())
         require(reminder.startsAtEpochMillis > reminder.remindAtEpochMillis)
@@ -113,7 +117,23 @@ internal class FileStudyReminderStore(private val root: Path) {
         }
     }
 
+    /** Serializes reminder updates across store instances and separate app processes. */
+    private inline fun <T> withFileLock(learnerId: String, block: () -> T): T {
+        Files.createDirectories(root)
+        val lockPath = root.resolve("${digest(learnerId)}.lock").toAbsolutePath().normalize()
+        val processLock = processLocks.computeIfAbsent(lockPath) { ReentrantLock() }
+        return processLock.withLock {
+            FileChannel.open(lockPath, CREATE, WRITE).use { channel ->
+                channel.lock().use { block() }
+            }
+        }
+    }
+
     private fun path(learnerId: String) = root.resolve("${digest(learnerId)}.json")
+
+    private companion object {
+        val processLocks = ConcurrentHashMap<Path, ReentrantLock>()
+    }
 
     private fun digest(value: String) = MessageDigest.getInstance("SHA-256")
         .digest(value.toByteArray(Charsets.UTF_8))
