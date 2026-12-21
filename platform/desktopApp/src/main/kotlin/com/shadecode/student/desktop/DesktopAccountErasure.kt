@@ -1,6 +1,6 @@
 package com.shadecode.student.desktop
 
-internal data class DesktopFileErasureResult(
+data class DesktopFileErasureResult(
     val deletedRecords: Int,
     val unresolvedRecords: Int,
 )
