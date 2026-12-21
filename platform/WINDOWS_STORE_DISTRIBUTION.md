@@ -58,6 +58,8 @@ Keep package identity values in repository variables or non-secret CI configurat
 
 The initial Store package should target the architecture actually built and tested. Add ARM64 only after a real ARM64 build and runtime test; do not advertise unsupported architectures.
 
+The Windows Native Foundation workflow also builds and validates a CI-only MSIX using a clearly fake package identity. That artifact proves packaging mechanics only; it must never be submitted to Partner Center. The manual `Windows Store MSIX package` workflow accepts the real reserved identity after account setup.
+
 ## Direct distribution lane
 
 The current MSI/EXE workflow remains useful for internal testing and later direct downloads. It is not automatically a public release:
