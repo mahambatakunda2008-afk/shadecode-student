@@ -57,3 +57,18 @@ The production Store identity, publisher certificate, Partner Center reservation
 ## Release decision
 
 **Do not describe this checkpoint as a public release.** The PR remains draft and unmerged. No production deployment, Microsoft Store submission, or Google Play publication was performed by these validation runs.
+
+## Windows reminder delivery implementation update
+
+A follow-up implementation is now committed on this PR:
+
+- Future study reminders are registered as per-reminder Windows Task Scheduler jobs under the current interactive user.
+- A small PowerShell helper uses the Windows notification-area balloon API to display the reminder while Shadecode Student is closed.
+- Reminder payloads stay in the user's local application-data directory. Task names are stable hashes of learner and session identifiers rather than exposing those identifiers.
+- On app startup and during the running reminder poll, a delivery marker prevents a reminder already shown by Windows from being surfaced a second time inside the app.
+- Cancellation and session completion remove the corresponding scheduled task and local payload.
+
+**Validation status:** source and tests are committed, but this implementation is not yet release-verified. The Windows CI build/test run must pass, and an interactive Windows test must confirm scheduling, display while the app is closed, cancellation, rescheduling, and recovery after sleep/sign-out.
+
+**Platform limitation:** this first implementation uses the Windows notification-area balloon mechanism, not a packaged-app Windows toast with Action Center history. Task Scheduler can defer a missed task until the user signs in, but it cannot guarantee delivery while the PC is powered off or override Windows notification suppression.
+
