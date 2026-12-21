@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { offlineStorage } from "./storage";
 import {
   isOfflineContentOwnedBy,
   isOfflineLessonOwnedBy,
@@ -29,5 +30,12 @@ describe("offline data ownership boundaries", () => {
   it("uses distinct storage keys for different owners of the same lesson", () => {
     expect(offlineLessonKey("account-a", "lesson-1")).not.toBe(offlineLessonKey("account-b", "lesson-1"));
     expect(offlineContentKey("account-a", "lesson-1")).not.toBe(offlineContentKey("account-b", "lesson-1"));
+  });
+});
+
+
+describe("offline storage erasure guard", () => {
+  it("rejects cleanup without an exact owner before opening IndexedDB", async () => {
+    await expect(offlineStorage.clearUser("")).rejects.toThrow("Clearing offline storage requires an exact user ID");
   });
 });
