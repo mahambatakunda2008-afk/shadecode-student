@@ -16,6 +16,7 @@ import { clearOwnedProjects } from "@/lib/projects/localProjectRepository";
 import { clearLocalProjects } from "./projectStore";
 import { clearProjectRecovery } from "@/lib/projects/recovery";
 import { clearProjectStudioCache } from "@/lib/projects/store";
+import { clearLocalRecordsByOwner } from "./indexedDb";
 
 export interface LocalAccountErasureReport {
   accountId: string;
@@ -29,6 +30,7 @@ export interface LocalAccountErasureReport {
   offlineProjectRecords: number | null;
   projectRecoverySnapshots: number | null;
   projectStudioCacheCleared: boolean;
+  genericProjectRecords: number | null;
   offlineStorage: { lessons: number; notes: number; quizzes: number; progress: number; tasks: number; subjects: number } | null;
   serviceWorkerCachesCleared: boolean;
   failures: string[];
@@ -46,7 +48,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
   // to finish before any owner-scoped data is removed.
   await offlineSync.pauseForAccountErasure(userId);
 
-  const [localFirstResult, mutationResult, offlineResult, cortexResult, dashboardResult, projectResult, offlineProjectResult, recoveryResult, projectCacheResult, workerResult] = await Promise.allSettled([
+  const [localFirstResult, mutationResult, offlineResult, cortexResult, dashboardResult, projectResult, offlineProjectResult, recoveryResult, projectCacheResult, genericProjectResult, workerResult] = await Promise.allSettled([
     localFirstDB.clearUser(userId),
     mutationQueue.clearOwner(userId),
     offlineStorage.clearUser(userId),
@@ -56,6 +58,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
     clearLocalProjects(userId),
     clearProjectRecovery(userId),
     Promise.resolve().then(() => clearProjectStudioCache(userId)),
+    clearLocalRecordsByOwner(userId, "student-project"),
     clearAccountServiceWorkerData(),
   ]);
   // Release the exclusive lock, but keep the durable marker and in-page pause.
@@ -71,6 +74,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
   const offlineProjectRecords = offlineProjectResult.status === "fulfilled" ? offlineProjectResult.value : null;
   const projectRecoverySnapshots = recoveryResult.status === "fulfilled" ? recoveryResult.value : null;
   const projectStudioCacheCleared = projectCacheResult.status === "fulfilled" && projectCacheResult.value;
+  const genericProjectRecords = genericProjectResult.status === "fulfilled" ? genericProjectResult.value : null;
   const serviceWorkerCachesCleared = workerResult.status === "fulfilled" && workerResult.value;
   const failures: string[] = [];
   if (localFirstResult.status === "rejected") failures.push(`Local-first store cleanup: ${errorMessage(localFirstResult.reason)}`);
@@ -82,6 +86,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
   if (offlineProjectResult.status === "rejected") failures.push(`Offline project record cleanup: ${errorMessage(offlineProjectResult.reason)}`);
   if (recoveryResult.status === "rejected") failures.push(`Project recovery cleanup: ${errorMessage(recoveryResult.reason)}`);
   if (projectCacheResult.status === "rejected" || !projectStudioCacheCleared) failures.push("Project Studio account cache was not confirmed cleared");
+  if (genericProjectResult.status === "rejected") failures.push(`Generic project record cleanup: ${errorMessage(genericProjectResult.reason)}`);
   if (workerResult.status === "rejected") failures.push(`Service-worker cache cleanup: ${errorMessage(workerResult.reason)}`);
   if (!serviceWorkerCachesCleared) failures.push("Service-worker private caches were not confirmed cleared");
 
@@ -109,6 +114,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
     offlineProjectRecords,
     projectRecoverySnapshots,
     projectStudioCacheCleared,
+    genericProjectRecords,
     offlineStorage: offline,
     serviceWorkerCachesCleared,
     failures,
