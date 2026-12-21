@@ -19,7 +19,7 @@ This is an implementation audit, not a claim that every browser-managed copy or 
 | Project recovery snapshots | `ownerId` field and owner index | Exact-owner cleanup | Owner-scoped |
 | Generic local project records | Optional `ownerId`; new writes use exact owner | Exact-owner cleanup; legacy ownerless rows preserved | Forward migration |
 | Project Studio localStorage cache | Account-specific v2 key | Exact account key removed | Owner-scoped |
-| Service-worker private caches | Cache class is private/account-derived rather than row-indexed | Explicit service-worker clear handshake; static shell retained | Cleanup acknowledged or reported unresolved |
+| Service-worker private caches, including downloaded lesson assets | Shared cache buckets, not per-row account indexed | Explicit service-worker clear handshake deletes page, RSC, lesson-page and lesson-asset caches; immutable static shell retained | Cleanup acknowledged or reported unresolved |
 
 ## Legacy data that is deliberately preserved
 
@@ -36,11 +36,11 @@ The following formats do not carry a trustworthy account owner. They must not be
 
 A separate review-and-import flow is required before any ownerless project or learning data can be attached to an account.
 
-## Newly confirmed legacy queue boundary
+## Service-worker cache boundary\n\nThe service worker's `CLEAR_ACCOUNT_DATA` handler explicitly deletes `shadecode-pages-v10`, `shadecode-rsc-keyed-v10`, `shadecode-lesson-pages-v1` and `shadecode-lesson-assets-v1`. It retains `shadecode-static-v9` so the application shell remains available. The service-worker test exercises this distinction and expects only the static cache to survive. Ordinary sign-out intentionally has a different policy and retains downloaded lesson assets; account erasure does not.\n\n## Newly confirmed legacy queue boundary
 
 `src/lib/offline/syncQueue.ts` stores mutations under the single global localStorage key `shadecode:offline:mutations:v1`. Its `LocalMutation` shape contains an ID, entity, operation, payload and timestamp, but no owner ID. Its read, enqueue and acknowledge functions therefore cannot safely filter records by account.
 
-**Decision:** do not add this queue to account-erasure deletion and do not infer ownership from the currently authenticated session. Before changing it, trace every producer, consumer and acknowledgement path. If it is still an active path, migrate new writes to an explicit owner-bearing format and provide a deliberate disposition for old ownerless entries. If it is retired, document that with call-site evidence before removing it in a separate change.
+**Decision:** do not add this queue to account-erasure deletion and do not infer ownership from the currently authenticated session. A focused source review has not yet established any production call site for its three exports, but the repository-wide call-site trace is not complete. Before changing it, finish tracing producers, consumers, dynamic imports and indirect re-exports. If it is still active, migrate new writes to an explicit owner-bearing format and provide a deliberate disposition for old ownerless entries. If it is retired, document that with complete call-site evidence before removing it in a separate change.
 
 The primary durable sync path in `src/lib/offline/mutationQueue.ts` is a different queue and already carries exact `ownerId` ownership. Do not confuse the two stores.
 
