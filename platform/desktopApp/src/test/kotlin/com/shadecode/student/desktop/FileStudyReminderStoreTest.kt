@@ -53,9 +53,9 @@ class FileStudyReminderStoreTest {
         runBlocking {
             assertEquals(listOf(reminder), reopened.list("learner-a"))
             assertEquals(listOf(reminder), reopened.due("learner-a", 10_000L))
-            val claimed = reopened.claimDue("learner-a", 10_000L)
-            assertEquals(listOf(reminder), claimed)
-            reopened.markDelivered("learner-a", "session-1", 10_001L)
+            val claimed = reopened.claimDue("learner-a", 10_000L).single()
+            assertEquals(reminder.sessionId, claimed.sessionId)
+            reopened.markDelivered("learner-a", "session-1", requireNotNull(claimed.claimToken), 10_001L)
             assertTrue(reopened.due("learner-a", 30_000L).isEmpty())
             assertTrue(reopened.list("learner-a").isEmpty())
             assertTrue(reopened.due("learner-b", 30_000L).isEmpty())
@@ -135,9 +135,18 @@ class FileStudyReminderStoreTest {
         val reminder = DesktopStudyReminder("learner-a", "session-lease", "Biology", 40_000L, 20_000L)
         runBlocking {
             store.schedule(reminder)
-            assertEquals(listOf(reminder), store.claimDue("learner-a", 20_000L, leaseDurationMillis = 5_000L))
+            val firstClaim = store.claimDue("learner-a", 20_000L, leaseDurationMillis = 5_000L).single()
+            assertEquals(reminder.sessionId, firstClaim.sessionId)
             assertTrue(store.claimDue("learner-a", 24_999L, leaseDurationMillis = 5_000L).isEmpty())
-            assertEquals(listOf(reminder), store.claimDue("learner-a", 25_000L, leaseDurationMillis = 5_000L))
+            val secondClaim = store.claimDue("learner-a", 25_000L, leaseDurationMillis = 5_000L).single()
+            assertTrue(firstClaim.claimToken != secondClaim.claimToken)
+
+            // A stale worker must not acknowledge or release the replacement worker's lease.
+            store.markDelivered("learner-a", reminder.sessionId, requireNotNull(firstClaim.claimToken), 25_001L)
+            store.releaseClaim("learner-a", reminder.sessionId, requireNotNull(firstClaim.claimToken))
+            assertTrue(store.claimDue("learner-a", 25_002L, leaseDurationMillis = 5_000L).isEmpty())
+            store.markDelivered("learner-a", reminder.sessionId, requireNotNull(secondClaim.claimToken), 25_003L)
+            assertTrue(store.list("learner-a").isEmpty())
         }
     }
 
@@ -147,9 +156,11 @@ class FileStudyReminderStoreTest {
         val reminder = DesktopStudyReminder("learner-a", "session-retry", "Chemistry", 40_000L, 20_000L)
         runBlocking {
             store.schedule(reminder)
-            assertEquals(listOf(reminder), store.claimDue("learner-a", 20_000L))
-            store.releaseClaim("learner-a", reminder.sessionId)
-            assertEquals(listOf(reminder), store.claimDue("learner-a", 20_001L))
+            val claim = store.claimDue("learner-a", 20_000L).single()
+            store.releaseClaim("learner-a", reminder.sessionId, requireNotNull(claim.claimToken))
+            val retry = store.claimDue("learner-a", 20_001L).single()
+            assertEquals(reminder.sessionId, retry.sessionId)
+            assertTrue(claim.claimToken != retry.claimToken)
         }
     }
 
@@ -167,7 +178,9 @@ class FileStudyReminderStoreTest {
         runBlocking {
             val store = FileStudyReminderStore(root)
             assertEquals("old", store.list(learnerId).single().sessionId)
-            assertEquals(1, store.claimDue(learnerId, 20_000L).size)
+            val claim = store.claimDue(learnerId, 20_000L).single()
+            assertEquals("old", claim.sessionId)
+            assertTrue(!claim.claimToken.isNullOrBlank())
         }
     }
 
