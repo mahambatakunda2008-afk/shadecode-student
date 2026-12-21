@@ -30,6 +30,11 @@ create table public.project_milestones(id uuid primary key,user_id uuid not null
 create table public.focus_sessions(id uuid primary key,user_id uuid not null,duration_minutes integer not null);
 create table public.cortex_events(id uuid primary key,user_id uuid not null,type text not null,data jsonb not null default '{}'::jsonb);
 
+-- Reproduce the live broad table grants discovered during the 2026-12-21 audit.
+grant truncate on public.tasks, public.subjects, public.learn_lessons, public.projects,
+  public.project_evidence, public.project_milestones, public.focus_sessions, public.cortex_events
+to anon, authenticated, service_role;
+
 create or replace function public.freeze_account_for_deletion(p_user_id uuid)
 returns boolean
 language plpgsql security definer set search_path=pg_catalog,public
