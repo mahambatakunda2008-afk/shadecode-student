@@ -41,6 +41,13 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v5
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check deletion Edge Functions
+        run: |
+          deno check --no-lock supabase/functions/request-account-deletion/index.ts
+          deno check --no-lock supabase/functions/process-account-deletion-queue/index.ts
       - name: Locate PostgreSQL client in service container
         run: |
           POSTGRES_CONTAINER="$(docker ps -q --filter ancestor=postgres:17 | head -n 1)"
