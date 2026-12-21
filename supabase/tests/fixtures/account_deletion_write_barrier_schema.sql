@@ -1,0 +1,42 @@
+create extension if not exists dblink;
+
+do $$
+begin
+  if not exists (select 1 from pg_roles where rolname='anon') then create role anon nologin; end if;
+  if not exists (select 1 from pg_roles where rolname='authenticated') then create role authenticated nologin; end if;
+  if not exists (select 1 from pg_roles where rolname='service_role') then create role service_role nologin; end if;
+end $$;
+
+create schema if not exists auth;
+create or replace function auth.uid()
+returns uuid language sql stable
+as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+create or replace function auth.role()
+returns text language sql stable
+as $$ select nullif(current_setting('request.jwt.claim.role',true),'') $$;
+
+create table public.account_deletion_lifecycle (
+  user_id uuid primary key,
+  state text not null check(state='frozen'),
+  frozen_at timestamptz not null default now()
+);
+
+create table public.tasks(id uuid primary key,user_id uuid not null,title text not null,completed boolean not null default false);
+create table public.subjects(id uuid primary key,user_id uuid not null,name text not null);
+create table public.learn_lessons(id uuid primary key,user_id uuid not null,subject_id uuid,title text not null,progress integer not null default 0);
+create table public.projects(id uuid primary key,user_id uuid not null,title text not null);
+create table public.project_evidence(id uuid primary key,user_id uuid not null,project_id uuid,title text not null);
+create table public.project_milestones(id uuid primary key,user_id uuid not null,project_id uuid,title text not null);
+create table public.focus_sessions(id uuid primary key,user_id uuid not null,duration_minutes integer not null);
+create table public.cortex_events(id uuid primary key,user_id uuid not null,type text not null,data jsonb not null default '{}'::jsonb);
+
+create or replace function public.freeze_account_for_deletion(p_user_id uuid)
+returns boolean
+language plpgsql security definer set search_path=pg_catalog,public
+as $$
+begin
+  perform pg_advisory_xact_lock(hashtextextended(p_user_id::text,928374));
+  insert into public.account_deletion_lifecycle(user_id,state)
+  values(p_user_id,'frozen') on conflict(user_id) do nothing;
+  return true;
+end $$;
