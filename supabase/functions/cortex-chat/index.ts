@@ -181,6 +181,33 @@ async function requestProvider(
   return null;
 }
 
+async function readBoundedRequestBody(
+  request: Request,
+  maxBytes: number,
+): Promise<{ raw: string; tooLarge: boolean }> {
+  const reader = request.body?.getReader();
+  if (!reader) return { raw: "", tooLarge: false };
+  const decoder = new TextDecoder();
+  let bytesRead = 0;
+  let raw = "";
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytesRead += value.byteLength;
+      if (bytesRead > maxBytes) {
+        await reader.cancel();
+        return { raw: "", tooLarge: true };
+      }
+      raw += decoder.decode(value, { stream: true });
+    }
+    raw += decoder.decode();
+    return { raw, tooLarge: false };
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 const REQUEST_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function contractError(requestId: string, code: "unauthorized" | "invalid_request" | "rate_limited" | "provider_unavailable" | "timeout" | "internal_error", message: string, retryable: boolean, status: number): Response {
@@ -208,12 +235,13 @@ Deno.serve(async (req: Request) => {
 
   let raw: string;
   try {
-    raw = await req.text();
+    const bounded = await readBoundedRequestBody(req, MAX_BODY_BYTES);
+    if (bounded.tooLarge) {
+      return contractError(requestId, "invalid_request", "Request is too large.", false, 413);
+    }
+    raw = bounded.raw;
   } catch {
     return contractError(requestId, "invalid_request", "Expected a valid JSON request.", false, 400);
-  }
-  if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) {
-    return contractError(requestId, "invalid_request", "Request is too large.", false, 413);
   }
 
   let parsedBody: unknown;
