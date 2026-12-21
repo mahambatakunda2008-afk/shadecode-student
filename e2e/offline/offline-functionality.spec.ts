@@ -473,7 +473,17 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
       break;
     }
     const previousProgress = await retakeFinalProgress.getAttribute("aria-valuenow");
-    await retakeFinalProgression.click();
+    if (question === 0) {
+      // Fire two click events in the same task. The synchronous progression
+      // lock must accept only the first and advance exactly one question.
+      await retakeFinalProgression.evaluate((button) => {
+        button.click();
+        button.click();
+      });
+      await expect(page.getByText(/^2 \/ \d+$/)).toBeVisible({ timeout: 15_000 });
+    } else {
+      await retakeFinalProgression.click();
+    }
     await expect.poll(() => retakeFinalProgress.getAttribute("aria-valuenow"), { timeout: 15_000 })
       .not.toBe(previousProgress);
     await expect.poll(async () => ({
