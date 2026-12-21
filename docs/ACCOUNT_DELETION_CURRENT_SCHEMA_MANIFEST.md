@@ -794,6 +794,8 @@ The migration has not been applied to the live Supabase project. The SQL contrac
 
 This first tranche's isolated contract now exercises one direct-write/freeze serialization race, but that test is still pending and does not prove every direct REST writer or trigger/cascade path. It also does not fence every active Edge Function, SECURITY DEFINER RPC, external ingress, local device queue or service-role path. The full table/writer inventory and cleanup worker remain blocked.
 
+The web focus-completion route and Cortex event ingress now translate the stable frozen-account database error into HTTP 423 `ACCOUNT_FROZEN`, including the separate mastery-projection path. This gives clients a terminal lifecycle signal instead of treating a frozen account as a generic retryable server error.
+
 Status: **IMPLEMENTED IN BRANCH; FIRST-TRANCHE CONTRACT PASSED; NOT DEPLOYED; NOT A COMPLETE ACCOUNT FREEZE**.
 
 
