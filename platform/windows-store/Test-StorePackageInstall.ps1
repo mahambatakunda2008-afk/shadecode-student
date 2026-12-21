@@ -87,6 +87,27 @@ try {
     }
 
     Write-Host "PASS: MSIX signed, signature verified, installed, and application process observed (PID $($process.Id))."
+
+    # Prove removal succeeds on the success path instead of silently relying on finally cleanup.
+    Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+    Wait-Process -Id $process.Id -Timeout 10 -ErrorAction SilentlyContinue
+    $process = $null
+    Remove-AppxPackage -Package $installedPackage.PackageFullName -ErrorAction Stop
+
+    $uninstallDeadline = (Get-Date).AddSeconds(15)
+    do {
+        Start-Sleep -Seconds 1
+        $remainingPackage = Get-AppxPackage -Name $IdentityName -ErrorAction SilentlyContinue |
+            Where-Object { $_.Publisher -eq $Publisher } |
+            Sort-Object Version -Descending |
+            Select-Object -First 1
+    } while ($remainingPackage -and (Get-Date) -lt $uninstallDeadline)
+
+    if ($remainingPackage) {
+        throw "MSIX uninstall command returned, but the package is still registered: $($remainingPackage.PackageFullName)"
+    }
+    $installedPackage = $null
+    Write-Host "PASS: MSIX package was removed and is no longer registered."
 }
 finally {
     if ($process) {
