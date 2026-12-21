@@ -862,4 +862,11 @@ The live `user_id` + table-grant inventory still shows other user-related tables
 - `platform_group_members`, `platform_institution_members` and `school_announcement_recipients` are shared relationship/recipient snapshots. Keep their separate retention/cascade policies; do not treat them as ordinary private rows.
 - `user_roles` is an authorization surface. The role-assignment retention migration addresses attribution, but freezing/revoking roles needs a separate authorization-safe contract.
 
-The migration's global TRUNCATE revocation protects these public tables against TRUNCATE and TRUNCATE ... CASCADE, but does not itself block row-level INSERT/UPDATE/DELETE on the unguarded tables above. They remain part of the full 95-table writer inventory and worker blocker.
+The latest live non-null `user_id` inventory now leaves only five public tables outside the 61-table generic/custom row barrier:
+
+- `exam_completion_outbox`: separately protected by the atomic exam outbox lifecycle migration and its claim/process/finish RPC contract; do not put it under the generic delete-only trigger because the atomic processor must mark frozen jobs cancelled.
+- `platform_group_members` and `platform_institution_members`: shared relationship rows, handled by the membership/relationship retention contract.
+- `school_announcement_recipients`: shared announcement recipient/read-state snapshot, retain its own school-record policy.
+- `user_roles`: authorization surface; attribution retention is handled separately, and role revocation needs its own authorization-safe contract.
+
+The remaining unguarded `user_id` tables are primarily nullable-owner analytics/shared records listed above. The migration's global TRUNCATE revocation protects public tables against TRUNCATE and TRUNCATE ... CASCADE, but does not itself block row-level INSERT/UPDATE/DELETE on those unguarded nullable/shared tables. They remain part of the full 95-table writer inventory and worker blocker.
