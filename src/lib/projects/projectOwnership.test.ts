@@ -39,6 +39,17 @@ describe("Project Studio account ownership contract", () => {
     expect(store).toContain('IDBKeyRange.only(ownerId)');
   });
 
+  it("scopes generic project repository records and owner-indexes the generic local database", () => {
+    const database = read("src/lib/offline/indexedDb.ts");
+    const repository = read("src/lib/projects/projectRepository.ts");
+    expect(database).toContain('const DB_VERSION = 2');
+    expect(database).toContain('createIndex(OWNER_INDEX, OWNER_INDEX');
+    expect(database).toContain('clearLocalRecordsByOwner(ownerId: string');
+    expect(repository).toContain('ownerId,');
+    expect(repository).toContain('getLocalRecordForOwner(key(projectId), ownerId)');
+    expect(repository).toContain('deleteLocalRecordIfOwned(key(projectId), ownerId)');
+  });
+
   it("requires project mutations to match the authenticated owner", () => {
     const sync = read("src/lib/projects/sharedSync.ts");
     expect(sync).toContain('project.ownerId !== ownerId');
