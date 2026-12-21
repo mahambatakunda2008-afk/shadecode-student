@@ -16,7 +16,12 @@ revoke truncate on table
   public.project_evidence,
   public.project_milestones,
   public.focus_sessions,
-  public.cortex_events
+  public.cortex_events,
+  public.topic_mastery,
+  public.canonical_learning_projection_ledger,
+  public.learner_curriculum_objective_progress,
+  public.recommendation_cache_versions,
+  public.recommendation_cache_invalidation_events
 from anon, authenticated, service_role;
 
 create schema if not exists account_deletion_private;
@@ -163,4 +168,26 @@ for each row execute function public.enforce_account_deletion_write_barrier();
 
 drop trigger if exists account_deletion_write_barrier on public.cortex_events;
 create trigger account_deletion_write_barrier before insert or update or delete on public.cortex_events
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+-- Derived per-user learning state and projection ledgers are written by
+-- SECURITY DEFINER/service-role code and must share the same lifecycle fence.
+drop trigger if exists account_deletion_write_barrier on public.topic_mastery;
+create trigger account_deletion_write_barrier before insert or update or delete on public.topic_mastery
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.canonical_learning_projection_ledger;
+create trigger account_deletion_write_barrier before insert or update or delete on public.canonical_learning_projection_ledger
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.learner_curriculum_objective_progress;
+create trigger account_deletion_write_barrier before insert or update or delete on public.learner_curriculum_objective_progress
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.recommendation_cache_versions;
+create trigger account_deletion_write_barrier before insert or update or delete on public.recommendation_cache_versions
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.recommendation_cache_invalidation_events;
+create trigger account_deletion_write_barrier before insert or update or delete on public.recommendation_cache_invalidation_events
 for each row execute function public.enforce_account_deletion_write_barrier();
