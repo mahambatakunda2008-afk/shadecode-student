@@ -28,7 +28,7 @@ function progressRecordId(userId: string, lessonId: string): string { return `pr
 
 
 export class OfflineSync {
-  private syncInProgress = false;
+  private syncInProgress = false;\n  private pausedForAccountDeletion = false;\n  private syncIdleWaiters: Array<() => void> = [];
   private syncInterval: ReturnType<typeof setInterval> | null = null;
   private onlineHandler: (() => void) | null = null;
   startAutoSync(): void { if (this.syncInterval) return; if (typeof window !== "undefined") { this.onlineHandler = () => void this.syncAll(); window.addEventListener("online", this.onlineHandler); } this.syncInterval = setInterval(() => { if (typeof navigator !== "undefined" && navigator.onLine) void this.syncAll(); }, 30000); }
