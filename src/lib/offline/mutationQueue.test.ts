@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assertMutationOwner, isMutationReady, isSameMutationIntent, retryDelayMs, waitForMutationTransaction, type OfflineMutation } from "./mutationQueue";
+import { assertMutationOwner, isMutationReady, isSameMutationIntent, retryDelayMs, waitForMutationTransaction, mutationQueue, type OfflineMutation } from "./mutationQueue";
 
 const mutation = (overrides: Partial<OfflineMutation> = {}): OfflineMutation => ({
   id: "m1",
@@ -70,6 +70,19 @@ describe("offline mutation ownership", () => {
 
   it("does not allow owner cleanup without an exact account ID", () => {
     expect(() => assertMutationOwner("", { id: "task-1" })).toThrow("Offline mutation requires an authenticated owner");
+  });
+  it("blocks new queue writes after an account owner is paused for erasure", async () => {
+    mutationQueue.pauseOwner("u-delete");
+    try {
+      await expect(mutationQueue.enqueue({
+        ownerId: "u-delete",
+        operation: "create",
+        store: "tasks",
+        payload: { id: "task-delete", user_id: "u-delete" },
+      })).rejects.toThrow("Offline mutations are paused for account erasure");
+    } finally {
+      mutationQueue.resumeOwner("u-delete");
+    }
   });
 });
 
