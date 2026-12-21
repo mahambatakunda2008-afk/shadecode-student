@@ -16,7 +16,8 @@ if ($Publisher -notmatch '^CN=.+$') {
     throw "Publisher must match the package manifest publisher."
 }
 
-$windowsKit = Join-Path \${env:ProgramFiles(x86)} "Windows Kits\10\bin"
+$programFilesX86 = [Environment]::GetEnvironmentVariable("ProgramFiles(x86)")
+$windowsKit = Join-Path $programFilesX86 "Windows Kits\10\bin"
 $signTool = Get-ChildItem -Path $windowsKit -Filter "signtool.exe" -File -Recurse |
     Where-Object { $_.FullName -match '\\x64\\signtool\.exe$' } |
     Sort-Object LastWriteTime -Descending |
@@ -90,6 +91,12 @@ try {
 finally {
     if ($process) {
         Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+    }
+    if (-not $installedPackage) {
+        $installedPackage = Get-AppxPackage -Name $IdentityName -ErrorAction SilentlyContinue |
+            Where-Object { $_.Publisher -eq $Publisher } |
+            Sort-Object Version -Descending |
+            Select-Object -First 1
     }
     if ($installedPackage) {
         Remove-AppxPackage -Package $installedPackage.PackageFullName -ErrorAction SilentlyContinue
