@@ -38,6 +38,16 @@ jobs:
       - name: Test Windows local learning storage
         working-directory: platform
         run: gradle :desktopApp:test --no-daemon
+      - name: Upload Windows local learning test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-local-learning-test-reports-${{ github.run_number }}
+          path: |
+            platform/desktopApp/build/reports/tests/test/**
+            platform/desktopApp/build/test-results/test/**
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Compile native Windows desktop app
         working-directory: platform
         run: gradle :desktopApp:compileKotlin --no-daemon
