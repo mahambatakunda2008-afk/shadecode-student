@@ -54,11 +54,27 @@ insert into public.exam_results(id,user_id,subject,attempt_id,score) values('540
 insert into public.export_logs(id,user_id,export_type,source_id,format,metadata) values('54000000-0000-0000-0000-000000000007','10000000-0000-0000-0000-000000000001','results','result-A','json','{"personal":true}');
 insert into public.feedback(id,user_id,type,message) values('54000000-0000-0000-0000-000000000008','10000000-0000-0000-0000-000000000001','product','Private feedback A');
 insert into public.survey_responses(id,survey_id,user_id,anonymous_id,answers) values('54000000-0000-0000-0000-000000000009','55000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','browser-A','{"answer":"A private answer"}');
-insert into public.ai_anomalies(id,user_id,description) values('54000000-0000-0000-0000-000000000014','10000000-0000-0000-0000-000000000001','Per-user anomaly description');
 select set_config('request.jwt.claim.sub','',false);
 select set_config('request.jwt.claim.role','anon',false);
 insert into public.feedback(id,user_id,type,message) values('54000000-0000-0000-0000-000000000015',null,'product','Anonymous feedback');
 insert into public.exam_results(id,user_id,subject,attempt_id,score) values('54000000-0000-0000-0000-000000000016',null,'Math','anonymous-attempt',50);
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000004',false);
+select set_config('request.jwt.claim.role','authenticated',false);
+set role authenticated;
+insert into public.ai_anomalies(id,user_id,description) values('54000000-0000-0000-0000-000000000014','10000000-0000-0000-0000-000000000001','Per-user anomaly description');
+reset role;
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+set role authenticated;
+do $barrier$
+declare v_rejected boolean:=false;
+begin
+  begin
+    insert into public.ai_anomalies(id,user_id,description) values('54000000-0000-0000-0000-000000000024','10000000-0000-0000-0000-000000000001','Non-admin write');
+  exception when others then v_rejected:=true;
+  end;
+  if not v_rejected then raise exception 'Non-admin was able to write ai_anomalies'; end if;
+end $barrier$;
+reset role;
 select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 select set_config('request.jwt.claim.role','authenticated',false);
 
@@ -361,6 +377,24 @@ insert into public.traction_events(id,user_id,anonymous_id,session_id,name,path,
 insert into public.insights_archive(id,user_id,title,content,metadata) values('54000000-0000-0000-0000-000000000022','10000000-0000-0000-0000-000000000002','B insight','B archive','{}');
 insert into public.challenge_attempts(id,user_id,user_name,percentage) values('54000000-0000-0000-0000-000000000023','10000000-0000-0000-0000-000000000002','Learner B',90);
 
+
+-- An admin may write an anomaly for another active account, but not after that
+-- target account has been frozen for deletion.
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000004',false);
+select set_config('request.jwt.claim.role','authenticated',false);
+set role authenticated;
+do $barrier$
+begin
+  begin
+    insert into public.ai_anomalies(id,user_id,description) values('54100000-0000-0000-0000-000000000024','10000000-0000-0000-0000-000000000001','Frozen target');
+    raise exception 'Admin anomaly write for frozen account unexpectedly succeeded';
+  exception when others then
+    if sqlerrm<>'Account is frozen' then raise; end if;
+  end;
+end $barrier$;
+reset role;
+select set_config('request.jwt.claim.sub','',false);
+select set_config('request.jwt.claim.role','service_role',false);
 
 -- Service-role nullable-owner writers must also be blocked for frozen accounts.
 do $barrier$
