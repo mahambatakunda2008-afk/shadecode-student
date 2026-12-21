@@ -212,6 +212,7 @@ class AndroidLocalLearningStoreTest {
             assertThrows(IllegalArgumentException::class.java) {
                 runBlocking { store.listProgress("learner-b") }
             }
+            Unit // JUnit 4 test methods must return void, not the exception from assertThrows.
         } finally {
             db.close()
         }
