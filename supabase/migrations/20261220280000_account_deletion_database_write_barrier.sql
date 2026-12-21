@@ -5,6 +5,20 @@
 -- This is intentionally a narrow first tranche. Do not add shared/institutional
 -- tables until their ownership and trigger/cascade behavior are classified.
 
+
+-- TRUNCATE does not fire row-level triggers and bypasses RLS. Remove it from
+-- client and service roles on every guarded table; cleanup uses exact-row DELETE.
+revoke truncate on table
+  public.tasks,
+  public.subjects,
+  public.learn_lessons,
+  public.projects,
+  public.project_evidence,
+  public.project_milestones,
+  public.focus_sessions,
+  public.cortex_events
+from anon, authenticated, service_role;
+
 create schema if not exists account_deletion_private;
 revoke all on schema account_deletion_private from public, anon, authenticated;
 
