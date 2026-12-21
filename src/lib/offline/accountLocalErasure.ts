@@ -67,6 +67,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
 
   const unresolvedStores = [
     "Legacy unowned offline stores are preserved because their records cannot be attributed safely to this account.",
+    "The legacy localStorage mutation queue has no verified owner field and is preserved rather than assigned to the active account.",
     "Local Project Studio records have no verified owner field or owner index and are preserved pending a schema-safe ownership migration.",
     "Legacy project recovery snapshots do not carry a verified owner field and are preserved.",
     "Legacy Cortex Verify attempts in the v1 unowned store are preserved because their owner cannot be established.",
