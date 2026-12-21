@@ -386,6 +386,23 @@ declare
   v_frozen boolean;
   v_permitted boolean;
 begin
+  -- A private permit created by the trusted Auth BEFORE DELETE trigger is
+  -- sufficient for this exact row deletion, regardless of the caller role.
+  if tg_op='DELETE' then
+    v_owner_text := to_jsonb(OLD)->>'user_id';
+    begin
+      v_owner := nullif(v_owner_text, '')::uuid;
+    exception when invalid_text_representation then
+      raise exception 'Invalid account identity in exam_logs';
+    end;
+    if v_owner is not null and exists (
+      select 1 from account_deletion_private.cleanup_permits p
+      where p.transaction_id=txid_current() and p.user_id=v_owner and p.operation='DELETE'
+    ) then
+      return OLD;
+    end if;
+  end if;
+
   if coalesce(auth.role(), '') <> 'service_role' then
     raise exception 'Service role required';
   end if;
