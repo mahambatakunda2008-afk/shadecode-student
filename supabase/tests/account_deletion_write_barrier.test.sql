@@ -54,6 +54,14 @@ insert into public.exam_results(id,user_id,subject,attempt_id,score) values('540
 insert into public.export_logs(id,user_id,export_type,source_id,format,metadata) values('54000000-0000-0000-0000-000000000007','10000000-0000-0000-0000-000000000001','results','result-A','json','{"personal":true}');
 insert into public.feedback(id,user_id,type,message) values('54000000-0000-0000-0000-000000000008','10000000-0000-0000-0000-000000000001','product','Private feedback A');
 insert into public.survey_responses(id,survey_id,user_id,anonymous_id,answers) values('54000000-0000-0000-0000-000000000009','55000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','browser-A','{"answer":"A private answer"}');
+insert into public.ai_anomalies(id,user_id,description) values('54000000-0000-0000-0000-000000000014','10000000-0000-0000-0000-000000000001','Per-user anomaly description');
+insert into public.exam_logs(id,user_id) values('52000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001');
+select set_config('request.jwt.claim.sub','',false);
+select set_config('request.jwt.claim.role','anon',false);
+insert into public.feedback(id,user_id,type,message) values('54000000-0000-0000-0000-000000000015',null,'product','Anonymous feedback');
+insert into public.exam_results(id,user_id,subject,attempt_id,score) values('54000000-0000-0000-0000-000000000016',null,'Math','anonymous-attempt',50);
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+select set_config('request.jwt.claim.role','authenticated',false);
 
 insert into public.topic_mastery(id,user_id) values('28000000-0000-0000-0000-000000000010','10000000-0000-0000-0000-000000000001');
 insert into public.daily_focus(id,user_id) values('43000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
@@ -291,6 +299,17 @@ begin
   if v_failed <> 71 then raise exception 'Expected seventy-one frozen write rejections, got %',v_failed; end if;
 end $barrier$;
 
+-- A signed-in user cannot evade lifecycle ownership by submitting an ownerless row.
+do $barrier$
+begin
+  begin
+    insert into public.feedback(id,user_id,type,message) values('54100000-0000-0000-0000-000000000099',null,'product','anonymous bypass');
+    raise exception 'Authenticated ownerless feedback unexpectedly succeeded';
+  exception when others then
+    if sqlerrm <> 'Anonymous record cannot be written by an authenticated user' then raise; end if;
+  end;
+end $barrier$;
+
 -- B is unaffected.
 select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
 insert into public.tasks values('20000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000002','B task',false);
@@ -309,6 +328,10 @@ insert into public.ai_usage_logs(id,user_id,session_id,request_metadata,response
 insert into public.traction_events(id,user_id,anonymous_id,session_id,name,path,properties,client_event_id) values('54000000-0000-0000-0000-000000000011','10000000-0000-0000-0000-000000000001','anon-A','session-A','lesson.opened','/learn','{"private":true}','event-A');
 insert into public.insights_archive(id,user_id,title,content,metadata) values('54000000-0000-0000-0000-000000000012','10000000-0000-0000-0000-000000000001','Private insight','Archive content','{"secret":true}');
 insert into public.challenge_attempts(id,user_id,user_name,percentage) values('54000000-0000-0000-0000-000000000013','10000000-0000-0000-0000-000000000001','Learner A',88);
+insert into public.ai_usage_logs(id,user_id,session_id,request_metadata,response_metadata) values('54000000-0000-0000-0000-000000000020','10000000-0000-0000-0000-000000000002','session-B','{"prompt":"B prompt"}','{"response":"B response"}');
+insert into public.traction_events(id,user_id,anonymous_id,session_id,name,path,properties,client_event_id) values('54000000-0000-0000-0000-000000000021','10000000-0000-0000-0000-000000000002','anon-B','session-B','lesson.opened','/learn','{"other":true}','event-B');
+insert into public.insights_archive(id,user_id,title,content,metadata) values('54000000-0000-0000-0000-000000000022','10000000-0000-0000-0000-000000000002','B insight','B archive','{}');
+insert into public.challenge_attempts(id,user_id,user_name,percentage) values('54000000-0000-0000-0000-000000000023','10000000-0000-0000-0000-000000000002','Learner B',90);
 
 
 -- Service-role nullable-owner writers must also be blocked for frozen accounts.
@@ -398,7 +421,6 @@ delete from public.topic_mastery where id='28000000-0000-0000-0000-000000000010'
 delete from public.learn_lessons where id='25000000-0000-0000-0000-000000000011';
 delete from public.native_lesson_changes where user_id='10000000-0000-0000-0000-000000000001';
 delete from public.lesson_votes where user_id='10000000-0000-0000-0000-000000000001';
-delete from public.exam_logs where user_id='10000000-0000-0000-0000-000000000001';
 do $barrier$ begin
   if exists(select 1 from public.tasks where id='20000000-0000-0000-0000-000000000001') then raise exception 'Permitted cleanup delete failed'; end if;
   if exists(select 1 from public.native_lesson_changes where user_id='10000000-0000-0000-0000-000000000001') then
@@ -406,9 +428,6 @@ do $barrier$ begin
   end if;
   if (select helpful_up from public.lesson_library where id='50000000-0000-0000-0000-000000000001') <> 0 then
     raise exception 'Lesson vote cleanup did not reverse the shared aggregate';
-  end if;
-  if exists(select 1 from public.exam_logs where user_id='10000000-0000-0000-0000-000000000001') then
-    raise exception 'Permitted cleanup did not remove exam logs';
   end if;
 end $barrier$;
 commit;
@@ -454,6 +473,35 @@ do $barrier$ begin
   exception when others then
     if sqlerrm <> 'Account is frozen' then raise; end if;
   end;
+end $barrier$;
+
+-- Auth deletion uses a private in-transaction permit to remove direct payloads,
+-- cascade profile-owned rows, and neutralize shared challenge history.
+select set_config('request.jwt.claim.sub','',false);
+select set_config('request.jwt.claim.role','service_role',false);
+delete from auth.users where id='10000000-0000-0000-0000-000000000001';
+do $barrier$
+begin
+  if exists(select 1 from public.ai_usage_logs where user_id='10000000-0000-0000-0000-000000000001') then raise exception 'A AI usage logs survived Auth deletion'; end if;
+  if exists(select 1 from public.traction_events where user_id='10000000-0000-0000-0000-000000000001') then raise exception 'A attributed traction events survived Auth deletion'; end if;
+  if exists(select 1 from public.exam_logs where user_id='10000000-0000-0000-0000-000000000001') then raise exception 'A exam logs survived Auth deletion'; end if;
+  if exists(select 1 from public.exam_results where user_id='10000000-0000-0000-0000-000000000001') then raise exception 'A exam results survived Auth deletion'; end if;
+  if exists(select 1 from public.feedback where user_id='10000000-0000-0000-0000-000000000001') then raise exception 'A private feedback survived Auth deletion'; end if;
+  if exists(select 1 from public.survey_responses where user_id='10000000-0000-0000-0000-000000000001') then raise exception 'A survey answers survived Auth deletion'; end if;
+  if exists(select 1 from public.export_logs where user_id='10000000-0000-0000-0000-000000000001') then raise exception 'A export logs survived Auth deletion'; end if;
+  if exists(select 1 from public.insights_archive where user_id='10000000-0000-0000-0000-000000000001') then raise exception 'A archived insights survived Auth deletion'; end if;
+  if exists(select 1 from public.cortex_insights where user_id='10000000-0000-0000-0000-000000000001') then raise exception 'A Cortex insights survived profile cascade'; end if;
+  if exists(select 1 from public.study_topics where user_id='10000000-0000-0000-0000-000000000001') then raise exception 'A study topics survived profile cascade'; end if;
+  if exists(select 1 from public.timetable where user_id='10000000-0000-0000-0000-000000000001') then raise exception 'A timetable rows survived profile cascade'; end if;
+  if exists(select 1 from public.daily_challenges where user_id='10000000-0000-0000-0000-000000000001') then raise exception 'A daily challenges survived Auth cascade'; end if;
+  if exists(select 1 from public.exams where user_id='10000000-0000-0000-0000-000000000001') then raise exception 'A exams survived profile cascade'; end if;
+  if not exists(select 1 from public.challenge_attempts where id='54000000-0000-0000-0000-000000000013' and user_id is null and user_name='Former learner') then raise exception 'A challenge attempt was not neutralized'; end if;
+  if not exists(select 1 from public.ai_anomalies where id='54000000-0000-0000-0000-000000000014' and user_id is null and description='Anomaly record retained without account attribution') then raise exception 'A anomaly attribution was not neutralized'; end if;
+  if not exists(select 1 from public.ai_usage_logs where id='54000000-0000-0000-0000-000000000020' and user_id='10000000-0000-0000-0000-000000000002') then raise exception 'B AI usage logs were changed'; end if;
+  if not exists(select 1 from public.traction_events where id='54000000-0000-0000-0000-000000000021' and user_id='10000000-0000-0000-0000-000000000002') then raise exception 'B traction event was changed'; end if;
+  if not exists(select 1 from public.challenge_attempts where id='54000000-0000-0000-0000-000000000023' and user_id='10000000-0000-0000-0000-000000000002' and user_name='Learner B') then raise exception 'B challenge history was changed'; end if;
+  if not exists(select 1 from public.feedback where id='54000000-0000-0000-0000-000000000015' and user_id is null) then raise exception 'Anonymous feedback was incorrectly removed'; end if;
+  if not exists(select 1 from public.exam_results where id='54000000-0000-0000-0000-000000000016' and user_id is null) then raise exception 'Anonymous exam result was incorrectly removed'; end if;
 end $barrier$;
 
 select 'account_deletion_database_write_barrier: PASS' as result;
