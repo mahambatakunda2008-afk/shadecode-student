@@ -83,6 +83,8 @@ interface LocalLearningStore {
     suspend fun listCachedLessons(learnerId: String): List<CachedLesson> = emptyList()
     suspend fun saveProgress(progress: LearningProgress)
     suspend fun getProgress(learnerId: String, lessonId: String): LearningProgress?
+    /** Lists all saved progress for one learner, including acknowledged snapshots. */
+    suspend fun listProgress(learnerId: String): List<LearningProgress> = emptyList()
     /** Durable coalesced queue: one latest progress snapshot per learner and lesson. */
     suspend fun listPendingProgress(learnerId: String): List<LearningProgress> = emptyList()
     /** Acknowledge only the exact revision that was uploaded. */
