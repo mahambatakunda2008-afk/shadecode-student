@@ -232,10 +232,8 @@ Deno.serve(async (req: Request) => {
 
   // Read the bounded envelope first so even authentication/configuration errors
   // can echo the caller's request ID and satisfy the same v1 contract as success.
-  const declaredLength = Number(req.headers.get("content-length") || 0);
-  if (declaredLength > MAX_BODY_BYTES) {
-    return contractError(requestId, "invalid_request", "Request is too large.", false, 413);
-  }
+  // Enforce the byte limit while streaming so request IDs can be recovered from
+  // the bounded prefix before rejecting an oversized payload.
 
   let raw: string;
   try {
