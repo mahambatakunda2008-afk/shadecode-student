@@ -171,8 +171,92 @@ end $barrier$;
 select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 select set_config('request.jwt.claim.role','authenticated',false);
 
+-- Seed shared relationship rows and role history before freezing A.
+select set_config('request.jwt.claim.sub','',false);
+select set_config('request.jwt.claim.role','service_role',false);
+insert into public.roles(id,name) values
+ ('59000000-0000-0000-0000-000000000001','student'),
+ ('59000000-0000-0000-0000-000000000002','admin'),
+ ('59000000-0000-0000-0000-000000000003','teacher');
+insert into public.platform_institutions(id) values
+ ('59100000-0000-0000-0000-000000000001'),
+ ('59100000-0000-0000-0000-000000000002');
+insert into public.platform_groups(id,institution_id) values
+ ('59200000-0000-0000-0000-000000000001','59100000-0000-0000-0000-000000000001'),
+ ('59200000-0000-0000-0000-000000000002','59100000-0000-0000-0000-000000000002');
+insert into public.school_announcements(id) values
+ ('59300000-0000-0000-0000-000000000001'),
+ ('59300000-0000-0000-0000-000000000002');
+insert into public.platform_institution_members(institution_id,user_id,membership_role,status) values
+ ('59100000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','student','active'),
+ ('59100000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002','student','active');
+insert into public.platform_group_members(group_id,user_id,membership_role,status) values
+ ('59200000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','student','active'),
+ ('59200000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002','student','active');
+insert into public.school_announcement_recipients(announcement_id,user_id) values
+ ('59300000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001'),
+ ('59300000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002');
+insert into public.user_roles(user_id,role_id,assigned_by) values
+ ('10000000-0000-0000-0000-000000000001','59000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002'),
+ ('10000000-0000-0000-0000-000000000001','59000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002'),
+ ('10000000-0000-0000-0000-000000000002','59000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001'),
+ ('10000000-0000-0000-0000-000000000004','59000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002');
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+select set_config('request.jwt.claim.role','authenticated',false);
+
 -- Freeze A, then prove all operation types are rejected across the first-tranche tables.
 select public.freeze_account_for_deletion('10000000-0000-0000-0000-000000000001');
+
+-- Service-role writers cannot recreate a frozen account's relationship rows.
+select set_config('request.jwt.claim.sub','',false);
+select set_config('request.jwt.claim.role','service_role',false);
+do $barrier$
+declare v_failed integer:=0;
+begin
+  begin
+    insert into public.platform_institution_members(institution_id,user_id,membership_role,status)
+    values('59100000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','student','active');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.platform_group_members(group_id,user_id,membership_role,status)
+    values('59200000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','student','active');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.school_announcement_recipients(announcement_id,user_id)
+    values('59300000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  if v_failed<>3 then raise exception 'Expected three frozen relationship write rejections, got %',v_failed; end if;
+end $barrier$;
+
+-- Both a frozen target and a frozen admin actor are blocked from role grants.
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000004',false);
+select set_config('request.jwt.claim.role','authenticated',false);
+set role authenticated;
+do $barrier$
+declare v_failed integer:=0;
+begin
+  begin
+    insert into public.user_roles(user_id,role_id,assigned_by)
+    values('10000000-0000-0000-0000-000000000001','59000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000004');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  if v_failed<>1 then raise exception 'Frozen role recipient was not blocked'; end if;
+end $barrier$;
+reset role;
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+set role authenticated;
+do $barrier$
+begin
+  begin
+    insert into public.user_roles(user_id,role_id,assigned_by)
+    values('10000000-0000-0000-0000-000000000002','59000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000001');
+    raise exception 'Frozen role assigner unexpectedly succeeded';
+  exception when others then
+    if sqlerrm<>'Account is frozen' then raise; end if;
+  end;
+end $barrier$;
+reset role;
+select set_config('request.jwt.claim.sub','',false);
+select set_config('request.jwt.claim.role','service_role',false);
 do $barrier$
 declare v_rejected boolean:=false;
 begin
@@ -667,6 +751,14 @@ begin
   if not exists(select 1 from public.achievements where user_id='10000000-0000-0000-0000-000000000002' and title='B achievement') then raise exception 'B achievement was changed'; end if;
   if not exists(select 1 from public.experiment_assignments where user_id='10000000-0000-0000-0000-000000000002' and variant='B') then raise exception 'B experiment assignment was changed'; end if;
   if exists(select 1 from public.platform_channel_message_receipts where user_id='10000000-0000-0000-0000-000000000001') then raise exception 'A linked WhatsApp receipts survived Auth deletion'; end if;
+  if exists(select 1 from public.platform_institution_members where user_id='10000000-0000-0000-0000-000000000001') then raise exception 'A institution memberships survived Auth deletion'; end if;
+  if exists(select 1 from public.platform_group_members where user_id='10000000-0000-0000-0000-000000000001') then raise exception 'A group memberships survived Auth deletion'; end if;
+  if exists(select 1 from public.school_announcement_recipients where user_id='10000000-0000-0000-0000-000000000001') then raise exception 'A announcement recipient rows survived Auth deletion'; end if;
+  if exists(select 1 from public.user_roles where user_id='10000000-0000-0000-0000-000000000001') then raise exception 'A role grants survived Auth deletion'; end if;
+  if not exists(select 1 from public.platform_institution_members where user_id='10000000-0000-0000-0000-000000000002') then raise exception 'B institution membership was changed'; end if;
+  if not exists(select 1 from public.platform_group_members where user_id='10000000-0000-0000-0000-000000000002') then raise exception 'B group membership was changed'; end if;
+  if not exists(select 1 from public.school_announcement_recipients where user_id='10000000-0000-0000-0000-000000000002') then raise exception 'B announcement recipient was changed'; end if;
+  if not exists(select 1 from public.user_roles where user_id='10000000-0000-0000-0000-000000000002' and assigned_by is null and assigned_by_label='Former administrator' and assigned_by_departed_at is not null) then raise exception 'B role assigner attribution was not neutralized'; end if;
   if exists(select 1 from public.platform_channel_identities where user_id='10000000-0000-0000-0000-000000000001') then raise exception 'A WhatsApp identity survived Auth deletion'; end if;
   if exists(select 1 from public.platform_channel_link_codes where user_id='10000000-0000-0000-0000-000000000001') then raise exception 'A WhatsApp link code survived Auth deletion'; end if;
   if not exists(select 1 from public.platform_channel_message_receipts where id='56200000-0000-0000-0000-000000000002' and user_id='10000000-0000-0000-0000-000000000002') then raise exception 'B linked WhatsApp receipt was changed'; end if;
