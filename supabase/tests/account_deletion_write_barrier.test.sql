@@ -138,7 +138,22 @@ begin
   begin
     insert into public.user_cortex(id,user_id) values('0280de84-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
   exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
-  if v_failed <> 28 then raise exception 'Expected twenty-eight frozen write rejections, got %',v_failed; end if;
+  begin
+    insert into public.learning_events(id,user_id) values('02826520-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.learning_signals(id,user_id) values('02826521-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.learner_brain_events(id,user_id) values('02826522-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.user_careers(id,user_id) values('02826523-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.user_past_paper_state(id,user_id) values('02826524-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  if v_failed <> 33 then raise exception 'Expected thirty-three frozen write rejections, got %',v_failed; end if;
 end $barrier$;
 
 -- B is unaffected.
