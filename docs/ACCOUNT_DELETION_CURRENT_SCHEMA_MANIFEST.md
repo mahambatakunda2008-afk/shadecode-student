@@ -858,7 +858,7 @@ The live `user_id` + table-grant inventory still shows other user-related tables
 
 - `lesson_votes` is now included in the row barrier. Its AFTER trigger `apply_lesson_vote()` updates the shared `lesson_library` aggregate; the new contract checks that frozen accounts cannot change votes and that permitted cleanup reverses the aggregate exactly.
 - `exam_logs` is now covered by a separate strict text-to-UUID trigger.
-- `cortex_insights`, `insights_archive`, `study_topics`, `timetable`, `daily_challenges`, `challenge_attempts`, `exam_results`, `exams`, `ai_usage_logs`, `ai_anomalies`, `export_logs`, `feedback`, `survey_responses`, `platform_channel_message_receipts` and `traction_events` have nullable `user_id` or analytics/shared semantics that need row-by-row classification. Some are already covered by separate retention/deletion migrations; do not double-delete shared or anonymous records.
+- `cortex_insights`, `insights_archive`, `study_topics`, `timetable`, `daily_challenges`, `challenge_attempts`, `exam_results`, `exams`, `ai_usage_logs`, `export_logs`, `feedback`, `survey_responses` and `traction_events` now use the nullable-owner lifecycle guard and the Auth cleanup/retention contract. `ai_anomalies` is attribution-neutralized by the Auth trigger but is not in the row barrier because its live RLS policy needs a separate admin-only repair. `platform_channel_message_receipts` remains excluded because it is created before account resolution and stores external channel identifiers.
 - `platform_group_members`, `platform_institution_members` and `school_announcement_recipients` are shared relationship/recipient snapshots. Keep their separate retention/cascade policies; do not treat them as ordinary private rows.
 - `user_roles` is an authorization surface. The role-assignment retention migration addresses attribution, but freezing/revoking roles needs a separate authorization-safe contract.
 
@@ -895,7 +895,7 @@ The isolated write-barrier contract now also models the Auth trigger and checks 
 - Auth deletion removes the exact user's private rows and cascades personal rows;
 - challenge history is neutralized, while another user's rows and anonymous rows survive.
 
-The expanded 74-table/Auth-delete contract is pending CI validation. No production migration or Auth deletion has been executed.
+The expanded 74-table/Auth-delete contract **passed** in GitHub Actions run `50746138995` at head `c683a11` on PostgreSQL 17. It includes the Auth admin-context cleanup test, proving the private transaction permit works without relying on a service-role request claim. No production migration or Auth deletion has been executed.
 
 **Still excluded / unresolved:**
 - `platform_channel_message_receipts` are inserted before account resolution and currently carry external WhatsApp user IDs, phone-number IDs and response text while `user_id` is null. They are idempotency/processing records, not safely attributable to an account yet. Do not delete by external ID until the linked-identity mapping, retry/lease lifecycle and provider retention rules are reviewed.
@@ -904,4 +904,4 @@ The expanded 74-table/Auth-delete contract is pending CI validation. No producti
 - `ai_anomalies` has an RLS policy named as admin-only whose live `USING` and `WITH CHECK` expressions are both `true`. The new Auth trigger neutralizes departing-user attribution, but the policy itself is a separate security defect that must be fixed and tested before enabling client writes.
 - Anonymous feedback, anonymous exam results, and other ownerless submissions require a separate retention schedule and content-scrubbing policy; account deletion cannot claim to erase records that were never associated with an account.
 
-Status: **NULLABLE-OWNER CLASSIFICATION IMPLEMENTED IN BRANCH; AUTH-CLEANUP CONTRACT PENDING; EXTERNAL RECEIPT/ANONYMOUS RETENTION AND AI-ANOMALY RLS STILL BLOCK RELEASE**.
+Status: **74-TABLE NULLABLE-OWNER/AUTH-CLEANUP CONTRACT PASSED; NOT DEPLOYED; EXTERNAL RECEIPT/ANONYMOUS RETENTION AND AI-ANOMALY RLS STILL BLOCK RELEASE**.
