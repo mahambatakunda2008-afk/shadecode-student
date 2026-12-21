@@ -11,6 +11,7 @@ import { clearLocalLearnerMemory } from "@/lib/cortex/localLearnerMemory";
 import { clearLocalProjectsForUser } from "@/lib/projects/localProjectRepository";
 import { clearProjectSnapshotsForUser } from "@/lib/projects/recovery";
 import { clearLocalRecordsForUser } from "./indexedDb";
+import { clearLocalProjectsForUser as clearLegacyLocalProjectsForUser } from "./projectStore";
 
 export interface LocalAccountErasureReport {
   localFirstRecords: number;
@@ -19,6 +20,7 @@ export interface LocalAccountErasureReport {
   queuedMutations: number;
   offlineStorageRecords: number;
   localProjectRecords: number;
+  legacyLocalProjectRecords: number;
   projectRecoverySnapshots: number;
   localGenericRecords: number;
   unresolvedStores: string[];
@@ -32,11 +34,12 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
   await offlineSync.pauseForAccountDeletion();
   mutationQueue.pauseOwner(userId);
 
-  const [localFirst, queuedMutations, offline, localProjectRecords, projectRecoverySnapshots, localGenericRecords] = await Promise.all([
+  const [localFirst, queuedMutations, offline, localProjectRecords, legacyLocalProjectRecords, projectRecoverySnapshots, localGenericRecords] = await Promise.all([
     localFirstDB.clearUser(userId),
     mutationQueue.clearOwner(userId),
     offlineStorage.clearUser(userId),
     clearLocalProjectsForUser(userId),
+    clearLegacyLocalProjectsForUser(userId),
     clearProjectSnapshotsForUser(userId),
     clearLocalRecordsForUser(userId),
   ]);
@@ -49,10 +52,12 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
     queuedMutations,
     offlineStorageRecords: offline.deleted,
     localProjectRecords,
+    legacyLocalProjectRecords,
     projectRecoverySnapshots,
     localGenericRecords,
     unresolvedStores: [
       "Legacy Project Studio records without ownerUserId remain preserved and inaccessible pending a verified ownership review.",
+      "shadecode-student-local legacy projects without ownerUserId remain preserved and inaccessible pending a verified ownership review.",
       "shadecode-project-recovery: legacy snapshots without ownerUserId remain preserved and inaccessible pending a verified ownership review.",
       "shadecode:cortex:learner-memory:v1: legacy unscoped memory is intentionally not copied or deleted because its owner is unknown.",
       "Writes initiated outside OfflineSync still require separate caller-level shutdown and verification.",
