@@ -160,5 +160,34 @@ if (-not (Test-Path (Join-Path $validationRoot $packagedExe) -PathType Leaf)) {
     throw "The application executable referenced by the package manifest is missing."
 }
 
-Write-Host "Created and structurally checked unsigned Store submission package: $outputPackage"
+# Partner Center recommends an app package upload file. Microsoft documents that this
+# is a ZIP containing one or more MSIX packages and optionally an .appxsym file.
+# Keep the raw .msix as well, because Partner Center accepts both formats.
+$uploadStaging = Join-Path $outputRoot "upload"
+$uploadPackage = Join-Path $outputRoot "ShadecodeStudent-$Version-$Architecture.msixupload"
+if (Test-Path $uploadStaging) { Remove-Item -Recurse -Force $uploadStaging }
+if (Test-Path $uploadPackage) { Remove-Item -Force $uploadPackage }
+New-Item -ItemType Directory -Force -Path $uploadStaging | Out-Null
+Copy-Item -Path $outputPackage -Destination $uploadStaging
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[System.IO.Compression.ZipFile]::CreateFromDirectory(
+    $uploadStaging,
+    $uploadPackage,
+    [System.IO.Compression.CompressionLevel]::Optimal,
+    $false
+)
+$uploadArchive = [System.IO.Compression.ZipFile]::OpenRead($uploadPackage)
+try {
+    $expectedEntry = [System.IO.Path]::GetFileName($outputPackage)
+    if (-not ($uploadArchive.Entries | Where-Object { $_.FullName -eq $expectedEntry })) {
+        throw "The .msixupload archive does not contain the expected MSIX package."
+    }
+}
+finally {
+    $uploadArchive.Dispose()
+}
+Remove-Item -Recurse -Force $uploadStaging
+
+Write-Host "Created and structurally checked unsigned Store package: $outputPackage"
+Write-Host "Created Partner Center upload archive: $uploadPackage"
 Write-Host "This package is a CI artifact only. It is not signed, certified, or published."
