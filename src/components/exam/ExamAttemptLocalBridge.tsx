@@ -8,6 +8,10 @@ import { buildGuaranteedExam } from "@/lib/exam/guaranteedExam";
 import { syncQueuedExamSubmissions } from "@/lib/local-first/exam-submission-queue";
 import { isAccountErasurePending } from "@/lib/offline/accountWriteBarrier";
 
+function accountErasurePending(userId: string): boolean {
+  try { return isAccountErasurePending(userId); } catch { return true; }
+}
+
 const LEGACY_KEY = "shadecode-exam-workspace";
 
 type LegacyExam = {
