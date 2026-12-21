@@ -11,7 +11,7 @@ export function ProjectRecoveryPanel({ project, onRestore }: { project: StudentP
   const [busy, setBusy] = useState(false);
 
   async function refresh() {
-    try { setSnapshots(await listProjectSnapshots(project.id)); } catch { setSnapshots([]); }
+    try { setSnapshots(await listProjectSnapshots(project.id, project.ownerUserId ?? "")); } catch { setSnapshots([]); }
   }
 
   useEffect(() => { void refresh(); }, [project.id]);
@@ -26,7 +26,7 @@ export function ProjectRecoveryPanel({ project, onRestore }: { project: StudentP
     setBusy(true);
     try {
       await createProjectSnapshot(project, "before-restore");
-      await onRestore(await restoreProjectSnapshot(snapshot));
+      await onRestore(await restoreProjectSnapshot(snapshot, project.ownerUserId ?? ""));
       await refresh();
     } finally { setBusy(false); }
   }
