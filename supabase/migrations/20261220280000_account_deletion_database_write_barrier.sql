@@ -428,3 +428,11 @@ drop trigger if exists account_deletion_write_barrier on public.user_profiles;
 create trigger account_deletion_write_barrier before insert or update or delete on public.user_profiles
 for each row execute function public.enforce_account_deletion_write_barrier();
 
+drop trigger if exists account_deletion_write_barrier on public.insights;
+create trigger account_deletion_write_barrier before insert or update or delete on public.insights
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.primary_activity_progress;
+create trigger account_deletion_write_barrier before insert or update or delete on public.primary_activity_progress
+for each row execute function public.enforce_account_deletion_write_barrier();
+
