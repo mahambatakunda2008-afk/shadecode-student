@@ -157,6 +157,81 @@ drop trigger if exists account_deletion_write_barrier on public.cortex_events;
 create trigger account_deletion_write_barrier before insert or update or delete on public.cortex_events
 for each row execute function public.enforce_account_deletion_write_barrier();
 
+
+-- Account deletion of a lesson must not enqueue a fresh native sync-change row.
+-- Preserve the existing active-account behavior while suppressing writes for a
+-- frozen account; the native_lesson_changes table is guarded below as well.
+create schema if not exists private;
+
+create or replace function private.record_native_lesson_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $fn$
+declare
+  v_user_id uuid;
+begin
+  if tg_op = 'DELETE' then
+    v_user_id := old.user_id;
+    if exists (
+      select 1 from public.account_deletion_lifecycle d
+      where d.user_id = v_user_id and d.state = 'frozen'
+    ) then
+      return old;
+    end if;
+    if not exists (select 1 from auth.users where id = v_user_id) then
+      return old;
+    end if;
+    if auth.uid() is not null and auth.uid() is distinct from v_user_id then
+      raise exception 'Lesson change ownership mismatch';
+    end if;
+    perform pg_advisory_xact_lock(hashtextextended(v_user_id::text, 0));
+    insert into public.native_lesson_changes(user_id, subject_id, lesson_id, deleted)
+    values(old.user_id, old.subject_id, old.id, true);
+    return old;
+  end if;
+
+  if tg_op = 'UPDATE'
+     and (old.user_id is distinct from new.user_id
+       or old.subject_id is distinct from new.subject_id) then
+    v_user_id := old.user_id;
+    if exists (
+      select 1 from public.account_deletion_lifecycle d
+      where d.user_id = v_user_id and d.state = 'frozen'
+    ) then
+      return new;
+    end if;
+    if exists (select 1 from auth.users where id = v_user_id) then
+      if auth.uid() is not null and auth.uid() is distinct from v_user_id then
+        raise exception 'Lesson change ownership mismatch';
+      end if;
+      perform pg_advisory_xact_lock(hashtextextended(v_user_id::text, 0));
+      insert into public.native_lesson_changes(user_id, subject_id, lesson_id, deleted)
+      values(old.user_id, old.subject_id, old.id, true);
+    end if;
+  end if;
+
+  v_user_id := new.user_id;
+  if exists (
+    select 1 from public.account_deletion_lifecycle d
+    where d.user_id = v_user_id and d.state = 'frozen'
+  ) then
+    return new;
+  end if;
+  if not exists (select 1 from auth.users where id = v_user_id) then
+    return new;
+  end if;
+  if auth.uid() is not null and auth.uid() is distinct from v_user_id then
+    raise exception 'Lesson change ownership mismatch';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended(v_user_id::text, 0));
+  insert into public.native_lesson_changes(user_id, subject_id, lesson_id, deleted)
+  values(new.user_id, new.subject_id, new.id, false);
+  return new;
+end;
+$fn$;
+
 -- Derived per-user learning state and projection ledgers are written by
 -- SECURITY DEFINER/service-role code and must share the same lifecycle fence.
 drop trigger if exists account_deletion_write_barrier on public.topic_mastery;
@@ -216,4 +291,8 @@ for each row execute function public.enforce_account_deletion_write_barrier();
 
 drop trigger if exists account_deletion_write_barrier on public.cortex_verify_intervention_receipts;
 create trigger account_deletion_write_barrier before insert or update or delete on public.cortex_verify_intervention_receipts
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.native_lesson_changes;
+create trigger account_deletion_write_barrier before insert or update or delete on public.native_lesson_changes
 for each row execute function public.enforce_account_deletion_write_barrier();
