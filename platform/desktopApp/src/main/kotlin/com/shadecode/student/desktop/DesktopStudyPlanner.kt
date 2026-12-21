@@ -1,6 +1,5 @@
 package com.shadecode.student.desktop
 
-import com.shadecode.student.core.StudyPlanProgressSnapshot
 import com.shadecode.student.core.StudyPlanSnapshot
 import com.shadecode.student.core.StudySession
 import com.shadecode.student.core.StudySessionState
@@ -88,6 +87,32 @@ internal fun DesktopStudyPlanner(
                 val completed = current.sessions.count { it.state == StudySessionState.COMPLETED }
                 Text("${current.sessions.size} scheduled · $completed completed · ${current.sessions.size - completed} remaining")
                 if (current.sessions.isEmpty()) Text("Your cloud plan has no scheduled sessions yet.")
+                if (current.sessions.isNotEmpty() && cloudRepository != null) {
+                    Button(
+                        enabled = !saving,
+                        onClick = {
+                            saving = true
+                            scope.launch {
+                                try {
+                                    val synced = withContext(Dispatchers.IO) {
+                                        cloudRepository.syncPendingProgress(learnerId)
+                                    }
+                                    message = if (synced) {
+                                        "Study plan progress sync check completed."
+                                    } else {
+                                        "Study progress remains saved locally and will retry when connectivity returns."
+                                    }
+                                } catch (_: Exception) {
+                                    message = "Study progress remains saved locally. Sync can be retried later."
+                                } finally {
+                                    saving = false
+                                }
+                            }
+                        },
+                    ) {
+                        if (saving) CircularProgressIndicator() else Text("Retry study plan sync")
+                    }
+                }
                 current.sessions.sortedBy { it.startsAtEpochMillis }.forEach { session ->
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
@@ -118,10 +143,10 @@ internal fun DesktopStudyPlanner(
                                                     learnerId = learnerId,
                                                     planId = current.id,
                                                     sessionId = session.id,
-                                                    actualDurationMinutes = session.durationMinutes,
+                                                    actualDurationMinutes = null,
                                                 )
                                             }
-                                            message = "Completion saved locally. Cloud sync will retry when the connection is available."
+                                            message = "Completion saved. Sync status can be checked now or retried after reconnecting."
                                         } catch (error: Exception) {
                                             message = error.message ?: "Could not save study completion."
                                         } finally {
@@ -261,7 +286,7 @@ internal fun DesktopStudyPlanner(
                                                     if (it.id == session.id) it.copy(
                                                         state = StudySessionState.COMPLETED,
                                                         completedAtEpochMillis = now,
-                                                        actualDurationMinutes = it.durationMinutes,
+                                                        actualDurationMinutes = null,
                                                     ) else it
                                                 },
                                             )
