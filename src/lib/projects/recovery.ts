@@ -87,6 +87,7 @@ export async function listProjectSnapshots(ownerId: string, projectId: string): 
 
 export async function restoreProjectSnapshot(ownerId: string, snapshot: ProjectSnapshot): Promise<StudentProject> {
   requireOwner(ownerId);
+  if (isAccountErasurePending(ownerId)) throw new Error("Account erasure is pending; project recovery is blocked");
   if (snapshot.ownerId !== ownerId || snapshot.project.ownerId !== ownerId) {
     throw new Error("Recovery snapshot does not belong to the active account");
   }
@@ -96,6 +97,7 @@ export async function restoreProjectSnapshot(ownerId: string, snapshot: ProjectS
 async function pruneProjectSnapshots(ownerId: string, projectId: string): Promise<void> {
   const snapshots = await listProjectSnapshots(ownerId, projectId);
   if (snapshots.length <= MAX_SNAPSHOTS_PER_PROJECT) return;
+  await withAccountDataWriteLock(ownerId, async () => {
   const db = await openDb();
   try {
     await new Promise<void>((resolve, reject) => {
@@ -107,6 +109,7 @@ async function pruneProjectSnapshots(ownerId: string, projectId: string): Promis
       tx.onabort = () => reject(tx.error ?? new Error("Recovery prune transaction aborted"));
     });
   } finally { db.close(); }
+  });
 }
 
 export async function clearProjectRecovery(ownerId: string): Promise<number> {
