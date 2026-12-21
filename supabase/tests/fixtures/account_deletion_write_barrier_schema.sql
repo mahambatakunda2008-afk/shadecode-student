@@ -37,7 +37,9 @@ create table public.recommendation_cache_invalidation_events(id uuid primary key
 
 -- Reproduce the live broad table grants discovered during the 2026-12-21 audit.
 grant truncate on public.tasks, public.subjects, public.learn_lessons, public.projects,
-  public.project_evidence, public.project_milestones, public.focus_sessions, public.cortex_events
+  public.project_evidence, public.project_milestones, public.focus_sessions, public.cortex_events,
+  public.topic_mastery, public.canonical_learning_projection_ledger, public.learner_curriculum_objective_progress,
+  public.recommendation_cache_versions, public.recommendation_cache_invalidation_events
 to anon, authenticated, service_role;
 
 create or replace function public.freeze_account_for_deletion(p_user_id uuid)
