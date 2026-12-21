@@ -1,4 +1,5 @@
 import type { StudentProject } from "./types";
+import { withAccountDataWriteLock, isAccountErasurePending } from "@/lib/offline/accountWriteBarrier";
 
 const DB_NAME = "shadecode-project-recovery";
 const DB_VERSION = 2;
@@ -53,6 +54,7 @@ export async function createProjectSnapshot(ownerId: string, project: StudentPro
     reason,
     createdAt: Date.now(),
   };
+  await withAccountDataWriteLock(ownerId, async () => {
   const db = await openDb();
   try {
     await new Promise<void>((resolve, reject) => {
@@ -63,12 +65,14 @@ export async function createProjectSnapshot(ownerId: string, project: StudentPro
       tx.onabort = () => reject(tx.error ?? new Error("Recovery snapshot transaction aborted"));
     });
   } finally { db.close(); }
+  });
   try { await pruneProjectSnapshots(ownerId, project.id); } catch { /* cleanup must never invalidate a successful snapshot */ }
   return snapshot;
 }
 
 export async function listProjectSnapshots(ownerId: string, projectId: string): Promise<ProjectSnapshot[]> {
   requireOwner(ownerId);
+  if (isAccountErasurePending(ownerId)) return [];
   const db = await openDb();
   try {
     return await new Promise((resolve, reject) => {
