@@ -29,6 +29,11 @@ create table public.project_evidence(id uuid primary key,user_id uuid not null,p
 create table public.project_milestones(id uuid primary key,user_id uuid not null,project_id uuid,title text not null);
 create table public.focus_sessions(id uuid primary key,user_id uuid not null,duration_minutes integer not null);
 create table public.cortex_events(id uuid primary key,user_id uuid not null,type text not null,data jsonb not null default '{}'::jsonb);
+create table public.topic_mastery(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.canonical_learning_projection_ledger(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.learner_curriculum_objective_progress(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.recommendation_cache_versions(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.recommendation_cache_invalidation_events(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
 
 -- Reproduce the live broad table grants discovered during the 2026-12-21 audit.
 grant truncate on public.tasks, public.subjects, public.learn_lessons, public.projects,
