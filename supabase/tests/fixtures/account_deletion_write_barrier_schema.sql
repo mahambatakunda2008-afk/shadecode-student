@@ -263,7 +263,7 @@ create table public.content_reviews(
   bank text not null,
   verdict text not null,
   note text,
-  reviewer_id uuid,
+  reviewer_id uuid not null,
   reviewer_label text,
   reviewed_at timestamptz not null default now()
 );
