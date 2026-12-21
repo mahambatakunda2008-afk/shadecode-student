@@ -28,8 +28,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.DayOfWeek
+import java.time.temporal.TemporalAdjusters
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 
@@ -43,6 +46,9 @@ internal fun DesktopStudyPlanner(
     val scope = rememberCoroutineScope()
     val formatter = remember { DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm") }
     val zoneId = remember { ZoneId.systemDefault() }
+    var weekStart by remember(learnerId) {
+        mutableStateOf(LocalDate.now(zoneId).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)))
+    }
     var cloudPlan by remember(learnerId) { mutableStateOf<StudyPlanSnapshot?>(null) }
     var quickPlan by remember(learnerId) { mutableStateOf<StudyPlanSnapshot?>(null) }
     var title by remember(learnerId) { mutableStateOf("My quick sessions") }
@@ -86,6 +92,26 @@ internal fun DesktopStudyPlanner(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text("Study Planner", style = MaterialTheme.typography.titleLarge)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Button(onClick = { weekStart = weekStart.minusWeeks(1) }, enabled = !saving) {
+                Text("Previous week")
+            }
+            Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                Text(
+                    "${weekStart.format(DateTimeFormatter.ofPattern("d MMM"))} – ${weekStart.plusDays(6).format(DateTimeFormatter.ofPattern("d MMM yyyy"))}",
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Button(onClick = {
+                    weekStart = LocalDate.now(zoneId).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+                }, enabled = !saving) { Text("This week") }
+            }
+            Button(onClick = { weekStart = weekStart.plusWeeks(1) }, enabled = !saving) {
+                Text("Next week")
+            }
+        }
         Text(
             "Your signed-in study plan syncs through Shadecode. Quick sessions are stored separately on this device.",
             style = MaterialTheme.typography.bodySmall,
@@ -125,8 +151,12 @@ internal fun DesktopStudyPlanner(
                         if (saving) CircularProgressIndicator() else Text("Retry study plan sync")
                     }
                 }
-                val orderedSessions = current.sessions.sortedBy { it.startsAtEpochMillis }
                 val planZone = runCatching { ZoneId.of(current.timeZoneId) }.getOrDefault(zoneId)
+                val orderedSessions = current.sessions.filter { session ->
+                    val day = Instant.ofEpochMilli(session.startsAtEpochMillis).atZone(planZone).toLocalDate()
+                    !day.isBefore(weekStart) && !day.isAfter(weekStart.plusDays(6))
+                }.sortedBy { it.startsAtEpochMillis }
+                Text("${orderedSessions.size} session(s) this week", style = MaterialTheme.typography.bodySmall)
                 orderedSessions.forEachIndexed { index, session ->
                     val sessionDay = Instant.ofEpochMilli(session.startsAtEpochMillis).atZone(planZone).toLocalDate()
                     val previousDay = orderedSessions.getOrNull(index - 1)?.let {
@@ -301,7 +331,11 @@ internal fun DesktopStudyPlanner(
                 if (saving) CircularProgressIndicator() else Text("Add quick session")
             }
             quickPlan?.let { current ->
-                val orderedQuickSessions = current.sessions.sortedBy { it.startsAtEpochMillis }
+                val orderedQuickSessions = current.sessions.filter { session ->
+                    val day = Instant.ofEpochMilli(session.startsAtEpochMillis).atZone(zoneId).toLocalDate()
+                    !day.isBefore(weekStart) && !day.isAfter(weekStart.plusDays(6))
+                }.sortedBy { it.startsAtEpochMillis }
+                Text("${orderedQuickSessions.size} quick session(s) this week", style = MaterialTheme.typography.bodySmall)
                 orderedQuickSessions.forEachIndexed { index, session ->
                     val sessionDay = Instant.ofEpochMilli(session.startsAtEpochMillis).atZone(zoneId).toLocalDate()
                     val previousDay = orderedQuickSessions.getOrNull(index - 1)?.let {
