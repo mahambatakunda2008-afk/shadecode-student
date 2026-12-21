@@ -42,4 +42,11 @@ class NativeDatabaseIsolationTest {
             NativeDatabase.databaseName(" ")
         }
     }
+
+    @Test fun accountPreferenceMatcherUsesExactDelimitedOwner() {
+        assertTrue(isNativeAccountPreferenceKey("cached_profile_learner-a", "learner-a"))
+        assertTrue(isNativeAccountPreferenceKey("learner_subject_name_learner-a_math", "learner-a"))
+        assertFalse(isNativeAccountPreferenceKey("cached_profile_learner-ab", "learner-a"))
+        assertFalse(isNativeAccountPreferenceKey("cached_profile_learner-a", ""))
+    }
 }
