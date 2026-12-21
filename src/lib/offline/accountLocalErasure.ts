@@ -40,6 +40,9 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
     offlineStorage.clearUser(userId),
     clearAccountServiceWorkerData(),
   ]);
+  // Release the exclusive lock, but keep the durable marker and in-page pause.
+  // Any later tab/write obtains the lock and is still rejected by the marker.
+  offlineSync.finishAccountErasure(userId);
 
   const localFirst = localFirstResult.status === "fulfilled" ? localFirstResult.value : null;
   const queuedMutations = mutationResult.status === "fulfilled" ? mutationResult.value : null;
