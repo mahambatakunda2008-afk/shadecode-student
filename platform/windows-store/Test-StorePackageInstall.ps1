@@ -46,10 +46,26 @@ try {
     Export-Certificate -Cert $cert -FilePath $certFile -Force | Out-Null
     Write-Host "CI MSIX test: exporting temporary signing key."
     Export-PfxCertificate -Cert $cert -FilePath $pfxFile -Password $pfxPassword -Force | Out-Null
-    Write-Host "CI MSIX test: trusting temporary certificate in CurrentUser Root."
-    Import-Certificate -FilePath $certFile -CertStoreLocation $rootStore | Out-Null
-    Write-Host "CI MSIX test: trusting temporary certificate in CurrentUser TrustedPeople."
-    Import-Certificate -FilePath $certFile -CertStoreLocation $peopleStore | Out-Null
+    # Import-Certificate stalled on the hosted Windows 2025 runner before
+    # returning from the CurrentUser Root store. Use the .NET certificate-store
+    # API directly so this operation is synchronous and does not invoke a UI.
+    $publicCert = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($certFile)
+    foreach ($storePath in @($rootStore, $peopleStore)) {
+        Write-Host "CI MSIX test: trusting temporary certificate in $storePath."
+        $storeParts = $storePath -split "\\"
+        $storeName = $storeParts[-1]
+        $store = [System.Security.Cryptography.X509Certificates.X509Store]::new(
+            $storeName,
+            [System.Security.Cryptography.X509Certificates.StoreLocation]::CurrentUser
+        )
+        try {
+            $store.Open([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite)
+            $store.Add($publicCert)
+        }
+        finally {
+            $store.Close()
+        }
+    }
 
     Write-Host "CI MSIX test: signing package."
     & $signTool sign /fd SHA256 /f $pfxFile /p $pfxPasswordText $package
