@@ -332,12 +332,16 @@ self.addEventListener("message", (event) => {
   if (data.type === "CLEAR_ACCOUNT_DATA") {
     // Account deletion removes authenticated route payloads and downloaded lesson
     // material, while preserving the generic app shell and immutable code assets.
-    event.waitUntil(Promise.all([
-      caches.delete(PAGE_CACHE),
-      caches.delete(RSC_CACHE),
-      caches.delete(LESSON_PAGE_CACHE),
-      caches.delete(LESSON_ASSET_CACHE),
-    ]));
+    event.waitUntil(
+      Promise.all([
+        caches.delete(PAGE_CACHE),
+        caches.delete(RSC_CACHE),
+        caches.delete(LESSON_PAGE_CACHE),
+        caches.delete(LESSON_ASSET_CACHE),
+      ]).then(() => {
+        event.ports?.[0]?.postMessage({ type: "ACCOUNT_DATA_CLEARED" });
+      })
+    );
   }
   if (data.type === "WARM_LESSON" && typeof data.route === "string") {
     const route = safeRoute(data.route);
