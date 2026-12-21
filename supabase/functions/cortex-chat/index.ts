@@ -193,6 +193,7 @@ function contractError(requestId: string, code: "unauthorized" | "invalid_reques
 
 Deno.serve(async (req: Request) => {
   let requestId = crypto.randomUUID();
+  try {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") {
     return contractError(requestId, "invalid_request", "Method not allowed.", false, 405);
@@ -322,4 +323,7 @@ Deno.serve(async (req: Request) => {
       attemptedProviders: result.attemptedProviders,
     },
   });
+  } catch {
+    return contractError(requestId, "internal_error", "Cortex could not complete this request.", true, 500);
+  }
 });
