@@ -183,3 +183,30 @@ The live database function source scan found:
 5. This targeted pass does not inspect row contents, JSON payload values, provider data, or client-local copies.
 
 **Safety:** all production queries were read-only metadata, function-source, or aggregate-count queries. No user IDs or row payloads were emitted, and no production records, schema, or integrations were changed.
+
+
+## 2026-12-21 follow-up: Cortex event and projection ledger ownership
+
+The canonical learning pipeline was traced one level deeper to distinguish tables requiring explicit owner deletion from tables already removed by the Auth cascade.
+
+| Table | Live rows | Direct Auth FK | Delete action | Erasure treatment |
+|---|---:|---|---|---|
+| `cortex_events` | 5,045 | `user_id` | CASCADE | Auth deletion removes the row. Its JSONB `data` is part of the same account-owned event and is not an independent shared asset. |
+| `cortex_memory` | 5 | `user_id` | CASCADE | Auth deletion removes the account's derived memory. Do not export or reassign it to another account. |
+| `canonical_learning_projection_ledger` | 0 | `user_id` | CASCADE | Auth deletion removes idempotency/projection ledger rows. |
+| `exam_mastery_projection_ledger` | 1 | `user_id` | CASCADE | Auth deletion removes the account's exam projection ledger. |
+| `topic_mastery` | 6 | No direct FK | None | Must be explicitly removed by exact `user_id`; it is personal derived learning state. |
+| `learning_events` | 2 | No direct FK | None | Must be explicitly removed by exact `user_id`; it is account-owned learning history. |
+
+The live `insert_canonical_cortex_event(p_user_id, p_event)` function checks that `auth.uid()` is non-NULL and exactly equals `p_user_id` before inserting into `cortex_events`. It writes the same user ID into the row's indexed owner column and embeds the event payload in `data`. This gives a strong ownership invariant for events created through that function. The table's Auth FK independently provides cascade cleanup.
+
+The projection functions use the explicit user ID in their row predicates and ledger keys. The two projection ledgers have Auth-user CASCADE FKs, while `topic_mastery` does not. Therefore the deletion worker must explicitly delete `topic_mastery` and `learning_events` for the target account before Auth deletion; the FK-backed event, memory and ledger tables should be verified to cascade in the disposable database contract rather than redundantly swept by broad predicates.
+
+### Test implications
+
+- Add a two-account contract where each account has canonical events, Cortex memory, learning events, topic mastery, and both projection-ledger types.
+- Delete account A in the disposable database and assert all A-owned rows disappear, all B-owned rows remain, and no event payload is reassigned.
+- Assert the Auth FK cascade removes `cortex_events`, `cortex_memory`, and both ledgers, while the worker's explicit exact-owner phase removes `learning_events` and `topic_mastery`.
+- Keep the legacy unscoped Cortex-memory rule: never infer an owner from whichever account is currently signed in.
+
+**Safety:** schema, function definitions, and aggregate counts only; no event payloads, memory contents, user identifiers, or production rows were modified or emitted.
