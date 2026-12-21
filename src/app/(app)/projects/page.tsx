@@ -27,9 +27,12 @@ const initialRequirements: ProjectRequirements = {
 };
 
 export default function ProjectsPage() {
-  const { user, profile } = useUser();\n  const ownerId = user?.id ?? profile?.id ?? null;
+  const { user, profile } = useUser();
+  const ownerId = user?.id ?? profile?.id ?? null;
   const defaultStage = inferStage(profile?.study_level);
-  const [projects, setProjects] = useState<StudentProject[]>(() => ownerId ? loadProjects(ownerId) : []);\n\n  useEffect(() => { setProjects(ownerId ? loadProjects(ownerId) : []); }, [ownerId]);
+  const [projects, setProjects] = useState<StudentProject[]>(() => ownerId ? loadProjects(ownerId) : []);
+
+  useEffect(() => { setProjects(ownerId ? loadProjects(ownerId) : []); }, [ownerId]);
   const [creating, setCreating] = useState(false);
   const [title, setTitle] = useState("");
   const [subject, setSubject] = useState("");
@@ -43,8 +46,8 @@ export default function ProjectsPage() {
 
   function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!title.trim()) return;
-    const project = createProject({ title, subject, board, academicStage: defaultStage, gradeOrForm: grade, brief, requirements });
+    if (!title.trim() || !ownerId) return;
+    const project = createProject({ ownerId, title, subject, board, academicStage: defaultStage, gradeOrForm: grade, brief, requirements });
     project.workPlan = buildInitialWorkPlan(project);
     const next = [project, ...projects];
     setProjects(next);
