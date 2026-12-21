@@ -24,6 +24,8 @@ import { clearImportedMarkingResources } from "@/lib/cortex/verify/marking-resou
 import { clearMarkingResourceReviewDrafts } from "@/lib/cortex/verify/marking-resource-review-store";
 import { clearCachedVerifyResults } from "@/lib/cortex/verify/result-cache";
 import { clearVerifyLearnerModel } from "@/lib/cortex/verify/learner-model-store";
+import { clearStudySpaceOwner } from "@/lib/studyspace/store";
+import { shadeNetStore } from "@/lib/shadenet/store";
 
 export interface LocalAccountErasureReport {
   accountId: string;
@@ -46,6 +48,8 @@ export interface LocalAccountErasureReport {
   verifyLearnerModelCleared: boolean;
   examWorkspaceCacheCleared: boolean;
   examPaperBlobs: number | null;
+  studySpace: { work: number; sessions: number } | null;
+  shadeNetResearchRecords: number | null;
   offlineStorage: { lessons: number; notes: number; quizzes: number; progress: number; tasks: number; subjects: number } | null;
   serviceWorkerCachesCleared: boolean;
   failures: string[];
@@ -74,7 +78,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
   // to finish before any owner-scoped data is removed.
   await offlineSync.pauseForAccountErasure(userId);
 
-  const [localFirstResult, mutationResult, offlineResult, cortexResult, dashboardResult, projectResult, offlineProjectResult, recoveryResult, projectCacheResult, genericProjectResult, baselineResult, verifyArtifactsResult, importedResourcesResult, reviewDraftsResult, cachedResultsResult, learnerModelResult, examWorkspaceResult, examPaperBlobsResult, workerResult] = await Promise.allSettled([
+  const [localFirstResult, mutationResult, offlineResult, cortexResult, dashboardResult, projectResult, offlineProjectResult, recoveryResult, projectCacheResult, genericProjectResult, baselineResult, verifyArtifactsResult, importedResourcesResult, reviewDraftsResult, cachedResultsResult, learnerModelResult, examWorkspaceResult, examPaperBlobsResult, studySpaceResult, shadeNetResearchResult, workerResult] = await Promise.allSettled([
     localFirstDB.clearUser(userId),
     mutationQueue.clearOwner(userId),
     offlineStorage.clearUser(userId),
@@ -93,6 +97,8 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
     Promise.resolve().then(() => clearVerifyLearnerModel(userId)),
     Promise.resolve().then(() => clearExamWorkspaceCache(userId)),
     clearExamPaperBlobs(userId),
+    clearStudySpaceOwner(userId),
+    shadeNetStore.clearResearchOwner(userId),
     clearAccountServiceWorkerData(),
   ]);
   // Release the exclusive lock, but keep the durable marker and in-page pause.
@@ -117,6 +123,8 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
   const verifyLearnerModelCleared = learnerModelResult.status === "fulfilled" && learnerModelResult.value;
   const examWorkspaceCacheCleared = examWorkspaceResult.status === "fulfilled" && examWorkspaceResult.value;
   const examPaperBlobs = examPaperBlobsResult.status === "fulfilled" ? examPaperBlobsResult.value : null;
+  const studySpace = studySpaceResult.status === "fulfilled" ? studySpaceResult.value : null;
+  const shadeNetResearchRecords = shadeNetResearchResult.status === "fulfilled" ? shadeNetResearchResult.value : null;
   const serviceWorkerCachesCleared = workerResult.status === "fulfilled" && workerResult.value;
   const failures: string[] = [];
   if (localFirstResult.status === "rejected") failures.push(`Local-first store cleanup: ${errorMessage(localFirstResult.reason)}`);
@@ -137,6 +145,8 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
   if (learnerModelResult.status === "rejected" || !verifyLearnerModelCleared) failures.push("Verify learner model cache was not confirmed cleared");
   if (examWorkspaceResult.status === "rejected" || !examWorkspaceCacheCleared) failures.push("Account-scoped exam workspace cache was not confirmed cleared");
   if (examPaperBlobsResult.status === "rejected") failures.push(`Original exam paper cleanup: ${errorMessage(examPaperBlobsResult.reason)}`);
+  if (studySpaceResult.status === "rejected") failures.push(`StudySpace cleanup: ${errorMessage(studySpaceResult.reason)}`);
+  if (shadeNetResearchResult.status === "rejected") failures.push(`ShadeNet research cleanup: ${errorMessage(shadeNetResearchResult.reason)}`);
   if (workerResult.status === "rejected") failures.push(`Service-worker cache cleanup: ${errorMessage(workerResult.reason)}`);
   if (!serviceWorkerCachesCleared) failures.push("Service-worker private caches were not confirmed cleared");
 
@@ -147,6 +157,8 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
     "Legacy recovery snapshots without an owner field are preserved; new owner-indexed snapshots are cleaned.",
     "Legacy Cortex Verify attempts in the v1 unowned store are preserved because their owner cannot be established.",
     "The legacy unscoped Cortex learner-memory key is preserved because its owner cannot be established.",
+    "Legacy ownerless StudySpace work and session records are preserved; new owner-indexed records are cleaned.",
+    "Legacy ownerless ShadeNet research records are preserved; new owner-indexed research records are cleaned. Shared public resource-cache entries are retained.",
     "The old unscoped Project Studio localStorage key is preserved because its projects cannot be attributed safely to an account.",
     "Generic legacy IndexedDB records without an owner field are preserved.",
     "Browser-managed backups and copies outside this origin are not covered by this operation.",
@@ -173,6 +185,8 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
     verifyLearnerModelCleared,
     examWorkspaceCacheCleared,
     examPaperBlobs,
+    studySpace,
+    shadeNetResearchRecords,
     offlineStorage: offline,
     serviceWorkerCachesCleared,
     failures,
