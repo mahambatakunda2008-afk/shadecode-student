@@ -116,6 +116,36 @@ begin
     if v_permitted then return OLD; end if;
   end if;
 
+  -- The approver-neutralization update on a shared draft changes only the
+  -- approver fields. Its private permit belongs to the departing approver,
+  -- while the draft itself remains owned by another active account.
+  if tg_op='UPDATE' and tg_table_name='generated_course_drafts'
+     and nullif(to_jsonb(OLD)->>'approved_by','') is not null
+     and nullif(to_jsonb(NEW)->>'approved_by','') is null then
+    select exists (
+      select 1 from account_deletion_private.retention_permits p
+      where p.transaction_id=txid_current()
+        and p.user_id=nullif(to_jsonb(OLD)->>'approved_by','')::uuid
+        and p.table_name='generated_course_drafts'
+        and p.operation='UPDATE'
+    ) into v_permitted;
+    if v_permitted then
+      if (to_jsonb(NEW)-'approved_by'-'approved_by_label')
+         is distinct from
+         (to_jsonb(OLD)-'approved_by'-'approved_by_label')
+         or coalesce(to_jsonb(NEW)->>'approved_by_label','')<>'Former reviewer' then
+        raise exception 'Only approver attribution may be neutralized';
+      end if;
+      perform pg_advisory_xact_lock(hashtextextended(v_owner::text,928374));
+      select exists (
+        select 1 from public.account_deletion_lifecycle d
+        where d.user_id=v_owner and d.state='frozen'
+      ) into v_frozen;
+      if v_frozen then raise exception using errcode='P0001',message='Account is frozen'; end if;
+      return NEW;
+    end if;
+  end if;
+
   if v_role = 'authenticated' then
     if v_actor is null or v_owner <> v_actor then
       raise exception 'Record ownership does not match authenticated user';
