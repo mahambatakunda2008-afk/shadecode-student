@@ -83,6 +83,7 @@ internal fun DesktopLessonReader(
     learnerId: String,
     lesson: DesktopLesson,
     localStore: LocalLearningStore,
+    operationGate: DesktopLearnerOperationGate,
     onBack: () -> Unit,
     onProgressChanged: (Float) -> Unit,
     onProgressSaved: suspend (LearningProgress) -> Int = { 0 },
@@ -95,6 +96,7 @@ internal fun DesktopLessonReader(
     var savedMessage by remember(learnerId, lesson.id) { mutableStateOf("Progress is saved on this device.") }
 
     LaunchedEffect(learnerId, lesson.id, blocks.size) {
+        operationGate.runOrNull(learnerId) {
         val local = withContext(Dispatchers.IO) {
             localStore.getProgress(learnerId, lesson.id)
         }
@@ -116,10 +118,12 @@ internal fun DesktopLessonReader(
             ).coerceIn(0f, 1f)
         }
         restored = true
+        }
     }
 
     LaunchedEffect(learnerId, lesson.id, currentIndex, restored, blocks.size, completionRequested) {
-        if (!restored || blocks.isEmpty()) return@LaunchedEffect
+        operationGate.runOrNull(learnerId) {
+        if (!restored || blocks.isEmpty()) return@runOrNull
         val completed = completionRequested
         val now = System.currentTimeMillis()
         val nextProgress = if (completed) 1f else {
@@ -153,6 +157,7 @@ internal fun DesktopLessonReader(
             }
         }.onFailure {
             savedMessage = "Progress could not be saved locally. Try again."
+        }
         }
     }
 
