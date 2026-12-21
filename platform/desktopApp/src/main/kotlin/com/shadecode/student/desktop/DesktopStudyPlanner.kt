@@ -102,6 +102,12 @@ internal fun DesktopStudyPlanner(
                         val minutes = (remaining + 59_999L) / 60_000L
                         "${reminder.title} (${if (minutes == 0L) "starting now" else "in $minutes min"})"
                     }
+                    // Acknowledge only after the reminder has been surfaced in the running app.
+                    withContext(Dispatchers.IO) {
+                        due.forEach { reminder ->
+                            reminderStore.markDelivered(id, reminder.sessionId, deliveredAt)
+                        }
+                    }
                 }
             }
             delay(15_000)
