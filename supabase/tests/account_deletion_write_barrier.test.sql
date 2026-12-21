@@ -23,6 +23,7 @@ insert into public.tasks values('20000000-0000-0000-0000-000000000001','10000000
 insert into public.projects values('21000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Active project');
 insert into public.focus_sessions values('22000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001',25);
 insert into public.cortex_events values('23000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','study.started','{}');
+insert into public.topic_mastery(id,user_id) values('28000000-0000-0000-0000-000000000010','10000000-0000-0000-0000-000000000001');
 
 -- Freeze A, then prove all operation types are rejected across the first-tranche tables.
 select public.freeze_account_for_deletion('10000000-0000-0000-0000-000000000001');
@@ -83,6 +84,7 @@ end $barrier$;
 select set_config('request.jwt.claim.sub','',false);
 select set_config('request.jwt.claim.role','service_role',false);
 insert into public.tasks values('20000000-0000-0000-0000-000000000006','10000000-0000-0000-0000-000000000002','Service-managed B task',false);
+insert into public.topic_mastery(id,user_id) values('28000000-0000-0000-0000-000000000011','10000000-0000-0000-0000-000000000002');
 
 -- Service-role writers are also fenced unless a private permit is issued in the same transaction.
 do $barrier$
@@ -90,6 +92,15 @@ begin
   begin
     insert into public.tasks values('20000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000001','Service bypass attempt',false);
     raise exception 'Frozen service-role write unexpectedly succeeded';
+  exception when others then
+    if sqlerrm <> 'Account is frozen' then raise; end if;
+  end;
+end $barrier$;
+do $barrier$
+begin
+  begin
+    insert into public.topic_mastery(id,user_id) values('28000000-0000-0000-0000-000000000012','10000000-0000-0000-0000-000000000001');
+    raise exception 'Frozen service-role mastery write unexpectedly succeeded';
   exception when others then
     if sqlerrm <> 'Account is frozen' then raise; end if;
   end;
@@ -109,6 +120,7 @@ begin
   end;
 end $barrier$;
 delete from public.tasks where id='20000000-0000-0000-0000-000000000001';
+delete from public.topic_mastery where id='28000000-0000-0000-0000-000000000010';
 do $barrier$ begin
   if exists(select 1 from public.tasks where id='20000000-0000-0000-0000-000000000001') then raise exception 'Permitted cleanup delete failed'; end if;
 end $barrier$;
