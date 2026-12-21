@@ -11,8 +11,9 @@ revoke all on schema account_deletion_private from public, anon, authenticated;
 create table if not exists account_deletion_private.cleanup_permits (
   transaction_id bigint not null,
   user_id uuid not null,
+  operation text not null check (operation = 'DELETE'),
   created_at timestamptz not null default clock_timestamp(),
-  primary key (transaction_id, user_id)
+  primary key (transaction_id, user_id, operation)
 );
 revoke all on account_deletion_private.cleanup_permits from public, anon, authenticated, service_role;
 
@@ -41,9 +42,13 @@ begin
     raise exception 'Account must be frozen before cleanup';
   end if;
 
-  insert into account_deletion_private.cleanup_permits(transaction_id, user_id)
-  values (txid_current(), p_user_id)
-  on conflict (transaction_id, user_id) do nothing;
+  delete from account_deletion_private.cleanup_permits
+  where user_id = p_user_id
+    and transaction_id <> txid_current();
+
+  insert into account_deletion_private.cleanup_permits(transaction_id, user_id, operation)
+  values (txid_current(), p_user_id, 'DELETE')
+  on conflict (transaction_id, user_id, operation) do nothing;
 end;
 $fn$;
 
@@ -95,17 +100,17 @@ begin
   ) into v_frozen;
 
   if not v_frozen then
-    return case when tg_op = 'DELETE' then OLD else NEW end;
+    if tg_op = 'DELETE' then return OLD; else return NEW; end if;
   end if;
 
-  if v_role = 'service_role' then
+  if v_role = 'service_role' and tg_op = 'DELETE' then
     select exists (
       select 1 from account_deletion_private.cleanup_permits p
-      where p.transaction_id = txid_current() and p.user_id = v_owner
+      where p.transaction_id = txid_current()
+        and p.user_id = v_owner
+        and p.operation = 'DELETE'
     ) into v_permitted;
-    if v_permitted then
-      return case when tg_op = 'DELETE' then OLD else NEW end;
-    end if;
+    if v_permitted then return OLD; end if;
   end if;
 
   raise exception using errcode = 'P0001', message = 'Account is frozen';
