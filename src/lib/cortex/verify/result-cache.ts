@@ -1,4 +1,5 @@
 import type { VerifyResult } from "@/hooks/useCortexVerify";
+import { isAccountErasurePending, withAccountDataWriteLock } from "@/lib/offline/accountWriteBarrier";
 
 type CachedVerifyResult = { id: string; userId: string; cacheKey: string; result: VerifyResult; createdAt: string; expiresAt: number };
 const DB_NAME = "shadecode_cortex_verify_results";
@@ -6,6 +7,11 @@ const STORE_NAME = "results";
 const DB_VERSION = 1;
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_RESULTS_PER_ACCOUNT = 50;
+
+function requireOwner(userId: string): string {
+  if (!userId?.trim()) throw new Error("Verify result cache requires an exact owner ID");
+  return userId.trim();
+}
 
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -60,11 +66,14 @@ export async function createVerifyResultCacheKey(input: {
 }
 
 export async function getCachedVerifyResult(userId: string, cacheKey: string): Promise<VerifyResult | null> {
+  const owner = requireOwner(userId);
+  if (isAccountErasurePending(owner)) return null;
+  return withAccountDataWriteLock(owner, async () => {
   const db = await openDatabase();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, "readwrite");
     const store = tx.objectStore(STORE_NAME);
-    const request = store.index("userId").getAll(userId);
+    const request = store.index("userId").getAll(owner);
     let found: VerifyResult | null = null;
     request.onsuccess = () => {
       const now = Date.now();
@@ -84,21 +93,24 @@ export async function getCachedVerifyResult(userId: string, cacheKey: string): P
     tx.oncomplete = () => { db.close(); resolve(found); };
     tx.onerror = () => { db.close(); reject(tx.error || new Error("Could not read Verify result cache")); };
   });
+  });
 }
 
 export async function saveCachedVerifyResult(userId: string, cacheKey: string, result: VerifyResult): Promise<void> {
+  const owner = requireOwner(userId);
+  return withAccountDataWriteLock(owner, async () => {
   const db = await openDatabase();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, "readwrite");
     const store = tx.objectStore(STORE_NAME);
     const now = Date.now();
-    const id = userId + ":" + cacheKey;
+    const id = owner + ":" + cacheKey;
     store.put({
-      id, userId, cacheKey,
+      id, userId: owner, cacheKey,
       result: { ...result, execution: result.execution || "cloud" },
       createdAt: new Date(now).toISOString(), expiresAt: now + CACHE_TTL_MS,
     } satisfies CachedVerifyResult);
-    const request = store.index("userId").getAll(userId);
+    const request = store.index("userId").getAll(owner);
     request.onsuccess = () => {
       const records = (request.result as CachedVerifyResult[])
         .filter(item => item.id !== id && item.expiresAt > now)
@@ -107,5 +119,24 @@ export async function saveCachedVerifyResult(userId: string, cacheKey: string, r
     };
     tx.oncomplete = () => { db.close(); resolve(); };
     tx.onerror = () => { db.close(); reject(tx.error || new Error("Could not save Verify result")); };
+  });
+  });
+}
+
+export async function clearCachedVerifyResults(userId: string): Promise<number> {
+  const owner = requireOwner(userId);
+  const db = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readwrite");
+    const store = tx.objectStore(STORE_NAME);
+    const request = store.index("userId").getAllKeys(owner);
+    let keys: IDBValidKey[] = [];
+    request.onsuccess = () => {
+      keys = request.result;
+      for (const key of keys) store.delete(key);
+    };
+    tx.oncomplete = () => { db.close(); resolve(keys.length); };
+    tx.onerror = () => { db.close(); reject(tx.error || new Error("Could not erase Verify results.")); };
+    tx.onabort = () => { db.close(); reject(tx.error || new Error("Verify result erasure was aborted.")); };
   });
 }
