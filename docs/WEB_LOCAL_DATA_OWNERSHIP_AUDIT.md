@@ -50,7 +50,11 @@ The following formats do not carry a trustworthy account owner. They must not be
 
 A separate review-and-import flow is required before any ownerless project or learning data can be attached to an account.
 
-## Service-worker cache boundary\n\nThe service worker's `CLEAR_ACCOUNT_DATA` handler explicitly deletes `shadecode-pages-v10`, `shadecode-rsc-keyed-v10`, `shadecode-lesson-pages-v1` and `shadecode-lesson-assets-v1`. It retains `shadecode-static-v9` so the application shell remains available. The service-worker test exercises this distinction and expects only the static cache to survive. Ordinary sign-out intentionally has a different policy and retains downloaded lesson assets; account erasure does not.\n\n## Newly confirmed legacy queue boundary
+## Service-worker cache boundary
+
+The service worker's `CLEAR_ACCOUNT_DATA` handler explicitly deletes `shadecode-pages-v10`, `shadecode-rsc-keyed-v10`, `shadecode-lesson-pages-v1` and `shadecode-lesson-assets-v1`. It retains `shadecode-static-v9` so the application shell remains available. The service-worker test exercises this distinction and expects only the static cache to survive. Ordinary sign-out intentionally has a different policy and retains downloaded lesson assets; account erasure does not.
+
+## Newly confirmed legacy queue boundary
 
 `src/lib/offline/syncQueue.ts` stores mutations under the single global localStorage key `shadecode:offline:mutations:v1`. Its `LocalMutation` shape contains an ID, entity, operation, payload and timestamp, but no owner ID. Its read, enqueue and acknowledge functions therefore cannot safely filter records by account.
 
@@ -62,7 +66,6 @@ The primary durable sync path in `src/lib/offline/mutationQueue.ts` is a differe
 
 1. Complete a repository-wide call-site trace for the legacy `syncQueue.ts` exports, including dynamic imports and indirect re-exports.
 2. Trace Cortex runtime cache keys to determine whether any entries contain account-specific data.
-3. Complete the remaining repository-wide call-site audit for the legacy mutation queue and any additional browser persistence modules.
 4. Keep server-side deletion, storage-object ownership, browser backups and any external provider data as separate inventory tracks. This browser-local audit does not certify those systems.
 
 ## Safety rule
