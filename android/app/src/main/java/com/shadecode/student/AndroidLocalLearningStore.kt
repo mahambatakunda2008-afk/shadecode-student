@@ -149,6 +149,12 @@ class AndroidLocalLearningStore private constructor(
             val current = database.progress().get(this.learnerId, lessonId) ?: return@withTransaction false
             if (!current.syncPending || current.revision != revision) return@withTransaction false
             database.progress().save(current.copy(syncPending = false))
+            // Retire only the outbox instruction for this exact acknowledged revision.
+            // A newer revision has a different operationId and must remain queued.
+            database.sync().deleteLessonProgressRevision(
+                this.learnerId,
+                "lesson-progress:$lessonId:$revision",
+            )
             true
         }
     }
