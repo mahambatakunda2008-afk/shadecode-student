@@ -103,6 +103,19 @@ begin
     raise exception 'Owned record requires an account identity';
   end if;
 
+  -- The transaction-bound private permit is issued only by trusted cleanup
+  -- code. It must also work when Auth performs the parent DELETE under its
+  -- own database role rather than a service-role request JWT.
+  if tg_op='DELETE' then
+    select exists (
+      select 1 from account_deletion_private.cleanup_permits p
+      where p.transaction_id=txid_current()
+        and p.user_id=v_owner
+        and p.operation='DELETE'
+    ) into v_permitted;
+    if v_permitted then return OLD; end if;
+  end if;
+
   if v_role = 'authenticated' then
     if v_actor is null or v_owner <> v_actor then
       raise exception 'Record ownership does not match authenticated user';
