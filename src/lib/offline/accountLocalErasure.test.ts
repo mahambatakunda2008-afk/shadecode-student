@@ -1,0 +1,48 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+const source = () => readFileSync(path.join(process.cwd(), "src/lib/offline/accountLocalErasure.ts"), "utf8");
+
+describe("owner-scoped local account erasure coordinator", () => {
+  it("requires an exact account ID before pausing or deleting local data", () => {
+    const code = source();
+    expect(code.indexOf('if (!userId) throw new Error("Local account erasure requires an exact account ID")')).toBeGreaterThanOrEqual(0);
+    expect(code.indexOf("if (!userId)")).toBeLessThan(code.indexOf("await offlineSync.pauseForAccountErasure(userId)"));
+  });
+
+  it("quiesces authenticated sync before beginning owner-scoped cleanup", () => {
+    const code = source();
+    const pause = code.indexOf("await offlineSync.pauseForAccountErasure(userId)");
+    const cleanup = code.indexOf("Promise.allSettled([");
+    expect(pause).toBeGreaterThanOrEqual(0);
+    expect(cleanup).toBeGreaterThan(pause);
+  });
+
+  it("only calls cleanup primitives that require the exact owner and awaits service-worker confirmation", () => {
+    const code = source();
+    expect(code).toContain("localFirstDB.clearUser(userId)");
+    expect(code).toContain("mutationQueue.clearOwner(userId)");
+    expect(code).toContain("offlineStorage.clearUser(userId)");
+    expect(code).toContain("clearAccountServiceWorkerData()");
+    expect(code).toContain('workerResult.status === "fulfilled" && workerResult.value');
+  });
+
+  it("does not claim completion when any cleanup step fails or caches are not confirmed cleared", () => {
+    const code = source();
+    expect(code).toContain("complete: failures.length === 0");
+    expect(code).toContain("if (!serviceWorkerCachesCleared) failures.push");
+  });
+
+  it("documents data classes intentionally preserved when ownership is uncertain", () => {
+    const code = source();
+    for (const item of [
+      "Legacy unowned offline stores",
+      "Local Project Studio records",
+      "project recovery snapshots",
+      "legacy unscoped Cortex learner-memory key",
+      "Generic legacy IndexedDB records",
+      "Browser-managed backups",
+    ]) expect(code).toContain(item);
+  });
+});
