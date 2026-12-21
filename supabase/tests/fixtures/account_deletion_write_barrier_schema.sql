@@ -161,3 +161,21 @@ begin
 end $$;
 create trigger zz_test_delay_direct_write before insert on public.tasks
 for each row execute function public.test_delay_direct_write();
+
+-- Nullable-owner and retention surfaces for the next lifecycle tranche.
+create table public.profiles(id uuid primary key references auth.users(id) on delete cascade);
+insert into public.profiles(id) select id from auth.users;
+create table public.cortex_insights(id uuid primary key,user_id uuid references public.profiles(id) on delete cascade,insight text not null);
+create table public.study_topics(id uuid primary key,user_id uuid references public.profiles(id) on delete cascade,subject text not null,topic text not null);
+create table public.timetable(id uuid primary key,user_id uuid references public.profiles(id) on delete cascade,subject text not null,start_time text not null,end_time text not null);
+create table public.daily_challenges(id uuid primary key,user_id uuid references auth.users(id) on delete cascade,title text not null);
+create table public.exams(id uuid primary key,user_id uuid references public.profiles(id) on delete cascade,subject text not null);
+create table public.exam_results(id uuid primary key,user_id uuid references auth.users(id),subject text,attempt_id text,score integer);
+create table public.ai_usage_logs(id uuid primary key,user_id uuid references auth.users(id) on delete set null,session_id text,request_metadata jsonb,response_metadata jsonb);
+create table public.export_logs(id uuid primary key,user_id uuid references auth.users(id) on delete set null,export_type text,source_id text,format text,metadata jsonb);
+create table public.feedback(id uuid primary key,user_id uuid references auth.users(id),type text,message text,created_at timestamptz default now());
+create table public.survey_responses(id uuid primary key,survey_id uuid,user_id uuid references auth.users(id) on delete set null,anonymous_id text,answers jsonb);
+create table public.traction_events(id uuid primary key,user_id uuid references auth.users(id) on delete set null,anonymous_id text,session_id text,name text,path text,properties jsonb,client_event_id text unique);
+create table public.insights_archive(id uuid primary key,user_id uuid,title text,content text,metadata jsonb);
+create table public.challenge_attempts(id uuid primary key,user_id uuid references auth.users(id) on delete set null,user_name text,percentage integer,verified boolean default false);
+create table public.ai_anomalies(id uuid primary key,user_id uuid references auth.users(id) on delete set null,resolved_by uuid references auth.users(id) on delete set null,description text);
