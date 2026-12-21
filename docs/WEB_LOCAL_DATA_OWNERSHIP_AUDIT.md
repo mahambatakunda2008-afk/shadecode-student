@@ -1,0 +1,56 @@
+# Web local-data ownership audit
+
+**Scope:** `feat/web-owner-scoped-erasure-primitives`  
+**Purpose:** Record which browser-local data classes have an exact account owner, which are covered by the account-erasure coordinator, and which legacy records must remain untouched until ownership can be established.
+
+This is an implementation audit, not a claim that every browser-managed copy or every server-side personal-data source has been inventoried.
+
+## Ownership and cleanup status
+
+| Data class | Ownership model | Erasure treatment | Status |
+|---|---|---|---|
+| Local-first records, operations and conflicts | Exact `userId` columns and owner indexes | `localFirstDB.clearUser(userId)` | Owner-scoped |
+| Offline lessons, notes, quizzes, progress, tasks and subjects | Exact owner indexes | `offlineStorage.clearUser(userId)` | Owner-scoped |
+| Durable mutation queue | Exact `ownerId` and owner index | `mutationQueue.clearOwner(userId)`; queue writes pause behind the erasure barrier | Owner-scoped |
+| Cortex Verify v2 attempts | Exact `ownerId` and owner index | `cortexQueue.clearAll(userId)` | Owner-scoped |
+| Offline papers | Exact owner argument and barrier-protected writes | Owner-scoped paper cleanup | Owner-scoped |
+| Dashboard read cache | Account ID embedded in each cache key: `shadecode:dashboard-cache:v1:<userId>:<slice>` | `clearDashboardCache(userId)` removes only exact-prefix keys | Owner-scoped |
+| Project Studio local projects | `ownerId` field and IndexedDB owner indexes | Exact-owner cleanup in both Project Studio stores | Owner-scoped |
+| Project recovery snapshots | `ownerId` field and owner index | Exact-owner cleanup | Owner-scoped |
+| Generic local project records | Optional `ownerId`; new writes use exact owner | Exact-owner cleanup; legacy ownerless rows preserved | Forward migration |
+| Project Studio localStorage cache | Account-specific v2 key | Exact account key removed | Owner-scoped |
+| Service-worker private caches | Cache class is private/account-derived rather than row-indexed | Explicit service-worker clear handshake; static shell retained | Cleanup acknowledged or reported unresolved |
+
+## Legacy data that is deliberately preserved
+
+The following formats do not carry a trustworthy account owner. They must not be assigned to the next signed-in account, bulk-cleared as if they belonged to the current account, or silently imported:
+
+- Legacy Project Studio localStorage key `shadecode-project-studio-v1`.
+- Ownerless rows in older Project Studio IndexedDB stores.
+- Recovery snapshots without `ownerId`.
+- Generic local project records without `ownerId`.
+- Cortex Verify v1 attempts.
+- Legacy unscoped Cortex learner-memory key.
+- Any ownerless legacy mutation queue entries.
+- Browser-managed backups outside the application's verified ownership boundary.
+
+A separate review-and-import flow is required before any ownerless project or learning data can be attached to an account.
+
+## Newly confirmed legacy queue boundary
+
+`src/lib/offline/syncQueue.ts` stores mutations under the single global localStorage key `shadecode:offline:mutations:v1`. Its `LocalMutation` shape contains an ID, entity, operation, payload and timestamp, but no owner ID. Its read, enqueue and acknowledge functions therefore cannot safely filter records by account.
+
+**Decision:** do not add this queue to account-erasure deletion and do not infer ownership from the currently authenticated session. Before changing it, trace every producer, consumer and acknowledgement path. If it is still an active path, migrate new writes to an explicit owner-bearing format and provide a deliberate disposition for old ownerless entries. If it is retired, document that with call-site evidence before removing it in a separate change.
+
+The primary durable sync path in `src/lib/offline/mutationQueue.ts` is a different queue and already carries exact `ownerId` ownership. Do not confuse the two stores.
+
+## Remaining audit work
+
+1. Complete a repository-wide call-site trace for the legacy `syncQueue.ts` exports, including dynamic imports and indirect re-exports.
+2. Check other localStorage and IndexedDB stores outside the offline and Project Studio modules for account-derived keys or owner indexes.
+3. Confirm all owner-scoped stores are included in `eraseAccountLocalData(userId)` and that cleanup reports unresolved legacy classes instead of claiming total deletion.
+4. Keep server-side deletion, storage-object ownership, browser backups and any external provider data as separate inventory tracks. This browser-local audit does not certify those systems.
+
+## Safety rule
+
+When ownership is ambiguous, preserve the record and report the unresolved boundary. A safe incomplete erasure report is preferable to deleting another learner's data.
