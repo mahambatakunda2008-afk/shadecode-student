@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { StudySpaceMode, WorkObject } from "@/lib/studyspace/types";
 import { saveWorkObject } from "@/lib/studyspace/store";
+import { useUser } from "@/contexts/UserContext";
 import AdaptiveNextMove from "@/components/studyspace/AdaptiveNextMove";
 import StudyCanvasViewport from "@/components/studyspace/StudyCanvasViewport";
 import { Calculator } from "@/components/tools/Calculator";
@@ -18,6 +19,7 @@ const modes: { id: StudySpaceMode; label: string; description: string }[] = [
 ];
 
 export default function StudySpacePageClient() {
+  const { user } = useUser();
   const router = useRouter();
   const params = useSearchParams();
   const initialMode = params.get("mode") as StudySpaceMode | null;
@@ -40,7 +42,12 @@ export default function StudySpacePageClient() {
   async function save() {
     const now = new Date().toISOString();
     const work: WorkObject = { id: crypto.randomUUID(), mode, lessonId: mode === "lesson" ? lessonId : undefined, subject: subject.trim() || undefined, prompt: prompt.trim() || undefined, response: response.trim() || undefined, attachments: canvasData ? [canvasData] : undefined, createdAt: now, updatedAt: now };
-    try { await saveWorkObject(work); setSaved(true); window.setTimeout(() => setSaved(false), 1800); } catch { setSaved(false); }
+    try {
+      if (!user?.id) throw new Error("A local learner identity is required to save StudySpace work.");
+      await saveWorkObject(user.id, work);
+      setSaved(true);
+      window.setTimeout(() => setSaved(false), 1800);
+    } catch { setSaved(false); }
   }
 
   return (
