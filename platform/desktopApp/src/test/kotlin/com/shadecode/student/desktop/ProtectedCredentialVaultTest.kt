@@ -60,6 +60,18 @@ class ProtectedCredentialVaultTest {
     }
 
     @Test
+    fun erasureClearsOnlyTheMatchingLearnersProtectedCredential() = withTempDirectory { root ->
+        val vault = ProtectedCredentialVault(root, TestCredentialProtector())
+        runBlocking {
+            vault.save(StoredLearnerCredentials("refresh-a", "learner-a", "a@example.test"))
+            assertTrue(vault.clearForLearner("learner-b"))
+            assertEquals("learner-a", vault.load()?.learnerId)
+            assertTrue(vault.clearForLearner("learner-a"))
+            assertNull(vault.load())
+        }
+    }
+
+    @Test
     fun corruptProtectedRecordFailsClosed() = withTempDirectory { root ->
         val vault = ProtectedCredentialVault(root, TestCredentialProtector())
         runBlocking {
