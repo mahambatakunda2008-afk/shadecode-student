@@ -142,3 +142,44 @@ The live table definition reports `exam_logs.user_id` as NOT NULL text, with no 
 The inspected trigger/function catalog returned the two Auth-user creation triggers (`handle_new_user`, `handle_new_user_profile`) and application triggers for native lesson changes and teacher-tutorial transitions. No Auth-user DELETE trigger was returned by this targeted scan. This is not proof that no deletion side effects exist: cascades, application workers, Edge Functions, scheduled jobs, and external processors are separate paths and remain in scope for the full audit.
 
 **Safety:** these findings came from schema metadata, Storage metadata, and aggregate counts only. No Storage object was read or changed, no user row was read or changed, and no production DDL or account operation was performed.
+
+
+## 2026-12-21 follow-up: no-FK learning and integration tables
+
+A read-only pass checked table definitions, RLS policies, aggregate row counts, and database function bodies for the selected no-direct-Auth-FK tables.
+
+### Point-in-time row counts and ownership evidence
+
+| Table | Rows | Ownership evidence / disposition |
+|---|---:|---|
+| `learning_events` | 2 | Both rows have non-NULL `user_id`; two distinct owners; every owner matched both `auth.users` and `profiles`. Account-owned learning history; exact-owner deletion needs a two-account contract. |
+| `topic_mastery` | 6 | All rows have non-NULL `user_id`; three distinct owners; every row's owner matched `auth.users` and `profiles`. Account-owned derived learner state; delete exact owner's projections and associated ledgers, not shared curriculum topics. |
+| `daily_focus` | 0 | No current rows. UUID owner, no FK; RLS enabled with owner-scoped SELECT policy. |
+| `generated_course_drafts` | 0 | No current drafts. UUID owner and nullable `approved_by`, no FK; RLS enabled with owner/admin read, owner insert, admin moderation. JSONB draft/result/moderation payloads may contain personal data when populated. |
+| `generated_course_approvals` | 0 | No current approvals. `approved_by` is NOT NULL UUID with no FK; draft_id cascades from draft. Admin-only policies. Reviewer attribution needs a neutralisation policy if approvals must outlive a draft owner's erasure. |
+| `platform_channel_identities` | 0 | No current links. UUID owner and external text identity, no FK; RLS enabled with deny-public-Data-API policy. Future deletion must unlink the exact platform identity and consider provider-side revocation/deletion. |
+| `platform_channel_link_codes` | 0 | No current codes. UUID owner, no FK; deny-public-Data-API policy. Exact-owner code revocation/removal is required. |
+| `platform_channel_message_receipts` | 0 | No current receipts. Nullable UUID owner plus external IDs and response text; no FK; deny-public-Data-API policy. Exact account-linked receipts and message metadata need a retention/deletion rule. |
+| `insights_archive` | 0 | No current rows. Nullable UUID owner, no FK; deny-public-Data-API policy. Content/metadata may contain derived personal data. |
+| `user_cortex` | 0 | No current rows. UUID owner, no FK; owner-scoped SELECT policy. Preserve the existing rule that legacy unscoped memory is never attributed to a newly active account. |
+| `exam_logs` | 0 | Text owner identifier, no FK; deny-public-Data-API policy. See the preceding section; no assumptions about UUID representation. |
+
+The two populated no-FK tables are not anonymous aggregates: every observed owner maps to an existing Auth user and profile. This is strong point-in-time ownership evidence, but it does not establish all future writer paths or guarantee that every derived table has the same identity semantics.
+
+### Writer/function evidence
+
+The live database function source scan found:
+- `record_exam_completion_analytics` inserts `learning_events` with the supplied `p_user_id`; the native exam completion function supplies its user ID to this function.
+- `complete_lesson_quiz_attempt` and `complete_learner_baseline_attempt` call the canonical Cortex event pipeline and topic-mastery projection functions.
+- `project_canonical_learning_observation` and `project_exam_topic_mastery` write `topic_mastery` using the explicit `p_user_id` argument and use user-scoped advisory locks / ledger keys.
+- No matching database function or trigger body was found for the selected `platform_channel_*` or `generated_course_*` tables in this targeted source scan. Their writers may be in Edge Functions, application code, or external workers and remain untraced.
+
+### Deletion design consequences
+
+1. Add `learning_events` and `topic_mastery` to the exact-owner deletion manifest, with disposable two-account tests proving that account A's rows and associated projection ledgers are removed while account B's remain.
+2. Keep shared curriculum/catalogue rows untouched. A mastery row is personal derived state; a curriculum topic is shared reference content.
+3. Generated-course drafts are currently empty, but when populated their JSONB fields require account-owned deletion. Approval rows need a separate reviewer-attribution decision and tests; do not blindly retain raw reviewer UUIDs or delete shared moderation history without a policy.
+4. Platform-channel tables are currently empty. Before enabling account erasure for these integrations, trace every Edge Function/webhook/worker and define exact unlink plus external-provider revocation behavior. Empty production tables do not prove that the integration can never receive data.
+5. This targeted pass does not inspect row contents, JSON payload values, provider data, or client-local copies.
+
+**Safety:** all production queries were read-only metadata, function-source, or aggregate-count queries. No user IDs or row payloads were emitted, and no production records, schema, or integrations were changed.
