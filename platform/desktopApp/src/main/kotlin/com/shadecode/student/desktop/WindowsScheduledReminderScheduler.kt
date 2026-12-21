@@ -122,7 +122,7 @@ internal class WindowsScheduledReminderScheduler(
 
         private val POWERSHELL_SCRIPT = """
 param(
-    [switch]$Register,
+    [switch]${'Register,
     [switch]$Show,
     [switch]$Cancel,
     [string]$TaskName,
@@ -172,6 +172,1630 @@ if ($Show) {
     finally {
         Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
         if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}Register,
+    [switch]${'Show,
+    [switch]$Cancel,
+    [string]$TaskName,
+    [long]$AtEpochMs,
+    [string]$PayloadPath
+)
+$ErrorActionPreference = 'Stop'
+
+if ($Register) {
+    $at = [DateTimeOffset]::FromUnixTimeMilliseconds($AtEpochMs).LocalDateTime
+    if ($at -le (Get-Date)) { exit 0 }
+    $quotedScript = '"' + $PSCommandPath + '"'
+    $quotedPayload = '"' + $PayloadPath + '"'
+    $arguments = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File ' +
+        $quotedScript + ' -Show -TaskName "' + $TaskName + '" -PayloadPath ' + $quotedPayload
+    $action = New-ScheduledTaskAction -Execute (Join-Path $PSHOME 'powershell.exe') -Argument $arguments
+    $trigger = New-ScheduledTaskTrigger -Once -At $at
+    $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+    exit 0
+}
+
+if ($Cancel) {
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    exit 0
+}
+
+if ($Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}Show,
+    [switch]${'Cancel,
+    [string]$TaskName,
+    [long]$AtEpochMs,
+    [string]$PayloadPath
+)
+$ErrorActionPreference = 'Stop'
+
+if ($Register) {
+    $at = [DateTimeOffset]::FromUnixTimeMilliseconds($AtEpochMs).LocalDateTime
+    if ($at -le (Get-Date)) { exit 0 }
+    $quotedScript = '"' + $PSCommandPath + '"'
+    $quotedPayload = '"' + $PayloadPath + '"'
+    $arguments = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File ' +
+        $quotedScript + ' -Show -TaskName "' + $TaskName + '" -PayloadPath ' + $quotedPayload
+    $action = New-ScheduledTaskAction -Execute (Join-Path $PSHOME 'powershell.exe') -Argument $arguments
+    $trigger = New-ScheduledTaskTrigger -Once -At $at
+    $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+    exit 0
+}
+
+if ($Cancel) {
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    exit 0
+}
+
+if ($Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}Cancel,
+    [string]${'TaskName,
+    [long]$AtEpochMs,
+    [string]$PayloadPath
+)
+$ErrorActionPreference = 'Stop'
+
+if ($Register) {
+    $at = [DateTimeOffset]::FromUnixTimeMilliseconds($AtEpochMs).LocalDateTime
+    if ($at -le (Get-Date)) { exit 0 }
+    $quotedScript = '"' + $PSCommandPath + '"'
+    $quotedPayload = '"' + $PayloadPath + '"'
+    $arguments = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File ' +
+        $quotedScript + ' -Show -TaskName "' + $TaskName + '" -PayloadPath ' + $quotedPayload
+    $action = New-ScheduledTaskAction -Execute (Join-Path $PSHOME 'powershell.exe') -Argument $arguments
+    $trigger = New-ScheduledTaskTrigger -Once -At $at
+    $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+    exit 0
+}
+
+if ($Cancel) {
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    exit 0
+}
+
+if ($Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}TaskName,
+    [long]${'AtEpochMs,
+    [string]$PayloadPath
+)
+$ErrorActionPreference = 'Stop'
+
+if ($Register) {
+    $at = [DateTimeOffset]::FromUnixTimeMilliseconds($AtEpochMs).LocalDateTime
+    if ($at -le (Get-Date)) { exit 0 }
+    $quotedScript = '"' + $PSCommandPath + '"'
+    $quotedPayload = '"' + $PayloadPath + '"'
+    $arguments = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File ' +
+        $quotedScript + ' -Show -TaskName "' + $TaskName + '" -PayloadPath ' + $quotedPayload
+    $action = New-ScheduledTaskAction -Execute (Join-Path $PSHOME 'powershell.exe') -Argument $arguments
+    $trigger = New-ScheduledTaskTrigger -Once -At $at
+    $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+    exit 0
+}
+
+if ($Cancel) {
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    exit 0
+}
+
+if ($Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}AtEpochMs,
+    [string]${'PayloadPath
+)
+$ErrorActionPreference = 'Stop'
+
+if ($Register) {
+    $at = [DateTimeOffset]::FromUnixTimeMilliseconds($AtEpochMs).LocalDateTime
+    if ($at -le (Get-Date)) { exit 0 }
+    $quotedScript = '"' + $PSCommandPath + '"'
+    $quotedPayload = '"' + $PayloadPath + '"'
+    $arguments = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File ' +
+        $quotedScript + ' -Show -TaskName "' + $TaskName + '" -PayloadPath ' + $quotedPayload
+    $action = New-ScheduledTaskAction -Execute (Join-Path $PSHOME 'powershell.exe') -Argument $arguments
+    $trigger = New-ScheduledTaskTrigger -Once -At $at
+    $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+    exit 0
+}
+
+if ($Cancel) {
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    exit 0
+}
+
+if ($Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}PayloadPath
+)
+${'ErrorActionPreference = 'Stop'
+
+if ($Register) {
+    $at = [DateTimeOffset]::FromUnixTimeMilliseconds($AtEpochMs).LocalDateTime
+    if ($at -le (Get-Date)) { exit 0 }
+    $quotedScript = '"' + $PSCommandPath + '"'
+    $quotedPayload = '"' + $PayloadPath + '"'
+    $arguments = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File ' +
+        $quotedScript + ' -Show -TaskName "' + $TaskName + '" -PayloadPath ' + $quotedPayload
+    $action = New-ScheduledTaskAction -Execute (Join-Path $PSHOME 'powershell.exe') -Argument $arguments
+    $trigger = New-ScheduledTaskTrigger -Once -At $at
+    $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+    exit 0
+}
+
+if ($Cancel) {
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    exit 0
+}
+
+if ($Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}ErrorActionPreference = 'Stop'
+
+if (${'Register) {
+    $at = [DateTimeOffset]::FromUnixTimeMilliseconds($AtEpochMs).LocalDateTime
+    if ($at -le (Get-Date)) { exit 0 }
+    $quotedScript = '"' + $PSCommandPath + '"'
+    $quotedPayload = '"' + $PayloadPath + '"'
+    $arguments = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File ' +
+        $quotedScript + ' -Show -TaskName "' + $TaskName + '" -PayloadPath ' + $quotedPayload
+    $action = New-ScheduledTaskAction -Execute (Join-Path $PSHOME 'powershell.exe') -Argument $arguments
+    $trigger = New-ScheduledTaskTrigger -Once -At $at
+    $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+    exit 0
+}
+
+if ($Cancel) {
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    exit 0
+}
+
+if ($Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}Register) {
+    ${'at = [DateTimeOffset]::FromUnixTimeMilliseconds($AtEpochMs).LocalDateTime
+    if ($at -le (Get-Date)) { exit 0 }
+    $quotedScript = '"' + $PSCommandPath + '"'
+    $quotedPayload = '"' + $PayloadPath + '"'
+    $arguments = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File ' +
+        $quotedScript + ' -Show -TaskName "' + $TaskName + '" -PayloadPath ' + $quotedPayload
+    $action = New-ScheduledTaskAction -Execute (Join-Path $PSHOME 'powershell.exe') -Argument $arguments
+    $trigger = New-ScheduledTaskTrigger -Once -At $at
+    $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+    exit 0
+}
+
+if ($Cancel) {
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    exit 0
+}
+
+if ($Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}at = [DateTimeOffset]::FromUnixTimeMilliseconds(${'AtEpochMs).LocalDateTime
+    if ($at -le (Get-Date)) { exit 0 }
+    $quotedScript = '"' + $PSCommandPath + '"'
+    $quotedPayload = '"' + $PayloadPath + '"'
+    $arguments = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File ' +
+        $quotedScript + ' -Show -TaskName "' + $TaskName + '" -PayloadPath ' + $quotedPayload
+    $action = New-ScheduledTaskAction -Execute (Join-Path $PSHOME 'powershell.exe') -Argument $arguments
+    $trigger = New-ScheduledTaskTrigger -Once -At $at
+    $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+    exit 0
+}
+
+if ($Cancel) {
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    exit 0
+}
+
+if ($Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}AtEpochMs).LocalDateTime
+    if (${'at -le (Get-Date)) { exit 0 }
+    $quotedScript = '"' + $PSCommandPath + '"'
+    $quotedPayload = '"' + $PayloadPath + '"'
+    $arguments = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File ' +
+        $quotedScript + ' -Show -TaskName "' + $TaskName + '" -PayloadPath ' + $quotedPayload
+    $action = New-ScheduledTaskAction -Execute (Join-Path $PSHOME 'powershell.exe') -Argument $arguments
+    $trigger = New-ScheduledTaskTrigger -Once -At $at
+    $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+    exit 0
+}
+
+if ($Cancel) {
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    exit 0
+}
+
+if ($Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}at -le (Get-Date)) { exit 0 }
+    ${'quotedScript = '"' + $PSCommandPath + '"'
+    $quotedPayload = '"' + $PayloadPath + '"'
+    $arguments = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File ' +
+        $quotedScript + ' -Show -TaskName "' + $TaskName + '" -PayloadPath ' + $quotedPayload
+    $action = New-ScheduledTaskAction -Execute (Join-Path $PSHOME 'powershell.exe') -Argument $arguments
+    $trigger = New-ScheduledTaskTrigger -Once -At $at
+    $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+    exit 0
+}
+
+if ($Cancel) {
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    exit 0
+}
+
+if ($Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}quotedScript = '"' + ${'PSCommandPath + '"'
+    $quotedPayload = '"' + $PayloadPath + '"'
+    $arguments = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File ' +
+        $quotedScript + ' -Show -TaskName "' + $TaskName + '" -PayloadPath ' + $quotedPayload
+    $action = New-ScheduledTaskAction -Execute (Join-Path $PSHOME 'powershell.exe') -Argument $arguments
+    $trigger = New-ScheduledTaskTrigger -Once -At $at
+    $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+    exit 0
+}
+
+if ($Cancel) {
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    exit 0
+}
+
+if ($Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}PSCommandPath + '"'
+    ${'quotedPayload = '"' + $PayloadPath + '"'
+    $arguments = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File ' +
+        $quotedScript + ' -Show -TaskName "' + $TaskName + '" -PayloadPath ' + $quotedPayload
+    $action = New-ScheduledTaskAction -Execute (Join-Path $PSHOME 'powershell.exe') -Argument $arguments
+    $trigger = New-ScheduledTaskTrigger -Once -At $at
+    $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+    exit 0
+}
+
+if ($Cancel) {
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    exit 0
+}
+
+if ($Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}quotedPayload = '"' + ${'PayloadPath + '"'
+    $arguments = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File ' +
+        $quotedScript + ' -Show -TaskName "' + $TaskName + '" -PayloadPath ' + $quotedPayload
+    $action = New-ScheduledTaskAction -Execute (Join-Path $PSHOME 'powershell.exe') -Argument $arguments
+    $trigger = New-ScheduledTaskTrigger -Once -At $at
+    $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+    exit 0
+}
+
+if ($Cancel) {
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    exit 0
+}
+
+if ($Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}PayloadPath + '"'
+    ${'arguments = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File ' +
+        $quotedScript + ' -Show -TaskName "' + $TaskName + '" -PayloadPath ' + $quotedPayload
+    $action = New-ScheduledTaskAction -Execute (Join-Path $PSHOME 'powershell.exe') -Argument $arguments
+    $trigger = New-ScheduledTaskTrigger -Once -At $at
+    $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+    exit 0
+}
+
+if ($Cancel) {
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    exit 0
+}
+
+if ($Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}arguments = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File ' +
+        ${'quotedScript + ' -Show -TaskName "' + $TaskName + '" -PayloadPath ' + $quotedPayload
+    $action = New-ScheduledTaskAction -Execute (Join-Path $PSHOME 'powershell.exe') -Argument $arguments
+    $trigger = New-ScheduledTaskTrigger -Once -At $at
+    $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+    exit 0
+}
+
+if ($Cancel) {
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    exit 0
+}
+
+if ($Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}quotedScript + ' -Show -TaskName "' + ${'TaskName + '" -PayloadPath ' + $quotedPayload
+    $action = New-ScheduledTaskAction -Execute (Join-Path $PSHOME 'powershell.exe') -Argument $arguments
+    $trigger = New-ScheduledTaskTrigger -Once -At $at
+    $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+    exit 0
+}
+
+if ($Cancel) {
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    exit 0
+}
+
+if ($Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}TaskName + '" -PayloadPath ' + ${'quotedPayload
+    $action = New-ScheduledTaskAction -Execute (Join-Path $PSHOME 'powershell.exe') -Argument $arguments
+    $trigger = New-ScheduledTaskTrigger -Once -At $at
+    $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+    exit 0
+}
+
+if ($Cancel) {
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    exit 0
+}
+
+if ($Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}quotedPayload
+    ${'action = New-ScheduledTaskAction -Execute (Join-Path $PSHOME 'powershell.exe') -Argument $arguments
+    $trigger = New-ScheduledTaskTrigger -Once -At $at
+    $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+    exit 0
+}
+
+if ($Cancel) {
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    exit 0
+}
+
+if ($Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}action = New-ScheduledTaskAction -Execute (Join-Path ${'PSHOME 'powershell.exe') -Argument $arguments
+    $trigger = New-ScheduledTaskTrigger -Once -At $at
+    $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+    exit 0
+}
+
+if ($Cancel) {
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    exit 0
+}
+
+if ($Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}PSHOME 'powershell.exe') -Argument ${'arguments
+    $trigger = New-ScheduledTaskTrigger -Once -At $at
+    $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+    exit 0
+}
+
+if ($Cancel) {
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    exit 0
+}
+
+if ($Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}arguments
+    ${'trigger = New-ScheduledTaskTrigger -Once -At $at
+    $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+    exit 0
+}
+
+if ($Cancel) {
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    exit 0
+}
+
+if ($Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}trigger = New-ScheduledTaskTrigger -Once -At ${'at
+    $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+    exit 0
+}
+
+if ($Cancel) {
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    exit 0
+}
+
+if ($Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}at
+    ${'user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+    exit 0
+}
+
+if ($Cancel) {
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    exit 0
+}
+
+if ($Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+    ${'principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+    exit 0
+}
+
+if ($Cancel) {
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    exit 0
+}
+
+if ($Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}principal = New-ScheduledTaskPrincipal -UserId ${'user -LogonType Interactive -RunLevel Limited
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+    exit 0
+}
+
+if ($Cancel) {
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    exit 0
+}
+
+if ($Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}user -LogonType Interactive -RunLevel Limited
+    ${'settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+    exit 0
+}
+
+if ($Cancel) {
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    exit 0
+}
+
+if ($Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
+    Register-ScheduledTask -TaskName ${'TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+    exit 0
+}
+
+if ($Cancel) {
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    exit 0
+}
+
+if ($Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}TaskName -Action ${'action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+    exit 0
+}
+
+if ($Cancel) {
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    exit 0
+}
+
+if ($Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}action -Trigger ${'trigger -Principal $principal -Settings $settings -Force | Out-Null
+    exit 0
+}
+
+if ($Cancel) {
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    exit 0
+}
+
+if ($Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}trigger -Principal ${'principal -Settings $settings -Force | Out-Null
+    exit 0
+}
+
+if ($Cancel) {
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    exit 0
+}
+
+if ($Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}principal -Settings ${'settings -Force | Out-Null
+    exit 0
+}
+
+if ($Cancel) {
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    exit 0
+}
+
+if ($Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}settings -Force | Out-Null
+    exit 0
+}
+
+if (${'Cancel) {
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    exit 0
+}
+
+if ($Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}Cancel) {
+    Unregister-ScheduledTask -TaskName ${'TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    exit 0
+}
+
+if ($Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}TaskName -Confirm:${'false -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    exit 0
+}
+
+if ($Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}false -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath ${'PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    exit 0
+}
+
+if ($Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}PayloadPath) { Remove-Item -LiteralPath ${'PayloadPath -Force }
+    exit 0
+}
+
+if ($Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}PayloadPath -Force }
+    exit 0
+}
+
+if (${'Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}Show) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        ${'payload = Get-Content -LiteralPath $PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}payload = Get-Content -LiteralPath ${'PayloadPath -Raw | ConvertFrom-Json
+        $notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}PayloadPath -Raw | ConvertFrom-Json
+        ${'notify = New-Object System.Windows.Forms.NotifyIcon
+        $notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}notify = New-Object System.Windows.Forms.NotifyIcon
+        ${'notify.Icon = [System.Drawing.SystemIcons]::Information
+        $notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}notify.Icon = [System.Drawing.SystemIcons]::Information
+        ${'notify.Visible = $true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}notify.Visible = ${'true
+        $notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}true
+        ${'notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}notify.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        ${'notify.BalloonTipTitle = [string]$payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}notify.BalloonTipTitle = [string]${'payload.subject
+        $notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}payload.subject
+        ${'notify.BalloonTipText = [string]$payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}notify.BalloonTipText = [string]${'payload.title
+        $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}payload.title
+        ${'notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath (${'PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        $notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
+        Start-Sleep -Seconds 12
+        ${'notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}notify.Dispose()
+    }
+    finally {
+        Unregister-ScheduledTask -TaskName ${'TaskName -Confirm:$false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}TaskName -Confirm:${'false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}false -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath ${'PayloadPath) { Remove-Item -LiteralPath $PayloadPath -Force }
+    }
+}
+}PayloadPath) { Remove-Item -LiteralPath ${'PayloadPath -Force }
+    }
+}
+}PayloadPath -Force }
     }
 }
 """.trimIndent()
