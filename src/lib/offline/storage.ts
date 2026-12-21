@@ -219,6 +219,42 @@ class OfflineStorage {
   async getUnsyncedSubjects(): Promise<OfflineSubject[]> { return []; }
   async markSubjectSynced(subjectId: string, userId: string): Promise<void> { const subject = await this.getSubjectForUser(subjectId, userId); if (subject) { subject.synced = true; subject.lastSyncedAt = new Date().toISOString(); await this.saveSubject(subject); } }
   async deleteSubject(subjectId: string, userId: string): Promise<void> { if (!userId) return; await this.init(); return this.delete("subjectsByUser", offlineContentKey(userId, subjectId)); }
+  /**
+   * Erase only records carrying this exact owner in user-scoped stores.
+   * Legacy ownerless stores are deliberately preserved for manual review.
+   */
+  async clearUser(userId: string): Promise<{ lessons: number; notes: number; quizzes: number; progress: number; tasks: number; subjects: number }> {
+    if (!userId) throw new Error("Clearing offline storage requires an exact user ID");
+    await this.init();
+    const targets = [
+      ["lessonsByUser", "lessons"],
+      ["notesByUser", "notes"],
+      ["quizzesByUser", "quizzes"],
+      [PROGRESS_STORE, "progress"],
+      ["tasksByUser", "tasks"],
+      ["subjectsByUser", "subjects"],
+    ] as const;
+    const storeNames = targets.map(([store]) => store);
+    return new Promise((resolve, reject) => {
+      const transaction = this.db!.transaction(storeNames, "readwrite");
+      const counts = { lessons: 0, notes: 0, quizzes: 0, progress: 0, tasks: 0, subjects: 0 };
+      for (const [storeName, countName] of targets) {
+        const request = transaction.objectStore(storeName).index("userId").openCursor(userId);
+        request.onsuccess = () => {
+          const cursor = request.result;
+          if (!cursor) return;
+          cursor.delete();
+          counts[countName] += 1;
+          cursor.continue();
+        };
+        request.onerror = () => { try { transaction.abort(); } catch {} reject(request.error ?? new Error("Offline owner cleanup failed")); };
+      }
+      transaction.oncomplete = () => resolve(counts);
+      transaction.onerror = () => reject(transaction.error ?? new Error("Offline storage cleanup transaction failed"));
+      transaction.onabort = () => reject(transaction.error ?? new Error("Offline storage cleanup transaction aborted"));
+    });
+  }
+
   async getStorageSize(userId: string): Promise<number> { const lessons = await this.getAllLessons(userId); return lessons.reduce((sum, lesson) => sum + lesson.size, 0); }
   private async unsynced(store: string): Promise<any[]> { return new Promise((resolve, reject) => { const request = this.db!.transaction([store], "readonly").objectStore(store).getAll(); request.onerror = () => reject(request.error); request.onsuccess = () => resolve((request.result || []).filter((row: { synced?: boolean }) => row.synced === false)); }); }
   private async put(storeName: string, value: unknown): Promise<void> {
