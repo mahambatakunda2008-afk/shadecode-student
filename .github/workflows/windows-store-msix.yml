@@ -1,0 +1,69 @@
+name: Windows Store MSIX package
+
+on:
+  workflow_dispatch:
+    inputs:
+      identity_name:
+        description: Exact package identity name reserved in Partner Center
+        required: true
+        type: string
+      publisher:
+        description: Exact Publisher distinguished name from Partner Center (CN=...)
+        required: true
+        type: string
+      publisher_display_name:
+        description: Publisher display name shown to customers
+        required: true
+        type: string
+      version:
+        description: Four-part MSIX version, for example 0.2.0.0
+        required: true
+        default: 0.2.0.0
+        type: string
+      architecture:
+        description: Architecture built and validated by this workflow
+        required: true
+        default: x64
+        type: choice
+        options:
+          - x64
+          - arm64
+          - x86
+
+permissions:
+  contents: read
+
+jobs:
+  build-store-msix:
+    name: Build and validate Windows Store MSIX
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+          validate-wrappers: false
+      - name: Run Kotlin tests and create Compose distributable
+        working-directory: platform
+        run: gradle :shared:allTests :desktopApp:test :desktopApp:createDistributable --no-daemon
+      - name: Build and validate unsigned MSIX
+        shell: pwsh
+        run: |
+          ./platform/windows-store/Build-StorePackage.ps1 `
+            -IdentityName "${{ inputs.identity_name }}" `
+            -Publisher "${{ inputs.publisher }}" `
+            -PublisherDisplayName "${{ inputs.publisher_display_name }}" `
+            -Version "${{ inputs.version }}" `
+            -Architecture "${{ inputs.architecture }}"
+      - name: Upload unsigned Store package
+        uses: actions/upload-artifact@v4
+        with:
+          name: shadecode-student-store-msix-${{ inputs.version }}-${{ inputs.architecture }}
+          path: platform/desktopApp/build/store/*.msix
+          if-no-files-found: error
+          retention-days: 14
