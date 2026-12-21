@@ -100,9 +100,14 @@ internal class DesktopStudyPlanRepository(
         require(row.optString("id") == plan.id) { "Study plan identity mismatch" }
         store.savePlan(plan)
         val remoteProgress = loadRemoteProgress(learnerId, plan.id, token)
-        if (remoteProgress != null) {
-            store.saveProgress(remoteProgress)
-            return@withContext applyProgress(plan, remoteProgress).also { store.savePlan(it) }
+        if (remoteProgress != null) store.saveProgress(remoteProgress)
+        val mergedProgress = store.readProgress(learnerId, plan.id)
+        if (mergedProgress != null) {
+            val mergedPlan = applyProgress(plan, mergedProgress)
+            store.savePlan(mergedPlan)
+            // Retry durable offline completions whenever the learner reconnects and opens the planner.
+            runCatching { syncProgress(learnerId, mergedProgress) }
+            return@withContext mergedPlan
         }
         plan
     }
@@ -176,7 +181,7 @@ internal class DesktopStudyPlanRepository(
             response.status in 200..299
         }
 
-    private fun loadPlanWithToken(learnerId: String, token: String): StudyPlanSnapshot? {
+    private suspend fun loadPlanWithToken(learnerId: String, token: String): StudyPlanSnapshot? {
         val response = transport.request(
             "GET",
             "$rootUrl/rest/v1/study_plans?select=id,plan,updated_at&user_id=eq.${encode(learnerId)}&is_active=eq.true&order=updated_at.desc&limit=1",
