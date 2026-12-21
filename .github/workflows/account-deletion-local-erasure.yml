@@ -1,0 +1,62 @@
+name: Account deletion local erasure contract
+
+on:
+  push:
+    branches: [fix/account-deletion-outbox-fence]
+    paths:
+      - "src/lib/offline/**"
+      - "src/lib/local-first/**"
+      - "src/lib/projects/**"
+      - "src/lib/cortex/localLearnerMemory*"
+      - "src/components/projects/**"
+      - "src/app/(app)/projects/**"
+      - ".github/workflows/account-deletion-local-erasure.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/lib/offline/**"
+      - "src/lib/local-first/**"
+      - "src/lib/projects/**"
+      - "src/lib/cortex/localLearnerMemory*"
+      - "src/components/projects/**"
+      - "src/app/(app)/projects/**"
+      - ".github/workflows/account-deletion-local-erasure.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  local-erasure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run generate:brand
+      - name: TypeScript contract
+        run: npx tsc --noEmit
+      - name: Focused local-erasure tests
+        run: npx vitest run src/lib/offline/mutationQueue.test.ts src/lib/cortex/localLearnerMemory.test.ts src/lib/projects/recovery.test.ts
+      - name: Lint changed local-erasure surfaces
+        run: >-
+          npx eslint
+          src/lib/offline/mutationQueue.ts
+          src/lib/offline/mutationQueue.test.ts
+          src/lib/offline/storage.ts
+          src/lib/offline/sync.ts
+          src/lib/offline/accountLocalErasure.ts
+          src/lib/offline/indexedDb.ts
+          src/lib/local-first/db.ts
+          src/lib/projects/types.ts
+          src/lib/projects/store.ts
+          src/lib/projects/localProjectRepository.ts
+          src/lib/projects/recovery.ts
+          src/lib/projects/recovery.test.ts
+          src/lib/cortex/localLearnerMemory.ts
+          src/lib/cortex/localLearnerMemory.test.ts
+          "src/app/(app)/projects"
+          src/components/projects/ProjectRecoveryPanel.tsx
