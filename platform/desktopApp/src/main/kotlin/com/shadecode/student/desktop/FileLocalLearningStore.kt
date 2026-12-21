@@ -76,7 +76,12 @@ class FileLocalLearningStore(private val root: Path) : LocalLearningStore {
             // replacement alone prevents torn files, not lost concurrent updates.
             val previous = readProgress(path, progress.learnerId, progress.lessonId)
             val mergedValue = maxOf(previous?.progress ?: 0f, progress.progress).coerceIn(0f, 1f)
-            val incomingIsCurrentOrNewer = previous == null || progress.revision >= previous.revision
+            // The local revision is incremented for every accepted write, so it is not
+            // comparable to the caller's revision after concurrent writes. Use the source
+            // timestamp to decide which section position is newer; keep the generated
+            // revision monotonic independently below.
+            val incomingIsCurrentOrNewer = previous == null ||
+                progress.updatedAtEpochMillis >= previous.updatedAtEpochMillis
             val merged = progress.copy(
                 completed = previous?.completed == true || progress.completed || mergedValue >= 1f,
                 progress = if (previous?.completed == true || progress.completed || mergedValue >= 1f) 1f else mergedValue,
