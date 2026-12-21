@@ -1,6 +1,7 @@
+import { isAccountErasurePending, withAccountDataWriteLock } from "@/lib/offline/accountWriteBarrier";
+
 const DB_NAME = "shadecode-exam-paper-blobs";
 const DB_VERSION = 2;
-import { isAccountErasurePending, withAccountDataWriteLock } from "@/lib/offline/accountWriteBarrier";
 const STORE = "papers";
 
 type PaperBlobRecord = {
@@ -111,7 +112,6 @@ export async function getExamPaperBlob(userId: string, attemptId: string, conten
   } finally {
     db.close();
   }
-  });
 }
 
 export async function clearExamPaperBlobs(userId: string): Promise<number> {
@@ -150,4 +150,5 @@ export async function deleteExamPaperBlob(userId: string, attemptId: string, con
   } finally {
     db.close();
   }
+  });
 }
