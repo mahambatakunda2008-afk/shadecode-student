@@ -54,7 +54,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: shadecode-student-msix-validation-${{ github.run_number }}
-          path: platform/desktopApp/build/store/*.msix
+          path: |
+            platform/desktopApp/build/store/*.msix
+            platform/desktopApp/build/store/*.msixupload
           if-no-files-found: error
           retention-days: 3
       - name: Upload Windows installers
