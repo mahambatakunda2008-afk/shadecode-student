@@ -95,6 +95,9 @@ export async function POST(request: NextRequest) {
       if (!projectionClient) throw new Error("SERVICE_ROLE_UNAVAILABLE");
       projection = await projectLearningEvent(projectionClient, normalized.event);
     } catch (projectionError) {
+      if (projectionError instanceof Error && projectionError.message === "Account is frozen") {
+        return NextResponse.json({ error: "Account is frozen.", code: "ACCOUNT_FROZEN" }, { status: 423 });
+      }
       console.error("[learning-events] mastery projection failed:", projectionError);
       return NextResponse.json({
         accepted: true,
