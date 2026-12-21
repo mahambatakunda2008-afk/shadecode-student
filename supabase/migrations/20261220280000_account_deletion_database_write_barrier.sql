@@ -30,7 +30,7 @@ revoke all on account_deletion_private.cleanup_permits from public, anon, authen
 create table if not exists account_deletion_private.retention_permits (
   transaction_id bigint not null,
   user_id uuid not null,
-  table_name text not null check (table_name = 'challenge_attempts'),
+  table_name text not null check (table_name in ('challenge_attempts','ai_anomalies')),
   operation text not null check (operation = 'UPDATE'),
   created_at timestamptz not null default clock_timestamp(),
   primary key (transaction_id, user_id, table_name, operation)
@@ -87,7 +87,12 @@ declare
   v_owner uuid;
   v_frozen boolean;
   v_permitted boolean;
+  v_admin boolean := false;
 begin
+  if v_role='authenticated' and tg_table_name='ai_anomalies' and v_actor is not null then
+    v_admin := public.has_role(v_actor,'admin');
+  end if;
+
   if tg_op = 'INSERT' then
     v_owner := nullif(to_jsonb(NEW)->>'user_id', '')::uuid;
   elsif tg_op = 'DELETE' then
@@ -214,7 +219,7 @@ begin
           and p.table_name=tg_table_name
           and p.operation='UPDATE'
       ) into v_permitted;
-      if tg_table_name='challenge_attempts' and v_permitted then
+      if tg_table_name in ('challenge_attempts','ai_anomalies') and v_permitted then
         return NEW;
       end if;
       raise exception 'Account ownership cannot be changed';
@@ -224,6 +229,9 @@ begin
 
   if v_owner is null then
     if v_role in ('anon','service_role') then
+      if tg_op='DELETE' then return OLD; else return NEW; end if;
+    end if;
+    if v_role='authenticated' and v_admin then
       if tg_op='DELETE' then return OLD; else return NEW; end if;
     end if;
     if v_role='authenticated' then
@@ -241,7 +249,7 @@ begin
   end if;
 
   if v_role='authenticated' then
-    if v_actor is null or v_owner<>v_actor then
+    if v_actor is null or (v_owner<>v_actor and not v_admin) then
       raise exception 'Record ownership does not match authenticated user';
     end if;
   elsif v_role<>'service_role' then
@@ -690,6 +698,20 @@ for each row execute function public.enforce_account_deletion_write_barrier();
 
 
 
+
+-- The previous live policy was named admin-only but had USING/WITH CHECK=true.
+-- Repair it before exposing this nullable-owner table to authenticated clients.
+alter table public.ai_anomalies enable row level security;
+drop policy if exists "Admins can manage ai_anomalies" on public.ai_anomalies;
+create policy "Admins can manage ai_anomalies"
+  on public.ai_anomalies for all to authenticated
+  using (public.has_role(auth.uid(),'admin'))
+  with check (public.has_role(auth.uid(),'admin'));
+
+drop trigger if exists account_deletion_write_barrier on public.ai_anomalies;
+create trigger account_deletion_write_barrier before insert or update or delete on public.ai_anomalies
+for each row execute function public.enforce_nullable_account_deletion_write_barrier();
+
 -- WhatsApp receipts are created before/around identity resolution. Associate
 -- them with an active linked account at insert or first completion update, so
 -- account-owned message content can be purged without guessing from phone IDs.
@@ -795,6 +817,9 @@ begin
   on conflict (transaction_id,user_id,operation) do nothing;
   insert into account_deletion_private.retention_permits(transaction_id,user_id,table_name,operation)
   values(txid_current(),old.id,'challenge_attempts','UPDATE')
+  on conflict (transaction_id,user_id,table_name,operation) do nothing;
+  insert into account_deletion_private.retention_permits(transaction_id,user_id,table_name,operation)
+  values(txid_current(),old.id,'ai_anomalies','UPDATE')
   on conflict (transaction_id,user_id,table_name,operation) do nothing;
 
   delete from public.platform_channel_message_receipts where user_id=old.id;
