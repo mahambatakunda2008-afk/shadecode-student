@@ -6,30 +6,10 @@
 -- tables until their ownership and trigger/cascade behavior are classified.
 
 
--- TRUNCATE does not fire row-level triggers and bypasses RLS. Remove it from
--- client and service roles on every guarded table; cleanup uses exact-row DELETE.
-revoke truncate on table
-  public.tasks,
-  public.subjects,
-  public.learn_lessons,
-  public.projects,
-  public.project_evidence,
-  public.project_milestones,
-  public.focus_sessions,
-  public.cortex_events,
-  public.topic_mastery,
-  public.canonical_learning_projection_ledger,
-  public.learner_curriculum_objective_progress,
-  public.recommendation_cache_versions,
-  public.recommendation_cache_invalidation_events,
-  public.learner_curriculum_assessment_attempts,
-  public.lesson_activity_events,
-  public.lesson_notes,
-  public.lesson_quiz_attempts,
-  public.generated_lessons,
-  public.learner_baseline_attempts,
-  public.lesson_prerequisites
-from anon, authenticated, service_role;
+-- TRUNCATE does not fire row-level triggers and TRUNCATE ... CASCADE can
+-- erase referencing tables without row-level checks. No client/service role
+-- needs this capability; keep exact-row DELETE as the only cleanup mechanism.
+revoke truncate on all tables in schema public from anon, authenticated, service_role;
 
 create schema if not exists account_deletion_private;
 revoke all on schema account_deletion_private from public, anon, authenticated;
@@ -222,4 +202,18 @@ for each row execute function public.enforce_account_deletion_write_barrier();
 
 drop trigger if exists account_deletion_write_barrier on public.learner_baseline_attempts;
 create trigger account_deletion_write_barrier before insert or update or delete on public.learner_baseline_attempts
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+-- More user-scoped assessment/verification receipts that are written by trusted
+-- server paths and can otherwise be replayed after a lifecycle freeze.
+drop trigger if exists account_deletion_write_barrier on public.learner_baseline_response_operations;
+create trigger account_deletion_write_barrier before insert or update or delete on public.learner_baseline_response_operations
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.cortex_verify_intervention_assessment_links;
+create trigger account_deletion_write_barrier before insert or update or delete on public.cortex_verify_intervention_assessment_links
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.cortex_verify_intervention_receipts;
+create trigger account_deletion_write_barrier before insert or update or delete on public.cortex_verify_intervention_receipts
 for each row execute function public.enforce_account_deletion_write_barrier();
