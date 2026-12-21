@@ -98,14 +98,14 @@ end $barrier$;
 -- Direct REST-style write and freeze serialize on the same account lock.
 select dblink_connect('direct_writer','host=127.0.0.1 port=5432 dbname=shadecode_test user=postgres password=postgres');
 select dblink_send_query('direct_writer',
-  $with claim as materialized (
+  $remote$with claim as materialized (
       select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000004',false),
              set_config('request.jwt.claim.role','authenticated',false),
              set_config('test.direct_write_delay','on',false)
     )
     insert into public.tasks(id,user_id,title)
     select '20000000-0000-0000-0000-000000000007','10000000-0000-0000-0000-000000000004','Direct in-flight task'
-    from claim returning id$
+    from claim returning id$remote$
 );
 select pg_sleep(0.25);
 select public.freeze_account_for_deletion('10000000-0000-0000-0000-000000000004');
