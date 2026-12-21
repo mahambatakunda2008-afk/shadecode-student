@@ -129,6 +129,58 @@ internal fun DesktopStudyPlanner(
             modifier = Modifier.fillMaxWidth(),
             onClick = {
                 val chooser = JFileChooser().apply {
+                    dialogTitle = "Import calendar events"
+                    fileFilter = javax.swing.filechooser.FileNameExtensionFilter("iCalendar files (*.ics)", "ics")
+                }
+                if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
+                    val selected = chooser.selectedFile
+                    saving = true
+                    scope.launch {
+                        try {
+                            val current = quickPlan
+                            val planId = current?.id ?: UUID.randomUUID().toString()
+                            val now = System.currentTimeMillis()
+                            val parsed = withContext(Dispatchers.IO) {
+                                require(selected.isFile && selected.length() <= 2L * 1024L * 1024L) {
+                                    "Choose an iCalendar file no larger than 2 MB."
+                                }
+                                IcsStudyCalendarImporter.parse(
+                                    content = selected.readText(Charsets.UTF_8),
+                                    learnerId = learnerId,
+                                    planId = planId,
+                                    defaultZone = zoneId,
+                                )
+                            }
+                            val existingIds = current?.sessions.orEmpty().map { it.id }.toSet()
+                            val additions = parsed.sessions.filterNot { it.id in existingIds }
+                            if (additions.isNotEmpty()) {
+                                val updated = StudyPlanSnapshot(
+                                    id = planId,
+                                    learnerId = learnerId,
+                                    title = current?.title ?: "Imported calendar events",
+                                    timeZoneId = zoneId.id,
+                                    revision = (current?.revision ?: 0L) + 1L,
+                                    updatedAtEpochMillis = now,
+                                    sessions = current?.sessions.orEmpty() + additions,
+                                )
+                                withContext(Dispatchers.IO) { quickStore.savePlan(updated) }
+                                quickPlan = updated
+                            }
+                            message = "Imported ${additions.size} new event(s) locally. ${parsed.sessions.size - additions.size} duplicate(s) ignored; ${parsed.skippedRecurringEvents} recurring event(s) skipped."
+                        } catch (error: Exception) {
+                            message = error.message ?: "The calendar file could not be imported."
+                        } finally {
+                            saving = false
+                        }
+                    }
+                }
+            },
+        ) { Text("Import calendar events (.ics)") }
+        Button(
+            enabled = !loading && !saving,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = {
+                val chooser = JFileChooser().apply {
                     dialogTitle = "Export this study week"
                     selectedFile = File("shadecode-study-week-${weekStart}.ics")
                     fileFilter = javax.swing.filechooser.FileNameExtensionFilter("iCalendar files (*.ics)", "ics")
