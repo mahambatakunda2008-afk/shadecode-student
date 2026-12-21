@@ -25,6 +25,7 @@ describe("StudySpace account ownership", () => {
     expect(code).toContain("withAccountDataWriteLock(owner");
     expect(code).toContain("isAccountErasurePending(owner)");
     expect(code).toContain("current.ownerId !== owner");
+    expect(code).toContain("value.ownerId !== owner");
   });
   it("clears only exact-owner work and sessions in one transaction", () => {
     const code = source();
