@@ -6,7 +6,7 @@ do $barrier$
 declare
   v_table text;
 begin
-  foreach v_table in array array['tasks','subjects','learn_lessons','projects','project_evidence','project_milestones','focus_sessions','cortex_events','topic_mastery','canonical_learning_projection_ledger','learner_curriculum_objective_progress','recommendation_cache_versions','recommendation_cache_invalidation_events','learner_curriculum_assessment_attempts','lesson_activity_events','lesson_notes','lesson_quiz_attempts','generated_lessons','learner_baseline_attempts','lesson_prerequisites','learner_baseline_response_operations','cortex_verify_intervention_assessment_links','cortex_verify_intervention_receipts','native_lesson_changes','academic_contexts','daily_focus','study_plans','cortex_memory','user_cortex','learning_events','learning_signals','learner_brain_events','user_careers','user_past_paper_state','user_question_attempts','user_saved_questions','paper_learning_attempts','paper_learning_sessions','paper_learning_transfer_questions','exam_submission_ledger','exam_result_questions','native_exam_attempts','native_exam_papers','cortex_generation_jobs','native_ai_generation_limits','app_notifications','push_device_tokens','notification_preferences','user_achievements','revision_queue','revisions','learning_paths','platform_channel_identities','platform_channel_link_codes','user_profiles','insights','primary_activity_progress','lesson_votes','exam_logs','generated_course_drafts','sync_revisions','exam_mastery_projection_ledger']
+  foreach v_table in array array['tasks','subjects','learn_lessons','projects','project_evidence','project_milestones','focus_sessions','cortex_events','topic_mastery','canonical_learning_projection_ledger','learner_curriculum_objective_progress','recommendation_cache_versions','recommendation_cache_invalidation_events','learner_curriculum_assessment_attempts','lesson_activity_events','lesson_notes','lesson_quiz_attempts','generated_lessons','learner_baseline_attempts','lesson_prerequisites','learner_baseline_response_operations','cortex_verify_intervention_assessment_links','cortex_verify_intervention_receipts','native_lesson_changes','academic_contexts','daily_focus','study_plans','cortex_memory','user_cortex','learning_events','learning_signals','learner_brain_events','user_careers','user_past_paper_state','user_question_attempts','user_saved_questions','paper_learning_attempts','paper_learning_sessions','paper_learning_transfer_questions','exam_submission_ledger','exam_result_questions','native_exam_attempts','native_exam_papers','cortex_generation_jobs','native_ai_generation_limits','app_notifications','push_device_tokens','notification_preferences','user_achievements','revision_queue','revisions','learning_paths','platform_channel_identities','platform_channel_link_codes','user_profiles','insights','primary_activity_progress','lesson_votes','exam_logs','generated_course_drafts','sync_revisions','exam_mastery_projection_ledger','cortex_insights','study_topics','timetable','daily_challenges','exams','exam_results','ai_usage_logs','export_logs','feedback','survey_responses','traction_events','insights_archive','challenge_attempts']
   loop
     if has_table_privilege('anon','public.'||v_table,'TRUNCATE')
       or has_table_privilege('authenticated','public.'||v_table,'TRUNCATE')
@@ -45,6 +45,16 @@ end $barrier$;
 insert into public.projects values('21000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Active project');
 insert into public.focus_sessions values('22000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001',25);
 insert into public.cortex_events values('23000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','study.started','{}');
+insert into public.cortex_insights(id,user_id,insight) values('54000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Active insight');
+insert into public.study_topics(id,user_id,subject,topic) values('54000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','Math','Algebra');
+insert into public.timetable(id,user_id,subject,start_time,end_time) values('54000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000001','Physics','08:00','09:00');
+insert into public.daily_challenges(id,user_id,title) values('54000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000001','Active challenge');
+insert into public.exams(id,user_id,subject) values('54000000-0000-0000-0000-000000000005','10000000-0000-0000-0000-000000000001','Computer Science');
+insert into public.exam_results(id,user_id,subject,attempt_id,score) values('54000000-0000-0000-0000-000000000006','10000000-0000-0000-0000-000000000001','Math','attempt-A',80);
+insert into public.export_logs(id,user_id,export_type,source_id,format,metadata) values('54000000-0000-0000-0000-000000000007','10000000-0000-0000-0000-000000000001','results','result-A','json','{"personal":true}');
+insert into public.feedback(id,user_id,type,message) values('54000000-0000-0000-0000-000000000008','10000000-0000-0000-0000-000000000001','product','Private feedback A');
+insert into public.survey_responses(id,survey_id,user_id,anonymous_id,answers) values('54000000-0000-0000-0000-000000000009','55000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','browser-A','{"answer":"A private answer"}');
+
 insert into public.topic_mastery(id,user_id) values('28000000-0000-0000-0000-000000000010','10000000-0000-0000-0000-000000000001');
 insert into public.daily_focus(id,user_id) values('43000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
 insert into public.user_profiles(id,user_id) values('43000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000001');
@@ -251,7 +261,34 @@ begin
   begin
     insert into public.exam_mastery_projection_ledger(id,user_id) values('53000002-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
   exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
-  if v_failed <> 62 then raise exception 'Expected sixty-two frozen write rejections, got %',v_failed; end if;
+  begin
+    insert into public.cortex_insights(id,user_id,insight) values('54100000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Late insight');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.study_topics(id,user_id,subject,topic) values('54100000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','Math','Late topic');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.timetable(id,user_id,subject,start_time,end_time) values('54100000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000001','Physics','10:00','11:00');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.daily_challenges(id,user_id,title) values('54100000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000001','Late challenge');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.exams(id,user_id,subject) values('54100000-0000-0000-0000-000000000005','10000000-0000-0000-0000-000000000001','Physics');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.exam_results(id,user_id,subject,attempt_id,score) values('54100000-0000-0000-0000-000000000006','10000000-0000-0000-0000-000000000001','Math','late-A',20);
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.export_logs(id,user_id,export_type,source_id,format,metadata) values('54100000-0000-0000-0000-000000000007','10000000-0000-0000-0000-000000000001','results','late-A','json','{}');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.feedback(id,user_id,type,message) values('54100000-0000-0000-0000-000000000008','10000000-0000-0000-0000-000000000001','product','Late feedback');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.survey_responses(id,survey_id,user_id,answers) values('54100000-0000-0000-0000-000000000009','55000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','{}');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  if v_failed <> 71 then raise exception 'Expected seventy-one frozen write rejections, got %',v_failed; end if;
 end $barrier$;
 
 -- B is unaffected.
@@ -268,6 +305,30 @@ insert into public.tasks values('20000000-0000-0000-0000-000000000006','10000000
 insert into public.topic_mastery(id,user_id) values('28000000-0000-0000-0000-000000000011','10000000-0000-0000-0000-000000000002');
 insert into public.learning_events(id,user_id) values('43000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002');
 insert into public.app_notifications(id,user_id) values('43000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000002');
+insert into public.ai_usage_logs(id,user_id,session_id,request_metadata,response_metadata) values('54000000-0000-0000-0000-000000000010','10000000-0000-0000-0000-000000000001','session-A','{"prompt":"private prompt"}','{"response":"private response"}');
+insert into public.traction_events(id,user_id,anonymous_id,session_id,name,path,properties,client_event_id) values('54000000-0000-0000-0000-000000000011','10000000-0000-0000-0000-000000000001','anon-A','session-A','lesson.opened','/learn','{"private":true}','event-A');
+insert into public.insights_archive(id,user_id,title,content,metadata) values('54000000-0000-0000-0000-000000000012','10000000-0000-0000-0000-000000000001','Private insight','Archive content','{"secret":true}');
+insert into public.challenge_attempts(id,user_id,user_name,percentage) values('54000000-0000-0000-0000-000000000013','10000000-0000-0000-0000-000000000001','Learner A',88);
+
+
+-- Service-role nullable-owner writers must also be blocked for frozen accounts.
+do $barrier$
+declare v_failed integer := 0;
+begin
+  begin
+    insert into public.ai_usage_logs(id,user_id,feature,provider,model,success) values('54100000-0000-0000-0000-000000000010','10000000-0000-0000-0000-000000000001','chat','provider','model',true);
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.traction_events(id,user_id,name,properties,client_event_id) values('54100000-0000-0000-0000-000000000011','10000000-0000-0000-0000-000000000001','late.event','{}','late-A');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.insights_archive(id,user_id,title) values('54100000-0000-0000-0000-000000000012','10000000-0000-0000-0000-000000000001','Late archive');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.challenge_attempts(id,user_id,user_name,percentage) values('54100000-0000-0000-0000-000000000013','10000000-0000-0000-0000-000000000001','Late A',50);
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  if v_failed<>4 then raise exception 'Expected four service-role nullable-owner rejections, got %',v_failed; end if;
+end $barrier$;
 
 -- The text-keyed exam log path must reject frozen inserts, updates and deletes,
 -- and reject non-UUID identities rather than silently skipping the lifecycle check.
