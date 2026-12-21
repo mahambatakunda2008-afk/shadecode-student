@@ -6,7 +6,7 @@ do $barrier$
 declare
   v_table text;
 begin
-  foreach v_table in array array['tasks','subjects','learn_lessons','projects','project_evidence','project_milestones','focus_sessions','cortex_events','topic_mastery','canonical_learning_projection_ledger','learner_curriculum_objective_progress','recommendation_cache_versions','recommendation_cache_invalidation_events','learner_curriculum_assessment_attempts','lesson_activity_events','lesson_notes','lesson_quiz_attempts','generated_lessons','learner_baseline_attempts','lesson_prerequisites','learner_baseline_response_operations','cortex_verify_intervention_assessment_links','cortex_verify_intervention_receipts','native_lesson_changes','academic_contexts','daily_focus','study_plans','cortex_memory','user_cortex','learning_events','learning_signals','learner_brain_events','user_careers','user_past_paper_state','user_question_attempts','user_saved_questions','paper_learning_attempts','paper_learning_sessions','paper_learning_transfer_questions','exam_submission_ledger','exam_result_questions','native_exam_attempts','native_exam_papers','cortex_generation_jobs','native_ai_generation_limits','app_notifications','push_device_tokens','notification_preferences','user_achievements','revision_queue','revisions','learning_paths','platform_channel_identities','platform_channel_link_codes','user_profiles','insights','primary_activity_progress','lesson_votes','exam_logs','generated_course_drafts','sync_revisions','exam_mastery_projection_ledger','cortex_insights','study_topics','timetable','daily_challenges','exams','exam_results','ai_usage_logs','export_logs','feedback','survey_responses','traction_events','insights_archive','challenge_attempts','platform_channel_message_receipts','ai_anomalies']
+  foreach v_table in array array['tasks','subjects','learn_lessons','projects','project_evidence','project_milestones','focus_sessions','cortex_events','topic_mastery','canonical_learning_projection_ledger','learner_curriculum_objective_progress','recommendation_cache_versions','recommendation_cache_invalidation_events','learner_curriculum_assessment_attempts','lesson_activity_events','lesson_notes','lesson_quiz_attempts','generated_lessons','learner_baseline_attempts','lesson_prerequisites','learner_baseline_response_operations','cortex_verify_intervention_assessment_links','cortex_verify_intervention_receipts','native_lesson_changes','academic_contexts','daily_focus','study_plans','cortex_memory','user_cortex','learning_events','learning_signals','learner_brain_events','user_careers','user_past_paper_state','user_question_attempts','user_saved_questions','paper_learning_attempts','paper_learning_sessions','paper_learning_transfer_questions','exam_submission_ledger','exam_result_questions','native_exam_attempts','native_exam_papers','cortex_generation_jobs','native_ai_generation_limits','app_notifications','push_device_tokens','notification_preferences','user_achievements','revision_queue','revisions','learning_paths','platform_channel_identities','platform_channel_link_codes','user_profiles','insights','primary_activity_progress','lesson_votes','exam_logs','generated_course_drafts','sync_revisions','exam_mastery_projection_ledger','cortex_insights','study_topics','timetable','daily_challenges','exams','exam_results','ai_usage_logs','export_logs','feedback','survey_responses','traction_events','insights_archive','challenge_attempts','platform_channel_message_receipts','ai_anomalies','achievements','experiment_assignments']
   loop
     if has_table_privilege('anon','public.'||v_table,'TRUNCATE')
       or has_table_privilege('authenticated','public.'||v_table,'TRUNCATE')
@@ -41,6 +41,17 @@ begin
   end if;
 end $barrier$;
 
+do $barrier$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='experiment_assignments'
+      and policyname='users can create own experiment assignments'
+      and with_check ilike '%user_id = auth.uid()%'
+      and with_check not ilike '%is null%'
+  ) then raise exception 'Experiment assignment policy still permits authenticated ownerless rows'; end if;
+end $barrier$;
+
 -- Active authenticated direct writes remain available for the signed-in owner.
 select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 select set_config('request.jwt.claim.role','authenticated',false);
@@ -67,6 +78,8 @@ insert into public.exam_results(id,user_id,subject,attempt_id,score) values('540
 insert into public.export_logs(id,user_id,export_type,source_id,format,metadata) values('54000000-0000-0000-0000-000000000007','10000000-0000-0000-0000-000000000001','results','result-A','json','{"personal":true}');
 insert into public.feedback(id,user_id,type,message) values('54000000-0000-0000-0000-000000000008','10000000-0000-0000-0000-000000000001','product','Private feedback A');
 insert into public.survey_responses(id,survey_id,user_id,anonymous_id,answers) values('54000000-0000-0000-0000-000000000009','55000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','browser-A','{"answer":"A private answer"}');
+insert into public.achievements(id,user_id,title) values('57000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','First lesson');
+insert into public.experiment_assignments(id,experiment_id,user_id,anonymous_id,variant) values('57000000-0000-0000-0000-000000000003','57000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001',null,'A');
 select set_config('request.jwt.claim.sub','',false);
 select set_config('request.jwt.claim.role','anon',false);
 insert into public.feedback(id,user_id,type,message) values('54000000-0000-0000-0000-000000000015',null,'product','Anonymous feedback');
@@ -356,7 +369,24 @@ begin
   begin
     insert into public.survey_responses(id,survey_id,user_id,answers) values('54100000-0000-0000-0000-000000000009','55000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','{}');
   exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
-  if v_failed <> 71 then raise exception 'Expected seventy-one frozen write rejections, got %',v_failed; end if;
+  begin
+    insert into public.achievements(id,user_id,title) values('57100000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','Late achievement');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.experiment_assignments(id,experiment_id,user_id,variant) values('57100000-0000-0000-0000-000000000003','57000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','B');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  if v_failed <> 73 then raise exception 'Expected seventy-three frozen write rejections, got %',v_failed; end if;
+end $barrier$;
+
+-- The experiment assignment endpoint cannot use user_id=NULL while signed in.
+do $barrier$
+begin
+  begin
+    insert into public.experiment_assignments(id,experiment_id,user_id,anonymous_id,variant) values('57100000-0000-0000-0000-000000000099','57000000-0000-0000-0000-000000000001',null,'anon-session-A','A');
+    raise exception 'Authenticated ownerless experiment assignment unexpectedly succeeded';
+  exception when others then
+    if sqlerrm <> 'Anonymous record cannot be written by an authenticated user' then raise; end if;
+  end;
 end $barrier$;
 
 -- A signed-in user cannot evade lifecycle ownership by submitting an ownerless row.
@@ -373,6 +403,8 @@ end $barrier$;
 -- B is unaffected.
 select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
 insert into public.tasks values('20000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000002','B task',false);
+insert into public.achievements(id,user_id,title) values('57000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000002','B achievement');
+insert into public.experiment_assignments(id,experiment_id,user_id,variant) values('57000000-0000-0000-0000-000000000005','57000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002','B');
 do $barrier$ begin
   if not exists(select 1 from public.tasks where id='20000000-0000-0000-0000-000000000003') then raise exception 'Account B was incorrectly blocked'; end if;
 end $barrier$;
@@ -567,6 +599,10 @@ select set_config('request.jwt.claim.role','supabase_auth_admin',false);
 delete from auth.users where id='10000000-0000-0000-0000-000000000001';
 do $barrier$
 begin
+  if exists(select 1 from public.achievements where user_id='10000000-0000-0000-0000-000000000001') then raise exception 'A achievements survived profile cascade'; end if;
+  if exists(select 1 from public.experiment_assignments where user_id='10000000-0000-0000-0000-000000000001') then raise exception 'A experiment assignments survived Auth cascade'; end if;
+  if not exists(select 1 from public.achievements where user_id='10000000-0000-0000-0000-000000000002' and title='B achievement') then raise exception 'B achievement was changed'; end if;
+  if not exists(select 1 from public.experiment_assignments where user_id='10000000-0000-0000-0000-000000000002' and variant='B') then raise exception 'B experiment assignment was changed'; end if;
   if exists(select 1 from public.platform_channel_message_receipts where user_id='10000000-0000-0000-0000-000000000001') then raise exception 'A linked WhatsApp receipts survived Auth deletion'; end if;
   if exists(select 1 from public.platform_channel_identities where user_id='10000000-0000-0000-0000-000000000001') then raise exception 'A WhatsApp identity survived Auth deletion'; end if;
   if exists(select 1 from public.platform_channel_link_codes where user_id='10000000-0000-0000-0000-000000000001') then raise exception 'A WhatsApp link code survived Auth deletion'; end if;
