@@ -1,4 +1,5 @@
 import type { PastPaperWithState } from "@/lib/exam-hub/types";
+import { withAccountDataWriteLock } from "./accountWriteBarrier";
 
 export const MAX_OFFLINE_PAPER_BYTES = 50 * 1024 * 1024;
 const DB_NAME = "shadecode-offline-papers";
@@ -77,6 +78,7 @@ function requestResult<T>(request: IDBRequest<T>): Promise<T> {
 export async function saveOfflinePaper(userId: string, paper: PastPaperWithState, file: Blob): Promise<OfflinePaperRecord> {
   if (!userId.trim()) throw new Error("Sign in to save a paper on this device.");
   if (!paper?.id) throw new Error("A valid paper is required for offline storage.");
+  return withAccountDataWriteLock(userId, async () => {
   const db = await openDatabase();
   await validateOfflinePaperBlob(file);
   const sha256 = await hashOfflinePaperBlob(file);
@@ -89,6 +91,7 @@ export async function saveOfflinePaper(userId: string, paper: PastPaperWithState
   transaction.objectStore(STORE).put(record);
   await committed;
   return record;
+  });
 }
 
 export async function getOfflinePaper(userId: string, paperId: string): Promise<OfflinePaperRecord | null> {
@@ -128,9 +131,11 @@ export async function listOfflinePapers(userId: string): Promise<OfflinePaperRec
 
 export async function deleteOfflinePaper(userId: string, paperId: string): Promise<void> {
   if (!userId || !paperId) return;
-  const db = await openDatabase();
-  const transaction = db.transaction(STORE, "readwrite");
-  const committed = transactionDone(transaction);
-  transaction.objectStore(STORE).delete(offlinePaperKey(userId, paperId));
-  await committed;
+  return withAccountDataWriteLock(userId, async () => {
+    const db = await openDatabase();
+    const transaction = db.transaction(STORE, "readwrite");
+    const committed = transactionDone(transaction);
+    transaction.objectStore(STORE).delete(offlinePaperKey(userId, paperId));
+    await committed;
+  });
 }
