@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, FolderKanban, Plus, ShieldCheck, Sparkles, Wand2 } from "lucide-react";
 import { useUser } from "@/contexts/UserContext";
@@ -27,9 +27,9 @@ const initialRequirements: ProjectRequirements = {
 };
 
 export default function ProjectsPage() {
-  const { profile } = useUser();
+  const { user, profile } = useUser();\n  const ownerId = user?.id ?? profile?.id ?? null;
   const defaultStage = inferStage(profile?.study_level);
-  const [projects, setProjects] = useState<StudentProject[]>(() => loadProjects());
+  const [projects, setProjects] = useState<StudentProject[]>(() => ownerId ? loadProjects(ownerId) : []);\n\n  useEffect(() => { setProjects(ownerId ? loadProjects(ownerId) : []); }, [ownerId]);
   const [creating, setCreating] = useState(false);
   const [title, setTitle] = useState("");
   const [subject, setSubject] = useState("");
@@ -48,7 +48,7 @@ export default function ProjectsPage() {
     project.workPlan = buildInitialWorkPlan(project);
     const next = [project, ...projects];
     setProjects(next);
-    saveProjects(next);
+    saveProjects(next, ownerId);
     setTitle(""); setSubject(""); setBoard(""); setGrade(""); setBrief(""); setRequirements(initialRequirements); setCreating(false);
   }
 
