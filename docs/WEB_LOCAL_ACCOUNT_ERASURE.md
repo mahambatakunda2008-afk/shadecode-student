@@ -77,3 +77,12 @@ These records need a separate ownership migration: establish trustworthy ownersh
 - The legacy `src/lib/offline/syncQueue.ts` stores all pending mutations in one localStorage array under `shadecode:offline:mutations:v1`. Its `LocalMutation` contract and queue API do not provide a verified owner boundary in this store. It is not cleared or assigned to the active account. It remains part of the unresolved legacy-data inventory until the mutation schema and every producer/consumer can be migrated safely.
 - The generic `src/lib/offline/indexedDb.ts` records are keyed by record ID and have no owner field; they remain preserved.
 - The two Project Studio databases and recovery snapshots remain ownerless as documented above. No account ID is inferred from the current session or project ID.
+
+
+## Dashboard cache erasure milestone (2026-12-21)
+
+- Dashboard cache reads and writes now refuse access when the exact account's durable erasure marker is present. Cache writes also reject blank or whitespace-padded account IDs.
+- The erasure coordinator removes cache keys by the exact `<prefix><user-id>:` boundary, preventing prefix collisions such as `user-1` matching `user-10`, and reports the number removed.
+- Added tests for pending-marker behavior, exact-owner deletion, and ambiguous owner IDs. The localStorage test double now implements key enumeration and the global localStorage access used by the barrier.
+- The legacy `shadecode:offline:mutations:v1` queue is now explicitly included in the coordinator's unresolved-store report. It remains untouched until its producers and consumers can establish a trustworthy owner.
+- Current implementation commit: `2422d43bccc1e6b675135e7783da9bbc3269df7c`. CI, offline-navigation, and CodeQL checks for the latest PR head are queued; no pass is claimed.
