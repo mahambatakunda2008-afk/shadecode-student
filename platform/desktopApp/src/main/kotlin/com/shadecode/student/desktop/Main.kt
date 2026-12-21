@@ -43,6 +43,7 @@ private data class DesktopAppServices(
     val localLearningStore: FileLocalLearningStore,
     val studyPlanStore: FileStudyPlanStore,
     val offlinePlannerStore: FileStudyPlanStore,
+    val reminderStore: FileStudyReminderStore,
     val credentialVault: ProtectedCredentialVault?,
     val sessionProvider: SupabaseDesktopSessionProvider?,
     val learningRepository: SupabaseDesktopLearningRepository?,
@@ -79,6 +80,7 @@ fun main() = application {
     }
     val studyPlanStore = FileStudyPlanStore(dataDirectory)
     val offlinePlannerStore = FileStudyPlanStore(dataDirectory.resolve("offline-planner"))
+    val reminderStore = FileStudyReminderStore(dataDirectory.resolve("study-reminders"))
     val studyPlanRepository = sessionProvider?.let {
         runCatching {
             DesktopStudyPlanRepository(supabaseConfig.url, supabaseConfig.anonKey, it, studyPlanStore)
@@ -88,6 +90,7 @@ fun main() = application {
         localLearningStore = localStore,
         studyPlanStore = studyPlanStore,
         offlinePlannerStore = offlinePlannerStore,
+        reminderStore = reminderStore,
         credentialVault = credentialVault,
         sessionProvider = sessionProvider,
         learningRepository = learningRepository,
@@ -335,6 +338,7 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
                         learnerId = state.learner.id,
                         quickStore = services.offlinePlannerStore,
                         cloudRepository = services.studyPlanRepository,
+                        reminderStore = services.reminderStore,
                     )
                 }
                 if (workspaceLoading) {
