@@ -21,7 +21,14 @@ revoke truncate on table
   public.canonical_learning_projection_ledger,
   public.learner_curriculum_objective_progress,
   public.recommendation_cache_versions,
-  public.recommendation_cache_invalidation_events
+  public.recommendation_cache_invalidation_events,
+  public.learner_curriculum_assessment_attempts,
+  public.lesson_activity_events,
+  public.lesson_notes,
+  public.lesson_quiz_attempts,
+  public.generated_lessons,
+  public.learner_baseline_attempts,
+  public.lesson_prerequisites
 from anon, authenticated, service_role;
 
 create schema if not exists account_deletion_private;
@@ -190,4 +197,29 @@ for each row execute function public.enforce_account_deletion_write_barrier();
 
 drop trigger if exists account_deletion_write_barrier on public.recommendation_cache_invalidation_events;
 create trigger account_deletion_write_barrier before insert or update or delete on public.recommendation_cache_invalidation_events
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+-- Additional account-owned lesson/assessment records and their projection writers.
+drop trigger if exists account_deletion_write_barrier on public.learner_curriculum_assessment_attempts;
+create trigger account_deletion_write_barrier before insert or update or delete on public.learner_curriculum_assessment_attempts
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.lesson_activity_events;
+create trigger account_deletion_write_barrier before insert or update or delete on public.lesson_activity_events
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.lesson_notes;
+create trigger account_deletion_write_barrier before insert or update or delete on public.lesson_notes
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.lesson_quiz_attempts;
+create trigger account_deletion_write_barrier before insert or update or delete on public.lesson_quiz_attempts
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.generated_lessons;
+create trigger account_deletion_write_barrier before insert or update or delete on public.generated_lessons
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.learner_baseline_attempts;
+create trigger account_deletion_write_barrier before insert or update or delete on public.learner_baseline_attempts
 for each row execute function public.enforce_account_deletion_write_barrier();
