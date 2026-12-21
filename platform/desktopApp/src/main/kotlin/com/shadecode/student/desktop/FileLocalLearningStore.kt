@@ -17,7 +17,6 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.security.MessageDigest
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Windows/JVM adapter for the shared learning-store contract.
@@ -27,7 +26,10 @@ import java.util.concurrent.ConcurrentHashMap
  */
 class FileLocalLearningStore(private val root: Path) : LocalLearningStore {
     // Shared across adapter instances in this process, not merely one store object.
-    private fun progressLock(path: Path): Mutex = progressLocks.computeIfAbsent(path.toAbsolutePath().normalize()) { Mutex() }
+    private fun progressLock(path: Path): Mutex {
+        val index = (path.toAbsolutePath().normalize().hashCode() and Int.MAX_VALUE) % progressLocks.size
+        return progressLocks[index]
+    }
     override suspend fun saveLesson(lesson: CachedLesson) = withContext(Dispatchers.IO) {
         writeRecord(pathFor("lessons", lesson.learnerId, lesson.lessonId)) {
             writeInt(FORMAT_VERSION)
@@ -275,9 +277,9 @@ class FileLocalLearningStore(private val root: Path) : LocalLearningStore {
             .joinToString("") { "%02x".format(it) }
 
     companion object {
-        // Multiple windows/components may construct adapters for the same app-data root.
-        // A process-wide lock prevents their read-modify-write sequences from racing.
-        private val progressLocks = ConcurrentHashMap<Path, Mutex>()
+        // A bounded process-wide stripe set coordinates adapter instances without
+        // retaining one lock forever for every lesson ever opened.
+        private val progressLocks = Array(64) { Mutex() }
         private const val FORMAT_VERSION = 2
         private const val MAX_STRING_BYTES = 64 * 1024 * 1024
         private val MAGIC = byteArrayOf(0x53, 0x43, 0x4c, 0x53) // "SCLS"
