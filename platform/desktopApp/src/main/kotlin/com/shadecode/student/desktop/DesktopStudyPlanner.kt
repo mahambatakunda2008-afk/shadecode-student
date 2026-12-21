@@ -386,14 +386,22 @@ internal fun DesktopStudyPlanner(
                                                     actualDurationMinutes = actualMinutes,
                                                 )
                                             }
-                                            withContext(Dispatchers.IO) {
-                                                reminderStore.cancel(learnerId, session.id)
+                                            val reminderCancelled = runCatching {
+                                                withContext(Dispatchers.IO) {
+                                                    reminderStore.cancel(learnerId, session.id)
+                                                }
+                                            }.isSuccess
+                                            if (reminderCancelled) {
+                                                reminderSessionIds = reminderSessionIds - session.id
                                             }
-                                            reminderSessionIds = reminderSessionIds - session.id
                                             activeTimerSessionId = null
                                             timerStartedAtNanos = null
                                             elapsedTimerSeconds = 0L
-                                            message = "Session completed. Recorded study time: $actualMinutes minute(s)."
+                                            message = if (reminderCancelled) {
+                                                "Session completed. Recorded study time: $actualMinutes minute(s)."
+                                            } else {
+                                                "Session completed and study time recorded, but its reminder could not be cleared."
+                                            }
                                         } catch (error: Exception) {
                                             message = error.message ?: "Could not save study completion."
                                         } finally {
@@ -622,11 +630,19 @@ internal fun DesktopStudyPlanner(
                                             )
                                             withContext(Dispatchers.IO) { quickStore.savePlan(updated) }
                                             quickPlan = updated
-                                            withContext(Dispatchers.IO) {
-                                                reminderStore.cancel(learnerId, session.id)
+                                            val reminderCancelled = runCatching {
+                                                withContext(Dispatchers.IO) {
+                                                    reminderStore.cancel(learnerId, session.id)
+                                                }
+                                            }.isSuccess
+                                            if (reminderCancelled) {
+                                                reminderSessionIds = reminderSessionIds - session.id
                                             }
-                                            reminderSessionIds = reminderSessionIds - session.id
-                                            message = "Quick-session completion saved locally."
+                                            message = if (reminderCancelled) {
+                                                "Quick-session completion saved locally."
+                                            } else {
+                                                "Quick-session completion saved locally, but its reminder could not be cleared."
+                                            }
                                         } catch (_: Exception) {
                                             message = "Could not save quick-session completion."
                                         } finally {
