@@ -47,6 +47,7 @@ import kotlinx.coroutines.sync.Mutex
 private data class DesktopAppServices(
     val localLearningStore: FileLocalLearningStore,
     val studyPlanStore: FileStudyPlanStore,
+    val offlinePlannerStore: FileStudyPlanStore,
     val credentialVault: ProtectedCredentialVault?,
     val sessionProvider: SupabaseDesktopSessionProvider?,
     val learningRepository: SupabaseDesktopLearningRepository?,
@@ -82,6 +83,7 @@ fun main() = application {
         }.getOrNull()
     }
     val studyPlanStore = FileStudyPlanStore(dataDirectory)
+    val offlinePlannerStore = FileStudyPlanStore(dataDirectory.resolve("offline-planner"))
     val studyPlanRepository = sessionProvider?.let {
         runCatching {
             DesktopStudyPlanRepository(supabaseConfig.url, supabaseConfig.anonKey, it, studyPlanStore)
@@ -90,6 +92,7 @@ fun main() = application {
     val services = DesktopAppServices(
         localLearningStore = localStore,
         studyPlanStore = studyPlanStore,
+        offlinePlannerStore = offlinePlannerStore,
         credentialVault = credentialVault,
         sessionProvider = sessionProvider,
         learningRepository = learningRepository,
@@ -353,7 +356,7 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
                 item {
                     DesktopStudyPlanner(
                         learnerId = state.learner.id,
-                        store = services.studyPlanStore,
+                        store = services.offlinePlannerStore,
                     )
                 }
                 if (workspaceLoading) {
