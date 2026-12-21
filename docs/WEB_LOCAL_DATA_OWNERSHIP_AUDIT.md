@@ -13,6 +13,7 @@ This is an implementation audit, not a claim that every browser-managed copy or 
 | Offline lessons, notes, quizzes, progress, tasks and subjects | Exact owner indexes | `offlineStorage.clearUser(userId)` | Owner-scoped |
 | Durable mutation queue | Exact `ownerId` and owner index | `mutationQueue.clearOwner(userId)`; queue writes pause behind the erasure barrier | Owner-scoped |
 | Cortex Verify v2 attempts | Exact `ownerId` and owner index | `cortexQueue.clearAll(userId)` | Owner-scoped |
+| Learner baseline attempts and pending responses | Exact `ownerId` indexes in both IndexedDB stores | `baselineLocalStore.clearOwner(userId)` clears both stores in one transaction; normal writes use the shared account write barrier | Owner-scoped |
 | Offline papers | Exact owner argument and barrier-protected writes | Owner-scoped paper cleanup | Owner-scoped |
 | Dashboard read cache | Account ID embedded in each cache key: `shadecode:dashboard-cache:v1:<userId>:<slice>` | `clearDashboardCache(userId)` removes only exact-prefix keys | Owner-scoped |
 | Project Studio local projects | `ownerId` field and IndexedDB owner indexes | Exact-owner cleanup in both Project Studio stores | Owner-scoped |
@@ -48,7 +49,7 @@ The primary durable sync path in `src/lib/offline/mutationQueue.ts` is a differe
 
 1. Complete a repository-wide call-site trace for the legacy `syncQueue.ts` exports, including dynamic imports and indirect re-exports.
 2. Check other localStorage and IndexedDB stores outside the offline and Project Studio modules for account-derived keys or owner indexes.
-3. Confirm all owner-scoped stores are included in `eraseAccountLocalData(userId)` and that cleanup reports unresolved legacy classes instead of claiming total deletion.
+3. Continue checking less-obvious browser stores and ensure each newly discovered owner-scoped store is included in `eraseAccountLocalData(userId)` with an exact-owner cleanup primitive.
 4. Keep server-side deletion, storage-object ownership, browser backups and any external provider data as separate inventory tracks. This browser-local audit does not certify those systems.
 
 ## Safety rule
