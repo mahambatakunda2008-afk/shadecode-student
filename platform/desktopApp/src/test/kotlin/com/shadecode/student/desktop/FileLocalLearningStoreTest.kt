@@ -116,6 +116,20 @@ class FileLocalLearningStoreTest {
     }
 
     @Test
+    fun newerTimestampKeepsSectionEvenWhenCallerRevisionIsLower() = withTempDirectory { root ->
+        val store = FileLocalLearningStore(root)
+        runBlocking {
+            store.saveProgress(LearningProgress("learner-a", "lesson-time", false, "block:2", 200, 20, 0.4f))
+            store.saveProgress(LearningProgress("learner-a", "lesson-time", false, "block:3", 300, 1, 0.6f))
+
+            val saved = store.getProgress("learner-a", "lesson-time")!!
+            assertEquals("block:3", saved.lastSectionId)
+            assertEquals(0.6f, saved.progress)
+            assertEquals(22L, saved.revision)
+        }
+    }
+
+    @Test
     fun concurrentProgressWritesDoNotLoseMonotonicUpdatesOrRevisions() = withTempDirectory { root ->
         val store = FileLocalLearningStore(root)
         runBlocking {
