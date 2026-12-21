@@ -103,10 +103,22 @@ internal fun DesktopStudyPlanner(
                         "${reminder.title} (${if (minutes == 0L) "starting now" else "in $minutes min"})"
                     }
                     // Acknowledge only after the reminder has been surfaced in the running app.
-                    withContext(Dispatchers.IO) {
-                        due.forEach { reminder ->
-                            reminderStore.markDelivered(id, reminder.sessionId, deliveredAt)
+                    // A persistence failure must not terminate this polling coroutine: the lease
+                    // expires and the reminder can be retried on a later poll.
+                    var acknowledgementFailed = false
+                    due.forEach { reminder ->
+                        try {
+                            withContext(Dispatchers.IO) {
+                                reminderStore.markDelivered(id, reminder.sessionId, deliveredAt)
+                            }
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            acknowledgementFailed = true
                         }
+                    }
+                    if (acknowledgementFailed) {
+                        message = "Study reminder shown, but its delivery status could not be saved. It may appear again after retry."
                     }
                 }
             }
