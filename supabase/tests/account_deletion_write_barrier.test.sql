@@ -181,7 +181,22 @@ begin
   begin
     insert into public.native_exam_papers(id,user_id) values('02857263-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
   exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
-  if v_failed <> 42 then raise exception 'Expected forty-two frozen write rejections, got %',v_failed; end if;
+  begin
+    insert into public.cortex_generation_jobs(id,user_id) values('0286f900-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.native_ai_generation_limits(id,user_id) values('0286f901-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.app_notifications(id,user_id) values('0286f902-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.push_device_tokens(id,user_id) values('0286f903-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.notification_preferences(id,user_id) values('0286f904-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  if v_failed <> 47 then raise exception 'Expected forty-seven frozen write rejections, got %',v_failed; end if;
 end $barrier$;
 
 -- B is unaffected.
