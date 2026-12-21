@@ -14,7 +14,9 @@ function installLocalStorageStub() {
     getItem: (key: string) => store.get(key) ?? null,
     setItem: (key: string, value: string) => { store.set(key, value); },
     removeItem: (key: string) => { store.delete(key); },
-    clear: () => { store.clear(); },\n    key: (index: number) => Array.from(store.keys())[index] ?? null,\n    get length() { return store.size; },
+    clear: () => { store.clear(); },
+    key: (index: number) => Array.from(store.keys())[index] ?? null,
+    get length() { return store.size; },
   };
   vi.stubGlobal("window", { localStorage: localStorageMock });
   return localStorageMock;
@@ -95,7 +97,8 @@ describe("dashboardCache", () => {
     expect(() => clearDashboardCache(" user-1 ")).toThrow("exact owner ID");
     expect(() => clearDashboardCache("")).toThrow("exact owner ID");
   });
-\n  describe("formatCacheAge", () => {
+
+  describe("formatCacheAge", () => {
     beforeEach(() => vi.useFakeTimers());
     afterEach(() => vi.useRealTimers());
 
