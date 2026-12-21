@@ -46,43 +46,47 @@ export async function putLocalProject(ownerId: string, project: StudentProject):
   requireOwner(ownerId);
   if (project.ownerId && project.ownerId !== ownerId) throw new Error("Project owner does not match storage owner");
   await withAccountDataWriteLock(ownerId, async () => {
-  await withAccountDataWriteLock(ownerId, async () => {
-  const db = await openDb();
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE, "readwrite");
-      const store = tx.objectStore(STORE);
-      const existing = store.get(project.id);
-      existing.onsuccess = () => {
-        const current = existing.result as StudentProject | undefined;
-        if (current && current.ownerId !== ownerId) { tx.abort(); reject(new Error("Project ID is already owned by another account or is a legacy unowned record")); return; }
-        store.put({ ...project, ownerId });
-      };
-      existing.onerror = () => { tx.abort(); reject(existing.error ?? new Error("Could not verify project owner")); };
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-      tx.onabort = () => reject(tx.error ?? new Error("Project write transaction aborted"));
-    });
-  } finally { db.close(); }
+    const db = await openDb();
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(STORE, "readwrite");
+        const store = tx.objectStore(STORE);
+        const existing = store.get(project.id);
+        existing.onsuccess = () => {
+          const current = existing.result as StudentProject | undefined;
+          if (current && current.ownerId !== ownerId) {
+            tx.abort();
+            reject(new Error("Project ID is already owned by another account or is a legacy unowned record"));
+            return;
+          }
+          store.put({ ...project, ownerId });
+        };
+        existing.onerror = () => { tx.abort(); reject(existing.error ?? new Error("Could not verify project owner")); };
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error ?? new Error("Project write transaction aborted"));
+      });
+    } finally { db.close(); }
   });
 }
 
 export async function deleteLocalProject(ownerId: string, id: string): Promise<void> {
   requireOwner(ownerId);
-  const db = await openDb();
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE, "readwrite");
-      const store = tx.objectStore(STORE);
-      const request = store.get(id);
-      request.onsuccess = () => {
-        if ((request.result as StudentProject | undefined)?.ownerId === ownerId) store.delete(id);
-      };
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-      tx.onabort = () => reject(tx.error ?? new Error("Project delete transaction aborted"));
-    });
-  } finally { db.close(); }
+  await withAccountDataWriteLock(ownerId, async () => {
+    const db = await openDb();
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(STORE, "readwrite");
+        const store = tx.objectStore(STORE);
+        const request = store.get(id);
+        request.onsuccess = () => {
+          if ((request.result as StudentProject | undefined)?.ownerId === ownerId) store.delete(id);
+        };
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error ?? new Error("Project delete transaction aborted"));
+      });
+    } finally { db.close(); }
   });
 }
 
