@@ -5,6 +5,7 @@ begin
   if not exists (select 1 from pg_roles where rolname='anon') then create role anon nologin; end if;
   if not exists (select 1 from pg_roles where rolname='authenticated') then create role authenticated nologin; end if;
   if not exists (select 1 from pg_roles where rolname='service_role') then create role service_role nologin; end if;
+  if not exists (select 1 from pg_roles where rolname='supabase_admin') then create role supabase_admin nologin; end if;
 end $$;
 
 create schema if not exists auth;
@@ -76,8 +77,12 @@ create table public.learner_baseline_response_operations(id uuid primary key,use
 create table public.cortex_verify_intervention_assessment_links(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
 create table public.cortex_verify_intervention_receipts(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
 
--- Reproduce the broad TRUNCATE grants present on the live public schema.
+-- Reproduce both the live broad table grants and default grants for future tables.
 grant truncate on all tables in schema public to anon, authenticated, service_role;
+alter default privileges for role postgres in schema public
+  grant all on tables to anon, authenticated, service_role;
+alter default privileges for role supabase_admin in schema public
+  grant all on tables to anon, authenticated, service_role;
 
 create or replace function public.freeze_account_for_deletion(p_user_id uuid)
 returns boolean
