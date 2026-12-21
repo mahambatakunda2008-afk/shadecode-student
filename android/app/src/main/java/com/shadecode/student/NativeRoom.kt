@@ -180,6 +180,11 @@ interface NativeSyncDao {
         enqueue(item)
     }
 
+    @androidx.room.Query(
+        "DELETE FROM pending_sync WHERE accountId = :accountId AND operation = 'lesson_progress' AND operationId = :operationId",
+    )
+    suspend fun deleteLessonProgressRevision(accountId: String, operationId: String)
+
     @androidx.room.Delete
     suspend fun delete(item: NativePendingSyncEntity)
 }
