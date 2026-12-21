@@ -1,5 +1,6 @@
 import type { MarkingResourceExtraction } from "./marking-resource-extraction";
 import type { LocalVerifyExtraction } from "./local-extraction-contract";
+import { isAccountErasurePending, withAccountDataWriteLock } from "@/lib/offline/accountWriteBarrier";
 
 export type ManualVisualRegion = { id: string; page: number; x: number; y: number; width: number; height: number; label: string; annotation?: string; linkedOcrRegionIds?: string[]; crop?: Blob; cropWidth?: number; cropHeight?: number; };
 
@@ -78,14 +79,17 @@ export async function saveMarkingResourceReviewDraft(
   draft: Omit<MarkingResourceReviewDraft, "ownerId" | "savedAt">,
 ): Promise<void> {
   if (!ownerId.trim() || !draft.resourceId.trim()) throw new Error("A signed-in owner and resource are required.");
+  const owner = ownerId.trim();
   validateVisualRegions(draft.manualVisualRegions);
+  return withAccountDataWriteLock(owner, async () => {
   const db = await openDatabase();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, "readwrite");
-    tx.objectStore(STORE_NAME).put({ ...draft, ownerId, savedAt: new Date().toISOString() } satisfies MarkingResourceReviewDraft);
+    tx.objectStore(STORE_NAME).put({ ...draft, ownerId: owner, savedAt: new Date().toISOString() } satisfies MarkingResourceReviewDraft);
     tx.oncomplete = () => { db.close(); resolve(); };
     tx.onerror = () => { db.close(); reject(tx.error || new Error("Could not save review corrections.")); };
     tx.onabort = () => { db.close(); reject(tx.error || new Error("Review save was cancelled.")); };
+  });
   });
 }
 
@@ -93,17 +97,38 @@ export async function getMarkingResourceReviewDraft(
   ownerId: string,
   resourceId: string,
 ): Promise<MarkingResourceReviewDraft | null> {
-  if (!ownerId.trim() || !resourceId.trim()) return null;
+  if (!ownerId.trim() || !resourceId.trim() || isAccountErasurePending(ownerId.trim())) return null;
+  const owner = ownerId.trim();
   const db = await openDatabase();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, "readonly");
     const request = tx.objectStore(STORE_NAME).get(resourceId);
     request.onsuccess = () => {
       const value = request.result as MarkingResourceReviewDraft | undefined;
-      resolve(value?.ownerId === ownerId ? value : null);
+      resolve(value?.ownerId === owner ? value : null);
     };
     request.onerror = () => reject(request.error || new Error("Could not load review corrections."));
     tx.oncomplete = () => db.close();
     tx.onerror = () => { db.close(); reject(tx.error); };
+  });
+}
+
+
+export async function clearMarkingResourceReviewDrafts(ownerId: string): Promise<number> {
+  const owner = ownerId.trim();
+  if (!owner) throw new Error("A signed-in owner is required to erase review drafts.");
+  const db = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readwrite");
+    const store = tx.objectStore(STORE_NAME);
+    const request = store.index("ownerId").getAllKeys(owner);
+    let keys: IDBValidKey[] = [];
+    request.onsuccess = () => {
+      keys = request.result;
+      for (const key of keys) store.delete(key);
+    };
+    tx.oncomplete = () => { db.close(); resolve(keys.length); };
+    tx.onerror = () => { db.close(); reject(tx.error || new Error("Could not erase review drafts.")); };
+    tx.onabort = () => { db.close(); reject(tx.error || new Error("Review draft erasure was aborted.")); };
   });
 }
