@@ -46,7 +46,7 @@ internal class WindowsScheduledReminderScheduler(
 
     fun consumeDeliveredMarker(learnerId: String, sessionId: String): Boolean {
         if (!isWindows()) return false
-        val marker = markerPath(taskName(learnerId, sessionId))
+        val marker = markerPathFor(taskName(learnerId, sessionId))
         if (!Files.isRegularFile(marker)) return false
         Files.deleteIfExists(marker)
         return true
