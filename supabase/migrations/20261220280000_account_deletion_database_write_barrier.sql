@@ -1,9 +1,9 @@
--- Database-level account lifecycle barrier for explicitly user-owned records.
+-- Database-level account lifecycle barrier for account-owned records and
+-- audited shared/institutional write paths. Shared records are retained under
+-- their own policies; writes by frozen actors and deliveries to frozen owners
+-- are fenced without deleting another account's institutional history.
 -- Requires account_deletion_lifecycle and the shared advisory-lock seed from
 -- 20261220180000_atomic_exam_outbox_deletion_fence.sql.
---
--- This is intentionally a narrow first tranche. Do not add shared/institutional
--- tables until their ownership and trigger/cascade behavior are classified.
 
 
 -- TRUNCATE does not fire row-level triggers and TRUNCATE ... CASCADE can
