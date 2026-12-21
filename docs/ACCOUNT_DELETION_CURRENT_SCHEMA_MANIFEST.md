@@ -827,7 +827,7 @@ This first tranche's isolated contract now exercises one direct-write/freeze ser
 
 The web focus-completion route and Cortex event ingress now translate the stable frozen-account database error into HTTP 423 `ACCOUNT_FROZEN`, including the separate mastery-projection path. This gives clients a terminal lifecycle signal instead of treating a frozen account as a generic retryable server error.
 
-Status: **IMPLEMENTED IN BRANCH; 42-TABLE CONTRACT PASSED; 54-TABLE CONTRACT PENDING; NOT DEPLOYED; NOT A COMPLETE ACCOUNT FREEZE**.
+Status: **IMPLEMENTED IN BRANCH; 42-TABLE CONTRACT PASSED; 54-TABLE CONTRACT PASSED; NOT DEPLOYED; NOT A COMPLETE ACCOUNT FREEZE**.
 
 
 ### 17.4 Existing trigger side effects that remain outside the barrier
