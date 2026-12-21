@@ -13,6 +13,9 @@ alter table private.account_deletion_storage_cleanup
   add column if not exists updated_at timestamptz not null default now();
 
 alter table private.account_deletion_storage_cleanup
+  alter column review_due_at set default (now() + interval '30 days');
+
+alter table private.account_deletion_storage_cleanup
   drop constraint if exists account_deletion_storage_cleanup_cleanup_status_check;
 
 alter table private.account_deletion_storage_cleanup
@@ -60,7 +63,7 @@ declare
   v_item private.account_deletion_storage_cleanup%rowtype;
   v_audit_reference uuid := gen_random_uuid();
 begin
-  if p_outcome not in ('deleted','retained') then
+  if p_outcome is null or p_outcome not in ('deleted','retained') then
     raise exception 'Outcome must be deleted or retained';
   end if;
 
@@ -118,7 +121,7 @@ as $$
 declare
   v_deleted integer;
 begin
-  if p_limit < 1 or p_limit > 5000 then
+  if p_limit is null or p_limit < 1 or p_limit > 5000 then
     raise exception 'Limit must be between 1 and 5000';
   end if;
 
