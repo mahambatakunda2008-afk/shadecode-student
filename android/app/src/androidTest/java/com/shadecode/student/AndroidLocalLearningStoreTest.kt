@@ -261,8 +261,13 @@ class AndroidLocalLearningStoreTest {
 
     @Test
     fun missingLearnerFailsClosedAndRecreatedAdapterKeepsLocalProgress() = runBlocking {
-        assertThrows(IllegalArgumentException::class.java) {
-            AndroidLocalLearningStore(database = database(), learnerId = " ", inMemoryTestDatabase = true)
+        val unusedDb = database()
+        try {
+            assertThrows(IllegalArgumentException::class.java) {
+                AndroidLocalLearningStore(unusedDb, " ", inMemoryTestDatabase = true)
+            }
+        } finally {
+            unusedDb.close()
         }
         val db = database()
         try {
