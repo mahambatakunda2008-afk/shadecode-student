@@ -5,7 +5,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import java.nio.file.Path
-import java.nio.file.Path
 
 class WindowsScheduledReminderSchedulerTest {
     @Test
@@ -33,6 +32,7 @@ class WindowsScheduledReminderSchedulerTest {
         assertTrue(!taskName.contains("learner-private-id"))
         assertTrue(!taskName.contains("session-private-id"))
     }
+
     @Test
     fun deliveryMarkerPathMatchesThePowerShellHelperConvention() {
         val scheduler = WindowsScheduledReminderScheduler(Path.of("test-data"))
@@ -43,15 +43,15 @@ class WindowsScheduledReminderSchedulerTest {
             scheduler.markerPathFor(taskName),
         )
     }
+
     @Test
     fun embeddedPowerShellKeepsItsRuntimeVariablesLiteral() {
         val script = WindowsScheduledReminderScheduler.powershellScriptForTest()
 
-        assertTrue(script.contains("[switch]\$Register"))
-        assertTrue(script.contains("\$ErrorActionPreference = 'Stop'"))
-        assertTrue(script.contains("if (\$Register)"))
-        assertTrue(script.contains("Register-ScheduledTask -TaskName \$TaskName"))
-        assertTrue(script.contains("Set-Content -LiteralPath (\$PayloadPath + '.delivered')"))
+        assertTrue(script.contains("[switch]\\$Register"))
+        assertTrue(script.contains("\\$ErrorActionPreference = 'Stop'"))
+        assertTrue(script.contains("if (\\$Register)"))
+        assertTrue(script.contains("Register-ScheduledTask -TaskName \\$TaskName"))
+        assertTrue(script.contains("Set-Content -LiteralPath (\\$PayloadPath + '.delivered')"))
     }
-
 }
