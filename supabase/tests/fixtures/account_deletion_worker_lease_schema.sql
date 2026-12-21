@@ -30,3 +30,11 @@ create table public.account_deletion_requests (
 create unique index account_deletion_requests_one_active_per_user
   on public.account_deletion_requests(user_id)
   where status in ('requested','processing','manual_review');
+
+create table public.account_deletion_lifecycle (
+  user_id uuid primary key,
+  state text not null check(state='frozen'),
+  frozen_at timestamptz not null default now(),
+  request_id uuid,
+  reason text not null default 'account_deletion'
+);
