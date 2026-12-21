@@ -33,8 +33,9 @@ internal class FileStudyReminderStore(private val root: Path) {
         }
     }
 
+    /** Returns only reminders that are still pending; delivered records remain persisted. */
     suspend fun list(learnerId: String): List<DesktopStudyReminder> = withContext(Dispatchers.IO) {
-        synchronized(lock) { readUnsafe(learnerId) }
+        synchronized(lock) { readUnsafe(learnerId).filter { it.deliveredAtEpochMillis == null } }
     }
 
     suspend fun due(learnerId: String, nowEpochMillis: Long): List<DesktopStudyReminder> =
