@@ -66,7 +66,7 @@ The primary durable sync path in `src/lib/offline/mutationQueue.ts` is a differe
 
 1. Complete a repository-wide call-site trace for the legacy `syncQueue.ts` exports, including dynamic imports and indirect re-exports.
 2. Trace Cortex runtime cache keys to determine whether any entries contain account-specific data.
-4. Keep server-side deletion, storage-object ownership, browser backups and any external provider data as separate inventory tracks. This browser-local audit does not certify those systems.
+3. Keep server-side deletion, storage-object ownership, browser backups and any external provider data as separate inventory tracks. This browser-local audit does not certify those systems.
 
 ## Safety rule
 
