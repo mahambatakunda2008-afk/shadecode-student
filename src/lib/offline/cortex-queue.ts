@@ -57,6 +57,7 @@ function requireUser(userId: string) {
 
 export async function enqueue(attempt: CortexAttempt): Promise<void> {
   const owner = requireUser(attempt.userId);
+  if (attempt.userId !== owner) throw new Error("Cortex attempt owner must be an exact account ID");
   return withAccountDataWriteLock(owner, async () => {
   const db = await openDb();
   return new Promise<void>((resolve, reject) => {
