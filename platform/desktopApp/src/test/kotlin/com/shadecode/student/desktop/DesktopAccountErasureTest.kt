@@ -29,7 +29,7 @@ class DesktopAccountErasureTest {
                 reminderStore = reminders,
                 credentialVault = null,
                 sessionProvider = null,
-                operationGate = DesktopLearnerOperationGate(),
+                operationGate = DesktopLearnerOperationGate(root.resolve("account-erasure-pending")),
                 quiesceSync = { false },
             )
             assertFalse(report.syncQuiesced)
@@ -55,7 +55,7 @@ class DesktopAccountErasureTest {
                 reminderStore = reminders,
                 credentialVault = null,
                 sessionProvider = null,
-                operationGate = DesktopLearnerOperationGate(),
+                operationGate = DesktopLearnerOperationGate(root.resolve("account-erasure-pending")),
                 quiesceSync = { true },
             )
             assertTrue(report.syncQuiesced)
@@ -72,7 +72,7 @@ class DesktopAccountErasureTest {
         val plans = FileStudyPlanStore(root)
         val offlinePlans = FileStudyPlanStore(root.resolve("offline-planner"))
         val reminders = FileStudyReminderStore(root.resolve("study-reminders"))
-        val gate = DesktopLearnerOperationGate()
+        val gate = DesktopLearnerOperationGate(root.resolve("account-erasure-pending"))
         runBlocking {
             learning.saveLesson(CachedLesson("learner-a", "lesson-a", "A", "private", "v1", 1))
             val started = CompletableDeferred<Unit>()
