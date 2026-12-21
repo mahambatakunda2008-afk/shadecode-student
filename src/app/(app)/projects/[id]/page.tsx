@@ -36,6 +36,8 @@ export default function ProjectWorkspacePage() {
 
   useEffect(() => {
     let active = true;
+    setProjects([]);
+    setLoaded(false);
     if (!ownerId) { setLoaded(true); return () => { active = false; }; }
     void loadProjectsLocalFirst(ownerId).then((items) => {
       if (active) { setProjects(items); setLoaded(true); }
