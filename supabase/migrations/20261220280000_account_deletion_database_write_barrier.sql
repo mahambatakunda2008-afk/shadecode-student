@@ -136,12 +136,9 @@ begin
          or coalesce(to_jsonb(NEW)->>'approved_by_label','')<>'Former reviewer' then
         raise exception 'Only approver attribution may be neutralized';
       end if;
-      perform pg_advisory_xact_lock(hashtextextended(v_owner::text,928374));
-      select exists (
-        select 1 from public.account_deletion_lifecycle d
-        where d.user_id=v_owner and d.state='frozen'
-      ) into v_frozen;
-      if v_frozen then raise exception using errcode='P0001',message='Account is frozen'; end if;
+      -- This is an attribution-only system update to another user's shared
+      -- draft, not a learner write. The row lock serializes it with draft
+      -- deletion; the permit is bound to the departing approver.
       return NEW;
     end if;
   end if;
