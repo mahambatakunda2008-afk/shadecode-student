@@ -21,6 +21,9 @@ This is an implementation audit, not a claim that every browser-managed copy or 
 | Cortex Verify learner model | Account-specific localStorage key: `shadecode:cortex:verify-learner-model:v1:<encoded-userId>` | `clearVerifyLearnerModel(userId)`; reads/writes are blocked while erasure is pending | Owner-scoped |
 | Exam workspace recovery cache | Account-specific key: `shadecode-exam-workspace:<userId>` | Exact key removed and verified by local erasure coordinator | Owner-scoped |
 | Original exam paper blobs | Exact `userId` field and owner index | `clearExamPaperBlobs(userId)`; save/delete operations use the shared write barrier | Owner-scoped |
+| StudySpace work objects and sessions | New records carry `ownerId`; both stores have owner indexes | Owner-aware reads/writes/deletes; `clearStudySpaceOwner(userId)` clears both stores in one transaction | New records owner-scoped; legacy ownerless records preserved |
+| ShadeNet saved research memory | New records carry `ownerId`; research store has owner index and composite `<ownerId>:<resourceHash>` keys | Owner-aware save/read/list/delete/use; `clearResearchOwner(userId)` clears only the owner saved research | New records owner-scoped; legacy ownerless research preserved |
+| ShadeNet shared resource cache | Content-hash keyed public/reference resources; no account ownership | Retained during account erasure because it is shared content cache, not learner research memory | Shared, not account-owned |
 | Offline papers | Exact owner argument and barrier-protected writes | Owner-scoped paper cleanup | Owner-scoped |
 | Dashboard read cache | Account ID embedded in each cache key: `shadecode:dashboard-cache:v1:<userId>:<slice>` | `clearDashboardCache(userId)` removes only exact-prefix keys | Owner-scoped |
 | Project Studio local projects | `ownerId` field and IndexedDB owner indexes | Exact-owner cleanup in both Project Studio stores | Owner-scoped |
@@ -41,8 +44,8 @@ The following formats do not carry a trustworthy account owner. They must not be
 - Legacy unscoped Cortex learner-memory key. The separate Verify learner model is account-keyed and included in cleanup.
 - Any ownerless legacy mutation queue entries.
 - Browser-managed backups outside the application's verified ownership boundary.
-- StudySpace work objects and sessions: current IndexedDB records have no owner field or owner index, so preserve them pending an explicit ownership migration.
-- ShadeNet research-memory records: records can contain learner notes and personal research context but currently have no owner field or owner index; preserve them until ownership can be established safely.
+- Legacy ownerless StudySpace work objects and sessions remain preserved; new records are owner-scoped.
+- Legacy ownerless ShadeNet research-memory records remain preserved; new records are owner-scoped. The shared content-hash resource cache remains because it is not a learner saved-research record.
 - Cortex runtime localStorage cache: the cache uses one global key and its complete key-to-user data flow has not yet been traced; preserve it pending call-site review.
 
 A separate review-and-import flow is required before any ownerless project or learning data can be attached to an account.
