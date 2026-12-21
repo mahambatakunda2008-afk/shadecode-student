@@ -3,6 +3,9 @@ package com.shadecode.student.desktop
 import com.shadecode.student.core.CachedLesson
 import com.shadecode.student.core.LearningProgress
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -109,6 +112,35 @@ class FileLocalLearningStoreTest {
             assertEquals(12L, pending.single().revision)
             assertEquals("block:3", pending.single().lastSectionId)
             assertTrue(pending.single().syncPending)
+        }
+    }
+
+    @Test
+    fun concurrentProgressWritesDoNotLoseMonotonicUpdatesOrRevisions() = withTempDirectory { root ->
+        val store = FileLocalLearningStore(root)
+        runBlocking {
+            coroutineScope {
+                (1..24).map { revision ->
+                    async {
+                        store.saveProgress(
+                            LearningProgress(
+                                learnerId = "learner-a",
+                                lessonId = "lesson-concurrent",
+                                completed = false,
+                                lastSectionId = "block:$revision",
+                                updatedAtEpochMillis = revision.toLong(),
+                                revision = revision.toLong(),
+                                progress = revision / 24f,
+                            ),
+                        )
+                    }
+                }.awaitAll()
+            }
+            val saved = store.getProgress("learner-a", "lesson-concurrent")!!
+            assertEquals(1f, saved.progress)
+            assertTrue(saved.revision >= 24L)
+            assertTrue(saved.syncPending)
+            assertEquals("block:24", saved.lastSectionId)
         }
     }
 
