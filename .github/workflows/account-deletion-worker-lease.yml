@@ -8,6 +8,7 @@ on:
       - "supabase/tests/fixtures/account_deletion_worker_lease_schema.sql"
       - "supabase/tests/account_deletion_worker_lease.test.sql"
       - "supabase/functions/process-account-deletion-queue/index.ts"
+      - "supabase/functions/request-account-deletion/index.ts"
       - ".github/workflows/account-deletion-worker-lease.yml"
   pull_request:
     branches: [main]
