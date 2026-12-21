@@ -297,3 +297,30 @@ Therefore the database triggers described above are proposed but not yet verifie
 - replayed webhook and stale link-code attempts after freeze.
 
 Until that contract passes on the exact current PR head, the WhatsApp/generated-course database fence is an implementation proposal, not verified release evidence.
+
+
+## 2026-12-21 correction: existing write-barrier contract already covers channel and generated-course database paths
+
+A subsequent full inspection of `supabase/tests/account_deletion_write_barrier.test.sql` and its fixture found that the earlier "Contract coverage gap confirmed" statement was too broad and is superseded by this correction.
+
+The existing `account-deletion-write-barrier` workflow applies the real `20261220280000_account_deletion_database_write_barrier.sql` migration to its disposable fixture and runs a 702-line SQL contract. That contract already:
+- inserts account A and B WhatsApp identities and link codes;
+- inserts a receipt for an active identity and asserts its internal `user_id` is populated;
+- inserts an ownerless receipt before identity linking, then links the external identity and updates the receipt, asserting ownership is resolved to the correct account;
+- leaves a receipt from an unlinked external identity ownerless;
+- freezes A and verifies late writes to channel identities, link codes, and message receipts are rejected;
+- seeds A and B generated-course drafts and approval records;
+- verifies frozen-account generated draft/approval writes are rejected;
+- deletes A through the Auth-user trigger and asserts A's identity, link code, receipt, and private draft/approval are removed; B's channel records and draft survive; and A's reviewer attribution on B's retained draft/approval is neutralised.
+
+Therefore, **database-level trigger coverage exists** for these integration tables; it is not accurate to say there is no SQL contract. The test is part of the general database write-barrier contract, rather than a separate channel-only workflow.
+
+Remaining gaps are narrower:
+1. The SQL contract tests the database trigger behavior, not the full signed WhatsApp webhook and provider-delivery route end to end.
+2. The generic advisory-lock concurrency test exercises a direct task write racing freeze, not a WhatsApp webhook/link-code/receipt operation racing freeze.
+3. It does not call the real `consumeWhatsAppLinkCode` function or Meta webhook replay path; application-level retries and provider-side side effects still need integration coverage.
+4. The draft persistence function swallows database insert failures and may return a generated preview even when the draft was not persisted. That is a UX/operational correctness issue, not an erasure bypass.
+
+The earlier missing-test recommendation should now be read as a request for additional route-level and channel-specific concurrency coverage, not a claim that the SQL trigger contract is absent.
+
+**Safety:** this correction is based on inspection of the repository's existing fixture, SQL contract, migration and workflow only. No production state was changed.
