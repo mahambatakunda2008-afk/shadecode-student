@@ -177,7 +177,7 @@ class OfflineStorage {
   /** Compatibility facade: progress now lives in the canonical local-first store. */
   async saveProgress(progress: OfflineProgress): Promise<void> {
     if (!progress.userId) throw new Error("Offline progress requires an authenticated user");
-    await withAccountDataWriteLock(progress.userId, async () => localFirstStore.saveProgress({ lessonId: progress.lessonId, userId: progress.userId, completed: progress.completed, progress: progress.progress, quizScore: progress.quizScore, lastUpdated: progress.lastUpdated }));
+    await localFirstStore.saveProgress({ lessonId: progress.lessonId, userId: progress.userId, completed: progress.completed, progress: progress.progress, quizScore: progress.quizScore, lastUpdated: progress.lastUpdated });
   }
 
   async getProgress(lessonId: string, userId?: string): Promise<OfflineProgress | null> {
