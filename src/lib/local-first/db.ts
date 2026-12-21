@@ -180,23 +180,25 @@ class LocalFirstDB {
   async putMeta(meta: LocalMeta): Promise<void> { await this.transaction<void>(STORES.meta, "readwrite", (store, resolve, reject) => { const request = store.put(meta); request.onsuccess = () => resolve(); request.onerror = () => reject(request.error); }); }
   async getMeta(key: string): Promise<LocalMeta | null> { return this.transaction<LocalMeta | null>(STORES.meta, "readonly", (store, resolve, reject) => { const request = store.get(key); request.onsuccess = () => resolve(request.result ?? null); request.onerror = () => reject(request.error); }); }
   /** Atomically erase records, queued operations, and conflicts owned by this exact user. */
-  async clearUser(userId: string): Promise<void> {
+  async clearUser(userId: string): Promise<{ records: number; operations: number; conflicts: number }> {
     if (!userId) throw new Error("Clearing local-first data requires an exact user ID");
     await this.init();
     await new Promise<void>((resolve, reject) => {
       const transaction = this.db!.transaction([STORES.records, STORES.operations, STORES.conflicts], "readwrite");
       const targets = [STORES.records, STORES.operations, STORES.conflicts];
+      const counts = { records: 0, operations: 0, conflicts: 0 };
       for (const name of targets) {
         const request = transaction.objectStore(name).index("userId").openCursor(userId);
         request.onsuccess = () => {
           const cursor = request.result;
           if (!cursor) return;
           cursor.delete();
+          counts[name === STORES.records ? "records" : name === STORES.operations ? "operations" : "conflicts"] += 1;
           cursor.continue();
         };
         request.onerror = () => { try { transaction.abort(); } catch {} reject(request.error ?? new Error("Local-first owner cleanup failed")); };
       }
-      transaction.oncomplete = () => resolve();
+      transaction.oncomplete = () => resolve(counts);
       transaction.onerror = () => reject(transaction.error ?? new Error("Local-first cleanup transaction failed"));
       transaction.onabort = () => reject(transaction.error ?? new Error("Local-first cleanup transaction aborted"));
     });
