@@ -4,7 +4,7 @@ Status: draft implementation on `feat/web-owner-scoped-erasure-primitives`, trac
 
 ## Implemented primitives
 
-- `OfflineSync.pauseForAccountErasure(ownerId)` verifies that the supplied owner matches the active authenticated account, blocks new sync passes for that owner, pauses its mutation queue, and waits for an in-flight sync pass to finish.
+- `OfflineSync.pauseForAccountErasure(ownerId)` verifies the active authenticated account and acquires a same-origin Web Lock scoped to that account. Every sync pass requests the same lock, so other tabs cannot begin syncing while erasure holds it. The erasure lock remains held until an explicit safe-abort resume; if Web Locks are unavailable, erasure fails closed.
 - `localFirstDB.clearUser(userId)` removes only records, operations, and conflicts selected through their exact `userId` indexes, in one IndexedDB transaction, and returns deletion counts.
 - `mutationQueue.clearOwner(ownerId)` removes only rows selected through the exact `ownerId` index.
 - `offlineStorage.clearUser(userId)` removes only rows from user-indexed stores and returns per-store counts.
@@ -19,7 +19,7 @@ Status: draft implementation on `feat/web-owner-scoped-erasure-primitives`, trac
 - Sync is paused before local cleanup. If cleanup is incomplete, the pause remains in place so the caller cannot silently resume syncing deleted data.
 - The private cache buckets are origin-wide, not partitioned per account. Clearing them can remove offline page/lesson caches for other accounts on the same browser, while retaining the generic static app shell.
 - No owner is inferred for legacy rows. Unowned offline records, local Project Studio records without an owner index, legacy recovery snapshots, unscoped Cortex memory, generic ownerless IndexedDB records, and browser-managed backups are preserved and reported as unresolved.
-- A complete end-user flow still needs authenticated request/status UI, cross-tab coordination, review of every other local write path, and a documented retry/recovery experience.
+- The cross-tab lock coordinates the offline sync engine only. Independent local write paths, other browser contexts that do not use this lock, and cross-device activity still require separate shutdown/ownership controls before production deletion. A complete end-user flow also needs authenticated request/status UI and a documented retry/recovery experience.
 
 ## Validation
 
@@ -29,3 +29,12 @@ CI is required for typecheck, lint, tests, build, and offline navigation. This d
 - The first CI run on the preceding commit exposed a TypeScript return-type error in `localFirstDB.clearUser`: its promise was declared as `Promise<void>` while the completion handler returned owner-scoped deletion counts.
 - Corrected the method to return the declared count object from the IndexedDB transaction. Fix commit: `85cca383a80f3373fb90564af84c878c8780b105`.
 - A fresh CI run for that fix has not yet appeared in the GitHub Actions run list. The fix is therefore not yet considered verified. The earlier typecheck and offline-navigation build failures must be cleared by a new run before this branch can be treated as validated.
+
+
+## Cross-tab coordination milestone (2026-12-21)
+
+- Sync passes and account erasure now use the same per-account Web Lock name: `shadecode:offline-sync:<account-id>`.
+- A tab performing erasure holds the exclusive lock until the caller explicitly resumes after a safe abort. Other tabs using this sync engine queue behind the lock and re-check their active account before doing work.
+- The erasure path fails closed when the browser does not expose the Web Locks API. This avoids claiming cross-tab quiescence on browsers where this guarantee cannot be made.
+- Added source-contract tests for lock acquisition, lock lifetime, fail-closed behavior, and account revalidation.
+- This does not yet stop independent local writes that bypass the sync engine, other browser profiles/devices, or external application contexts. Those remain explicit production blockers.
