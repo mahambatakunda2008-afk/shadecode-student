@@ -29,13 +29,20 @@ do $$ begin
       where user_id='10000000-0000-0000-0000-000000000001') <> 1 then
     raise exception 'more than one active request exists';
   end if;
+end $;
+
+-- The request-intake path must not freeze the account. Check as the fixture owner
+-- because lifecycle state is intentionally not readable by authenticated users.
+reset role;
+do $ begin
   if exists(select 1 from public.account_deletion_lifecycle
     where user_id='10000000-0000-0000-0000-000000000001') then
     raise exception 'request intake froze the account prematurely';
   end if;
-end $$;
+end $;
 
 -- A different account cannot read the first account's request.
+set role authenticated;
 select set_config('request.jwt.claims',
   jsonb_build_object('sub','10000000-0000-0000-0000-000000000002','role','authenticated',
     'auth_time',floor(extract(epoch from now()))::bigint)::text,false);
