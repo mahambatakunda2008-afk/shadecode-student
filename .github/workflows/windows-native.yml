@@ -4,9 +4,14 @@ on:
   pull_request:
     paths: ["platform/**", "src/lib/ai-core/**", ".github/workflows/windows-native.yml"]
   push:
-    branches: [main, feat/windows-kmp-foundation]
+    branches: [main]
     paths: ["platform/**", ".github/workflows/windows-native.yml"]
   workflow_dispatch:
+
+concurrency:
+  group: windows-native-${{ github.workflow }}-${{ github.ref }}
+  # Keep an active package build running; do not cancel it on a newer push.
+  cancel-in-progress: false
 
 permissions:
   contents: read
