@@ -98,6 +98,7 @@ internal fun DesktopStudyPlanner(
                             reminderStore.markDelivered(id, reminder.sessionId, deliveredAt)
                         }
                     }
+                    reminderSessionIds = reminderSessionIds - due.map { it.sessionId }.toSet()
                     message = due.joinToString(
                         prefix = "Study reminder(s): ",
                         separator = " · ",
