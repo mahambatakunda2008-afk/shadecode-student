@@ -1,0 +1,196 @@
+package com.shadecode.student
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.shadecode.student.core.CachedLesson
+import com.shadecode.student.core.LearningProgress
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class AndroidLocalLearningStoreTest {
+    private val context: Context
+        get() = ApplicationProvider.getApplicationContext()
+
+    private fun database() = Room.inMemoryDatabaseBuilder(context, NativeDatabase::class.java)
+        .allowMainThreadQueries()
+        .build()
+
+    @Test
+    fun learnerCannotReadOrWriteAnotherLearnersProgress() = runBlocking {
+        val dbA = database()
+        val dbB = database()
+        try {
+            val learnerA = AndroidLocalLearningStore(dbA, "learner-a", inMemoryTestDatabase = true)
+            val learnerB = AndroidLocalLearningStore(dbB, "learner-b", inMemoryTestDatabase = true)
+            learnerA.saveProgress(
+                LearningProgress(
+                    learnerId = "learner-a",
+                    lessonId = "lesson-1",
+                    completed = false,
+                    lastSectionId = "section-2",
+                    updatedAtEpochMillis = 1L,
+                    revision = 0L,
+                    progress = 0.5f,
+                ),
+            )
+
+            assertNotNull(learnerA.getProgress("learner-a", "lesson-1"))
+            assertNull(learnerB.getProgress("learner-b", "lesson-1"))
+            assertThrows(IllegalArgumentException::class.java) {
+                runBlocking { learnerA.getProgress("learner-b", "lesson-1") }
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                runBlocking {
+                    learnerA.saveProgress(
+                        LearningProgress(
+                            learnerId = "learner-b",
+                            lessonId = "lesson-1",
+                            completed = true,
+                            lastSectionId = null,
+                            updatedAtEpochMillis = 2L,
+                            revision = 1L,
+                        ),
+                    )
+                }
+            }
+        } finally {
+            dbA.close()
+            dbB.close()
+        }
+    }
+
+    @Test
+    fun progressIsMonotonicAndAcknowledgementRequiresExactRevision() = runBlocking {
+        val db = database()
+        try {
+            val store = AndroidLocalLearningStore(db, "learner-a", inMemoryTestDatabase = true)
+            store.saveProgress(
+                LearningProgress(
+                    learnerId = "learner-a",
+                    lessonId = "lesson-1",
+                    completed = false,
+                    lastSectionId = "section-4",
+                    updatedAtEpochMillis = 10L,
+                    revision = 1L,
+                    progress = 0.8f,
+                ),
+            )
+            val first = requireNotNull(store.getProgress("learner-a", "lesson-1"))
+            assertEquals(0.8f, first.progress, 0.0001f)
+            assertEquals("section-4", first.lastSectionId)
+            assertTrue(first.syncPending)
+            assertEquals(2L, first.revision)
+
+            store.saveProgress(
+                LearningProgress(
+                    learnerId = "learner-a",
+                    lessonId = "lesson-1",
+                    completed = false,
+                    lastSectionId = "section-1",
+                    updatedAtEpochMillis = 11L,
+                    revision = 0L,
+                    progress = 0.2f,
+                ),
+            )
+            val latest = requireNotNull(store.getProgress("learner-a", "lesson-1"))
+            assertEquals(0.8f, latest.progress, 0.0001f)
+            assertEquals("section-1", latest.lastSectionId)
+            assertEquals(3L, latest.revision)
+            assertFalse(store.acknowledgeProgressSync("learner-a", "lesson-1", 2L))
+            assertTrue(requireNotNull(store.getProgress("learner-a", "lesson-1")).syncPending)
+            assertTrue(store.acknowledgeProgressSync("learner-a", "lesson-1", 3L))
+            assertFalse(requireNotNull(store.getProgress("learner-a", "lesson-1")).syncPending)
+            assertFalse(store.acknowledgeProgressSync("learner-a", "lesson-1", 3L))
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun pendingProgressListsOnlyTheLatestUnacknowledgedSnapshot() = runBlocking {
+        val db = database()
+        try {
+            val store = AndroidLocalLearningStore(db, "learner-a", inMemoryTestDatabase = true)
+            for (value in listOf(0.2f, 0.4f, 0.6f)) {
+                store.saveProgress(
+                    LearningProgress(
+                        learnerId = "learner-a",
+                        lessonId = "lesson-1",
+                        completed = false,
+                        lastSectionId = null,
+                        updatedAtEpochMillis = 10L,
+                        revision = 0L,
+                        progress = value,
+                    ),
+                )
+            }
+            val pending = store.listPendingProgress("learner-a")
+            assertEquals(1, pending.size)
+            assertEquals(0.6f, pending.single().progress, 0.0001f)
+            assertEquals(3L, pending.single().revision)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun cachedLessonRoundTripsContentVersionAndSubject() = runBlocking {
+        val db = database()
+        try {
+            val store = AndroidLocalLearningStore(db, "learner-a", inMemoryTestDatabase = true)
+            val lesson = CachedLesson(
+                learnerId = "learner-a",
+                lessonId = "lesson-1",
+                title = "Quadratic equations",
+                content = """[{"type":"concept","content":"A quadratic has degree two."}]""",
+                contentVersion = "content-v7",
+                cachedAtEpochMillis = 1234L,
+                subjectId = "mathematics",
+            )
+            store.saveLesson(lesson)
+            assertEquals(lesson, store.getLesson("learner-a", "lesson-1"))
+            assertEquals(listOf(lesson), store.listCachedLessons("learner-a"))
+            assertThrows(IllegalArgumentException::class.java) {
+                runBlocking { store.listCachedLessons("learner-b") }
+            }
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun missingLearnerFailsClosedAndRecreatedAdapterKeepsLocalProgress() = runBlocking {
+        assertThrows(IllegalArgumentException::class.java) {
+            AndroidLocalLearningStore(db = database(), learnerId = " ", inMemoryTestDatabase = true)
+        }
+        val db = database()
+        try {
+            val firstAdapter = AndroidLocalLearningStore(db, "learner-a", inMemoryTestDatabase = true)
+            firstAdapter.saveProgress(
+                LearningProgress(
+                    learnerId = "learner-a",
+                    lessonId = "lesson-1",
+                    completed = false,
+                    lastSectionId = "section-1",
+                    updatedAtEpochMillis = 1L,
+                    revision = 0L,
+                    progress = 0.25f,
+                ),
+            )
+            val recreatedAdapter = AndroidLocalLearningStore(db, "learner-a", inMemoryTestDatabase = true)
+            assertEquals(0.25f, requireNotNull(recreatedAdapter.getProgress("learner-a", "lesson-1")).progress, 0.0001f)
+        } finally {
+            db.close()
+        }
+    }
+}
