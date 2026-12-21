@@ -1,5 +1,7 @@
 package com.shadecode.student.desktop
 
+import kotlinx.coroutines.CancellationException
+
 data class DesktopFileErasureResult(
     val deletedRecords: Int,
     val unresolvedRecords: Int,
@@ -37,8 +39,20 @@ internal object DesktopAccountErasure {
         quiesceSync: suspend (String) -> Boolean,
     ): DesktopAccountErasureReport {
         require(learnerId.isNotBlank()) { "Learner id must not be blank" }
-        val operationsQuiesced = runCatching { operationGate.quiesce(learnerId) }.getOrDefault(false)
-        val syncQuiesced = operationsQuiesced && runCatching { quiesceSync(learnerId) }.getOrDefault(false)
+        val operationsQuiesced = try {
+            operationGate.quiesce(learnerId)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
+        val syncQuiesced = operationsQuiesced && try {
+            quiesceSync(learnerId)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
         val quiesced = operationsQuiesced && syncQuiesced
         if (!quiesced) {
             return DesktopAccountErasureReport(
@@ -54,13 +68,17 @@ internal object DesktopAccountErasure {
                 .getOrElse { DesktopFileErasureResult(0, 1) }
         }
         val remindersDeleted = runCatching { reminderStore.eraseLearner(learnerId) }.getOrDefault(false)
-        val credentialsCleared = runCatching {
+        val credentialsCleared = try {
             when {
                 sessionProvider != null -> sessionProvider.eraseLearner(learnerId)
                 credentialVault != null -> credentialVault.clearForLearner(learnerId)
                 else -> true
             }
-        }.getOrDefault(false)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
 
         val unresolved = buildList {
             if (learning.unresolvedRecords > 0) {
