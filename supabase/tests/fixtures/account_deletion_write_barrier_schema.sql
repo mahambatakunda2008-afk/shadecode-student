@@ -42,7 +42,7 @@ insert into auth.users(id) values
   ('10000000-0000-0000-0000-000000000004');
 create or replace function private.record_native_lesson_change()
 returns trigger language plpgsql security definer set search_path=public,pg_temp
-as $
+as $fixture$
 begin
   if tg_op='DELETE' then
     insert into public.native_lesson_changes(user_id,subject_id,lesson_id,deleted)
@@ -52,7 +52,7 @@ begin
   insert into public.native_lesson_changes(user_id,subject_id,lesson_id,deleted)
   values(new.user_id,new.subject_id,new.id,false);
   return new;
-end $;
+end $fixture$;
 create trigger learn_lessons_record_native_change
 after insert or update or delete on public.learn_lessons
 for each row execute function private.record_native_lesson_change();
