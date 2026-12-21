@@ -932,3 +932,36 @@ No production migration, Auth deletion, Storage cleanup or worker activation has
 - Offline devices, queued mutations, local-first databases, provider-side backups/logs, legal/child-consent requirements and all remaining nullable identity-bearing columns still require end-to-end reconciliation before a deletion worker can be enabled.
 
 Status: **76-TABLE DATABASE WRITE BARRIER AND AUTH-CLEANUP CONTRACT PASSED; NOT DEPLOYED; ANONYMOUS/EXTERNAL RETENTION AND FULL 95-TABLE WRITER INVENTORY STILL BLOCK RELEASE**.
+
+
+### 17.7 Remaining identity columns and exact no-FK cleanup
+
+A second pass across UUID identity-like columns found additional reviewer/approver references beyond `user_id`. These are not ordinary learner-owned rows: the review/approval record is shared, so the event is retained and only reviewer attribution is neutralized.
+
+The new custom reviewer trigger `public.enforce_reviewer_identity_lifecycle_barrier()` covers:
+- `generated_course_approvals.approved_by` (the column becomes nullable; add `approved_by_label`);
+- `generated_course_drafts.approved_by` (add `approved_by_label`; the departing user's own drafts are deleted, while another user's draft retains content and receives neutral approver attribution);
+- `curriculum_verification_events.reviewer_id` (add `reviewer_label`);
+- `content_reviews.reviewer_id` (make nullable and add `reviewer_label`);
+- `exam_question_topic_proposals.reviewer_id` (add `reviewer_label`).
+
+All five attribution fields are fenced on INSERT/UPDATE using the same per-user advisory lock and lifecycle row. A private transaction-scoped retention permit permits only the reviewer/approver field to be set to NULL with the label `Former reviewer`; it cannot change the underlying shared review decision or content. The Auth BEFORE DELETE trigger issues these permits and neutralizes exact departing-reviewer rows.
+
+Live evidence:
+- `content_reviews` has 83 records, all with reviewer attribution from one account. The migration preserves verdicts/notes and neutralizes the reviewer identity rather than cascading away the records.
+- `exam_question_topic_proposals` has 0 rows; its reviewer FK is NO ACTION, so neutralization is required to avoid Auth deletion failure.
+- `generated_course_approvals` has 0 rows and no FK on `approved_by`.
+- `generated_course_drafts` has 0 rows and no FK on `user_id` or `approved_by`; exact-user drafts are now deleted, while another user's draft retains its content if its approver departs.
+- `curriculum_verification_events` has 1 row with no reviewer attribution; the future write path is fenced.
+
+The Auth cleanup trigger now also exact-deletes the no-FK personal stores `daily_focus`, `learning_events`, `revisions`, `topic_mastery`, `user_careers`, `user_cortex` and `generated_course_drafts`. Their exact-user rows are removed under the private transaction DELETE permit. Account-owned rows in `achievements` and `experiment_assignments` are covered by the nullable-owner guard and existing FK cascades. The authenticated experiment-assignment INSERT policy no longer permits `user_id IS NULL`; ownerless experiment assignment ingestion must use the service-side anonymous path.
+
+This extends the previously passing 78-table contract (run `50747229548`, head `b57b6ee`) with four shared reviewer/approval tables, bringing the current branch target to **82 guarded identity-bearing tables**. The expanded contract includes:
+- active/frozen reviewer writes;
+- Auth deletion preserving review decisions while neutralizing reviewer labels;
+- cascade behavior for a departing user's own course draft;
+- preservation of another user's draft with a departing approver neutralized;
+- exact deletion of the newly classified no-FK learner stores;
+- preservation of other accounts' data.
+
+The 82-table contract is awaiting GitHub Actions validation. It is not yet claimed as passing.
