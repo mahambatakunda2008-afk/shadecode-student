@@ -74,7 +74,29 @@ No broad bucket deletion, wildcard SQL, or guessed ownership should be allowed.
 
 The PR has no user-facing deletion request/status UI and no local cleanup integration. The companion PRs #719, #722 and #723 are partial components and must be reconciled against one lifecycle contract. The final experience must show pending/manual-review/completed states accurately and must prevent local queues from replaying after a deletion request is approved or an account is frozen.
 
-## 4. Required verification before marking the backend foundation complete
+## 4. Migration coverage gap: three live FK blockers remain unresolved
+
+A direct comparison of the live Auth FK catalog against every account-deletion migration in PR #721 found that the branch does not yet resolve all nine production NO ACTION / RESTRICT relationships.
+
+The shared-school-record migration handles the attendance session and attendance record RESTRICT relationships by making identity references nullable and changing them to `ON DELETE SET NULL`. The announcement migration handles `school_announcements.author_id`. The role-assignment migration neutralises `user_roles.assigned_by`. These are deliberate retention treatments, subject to final privacy and institution review.
+
+However, **three live NO ACTION relationships are not addressed by any migration in the PR's changed-file set**:
+
+| Table | Column | Live delete action | Missing decision |
+|---|---|---|---|
+| `exam_results` | `user_id` | NO ACTION | Define whether results are erased or retained in a truly de-identified form; preserve learner records only with a documented lawful/institutional retention basis |
+| `feedback` | `user_id` | NO ACTION | Define support/abuse retention, redact free-text and attachments as appropriate, and remove direct account linkage before Auth deletion |
+| `exam_question_topic_proposals` | `reviewer_id` | NO ACTION | Neutralise reviewer attribution or retain only an approved non-identifying audit reference |
+
+These constraints can prevent the final Auth delete from succeeding. They are not merely future polish. Add dedicated migrations, tests and ownership/retention decisions before treating the backend foundation as migration-complete.
+
+## 5. Storage cleanup queue retention gap
+
+The teacher-tutorial retention migration creates `private.account_deletion_storage_cleanup` with raw `account_id` and exact `object_name` fields. The Auth BEFORE DELETE trigger inserts pending/manual-review entries for teacher-media objects and deletes draft tutorial rows, but this migration does not define a post-cleanup retention/erasure policy for those queue rows.
+
+That queue is useful for exact-key cleanup, but it itself contains identifying metadata and may contain the departing account ID in the object path. Define a bounded retention period and post-success action: remove exact object metadata from the queue or replace the account identifier and path with a non-reversible audit reference after Storage cleanup has been verified. Keep unresolved/manual-review records only under an explicit retention rule. The same rule must cover `private.account_deletion_tutorial_markers` and the cleanup/retention permit tables.
+
+## 6. Required verification before marking the backend foundation complete
 
 - Apply the full migration sequence to a clean disposable database built from the current main schema, not only isolated hand-authored fixtures.
 - Run every contract test and the full project CI against the final PR head.
