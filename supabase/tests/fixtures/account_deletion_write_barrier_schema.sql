@@ -178,4 +178,4 @@ create table public.survey_responses(id uuid primary key,survey_id uuid,user_id 
 create table public.traction_events(id uuid primary key,user_id uuid references auth.users(id) on delete set null,anonymous_id text,session_id text,name text,path text,properties jsonb,client_event_id text unique);
 create table public.insights_archive(id uuid primary key,user_id uuid,title text,content text,metadata jsonb);
 create table public.challenge_attempts(id uuid primary key,user_id uuid references auth.users(id) on delete set null,user_name text,percentage integer,verified boolean default false);
-create table public.ai_anomalies(id uuid primary key,user_id uuid references auth.users(id) on delete set null,resolved_by uuid references auth.users(id) on delete set null,description text);
+create table public.ai_anomalies(id uuid primary key,user_id uuid references auth.users(id) on delete set null,resolved_by uuid references auth.users(id) on delete set null,description text,recommendation text);
