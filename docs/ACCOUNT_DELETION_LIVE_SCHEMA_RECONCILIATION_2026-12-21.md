@@ -210,3 +210,50 @@ The projection functions use the explicit user ID in their row predicates and le
 - Keep the legacy unscoped Cortex-memory rule: never infer an owner from whichever account is currently signed in.
 
 **Safety:** schema, function definitions, and aggregate counts only; no event payloads, memory contents, user identifiers, or production rows were modified or emitted.
+
+
+## 2026-12-21 follow-up: application writer trace for WhatsApp and generated courses
+
+The branch source tree was inspected to trace actual writers for the previously empty platform-channel and generated-course tables. This resolves part of the earlier "writer not found" uncertainty.
+
+### WhatsApp channel identity and link-code writers
+
+Relevant code paths:
+- `src/app/api/account/whatsapp/link-code/route.ts` authenticates with the server Supabase client and derives `user.id`; it creates a link code through `createWhatsAppLinkCode`.
+- `src/lib/platform/channel-link-codes.ts` writes `platform_channel_link_codes.user_id`, channel, role, a SHA-256 code digest, expiry and usage state. Creating a new code marks previous unused codes for that same user/channel as used. Consuming a code selects its owner, then marks it used in a separate update.
+- `src/app/api/webhooks/whatsapp/route.ts` verifies the Meta webhook signature, claims a message receipt, consumes a link code, and calls `linkChannelIdentity`.
+- `src/lib/platform/channel-identity-store.ts` writes `platform_channel_identities`. User unlink currently changes active rows to status `unlinked`; it does not erase the external ID or metadata.
+- `src/app/api/account/whatsapp/status/route.ts` exposes the authenticated account's status and invokes the status-only unlink operation.
+- `src/lib/channels/whatsapp/message-receipts.ts` writes receipt IDs, external user/message IDs, phone-number IDs, response text, delivery state and lease timestamps.
+
+### Important receipt ownership gap
+
+The webhook inserts a `platform_channel_message_receipts` row before resolving the channel identity, and the insert does not populate `user_id`. The subsequent completion/delivery updates do not populate it either. Thus ordinary linked-user message receipts can remain with `user_id IS NULL`, even though they contain the external WhatsApp user ID, external message ID and response text. A deletion process that filters receipts only by `user_id = account_id` would miss these rows.
+
+Before account deletion can be enabled, the receipt writer must persist a verified internal owner ID after identity resolution, or the deletion manifest must use an exact, verified external identity mapping and remove/redact all matching receipts. The latter must be designed carefully for shared/rotated external identities and message deduplication. Never use a broad phone-number or channel-wide delete.
+
+### Ingress/freeze race
+
+The inspected link-code route, webhook, code-consumption flow and identity upsert do not call the account-deletion lifecycle/write-barrier functions. Link-code consumption and identity upsert are separate operations. A valid webhook retry could therefore consume a still-valid code or recreate a channel identity while an account-deletion freeze is being established unless an additional shared lifecycle lock/fence is added. The manual-review-only deletion worker remains essential; do not enable destructive execution until webhook ingress, link-code creation/consumption, receipt claims/updates and identity upserts are fenced and race-tested against account freeze.
+
+User unlink currently only marks an identity `unlinked`. That is a reversible connection-state transition, not erasure: `external_user_id`, role and metadata remain in the row. The erasure policy must decide whether to delete the exact identity row and its link codes, and must remove or minimise associated receipts while preserving only explicitly approved operational evidence.
+
+### Generated-course writer trace
+
+- `src/lib/cortex/generateCourse.ts` authenticates the supplied bearer token with Supabase Auth and derives `user.id`.
+- `generateCourseDraft` inserts the generated JSONB course into `generated_course_drafts` with that exact `user_id`, along with moderation issues. It also updates `user_profiles.last_course_generated_at`.
+- `generateCourseForUser` persists the generated lessons to `learn_lessons`, creates/resolves an account-owned `subjects` row, writes lesson prerequisites and upserts `learning_paths`.
+- `src/app/api/learn/route.ts` has a separate `course_save` path that writes `subjects`, `learn_lessons`, `lesson_prerequisites`, and `learning_paths` under the authenticated `user.id`.
+- The inspected application source did not contain a writer for `generated_course_approvals`; the live DB function/trigger source scan also found no writer. Treat it as a legacy or externally operated approval table until its producer is identified. Its `approved_by` UUID remains a no-FK reviewer identifier.
+
+Generated drafts are account-owned and should be removed by exact `user_id`, including the draft, result, moderation issues and error payload. The generated lessons and related learning path are separate account-owned records and must be handled by their own manifest entries. If a departing account appears only as approver on another user's draft/approval, preserve the other user's draft and neutralise the reviewer reference only under an approved audit policy.
+
+### New preconditions and tests
+
+1. Persist a verified internal owner on each message receipt as soon as the identity is resolved, and test the current null-owner path. For legacy null-owner receipts, build a safe exact-key reconciliation from `channel + external_user_id` to a verified identity; ambiguous matches must stop for manual review.
+2. Add a shared account lifecycle barrier to WhatsApp link-code creation, consumption, identity upsert/unlink, receipt claim and receipt state transitions. Test a webhook arriving concurrently with freeze and a delayed retry after freeze.
+3. Add exact two-account tests for link-code revocation, identity erasure, null-owner receipt cleanup, response-text removal and preservation of the other account's external identity/receipts.
+4. Add a generated-course test proving A's draft and generated lessons are erased while B's draft and lessons survive. Add an approver-only fixture where A's reviewer ID is neutralised without deleting B's draft.
+5. Trace and document the actual writer for `generated_course_approvals` before deciding whether it is unused legacy schema or an active external moderation workflow.
+
+**Safety:** only repository source and schema/function metadata were inspected. No WhatsApp provider calls, link/unlink actions, messages, generated course rows, production schema, or account data were changed.
