@@ -18,5 +18,6 @@ describe("Cortex Verify account erasure barrier", () => {
 
   it("requires an exact account owner", async () => {
     await expect(enqueue({ id: "attempt-1", userId: "", mode: "check", createdAt: new Date().toISOString() })).rejects.toThrow("signed-in account");
+    await expect(enqueue({ id: "attempt-1", userId: " account-a ", mode: "check", createdAt: new Date().toISOString() })).rejects.toThrow("exact account ID");
   });
 });
