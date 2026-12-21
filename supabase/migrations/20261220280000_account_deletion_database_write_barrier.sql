@@ -1134,10 +1134,23 @@ begin
     perform pg_advisory_xact_lock(hashtextextended(v_lock_user::text,928374));
   end loop;
 
+  if v_actor is not null and exists (
+    select 1 from public.account_deletion_lifecycle d
+    where d.state='frozen' and d.user_id=v_actor
+  ) then
+    raise exception using errcode='P0001',message='Account is frozen';
+  end if;
+
   if exists (
     select 1 from public.account_deletion_lifecycle d
-    where d.state='frozen' and d.user_id in (v_owner,v_actor)
+    where d.state='frozen' and d.user_id=v_owner
   ) then
+    -- A shared announcement should still publish to active recipients when
+    -- one recipient is already frozen for deletion. Skip only that delivery
+    -- row; never create or update it for the frozen account.
+    if tg_table_name='school_announcement_recipients' and tg_op='INSERT' then
+      return null;
+    end if;
     raise exception using errcode='P0001',message='Account is frozen';
   end if;
 
