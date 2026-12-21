@@ -33,6 +33,10 @@ internal class FileStudyReminderStore(private val root: Path) {
         }
     }
 
+    suspend fun list(learnerId: String): List<DesktopStudyReminder> = withContext(Dispatchers.IO) {
+        synchronized(lock) { readUnsafe(learnerId) }
+    }
+
     suspend fun due(learnerId: String, nowEpochMillis: Long): List<DesktopStudyReminder> =
         withContext(Dispatchers.IO) {
             synchronized(lock) {
