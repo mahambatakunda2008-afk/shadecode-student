@@ -11,7 +11,11 @@ import { mutationQueue } from "./mutationQueue";
 import { offlineStorage } from "./storage";
 import { clearAccountServiceWorkerData } from "./accountServiceWorkerErasure";
 import { clearAll as clearCortexVerifyAttempts } from "./cortex-queue";
-import { clearDashboardCache } from "./dashboardCache";\nimport { clearOwnedProjects } from "@/lib/projects/localProjectRepository";\nimport { clearLocalProjects } from "./projectStore";\nimport { clearProjectRecovery } from "@/lib/projects/recovery";\nimport { clearProjectStudioCache } from "@/lib/projects/store";
+import { clearDashboardCache } from "./dashboardCache";
+import { clearOwnedProjects } from "@/lib/projects/localProjectRepository";
+import { clearLocalProjects } from "./projectStore";
+import { clearProjectRecovery } from "@/lib/projects/recovery";
+import { clearProjectStudioCache } from "@/lib/projects/store";
 
 export interface LocalAccountErasureReport {
   accountId: string;
@@ -20,7 +24,11 @@ export interface LocalAccountErasureReport {
   localFirst: { records: number; operations: number; conflicts: number } | null;
   queuedMutations: number | null;
   cortexVerifyAttempts: number | null;
-  dashboardCacheEntries: number | null;\n  projectRecords: number | null;\n  offlineProjectRecords: number | null;\n  projectRecoverySnapshots: number | null;\n  projectStudioCacheCleared: boolean;
+  dashboardCacheEntries: number | null;
+  projectRecords: number | null;
+  offlineProjectRecords: number | null;
+  projectRecoverySnapshots: number | null;
+  projectStudioCacheCleared: boolean;
   offlineStorage: { lessons: number; notes: number; quizzes: number; progress: number; tasks: number; subjects: number } | null;
   serviceWorkerCachesCleared: boolean;
   failures: string[];
@@ -54,14 +62,22 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
   const queuedMutations = mutationResult.status === "fulfilled" ? mutationResult.value : null;
   const offline = offlineResult.status === "fulfilled" ? offlineResult.value : null;
   const cortexVerifyAttempts = cortexResult.status === "fulfilled" ? cortexResult.value : null;
-  const dashboardCacheEntries = dashboardResult.status === "fulfilled" ? dashboardResult.value : null;\n  const projectRecords = projectResult.status === "fulfilled" ? projectResult.value : null;\n  const offlineProjectRecords = offlineProjectResult.status === "fulfilled" ? offlineProjectResult.value : null;\n  const projectRecoverySnapshots = recoveryResult.status === "fulfilled" ? recoveryResult.value : null;\n  const projectStudioCacheCleared = projectCacheResult.status === "fulfilled" && projectCacheResult.value;
+  const dashboardCacheEntries = dashboardResult.status === "fulfilled" ? dashboardResult.value : null;
+  const projectRecords = projectResult.status === "fulfilled" ? projectResult.value : null;
+  const offlineProjectRecords = offlineProjectResult.status === "fulfilled" ? offlineProjectResult.value : null;
+  const projectRecoverySnapshots = recoveryResult.status === "fulfilled" ? recoveryResult.value : null;
+  const projectStudioCacheCleared = projectCacheResult.status === "fulfilled" && projectCacheResult.value;
   const serviceWorkerCachesCleared = workerResult.status === "fulfilled" && workerResult.value;
   const failures: string[] = [];
   if (localFirstResult.status === "rejected") failures.push(`Local-first store cleanup: ${errorMessage(localFirstResult.reason)}`);
   if (mutationResult.status === "rejected") failures.push(`Mutation queue cleanup: ${errorMessage(mutationResult.reason)}`);
   if (offlineResult.status === "rejected") failures.push(`Offline storage cleanup: ${errorMessage(offlineResult.reason)}`);
   if (cortexResult.status === "rejected") failures.push(`Cortex Verify queue cleanup: ${errorMessage(cortexResult.reason)}`);
-  if (dashboardResult.status === "rejected") failures.push(`Dashboard cache cleanup: ${errorMessage(dashboardResult.reason)}`);\n  if (projectResult.status === "rejected") failures.push(`Project Studio record cleanup: ${errorMessage(projectResult.reason)}`);\n  if (offlineProjectResult.status === "rejected") failures.push(`Offline project record cleanup: ${errorMessage(offlineProjectResult.reason)}`);\n  if (recoveryResult.status === "rejected") failures.push(`Project recovery cleanup: ${errorMessage(recoveryResult.reason)}`);\n  if (projectCacheResult.status === "rejected" || !projectStudioCacheCleared) failures.push("Project Studio account cache was not confirmed cleared");
+  if (dashboardResult.status === "rejected") failures.push(`Dashboard cache cleanup: ${errorMessage(dashboardResult.reason)}`);
+  if (projectResult.status === "rejected") failures.push(`Project Studio record cleanup: ${errorMessage(projectResult.reason)}`);
+  if (offlineProjectResult.status === "rejected") failures.push(`Offline project record cleanup: ${errorMessage(offlineProjectResult.reason)}`);
+  if (recoveryResult.status === "rejected") failures.push(`Project recovery cleanup: ${errorMessage(recoveryResult.reason)}`);
+  if (projectCacheResult.status === "rejected" || !projectStudioCacheCleared) failures.push("Project Studio account cache was not confirmed cleared");
   if (workerResult.status === "rejected") failures.push(`Service-worker cache cleanup: ${errorMessage(workerResult.reason)}`);
   if (!serviceWorkerCachesCleared) failures.push("Service-worker private caches were not confirmed cleared");
 
@@ -84,6 +100,10 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
     queuedMutations,
     cortexVerifyAttempts,
     dashboardCacheEntries,
+    projectRecords,
+    offlineProjectRecords,
+    projectRecoverySnapshots,
+    projectStudioCacheCleared,
     offlineStorage: offline,
     serviceWorkerCachesCleared,
     failures,
