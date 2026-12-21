@@ -216,6 +216,17 @@ class AndroidLocalLearningStoreTest {
             assertEquals(1, pending.size)
             assertEquals(0.6f, pending.single().progress, 0.0001f)
             assertEquals(3L, pending.single().revision)
+
+            // The upload queue is coalesced to the same latest revision.
+            val queued = db.sync().pendingForAccount("learner-a")
+            assertEquals(1, queued.size)
+            val queuedPayload = org.json.JSONObject(queued.single().payload)
+            assertEquals("lesson-1", queuedPayload.getString("lessonId"))
+            assertEquals(3L, queuedPayload.getLong("revision"))
+            assertEquals(0, db.progress().acknowledgeSync("learner-a", "lesson-1", 2L))
+            assertTrue(requireNotNull(store.getProgress("learner-a", "lesson-1")).syncPending)
+            assertEquals(1, db.progress().acknowledgeSync("learner-a", "lesson-1", 3L))
+            assertFalse(requireNotNull(store.getProgress("learner-a", "lesson-1")).syncPending)
         } finally {
             db.close()
         }
