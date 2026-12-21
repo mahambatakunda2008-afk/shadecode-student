@@ -141,6 +141,7 @@ class AndroidLocalLearningStoreTest {
                     )
                 }
             }
+            Unit // JUnit 4 test methods must return void, not the exception from assertThrows.
         } finally {
             dbA.close()
             dbB.close()
@@ -265,6 +266,7 @@ class AndroidLocalLearningStoreTest {
             assertThrows(IllegalArgumentException::class.java) {
                 runBlocking { store.listCachedLessons("learner-b") }
             }
+            Unit // Keep the @Test method's JVM return type void.
         } finally {
             db.close()
         }
