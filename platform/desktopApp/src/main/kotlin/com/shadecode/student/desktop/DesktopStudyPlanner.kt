@@ -115,6 +115,15 @@ internal fun DesktopStudyPlanner(
                 }
                 if (due.isNotEmpty()) {
                     reminderSessionIds = reminderSessionIds - due.map { it.sessionId }.toSet()
+                    // If the in-app poll wins the race with Task Scheduler, cancel the OS task
+                    // before surfacing the same reminder here.
+                    due.forEach { reminder ->
+                        runCatching {
+                            withContext(Dispatchers.IO) {
+                                windowsReminderScheduler?.cancel(id, reminder.sessionId)
+                            }
+                        }
+                    }
                     message = due.joinToString(
                         prefix = "Study reminder(s): ",
                         separator = " · ",
