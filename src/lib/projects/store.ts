@@ -5,49 +5,40 @@ import { createProjectSnapshot } from "./recovery";
 import { queueProjectDelete, queueProjectUpsert } from "./sharedSync";
 import { buildProjectWorkPlan } from "./workPlanBuilder";
 
-const STORAGE_KEY = "shadecode-project-studio-v1";
 const ENTITY = "student-project";
-const COLLECTION_ID = `${ENTITY}:collection`;
+const collectionId = (userId: string) => `${ENTITY}:collection:${userId}`;
 
-function legacyLoad(): StudentProject[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch { return []; }
+export async function loadProjectsLocalFirst(userId: string): Promise<StudentProject[]> {
+  if (!userId) return [];
+  const record = await getLocalRecord(collectionId(userId));
+  if (!record?.value || !Array.isArray(record.value)) return [];
+  return (record.value as StudentProject[]).filter((project) => project.ownerUserId === userId);
 }
 
-export function loadProjects(): StudentProject[] { return legacyLoad(); }
-
-export async function loadProjectsLocalFirst(): Promise<StudentProject[]> {
-  const record = await getLocalRecord(COLLECTION_ID);
-  if (record?.value && Array.isArray(record.value)) return record.value as StudentProject[];
-  const legacy = legacyLoad();
-  if (legacy.length) await saveProjectsLocal(legacy);
-  return legacy;
-}
-
-export function saveProjects(projects: StudentProject[]): void { void saveProjectsLocal(projects); }
-
-export async function saveProjectsLocal(projects: StudentProject[]): Promise<void> {
+export async function saveProjectsLocal(projects: StudentProject[], userId: string): Promise<void> {
+  if (!userId) throw new Error("Saving projects requires an authenticated owner");
+  if (projects.some((project) => project.ownerUserId !== userId)) {
+    throw new Error("Project owner does not match the active account");
+  }
   for (const project of projects) {
     await createProjectSnapshot(project, "autosave");
     await atomicallySaveProject(project);
     await queueProjectUpsert(project);
   }
-  await putLocalRecord({ id: COLLECTION_ID, entity: ENTITY, value: projects, updatedAt: Date.now() });
+  await putLocalRecord({ id: collectionId(userId), entity: ENTITY, value: projects, updatedAt: Date.now(), userId });
 }
 
-export async function deleteProjectLocal(project: StudentProject): Promise<void> {
+export async function deleteProjectLocal(project: StudentProject, userId: string): Promise<void> {
+  if (!userId || project.ownerUserId !== userId) throw new Error("Project owner does not match the active account");
   await createProjectSnapshot(project, "before-delete");
-  await atomicallyDeleteProject(project.id);
-  const remaining = (await loadProjectsLocalFirst()).filter((item) => item.id !== project.id);
-  await putLocalRecord({ id: COLLECTION_ID, entity: ENTITY, value: remaining, updatedAt: Date.now() });
+  await atomicallyDeleteProject(project.id, userId);
+  const remaining = (await loadProjectsLocalFirst(userId)).filter((item) => item.id !== project.id);
+  await putLocalRecord({ id: collectionId(userId), entity: ENTITY, value: remaining, updatedAt: Date.now(), userId });
   await queueProjectDelete(project.id);
 }
 
 export function createProject(input: {
+  ownerUserId: string;
   title: string;
   subject: string;
   board: string;
@@ -62,8 +53,10 @@ export function createProject(input: {
     ? crypto.randomUUID()
     : `${Date.now()}-${Math.random().toString(36).slice(2, 14)}`;
   const requirements: ProjectRequirements = { ...DEFAULT_PROJECT_REQUIREMENTS, ...(input.requirements ?? {}) };
+  if (!input.ownerUserId) throw new Error("Creating a project requires an authenticated owner");
   const project: StudentProject = {
     id,
+    ownerUserId: input.ownerUserId,
     title: input.title.trim() || "Untitled project",
     subject: input.subject.trim() || "General",
     board: input.board.trim() || "Not specified",
