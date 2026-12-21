@@ -6,7 +6,7 @@ do $barrier$
 declare
   v_table text;
 begin
-  foreach v_table in array array['tasks','subjects','learn_lessons','projects','project_evidence','project_milestones','focus_sessions','cortex_events','topic_mastery','canonical_learning_projection_ledger','learner_curriculum_objective_progress','recommendation_cache_versions','recommendation_cache_invalidation_events','learner_curriculum_assessment_attempts','lesson_activity_events','lesson_notes','lesson_quiz_attempts','generated_lessons','learner_baseline_attempts','lesson_prerequisites','learner_baseline_response_operations','cortex_verify_intervention_assessment_links','cortex_verify_intervention_receipts','native_lesson_changes','academic_contexts','daily_focus','study_plans','cortex_memory','user_cortex','learning_events','learning_signals','learner_brain_events','user_careers','user_past_paper_state','user_question_attempts','user_saved_questions','paper_learning_attempts','paper_learning_sessions','paper_learning_transfer_questions','exam_submission_ledger','exam_result_questions','native_exam_attempts','native_exam_papers','cortex_generation_jobs','native_ai_generation_limits','app_notifications','push_device_tokens','notification_preferences','user_achievements','revision_queue','revisions','learning_paths','platform_channel_identities','platform_channel_link_codes','user_profiles','insights','primary_activity_progress','lesson_votes','exam_logs']
+  foreach v_table in array array['tasks','subjects','learn_lessons','projects','project_evidence','project_milestones','focus_sessions','cortex_events','topic_mastery','canonical_learning_projection_ledger','learner_curriculum_objective_progress','recommendation_cache_versions','recommendation_cache_invalidation_events','learner_curriculum_assessment_attempts','lesson_activity_events','lesson_notes','lesson_quiz_attempts','generated_lessons','learner_baseline_attempts','lesson_prerequisites','learner_baseline_response_operations','cortex_verify_intervention_assessment_links','cortex_verify_intervention_receipts','native_lesson_changes','academic_contexts','daily_focus','study_plans','cortex_memory','user_cortex','learning_events','learning_signals','learner_brain_events','user_careers','user_past_paper_state','user_question_attempts','user_saved_questions','paper_learning_attempts','paper_learning_sessions','paper_learning_transfer_questions','exam_submission_ledger','exam_result_questions','native_exam_attempts','native_exam_papers','cortex_generation_jobs','native_ai_generation_limits','app_notifications','push_device_tokens','notification_preferences','user_achievements','revision_queue','revisions','learning_paths','platform_channel_identities','platform_channel_link_codes','user_profiles','insights','primary_activity_progress','lesson_votes','exam_logs','generated_course_drafts','sync_revisions','exam_mastery_projection_ledger']
   loop
     if has_table_privilege('anon','public.'||v_table,'TRUNCATE')
       or has_table_privilege('authenticated','public.'||v_table,'TRUNCATE')
@@ -242,7 +242,16 @@ begin
   begin
     delete from public.lesson_votes where id='51000000-0000-0000-0000-000000000001';
   exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
-  if v_failed <> 59 then raise exception 'Expected fifty-nine frozen write rejections, got %',v_failed; end if;
+  begin
+    insert into public.generated_course_drafts(id,user_id) values('53000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.sync_revisions(id,user_id) values('53000001-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.exam_mastery_projection_ledger(id,user_id) values('53000002-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  if v_failed <> 62 then raise exception 'Expected sixty-two frozen write rejections, got %',v_failed; end if;
 end $barrier$;
 
 -- B is unaffected.
