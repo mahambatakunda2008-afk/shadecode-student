@@ -1,6 +1,14 @@
 name: Windows Store MSIX package
 
 on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/windows-store-msix.yml"
+      - "platform/windows-store/**"
+      - "platform/desktopApp/**"
+      - "platform/shared/**"
   workflow_dispatch:
     inputs:
       identity_name:
@@ -52,11 +60,11 @@ jobs:
       - name: Build and validate unsigned MSIX
         shell: pwsh
         env:
-          STORE_IDENTITY_NAME: ${{ inputs.identity_name }}
-          STORE_PUBLISHER: ${{ inputs.publisher }}
-          STORE_PUBLISHER_DISPLAY_NAME: ${{ inputs.publisher_display_name }}
-          STORE_VERSION: ${{ inputs.version }}
-          STORE_ARCHITECTURE: ${{ inputs.architecture }}
+          STORE_IDENTITY_NAME: ${{ inputs.identity_name || 'ShadecodeStudentCITest' }}
+          STORE_PUBLISHER: ${{ inputs.publisher || 'CN=Shadecode Student CI Test Publisher' }}
+          STORE_PUBLISHER_DISPLAY_NAME: ${{ inputs.publisher_display_name || 'Shadecode Student CI' }}
+          STORE_VERSION: ${{ inputs.version || '0.0.0.1' }}
+          STORE_ARCHITECTURE: ${{ inputs.architecture || 'x64' }}
         run: |
           ./platform/windows-store/Build-StorePackage.ps1 `
             -IdentityName "$env:STORE_IDENTITY_NAME" `
@@ -67,7 +75,7 @@ jobs:
       - name: Upload unsigned Store package
         uses: actions/upload-artifact@v4
         with:
-          name: shadecode-student-store-msix-${{ inputs.version }}-${{ inputs.architecture }}
+          name: shadecode-student-store-msix-${{ inputs.version || '0.0.0.1' }}-${{ inputs.architecture || 'x64' }}
           path: |
             platform/desktopApp/build/store/*.msix
             platform/desktopApp/build/store/*.msixupload
