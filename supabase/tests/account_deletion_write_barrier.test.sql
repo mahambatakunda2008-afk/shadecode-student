@@ -47,6 +47,7 @@ insert into public.focus_sessions values('22000000-0000-0000-0000-000000000001',
 insert into public.cortex_events values('23000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','study.started','{}');
 insert into public.topic_mastery(id,user_id) values('28000000-0000-0000-0000-000000000010','10000000-0000-0000-0000-000000000001');
 insert into public.daily_focus(id,user_id) values('43000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+insert into public.user_profiles(id,user_id) values('43000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000001');
 
 -- Freeze A, then prove all operation types are rejected across the first-tranche tables.
 select public.freeze_account_for_deletion('10000000-0000-0000-0000-000000000001');
@@ -233,6 +234,7 @@ select set_config('request.jwt.claim.role','service_role',false);
 insert into public.tasks values('20000000-0000-0000-0000-000000000006','10000000-0000-0000-0000-000000000002','Service-managed B task',false);
 insert into public.topic_mastery(id,user_id) values('28000000-0000-0000-0000-000000000011','10000000-0000-0000-0000-000000000002');
 insert into public.learning_events(id,user_id) values('43000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002');
+insert into public.app_notifications(id,user_id) values('43000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000002');
 
 -- Service-role writers are also fenced unless a private permit is issued in the same transaction.
 do $barrier$
