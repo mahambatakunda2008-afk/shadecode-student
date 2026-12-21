@@ -25,6 +25,7 @@ class NativeSyncWorker(
         val store = NativeStore(applicationContext)
         var session = store.readSession() ?: return@withContext Result.success()
         val workerAccountId = session.userId
+        if (store.isAccountErasurePending(workerAccountId)) return@withContext Result.success()
         val database = NativeDatabase.get(applicationContext, workerAccountId)
         val api = NativeApi()
 
@@ -33,7 +34,9 @@ class NativeSyncWorker(
         // must never be used for the next operation.
         while (true) {
             val activeSession = store.readSession() ?: return@withContext Result.success()
-            if (!isNativeSyncForActiveAccount(activeSession.userId, workerAccountId)) {
+            if (store.isAccountErasurePending(workerAccountId) ||
+                !isNativeSyncForActiveAccount(activeSession.userId, workerAccountId)
+            ) {
                 return@withContext Result.success()
             }
             session = activeSession
@@ -77,7 +80,9 @@ class NativeSyncWorker(
         for (item in database.sync().pendingForAccount(workerAccountId)) {
             try {
                 val activeSession = store.readSession() ?: return@withContext Result.success()
-                if (!isNativeSyncForActiveAccount(activeSession.userId, workerAccountId)) {
+                if (store.isAccountErasurePending(workerAccountId) ||
+                    !isNativeSyncForActiveAccount(activeSession.userId, workerAccountId)
+                ) {
                     return@withContext Result.success()
                 }
                 session = activeSession
