@@ -117,3 +117,28 @@ A broader live scan found additional identity-like columns beyond the original p
 This is not a complete exhaustive list of every matching column; the full query output also included many additional account-scoped tables. It is a discovery list requiring FK, trigger, write-path, and payload review. In particular, do not assume every UUID or text value named `user_id` is a direct Auth ID without tracing its writer and semantics.
 
 **Safety:** this follow-up used catalog and aggregate-count queries only. No row contents, object contents, DDL, account state, Auth users, or Storage objects were modified.
+
+
+## 2026-12-21 follow-up: Storage policy and text identity checks
+
+A further read-only catalog pass refined the earlier Storage and identity findings.
+
+### `past-papers` bucket policy and object layout
+
+- The bucket is private (`public = false`).
+- The only `storage.objects` policy observed for this bucket is an authenticated-read policy constrained to `bucket_id = 'past-papers'` and `auth.role() = 'authenticated'`.
+- No insert, update, or delete policy for `past-papers` was present in the inspected `storage.objects` policy list.
+- All 58 objects remain ownerless in Storage metadata (`owner` and `owner_id` both NULL).
+- The object paths are curriculum/paper identifiers, not account-prefixed paths: 52 are under `9708/`, 2 under `9618/`, 2 under `9702/`, 1 under `0580/`, and 1 under `9709/`.
+
+This supports treating the existing bucket as shared past-paper content, not user-owned uploads. It does not prove copyright/licensing status, the original uploader, or whether any other external copy exists. Do not remove these objects during account deletion. The app's object-key references and any ingestion/admin process still need source-code tracing.
+
+### `exam_logs.user_id` is text and currently empty
+
+The live table definition reports `exam_logs.user_id` as NOT NULL text, with no rows currently present. The count query therefore found zero rows and zero distinct IDs. It is not a UUID-typed Auth FK. Do not add a guessed UUID cast or generic deletion predicate. Before any future writes are introduced, trace the writer and decide whether this field is an Auth UUID serialized as text, a legacy identifier, or another namespace. If it begins receiving data, deletion tests must cover its exact string representation and any identifiers embedded in `prompt`, `exam_text`, or `source` without logging those contents.
+
+### Trigger scan note
+
+The inspected trigger/function catalog returned the two Auth-user creation triggers (`handle_new_user`, `handle_new_user_profile`) and application triggers for native lesson changes and teacher-tutorial transitions. No Auth-user DELETE trigger was returned by this targeted scan. This is not proof that no deletion side effects exist: cascades, application workers, Edge Functions, scheduled jobs, and external processors are separate paths and remain in scope for the full audit.
+
+**Safety:** these findings came from schema metadata, Storage metadata, and aggregate counts only. No Storage object was read or changed, no user row was read or changed, and no production DDL or account operation was performed.
