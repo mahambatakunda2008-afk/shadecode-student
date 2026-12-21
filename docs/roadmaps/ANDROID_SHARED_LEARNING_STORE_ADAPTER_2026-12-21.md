@@ -15,6 +15,8 @@ The Android application now has an adapter implementing the shared Kotlin `Local
 - Room schema advanced from version 10 to 11. Migration 10→11 adds cached-content metadata and progress section/revision/sync-pending columns without dropping existing rows.
 - Progress writes are transactional and monotonic. Each write advances a local revision, preserves the last known section when no new section is supplied, and marks that exact snapshot pending.
 - The progress table is the coalesced local snapshot: one latest row per learner/lesson. Acknowledgement clears pending state only when the uploaded revision still matches the current row.
+- Adapter writes now enqueue the matching authenticated `lesson_progress` operation in the existing Room `pending_sync` outbox within the same Room transaction. The outbox is coalesced per learner/lesson, so a newer snapshot replaces older queued snapshots without creating a second sync system.
+- The existing `NativeSyncWorker` now acknowledges the exact uploaded revision after the server accepts it. If a newer local revision was written while an older upload was in flight, the old acknowledgement cannot clear the newer pending state. WorkManager is scheduled after the transaction commits.
 - Opaque plain-text cache content is wrapped in a normal reader block by the adapter. The native block parser retains its strict malformed-JSON behaviour.
 
 ### Added Android instrumentation coverage
@@ -30,7 +32,7 @@ The Android application now has an adapter implementing the shared Kotlin `Local
 
 ## Integration boundary still open
 
-This is an adapter and persistence milestone, **not yet a complete migration of Android lesson workflows**. Existing Android lesson screens and the existing sync worker still use their current Room DAO/outbox paths. Before switching those call sites, the shared adapter must be connected to the existing authenticated sync acknowledgement path so that the durable `syncPending` flag and server upload lifecycle cannot diverge.
+The shared adapter is now connected to the existing authenticated outbox and worker acknowledgement path, but this is **not yet a complete migration of Android lesson workflows**. Existing Android lesson screens still write through their current Room DAO/outbox code. The next step is to migrate those call sites deliberately, preserving the current reader's monotonic progress and offline behaviour, then remove duplicate paths only after parity tests pass.
 
 The Windows client remains the other implementation of the shared contract. No production database, server policy, cloud deployment, or learner data was changed.
 
@@ -38,8 +40,10 @@ The Windows client remains the other implementation of the shared contract. No p
 
 - Source changes committed to the draft PR branch.
 - Fresh Android, shared Kotlin, Windows, web CI and offline-navigation workflows were triggered for the resulting head.
-- Instrumentation test execution, Room migration-from-v10 verification, emulator behaviour and physical-device acceptance remain pending until the fresh workflow results are reviewed.
-- Do not treat this milestone as release-ready until those checks pass and the adapter is wired into the Android learning workflow.
+- The Android app build and main CI passed for head `1ec34d7`; the Android emulator instrumentation run failed during AndroidJUnit4 runner initialization, before a useful underlying exception was captured. A fresh run is pending for the current head.
+- Windows native compilation, storage tests and MSIX construction passed for `1ec34d7`; the package install/launch/uninstall step exceeded its five-minute step timeout. The step allowance is now 15 minutes and awaits a fresh run.
+- Room migration-from-v10 instrumentation, emulator behaviour and physical-device acceptance remain pending.
+- Do not treat this milestone as release-ready until the current-head checks pass, the existing Android lesson call sites are migrated, and physical-device acceptance is complete.
 
 ## Commits
 
@@ -53,3 +57,6 @@ The Windows client remains the other implementation of the shared contract. No p
 - Regression preservation for malformed native lesson JSON: `fcd023192d8b2d0003bcb35aca8670c8efab1172`
 - Plain-text cache rendering test: `3984115a1a06fdb7c3d1178533463f52d2ec32b9`
 - Room v10 migration preservation test: `1c7b3959aa751d1159b95a77c426e74176f45bcf`
+
+- Atomic adapter-to-outbox integration and exact-revision worker acknowledgement: `1deda82ff39b9c0edbd1fa5e07fb7149dd0f3130`, `7237f9ebd23ae05e617a70d5068fcdccabc823f2`, `4b0e40ef8ee7f220e8af7296f547feb0e4b89615`
+- Coalesced lesson-progress outbox and acknowledgement regression coverage: `a176499a7cd5455fb58e1ffcddbb918048564ec3`, `2ec64ab99d8014353c7d5ad752ea72ab26b16c46`, `0630caf7d195ea61f656787b66368b1f248cb154`
