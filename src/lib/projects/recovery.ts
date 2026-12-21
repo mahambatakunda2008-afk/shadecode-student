@@ -31,11 +31,12 @@ function openDb(): Promise<IDBDatabase> {
 }
 
 export async function createProjectSnapshot(project: StudentProject, reason: ProjectSnapshot["reason"] = "autosave"): Promise<ProjectSnapshot> {
-  if (!project.ownerUserId) throw new Error("Project recovery requires an exact owner ID");
+  const ownerUserId = project.ownerUserId;
+  if (!ownerUserId) throw new Error("Project recovery requires an exact owner ID");
   const snapshot: ProjectSnapshot = {
     id: `${project.id}:${Date.now()}:${Math.random().toString(36).slice(2, 7)}`,
     projectId: project.id,
-    ownerUserId: project.ownerUserId,
+    ownerUserId,
     project: structuredClone(project),
     reason,
     createdAt: Date.now(),
@@ -50,7 +51,7 @@ export async function createProjectSnapshot(project: StudentProject, reason: Pro
       tx.onabort = () => reject(tx.error ?? new Error("Recovery snapshot transaction aborted"));
     });
   } finally { db.close(); }
-  try { await pruneProjectSnapshots(project.id, project.ownerUserId); } catch { /* cleanup must never invalidate a successful snapshot */ }
+  try { await pruneProjectSnapshots(project.id, ownerUserId); } catch { /* cleanup must never invalidate a successful snapshot */ }
   return snapshot;
 }
 
