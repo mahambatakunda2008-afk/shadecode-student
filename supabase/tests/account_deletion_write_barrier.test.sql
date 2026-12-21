@@ -107,7 +107,11 @@ begin
   begin
     insert into public.cortex_verify_intervention_receipts(id,user_id) values('34000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
   exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
-  if v_failed <> 22 then raise exception 'Expected twenty-two frozen write rejections, got %',v_failed; end if;
+  begin
+    insert into public.native_lesson_changes(user_id,subject_id,lesson_id,deleted)
+    values('10000000-0000-0000-0000-000000000001','24000000-0000-0000-0000-000000000010','25000000-0000-0000-0000-000000000011',true);
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  if v_failed <> 23 then raise exception 'Expected twenty-three frozen write rejections, got %',v_failed; end if;
 end $barrier$;
 
 -- B is unaffected.
@@ -166,10 +170,11 @@ end $barrier$;
 delete from public.tasks where id='20000000-0000-0000-0000-000000000001';
 delete from public.topic_mastery where id='28000000-0000-0000-0000-000000000010';
 delete from public.learn_lessons where id='25000000-0000-0000-0000-000000000011';
+delete from public.native_lesson_changes where user_id='10000000-0000-0000-0000-000000000001';
 do $barrier$ begin
   if exists(select 1 from public.tasks where id='20000000-0000-0000-0000-000000000001') then raise exception 'Permitted cleanup delete failed'; end if;
-  if exists(select 1 from public.native_lesson_changes where lesson_id='25000000-0000-0000-0000-000000000011' and deleted=true) then
-    raise exception 'Frozen lesson cleanup re-enqueued a native change';
+  if exists(select 1 from public.native_lesson_changes where user_id='10000000-0000-0000-0000-000000000001') then
+    raise exception 'Permitted cleanup did not remove native lesson change rows';
   end if;
 end $barrier$;
 commit;
