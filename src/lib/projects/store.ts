@@ -58,8 +58,8 @@ export async function loadProjectsLocalFirst(ownerId: string): Promise<StudentPr
   return readOwnedCache(ownerId);
 }
 
-export function saveProjects(projects: StudentProject[], ownerId: string): void {
-  void saveProjectsLocal(projects, ownerId);
+export function saveProjects(projects: StudentProject[], ownerId: string): Promise<void> {
+  return saveProjectsLocal(projects, ownerId);
 }
 
 export async function saveProjectsLocal(projects: StudentProject[], ownerId: string): Promise<void> {
