@@ -10,6 +10,14 @@ import kotlinx.coroutines.flow.first
 
 private val Context.nativeStore by preferencesDataStore(name = "shadecode_native")
 
+
+/** Exact account-key matcher. Delimiters prevent learner IDs that are prefixes of
+ * other IDs from deleting another learner's preferences. */
+internal fun isNativeAccountPreferenceKey(name: String, accountId: String): Boolean {
+    if (accountId.isBlank()) return false
+    return name.endsWith("_$accountId") || name.contains("_${accountId}_")
+}
+
 class NativeStore(private val context: Context) {
     private val accessToken = stringPreferencesKey("access_token")
     private val refreshToken = stringPreferencesKey("refresh_token")
@@ -434,6 +442,48 @@ class NativeStore(private val context: Context) {
                 }
             }.sortedByDescending { it.createdAt }
         }.getOrDefault(emptyList())
+    }
+
+    /** Persist a fence before cancelling workers so a racing worker exits without syncing. */
+    suspend fun markAccountErasurePending(accountId: String) {
+        require(accountId.isNotBlank()) { "A learner account is required for local erasure." }
+        context.nativeStore.edit {
+            it[stringPreferencesKey("account_erasure_pending_$accountId")] = "true"
+        }
+    }
+
+    suspend fun isAccountErasurePending(accountId: String): Boolean {
+        if (accountId.isBlank()) return false
+        return context.nativeStore.data.first()[stringPreferencesKey("account_erasure_pending_$accountId")] == "true"
+    }
+
+    /**
+     * Remove only preferences whose key names carry the exact account ID.
+     * Global credentials are removed only when the active user ID matches.
+     * The unscoped legacy profile is removed only when its embedded ID matches.
+     */
+    suspend fun eraseAccountData(accountId: String): Int {
+        require(accountId.isNotBlank()) { "A learner account is required for local erasure." }
+        var removed = 0
+        context.nativeStore.edit { prefs ->
+            val ownsActiveSession = prefs[userId] == accountId
+            val ownedKeys = prefs.asMap().keys.filter { key ->
+                isNativeAccountPreferenceKey(key.name, accountId) ||
+                    (ownsActiveSession && key.name in setOf("access_token", "refresh_token", "user_id", "email"))
+            }
+            ownedKeys.forEach { key ->
+                prefs.remove(key)
+                removed += 1
+            }
+            val legacy = prefs[legacyCachedProfile]
+            if (!legacy.isNullOrBlank() &&
+                runCatching { JSONObject(legacy).optString("id") == accountId }.getOrDefault(false)
+            ) {
+                prefs.remove(legacyCachedProfile)
+                removed += 1
+            }
+        }
+        return removed
     }
 
     /**
