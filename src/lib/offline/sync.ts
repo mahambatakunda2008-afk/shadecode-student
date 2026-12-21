@@ -28,13 +28,15 @@ function progressRecordId(userId: string, lessonId: string): string { return `pr
 
 
 export class OfflineSync {
-  private syncInProgress = false;\n  private pausedForAccountDeletion = false;\n  private syncIdleWaiters: Array<() => void> = [];
+  private syncInProgress = false;
+  private pausedForAccountDeletion = false;
+  private syncIdleWaiters: Array<() => void> = [];
   private syncInterval: ReturnType<typeof setInterval> | null = null;
   private onlineHandler: (() => void) | null = null;
   startAutoSync(): void { if (this.syncInterval) return; if (typeof window !== "undefined") { this.onlineHandler = () => void this.syncAll(); window.addEventListener("online", this.onlineHandler); } this.syncInterval = setInterval(() => { if (typeof navigator !== "undefined" && navigator.onLine) void this.syncAll(); }, 30000); }
   stopAutoSync(): void { if (this.syncInterval) clearInterval(this.syncInterval); this.syncInterval = null; if (typeof window !== "undefined" && this.onlineHandler) window.removeEventListener("online", this.onlineHandler); this.onlineHandler = null; }
   async syncAll(options: { manual?: boolean } = {}): Promise<void> {
-    if (this.syncInProgress || (typeof navigator !== "undefined" && !navigator.onLine)) return;
+    if (this.pausedForAccountDeletion || this.syncInProgress || (typeof navigator !== "undefined" && !navigator.onLine)) return;
     this.syncInProgress = true;
     try {
       try {
@@ -63,7 +65,15 @@ export class OfflineSync {
       console.error("[OfflineSync] Sync failed:", error);
     } finally {
       this.syncInProgress = false;
+      const waiters = this.syncIdleWaiters.splice(0);
+      waiters.forEach((resolve) => resolve());
     }
+  }
+  /** Stop scheduled sync and wait for the current cycle before local erasure. */
+  async pauseForAccountDeletion(): Promise<void> {
+    this.pausedForAccountDeletion = true;
+    this.stopAutoSync();
+    if (this.syncInProgress) await new Promise<void>((resolve) => this.syncIdleWaiters.push(resolve));
   }
   async queueMutation<T>(input: Omit<OfflineMutation<T>, "id" | "createdAt" | "attempts" | "ownerId">): Promise<OfflineMutation<T>> { const auth = await this.getCurrentUser(); if (!auth) throw new Error("Cannot queue offline mutation without an authenticated user"); return mutationQueue.enqueue({ ...input, ownerId: auth.user.id }); }
   private async getCurrentUser() { const supabase = createClient(); const { data: { session } } = await supabase.auth.getSession(); if (!session?.user) return null; return { supabase, user: session.user, session }; }
