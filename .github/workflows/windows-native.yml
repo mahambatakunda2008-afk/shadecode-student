@@ -9,8 +9,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: windows-native-${{ github.workflow }}-${{ github.ref }}
-  # Keep an active package build running; do not cancel it on a newer push.
+  group: windows-native-${{ github.workflow }}-${{ github.ref }}-${{ github.run_id }}
+  # Each hosted-runner validation is isolated; a stalled older run must not block a newer commit.
   cancel-in-progress: false
 
 permissions:
@@ -56,6 +56,7 @@ jobs:
             -Version "0.0.0.0" `
             -Architecture "x64"
       - name: Install, launch, and uninstall CI-only MSIX
+        timeout-minutes: 5
         shell: pwsh
         run: |
           ./platform/windows-store/Test-StorePackageInstall.ps1 `
