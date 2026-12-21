@@ -31,6 +31,28 @@ class MutationQueue {
   async listFailed(ownerId: string): Promise<OfflineMutation[]> { return (await this.list(ownerId)).filter((mutation) => mutation.attempts >= MAX_ATTEMPTS); }
   async getStatus(ownerId: string): Promise<{ pending: number; failed: number }> { const rows = await this.list(ownerId); return { pending: rows.filter((m) => m.attempts < MAX_ATTEMPTS).length, failed: rows.filter((m) => m.attempts >= MAX_ATTEMPTS).length }; }
   async resetFailed(ownerId: string): Promise<void> { for (const mutation of await this.listFailed(ownerId)) await this.put({ ...mutation, attempts: 0, lastAttemptAt: undefined, lastError: undefined }); }
+  /** Delete only this account's queued mutations in one IndexedDB transaction. */
+  async clearOwner(ownerId: string): Promise<number> {
+    if (!ownerId) throw new Error("Clearing offline mutations requires an exact owner ID");
+    await this.init();
+    return new Promise((resolve, reject) => {
+      const transaction = this.db!.transaction(STORE, "readwrite");
+      const index = transaction.objectStore(STORE).index("ownerId");
+      const request = index.openCursor(ownerId);
+      let deleted = 0;
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (!cursor) return;
+        cursor.delete();
+        deleted += 1;
+        cursor.continue();
+      };
+      request.onerror = () => { try { transaction.abort(); } catch {} reject(request.error ?? new Error("Offline mutation owner cleanup failed")); };
+      transaction.oncomplete = () => resolve(deleted);
+      transaction.onerror = () => reject(transaction.error ?? new Error("Offline mutation owner cleanup transaction failed"));
+      transaction.onabort = () => reject(transaction.error ?? new Error("Offline mutation owner cleanup transaction aborted"));
+    });
+  }
   async remove(id: string, ownerId: string): Promise<void> { if (!ownerId) return; await this.init(); const current = await this.get(id); if (!current || current.ownerId !== ownerId) return; const transaction = this.db!.transaction(STORE, "readwrite"); const committed = waitForMutationTransaction(transaction); transaction.objectStore(STORE).delete(id); await committed; }
   async recordFailure(id: string, ownerId: string, error: unknown): Promise<void> { if (!ownerId) return; await this.init(); const current = await this.get(id); if (!current || current.ownerId !== ownerId) return; await this.put({ ...current, attempts: Math.min(current.attempts + 1, MAX_ATTEMPTS), lastAttemptAt: new Date().toISOString(), lastError: error instanceof Error ? error.message : String(error) }); }
   private async get(id: string): Promise<OfflineMutation | null> { return new Promise((resolve, reject) => { const request = this.db!.transaction(STORE, "readonly").objectStore(STORE).get(id); request.onerror = () => reject(request.error); request.onsuccess = () => resolve(request.result ?? null); }); }
