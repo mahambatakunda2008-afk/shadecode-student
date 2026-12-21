@@ -206,3 +206,31 @@ create table public.platform_channel_message_receipts(
   processed_at timestamptz,
   unique(channel,external_message_id)
 );
+
+create table public.achievements(
+  id uuid primary key,
+  user_id uuid references public.profiles(id) on delete cascade,
+  title text not null,
+  unlocked_at timestamp default now()
+);
+alter table public.achievements enable row level security;
+create policy "Users can manage own achievements" on public.achievements for all to public
+using (auth.uid()=user_id) with check (auth.uid()=user_id);
+grant all on public.achievements to authenticated,service_role;
+
+create table public.experiments(id uuid primary key,name text not null);
+insert into public.experiments(id,name) values('57000000-0000-0000-0000-000000000001','fixture experiment');
+create table public.experiment_assignments(
+  id uuid primary key,
+  experiment_id uuid not null references public.experiments(id) on delete cascade,
+  user_id uuid references auth.users(id) on delete cascade,
+  anonymous_id text,
+  variant text not null,
+  assigned_at timestamptz not null default now()
+);
+alter table public.experiment_assignments enable row level security;
+create policy "users can create own experiment assignments" on public.experiment_assignments for insert to authenticated
+with check ((user_id=auth.uid()) or (user_id is null));
+create policy "users can read own experiment assignments" on public.experiment_assignments for select to authenticated
+using ((user_id=auth.uid()) or has_role(auth.uid(),'admin'));
+grant all on public.experiment_assignments to authenticated,service_role;
