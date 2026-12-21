@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +46,10 @@ internal fun NativeLearningAnalyticsCard(
     subjects: List<NativeSubjectEntity>,
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current.applicationContext
+    val localLearningStore = remember(context, session.userId) {
+        AndroidLocalLearningStore(context, session.userId)
+    }
     var summary by remember(database) { mutableStateOf<NativeLearningSummary?>(null) }
     var loading by remember(database) { mutableStateOf(true) }
     var error by remember(database) { mutableStateOf(false) }
@@ -56,7 +61,7 @@ internal fun NativeLearningAnalyticsCard(
             error = false
             try {
                 summary = withContext(Dispatchers.IO) {
-                    val progress = database.progress().allForAccount(session.userId)
+                    val progress = localLearningStore.listProgress(session.userId)
                     val practice = database.practiceAttempts().recentActivity()
                     val completed = progress.count { it.completed || it.progress >= 0.999f }
                     val active = progress.count { !it.completed && it.progress > 0f }
