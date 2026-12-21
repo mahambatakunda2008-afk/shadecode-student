@@ -14,6 +14,12 @@ This is an implementation audit, not a claim that every browser-managed copy or 
 | Durable mutation queue | Exact `ownerId` and owner index | `mutationQueue.clearOwner(userId)`; queue writes pause behind the erasure barrier | Owner-scoped |
 | Cortex Verify v2 attempts | Exact `ownerId` and owner index | `cortexQueue.clearAll(userId)` | Owner-scoped |
 | Learner baseline attempts and pending responses | Exact `ownerId` indexes in both IndexedDB stores | `baselineLocalStore.clearOwner(userId)` clears both stores in one transaction; normal writes use the shared account write barrier | Owner-scoped |
+| Cortex Verify captures/artifacts | Exact `userId` index | `clearVerifyArtifacts(userId)`; save/delete operations use the shared write barrier | Owner-scoped |
+| Imported marking resources | Exact `ownerId` index | `clearImportedMarkingResources(userId)`; save/delete operations use the shared write barrier | Owner-scoped |
+| Marking-resource review drafts | Exact `ownerId` index | `clearMarkingResourceReviewDrafts(userId)`; draft writes use the shared write barrier | Owner-scoped |
+| Cortex Verify result cache | Exact `userId` index | `clearCachedVerifyResults(userId)`; cache mutations use the shared write barrier | Owner-scoped |
+| Cortex Verify learner model | Account-specific localStorage key: `shadecode:cortex:verify-learner-model:v1:<encoded-userId>` | `clearVerifyLearnerModel(userId)`; reads/writes are blocked while erasure is pending | Owner-scoped |
+| Exam workspace recovery cache | Account-specific key: `shadecode-exam-workspace:<userId>` | Exact key removed and verified by local erasure coordinator | Owner-scoped |
 | Offline papers | Exact owner argument and barrier-protected writes | Owner-scoped paper cleanup | Owner-scoped |
 | Dashboard read cache | Account ID embedded in each cache key: `shadecode:dashboard-cache:v1:<userId>:<slice>` | `clearDashboardCache(userId)` removes only exact-prefix keys | Owner-scoped |
 | Project Studio local projects | `ownerId` field and IndexedDB owner indexes | Exact-owner cleanup in both Project Studio stores | Owner-scoped |
@@ -31,7 +37,7 @@ The following formats do not carry a trustworthy account owner. They must not be
 - Recovery snapshots without `ownerId`.
 - Generic local project records without `ownerId`.
 - Cortex Verify v1 attempts.
-- Legacy unscoped Cortex learner-memory key.
+- Legacy unscoped Cortex learner-memory key. The separate Verify learner model is account-keyed and included in cleanup.
 - Any ownerless legacy mutation queue entries.
 - Browser-managed backups outside the application's verified ownership boundary.
 
@@ -48,7 +54,7 @@ The primary durable sync path in `src/lib/offline/mutationQueue.ts` is a differe
 ## Remaining audit work
 
 1. Complete a repository-wide call-site trace for the legacy `syncQueue.ts` exports, including dynamic imports and indirect re-exports.
-2. Check other localStorage and IndexedDB stores outside the offline and Project Studio modules for account-derived keys or owner indexes.
+2. Continue scanning the remaining browser persistence modules and confirm any new owner-indexed stores are included in the coordinator.
 3. Continue checking less-obvious browser stores and ensure each newly discovered owner-scoped store is included in `eraseAccountLocalData(userId)` with an exact-owner cleanup primitive.
 4. Keep server-side deletion, storage-object ownership, browser backups and any external provider data as separate inventory tracks. This browser-local audit does not certify those systems.
 
