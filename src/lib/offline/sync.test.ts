@@ -108,7 +108,7 @@ describe("account erasure sync quiescence", () => {
   it("runs each sync pass under the same owner lock and rechecks the authenticated account", () => {
     const source = readFileSync(path.join(process.cwd(), "src/lib/offline/sync.ts"), "utf8");
     expect(source).toContain("runAccountSyncLocked(initialAuth.user.id, run)");
-ts    expect(source).toContain("import { runAccountSyncLocked } from \"./accountWriteBarrier\";");
+    expect(source).toContain("import { runAccountSyncLocked } from \"./accountWriteBarrier\";");
     expect(source).toContain("auth.user.id !== initialAuth.user.id");
     expect(source).toContain("this.isOwnerErasurePending(initialAuth.user.id)");
   });
