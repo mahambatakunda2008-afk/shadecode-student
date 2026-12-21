@@ -6,6 +6,7 @@ import { getExamAttempt, saveExamAttempt, type ExamAnswerBookletPage, type ExamP
 import { localFirstStore } from "@/lib/local-first/store";
 import { buildGuaranteedExam } from "@/lib/exam/guaranteedExam";
 import { syncQueuedExamSubmissions } from "@/lib/local-first/exam-submission-queue";
+import { isAccountErasurePending } from "@/lib/offline/accountWriteBarrier";
 
 const LEGACY_KEY = "shadecode-exam-workspace";
 
@@ -138,7 +139,7 @@ export default function ExamAttemptLocalBridge({ children, subject = "", topic =
 
   useEffect(() => {
     if (!authReady) return;
-    if (!userId) { setHydrated(true); return; }
+    if (!userId || isAccountErasurePending(userId)) { setHydrated(true); return; }
     let cancelled = false;
     const hydrate = async () => {
       try {
@@ -157,12 +158,20 @@ export default function ExamAttemptLocalBridge({ children, subject = "", topic =
         const active = records.filter((record) => record.entity === "exam_attempt" && !record.deletedAt).map((record) => record.payload as LocalExamAttempt).filter((attempt) => attempt.status === "active").sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))[0];
         if (active && !cancelled) {
           const legacy = JSON.stringify(toLegacy(active));
-          try { localStorage.setItem(key, legacy); } catch { /* The attempt remains recoverable from IndexedDB. */ }
+          if (!isAccountErasurePending(userId)) {
+            try { localStorage.setItem(key, legacy); } catch { /* The attempt remains recoverable from IndexedDB. */ }
+          }
           return;
         }
         if (!navigator.onLine && subject.trim() && !cancelled) {
           const seeded = seedOfflineAttempt(subject, topic, count, level);
-          if (seeded) { const legacy = JSON.stringify(seeded); try { localStorage.setItem(key, legacy); } catch { /* IndexedDB is the primary recovery store. */ } await saveExamAttempt(userId, toAttempt(seeded, userId)); }
+          if (seeded) {
+            const legacy = JSON.stringify(seeded);
+            if (!isAccountErasurePending(userId)) {
+              try { localStorage.setItem(key, legacy); } catch { /* IndexedDB is the primary recovery store. */ }
+            }
+            await saveExamAttempt(userId, toAttempt(seeded, userId));
+          }
         }
       } catch { /* Local recovery is best-effort and must never make the route hang. */ }
       finally { if (!cancelled) setHydrated(true); }
