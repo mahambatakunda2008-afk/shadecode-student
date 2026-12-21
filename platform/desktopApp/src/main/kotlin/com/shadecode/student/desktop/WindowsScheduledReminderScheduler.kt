@@ -74,8 +74,8 @@ internal class WindowsScheduledReminderScheduler(
     private fun scriptPath(): Path = dataDirectory.resolve("windows-reminder-notification.ps1")
     private fun payloadPath(taskName: String): Path =
         dataDirectory.resolve("windows-reminders").resolve("$taskName.json")
-    private fun markerPath(taskName: String): Path =
-        dataDirectory.resolve("windows-reminders").resolve("$taskName.delivered")
+    internal fun markerPathFor(taskName: String): Path =
+        dataDirectory.resolve("windows-reminders").resolve("$taskName.json.delivered")
 
     private fun writeAtomically(target: Path, content: String) {
         val temp = Files.createTempFile(target.parent, "reminder-", ".tmp")
