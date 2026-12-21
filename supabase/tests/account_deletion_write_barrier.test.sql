@@ -1,0 +1,72 @@
+\set ON_ERROR_STOP on
+
+-- Active authenticated direct writes remain available for the signed-in owner.
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+select set_config('request.jwt.claim.role','authenticated',false);
+insert into public.tasks values('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Active task',false);
+insert into public.projects values('21000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Active project');
+insert into public.focus_sessions values('22000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001',25);
+insert into public.cortex_events values('23000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','study.started','{}');
+
+-- Freeze A, then prove all operation types are rejected across the first-tranche tables.
+select public.freeze_account_for_deletion('10000000-0000-0000-0000-000000000001');
+do $$
+declare
+  v_failed integer := 0;
+begin
+  begin
+    insert into public.tasks values('20000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','Late task',false);
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    update public.projects set title='Changed after freeze' where id='21000000-0000-0000-0000-000000000001';
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    delete from public.focus_sessions where id='22000000-0000-0000-0000-000000000001';
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.cortex_events values('23000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','study.completed','{}');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  if v_failed <> 4 then raise exception 'Expected four frozen write rejections, got %',v_failed; end if;
+end $$;
+
+-- B is unaffected.
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+insert into public.tasks values('20000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000002','B task',false);
+do $$ begin
+  if not exists(select 1 from public.tasks where id='20000000-0000-0000-0000-000000000003') then raise exception 'Account B was incorrectly blocked'; end if;
+end $$;
+
+-- Service-role writers are also fenced unless a private permit is issued in the same transaction.
+select set_config('request.jwt.claim.sub','',false);
+select set_config('request.jwt.claim.role','service_role',false);
+do $$
+begin
+  begin
+    insert into public.tasks values('20000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000001','Service bypass attempt',false);
+    raise exception 'Frozen service-role write unexpectedly succeeded';
+  exception when others then
+    if sqlerrm <> 'Account is frozen' then raise; end if;
+  end;
+end $$;
+
+-- The cleanup permit is bound to this transaction and frozen account. It permits
+-- the trusted cleanup delete, but cannot be used for another account or later txn.
+select public.grant_account_deletion_cleanup_permit('10000000-0000-0000-0000-000000000001');
+delete from public.tasks where id='20000000-0000-0000-0000-000000000001';
+do $$ begin
+  if exists(select 1 from public.tasks where id='20000000-0000-0000-0000-000000000001') then raise exception 'Permitted cleanup delete failed'; end if;
+end $$;
+
+-- A permit for A does not authorize writes for frozen account C.
+select public.freeze_account_for_deletion('10000000-0000-0000-0000-000000000003');
+do $$
+begin
+  begin
+    insert into public.tasks values('20000000-0000-0000-0000-000000000005','10000000-0000-0000-0000-000000000003','Wrong account',false);
+    raise exception 'Cross-account cleanup permit unexpectedly succeeded';
+  exception when others then
+    if sqlerrm <> 'Account is frozen' then raise; end if;
+  end;
+end $$;
+
+select 'account_deletion_database_write_barrier: PASS' as result;
