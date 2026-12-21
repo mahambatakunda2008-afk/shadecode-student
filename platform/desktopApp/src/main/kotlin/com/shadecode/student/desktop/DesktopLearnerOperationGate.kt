@@ -7,15 +7,24 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.nio.ByteBuffer
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardOpenOption
+import java.nio.channels.FileChannel
+import java.security.MessageDigest
 
 /**
  * Per-learner barrier for desktop work that can read or mutate learner-owned data.
  *
- * Every learner-scoped coroutine must enter [runOrNull]. Quiescence permanently
- * closes that learner's lane for this process, then cancels and joins all work
- * already inside it. Other learners continue independently.
+ * Every learner-scoped coroutine must enter [runOrNull]. Quiescence closes
+ * admission, persists a hashed pending marker, then cancels and joins all work
+ * already inside the lane. Other learners continue independently.
  */
-internal class DesktopLearnerOperationGate {
+internal class DesktopLearnerOperationGate(
+    private val markerDirectory: Path = Files.createTempDirectory("shadecode-erasure-gate"),
+) {
     private val mutex = Mutex()
     private val blockedLearners = mutableSetOf<String>()
     private val activeJobs = mutableMapOf<String, MutableMap<Job, Int>>()
@@ -26,7 +35,8 @@ internal class DesktopLearnerOperationGate {
             ?: error("Learner operations must run in a coroutine with a Job")
 
         val admitted = mutex.withLock {
-            if (learnerId in blockedLearners) {
+            if (learnerId in blockedLearners || markerExistsOrUnknown(learnerId)) {
+                blockedLearners += learnerId
                 false
             } else {
                 val jobs = activeJobs.getOrPut(learnerId) { mutableMapOf() }
@@ -51,9 +61,10 @@ internal class DesktopLearnerOperationGate {
     }
 
     /**
-     * Closes admission before taking the job snapshot, so no new operation can
-     * slip between cancellation and cleanup. Returns only after all admitted
-     * operations have completed their finally blocks.
+     * Closes admission before taking the job snapshot. The durable marker is
+     * written before local deletion can begin. A marker-write failure still
+     * cancels current work but returns false, so the erasure coordinator fails
+     * closed and does not delete data.
      */
     suspend fun quiesce(learnerId: String): Boolean {
         require(learnerId.isNotBlank()) { "Learner id must not be blank" }
@@ -61,12 +72,55 @@ internal class DesktopLearnerOperationGate {
             blockedLearners += learnerId
             activeJobs[learnerId]?.keys?.toList().orEmpty()
         }
+
+        val markerPersisted = try {
+            Files.createDirectories(markerDirectory)
+            val marker = markerPath(learnerId)
+            FileChannel.open(
+                marker,
+                StandardOpenOption.CREATE,
+                StandardOpenOption.WRITE,
+            ).use { channel ->
+                if (channel.size() == 0L) {
+                    channel.write(ByteBuffer.wrap("pending\n".toByteArray(StandardCharsets.UTF_8)))
+                }
+                channel.force(true)
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
+
         jobs.forEach { job ->
             if (job != currentCoroutineContext()[Job]) job.cancelAndJoin()
         }
-        return mutex.withLock { activeJobs[learnerId].isNullOrEmpty() }
+        val operationsJoined = mutex.withLock { activeJobs[learnerId].isNullOrEmpty() }
+        return markerPersisted && operationsJoined
     }
 
-    suspend fun isBlocked(learnerId: String): Boolean =
-        mutex.withLock { learnerId in blockedLearners }
+    suspend fun isBlocked(learnerId: String): Boolean {
+        require(learnerId.isNotBlank()) { "Learner id must not be blank" }
+        return mutex.withLock {
+            if (learnerId in blockedLearners || markerExistsOrUnknown(learnerId)) {
+                blockedLearners += learnerId
+                true
+            } else {
+                false
+            }
+        }
+    }
+
+    private fun markerExistsOrUnknown(learnerId: String): Boolean = try {
+        Files.exists(markerPath(learnerId))
+    } catch (_: Exception) {
+        // If the marker cannot be inspected, refusing new work is safer.
+        true
+    }
+
+    private fun markerPath(learnerId: String): Path {
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(learnerId.toByteArray(StandardCharsets.UTF_8))
+            .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+        return markerDirectory.resolve("$digest.pending")
+    }
 }
