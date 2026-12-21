@@ -53,6 +53,14 @@ do $$ declare v_id uuid; v_token uuid; begin
   end if;
 end $$;
 
+
+-- A manual-review request is not automatically re-queued.
+do $ begin
+  if (select count(*) from public.claim_account_deletion_requests(10)) <> 0 then
+    raise exception 'manual-review request was reclaimed';
+  end if;
+end $;
+
 -- The second request remains processing until its lease expires; simulate expiry and reclaim.
 update public.account_deletion_requests
 set lease_expires_at=now()-interval '1 second'
@@ -61,7 +69,16 @@ create temporary table reclaimed as select * from public.claim_account_deletion_
 do $$ begin
   if (select count(*) from reclaimed) <> 1 then raise exception 'expired lease was not reclaimed'; end if;
   if (select attempts from reclaimed) <> 2 then raise exception 'retry attempt counter did not increment'; end if;
-end $$;
+  if (select claim_token from reclaimed) = (
+    select claim_token from claimed
+    where request_id=(select request_id from reclaimed)
+  ) then raise exception 'reclaimed lease reused its previous token'; end if;
+  if public.hold_account_deletion_for_review(
+    (select request_id from reclaimed),
+    (select claim_token from claimed where request_id=(select request_id from reclaimed)),
+    'stale worker token'
+  ) then raise exception 'expired worker token changed request status'; end if;
+end $;
 reset role;
 
 select 'account_deletion_worker_lease_contract: PASS' as result;
