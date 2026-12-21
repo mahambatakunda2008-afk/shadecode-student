@@ -965,3 +965,21 @@ This extends the previously passing 78-table contract (run `50747229548`, head `
 - preservation of other accounts' data.
 
 The 82-table contract is awaiting GitHub Actions validation. It is not yet claimed as passing.
+
+
+### 17.8 Challenge display attribution and offline-device cleanup
+
+A further identity-column pass found that `challenges.challenger_id` already uses `ON DELETE SET NULL`, but the separate `challenger_name` snapshot would survive and continue displaying the departing account's name. The Auth BEFORE DELETE trigger now changes only that display attribution to `Former learner` before the FK clears `challenger_id`. Challenge score/content remains intact. The isolated fixture and contract now include an A-account challenge row and assert that the row survives with a null identity reference and neutral display name. This is an additional retention assertion, not an additional guarded table.
+
+The same read-only pass confirmed that `ai_anomalies.resolved_by` and `platform_user_relationships.created_by/approved_by` use `ON DELETE SET NULL`; the relationship's subject/related participant FKs cascade the exact relationship row when either participant departs. These do not block Auth deletion, but relationship metadata and other free-text/JSON fields still require the broader privacy/retention review.
+
+The local-device audit was rechecked against current branch source:
+- `src/lib/local-first/db.ts` has an exact-user `clearUser(userId)` for its user-indexed records, operations and conflicts.
+- `src/lib/offline/mutationQueue.ts` stores `ownerId)-indexed mutations but has no bulk owner purge method.
+- `src/lib/offline/projectStore.ts` stores `StudentProject` rows by project ID without an owner field, so account-specific deletion cannot safely infer ownership.
+- `src/lib/cortex/localLearnerMemory.ts` stores a fixed unscoped localStorage key, so it cannot be safely attributed after account switching.
+- Ordinary sign-out in `UserContext` does not call all local-store cleanup methods. It must remain distinct from an explicit account-deletion/device-erasure flow; an offline device cannot be remotely erased by the server.
+
+The 82-table PostgreSQL contract was still queued at run `50748327355`. A new challenge-attribution regression test has been committed and triggered a fresh workflow run `50750604959`; it is queued at head `ac2ebf53a9ba421f859b16f1b24c57313432eec8`. Neither run is claimed as passed. No production migration, Auth deletion, Storage cleanup or worker activation has occurred.
+
+Status: **82-TABLE CONTRACT PENDING; CHALLENGE DISPLAY ATTRIBUTION TEST ADDED; OFFLINE DEVICE ERASURE AND FULL WRITER INVENTORY STILL BLOCK WORKER IMPLEMENTATION**.
