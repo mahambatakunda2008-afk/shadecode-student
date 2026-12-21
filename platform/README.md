@@ -9,6 +9,14 @@ This is the isolated Kotlin Multiplatform foundation for the native Windows clie
 - `FileLocalLearningStore`: Windows/JVM adapter for cached lessons and learner progress.
 - `ProtectedCredentialVault`: DPAPI-backed Windows refresh-credential storage, separate from academic files.
 
+## Windows distribution and Microsoft Store
+
+The Windows release plan is Store-first: build a dedicated MSIX package from the Compose Desktop distributable, while retaining MSI/EXE outputs as a separate direct-distribution/testing lane. MSIX is not currently produced by the Compose packaging configuration; the Store package is a separate implementation and validation milestone.
+
+Microsoft's current Partner Center onboarding flow has no developer registration fee for either Individual or Company accounts. Account type must match the publisher's legal status: Microsoft says an Individual account is for publishing unrelated to a business, while business publishing should use a Company account with the required verification. Shadecode is not yet incorporated, so do not create an Individual account merely as a workaround if the intended publisher is Shadecode as a business. Account creation and app reservation are deliberately not claimed as complete.
+
+See [Windows Store distribution](WINDOWS_STORE_DISTRIBUTION.md) and [Windows study reminders](WINDOWS_REMINDER_SERVICE.md). The Store-first package identity is also the preferred foundation for scheduled Windows notifications. Scheduled app notifications can appear while the main app is closed, subject to Windows' documented five-minute delivery window; a computer powered off beyond that window can miss the notification.
+
 ## Windows local learning storage
 
 The desktop adapter stores lesson and progress records below the application data directory supplied by the desktop app. Each record filename is a SHA-256 digest of the learner and lesson identifiers, so raw identifiers are not exposed in filenames and different learners cannot overwrite one another's records.
