@@ -765,6 +765,7 @@ The new migration `supabase/migrations/20261220280000_account_deletion_database_
 - `learner_baseline_response_operations`
 - `cortex_verify_intervention_assessment_links`
 - `cortex_verify_intervention_receipts`
+- `native_lesson_changes`
 
 The live schema inspection confirmed that each table in this tranche has a canonical non-null `user_id` UUID column. The selected RLS/grant inspection confirmed authenticated direct-write paths for the primary and learner-progress tables, plus service-role writes for the derived projection/cache tables. This is not a claim that all personal-data writers or all 95 tables are covered. The shared `lesson_prerequisites` relation has no `user_id` and is not row-guarded; it is protected from client/service-role TRUNCATE by the global privilege revocation only.
 
@@ -787,7 +788,7 @@ New isolated PostgreSQL contract files:
 - `supabase/tests/account_deletion_write_barrier.test.sql`
 - `.github/workflows/account-deletion-write-barrier.yml`
 
-The test contract covers active authenticated writes, frozen insert/update/delete rejection across all twenty-two guarded user-owned tables, global removal of existing public-schema TRUNCATE grants from anon/authenticated/service_role, unaffected account B, service-role writes for an active account, service-role rejection for a frozen account and derived-state writes, transaction-bound DELETE permission with an explicit assertion that the permit cannot UPDATE frozen rows, and a dblink race where an in-flight direct write holds the shared lock while freeze waits. GitHub Actions run `50719564412` was queued at head `a7a492137b30caf62ae3b16d9d649d9fb3c2dbe7` at the time of this update; it is **not yet claimed as passing**. Earlier runs exposed and corrected a missing derived-table fixture and PL/pgSQL quoting errors; those failures are not hidden or counted as passes.
+The test contract covers active authenticated writes, frozen insert/update/delete rejection across all twenty-three guarded user-owned tables, global removal of existing public-schema TRUNCATE grants from anon/authenticated/service_role, unaffected account B, service-role writes for an active account, service-role rejection for a frozen account and derived-state writes, transaction-bound DELETE permission with an explicit assertion that the permit cannot UPDATE frozen rows, and a dblink race where an in-flight direct write holds the shared lock while freeze waits. An earlier 13-table contract passed at run `50719564412` / head `a7a4921`. The current expanded 23-table contract, global TRUNCATE revocation, and native lesson-change suppression have new runs queued; these latest changes are **not yet claimed as passing**. Earlier runs exposed and corrected a missing derived-table fixture and PL/pgSQL quoting errors; those failures are not hidden or counted as passes.
 
 The migration has not been applied to the live Supabase project. The SQL contract is an isolated fixture, not a production migration rehearsal. Before expanding the barrier, reconcile trigger ordering and cascade effects on the live schema, and verify every service-role writer. Do not add shared school records, published content, moderation records, platform receipts or unresolved tables to this trigger set.
 
@@ -798,14 +799,14 @@ Status: **IMPLEMENTED IN BRANCH; VALIDATION PENDING; NOT DEPLOYED; NOT A COMPLET
 
 ### 17.4 Existing trigger side effects that remain outside the barrier
 
-A second read-only live trigger/function-definition inspection shows why this first tranche is not a deletion-worker approval:
+A second read-only live trigger/function-definition inspection identified downstream effects that the migration now partially addresses; this still does not approve a deletion worker:
 
-- `learn_lessons` has AFTER DELETE trigger `learn_lessons_record_native_change`, calling `private.record_native_lesson_change()`. When the Auth user still exists, the function inserts a `native_lesson_changes` row for the deleted lesson. It uses advisory lock seed `0`, not the lifecycle lock seed `928374`, and does not consult `account_deletion_lifecycle`. A frozen-account cleanup delete can therefore create a new per-user sync/change row unless this trigger is deliberately suppressed or the generated row is explicitly drained and removed before Auth deletion.
+- `learn_lessons` has AFTER DELETE trigger `learn_lessons_record_native_change`, calling `private.record_native_lesson_change()`. The migration now replaces that function so it skips creating a new native change row when the owner is frozen, while preserving the normal active-account behavior. `native_lesson_changes` itself is guarded and its TRUNCATE privilege is removed. The isolated contract checks active delete notification, frozen cleanup suppression and exact-row cleanup. This replacement is still validation-pending.
 - `learn_lessons` also has INSERT/UPDATE triggers that can publish eligible lesson content into shared `lesson_library`, create traction analytics, bridge completion into `cortex_events`, and update learner curriculum objective progress. The write barrier blocks new frozen-account INSERT/UPDATE operations, but a future cleanup must still preserve or disposition already-published library content and clean downstream personal projections.
 - `focus_sessions` has an AFTER INSERT/UPDATE completion trigger that emits a learning notification. The barrier blocks frozen-account INSERT/UPDATE before this trigger, but notification/outbox ownership and cancellation remain separate inventory items.
 - `cortex_events` has an AFTER INSERT trigger that writes recommendation-cache invalidation/version rows. The barrier blocks frozen-account inserts, but the cache tables themselves are not yet covered.
 - `tasks` has a timestamp trigger; `subjects` has onboarding/catalogue guards. Their effects must be retained when applying the new BEFORE trigger.
 
-No trigger definition or production row was changed during this inspection. The `native_lesson_changes` behavior is an explicit blocker for cleanup sequencing and requires a dedicated regression contract before any worker can delete `learn_lessons`.
+No trigger definition or production row was changed during this inspection. The `native_lesson_changes` behavior is an explicit blocker for cleanup sequencing and requires successful regression validation before any worker can delete `learn_lessons`.
 
 Status: **TRIGGER SIDE-EFFECT AUDIT EXTENDED; CLEANUP SEQUENCING STILL BLOCKED**.
