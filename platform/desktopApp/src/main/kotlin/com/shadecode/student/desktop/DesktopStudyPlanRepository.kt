@@ -78,17 +78,17 @@ internal class DesktopStudyPlanRepository(
 
     suspend fun loadPlan(learnerId: String): StudyPlanSnapshot? = withContext(Dispatchers.IO) {
         require(learnerId.isNotBlank())
-        val token = sessions.accessTokenFor(learnerId)
+        val token = runCatching { sessions.accessTokenFor(learnerId) }.getOrNull()
             ?: return@withContext store.readPlan(learnerId)
-        val response = transport.request(
+        val response = runCatching { transport.request(
             "GET",
             "$rootUrl/rest/v1/study_plans?select=id,plan,updated_at&user_id=eq.${encode(learnerId)}&is_active=eq.true&order=updated_at.desc&limit=1",
             anonKey,
             token,
             null,
-        )
+        ) }.getOrElse { return@withContext store.readPlan(learnerId) }
         if (response.status == HttpURLConnection.HTTP_UNAUTHORIZED) {
-            val refreshed = sessions.refreshAfterUnauthorized(learnerId, token)
+            val refreshed = runCatching { sessions.refreshAfterUnauthorized(learnerId, token) }.getOrNull()
                 ?: return@withContext store.readPlan(learnerId)
             return@withContext loadPlanWithToken(learnerId, refreshed)
         }
@@ -189,12 +189,12 @@ internal class DesktopStudyPlanRepository(
         }
 
     private suspend fun loadPlanWithToken(learnerId: String, token: String): StudyPlanSnapshot? {
-        val response = transport.request(
+        val response = runCatching { transport.request(
             "GET",
             "$rootUrl/rest/v1/study_plans?select=id,plan,updated_at&user_id=eq.${encode(learnerId)}&is_active=eq.true&order=updated_at.desc&limit=1",
             anonKey, token, null,
-        )
-        if (response.status !in 200..299) return null
+        ) }.getOrNull() ?: return store.readPlan(learnerId)
+        if (response.status !in 200..299) return store.readPlan(learnerId)
         val rows = JSONArray(response.body)
         if (rows.length() == 0) return null
         val row = rows.getJSONObject(0)
@@ -209,11 +209,11 @@ internal class DesktopStudyPlanRepository(
         planId: String,
         token: String,
     ): StudyPlanProgressSnapshot? {
-        val response = transport.request(
+        val response = runCatching { transport.request(
             "GET",
             "$rootUrl/rest/v1/study_plan_progress?select=plan_id,completed_session_ids,actual_duration_minutes_by_session,completed_at_by_session,updated_at&user_id=eq.${encode(learnerId)}&plan_id=eq.${encode(planId)}&limit=1",
             anonKey, token, null,
-        )
+        ) }.getOrNull() ?: return null
         if (response.status !in 200..299) return null
         val rows = JSONArray(response.body)
         if (rows.length() == 0) return null
