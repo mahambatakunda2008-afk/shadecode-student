@@ -3,7 +3,7 @@
 set role authenticated;
 select set_config('request.jwt.claims',
   jsonb_build_object('sub','10000000-0000-0000-0000-000000000001','role','authenticated',
-    'auth_time',floor(extract(epoch from now()))::bigint-601)::text,true);
+    'auth_time',floor(extract(epoch from now()))::bigint-601)::text,false);
 do $$ begin
   begin
     perform * from public.request_account_deletion();
@@ -16,7 +16,7 @@ end $$;
 -- Recent auth creates one request; retries return the same active request.
 select set_config('request.jwt.claims',
   jsonb_build_object('sub','10000000-0000-0000-0000-000000000001','role','authenticated',
-    'auth_time',floor(extract(epoch from now()))::bigint)::text,true);
+    'auth_time',floor(extract(epoch from now()))::bigint)::text,false);
 create temporary table first_request as
   select * from public.request_account_deletion();
 create temporary table retry_request as
@@ -38,7 +38,7 @@ end $$;
 -- A different account cannot read the first account's request.
 select set_config('request.jwt.claims',
   jsonb_build_object('sub','10000000-0000-0000-0000-000000000002','role','authenticated',
-    'auth_time',floor(extract(epoch from now()))::bigint)::text,true);
+    'auth_time',floor(extract(epoch from now()))::bigint)::text,false);
 do $$ begin
   if (select count(*) from public.account_deletion_requests) <> 0 then
     raise exception 'another account can read this deletion request';
