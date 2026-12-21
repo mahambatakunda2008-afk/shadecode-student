@@ -40,3 +40,14 @@ begin
   values(p_user_id,'frozen') on conflict(user_id) do nothing;
   return true;
 end $$;
+
+-- Test-only delay trigger runs after account_deletion_write_barrier (alphabetical order),
+-- holding the account advisory lock while the direct insert is in flight.
+create or replace function public.test_delay_direct_write()
+returns trigger language plpgsql as $$
+begin
+  if current_setting('test.direct_write_delay',true)='on' then perform pg_sleep(1.5); end if;
+  return new;
+end $$;
+create trigger zz_test_delay_direct_write before insert on public.tasks
+for each row execute function public.test_delay_direct_write();
