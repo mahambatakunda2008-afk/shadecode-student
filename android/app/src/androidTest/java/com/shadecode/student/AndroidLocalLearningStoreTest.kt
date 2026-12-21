@@ -187,8 +187,10 @@ class AndroidLocalLearningStoreTest {
             assertEquals(3L, latest.revision)
             assertFalse(store.acknowledgeProgressSync("learner-a", "lesson-1", 2L))
             assertTrue(requireNotNull(store.getProgress("learner-a", "lesson-1")).syncPending)
+            assertEquals(1, db.sync().pendingForAccount("learner-a").size)
             assertTrue(store.acknowledgeProgressSync("learner-a", "lesson-1", 3L))
             assertFalse(requireNotNull(store.getProgress("learner-a", "lesson-1")).syncPending)
+            assertTrue(db.sync().pendingForAccount("learner-a").isEmpty())
             assertFalse(store.acknowledgeProgressSync("learner-a", "lesson-1", 3L))
         } finally {
             db.close()
