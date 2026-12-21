@@ -62,6 +62,36 @@ class FileStudyPlanStore(private val root: Path) {
             runCatching { decodeProgress(Files.readString(path), learnerId, planId) }.getOrNull()
         }
 
+    /** Remove exact-owner study plans and progress; preserve unreadable records. */
+    suspend fun eraseLearner(learnerId: String): DesktopFileErasureResult = withContext(Dispatchers.IO) {
+        require(learnerId.isNotBlank()) { "Learner id must not be blank" }
+        var deleted = 0
+        var unresolved = 0
+        synchronized(lock) {
+            for (directoryName in listOf("study-plans", "study-plan-progress")) {
+                val directory = root.resolve(directoryName)
+                if (!Files.isDirectory(directory)) continue
+                Files.list(directory).use { files ->
+                    val iterator = files.iterator()
+                    while (iterator.hasNext()) {
+                        val path = iterator.next()
+                        if (!Files.isRegularFile(path) || !path.fileName.toString().endsWith(".json")) continue
+                        val owner = runCatching {
+                            JSONObject(Files.readString(path)).getString("learnerId")
+                        }.getOrNull()
+                        if (owner == null) {
+                            unresolved += 1
+                        } else if (owner == learnerId) {
+                            if (runCatching { Files.deleteIfExists(path) }.getOrDefault(false)) deleted += 1
+                            else unresolved += 1
+                        }
+                    }
+                }
+            }
+        }
+        DesktopFileErasureResult(deleted, unresolved)
+    }
+
     private fun mergePlans(existing: StudyPlanSnapshot, incoming: StudyPlanSnapshot): StudyPlanSnapshot {
         require(existing.learnerId == incoming.learnerId && existing.id == incoming.id) {
             "Cannot replace a learner's study plan with a different identity"
