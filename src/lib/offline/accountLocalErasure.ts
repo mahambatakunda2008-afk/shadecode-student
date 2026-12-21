@@ -61,6 +61,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
     clearProjectRecovery(userId),
     Promise.resolve().then(() => clearProjectStudioCache(userId)),
     clearLocalRecordsByOwner(userId, "student-project"),
+    baselineLocalStore.clearOwner(userId),
     clearAccountServiceWorkerData(),
   ]);
   // Release the exclusive lock, but keep the durable marker and in-page pause.
@@ -119,6 +120,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
     projectRecoverySnapshots,
     projectStudioCacheCleared,
     genericProjectRecords,
+    baselineLocal,
     offlineStorage: offline,
     serviceWorkerCachesCleared,
     failures,
