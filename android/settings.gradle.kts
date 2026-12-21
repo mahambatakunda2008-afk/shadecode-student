@@ -1,4 +1,7 @@
 pluginManagement {
+    plugins {
+        id("org.jetbrains.kotlin.multiplatform") version "2.3.21"
+    }
     repositories {
         google()
         mavenCentral()
@@ -16,4 +19,5 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "ShadecodeStudent"
-include(":app")
+include(":app", ":shared")
+project(":shared").projectDir = file("../platform/shared")
