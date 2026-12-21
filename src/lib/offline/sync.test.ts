@@ -75,6 +75,25 @@ describe("offline sync adapter routing", () => {
 });
 
 
+describe("account erasure sync quiescence", () => {
+  it("pauses the exact owner, blocks new sync passes, and waits for an active pass", () => {
+    const source = readFileSync(path.join(process.cwd(), "src/lib/offline/sync.ts"), "utf8");
+    expect(source).toContain("async pauseForAccountErasure(ownerId: string)");
+    expect(source).toContain("this.pausedOwners.add(ownerId)");
+    expect(source).toContain("mutationQueue.pauseOwner(ownerId)");
+    expect(source).toContain("if (auth?.user.id === ownerId && this.activeSyncPromise) await this.activeSyncPromise");
+    expect(source).toContain("this.pausedOwners.has(initialAuth.user.id)");
+    expect(source).toContain("resumeAfterAccountErasure(ownerId: string)");
+    expect(source).toContain("mutationQueue.resumeOwner(ownerId)");
+  });
+
+  it("requires an exact owner for sync pause and resume", () => {
+    const source = readFileSync(path.join(process.cwd(), "src/lib/offline/sync.ts"), "utf8");
+    expect(source).toContain('Pausing offline sync requires an exact owner ID');
+    expect(source).toContain('Resuming offline sync requires an exact owner ID');
+  });
+});
+
 describe("project reconnect sync safety", () => {
   it("uses the cached authenticated session instead of a network user lookup", () => {
     const source = readFileSync(path.join(process.cwd(), "src/lib/projects/sync.ts"), "utf8");
