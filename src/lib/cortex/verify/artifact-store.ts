@@ -1,4 +1,5 @@
 import type { VerifyExtractionPlatform, VerifyExtractionRegion } from "./local-extraction-contract";
+import { isAccountErasurePending, withAccountDataWriteLock } from "@/lib/offline/accountWriteBarrier";
 
 export type VerifyArtifactExecution = "none" | "online-cloud" | "local";
 
@@ -86,6 +87,7 @@ export async function saveVerifyArtifact(
 ): Promise<VerifyArtifact> {
   const owner = ownerId(userId);
   validateInput(input);
+  return withAccountDataWriteLock(owner, async () => {
   const db = await openDatabase();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, "readwrite");
@@ -136,10 +138,12 @@ export async function saveVerifyArtifact(
     tx.onerror = () => { db.close(); reject(tx.error || new Error("Verify capture could not be saved.")); };
     tx.onabort = () => { db.close(); reject(tx.error || new Error("Verify capture could not be saved for this account.")); };
   });
+  });
 }
 
 export async function listVerifyArtifacts(userId: string): Promise<VerifyArtifact[]> {
   const owner = ownerId(userId);
+  if (isAccountErasurePending(owner)) return [];
   const db = await openDatabase();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, "readonly");
@@ -153,6 +157,7 @@ export async function listVerifyArtifacts(userId: string): Promise<VerifyArtifac
 
 export async function deleteVerifyArtifact(userId: string, artifactId: string): Promise<void> {
   const owner = ownerId(userId);
+  return withAccountDataWriteLock(owner, async () => {
   const db = await openDatabase();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, "readwrite");
@@ -165,5 +170,24 @@ export async function deleteVerifyArtifact(userId: string, artifactId: string): 
     tx.oncomplete = () => { db.close(); resolve(); };
     tx.onerror = () => { db.close(); reject(tx.error || new Error("Could not delete this Verify capture.")); };
     tx.onabort = () => { db.close(); reject(tx.error || new Error("Could not delete this Verify capture.")); };
+  });
+  });
+}
+
+export async function clearVerifyArtifacts(userId: string): Promise<number> {
+  const owner = ownerId(userId);
+  const db = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readwrite");
+    const store = tx.objectStore(STORE_NAME);
+    const request = store.index("userId").getAllKeys(owner);
+    let keys: IDBValidKey[] = [];
+    request.onsuccess = () => {
+      keys = request.result;
+      for (const key of keys) store.delete(key);
+    };
+    tx.oncomplete = () => { db.close(); resolve(keys.length); };
+    tx.onerror = () => { db.close(); reject(tx.error || new Error("Could not erase Verify captures.")); };
+    tx.onabort = () => { db.close(); reject(tx.error || new Error("Verify capture erasure was aborted.")); };
   });
 }
