@@ -14,6 +14,18 @@ begin
       raise exception 'TRUNCATE privilege remains on %',v_table;
     end if;
   end loop;
+  if exists (
+    select 1
+    from pg_default_acl d
+    cross join lateral aclexplode(d.defaclacl) a
+    join pg_roles grantee on grantee.oid=a.grantee
+    where d.defaclobjtype='r'
+      and d.defaclnamespace='public'::regnamespace
+      and grantee.rolname in ('anon','authenticated','service_role')
+      and a.privilege_type='TRUNCATE'
+  ) then
+    raise exception 'A public-schema default privilege still grants TRUNCATE';
+  end if;
 end $barrier$;
 
 -- Active authenticated direct writes remain available for the signed-in owner.
