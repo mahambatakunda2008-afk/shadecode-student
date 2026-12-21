@@ -94,6 +94,22 @@ describe("account erasure sync quiescence", () => {
     expect(source).toContain('Pausing offline sync requires an exact owner ID');
     expect(source).toContain('Resuming offline sync requires an exact owner ID');
   });
+
+  it("holds a same-origin Web Lock across erasure so other tabs cannot start sync", () => {
+    const source = readFileSync(path.join(process.cwd(), "src/lib/offline/sync.ts"), "utf8");
+    expect(source).toContain("shadecode:offline-sync:");
+    expect(source).toContain("locks.request(this.ownerLockName(ownerId)");
+    expect(source).toContain("await new Promise<void>((resolve) => this.ownerErasureReleases.set(ownerId, resolve))");
+    expect(source).toContain("this.ownerErasureReleases.get(ownerId)?.()");
+    expect(source).toContain("Cross-tab Web Locks are unavailable; account erasure is blocked");
+  });
+
+  it("runs each sync pass under the same owner lock and rechecks the authenticated account", () => {
+    const source = readFileSync(path.join(process.cwd(), "src/lib/offline/sync.ts"), "utf8");
+    expect(source).toContain("locks.request(this.ownerLockName(initialAuth.user.id), run)");
+    expect(source).toContain("auth.user.id !== initialAuth.user.id");
+    expect(source).toContain("this.pausedOwners.has(initialAuth.user.id)");
+  });
 });
 
 describe("project reconnect sync safety", () => {
