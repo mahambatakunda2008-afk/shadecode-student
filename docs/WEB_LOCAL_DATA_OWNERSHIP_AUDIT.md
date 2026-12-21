@@ -60,9 +60,7 @@ The primary durable sync path in `src/lib/offline/mutationQueue.ts` is a differe
 1. Complete a repository-wide call-site trace for the legacy `syncQueue.ts` exports, including dynamic imports and indirect re-exports.
 2. Design safe owner migrations for StudySpace work/session records and ShadeNet research-memory records before adding them to account erasure.
 3. Trace Cortex runtime cache keys to determine whether any entries contain account-specific data.
-4. Continue scanning the remaining browser persistence modules and confirm any new owner-indexed stores are included in the coordinator.
-3. Continue checking less-obvious browser stores and ensure each newly discovered owner-scoped store is included in `eraseAccountLocalData(userId)` with an exact-owner cleanup primitive.
-4. Keep server-side deletion, storage-object ownership, browser backups and any external provider data as separate inventory tracks. This browser-local audit does not certify those systems.
+5. Keep server-side deletion, storage-object ownership, browser backups and any external provider data as separate inventory tracks. This browser-local audit does not certify those systems.
 
 ## Safety rule
 
