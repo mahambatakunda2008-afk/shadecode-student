@@ -210,3 +210,15 @@ Implementation commits: relationship/role triggers `d17a1f0`, fixture `ff70601`,
 The latest relevant workflow batch at head `c1fee26018f1ec663891120f199af4ac00662496` included the database write-barrier contract, CI, and typecheck, all queued at the last check. The documentation/header-only commit after that did not change executable behavior. No pass is claimed for these new tests yet.
 
 **Production boundary:** these are draft-branch changes only. The live Supabase database still has not received the lifecycle triggers or function overrides. No account freeze/deletion or production data change occurred.
+
+
+### Conversation participants are fenced as a pair
+
+A final shared-record pass found that a teacher could start or reply to a conversation involving a learner whose account was already frozen. The initiating teacher's lock alone was not enough because the learner is the other owner of the shared communication history.
+
+The draft migration now adds `lock_active_account_pair_for_write(uuid)`, which takes both account locks in deterministic order and rejects the write if either participant is frozen:
+- `start_teacher_learner_conversation` locks the teacher and target learner before creating the conversation.
+- `reply_teacher_learner_conversation` locks both participants before inserting a message.
+- `mark_teacher_learner_messages_read` remains actor-scoped: it changes read state for the active participant but does not create a new message.
+
+The write-barrier contract now checks the pair helper rejects an active user attempting a new conversation with a frozen participant, and source-asserts both conversation write RPCs use the pair lock. Test commit: `78e6afa9802c710b878839f8d392438d452bf40a`. These checks are queued, not yet passed.
