@@ -4,7 +4,6 @@ import { createProjectSnapshot } from "./recovery";
 import { queueProjectDelete, queueProjectUpsert } from "./sharedSync";
 import { buildProjectWorkPlan } from "./workPlanBuilder";
 
-const LEGACY_STORAGE_KEY = "shadecode-project-studio-v1";
 const STORAGE_PREFIX = "shadecode:project-studio:v2:";
 
 function requireOwner(ownerId: string): void {
@@ -63,7 +62,7 @@ export async function saveProjectsLocal(projects: StudentProject[], ownerId: str
   for (const project of ownedProjects) {
     await createProjectSnapshot(ownerId, project, "autosave");
     await atomicallySaveProject(ownerId, project);
-    await queueProjectUpsert(project);
+    await queueProjectUpsert(ownerId, project);
   }
   writeOwnedCache(ownerId, ownedProjects);
 }
@@ -75,7 +74,7 @@ export async function deleteProjectLocal(ownerId: string, project: StudentProjec
   await atomicallyDeleteProject(ownerId, project.id);
   const remaining = (await listOwnedProjects(ownerId)).filter((item) => item.id !== project.id);
   writeOwnedCache(ownerId, remaining);
-  await queueProjectDelete(project.id);
+  await queueProjectDelete(ownerId, project.id);
 }
 
 export function createProject(input: {
