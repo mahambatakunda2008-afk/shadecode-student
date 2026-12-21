@@ -168,7 +168,19 @@ begin
   begin
     insert into public.paper_learning_transfer_questions(id,user_id) values('0283ebc4-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
   exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
-  if v_failed <> 38 then raise exception 'Expected thirty-eight frozen write rejections, got %',v_failed; end if;
+  begin
+    insert into public.exam_submission_ledger(id,user_id) values('02857260-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.exam_result_questions(id,user_id) values('02857261-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.native_exam_attempts(id,user_id) values('02857262-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.native_exam_papers(id,user_id) values('02857263-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  if v_failed <> 42 then raise exception 'Expected forty-two frozen write rejections, got %',v_failed; end if;
 end $barrier$;
 
 -- B is unaffected.
