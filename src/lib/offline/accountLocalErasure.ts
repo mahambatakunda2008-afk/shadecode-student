@@ -1,0 +1,45 @@
+/**
+ * Explicit local-device erasure primitives for a future account-deletion flow.
+ * This is not called by ordinary sign-out. It removes only rows with a verified
+ * owner key and reports legacy stores whose ownership cannot be established.
+ */
+import { localFirstDB } from "@/lib/local-first/db";
+import { mutationQueue } from "./mutationQueue";
+import { offlineStorage } from "./storage";
+import { clearLocalLearnerMemory } from "@/lib/cortex/localLearnerMemory";
+
+export interface LocalAccountErasureReport {
+  localFirstRecords: number;
+  localFirstOperations: number;
+  localFirstConflicts: number;
+  queuedMutations: number;
+  offlineStorageRecords: number;
+  unresolvedStores: string[];
+}
+
+export async function eraseAccountLocalData(userId: string): Promise<LocalAccountErasureReport> {
+  if (!userId) throw new Error("Local account erasure requires an exact account ID");
+
+  // Run independent owner-indexed stores in parallel. Each store performs its
+  // deletes in a single IndexedDB read/write transaction.
+  const [localFirst, queuedMutations, offline] = await Promise.all([
+    localFirstDB.clearUser(userId),
+    mutationQueue.clearOwner(userId),
+    offlineStorage.clearUser(userId),
+  ]);
+
+  clearLocalLearnerMemory(userId);
+  try { localStorage.removeItem(`shadecode:profile:${userId}`); } catch {}
+
+  return {
+    ...localFirst,
+    queuedMutations,
+    offlineStorageRecords: offline.deleted,
+    unresolvedStores: [
+      "shadecode-student-local/projects: legacy StudentProject records have no owner field and cannot be safely attributed.",
+      "shadecode:cortex:learner-memory:v1: legacy unscoped memory is intentionally not copied or deleted because its owner is unknown.",
+      "In-flight network requests: caller must stop/wait for sync before invoking this local erasure primitive.",
+      "Service-worker/browser caches and device backups require separate verified cleanup.",
+    ],
+  };
+}
