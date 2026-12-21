@@ -123,7 +123,22 @@ begin
     insert into public.native_lesson_changes(user_id,subject_id,lesson_id,deleted)
     values('10000000-0000-0000-0000-000000000001','24000000-0000-0000-0000-000000000010','25000000-0000-0000-0000-000000000011',true);
   exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
-  if v_failed <> 23 then raise exception 'Expected twenty-three frozen write rejections, got %',v_failed; end if;
+  begin
+    insert into public.academic_contexts(id,user_id) values('0280de80-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.daily_focus(id,user_id) values('0280de81-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.study_plans(id,user_id) values('0280de82-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.cortex_memory(id,user_id) values('0280de83-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.user_cortex(id,user_id) values('0280de84-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  if v_failed <> 28 then raise exception 'Expected twenty-eight frozen write rejections, got %',v_failed; end if;
 end $barrier$;
 
 -- B is unaffected.
