@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, CheckCircle2, ClipboardList, Lightbulb, Plus, ShieldCheck, Wand2 } from "lucide-react";
-import { useParams } from "next/navigation";
+import { useParams } from "next/navigation";\nimport { useUser } from "@/contexts/UserContext";
 import { buildInitialWorkPlan, loadProjectsLocalFirst, saveProjectsLocal } from "@/lib/projects/store";
 import { ProjectEvidenceType, ProjectOutline, StudentProject } from "@/lib/projects/types";
 import { inspectProjectIntegrity } from "@/lib/projects/projectIntegrity";
@@ -33,11 +33,11 @@ export default function ProjectWorkspacePage() {
 
   useEffect(() => {
     let active = true;
-    void loadProjectsLocalFirst().then((items) => {
+    if (!ownerId) { setLoaded(true); return () => { active = false; }; }\n    void loadProjectsLocalFirst(ownerId).then((items) => {
       if (active) { setProjects(items); setLoaded(true); }
     }).catch(() => { if (active) setLoaded(true); });
     return () => { active = false; };
-  }, []);
+  }, [ownerId]);
 
   const project = projects.find((item) => item.id === params.id);
   const stageIndex = useMemo(() => project ? Math.max(0, project.stages.findIndex((stage) => stage.id === project.currentStageId)) : 0, [project]);
@@ -55,7 +55,7 @@ export default function ProjectWorkspacePage() {
 
   async function persist(updated: StudentProject[]) {
     setProjects(updated);
-    try { await saveProjectsLocal(updated); } catch (error) { console.error("[Project Studio] local save failed", error); }
+    if (!ownerId) return;\n    try { await saveProjectsLocal(updated, ownerId); } catch (error) { console.error("[Project Studio] local save failed", error); }
   }
 
   function addEvidence(event: FormEvent<HTMLFormElement>) {
