@@ -43,10 +43,22 @@ export interface LocalAccountErasureReport {
   markingResourceReviewDrafts: number | null;
   cachedVerifyResults: number | null;
   verifyLearnerModelCleared: boolean;
+  examWorkspaceCacheCleared: boolean;
   offlineStorage: { lessons: number; notes: number; quizzes: number; progress: number; tasks: number; subjects: number } | null;
   serviceWorkerCachesCleared: boolean;
   failures: string[];
   unresolvedStores: string[];
+}
+
+function clearExamWorkspaceCache(userId: string): boolean {
+  if (typeof window === "undefined") return false;
+  const key = `shadecode-exam-workspace:${userId}`;
+  try {
+    window.localStorage.removeItem(key);
+    return window.localStorage.getItem(key) === null;
+  } catch {
+    return false;
+  }
 }
 
 function errorMessage(value: unknown): string {
@@ -60,7 +72,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
   // to finish before any owner-scoped data is removed.
   await offlineSync.pauseForAccountErasure(userId);
 
-  const [localFirstResult, mutationResult, offlineResult, cortexResult, dashboardResult, projectResult, offlineProjectResult, recoveryResult, projectCacheResult, genericProjectResult, baselineResult, verifyArtifactsResult, importedResourcesResult, reviewDraftsResult, cachedResultsResult, learnerModelResult, workerResult] = await Promise.allSettled([
+  const [localFirstResult, mutationResult, offlineResult, cortexResult, dashboardResult, projectResult, offlineProjectResult, recoveryResult, projectCacheResult, genericProjectResult, baselineResult, verifyArtifactsResult, importedResourcesResult, reviewDraftsResult, cachedResultsResult, learnerModelResult, examWorkspaceResult, workerResult] = await Promise.allSettled([
     localFirstDB.clearUser(userId),
     mutationQueue.clearOwner(userId),
     offlineStorage.clearUser(userId),
@@ -77,6 +89,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
     clearMarkingResourceReviewDrafts(userId),
     clearCachedVerifyResults(userId),
     Promise.resolve().then(() => clearVerifyLearnerModel(userId)),
+    Promise.resolve().then(() => clearExamWorkspaceCache(userId)),
     clearAccountServiceWorkerData(),
   ]);
   // Release the exclusive lock, but keep the durable marker and in-page pause.
@@ -99,6 +112,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
   const markingResourceReviewDrafts = reviewDraftsResult.status === "fulfilled" ? reviewDraftsResult.value : null;
   const cachedVerifyResults = cachedResultsResult.status === "fulfilled" ? cachedResultsResult.value : null;
   const verifyLearnerModelCleared = learnerModelResult.status === "fulfilled" && learnerModelResult.value;
+  const examWorkspaceCacheCleared = examWorkspaceResult.status === "fulfilled" && examWorkspaceResult.value;
   const serviceWorkerCachesCleared = workerResult.status === "fulfilled" && workerResult.value;
   const failures: string[] = [];
   if (localFirstResult.status === "rejected") failures.push(`Local-first store cleanup: ${errorMessage(localFirstResult.reason)}`);
@@ -117,6 +131,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
   if (reviewDraftsResult.status === "rejected") failures.push(`Marking resource review cleanup: ${errorMessage(reviewDraftsResult.reason)}`);
   if (cachedResultsResult.status === "rejected") failures.push(`Verify result cache cleanup: ${errorMessage(cachedResultsResult.reason)}`);
   if (learnerModelResult.status === "rejected" || !verifyLearnerModelCleared) failures.push("Verify learner model cache was not confirmed cleared");
+  if (examWorkspaceResult.status === "rejected" || !examWorkspaceCacheCleared) failures.push("Account-scoped exam workspace cache was not confirmed cleared");
   if (workerResult.status === "rejected") failures.push(`Service-worker cache cleanup: ${errorMessage(workerResult.reason)}`);
   if (!serviceWorkerCachesCleared) failures.push("Service-worker private caches were not confirmed cleared");
 
@@ -151,6 +166,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
     markingResourceReviewDrafts,
     cachedVerifyResults,
     verifyLearnerModelCleared,
+    examWorkspaceCacheCleared,
     offlineStorage: offline,
     serviceWorkerCachesCleared,
     failures,
