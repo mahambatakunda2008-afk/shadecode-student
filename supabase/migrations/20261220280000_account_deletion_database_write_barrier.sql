@@ -1233,3 +1233,540 @@ revoke all on function public.enforce_user_role_account_deletion_barrier() from 
 drop trigger if exists account_deletion_write_barrier on public.user_roles;
 create trigger account_deletion_write_barrier before insert or update on public.user_roles
 for each row execute function public.enforce_user_role_account_deletion_barrier();
+
+
+-- Shared school/institution RPCs must reject a frozen initiating account.
+create or replace function public.lock_active_account_for_write()
+returns void
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $fn$
+declare
+  v_user uuid := auth.uid();
+begin
+  if v_user is null then raise exception 'Authentication required'; end if;
+  perform pg_advisory_xact_lock(hashtextextended(v_user::text,928374));
+  if exists(select 1 from public.account_deletion_lifecycle d where d.user_id=v_user and d.state='frozen') then
+    raise exception using errcode='P0001',message='Account is frozen';
+  end if;
+end;
+$fn$;
+revoke all on function public.lock_active_account_for_write() from public,anon;
+grant execute on function public.lock_active_account_for_write() to authenticated;
+
+-- Account lifecycle fence: this SECURITY DEFINER write path must lock and reject a frozen actor.
+CREATE OR REPLACE FUNCTION public.create_institution_group(p_institution_id uuid, p_name text, p_group_type text, p_parent_group_id uuid DEFAULT NULL::uuid)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_group_id uuid;
+begin
+  perform public.lock_active_account_for_write();
+    if auth.uid() is null then raise exception 'Authentication required' using errcode = '28000'; end if;
+    if length(btrim(coalesce(p_name, ''))) not between 2 and 100 then
+        raise exception 'Group name must contain 2 to 100 characters' using errcode = '22023';
+    end if;
+    if p_group_type is null or p_group_type not in ('class','cohort','department','programme','course','club','study_group','other') then
+        raise exception 'Unsupported group type' using errcode = '22023';
+    end if;
+    if not exists (
+        select 1 from public.platform_institution_members im
+        where im.institution_id = p_institution_id and im.user_id = auth.uid()
+          and im.status = 'active' and im.membership_role = 'administrator'
+    ) then raise exception 'Institution administrator access required' using errcode = '42501'; end if;
+    if p_parent_group_id is not null and not exists (
+        select 1 from public.platform_groups g where g.id = p_parent_group_id and g.institution_id = p_institution_id
+    ) then raise exception 'Parent group must belong to the same institution' using errcode = '22023'; end if;
+
+    insert into public.platform_groups(institution_id, parent_group_id, name, group_type)
+    values (p_institution_id, p_parent_group_id, btrim(p_name), p_group_type)
+    returning id into v_group_id;
+
+    insert into public.platform_group_members(group_id, user_id, membership_role, status)
+    values (v_group_id, auth.uid(), 'administrator', 'active')
+    on conflict (group_id, user_id) do update
+       set membership_role = 'administrator', status = 'active', updated_at = now();
+    return v_group_id;
+end;
+$function$
+
+
+-- Account lifecycle fence: this SECURITY DEFINER write path must lock and reject a frozen actor.
+CREATE OR REPLACE FUNCTION public.create_school_institution(p_name text, p_institution_type text DEFAULT 'school'::text, p_country_code text DEFAULT NULL::text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'auth', 'pg_temp'
+AS $function$
+declare
+    v_user_id uuid := auth.uid();
+    v_institution_id uuid;
+    v_name text := btrim(coalesce(p_name, ''));
+    v_type text := lower(btrim(coalesce(p_institution_type, 'school')));
+    v_country text := upper(btrim(coalesce(p_country_code, '')));
+begin
+  perform public.lock_active_account_for_write();
+    if v_user_id is null then
+        raise exception 'Authentication required' using errcode = '28000';
+    end if;
+    if length(v_name) not between 2 and 120 then
+        raise exception 'Institution name must contain 2 to 120 characters' using errcode = '22023';
+    end if;
+    if v_type not in ('school','university','polytechnic','college','tvet','vocational','training','organization') then
+        raise exception 'Unsupported institution type' using errcode = '22023';
+    end if;
+    if v_country <> '' and v_country !~ '^[A-Z]{2}$' then
+        raise exception 'Country code must be a two-letter ISO code' using errcode = '22023';
+    end if;
+
+    perform 1 from auth.users u
+    where u.id = v_user_id and u.email_confirmed_at is not null
+    for update;
+    if not found then
+        raise exception 'Verify your email address before creating an institution' using errcode = '42501';
+    end if;
+
+    if exists (
+        select 1 from public.platform_institution_members im
+        where im.user_id = v_user_id and im.membership_role = 'administrator' and im.status = 'active'
+    ) then
+        raise exception 'This account already administers an institution' using errcode = '23505';
+    end if;
+
+    insert into public.platform_institutions(name, institution_type, country_code, metadata)
+    values (
+        v_name, v_type, nullif(v_country, ''),
+        jsonb_build_object('created_by', v_user_id, 'created_via', 'self_service')
+    )
+    returning id into v_institution_id;
+
+    insert into public.platform_institution_members(institution_id, user_id, membership_role, status)
+    values (v_institution_id, v_user_id, 'administrator', 'active');
+
+    return v_institution_id;
+end;
+$function$
+
+
+-- Account lifecycle fence: this SECURITY DEFINER write path must lock and reject a frozen actor.
+CREATE OR REPLACE FUNCTION public.mark_teacher_learner_messages_read(p_conversation_id uuid)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_user uuid:=auth.uid(); v_count integer;
+begin
+  perform public.lock_active_account_for_write();
+ if v_user is null then raise exception 'Authentication required'; end if;
+ if not exists(select 1 from public.teacher_learner_conversations where id=p_conversation_id and (teacher_id=v_user or learner_id=v_user)) then raise exception 'Conversation not found or access denied'; end if;
+ update public.teacher_learner_messages set read_at=now() where conversation_id=p_conversation_id and sender_id<>v_user and read_at is null;
+ get diagnostics v_count=row_count;
+ update public.app_notifications set read_at=now() where user_id=v_user and read_at is null and metadata->>'conversationId'=p_conversation_id::text;
+ return v_count;
+end $function$
+
+
+-- Account lifecycle fence: this SECURITY DEFINER write path must lock and reject a frozen actor.
+CREATE OR REPLACE FUNCTION public.publish_school_announcement(p_institution_id uuid, p_title text, p_body text, p_group_id uuid DEFAULT NULL::uuid, p_priority text DEFAULT 'normal'::text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_user_id uuid := auth.uid();
+  v_announcement_id uuid;
+  v_role text;
+begin
+  perform public.lock_active_account_for_write();
+  if v_user_id is null then
+    raise exception 'Authentication required';
+  end if;
+  if char_length(btrim(coalesce(p_title,''))) not between 3 and 180 then
+    raise exception 'Announcement title must be 3 to 180 characters';
+  end if;
+  if char_length(btrim(coalesce(p_body,''))) not between 1 and 8000 then
+    raise exception 'Announcement body must be 1 to 8000 characters';
+  end if;
+  if coalesce(p_priority,'normal') not in ('normal','high','urgent') then
+    raise exception 'Invalid announcement priority';
+  end if;
+
+  select membership_role into v_role
+  from public.platform_institution_members
+  where institution_id = p_institution_id
+    and user_id = v_user_id
+    and status = 'active';
+
+  if v_role is null then
+    raise exception 'Active institution membership required';
+  end if;
+
+  if p_group_id is null then
+    if v_role not in ('administrator','staff') then
+      raise exception 'Only institution administrators or staff can publish institution-wide announcements';
+    end if;
+  else
+    if not exists (
+      select 1
+      from public.platform_groups g
+      join public.platform_group_members gm on gm.group_id = g.id
+      where g.id = p_group_id
+        and g.institution_id = p_institution_id
+        and gm.user_id = v_user_id
+        and gm.status = 'active'
+        and gm.membership_role in ('teacher','administrator')
+    ) and v_role not in ('administrator','staff') then
+      raise exception 'Active teacher membership in the target group is required';
+    end if;
+  end if;
+
+  insert into public.school_announcements
+    (institution_id, group_id, author_id, title, body, priority)
+  values
+    (p_institution_id, p_group_id, v_user_id, btrim(p_title), btrim(p_body), coalesce(p_priority,'normal'))
+  returning id into v_announcement_id;
+
+  if p_group_id is null then
+    insert into public.school_announcement_recipients (announcement_id, user_id)
+    select v_announcement_id, im.user_id
+    from public.platform_institution_members im
+    where im.institution_id = p_institution_id
+      and im.status = 'active'
+      and im.user_id <> v_user_id
+    on conflict do nothing;
+  else
+    insert into public.school_announcement_recipients (announcement_id, user_id)
+    select v_announcement_id, gm.user_id
+    from public.platform_group_members gm
+    where gm.group_id = p_group_id
+      and gm.status = 'active'
+      and gm.user_id <> v_user_id
+    on conflict do nothing;
+  end if;
+
+  return v_announcement_id;
+end;
+$function$
+
+
+-- Account lifecycle fence: this SECURITY DEFINER write path must lock and reject a frozen actor.
+CREATE OR REPLACE FUNCTION public.redeem_teacher_invite(invite_code text)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_invite uuid;
+  v_role uuid;
+begin
+  perform public.lock_active_account_for_write();
+  if auth.uid() is null then
+    raise exception 'redeem_teacher_invite: unauthenticated call';
+  end if;
+
+  update public.teacher_invites
+     set used_by = auth.uid(), used_at = now()
+   where code_hash = encode(sha256(convert_to(invite_code, 'utf8')), 'hex')
+     and used_at is null
+     and expires_at > now()
+  returning id into v_invite;
+
+  if v_invite is null then
+    return false;
+  end if;
+
+  select id into v_role from public.roles where name = 'teacher';
+  if v_role is null then
+    raise exception 'redeem_teacher_invite: teacher role missing';
+  end if;
+
+  insert into public.user_roles (user_id, role_id, assigned_by)
+  values (auth.uid(), v_role, (select created_by from public.teacher_invites where id = v_invite))
+  on conflict (user_id, role_id) do nothing;
+
+  return true;
+end;
+$function$
+
+
+-- Account lifecycle fence: this SECURITY DEFINER write path must lock and reject a frozen actor.
+CREATE OR REPLACE FUNCTION public.reply_teacher_learner_conversation(p_conversation_id uuid, p_body text, p_message_kind text DEFAULT 'message'::text, p_context_label text DEFAULT NULL::text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_user_id uuid := auth.uid();
+  v_message_id uuid;
+  v_conversation public.teacher_learner_conversations%rowtype;
+begin
+  perform public.lock_active_account_for_write();
+  if v_user_id is null then raise exception 'Authentication required'; end if;
+  if char_length(btrim(coalesce(p_body,''))) not between 1 and 8000 then raise exception 'Message must be 1 to 8000 characters'; end if;
+  if coalesce(p_message_kind,'message') not in ('message','feedback','question','work_review','check_in','next_steps') then raise exception 'Invalid message type'; end if;
+
+  select * into v_conversation
+  from public.teacher_learner_conversations
+  where id = p_conversation_id
+    and (teacher_id = v_user_id or learner_id = v_user_id)
+  for update;
+  if not found then raise exception 'Conversation not found or access denied'; end if;
+  if v_conversation.status <> 'open' then raise exception 'This conversation is not open for replies'; end if;
+
+  insert into public.teacher_learner_messages
+    (conversation_id, sender_id, message_kind, body, context_label)
+  values
+    (p_conversation_id, v_user_id, coalesce(p_message_kind,'message'),
+     btrim(p_body), nullif(btrim(coalesce(p_context_label,'')),''))
+  returning id into v_message_id;
+
+  update public.teacher_learner_conversations
+  set last_message_at = now(), updated_at = now()
+  where id = p_conversation_id;
+  return v_message_id;
+end;
+$function$
+
+
+-- Account lifecycle fence: this SECURITY DEFINER write path must lock and reject a frozen actor.
+CREATE OR REPLACE FUNCTION public.save_school_attendance(p_institution_id uuid, p_group_id uuid, p_attendance_date date, p_records jsonb, p_subject text DEFAULT ''::text, p_notes text DEFAULT ''::text, p_publish boolean DEFAULT false)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+    v_user_id uuid := auth.uid();
+    v_session_id uuid;
+    v_is_admin boolean;
+    v_expected_count integer;
+    v_record_count integer;
+    v_distinct_count integer;
+    v_record jsonb;
+    v_learner_id uuid;
+    v_status text;
+    v_subject text := btrim(coalesce(p_subject, ''));
+    v_notes text := btrim(coalesce(p_notes, ''));
+    v_publish boolean := coalesce(p_publish, false);
+begin
+  perform public.lock_active_account_for_write();
+    if v_user_id is null then raise exception 'Authentication required' using errcode = '28000'; end if;
+    if p_attendance_date is null or p_attendance_date > current_date + 1 or p_attendance_date < current_date - 366 then
+        raise exception 'Attendance date must be within the last 366 days and no more than one day ahead' using errcode = '22023';
+    end if;
+    if length(v_subject) > 100 or length(v_notes) > 1000 then
+        raise exception 'Subject or notes exceed the allowed length' using errcode = '22023';
+    end if;
+    if p_records is null or jsonb_typeof(p_records) <> 'array' then
+        raise exception 'Attendance records must be a JSON array' using errcode = '22023';
+    end if;
+    v_record_count := jsonb_array_length(p_records);
+    if v_record_count < 1 or v_record_count > 500 then
+        raise exception 'Attendance must include between 1 and 500 learners' using errcode = '22023';
+    end if;
+    if not exists (
+        select 1 from public.platform_groups g
+        where g.id = p_group_id and g.institution_id = p_institution_id
+    ) then raise exception 'Group does not belong to this institution' using errcode = '22023'; end if;
+
+    select exists (
+        select 1 from public.platform_institution_members im
+        where im.institution_id = p_institution_id and im.user_id = v_user_id
+          and im.status = 'active' and im.membership_role in ('administrator','staff')
+    ) into v_is_admin;
+
+    if not v_is_admin and (
+        not exists (
+            select 1 from public.platform_institution_members im
+            where im.institution_id = p_institution_id and im.user_id = v_user_id
+              and im.status = 'active' and im.membership_role in ('teacher','tutor')
+        )
+        or not exists (
+            select 1 from public.platform_group_members gm
+            where gm.group_id = p_group_id and gm.user_id = v_user_id
+              and gm.status = 'active' and gm.membership_role in ('teacher','tutor')
+        )
+    ) then raise exception 'Active teacher or administrator access to this group is required' using errcode = '42501'; end if;
+
+    select count(*) into v_expected_count
+    from public.platform_group_members gm
+    where gm.group_id = p_group_id and gm.status = 'active' and gm.membership_role = 'student';
+
+    select count(distinct e.value->>'user_id') into v_distinct_count
+    from jsonb_array_elements(p_records) e;
+    if v_distinct_count <> v_record_count or v_record_count <> v_expected_count then
+        raise exception 'Provide exactly one attendance status for every active learner in this group' using errcode = '22023';
+    end if;
+
+    insert into public.school_attendance_sessions as existing(
+        institution_id, group_id, attendance_date, subject, notes, status,
+        created_by, updated_by, published_at
+    )
+    values (
+        p_institution_id, p_group_id, p_attendance_date, v_subject, v_notes,
+        case when v_publish then 'published' else 'draft' end,
+        v_user_id, v_user_id, case when v_publish then now() else null end
+    )
+    on conflict (group_id, attendance_date, subject) do update
+       set notes = excluded.notes,
+           status = case when v_publish then 'published' else existing.status end,
+           updated_by = v_user_id,
+           updated_at = now(),
+           published_at = case when v_publish then coalesce(existing.published_at, now())
+                               else existing.published_at end
+    returning id into v_session_id;
+
+    for v_record in select value from jsonb_array_elements(p_records)
+    loop
+        begin
+            v_learner_id := (v_record->>'user_id')::uuid;
+        exception when others then
+            raise exception 'Each attendance record must contain a valid user_id' using errcode = '22023';
+        end;
+        v_status := v_record->>'status';
+        if v_status is null or v_status not in ('present','absent','late','excused') then
+            raise exception 'Attendance status must be present, absent, late or excused' using errcode = '22023';
+        end if;
+        if not exists (
+            select 1 from public.platform_group_members gm
+            where gm.group_id = p_group_id and gm.user_id = v_learner_id
+              and gm.status = 'active' and gm.membership_role = 'student'
+        ) then raise exception 'Attendance can only be recorded for active learners in this group' using errcode = '42501'; end if;
+
+        insert into public.school_attendance_records(
+            session_id, learner_id, attendance_status, note, marked_by
+        )
+        values (
+            v_session_id, v_learner_id, v_status, left(coalesce(v_record->>'note',''), 1000), v_user_id
+        )
+        on conflict (session_id, learner_id) do update
+           set attendance_status = excluded.attendance_status,
+               note = excluded.note,
+               marked_by = v_user_id,
+               updated_at = now();
+    end loop;
+
+    if v_publish then
+        insert into public.app_notifications(
+            user_id, type, priority, title, body, href, expires_at, metadata, dedupe_key
+        )
+        select r.learner_id, 'attendance', 'normal', 'Attendance recorded',
+               'Your attendance for ' || to_char(p_attendance_date, 'DD Mon YYYY') || ' has been recorded.',
+               '/notifications', now() + interval '30 days',
+               jsonb_build_object('institution_id', p_institution_id, 'group_id', p_group_id, 'session_id', v_session_id),
+               'school-attendance:' || v_session_id::text || ':' || r.learner_id::text
+        from public.school_attendance_records r
+        where r.session_id = v_session_id
+        on conflict do nothing;
+    end if;
+    return v_session_id;
+end;
+$function$
+
+
+-- Account lifecycle fence: this SECURITY DEFINER write path must lock and reject a frozen actor.
+CREATE OR REPLACE FUNCTION public.set_institution_group_member(p_institution_id uuid, p_group_id uuid, p_user_id uuid, p_membership_role text, p_status text DEFAULT 'active'::text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  perform public.lock_active_account_for_write();
+    if auth.uid() is null then raise exception 'Authentication required' using errcode = '28000'; end if;
+    if not exists (
+        select 1 from public.platform_institution_members im
+        where im.institution_id = p_institution_id and im.user_id = auth.uid()
+          and im.status = 'active' and im.membership_role = 'administrator'
+    ) then raise exception 'Institution administrator access required' using errcode = '42501'; end if;
+    if not exists (select 1 from public.platform_groups g where g.id = p_group_id and g.institution_id = p_institution_id) then
+        raise exception 'Group does not belong to this institution' using errcode = '22023';
+    end if;
+    if p_membership_role is null or p_membership_role not in ('student','teacher','parent','guardian','tutor','administrator','staff') then
+        raise exception 'Unsupported group role' using errcode = '22023';
+    end if;
+    if p_status is null or p_status not in ('pending','active','suspended','revoked') then
+        raise exception 'Unsupported membership status' using errcode = '22023';
+    end if;
+    if not exists (
+        select 1 from public.platform_institution_members im
+        where im.institution_id = p_institution_id and im.user_id = p_user_id
+          and im.status = 'active' and im.membership_role = p_membership_role
+    ) then raise exception 'User must have a matching active institution membership first' using errcode = '22023'; end if;
+
+    insert into public.platform_group_members(group_id, user_id, membership_role, status)
+    values (p_group_id, p_user_id, p_membership_role, p_status)
+    on conflict (group_id, user_id) do update
+       set membership_role = excluded.membership_role, status = excluded.status, updated_at = now();
+end;
+$function$
+
+
+-- Account lifecycle fence: this SECURITY DEFINER write path must lock and reject a frozen actor.
+CREATE OR REPLACE FUNCTION public.set_institution_member(p_institution_id uuid, p_user_id uuid, p_membership_role text, p_status text DEFAULT 'active'::text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  perform public.lock_active_account_for_write();
+    if auth.uid() is null then raise exception 'Authentication required' using errcode = '28000'; end if;
+    if not exists (
+        select 1 from public.platform_institution_members im
+        where im.institution_id = p_institution_id and im.user_id = auth.uid()
+          and im.status = 'active' and im.membership_role = 'administrator'
+    ) then raise exception 'Institution administrator access required' using errcode = '42501'; end if;
+    if p_membership_role is null or p_membership_role not in ('student','teacher','parent','guardian','tutor','administrator','staff','content_author') then
+        raise exception 'Unsupported institution role' using errcode = '22023';
+    end if;
+    if p_status is null or p_status not in ('pending','active','suspended','revoked') then
+        raise exception 'Unsupported membership status' using errcode = '22023';
+    end if;
+    if not exists (select 1 from auth.users u where u.id = p_user_id) then
+        raise exception 'User account not found' using errcode = 'P0002';
+    end if;
+    if p_user_id = auth.uid() and (p_membership_role <> 'administrator' or p_status <> 'active') then
+        raise exception 'You cannot remove or downgrade your own active administrator access'
+            using errcode = '42501';
+    end if;
+
+    insert into public.platform_institution_members(institution_id, user_id, membership_role, status)
+    values (p_institution_id, p_user_id, p_membership_role, p_status)
+    on conflict (institution_id, user_id) do update
+       set membership_role = excluded.membership_role, status = excluded.status, updated_at = now();
+end;
+$function$
+
+
+-- Account lifecycle fence: this SECURITY DEFINER write path must lock and reject a frozen actor.
+CREATE OR REPLACE FUNCTION public.start_teacher_learner_conversation(p_institution_id uuid, p_group_id uuid, p_learner_id uuid, p_body text, p_message_kind text DEFAULT 'message'::text, p_subject text DEFAULT NULL::text, p_topic text DEFAULT NULL::text, p_context_label text DEFAULT NULL::text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_teacher uuid:=auth.uid(); v_id uuid; v_tr text; v_lr text;
+begin
+  perform public.lock_active_account_for_write();
+ if v_teacher is null then raise exception 'Authentication required'; end if;
+ if p_learner_id=v_teacher then raise exception 'A conversation must have two participants'; end if;
+ if char_length(btrim(coalesce(p_body,''))) not between 1 and 8000 then raise exception 'Message must be 1 to 8000 characters'; end if;
+ if coalesce(p_message_kind,'message') not in ('message','feedback','question','work_review','check_in','next_steps') then raise exception 'Invalid message type'; end if;
+ select membership_role into v_tr from public.platform_institution_members where institution_id=p_institution_id and user_id=v_teacher and status='active';
+ select membership_role into v_lr from public.platform_institution_members where institution_id=p_institution_id and user_id=p_learner_id and status='active';
+ if v_tr is null or v_tr not in ('teacher','tutor','administrator','staff') then raise exception 'An active teacher membership is required'; end if;
+ if v_lr is distinct from 'student' then raise exception 'The recipient must be an active learner in this institution'; end if;
+ if not exists(select 1 from public.platform_groups g join public.platform_group_members tm on tm.group_id=g.id join public.platform_group_members lm on lm.group_id=g.id where g.id=p_group_id and g.institution_id=p_institution_id and tm.user_id=v_teacher and tm.status='active' and tm.membership_role in ('teacher','tutor','administrator') and lm.user_id=p_learner_id and lm.status='active' and lm.membership_role='student') then raise exception 'Teacher and learner must share an active class or group'; end if;
+ insert into public.teacher_learner_conversations(institution_id,group_id,teacher_id,learner_id,subject,topic) values(p_institution_id,p_group_id,v_teacher,p_learner_id,nullif(btrim(coalesce(p_subject,'')),''),nullif(btrim(coalesce(p_topic,'')),'')) returning id into v_id;
+ insert into public.teacher_learner_messages(conversation_id,sender_id,message_kind,body,context_label) values(v_id,v_teacher,coalesce(p_message_kind,'message'),btrim(p_body),nullif(btrim(coalesce(p_context_label,'')),''));
+ return v_id;
+end $function$
+
