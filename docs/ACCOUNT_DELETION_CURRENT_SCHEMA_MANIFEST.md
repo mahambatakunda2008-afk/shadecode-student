@@ -785,6 +785,18 @@ The new migration `supabase/migrations/20261220280000_account_deletion_database_
 - `exam_result_questions`
 - `native_exam_attempts`
 - `native_exam_papers`
+- `cortex_generation_jobs`
+- `native_ai_generation_limits`
+- `app_notifications`
+- `push_device_tokens`
+- `notification_preferences`
+- `user_achievements`
+- `revision_queue`
+- `revisions`
+- `learning_paths`
+- `platform_channel_identities`
+- `platform_channel_link_codes`
+- `user_profiles`
 
 The live schema inspection confirmed that each table in this tranche has a canonical non-null `user_id` UUID column. The selected RLS/grant inspection confirmed authenticated direct-write paths for the primary and learner-progress tables, plus service-role writes for the derived projection/cache tables. This is not a claim that all personal-data writers or all 95 tables are covered. The shared `lesson_prerequisites` relation has no `user_id` and is not row-guarded; it is protected from client/service-role TRUNCATE by the global privilege revocation only.
 
@@ -807,7 +819,7 @@ New isolated PostgreSQL contract files:
 - `supabase/tests/account_deletion_write_barrier.test.sql`
 - `.github/workflows/account-deletion-write-barrier.yml`
 
-The test contract covers active authenticated writes, frozen insert/update/delete rejection across all forty-two guarded user-owned tables, global removal of existing public-schema TRUNCATE grants from anon/authenticated/service_role, unaffected account B, service-role writes for an active account, service-role rejection for a frozen account and derived-state writes, transaction-bound DELETE permission with an explicit assertion that the permit cannot UPDATE frozen rows, and a dblink race where an in-flight direct write holds the shared lock while freeze waits. An earlier 13-table contract passed at run `50719564412` / head `a7a4921`. The 23-table baseline contract, global and default-privilege TRUNCATE revocation, native lesson-change suppression, service-role permit and direct-write/freeze race **passed** in GitHub Actions run `50720237687` at head `fd7345b` on PostgreSQL 17. A further 19 UUID-owned academic, Cortex, paper-learning and exam tables have since been added, bringing the migration to 42 guarded tables. A 38-table contract passed in run `50720660178` at head `44211f2`. The full 42-table contract, including the final four table-specific frozen-write assertions, then **passed** in run `50720676764` at head `90de0ad` on PostgreSQL 17. A subsequent run at head `ec3caaa` adds active-account writes on two of the newly added tables and is still pending. This is isolated contract evidence only; the migration has not been applied to production and the complete 95-table/writer inventory remains blocked. Earlier runs exposed and corrected a missing derived-table fixture and PL/pgSQL quoting errors; those failures are not hidden or counted as passes.
+The test contract covers active authenticated writes, frozen insert/update/delete rejection across all fifty-four guarded user-owned tables, global removal of existing public-schema TRUNCATE grants from anon/authenticated/service_role, unaffected account B, service-role writes for an active account, service-role rejection for a frozen account and derived-state writes, transaction-bound DELETE permission with an explicit assertion that the permit cannot UPDATE frozen rows, and a dblink race where an in-flight direct write holds the shared lock while freeze waits. An earlier 13-table contract passed at run `50719564412` / head `a7a4921`. The 23-table baseline contract, global and default-privilege TRUNCATE revocation, native lesson-change suppression, service-role permit and direct-write/freeze race **passed** in GitHub Actions run `50720237687` at head `fd7345b` on PostgreSQL 17. A further 19 UUID-owned academic, Cortex, paper-learning and exam tables have since been added, bringing the migration to 42 guarded tables. A 38-table contract passed in run `50720660178` at head `44211f2`. The full 42-table contract, including the final four table-specific frozen-write assertions, then **passed** in run `50720676764` at head `90de0ad` on PostgreSQL 17. A subsequent run at head `ec3caaa` adds active-account writes on two of the newly added tables and is still pending. This is isolated contract evidence only; the migration has not been applied to production and the complete 95-table/writer inventory remains blocked. Earlier runs exposed and corrected a missing derived-table fixture and PL/pgSQL quoting errors; those failures are not hidden or counted as passes.
 
 The migration has not been applied to the live Supabase project. The SQL contract is an isolated fixture, not a production migration rehearsal. Before expanding the barrier, reconcile trigger ordering and cascade effects on the live schema, and verify every service-role writer. Do not add shared school records, published content, moderation records, platform receipts or unresolved tables to this trigger set.
 
@@ -815,7 +827,7 @@ This first tranche's isolated contract now exercises one direct-write/freeze ser
 
 The web focus-completion route and Cortex event ingress now translate the stable frozen-account database error into HTTP 423 `ACCOUNT_FROZEN`, including the separate mastery-projection path. This gives clients a terminal lifecycle signal instead of treating a frozen account as a generic retryable server error.
 
-Status: **IMPLEMENTED IN BRANCH; 42-TABLE CONTRACT PASSED; NOT DEPLOYED; NOT A COMPLETE ACCOUNT FREEZE**.
+Status: **IMPLEMENTED IN BRANCH; 42-TABLE CONTRACT PASSED; 54-TABLE CONTRACT PENDING; NOT DEPLOYED; NOT A COMPLETE ACCOUNT FREEZE**.
 
 
 ### 17.4 Existing trigger side effects that remain outside the barrier
