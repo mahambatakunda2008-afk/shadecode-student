@@ -28,7 +28,8 @@ CI is required for typecheck, lint, tests, build, and offline navigation. This d
 
 - The first CI run on the preceding commit exposed a TypeScript return-type error in `localFirstDB.clearUser`: its promise was declared as `Promise<void>` while the completion handler returned owner-scoped deletion counts.
 - Corrected the method to return the declared count object from the IndexedDB transaction. Fix commit: `85cca383a80f3373fb90564af84c878c8780b105`.
-- A fresh CI run for that fix has not yet appeared in the GitHub Actions run list. The fix is therefore not yet considered verified. The earlier typecheck and offline-navigation build failures must be cleared by a new run before this branch can be treated as validated.
+- The corrected branch subsequently passed the offline-navigation workflow on commit `85cca383a80f3373fb90564af84c878c8780b105`; the general CI workflow on that commit still failed and required further investigation.
+- The cross-tab lock implementation, its source-contract tests, and this documentation update were committed afterward. Fresh CI and offline-navigation runs for the newer head are queued and remain pending; the current branch is not yet considered fully validated.
 
 
 ## Cross-tab coordination milestone (2026-12-21)
