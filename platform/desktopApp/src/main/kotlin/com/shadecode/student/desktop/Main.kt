@@ -142,7 +142,7 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
         }
     }
 
-    LaunchedEffect(learnerId, services.learningRepository) {
+    LaunchedEffect(learnerId, services.learningRepository, services.studyPlanRepository) {
         val id = learnerId ?: return@LaunchedEffect
         val repository = services.learningRepository ?: return@LaunchedEffect
         val transitionTracker = NetworkAvailabilityTransitionTracker()
@@ -155,6 +155,7 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
                 syncBusy = true
                 try {
                     withContext(Dispatchers.IO) { repository.syncPendingProgress(id) }
+                    withContext(Dispatchers.IO) { services.studyPlanRepository?.syncPendingProgress(id) }
                     pendingSyncCount = withContext(Dispatchers.IO) {
                         services.localLearningStore.listPendingProgress(id).size
                     }
@@ -194,7 +195,10 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
             workspace = withContext(Dispatchers.IO) { repository.loadWorkspace(id) }
             // Retry any offline progress queue as soon as this learner has a usable session.
             if (progressSyncMutex.tryLock()) {
-                try { runCatching { repository.syncPendingProgress(id) } }
+                try {
+                    runCatching { repository.syncPendingProgress(id) }
+                    runCatching { services.studyPlanRepository?.syncPendingProgress(id) }
+                }
                 finally { progressSyncMutex.unlock() }
             }
             pendingSyncCount = withContext(Dispatchers.IO) {
@@ -326,6 +330,7 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
                                         runCatching {
                                             withContext(Dispatchers.IO) {
                                                 repository.syncPendingProgress(state.learner.id)
+                                            services.studyPlanRepository?.syncPendingProgress(state.learner.id)
                                             }
                                         }
                                         pendingSyncCount = withContext(Dispatchers.IO) {
