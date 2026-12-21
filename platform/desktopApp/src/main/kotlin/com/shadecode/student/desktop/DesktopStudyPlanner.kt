@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -37,6 +38,12 @@ import java.util.UUID
 import javax.swing.JFileChooser
 import java.io.File
 
+private fun CoroutineScope.launchLearnerOperation(
+    gate: DesktopLearnerOperationGate,
+    learnerId: String,
+    operation: suspend () -> Unit,
+) = launch { gate.runOrNull(learnerId, operation) }
+
 internal fun isWithinPlannerWeek(startsAtEpochMillis: Long, weekStart: LocalDate, zoneId: ZoneId): Boolean {
     val day = Instant.ofEpochMilli(startsAtEpochMillis).atZone(zoneId).toLocalDate()
     return !day.isBefore(weekStart) && !day.isAfter(weekStart.plusDays(6))
@@ -49,6 +56,7 @@ internal fun DesktopStudyPlanner(
     quickStore: FileStudyPlanStore,
     cloudRepository: DesktopStudyPlanRepository?,
     reminderStore: FileStudyReminderStore,
+    operationGate: DesktopLearnerOperationGate,
 ) {
     val scope = rememberCoroutineScope()
     val formatter = remember { DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm") }
@@ -82,6 +90,7 @@ internal fun DesktopStudyPlanner(
     }
 
     LaunchedEffect(learnerId, reminderStore) {
+        operationGate.runOrNull(learnerId) {
         reminderSessionIds = withContext(Dispatchers.IO) {
             reminderStore.list(learnerId).map { it.sessionId }.toSet()
         }
@@ -106,9 +115,11 @@ internal fun DesktopStudyPlanner(
             }
             delay(15_000)
         }
+        }
     }
 
     LaunchedEffect(learnerId, quickStore, cloudRepository) {
+        operationGate.runOrNull(learnerId) {
         loading = true
         try {
             cloudPlan = cloudRepository?.loadPlan(learnerId)
@@ -119,6 +130,7 @@ internal fun DesktopStudyPlanner(
             quickPlan = withContext(Dispatchers.IO) { quickStore.readPlan(learnerId) }
         } finally {
             loading = false
+        }
         }
     }
 
@@ -163,7 +175,7 @@ internal fun DesktopStudyPlanner(
                 if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
                     val selected = chooser.selectedFile
                     saving = true
-                    scope.launch {
+                    scope.launchLearnerOperation(operationGate, learnerId) {
                         try {
                             val current = quickPlan
                             val planId = current?.id ?: UUID.randomUUID().toString()
@@ -226,7 +238,7 @@ internal fun DesktopStudyPlanner(
                     }
                     val calendar = IcsStudyCalendarExporter.createCalendar(cloudSessions, localSessions)
                     saving = true
-                    scope.launch {
+                    scope.launchLearnerOperation(operationGate, learnerId) {
                         try {
                             withContext(Dispatchers.IO) { target.writeText(calendar, Charsets.UTF_8) }
                             message = "Study week exported to ${target.name}. No calendar account was accessed."
@@ -252,7 +264,7 @@ internal fun DesktopStudyPlanner(
                         enabled = !saving,
                         onClick = {
                             saving = true
-                            scope.launch {
+                            scope.launchLearnerOperation(operationGate, learnerId) {
                                 try {
                                     val synced = withContext(Dispatchers.IO) {
                                         cloudRepository.syncPendingProgress(learnerId)
@@ -315,7 +327,7 @@ internal fun DesktopStudyPlanner(
                                     message = "This session has already started. Choose an upcoming session for a reminder."
                                 } else {
                                     val remindAt = maxOf(now, session.startsAtEpochMillis - 10L * 60L * 1000L)
-                                    scope.launch {
+                                    scope.launchLearnerOperation(operationGate, learnerId) {
                                         runCatching {
                                             withContext(Dispatchers.IO) {
                                                 reminderStore.schedule(
@@ -346,7 +358,7 @@ internal fun DesktopStudyPlanner(
                             Button(
                                 enabled = !saving,
                                 onClick = {
-                                    scope.launch {
+                                    scope.launchLearnerOperation(operationGate, learnerId) {
                                         runCatching {
                                             withContext(Dispatchers.IO) {
                                                 reminderStore.cancel(learnerId, session.id)
@@ -374,7 +386,7 @@ internal fun DesktopStudyPlanner(
                                     val repository = cloudRepository ?: return@Button
                                     val actualMinutes = (elapsedTimerSeconds / 60).coerceIn(1, 1440).toInt()
                                     saving = true
-                                    scope.launch {
+                                    scope.launchLearnerOperation(operationGate, learnerId) {
                                         try {
                                             cloudPlan = withContext(Dispatchers.IO) {
                                                 repository.completeSession(
@@ -476,7 +488,7 @@ internal fun DesktopStudyPlanner(
                     } else {
                         val sessionDuration = parsedDuration ?: 45
                         saving = true
-                        scope.launch {
+                        scope.launchLearnerOperation(operationGate, learnerId) {
                             try {
                                 val current = quickPlan
                                 val planId = current?.id ?: UUID.randomUUID().toString()
@@ -560,7 +572,7 @@ internal fun DesktopStudyPlanner(
                                         message = "This session has already started. Choose an upcoming session for a reminder."
                                     } else {
                                         val remindAt = maxOf(now, session.startsAtEpochMillis - 10L * 60L * 1000L)
-                                        scope.launch {
+                                        scope.launchLearnerOperation(operationGate, learnerId) {
                                             runCatching {
                                                 withContext(Dispatchers.IO) {
                                                     reminderStore.schedule(
@@ -591,7 +603,7 @@ internal fun DesktopStudyPlanner(
                                 Button(
                                     enabled = !saving,
                                     onClick = {
-                                        scope.launch {
+                                        scope.launchLearnerOperation(operationGate, learnerId) {
                                             runCatching {
                                                 withContext(Dispatchers.IO) {
                                                     reminderStore.cancel(learnerId, session.id)
@@ -614,7 +626,7 @@ internal fun DesktopStudyPlanner(
                                     enabled = !saving,
                                     onClick = {
                                     saving = true
-                                    scope.launch {
+                                    scope.launchLearnerOperation(operationGate, learnerId) {
                                         try {
                                             val now = System.currentTimeMillis()
                                             val updated = current.copy(

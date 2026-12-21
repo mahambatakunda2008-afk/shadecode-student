@@ -110,6 +110,19 @@ internal class ProtectedCredentialVault(
         }
     }
 
+    /** Clear credentials only when the protected record belongs to this learner. */
+    suspend fun clearForLearner(learnerId: String): Boolean = withContext(Dispatchers.IO) {
+        require(learnerId.isNotBlank()) { "Learner id must not be blank" }
+        val stored = runCatching { load() }.getOrElse { return@withContext false }
+        if (stored == null || stored.learnerId != learnerId) return@withContext true
+        runCatching {
+            Files.deleteIfExists(credentialFile)
+            credentialFile.parent?.let { parent ->
+                if (Files.isDirectory(parent)) runCatching { Files.delete(parent) }
+            }
+        }.isSuccess
+    }
+
     suspend fun clear() = withContext(Dispatchers.IO) {
         Files.deleteIfExists(credentialFile)
         credentialFile.parent?.let { parent ->

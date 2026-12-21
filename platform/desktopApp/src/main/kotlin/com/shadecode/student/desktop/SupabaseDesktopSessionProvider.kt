@@ -285,6 +285,17 @@ internal class SupabaseDesktopSessionProvider(
         LearnerSessionState.SignedIn(authenticated.identity())
     }
 
+    /** Erase the persisted and in-memory session only for the exact learner. */
+    internal suspend fun eraseLearner(learnerId: String): Boolean = mutex.withLock {
+        if (learnerId.isBlank()) return@withLock false
+        val active = activeTokens
+        // The vault independently verifies its embedded learner ID, preserving
+        // another learner's shared credential slot when one is currently stored.
+        val cleared = credentialVault.clearForLearner(learnerId)
+        if (cleared && active?.learnerId == learnerId) activeTokens = null
+        cleared
+    }
+
     override suspend fun signOut() {
         mutex.withLock {
             activeTokens = null

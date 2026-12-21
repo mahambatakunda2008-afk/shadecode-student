@@ -132,6 +132,21 @@ class FileLocalLearningStoreTest {
     }
 
     @Test
+    fun erasureDeletesOnlyTheExactLearnersRecords() = withTempDirectory { root ->
+        val store = FileLocalLearningStore(root)
+        runBlocking {
+            store.saveLesson(CachedLesson("learner-a", "lesson-a", "A", "private A", "v1", 1))
+            store.saveLesson(CachedLesson("learner-b", "lesson-b", "B", "private B", "v1", 2))
+            store.saveProgress(LearningProgress("learner-a", "lesson-a", true, null, 3, 1))
+            val result = store.eraseLearner("learner-a")
+            assertEquals(2, result.deletedRecords)
+            assertEquals(0, result.unresolvedRecords)
+            assertNull(store.getLesson("learner-a", "lesson-a"))
+            assertEquals("private B", store.getLesson("learner-b", "lesson-b")?.content)
+        }
+    }
+
+    @Test
     fun corruptRecordFailsInsteadOfBeingReportedAsMissing() = withTempDirectory { root ->
         val store = FileLocalLearningStore(root)
         runBlocking {

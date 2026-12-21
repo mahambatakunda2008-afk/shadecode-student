@@ -127,6 +127,18 @@ class FileStudyReminderStoreTest {
         }
     }
 
+    @Test
+    fun erasureDeletesOnlyTheRequestedLearnersReminderFile() = withTempDirectory { root ->
+        val store = FileStudyReminderStore(root)
+        runBlocking {
+            store.schedule(DesktopStudyReminder("learner-a", "session-a", "A", 30_000L, 20_000L))
+            store.schedule(DesktopStudyReminder("learner-b", "session-b", "B", 40_000L, 25_000L))
+            assertTrue(store.eraseLearner("learner-a"))
+            assertTrue(store.list("learner-a").isEmpty())
+            assertEquals(listOf("session-b"), store.list("learner-b").map { it.sessionId })
+        }
+    }
+
     private inline fun withTempDirectory(block: (java.nio.file.Path) -> Unit) {
         val root = Files.createTempDirectory("shadecode-reminders-test")
         try { block(root) } finally {
