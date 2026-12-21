@@ -88,6 +88,19 @@ PR #717 is open and draft. Its description records substantial implementation:
 
 The PR itself explicitly leaves media rendering, full OS notification/background behavior, file integration, remaining learning workflows, Android shared-contract adapter, physical Windows acceptance and current-head release validation outstanding. The latest planner/calendar/reminder changes must be validated on the final PR head, not inferred from earlier passing commits.
 
+### Account-deletion implementation map (reviewed 21 Dec 2026)
+
+The work is now split across multiple drafts; none should be treated as a complete, shippable deletion lifecycle:
+
+- **PR #721** is a clean-main backend rebuild with 52 files and 7,341 additions. It implements authenticated request intake, write barriers, retention migrations, PostgreSQL contracts and a non-destructive manual-review queue. Its own description explicitly excludes destructive execution, web/Android local-erasure integration, Windows integration and automatic scheduling. Its migration/schema inventory still needs independent revalidation against current `main`; it remains draft and its latest checks were queued.
+- **PR #723** adds owner-scoped Web local erasure primitives. It is deliberately not wired to a user-facing deletion flow or server deletion request. It only quiesces the current page instance; cross-tab coordination and independent local-write paths remain open. Clearing origin-wide service-worker cache buckets can also remove cached pages for another account on the same browser, so this must be explicitly handled in product design.
+- **PR #722** scopes Cortex local learner memory to the active account, but does not implement server deletion or account lifecycle.
+- **PR #719** adds exact-owner Windows local erasure, but is a dependent draft targeting the Windows foundation branch and is not a user-facing lifecycle.
+- **PR #553** is the older, broad account-deletion request/worker implementation. It has a non-current branch and cannot be accepted as equivalent to the clean-main rebuild without reconciling its 182-commit divergence and revalidating all SQL/ownership coverage.
+- **PR #552** adds public and in-app request entry points and disclosure work, but its current described behavior sends requests for operator fulfillment by email. It is not automated deletion.
+
+**Integration decision:** treat #721 as the backend integration candidate, #723/#722 as web local-data components, #719 as the Windows local-data component, and #552 as the request/disclosure UI candidate. Reconcile them against one reviewed ownership inventory and one lifecycle contract before integration. No production migrations, account freezes, destructive worker activation, or real account deletions are authorised by this audit.
+
 ## 6. Critical issue clusters to close
 
 1. **Data trust and production correctness:** authenticated Learn end-to-end acceptance and legacy-client review (the canonical schema/query mismatch appears corrected in current code and recent production evidence), canonical event-store/migration drift, production RLS/RPC grants, answer-key/challenge authorization, learner isolation and production query behaviour.
