@@ -35,6 +35,8 @@ import java.time.DayOfWeek
 import java.time.temporal.TemporalAdjusters
 import java.time.format.DateTimeFormatter
 import java.util.UUID
+import javax.swing.JFileChooser
+import java.io.File
 
 internal fun isWithinPlannerWeek(startsAtEpochMillis: Long, weekStart: LocalDate, zoneId: ZoneId): Boolean {
     val day = Instant.ofEpochMilli(startsAtEpochMillis).atZone(zoneId).toLocalDate()
@@ -122,6 +124,41 @@ internal fun DesktopStudyPlanner(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.secondary,
         )
+        Button(
+            enabled = !loading && !saving,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = {
+                val chooser = JFileChooser().apply {
+                    dialogTitle = "Export this study week"
+                    selectedFile = File("shadecode-study-week-${weekStart}.ics")
+                    fileFilter = javax.swing.filechooser.FileNameExtensionFilter("iCalendar files (*.ics)", "ics")
+                }
+                if (chooser.showSaveDialog(null) == JFileChooser.APPROVE_OPTION) {
+                    val target = chooser.selectedFile.let {
+                        if (it.extension.equals("ics", ignoreCase = true)) it else File(it.parentFile, "${it.name}.ics")
+                    }
+                    val cloudSessions = cloudPlan?.let { current ->
+                        val planZone = runCatching { ZoneId.of(current.timeZoneId) }.getOrDefault(zoneId)
+                        current.sessions.filter { isWithinPlannerWeek(it.startsAtEpochMillis, weekStart, planZone) }
+                    }.orEmpty()
+                    val localSessions = quickPlan?.sessions.orEmpty().filter {
+                        isWithinPlannerWeek(it.startsAtEpochMillis, weekStart, zoneId)
+                    }
+                    val calendar = IcsStudyCalendarExporter.createCalendar(cloudSessions, localSessions)
+                    saving = true
+                    scope.launch {
+                        try {
+                            withContext(Dispatchers.IO) { target.writeText(calendar, Charsets.UTF_8) }
+                            message = "Study week exported to ${target.name}. No calendar account was accessed."
+                        } catch (_: Exception) {
+                            message = "The calendar file could not be saved. Your study sessions remain unchanged."
+                        } finally {
+                            saving = false
+                        }
+                    }
+                }
+            },
+        ) { Text("Export this week to calendar (.ics)") }
         if (loading) {
             CircularProgressIndicator()
         } else {
