@@ -8,6 +8,7 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -48,6 +49,7 @@ class NativeSyncWorker(
                 executePendingOperation(item, session, api, store)
                 store.removePendingOperation(workerAccountId, item.id)
             } catch (error: Exception) {
+                if (error is CancellationException) throw error
                 if (isAuthenticationFailure(error)) {
                     try {
                         val beforeRefresh = store.readSession() ?: return@withContext Result.success()
@@ -68,7 +70,8 @@ class NativeSyncWorker(
                         executePendingOperation(item, session, api, store)
                         store.removePendingOperation(workerAccountId, item.id)
                         continue
-                    } catch (_: Exception) {
+                    } catch (error: Exception) {
+                        if (error is CancellationException) throw error
                         return@withContext Result.retry()
                     }
                 }
@@ -108,6 +111,7 @@ class NativeSyncWorker(
                 try {
                     deliver(session)
                 } catch (error: Exception) {
+                    if (error is CancellationException) throw error
                     if (!isAuthenticationFailure(error)) throw error
                     val beforeRefresh = store.readSession() ?: return@withContext Result.success()
                     if (!isNativeSyncForActiveAccount(beforeRefresh.userId, workerAccountId)) {
@@ -127,7 +131,8 @@ class NativeSyncWorker(
                     deliver(session)
                 }
                 database.sync().delete(item)
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
                 return@withContext Result.retry()
             }
         }
