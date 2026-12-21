@@ -25,7 +25,12 @@ class FileStudyReminderStoreTest {
             assertEquals(listOf(reminder), reopened.due("learner-a", 10_000L))
             reopened.markDelivered("learner-a", "session-1", 10_001L)
             assertTrue(reopened.due("learner-a", 30_000L).isEmpty())
+            assertTrue(reopened.list("learner-a").isEmpty())
             assertTrue(reopened.due("learner-b", 30_000L).isEmpty())
+
+            val rescheduled = reminder.copy(remindAtEpochMillis = 15_000L)
+            reopened.schedule(rescheduled)
+            assertEquals(listOf(rescheduled), reopened.list("learner-a"))
         }
     }
 
