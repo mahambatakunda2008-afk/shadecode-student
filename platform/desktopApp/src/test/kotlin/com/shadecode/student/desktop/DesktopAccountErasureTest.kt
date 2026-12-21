@@ -26,6 +26,7 @@ class DesktopAccountErasureTest {
                 reminderStore = reminders,
                 credentialVault = null,
                 sessionProvider = null,
+                operationGate = DesktopLearnerOperationGate(),
                 quiesceSync = { false },
             )
             assertFalse(report.syncQuiesced)
@@ -51,6 +52,7 @@ class DesktopAccountErasureTest {
                 reminderStore = reminders,
                 credentialVault = null,
                 sessionProvider = null,
+                operationGate = DesktopLearnerOperationGate(),
                 quiesceSync = { true },
             )
             assertTrue(report.syncQuiesced)
