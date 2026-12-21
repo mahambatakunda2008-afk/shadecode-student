@@ -34,6 +34,13 @@ create table public.canonical_learning_projection_ledger(id uuid primary key,use
 create table public.learner_curriculum_objective_progress(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
 create table public.recommendation_cache_versions(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
 create table public.recommendation_cache_invalidation_events(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.learner_curriculum_assessment_attempts(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.lesson_activity_events(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.lesson_notes(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.lesson_quiz_attempts(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.generated_lessons(id text primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.learner_baseline_attempts(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.lesson_prerequisites(id uuid primary key,lesson_id uuid not null,prerequisite_lesson_id uuid not null);
 
 -- Reproduce the live broad table grants discovered during the 2026-12-21 audit.
 grant truncate on public.tasks, public.subjects, public.learn_lessons, public.projects,
