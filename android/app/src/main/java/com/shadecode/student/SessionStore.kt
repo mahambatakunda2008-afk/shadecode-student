@@ -41,6 +41,22 @@ class SessionStore(private val context: Context) {
         }
     }
 
+    /** Clear this credential store only when it still belongs to the exact account. */
+    suspend fun clearForAccount(accountId: String): Boolean {
+        if (accountId.isBlank()) return false
+        var cleared = false
+        context.sessionDataStore.edit { preferences ->
+            if (preferences[Keys.userId] == accountId) {
+                preferences.remove(Keys.accessToken)
+                preferences.remove(Keys.refreshToken)
+                preferences.remove(Keys.userId)
+                preferences.remove(Keys.email)
+                cleared = true
+            }
+        }
+        return cleared
+    }
+
     suspend fun clear() {
         withContext(Dispatchers.IO) {
             val current = session.firstOrNull()
