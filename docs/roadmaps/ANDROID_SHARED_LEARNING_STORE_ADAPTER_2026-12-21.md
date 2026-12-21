@@ -83,3 +83,11 @@ The Windows client remains the other implementation of the shared contract. No p
 - Added Android instrumentation coverage verifying that a shared cache refresh preserves native lesson description, difficulty and progress, updates content-version/cache timestamps, and leaves sibling lessons intact.
 - Commits: `14aa2f1eaa8a38ca8bb75264d205e11da7cede38`, `eceb17a6a656e83b3d082a47c7159596bd60261c`.
 - Fresh Android emulator and general CI validation for this change are pending. The new test has not yet been reported as passing.
+
+## Exact acknowledgement and outbox retirement
+
+- Tightened `acknowledgeProgressSync()` so clearing the local pending flag and deleting the matching durable `lesson_progress` outbox operation happen in the same Room transaction.
+- The delete is keyed by learner, lesson, and exact revision-derived operation ID. A stale acknowledgement cannot remove a newer queued revision.
+- Added regression assertions that a stale acknowledgement leaves the queue intact and an exact acknowledgement clears both the pending flag and matching queue row.
+- Commits: `d0e40dc597912db003423cf84e48c1a94eaef432`, `11300b88c9efab2e4c6ba822d276d3f149c68c57`, `90de1144052ae3b7e3c69a716dec8546de0522f7`.
+- Fresh Android instrumentation and CI validation are pending; this change is not yet reported as passing.
