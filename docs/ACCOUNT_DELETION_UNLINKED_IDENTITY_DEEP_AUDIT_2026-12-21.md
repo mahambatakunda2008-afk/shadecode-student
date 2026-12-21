@@ -137,3 +137,36 @@ On 2026-12-21, the PR branch was updated:
 - New PR-head workflow batch was queued at head `abfd0553ac0d733c0a9d4040b353d2e301f70821`; PostgreSQL atomic-outbox contract and CI/typecheck are not yet verified at this checkpoint.
 
 **Deployment boundary:** production still reports the Supabase Edge Function as active version 6. No function was deployed, no migration applied, no account frozen or deleted, and no production data changed. The branch's atomic processor migration and both worker updates must be reviewed and deployed together. Do not apply the migration alone: the existing deployed worker would continue making separate side-effect calls and would not yet use the atomic processor.
+
+
+## Follow-up: write-barrier coverage and root profile writers (2026-12-21)
+
+A fresh read-only comparison of the live public-schema catalog against the draft database write-barrier migration found 83 tables with a `user_id` column:
+- 78 have the generic account write-barrier trigger in the draft migration.
+- `platform_channel_message_receipts` has its own purpose-built lifecycle trigger. It attributes receipts to an active linked channel identity, prevents owner reassignment, blocks frozen-account writes, and allows exact cleanup only through the transaction-bound permit.
+- Five tables are intentionally outside the generic `user_id` trigger list and have separate handling:
+  - `exam_completion_outbox`: claim excludes frozen owners; atomic processor and freeze use the same account advisory lock. The dedicated PostgreSQL contract passed in workflow run `50882654079` at an earlier PR head.
+  - `platform_group_members` and `platform_institution_members`: own memberships cascade with Auth deletion while shared institution/group rows and other members are preserved. Membership/relationship contract passed in run `50882654090`.
+  - `school_announcement_recipients`: recipient delivery rows are account-specific and cascade; the shared announcement is retained. Announcement retention contract is separate and was still running at the latest checkpoint.
+  - `user_roles`: the departing user's own grant cascades, while `assigned_by` attribution on grants to other users is neutralized. Role-assignment contract passed in run `50882654126`.
+- The draft migration also has dedicated reviewer-identity and shared-record retention triggers for non-`user_id` attribution columns. Their treatment is not inferred from the 83-table count.
+
+### Root profile mutation gap found and closed on the PR branch
+
+The live routine scan found three direct profile mutation entrypoints that do not first update a guarded account-owned table:
+- `increment_profile_xp(p_user_id,p_amount)` (authenticated caller must match the supplied user ID);
+- `increment_xp(user_id,amount)` (supports service-role server-side XP awards as well as authenticated calls);
+- `mutate_my_profile_subjects(p_action,p_subject)` (derives its owner from `auth.uid()`).
+
+The generic trigger cannot cover `public.profiles` because its owner key is `id`, not `user_id`. The draft migration now defines `enforce_profile_account_deletion_write_barrier()` and attaches it to INSERT/UPDATE/DELETE on `public.profiles`. It:
+- verifies authenticated updates target the caller's own profile;
+- allows trusted service-role profile updates only while the account is active;
+- permits the Auth creation trigger's initial profile insert when the matching Auth user exists;
+- takes the same per-account advisory lock and rejects frozen accounts;
+- permits a profile DELETE only when the Auth deletion transaction has the exact account-scoped cleanup permit.
+
+The existing functions need not each duplicate freeze logic because all their profile UPDATE statements now pass through this row trigger. The test fixture now models XP/level/subjects, and the database write-barrier contract adds active-profile update acceptance plus frozen authenticated and service-role update rejection. The existing Auth cascade assertions exercise the cleanup-permit path.
+
+Latest code/test commit at this checkpoint: `6db6df02bc8b24cf91cc4ca8e7a83d535fad99a4`. The new write-barrier workflow run `50883195949`, CI `50883195871`, typecheck `50883195780`, and atomic outbox contract `50883195903` were queued; no pass is claimed for this head yet.
+
+**Production boundary:** this is draft-branch SQL and test-fixture work only. The live production database has not received these triggers or migrations. No Auth deletion, account freeze, data mutation, or Edge Function deployment occurred.
