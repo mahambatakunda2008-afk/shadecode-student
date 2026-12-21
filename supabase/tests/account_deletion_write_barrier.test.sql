@@ -68,6 +68,15 @@ end $$;
 -- the trusted cleanup delete, but cannot be used for another account or later txn.
 begin;
 select public.grant_account_deletion_cleanup_permit('10000000-0000-0000-0000-000000000001');
+do $
+begin
+  begin
+    update public.projects set title='Cleanup permit must not update' where id='21000000-0000-0000-0000-000000000001';
+    raise exception 'Delete-only cleanup permit unexpectedly allowed UPDATE';
+  exception when others then
+    if sqlerrm <> 'Account is frozen' then raise; end if;
+  end;
+end $;
 delete from public.tasks where id='20000000-0000-0000-0000-000000000001';
 do $ begin
   if exists(select 1 from public.tasks where id='20000000-0000-0000-0000-000000000001') then raise exception 'Permitted cleanup delete failed'; end if;
