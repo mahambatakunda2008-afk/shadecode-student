@@ -55,11 +55,11 @@ end $$;
 
 
 -- A manual-review request is not automatically re-queued.
-do $ begin
+do $$ begin
   if (select count(*) from public.claim_account_deletion_requests(10)) <> 0 then
     raise exception 'manual-review request was reclaimed';
   end if;
-end $;
+end $$;
 
 -- The second request remains processing until its lease expires; simulate expiry and reclaim.
 update public.account_deletion_requests
@@ -78,7 +78,7 @@ do $$ begin
     (select claim_token from claimed where request_id=(select request_id from reclaimed)),
     'stale worker token'
   ) then raise exception 'expired worker token changed request status'; end if;
-end $;
+end $$;
 reset role;
 
 select 'account_deletion_worker_lease_contract: PASS' as result;
