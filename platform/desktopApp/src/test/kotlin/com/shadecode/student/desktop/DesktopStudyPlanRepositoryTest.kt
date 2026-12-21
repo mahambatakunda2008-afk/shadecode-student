@@ -84,4 +84,15 @@ class DesktopStudyPlanRepositoryTest {
         val failure = runCatching { runBlocking { repository.loadPlan("learner-a") } }.exceptionOrNull()
         assertTrue(failure != null)
     }
+    private inline fun withTempDirectory(block: (java.nio.file.Path) -> Unit) {
+        val root = Files.createTempDirectory("shadecode-study-plan-test")
+        try {
+            block(root)
+        } finally {
+            Files.walk(root).use { paths ->
+                paths.sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists)
+            }
+        }
+    }
+
 }
