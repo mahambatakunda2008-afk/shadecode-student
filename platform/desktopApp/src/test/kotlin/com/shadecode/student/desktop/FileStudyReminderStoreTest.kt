@@ -53,6 +53,8 @@ class FileStudyReminderStoreTest {
         runBlocking {
             assertEquals(listOf(reminder), reopened.list("learner-a"))
             assertEquals(listOf(reminder), reopened.due("learner-a", 10_000L))
+            val claimed = reopened.claimDue("learner-a", 10_000L)
+            assertEquals(listOf(reminder), claimed)
             reopened.markDelivered("learner-a", "session-1", 10_001L)
             assertTrue(reopened.due("learner-a", 30_000L).isEmpty())
             assertTrue(reopened.list("learner-a").isEmpty())
@@ -124,6 +126,48 @@ class FileStudyReminderStoreTest {
             }
             assertEquals(1, claims.sumOf { it.size })
             assertTrue(firstStore.due("learner-a", 30_000L).isEmpty())
+        }
+    }
+
+    @Test
+    fun abandonedClaimBecomesAvailableAfterLeaseExpires() = withTempDirectory { root ->
+        val store = FileStudyReminderStore(root)
+        val reminder = DesktopStudyReminder("learner-a", "session-lease", "Biology", 40_000L, 20_000L)
+        runBlocking {
+            store.schedule(reminder)
+            assertEquals(listOf(reminder), store.claimDue("learner-a", 20_000L, leaseDurationMillis = 5_000L))
+            assertTrue(store.claimDue("learner-a", 24_999L, leaseDurationMillis = 5_000L).isEmpty())
+            assertEquals(listOf(reminder), store.claimDue("learner-a", 25_000L, leaseDurationMillis = 5_000L))
+        }
+    }
+
+    @Test
+    fun failedDeliveryCanReleaseClaimForImmediateRetry() = withTempDirectory { root ->
+        val store = FileStudyReminderStore(root)
+        val reminder = DesktopStudyReminder("learner-a", "session-retry", "Chemistry", 40_000L, 20_000L)
+        runBlocking {
+            store.schedule(reminder)
+            assertEquals(listOf(reminder), store.claimDue("learner-a", 20_000L))
+            store.releaseClaim("learner-a", reminder.sessionId)
+            assertEquals(listOf(reminder), store.claimDue("learner-a", 20_001L))
+        }
+    }
+
+    @Test
+    fun oldReminderFilesWithoutClaimFieldRemainReadable() = withTempDirectory { root ->
+        val learnerId = "learner-legacy"
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(learnerId.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        val reminderFile = root.resolve("$digest.json")
+        Files.writeString(
+            reminderFile,
+            """[{"learnerId":"$learnerId","sessionId":"old","title":"Legacy","startsAtEpochMillis":40000,"remindAtEpochMillis":20000,"deliveredAtEpochMillis":null}]""",
+        )
+        runBlocking {
+            val store = FileStudyReminderStore(root)
+            assertEquals("old", store.list(learnerId).single().sessionId)
+            assertEquals(1, store.claimDue(learnerId, 20_000L).size)
         }
     }
 
