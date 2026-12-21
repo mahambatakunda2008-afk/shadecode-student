@@ -82,7 +82,7 @@ class FileStudyReminderStoreTest {
     }
 
     @Test
-    fun concurrentProcessesCanClaimEachDueReminderOnlyOnce() = withTempDirectory { root ->
+    fun concurrentStoreInstancesCanClaimEachDueReminderOnlyOnce() = withTempDirectory { root ->
         val firstStore = FileStudyReminderStore(root)
         val secondStore = FileStudyReminderStore(root)
         runBlocking {
