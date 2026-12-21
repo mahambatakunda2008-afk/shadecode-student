@@ -2,6 +2,9 @@ package com.shadecode.student
 
 import android.content.Context
 import androidx.room.Room
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.shadecode.student.core.CachedLesson
@@ -24,6 +27,81 @@ class AndroidLocalLearningStoreTest {
     private fun database() = Room.inMemoryDatabaseBuilder(context, NativeDatabase::class.java)
         .allowMainThreadQueries()
         .build()
+
+    @Test
+    fun roomVersionTenMigrationPreservesLessonAndProgressRows() {
+        val databaseName = "shared-learning-migration-${java.util.UUID.randomUUID()}.db"
+        val configuration = SupportSQLiteOpenHelper.Configuration.builder(context)
+            .name(databaseName)
+            .callback(object : SupportSQLiteOpenHelper.Callback(10) {
+                override fun onCreate(db: SupportSQLiteDatabase) {
+                    db.execSQL("""
+                        CREATE TABLE lessons (
+                            id TEXT NOT NULL,
+                            subjectId TEXT NOT NULL,
+                            topic TEXT NOT NULL,
+                            title TEXT NOT NULL,
+                            description TEXT NOT NULL,
+                            difficulty TEXT NOT NULL,
+                            blocksJson TEXT NOT NULL,
+                            progress REAL NOT NULL,
+                            updatedAt INTEGER NOT NULL,
+                            PRIMARY KEY(id)
+                        )
+                    """.trimIndent())
+                    db.execSQL("""
+                        CREATE TABLE lesson_progress (
+                            accountId TEXT NOT NULL,
+                            lessonId TEXT NOT NULL,
+                            subjectId TEXT NOT NULL,
+                            progress REAL NOT NULL,
+                            completed INTEGER NOT NULL,
+                            updatedAt INTEGER NOT NULL,
+                            PRIMARY KEY(accountId, lessonId)
+                        )
+                    """.trimIndent())
+                }
+
+                override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+            })
+            .build()
+        val helper = FrameworkSQLiteOpenHelperFactory().create(configuration)
+        try {
+            val db = helper.writableDatabase
+            db.execSQL("""
+                INSERT INTO lessons
+                (id, subjectId, topic, title, description, difficulty, blocksJson, progress, updatedAt)
+                VALUES ('lesson-1', 'maths', 'Algebra', 'Algebra', '', 'medium', '[]', 0.5, 1234)
+            """.trimIndent())
+            db.execSQL("""
+                INSERT INTO lesson_progress
+                (accountId, lessonId, subjectId, progress, completed, updatedAt)
+                VALUES ('learner-a', 'lesson-1', 'maths', 0.5, 0, 2345)
+            """.trimIndent())
+
+            NativeDatabase.MIGRATION_10_11.migrate(db)
+
+            db.query("SELECT contentVersion, cachedAtEpochMillis FROM lessons WHERE id = 'lesson-1'").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("", cursor.getString(0))
+                assertEquals(1234L, cursor.getLong(1))
+            }
+            db.query("""
+                SELECT accountId, progress, lastSectionId, revision, syncPending
+                FROM lesson_progress WHERE accountId = 'learner-a' AND lessonId = 'lesson-1'
+            """.trimIndent()).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("learner-a", cursor.getString(0))
+                assertEquals(0.5f, cursor.getFloat(1), 0.0001f)
+                assertTrue(cursor.isNull(2))
+                assertEquals(0L, cursor.getLong(3))
+                assertEquals(0, cursor.getInt(4))
+            }
+        } finally {
+            helper.close()
+            context.deleteDatabase(databaseName)
+        }
+    }
 
     @Test
     fun learnerCannotReadOrWriteAnotherLearnersProgress() = runBlocking {
