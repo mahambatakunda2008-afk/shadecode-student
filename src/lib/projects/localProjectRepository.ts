@@ -39,7 +39,18 @@ export async function atomicallySaveProject(ownerId: string, project: StudentPro
   try {
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(PROJECTS, "readwrite");
-      tx.objectStore(PROJECTS).put(ownedProject);
+      const store = tx.objectStore(PROJECTS);
+      const existing = store.get(project.id);
+      existing.onsuccess = () => {
+        const current = existing.result as StudentProject | undefined;
+        if (current && current.ownerId !== ownerId) {
+          tx.abort();
+          reject(new Error("Project ID is already owned by another account or is a legacy unowned record"));
+          return;
+        }
+        store.put(ownedProject);
+      };
+      existing.onerror = () => { tx.abort(); reject(existing.error ?? new Error("Could not verify existing project owner")); };
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error ?? new Error("Could not save project locally"));
       tx.onabort = () => reject(tx.error ?? new Error("Project transaction aborted"));
