@@ -760,8 +760,8 @@ The live schema inspection confirmed that each table in this tranche has a canon
 - Authenticated writes must match `auth.uid()`; ownership cannot be transferred by UPDATE.
 - Both authenticated and service-role writes acquire the same per-user advisory transaction lock and check `account_deletion_lifecycle`.
 - Frozen-account writes fail with the stable `Account is frozen` error.
-- Service-role cleanup requires a permit inserted into a private schema table, keyed by `txid_current()` and the exact frozen user UUID.
-- Only `service_role` can execute `grant_account_deletion_cleanup_permit(uuid)`; the private schema/table are not granted to client roles.
+- Service-role cleanup requires a **DELETE-only** permit inserted into a private schema table, keyed by `txid_current()`, the exact frozen user UUID and operation. The trigger does not accept this permit for INSERT or UPDATE.
+- Only `service_role` can execute `grant_account_deletion_cleanup_permit(uuid)`; the private schema/table are not granted to client roles. The helper also clears stale permits for that same user from earlier transactions.
 - The permit helper only grants a permit for an account already frozen and takes the same advisory lock. A trusted future SECURITY DEFINER cleanup transaction must call it and perform its approved deletes within that same database transaction. Calling it as a standalone RPC does not create a permit that survives into a later request.
 
 ### 17.3 Contract tests and limitations
@@ -772,7 +772,7 @@ New isolated PostgreSQL contract files:
 - `supabase/tests/account_deletion_write_barrier.test.sql`
 - `.github/workflows/account-deletion-write-barrier.yml`
 
-The test contract covers active authenticated writes, frozen insert/update/delete rejection, the first-tranche table set, unaffected account B, service-role writes for an active account, service-role rejection for a frozen account, and transaction-bound cleanup permission. GitHub Actions run `50718744853` was queued at head `e31ea1a80b0e83d736eaeca453bd1c257aef36ee` at the time of this update; it is **not yet claimed as passing**.
+The test contract covers active authenticated writes, frozen insert/update/delete rejection across all eight first-tranche tables, unaffected account B, service-role writes for an active account, service-role rejection for a frozen account, and transaction-bound DELETE permission with an explicit assertion that the permit cannot UPDATE frozen rows. GitHub Actions run `50718744853` was queued at head `e31ea1a80b0e83d736eaeca453bd1c257aef36ee` at the time of this update; it is **not yet claimed as passing**.
 
 The migration has not been applied to the live Supabase project. The SQL contract is an isolated fixture, not a production migration rehearsal. Before expanding the barrier, reconcile trigger ordering and cascade effects on the live schema, and verify every service-role writer. Do not add shared school records, published content, moderation records, platform receipts or unresolved tables to this trigger set.
 
