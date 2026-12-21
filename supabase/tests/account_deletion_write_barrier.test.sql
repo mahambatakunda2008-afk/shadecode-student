@@ -196,7 +196,16 @@ begin
   begin
     insert into public.notification_preferences(id,user_id) values('0286f904-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
   exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
-  if v_failed <> 47 then raise exception 'Expected forty-seven frozen write rejections, got %',v_failed; end if;
+  begin
+    insert into public.user_achievements(id,user_id) values('42500000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.revision_queue(id,user_id) values('42500001-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.revisions(id,user_id) values('42500002-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  if v_failed <> 50 then raise exception 'Expected fifty frozen write rejections, got %',v_failed; end if;
 end $barrier$;
 
 -- B is unaffected.
