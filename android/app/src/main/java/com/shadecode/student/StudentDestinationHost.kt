@@ -71,6 +71,9 @@ internal fun StudentDestinationHost(
     var unreadNotifications by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var showSpeechStudio by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var speechDraft by androidx.compose.runtime.remember(session.userId) { androidx.compose.runtime.mutableStateOf("") }
+    val localLearningStore = androidx.compose.runtime.remember(session.userId) {
+        AndroidLocalLearningStore(sessionStore.context(), session.userId)
+    }
 
     androidx.compose.runtime.LaunchedEffect(initialRoute) {
         val route = initialRoute?.substringBefore("?")?.substringBefore("#")?.trimEnd('/')?.lowercase().orEmpty()
@@ -221,6 +224,8 @@ internal fun StudentDestinationHost(
                     padding = padding,
                     subjects = subjects,
                     database = database,
+                    learnerId = session.userId,
+                    localLearningStore = localLearningStore,
                     focusDuration = focusDuration,
                     focusRemaining = focusRemaining,
                     focusRunning = focusRunning,
