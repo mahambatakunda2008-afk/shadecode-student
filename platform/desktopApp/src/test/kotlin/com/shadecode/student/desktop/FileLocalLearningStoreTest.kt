@@ -145,6 +145,29 @@ class FileLocalLearningStoreTest {
     }
 
     @Test
+    fun concurrentAcknowledgementCannotClearANewerProgressSnapshot() = withTempDirectory { root ->
+        val store = FileLocalLearningStore(root)
+        runBlocking {
+            store.saveProgress(LearningProgress("learner-a", "lesson-race", false, "block:1", 100, 1, 0.25f))
+            val uploaded = store.getProgress("learner-a", "lesson-race")!!
+            coroutineScope {
+                listOf(
+                    async { store.acknowledgeProgressSync("learner-a", "lesson-race", uploaded.revision) },
+                    async {
+                        store.saveProgress(
+                            LearningProgress("learner-a", "lesson-race", false, "block:4", 200, 2, 0.75f),
+                        )
+                    },
+                ).awaitAll()
+            }
+            val latest = store.getProgress("learner-a", "lesson-race")!!
+            assertEquals(0.75f, latest.progress)
+            assertEquals("block:4", latest.lastSectionId)
+            assertTrue(latest.syncPending)
+        }
+    }
+
+    @Test
     fun acknowledgementOnlyClearsTheExactUploadedRevision() = withTempDirectory { root ->
         val store = FileLocalLearningStore(root)
         runBlocking {
