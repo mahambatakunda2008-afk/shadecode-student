@@ -17,6 +17,7 @@ import { queueProjectDelete, queueProjectUpsert } from "./sharedSync";
 
 const project = {
   id: "project-1",
+  ownerUserId: "learner-1",
   title: "Offline project",
   subject: "Biology",
   board: "Cambridge",
@@ -64,7 +65,7 @@ describe("offline Project Studio mutation ownership", () => {
   });
 
   it("queues deletes under the locally persisted account", async () => {
-    await queueProjectDelete("project-1");
+    await queueProjectDelete("project-1", "learner-1");
 
     expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({
       ownerId: "learner-1",
@@ -72,6 +73,13 @@ describe("offline Project Studio mutation ownership", () => {
       operation: "delete",
       payload: { id: "project-1", user_id: "learner-1" },
     }));
+  });
+
+  it("rejects queueing when the persisted account differs from the project owner", async () => {
+    const otherProject = { ...project, ownerUserId: "learner-2" };
+    await expect(queueProjectUpsert(otherProject)).rejects.toThrow("Project owner does not match the active account");
+    await expect(queueProjectDelete("project-1", "learner-2")).rejects.toThrow("Project owner does not match the active account");
+    expect(enqueue).not.toHaveBeenCalled();
   });
 
   it("does not queue under an unknown account when no local session exists", async () => {
