@@ -149,7 +149,7 @@ internal fun DesktopLessonReader(
             savedMessage = if (synced > 0) {
                 "Progress saved on this device and synced."
             } else {
-                "Progress saved on this device. Sync will retry when your learning space next loads or you save progress again."
+                "Progress saved on this device. Sync will retry when your connection returns, or you can retry it from your learning space."
             }
         }.onFailure {
             savedMessage = "Progress could not be saved locally. Try again."
