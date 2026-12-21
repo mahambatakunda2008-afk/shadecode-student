@@ -973,13 +973,17 @@ A further identity-column pass found that `challenges.challenger_id` already use
 
 The same read-only pass confirmed that `ai_anomalies.resolved_by` and `platform_user_relationships.created_by/approved_by` use `ON DELETE SET NULL`; the relationship's subject/related participant FKs cascade the exact relationship row when either participant departs. These do not block Auth deletion, but relationship metadata and other free-text/JSON fields still require the broader privacy/retention review.
 
-The local-device audit was rechecked against current branch source:
-- `src/lib/local-first/db.ts` has an exact-user `clearUser(userId)` for its user-indexed records, operations and conflicts.
-- `src/lib/offline/mutationQueue.ts` stores `ownerId)-indexed mutations but has no bulk owner purge method.
-- `src/lib/offline/projectStore.ts` stores `StudentProject` rows by project ID without an owner field, so account-specific deletion cannot safely infer ownership.
-- `src/lib/cortex/localLearnerMemory.ts` stores a fixed unscoped localStorage key, so it cannot be safely attributed after account switching.
-- Ordinary sign-out in `UserContext` does not call all local-store cleanup methods. It must remain distinct from an explicit account-deletion/device-erasure flow; an offline device cannot be remotely erased by the server.
+The local-device audit has since been extended with explicit owner-scoped erasure primitives:
+- `src/lib/local-first/db.ts` now deletes records, operations and conflicts in one IndexedDB transaction using exact `userId` indexes.
+- `src/lib/offline/mutationQueue.ts` now supports exact-owner `clearOwner(userId)`, plus an in-memory owner pause that rejects new queue writes during erasure.
+- `src/lib/offline/sync.ts` can stop scheduled sync and wait for an active sync cycle to finish before local erasure begins.
+- `src/lib/offline/storage.ts` clears owner-indexed lessons, notes, quizzes, progress, tasks and subjects, and scans legacy lesson/note/quiz stores to remove only rows carrying the exact owner field.
+- New Project Studio records now carry `ownerUserId`; collection records are keyed and tagged by account; local project records and recovery snapshots have owner indexes and exact-owner cleanup. Project recovery rejects restoring another account's snapshot.
+- Cortex learner memory now writes to a per-owner v2 localStorage key. The prior v1 unscoped key is no longer read, copied or deleted because its owner cannot be proven.
+- `src/lib/offline/accountLocalErasure.ts` coordinates these local cleanups and returns deletion counts plus unresolved-store warnings. It is an explicit primitive only, not connected to ordinary sign-out or an enabled account-deletion UI.
 
-The 82-table PostgreSQL contract was still queued at run `50748327355`. A new challenge-attribution regression test has been committed and triggered a fresh workflow run `50750604959`; it is queued at head `ac2ebf53a9ba421f859b16f1b24c57313432eec8`. Neither run is claimed as passed. No production migration, Auth deletion, Storage cleanup or worker activation has occurred.
+Legacy Project Studio records/snapshots without owner fields remain preserved and inaccessible pending ownership review. Other unresolved device surfaces include ownerless local cache entries, browser/service-worker caches, independent writers outside `OfflineSync`, device backups and devices that remain offline. A server cannot remotely erase a disconnected device.
 
-Status: **82-TABLE CONTRACT PENDING; CHALLENGE DISPLAY ATTRIBUTION TEST ADDED; OFFLINE DEVICE ERASURE AND FULL WRITER INVENTORY STILL BLOCK WORKER IMPLEMENTATION**.
+The 82-table PostgreSQL contract passed in run `50748327355` at head `54feed4`. The challenge-attribution regression passed in run `50750604959` at head `ac2ebf5`. The atomic exam-outbox contract passed in run `50750605031` at the same head. The new local-erasure TypeScript/test/lint workflow is being added and is awaiting validation. No production migration, Auth deletion, Storage cleanup or worker activation has occurred.
+
+Status: **82-TABLE AND CHALLENGE-ATTRIBUTION CONTRACTS PASSED; LOCAL-ERASURE IMPLEMENTATION ADDED, VALIDATION PENDING; LEGACY OWNERLESS DATA AND FULL WRITER INVENTORY STILL BLOCK WORKER IMPLEMENTATION**.
