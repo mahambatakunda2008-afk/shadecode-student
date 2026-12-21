@@ -310,6 +310,7 @@ internal fun DesktopStudyPlanner(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.secondary,
                         )
+                        if (session.state != StudySessionState.COMPLETED) {
                         Button(
                             enabled = !saving,
                             onClick = {
@@ -363,6 +364,7 @@ internal fun DesktopStudyPlanner(
                                     }
                                 },
                             ) { Text("Cancel reminder") }
+                        }
                         }
                         if (session.state == StudySessionState.COMPLETED) {
                             Text("Completed", color = MaterialTheme.colorScheme.primary)
@@ -553,6 +555,7 @@ internal fun DesktopStudyPlanner(
                             )
                         }
                         Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
+                            if (session.state != StudySessionState.COMPLETED) {
                             Button(
                                 enabled = !saving,
                                 onClick = {
@@ -606,6 +609,7 @@ internal fun DesktopStudyPlanner(
                                         }
                                     },
                                 ) { Text("Cancel reminder") }
+                            }
                             }
                             if (session.state == StudySessionState.COMPLETED) {
                                 Text("Done", color = MaterialTheme.colorScheme.primary)
