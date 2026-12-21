@@ -163,7 +163,7 @@ create trigger zz_test_delay_direct_write before insert on public.tasks
 for each row execute function public.test_delay_direct_write();
 
 -- Nullable-owner and retention surfaces for the next lifecycle tranche.
-create table public.profiles(id uuid primary key references auth.users(id) on delete cascade);
+create table public.profiles(id uuid primary key references auth.users(id) on delete cascade,xp integer not null default 0,level integer not null default 1,subjects text[] not null default '{}');
 insert into public.profiles(id) select id from auth.users;
 create table public.cortex_insights(id uuid primary key,user_id uuid references public.profiles(id) on delete cascade,insight text not null);
 create table public.study_topics(id uuid primary key,user_id uuid references public.profiles(id) on delete cascade,subject text not null,topic text not null);
