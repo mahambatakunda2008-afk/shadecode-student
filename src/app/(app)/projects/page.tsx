@@ -4,7 +4,7 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, FolderKanban, Plus, ShieldCheck, Sparkles, Wand2 } from "lucide-react";
 import { useUser } from "@/contexts/UserContext";
-import { buildInitialWorkPlan, createProject, hasLegacyUnownedProjects, loadProjects, saveProjects } from "@/lib/projects/store";
+import { buildInitialWorkPlan, createProject, hasLegacyUnownedProjects, loadProjects, loadProjectsLocalFirst, saveProjects } from "@/lib/projects/store";
 import { ProjectRequirements, StudentProject } from "@/lib/projects/types";
 
 const stageCopy: Record<StudentProject["academicStage"], string> = {
@@ -33,7 +33,13 @@ export default function ProjectsPage() {
   const [projects, setProjects] = useState<StudentProject[]>(() => ownerId ? loadProjects(ownerId) : []);
   const [legacyProjectsFound, setLegacyProjectsFound] = useState(false);
 
-  useEffect(() => { setProjects(ownerId ? loadProjects(ownerId) : []); }, [ownerId]);
+  useEffect(() => {
+    if (!ownerId) { setProjects([]); return; }
+    let active = true;
+    setProjects(loadProjects(ownerId));
+    void loadProjectsLocalFirst(ownerId).then((items) => { if (active) setProjects(items); }).catch(() => {});
+    return () => { active = false; };
+  }, [ownerId]);
   useEffect(() => { setLegacyProjectsFound(hasLegacyUnownedProjects()); }, []);
   const [creating, setCreating] = useState(false);
   const [title, setTitle] = useState("");
