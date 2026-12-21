@@ -826,7 +826,7 @@ New isolated PostgreSQL contract files:
 - `supabase/tests/account_deletion_write_barrier.test.sql`
 - `.github/workflows/account-deletion-write-barrier.yml`
 
-The test contract covers active authenticated writes, frozen insert/update/delete rejection across all sixty-one guarded user-owned tables, global removal of existing public-schema TRUNCATE grants from anon/authenticated/service_role, unaffected account B, service-role writes for an active account, service-role rejection for a frozen account and derived-state writes, transaction-bound DELETE permission with an explicit assertion that the permit cannot UPDATE frozen rows, and a dblink race where an in-flight direct write holds the shared lock while freeze waits. An earlier 13-table contract passed at run `50719564412` / head `a7a4921`. The 23-table baseline contract, global and default-privilege TRUNCATE revocation, native lesson-change suppression, service-role permit and direct-write/freeze race **passed** in GitHub Actions run `50720237687` at head `fd7345b` on PostgreSQL 17. A further 19 UUID-owned academic, Cortex, paper-learning and exam tables have since been added, bringing the migration to 42 guarded tables. A 38-table contract passed in run `50720660178` at head `44211f2`. The full 42-table contract, including the final four table-specific frozen-write assertions, then **passed** in run `50720676764` at head `90de0ad` on PostgreSQL 17. A subsequent run at head `ec3caaa` adds active-account writes on two of the newly added tables and is still pending. This is isolated contract evidence only; the migration has not been applied to production and the complete 95-table/writer inventory remains blocked. Earlier runs exposed and corrected a missing derived-table fixture and PL/pgSQL quoting errors; those failures are not hidden or counted as passes.
+The test contract covers active authenticated writes, frozen insert/update/delete rejection across all seventy-four guarded user-owned and nullable-owner tables, global removal of existing public-schema TRUNCATE grants from anon/authenticated/service_role, unaffected account B, service-role writes for an active account, service-role rejection for a frozen account and derived-state writes, transaction-bound DELETE permission with an explicit assertion that the permit cannot UPDATE frozen rows, and a dblink race where an in-flight direct write holds the shared lock while freeze waits. An earlier 13-table contract passed at run `50719564412` / head `a7a4921`. The 23-table baseline contract, global and default-privilege TRUNCATE revocation, native lesson-change suppression, service-role permit and direct-write/freeze race **passed** in GitHub Actions run `50720237687` at head `fd7345b` on PostgreSQL 17. A further 19 UUID-owned academic, Cortex, paper-learning and exam tables have since been added, bringing the migration to 42 guarded tables. A 38-table contract passed in run `50720660178` at head `44211f2`. The full 42-table contract, including the final four table-specific frozen-write assertions, then **passed** in run `50720676764` at head `90de0ad` on PostgreSQL 17. A subsequent run at head `ec3caaa` adds active-account writes on two of the newly added tables and is still pending. This is isolated contract evidence only; the migration has not been applied to production and the complete 95-table/writer inventory remains blocked. Earlier runs exposed and corrected a missing derived-table fixture and PL/pgSQL quoting errors; those failures are not hidden or counted as passes.
 
 The migration has not been applied to the live Supabase project. The SQL contract is an isolated fixture, not a production migration rehearsal. Before expanding the barrier, reconcile trigger ordering and cascade effects on the live schema, and verify every service-role writer. Do not add shared school records, published content, moderation records, platform receipts or unresolved tables to this trigger set.
 
@@ -870,3 +870,38 @@ The latest live non-null `user_id` inventory now leaves only five public tables 
 - `user_roles`: authorization surface; attribution retention is handled separately, and role revocation needs its own authorization-safe contract.
 
 The remaining unguarded `user_id` tables are primarily nullable-owner analytics/shared records listed above. The migration's global TRUNCATE revocation protects public tables against TRUNCATE and TRUNCATE ... CASCADE, but does not itself block row-level INSERT/UPDATE/DELETE on those unguarded nullable/shared tables. They remain part of the full 95-table writer inventory and worker blocker.
+
+
+### 17.6 Nullable-owner personal records and Auth-delete cleanup
+
+A live schema, RLS/grant, FK and application-writer pass classified nullable `user_id` rows. Nullability is not treated as proof of anonymity: the new nullable-owner trigger allows ownerless writes only from the anonymous or service role. An authenticated session cannot deliberately set `user_id = NULL` to bypass its account freeze. Non-null owner rows use the same per-user advisory lock and lifecycle row as the 61-table guard.
+
+The new `public.enforce_nullable_account_deletion_write_barrier()` is attached to thirteen additional tables, bringing the total guarded row-write surface to 74:
+
+- Personal learner data: `cortex_insights`, `study_topics`, `timetable`, `daily_challenges`, `exams`, `exam_results`.
+- Personal/support records: `export_logs`, `feedback`, `survey_responses`, `insights_archive`.
+- Service-role telemetry/ingress: `ai_usage_logs`, `traction_events`.
+- Shared challenge history: `challenge_attempts`, with its own trusted attribution-neutralization permit.
+
+The existing Auth BEFORE DELETE trigger is replaced in this migration. It refuses Auth deletion unless the account is already frozen, takes the same advisory lock, and creates private transaction-bound cleanup/retention permits. It deletes exact-user rows from `ai_usage_logs`, `traction_events`, `exam_logs`, `exam_results`, `feedback`, `survey_responses`, `export_logs` and `insights_archive`. Profile/Auth FK cascades remove account-owned Cortex insights, study topics, timetable, exams and daily challenges under the same transaction permit. It preserves challenge score history but clears the account ID and replaces the display name with `Former learner`. It also removes direct anomaly attribution and scrubs the anomaly description/recommendation while retaining aggregate anomaly metrics.
+
+The private retention permit is table-scoped to `challenge_attempts` and transaction-scoped. It cannot be used to update other frozen-account tables. The normal cleanup permit remains DELETE-only.
+
+The isolated write-barrier contract now also models the Auth trigger and checks that:
+- authenticated writes to all thirteen nullable-owner tables are rejected after freeze;
+- service-role writes to AI usage, traction, archived insights and challenge attempts are rejected after freeze;
+- an authenticated user cannot insert an ownerless feedback row to evade the barrier;
+- genuine anonymous feedback and anonymous exam-result rows remain;
+- Auth deletion removes the exact user's private rows and cascades personal rows;
+- challenge history is neutralized, while another user's rows and anonymous rows survive.
+
+The expanded 74-table/Auth-delete contract is pending CI validation. No production migration or Auth deletion has been executed.
+
+**Still excluded / unresolved:**
+- `platform_channel_message_receipts` are inserted before account resolution and currently carry external WhatsApp user IDs, phone-number IDs and response text while `user_id` is null. They are idempotency/processing records, not safely attributable to an account yet. Do not delete by external ID until the linked-identity mapping, retry/lease lifecycle and provider retention rules are reviewed.
+- `traction_events` rows with null `user_id` can still contain anonymous/session IDs and arbitrary properties. The cleanup intentionally deletes exact authenticated `user_id` rows only; shared browser identifiers are not safe account keys.
+- `survey_responses` with null `user_id` may contain `anonymous_id` and free-form answer JSON; they remain outside per-account deletion because no reliable account mapping exists.
+- `ai_anomalies` has an RLS policy named as admin-only whose live `USING` and `WITH CHECK` expressions are both `true`. The new Auth trigger neutralizes departing-user attribution, but the policy itself is a separate security defect that must be fixed and tested before enabling client writes.
+- Anonymous feedback, anonymous exam results, and other ownerless submissions require a separate retention schedule and content-scrubbing policy; account deletion cannot claim to erase records that were never associated with an account.
+
+Status: **NULLABLE-OWNER CLASSIFICATION IMPLEMENTED IN BRANCH; AUTH-CLEANUP CONTRACT PENDING; EXTERNAL RECEIPT/ANONYMOUS RETENTION AND AI-ANOMALY RLS STILL BLOCK RELEASE**.
