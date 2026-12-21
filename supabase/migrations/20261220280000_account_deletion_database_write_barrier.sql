@@ -30,7 +30,7 @@ revoke all on account_deletion_private.cleanup_permits from public, anon, authen
 create table if not exists account_deletion_private.retention_permits (
   transaction_id bigint not null,
   user_id uuid not null,
-  table_name text not null check (table_name in ('challenge_attempts','ai_anomalies','generated_course_approvals','curriculum_verification_events','content_reviews','exam_question_topic_proposals','generated_course_drafts')),
+  table_name text not null check (table_name in ('challenge_attempts','ai_anomalies','generated_course_approvals','curriculum_verification_events','content_reviews','exam_question_topic_proposals','generated_course_drafts','user_roles')),
   operation text not null check (operation = 'UPDATE'),
   created_at timestamptz not null default clock_timestamp(),
   primary key (transaction_id, user_id, table_name, operation)
@@ -961,6 +961,9 @@ begin
   insert into account_deletion_private.retention_permits(transaction_id,user_id,table_name,operation)
   values(txid_current(),old.id,'generated_course_drafts','UPDATE')
   on conflict (transaction_id,user_id,table_name,operation) do nothing;
+  insert into account_deletion_private.retention_permits(transaction_id,user_id,table_name,operation)
+  values(txid_current(),old.id,'user_roles','UPDATE')
+  on conflict (transaction_id,user_id,table_name,operation) do nothing;
 
   -- The challenge row is shared history. Keep its score/content, but remove the
   -- departing challenger's display name before the FK clears challenger_id.
@@ -999,6 +1002,11 @@ begin
   update public.generated_course_drafts
      set approved_by=null,approved_by_label='Former reviewer'
    where approved_by=old.id;
+  update public.user_roles
+     set assigned_by=null,
+         assigned_by_label='Former administrator',
+         assigned_by_departed_at=coalesce(assigned_by_departed_at,now())
+   where assigned_by=old.id;
   update public.curriculum_verification_events
      set reviewer_id=null,reviewer_label='Former reviewer'
    where reviewer_id=old.id;
@@ -1088,3 +1096,162 @@ drop trigger if exists account_deletion_profile_write_barrier on public.profiles
 create trigger account_deletion_profile_write_barrier
 before insert or update or delete on public.profiles
 for each row execute function public.enforce_profile_account_deletion_write_barrier();
+
+
+-- Relationship rows are account-attributed even though the institution,
+-- group, or announcement itself is shared. Check both the affected account
+-- and the authenticated actor, with deterministic lock ordering.
+create or replace function public.enforce_account_relationship_write_barrier()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth, account_deletion_private
+as $fn$
+declare
+  v_role text := coalesce(auth.role(),'');
+  v_actor uuid := auth.uid();
+  v_owner uuid;
+  v_lock_user uuid;
+  v_permitted boolean;
+begin
+  if tg_op='DELETE' then
+    v_owner := OLD.user_id;
+    select exists (
+      select 1 from account_deletion_private.cleanup_permits p
+      where p.transaction_id=txid_current() and p.user_id=v_owner and p.operation='DELETE'
+    ) into v_permitted;
+    if v_permitted then return OLD; end if;
+  else
+    if tg_op='UPDATE' and OLD.user_id is distinct from NEW.user_id then
+      raise exception 'Relationship account ownership cannot be changed';
+    end if;
+    v_owner := NEW.user_id;
+  end if;
+
+  if v_owner is null then raise exception 'Relationship requires an account identity'; end if;
+  if v_role='authenticated' then
+    if v_actor is null then raise exception 'Authentication required'; end if;
+  elsif v_role<>'service_role' then
+    raise exception 'Authenticated or service role required';
+  end if;
+
+  for v_lock_user in
+    select distinct candidate
+    from unnest(array[v_owner,v_actor]) as ids(candidate)
+    where candidate is not null
+    order by candidate
+  loop
+    perform pg_advisory_xact_lock(hashtextextended(v_lock_user::text,928374));
+  end loop;
+
+  if exists (
+    select 1 from public.account_deletion_lifecycle d
+    where d.state='frozen' and d.user_id in (v_owner,v_actor)
+  ) then
+    raise exception using errcode='P0001',message='Account is frozen';
+  end if;
+
+  if tg_op='DELETE' then return OLD; else return NEW; end if;
+end;
+$fn$;
+revoke all on function public.enforce_account_relationship_write_barrier() from public,anon,authenticated,service_role;
+
+drop trigger if exists account_deletion_write_barrier on public.platform_institution_members;
+create trigger account_deletion_write_barrier before insert or update or delete on public.platform_institution_members
+for each row execute function public.enforce_account_relationship_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.platform_group_members;
+create trigger account_deletion_write_barrier before insert or update or delete on public.platform_group_members
+for each row execute function public.enforce_account_relationship_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.school_announcement_recipients;
+create trigger account_deletion_write_barrier before insert or update or delete on public.school_announcement_recipients
+for each row execute function public.enforce_account_relationship_write_barrier();
+
+
+-- Role assignments have two account identities: the recipient and the
+-- administrator who assigned the role. Fence both, while allowing only the
+-- transaction-scoped neutral-attribution update during Auth deletion.
+create or replace function public.enforce_user_role_account_deletion_barrier()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth, account_deletion_private
+as $fn$
+declare
+  v_role text := coalesce(auth.role(),'');
+  v_actor uuid := auth.uid();
+  v_owner uuid;
+  v_assigner uuid;
+  v_old_assigner uuid;
+  v_lock_user uuid;
+  v_permitted boolean;
+begin
+  if tg_op='DELETE' then
+    v_owner := OLD.user_id;
+    select exists (
+      select 1 from account_deletion_private.cleanup_permits p
+      where p.transaction_id=txid_current() and p.user_id=v_owner and p.operation='DELETE'
+    ) into v_permitted;
+    if v_permitted then return OLD; end if;
+  else
+    v_owner := NEW.user_id;
+    if v_owner is null then raise exception 'Role assignment requires an account identity'; end if;
+    if tg_op='UPDATE' and OLD.user_id is distinct from NEW.user_id then
+      raise exception 'Role assignment ownership cannot be changed';
+    end if;
+
+    if tg_op='UPDATE' and OLD.assigned_by is not null and NEW.assigned_by is null
+       and NEW.assigned_by_label='Former administrator'
+       and NEW.assigned_by_departed_at is not null then
+      select exists (
+        select 1 from account_deletion_private.retention_permits p
+        where p.transaction_id=txid_current()
+          and p.user_id=OLD.assigned_by
+          and p.table_name='user_roles'
+          and p.operation='UPDATE'
+      ) into v_permitted;
+      if v_permitted then
+        if (to_jsonb(NEW)-'assigned_by'-'assigned_by_label'-'assigned_by_departed_at')
+           is distinct from
+           (to_jsonb(OLD)-'assigned_by'-'assigned_by_label'-'assigned_by_departed_at') then
+          raise exception 'Only role-assigner attribution may be neutralized';
+        end if;
+        return NEW;
+      end if;
+    end if;
+    v_assigner := NEW.assigned_by;
+  end if;
+
+  if v_role='authenticated' then
+    if v_actor is null then raise exception 'Authentication required'; end if;
+    if v_actor is distinct from v_owner and not public.is_current_user_admin() then
+      raise exception 'Administrator access required for another account role assignment';
+    end if;
+  elsif v_role<>'service_role' then
+    raise exception 'Authenticated or service role required';
+  end if;
+
+  for v_lock_user in
+    select distinct candidate
+    from unnest(array[v_owner,v_actor,v_assigner]) as ids(candidate)
+    where candidate is not null
+    order by candidate
+  loop
+    perform pg_advisory_xact_lock(hashtextextended(v_lock_user::text,928374));
+  end loop;
+
+  if exists (
+    select 1 from public.account_deletion_lifecycle d
+    where d.state='frozen' and d.user_id in (v_owner,v_actor,v_assigner)
+  ) then
+    raise exception using errcode='P0001',message='Account is frozen';
+  end if;
+
+  if tg_op='DELETE' then return OLD; else return NEW; end if;
+end;
+$fn$;
+revoke all on function public.enforce_user_role_account_deletion_barrier() from public,anon,authenticated,service_role;
+drop trigger if exists account_deletion_write_barrier on public.user_roles;
+create trigger account_deletion_write_barrier before insert or update or delete on public.user_roles
+for each row execute function public.enforce_user_role_account_deletion_barrier();
