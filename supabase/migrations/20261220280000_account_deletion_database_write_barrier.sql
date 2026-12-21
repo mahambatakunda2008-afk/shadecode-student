@@ -1520,7 +1520,6 @@ declare
   v_message_id uuid;
   v_conversation public.teacher_learner_conversations%rowtype;
 begin
-  perform public.lock_active_account_for_write();
   if v_user_id is null then raise exception 'Authentication required'; end if;
   if char_length(btrim(coalesce(p_body,''))) not between 1 and 8000 then raise exception 'Message must be 1 to 8000 characters'; end if;
   if coalesce(p_message_kind,'message') not in ('message','feedback','question','work_review','check_in','next_steps') then raise exception 'Invalid message type'; end if;
@@ -1531,6 +1530,9 @@ begin
     and (teacher_id = v_user_id or learner_id = v_user_id)
   for update;
   if not found then raise exception 'Conversation not found or access denied'; end if;
+  perform public.lock_active_account_pair_for_write(
+    case when v_conversation.teacher_id=v_user_id then v_conversation.learner_id else v_conversation.teacher_id end
+  );
   if v_conversation.status <> 'open' then raise exception 'This conversation is not open for replies'; end if;
 
   insert into public.teacher_learner_messages
@@ -1768,7 +1770,7 @@ CREATE OR REPLACE FUNCTION public.start_teacher_learner_conversation(p_instituti
 AS $function$
 declare v_teacher uuid:=auth.uid(); v_id uuid; v_tr text; v_lr text;
 begin
-  perform public.lock_active_account_for_write();
+ perform public.lock_active_account_pair_for_write(p_learner_id);
  if v_teacher is null then raise exception 'Authentication required'; end if;
  if p_learner_id=v_teacher then raise exception 'A conversation must have two participants'; end if;
  if char_length(btrim(coalesce(p_body,''))) not between 1 and 8000 then raise exception 'Message must be 1 to 8000 characters'; end if;
@@ -1782,4 +1784,38 @@ begin
  insert into public.teacher_learner_messages(conversation_id,sender_id,message_kind,body,context_label) values(v_id,v_teacher,coalesce(p_message_kind,'message'),btrim(p_body),nullif(btrim(coalesce(p_context_label,'')),''));
  return v_id;
 end $function$
+
+
+-- Shared conversation writes affect both participants, so lock both accounts.
+create or replace function public.lock_active_account_pair_for_write(p_related_user_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $fn$
+declare
+  v_actor uuid := auth.uid();
+  v_lock_user uuid;
+begin
+  if v_actor is null or p_related_user_id is null then
+    raise exception 'Authenticated account identities are required';
+  end if;
+  for v_lock_user in
+    select distinct candidate
+    from unnest(array[v_actor,p_related_user_id]) as ids(candidate)
+    where candidate is not null
+    order by candidate
+  loop
+    perform pg_advisory_xact_lock(hashtextextended(v_lock_user::text,928374));
+  end loop;
+  if exists (
+    select 1 from public.account_deletion_lifecycle d
+    where d.state='frozen' and d.user_id in (v_actor,p_related_user_id)
+  ) then
+    raise exception using errcode='P0001',message='Account is frozen';
+  end if;
+end;
+$fn$;
+revoke all on function public.lock_active_account_pair_for_write(uuid) from public,anon;
+grant execute on function public.lock_active_account_pair_for_write(uuid) to authenticated;
 
