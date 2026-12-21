@@ -153,7 +153,22 @@ begin
   begin
     insert into public.user_past_paper_state(id,user_id) values('02826524-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
   exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
-  if v_failed <> 33 then raise exception 'Expected thirty-three frozen write rejections, got %',v_failed; end if;
+  begin
+    insert into public.user_question_attempts(id,user_id) values('0283ebc0-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.user_saved_questions(id,user_id) values('0283ebc1-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.paper_learning_attempts(id,user_id) values('0283ebc2-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.paper_learning_sessions(id,user_id) values('0283ebc3-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.paper_learning_transfer_questions(id,user_id) values('0283ebc4-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  if v_failed <> 38 then raise exception 'Expected thirty-eight frozen write rejections, got %',v_failed; end if;
 end $barrier$;
 
 -- B is unaffected.
