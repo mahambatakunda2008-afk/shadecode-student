@@ -1,4 +1,5 @@
 import { StudentProject } from "./types";
+import { withAccountDataWriteLock, isAccountErasurePending } from "@/lib/offline/accountWriteBarrier";
 
 const DB_NAME = "shadecode-student-projects";
 const DB_VERSION = 2;
@@ -33,6 +34,7 @@ export async function atomicallySaveProject(ownerId: string, project: StudentPro
   requireOwner(ownerId);
   if (project.ownerId && project.ownerId !== ownerId) throw new Error("Project owner does not match storage owner");
   const ownedProject = { ...project, ownerId };
+  await withAccountDataWriteLock(ownerId, async () => {
   const db = await openDb();
   try {
     await new Promise<void>((resolve, reject) => {
@@ -43,10 +45,12 @@ export async function atomicallySaveProject(ownerId: string, project: StudentPro
       tx.onabort = () => reject(tx.error ?? new Error("Project transaction aborted"));
     });
   } finally { db.close(); }
+  });
 }
 
 export async function listOwnedProjects(ownerId: string): Promise<StudentProject[]> {
   requireOwner(ownerId);
+  if (isAccountErasurePending(ownerId)) return [];
   const db = await openDb();
   try {
     return await new Promise((resolve, reject) => {
@@ -59,6 +63,7 @@ export async function listOwnedProjects(ownerId: string): Promise<StudentProject
 
 export async function atomicallyDeleteProject(ownerId: string, projectId: string): Promise<void> {
   requireOwner(ownerId);
+  await withAccountDataWriteLock(ownerId, async () => {
   const db = await openDb();
   try {
     await new Promise<void>((resolve, reject) => {
@@ -74,6 +79,7 @@ export async function atomicallyDeleteProject(ownerId: string, projectId: string
       tx.onabort = () => reject(tx.error ?? new Error("Project delete transaction aborted"));
     });
   } finally { db.close(); }
+  });
 }
 
 export async function clearOwnedProjects(ownerId: string): Promise<number> {
