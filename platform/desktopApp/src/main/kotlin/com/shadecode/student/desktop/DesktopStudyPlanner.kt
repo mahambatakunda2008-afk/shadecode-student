@@ -359,13 +359,15 @@ internal fun DesktopStudyPlanner(
                                         } else {
                                             reminderSessionIds = reminderSessionIds + session.id
                                             val osSchedule = runCatching {
-                                                withContext(Dispatchers.IO) { windowsReminderScheduler?.schedule(reminder) }
+                                                withContext(Dispatchers.IO) { windowsReminderScheduler?.schedule(reminder) == true }
                                             }
                                             message = when {
                                                 windowsReminderScheduler == null ->
                                                     "Reminder saved locally. It will appear while Shadecode Student is running."
-                                                osSchedule.isSuccess ->
+                                                osSchedule.getOrDefault(false) ->
                                                     "Windows reminder scheduled. Windows may defer it while the PC is asleep or you are signed out."
+                                                osSchedule.isSuccess ->
+                                                    "Reminder saved locally. It is due now and will be surfaced while Shadecode Student is running."
                                                 else ->
                                                     "Reminder saved locally, but Windows could not schedule its background notification. It will still be checked while the app is running."
                                             }
