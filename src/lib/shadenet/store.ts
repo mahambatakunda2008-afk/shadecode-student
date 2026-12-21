@@ -128,8 +128,9 @@ export class ShadeNetStore {
       return new Promise((resolve, reject) => {
         const tx = this.db!.transaction([RESEARCH_STORE], "readwrite");
         const store = tx.objectStore(RESEARCH_STORE);
-        const request = store.get(id);
-        request.onsuccess = () => { if ((request.result as ShadeNetResearchRecord | undefined)?.ownerId === owner) store.delete(id); };
+        const key = `${owner}:${id}`;
+        const request = store.get(key);
+        request.onsuccess = () => { if ((request.result as ShadeNetResearchRecord | undefined)?.ownerId === owner) store.delete(key); };
         tx.oncomplete = () => resolve();
         tx.onerror = () => reject(tx.error);
         tx.onabort = () => reject(tx.error ?? new Error("Research memory deletion was aborted"));
@@ -145,7 +146,7 @@ export class ShadeNetStore {
     return new Promise((resolve, reject) => {
       const transaction = this.db!.transaction([RESEARCH_STORE], "readwrite");
       const store = transaction.objectStore(RESEARCH_STORE);
-      const request = store.get(id);
+      const request = store.get(`${owner}:${id}`);
       request.onsuccess = () => {
         const record = request.result as ShadeNetResearchRecord | undefined;
         if (record?.ownerId === owner) store.put({ ...record, useCount: record.useCount + 1, lastUsedAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
