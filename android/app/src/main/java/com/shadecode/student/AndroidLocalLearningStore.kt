@@ -38,24 +38,28 @@ class AndroidLocalLearningStore private constructor(
     override suspend fun saveLesson(lesson: CachedLesson) {
         requireOwner(lesson.learnerId)
         require(lesson.subjectId.isNotBlank()) { "A cached lesson must have a subject id." }
-        val previous = database.lessons().all().firstOrNull { it.id == lesson.lessonId }
-        database.lessons().replaceAll(
-            listOf(
-                NativeLessonEntity(
-                    id = lesson.lessonId,
-                    subjectId = lesson.subjectId,
-                    topic = lesson.title,
-                    title = lesson.title,
-                    description = previous?.description.orEmpty(),
-                    difficulty = previous?.difficulty ?: "medium",
-                    blocksJson = lesson.content.toNativeBlocksJson(),
-                    progress = previous?.progress ?: 0f,
-                    updatedAt = lesson.cachedAtEpochMillis,
-                    contentVersion = lesson.contentVersion,
-                    cachedAtEpochMillis = lesson.cachedAtEpochMillis,
+        database.withTransaction {
+            // Read and replace inside one transaction so a concurrent content refresh
+            // cannot interleave between metadata preservation and the cache write.
+            val previous = database.lessons().all().firstOrNull { it.id == lesson.lessonId }
+            database.lessons().replaceAll(
+                listOf(
+                    NativeLessonEntity(
+                        id = lesson.lessonId,
+                        subjectId = lesson.subjectId,
+                        topic = lesson.title,
+                        title = lesson.title,
+                        description = previous?.description.orEmpty(),
+                        difficulty = previous?.difficulty ?: "medium",
+                        blocksJson = lesson.content.toNativeBlocksJson(),
+                        progress = previous?.progress ?: 0f,
+                        updatedAt = lesson.cachedAtEpochMillis,
+                        contentVersion = lesson.contentVersion,
+                        cachedAtEpochMillis = lesson.cachedAtEpochMillis,
+                    ),
                 ),
-            ),
-        )
+            )
+        }
     }
 
     override suspend fun getLesson(learnerId: String, lessonId: String): CachedLesson? {
