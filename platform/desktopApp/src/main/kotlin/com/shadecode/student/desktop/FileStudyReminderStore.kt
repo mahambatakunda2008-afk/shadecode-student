@@ -1,0 +1,116 @@
+package com.shadecode.student.desktop
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
+import java.security.MessageDigest
+
+internal data class DesktopStudyReminder(
+    val learnerId: String,
+    val sessionId: String,
+    val title: String,
+    val startsAtEpochMillis: Long,
+    val remindAtEpochMillis: Long,
+    val deliveredAtEpochMillis: Long? = null,
+)
+
+/** Atomic, learner-scoped reminder persistence. Reminders never leave this device. */
+internal class FileStudyReminderStore(private val root: Path) {
+    private val lock = Any()
+
+    suspend fun schedule(reminder: DesktopStudyReminder) = withContext(Dispatchers.IO) {
+        require(reminder.learnerId.isNotBlank() && reminder.sessionId.isNotBlank())
+        require(reminder.startsAtEpochMillis > reminder.remindAtEpochMillis)
+        synchronized(lock) {
+            val records = readUnsafe(reminder.learnerId).associateBy { it.sessionId }.toMutableMap()
+            records[reminder.sessionId] = reminder.copy(deliveredAtEpochMillis = null)
+            writeUnsafe(reminder.learnerId, records.values.toList())
+        }
+    }
+
+    suspend fun due(learnerId: String, nowEpochMillis: Long): List<DesktopStudyReminder> =
+        withContext(Dispatchers.IO) {
+            synchronized(lock) {
+                readUnsafe(learnerId).filter {
+                    it.deliveredAtEpochMillis == null && it.remindAtEpochMillis <= nowEpochMillis
+                }.sortedBy { it.remindAtEpochMillis }
+            }
+        }
+
+    suspend fun markDelivered(learnerId: String, sessionId: String, deliveredAtEpochMillis: Long) =
+        withContext(Dispatchers.IO) {
+            synchronized(lock) {
+                val records = readUnsafe(learnerId).map {
+                    if (it.sessionId == sessionId && it.deliveredAtEpochMillis == null) {
+                        it.copy(deliveredAtEpochMillis = deliveredAtEpochMillis)
+                    } else it
+                }
+                writeUnsafe(learnerId, records)
+            }
+        }
+
+    suspend fun cancel(learnerId: String, sessionId: String) = withContext(Dispatchers.IO) {
+        synchronized(lock) {
+            writeUnsafe(learnerId, readUnsafe(learnerId).filterNot { it.sessionId == sessionId })
+        }
+    }
+
+    private fun readUnsafe(learnerId: String): List<DesktopStudyReminder> {
+        val file = path(learnerId)
+        if (!Files.isRegularFile(file)) return emptyList()
+        return runCatching {
+            val array = JSONArray(Files.readString(file))
+            (0 until array.length()).map { index ->
+                val item = array.getJSONObject(index)
+                require(item.getString("learnerId") == learnerId)
+                DesktopStudyReminder(
+                    learnerId = learnerId,
+                    sessionId = item.getString("sessionId"),
+                    title = item.getString("title"),
+                    startsAtEpochMillis = item.getLong("startsAtEpochMillis"),
+                    remindAtEpochMillis = item.getLong("remindAtEpochMillis"),
+                    deliveredAtEpochMillis = if (item.isNull("deliveredAtEpochMillis")) null
+                        else item.getLong("deliveredAtEpochMillis"),
+                )
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun writeUnsafe(learnerId: String, records: List<DesktopStudyReminder>) {
+        val array = JSONArray()
+        records.forEach { record ->
+            require(record.learnerId == learnerId)
+            array.put(JSONObject()
+                .put("learnerId", record.learnerId)
+                .put("sessionId", record.sessionId)
+                .put("title", record.title)
+                .put("startsAtEpochMillis", record.startsAtEpochMillis)
+                .put("remindAtEpochMillis", record.remindAtEpochMillis)
+                .put("deliveredAtEpochMillis", record.deliveredAtEpochMillis ?: JSONObject.NULL))
+        }
+        val target = path(learnerId)
+        Files.createDirectories(target.parent)
+        val temp = Files.createTempFile(target.parent, "study-reminders-", ".tmp")
+        try {
+            Files.writeString(temp, array.toString())
+            try {
+                Files.move(temp, target, ATOMIC_MOVE, REPLACE_EXISTING)
+            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                Files.move(temp, target, REPLACE_EXISTING)
+            }
+        } finally {
+            Files.deleteIfExists(temp)
+        }
+    }
+
+    private fun path(learnerId: String) = root.resolve("${digest(learnerId)}.json")
+
+    private fun digest(value: String) = MessageDigest.getInstance("SHA-256")
+        .digest(value.toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }
+}
