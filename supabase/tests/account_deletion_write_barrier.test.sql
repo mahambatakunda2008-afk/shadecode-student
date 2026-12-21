@@ -221,11 +221,12 @@ begin
     insert into public.platform_group_members(group_id,user_id,membership_role,status)
     values('59200000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','student','active');
   exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
-  begin
-    insert into public.school_announcement_recipients(announcement_id,user_id)
-    values('59300000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001');
-  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
-  if v_failed<>3 then raise exception 'Expected three frozen relationship write rejections, got %',v_failed; end if;
+  insert into public.school_announcement_recipients(announcement_id,user_id)
+  values('59300000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001');
+  if v_failed<>2 then raise exception 'Expected two frozen membership write rejections, got %',v_failed; end if;
+  if exists(select 1 from public.school_announcement_recipients where announcement_id='59300000-0000-0000-0000-000000000002' and user_id='10000000-0000-0000-0000-000000000001') then
+    raise exception 'Frozen account was added as an announcement recipient';
+  end if;
 end $barrier$;
 
 -- Both a frozen target and a frozen admin actor are blocked from role grants.
