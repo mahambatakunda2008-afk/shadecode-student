@@ -113,6 +113,20 @@ A separate implementation review is now committed at [ACCOUNT_DELETION_PR721_IMP
 
 This review found no reason to enable a destructive worker or run production migrations. It is a source-level review, not production-schema verification.
 
+### Live production Supabase metadata (read-only, 21 Dec 2026)
+
+The connected ShadeCode Student production database was inspected through read-only catalog metadata. No user rows or content were queried and no DDL was applied.
+
+- **138** public base tables.
+- **108** candidate account/identity columns across **98** tables under a broader explicit name pattern.
+- **17** such columns have no declared FK on that exact column and require explicit classification.
+- The live applied migration ledger has **245** entries and ends at `20261220134822` (`leaderboard_view_reads_public_projection`). PR #721's deletion migrations are not applied in production.
+- The production schema still has `community_uploads.contributor_id NOT NULL`; the nullable retained-attribution change in PR #721 is not live.
+
+The metadata-only inventory is committed at [PRODUCTION_ACCOUNT_IDENTITY_SCHEMA_SNAPSHOT_2026-12-21.md](PRODUCTION_ACCOUNT_IDENTITY_SCHEMA_SNAPSHOT_2026-12-21.md). The old PR manifest's 98-column/95-table count uses a narrower prior-branch inventory and is explicitly provisional; it must be regenerated/reconciled before any deletion executor.
+
+The current Supabase security lint also reports four finding categories: leaked-password protection disabled (warning), 26 SECURITY DEFINER functions callable by authenticated users (warning, each needs authorization review rather than blanket removal), pg_net installed in public (warning), and 18 RLS-enabled tables with no policies (info, classify as intentionally service-only or broken access). These are live baseline findings, not findings introduced by the unmerged PR #721.
+
 ## 6. Critical issue clusters to close
 
 1. **Data trust and production correctness:** authenticated Learn end-to-end acceptance and legacy-client review (the canonical schema/query mismatch appears corrected in current code and recent production evidence), canonical event-store/migration drift, production RLS/RPC grants, answer-key/challenge authorization, learner isolation and production query behaviour.
