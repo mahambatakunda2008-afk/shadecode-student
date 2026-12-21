@@ -12,6 +12,7 @@ import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.nio.file.StandardOpenOption.CREATE
 import java.nio.file.StandardOpenOption.WRITE
 import java.security.MessageDigest
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
@@ -24,6 +25,7 @@ internal data class DesktopStudyReminder(
     val remindAtEpochMillis: Long,
     val deliveredAtEpochMillis: Long? = null,
     val claimedAtEpochMillis: Long? = null,
+    val claimToken: String? = null,
 )
 
 /** Atomic, learner-scoped reminder persistence. Reminders never leave this device. */
@@ -36,6 +38,7 @@ internal class FileStudyReminderStore(private val root: Path) {
             records[reminder.sessionId] = reminder.copy(
                 deliveredAtEpochMillis = null,
                 claimedAtEpochMillis = null,
+                claimToken = null,
             )
             writeUnsafe(reminder.learnerId, records.values.toList())
         }
@@ -60,8 +63,8 @@ internal class FileStudyReminderStore(private val root: Path) {
 
     /**
      * Atomically leases due reminders. A crashed delivery process cannot strand a reminder:
-     * the lease expires and another process may claim it. Delivery must be acknowledged with
-     * [markDelivered] only after the user-facing notification has been accepted.
+     * the lease expires and another process may claim it. Each lease has a unique token, so
+     * an expired worker cannot acknowledge or release a newer worker's claim.
      */
     suspend fun claimDue(
         learnerId: String,
@@ -76,48 +79,64 @@ internal class FileStudyReminderStore(private val root: Path) {
                     reminder.remindAtEpochMillis <= nowEpochMillis &&
                     reminder.claimedAtEpochMillis.isLeaseExpired(nowEpochMillis, leaseDurationMillis)
             }.sortedBy { it.remindAtEpochMillis }
-            if (due.isNotEmpty()) {
-                val dueIds = due.map { it.sessionId }.toSet()
-                writeUnsafe(
-                    learnerId,
-                    records.map { reminder ->
-                        if (reminder.sessionId in dueIds && reminder.deliveredAtEpochMillis == null) {
-                            reminder.copy(claimedAtEpochMillis = nowEpochMillis)
-                        } else reminder
-                    },
+            if (due.isEmpty()) return@withFileLock emptyList()
+
+            val claimed = due.map { reminder ->
+                reminder.copy(
+                    claimedAtEpochMillis = nowEpochMillis,
+                    claimToken = UUID.randomUUID().toString(),
                 )
             }
-            due
+            val claimsBySession = claimed.associateBy { it.sessionId }
+            writeUnsafe(
+                learnerId,
+                records.map { reminder -> claimsBySession[reminder.sessionId] ?: reminder },
+            )
+            claimed
         }
     }
 
-    /** Acknowledges successful display and releases the delivery lease. */
-    suspend fun markDelivered(learnerId: String, sessionId: String, deliveredAtEpochMillis: Long) =
-        withContext(Dispatchers.IO) {
-            withFileLock(learnerId) {
-                val records = readUnsafe(learnerId).map {
-                    if (it.sessionId == sessionId && it.deliveredAtEpochMillis == null) {
-                        it.copy(
-                            deliveredAtEpochMillis = deliveredAtEpochMillis,
-                            claimedAtEpochMillis = null,
-                        )
-                    } else it
-                }
-                writeUnsafe(learnerId, records)
-            }
-        }
-
-    /** Releases a failed delivery attempt immediately instead of waiting for lease expiry. */
-    suspend fun releaseClaim(learnerId: String, sessionId: String) = withContext(Dispatchers.IO) {
+    /** Acknowledges successful display only if the caller still owns the current lease. */
+    suspend fun markDelivered(
+        learnerId: String,
+        sessionId: String,
+        claimToken: String,
+        deliveredAtEpochMillis: Long,
+    ) = withContext(Dispatchers.IO) {
+        require(claimToken.isNotBlank())
         withFileLock(learnerId) {
-            val records = readUnsafe(learnerId).map {
-                if (it.sessionId == sessionId && it.deliveredAtEpochMillis == null) {
-                    it.copy(claimedAtEpochMillis = null)
-                } else it
+            val records = readUnsafe(learnerId).map { reminder ->
+                if (reminder.sessionId == sessionId &&
+                    reminder.deliveredAtEpochMillis == null &&
+                    reminder.claimToken == claimToken
+                ) {
+                    reminder.copy(
+                        deliveredAtEpochMillis = deliveredAtEpochMillis,
+                        claimedAtEpochMillis = null,
+                        claimToken = null,
+                    )
+                } else reminder
             }
             writeUnsafe(learnerId, records)
         }
     }
+
+    /** Releases a failed delivery attempt only while the caller still owns its lease. */
+    suspend fun releaseClaim(learnerId: String, sessionId: String, claimToken: String) =
+        withContext(Dispatchers.IO) {
+            require(claimToken.isNotBlank())
+            withFileLock(learnerId) {
+                val records = readUnsafe(learnerId).map { reminder ->
+                    if (reminder.sessionId == sessionId &&
+                        reminder.deliveredAtEpochMillis == null &&
+                        reminder.claimToken == claimToken
+                    ) {
+                        reminder.copy(claimedAtEpochMillis = null, claimToken = null)
+                    } else reminder
+                }
+                writeUnsafe(learnerId, records)
+            }
+        }
 
     suspend fun cancel(learnerId: String, sessionId: String) = withContext(Dispatchers.IO) {
         withFileLock(learnerId) {
@@ -141,9 +160,11 @@ internal class FileStudyReminderStore(private val root: Path) {
                     remindAtEpochMillis = item.getLong("remindAtEpochMillis"),
                     deliveredAtEpochMillis = if (item.isNull("deliveredAtEpochMillis")) null
                         else item.getLong("deliveredAtEpochMillis"),
-                    // Older reminder files do not contain a claim timestamp; they remain pending.
+                    // Older reminder files do not contain claim fields; they remain pending.
                     claimedAtEpochMillis = if (!item.has("claimedAtEpochMillis") || item.isNull("claimedAtEpochMillis")) null
                         else item.getLong("claimedAtEpochMillis"),
+                    claimToken = if (!item.has("claimToken") || item.isNull("claimToken")) null
+                        else item.getString("claimToken"),
                 )
             }
         } catch (error: Exception) {
@@ -167,7 +188,8 @@ internal class FileStudyReminderStore(private val root: Path) {
                 .put("startsAtEpochMillis", record.startsAtEpochMillis)
                 .put("remindAtEpochMillis", record.remindAtEpochMillis)
                 .put("deliveredAtEpochMillis", record.deliveredAtEpochMillis ?: JSONObject.NULL)
-                .put("claimedAtEpochMillis", record.claimedAtEpochMillis ?: JSONObject.NULL))
+                .put("claimedAtEpochMillis", record.claimedAtEpochMillis ?: JSONObject.NULL)
+                .put("claimToken", record.claimToken ?: JSONObject.NULL))
         }
         val target = path(learnerId)
         Files.createDirectories(target.parent)
