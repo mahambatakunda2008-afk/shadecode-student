@@ -143,6 +143,85 @@ class DesktopStudyPlanRepositoryTest {
         assertEquals(20_000L, savedProgress?.completedAtEpochMillisBySession?.get("session-1"))
     }
 
+    @Test
+    fun completionIsPersistedBeforeAnUnavailableCloudSync() = withTempDirectory { root ->
+        val store = FileStudyPlanStore(root)
+        val plan = com.shadecode.student.core.StudyPlanSnapshot(
+            id = "plan-uuid",
+            learnerId = "learner-a",
+            title = "Weekly plan",
+            timeZoneId = "Africa/Harare",
+            revision = 1,
+            updatedAtEpochMillis = 1_000L,
+            sessions = listOf(
+                com.shadecode.student.core.StudySession(
+                    id = "session-1",
+                    learnerId = "learner-a",
+                    planId = "plan-uuid",
+                    title = "Functions",
+                    subject = "Mathematics",
+                    topic = "Functions",
+                    startsAtEpochMillis = 2_000L,
+                    durationMinutes = 45,
+                ),
+            ),
+        )
+        runBlocking { store.savePlan(plan) }
+        val sessions = object : DesktopProgressSession {
+            override suspend fun accessTokenFor(learnerId: String): String? = "access-token"
+            override suspend fun refreshAfterUnauthorized(learnerId: String, rejectedAccessToken: String): String? = null
+        }
+        val transport = StudyPlanTransport { _, _, _, _, _ -> StudyPlanHttpResponse(503, "offline") }
+        val repository = DesktopStudyPlanRepository(
+            "https://example.supabase.co", "public-anon-key", sessions, store, transport,
+        )
+
+        val updated = runBlocking {
+            repository.completeSession("learner-a", "plan-uuid", "session-1", 38, 3_000L)
+        }
+        val persisted = runBlocking { store.readProgress("learner-a", "plan-uuid") }
+
+        assertEquals(com.shadecode.student.core.StudySessionState.COMPLETED, updated.sessions.single().state)
+        assertEquals(setOf("session-1"), persisted?.completedSessionIds)
+        assertEquals(38, persisted?.actualDurationMinutesBySession?.get("session-1"))
+    }
+
+    @Test
+    fun pendingOfflineProgressCanBeRetriedThroughTheAuthenticatedRpc() = withTempDirectory { root ->
+        val store = FileStudyPlanStore(root)
+        val progress = com.shadecode.student.core.StudyPlanProgressSnapshot(
+            learnerId = "learner-a",
+            planId = "plan-uuid",
+            completedSessionIds = setOf("session-1"),
+            completedAtEpochMillisBySession = mapOf("session-1" to 3_000L),
+            actualDurationMinutesBySession = mapOf("session-1" to 38),
+            revision = 1,
+            updatedAtEpochMillis = 3_000L,
+        )
+        runBlocking { store.saveProgress(progress) }
+        var sentBody = ""
+        val sessions = object : DesktopProgressSession {
+            override suspend fun accessTokenFor(learnerId: String): String? = "access-token"
+            override suspend fun refreshAfterUnauthorized(learnerId: String, rejectedAccessToken: String): String? = null
+        }
+        val transport = StudyPlanTransport { method, url, _, token, body ->
+            assertEquals("POST", method)
+            assertTrue(url.endsWith("/rest/v1/rpc/merge_study_plan_progress"))
+            assertEquals("access-token", token)
+            sentBody = body.orEmpty()
+            StudyPlanHttpResponse(200, "{}")
+        }
+        val repository = DesktopStudyPlanRepository(
+            "https://example.supabase.co", "public-anon-key", sessions, store, transport,
+        )
+
+        val synced = runBlocking { repository.syncPendingProgress("learner-a") }
+
+        assertTrue(synced)
+        assertTrue(sentBody.contains("\"p_plan_id\":\"plan-uuid\""))
+        assertTrue(sentBody.contains("\"session-1\""))
+    }
+
     private inline fun withTempDirectory(block: (java.nio.file.Path) -> Unit) {
         val root = Files.createTempDirectory("shadecode-study-plan-test")
         try {
