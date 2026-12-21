@@ -161,7 +161,6 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
     "Legacy ownerless ShadeNet research records are preserved; new owner-indexed research records are cleaned. Shared public resource-cache entries are retained.",
     "Cortex event queue entries are not yet cleared by this coordinator. Although events carry userId, enqueue is not yet protected by the account-erasure write barrier; preserve them until race-safe cleanup is implemented.",
     "Cortex runtime cache uses a global localStorage key and opaque cache keys; preserve it until producers and consumers are traced and account ownership is proven.",
-    "ShadeNet binary resource cache and shared resource store currently collide on one IndexedDB database/store name with incompatible key paths; preserve existing entries pending a non-destructive schema migration.",
     "The old unscoped Project Studio localStorage key is preserved because its projects cannot be attributed safely to an account.",
     "Generic legacy IndexedDB records without an owner field are preserved.",
     "Browser-managed backups and copies outside this origin are not covered by this operation.",
