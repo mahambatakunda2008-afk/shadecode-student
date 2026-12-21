@@ -17,7 +17,8 @@ data class NativeAccountErasureReport(
 ) {
     val localDeviceCleanupComplete: Boolean
         get() = syncWorkersStopped && roomDatabaseDeleted && legacyExamSnapshotDeleted &&
-            nativePreferencesRemoved != null && sessionCredentialsCleared
+            nativePreferencesRemoved != null && sessionCredentialsCleared &&
+            unresolved.none { it.startsWith("Local ") }
 }
 
 /**
@@ -80,6 +81,8 @@ suspend fun eraseNativeAccountData(
         if (!legacyExamDeleted) add("The legacy exam-attempt snapshot could not be confirmed deleted.")
         if (preferencesRemoved == null) add("Native account preferences could not be enumerated or erased.")
         if (!sessionCleared) add("The separate native session store could not confirm target-account credential cleanup.")
+        add("Local hashed learner-memory preference entries lack an embedded owner ID and are preserved pending an ownership-aware schema migration.")
+        add("Local legacy shared Room database rows without a verified owner are preserved.")
         add("Android app backups and any disconnected device copies require separate retention handling.")
         add("Server records, push-provider registrations, and external processor copies are outside this device-local operation.")
     }
