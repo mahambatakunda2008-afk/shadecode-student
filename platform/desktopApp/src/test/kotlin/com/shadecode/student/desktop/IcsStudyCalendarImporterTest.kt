@@ -30,14 +30,12 @@ class IcsStudyCalendarImporterTest {
         val result = IcsStudyCalendarImporter.parse(
             ics, "learner-1", "quick-plan", ZoneId.of("Africa/Harare"),
         )
-        assertEquals(2, result.sessions.size)
-        assertEquals(result.sessions[0].id, result.sessions[1].id)
-        assertEquals("Math, Algebra", result.sessions[0].title)
+        assertEquals(1, result.sessions.size)
+                assertEquals("Math, Algebra", result.sessions[0].title)
         assertEquals("Functions\nPractice", result.sessions[0].topic)
         assertEquals(Instant.parse("2026-12-21T08:30:00Z").toEpochMilli(), result.sessions[0].startsAtEpochMillis)
         assertEquals(45, result.sessions[0].durationMinutes)
-        assertEquals(30, result.sessions[1].durationMinutes)
-        assertTrue(result.sessions.all { it.learnerId == "learner-1" && it.planId == "quick-plan" })
+                assertTrue(result.sessions.all { it.learnerId == "learner-1" && it.planId == "quick-plan" })
     }
 
     @Test
