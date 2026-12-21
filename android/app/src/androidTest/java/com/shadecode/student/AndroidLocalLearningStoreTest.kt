@@ -273,6 +273,61 @@ class AndroidLocalLearningStoreTest {
     }
 
     @Test
+    fun cachedLessonRefreshPreservesNativeMetadataProgressAndOtherLessons() = runBlocking {
+        val db = database()
+        try {
+            db.lessons().replaceAll(
+                listOf(
+                    NativeLessonEntity(
+                        id = "lesson-1",
+                        subjectId = "mathematics",
+                        topic = "Algebra",
+                        title = "Algebra",
+                        description = "Existing lesson description",
+                        difficulty = "hard",
+                        blocksJson = """[{"type":"concept","content":"Old content"}]""",
+                        progress = 0.7f,
+                        updatedAt = 100L,
+                    ),
+                    NativeLessonEntity(
+                        id = "lesson-2",
+                        subjectId = "mathematics",
+                        topic = "Geometry",
+                        title = "Geometry",
+                        description = "Keep this lesson",
+                        difficulty = "easy",
+                        blocksJson = """[{"type":"concept","content":"Keep me"}]""",
+                        progress = 0.3f,
+                        updatedAt = 90L,
+                    ),
+                ),
+            )
+            val store = AndroidLocalLearningStore(db, "learner-a", inMemoryTestDatabase = true)
+            store.saveLesson(
+                CachedLesson(
+                    learnerId = "learner-a",
+                    lessonId = "lesson-1",
+                    title = "Algebra refreshed",
+                    content = """[{"type":"concept","content":"New content"}]""",
+                    contentVersion = "v2",
+                    cachedAtEpochMillis = 200L,
+                    subjectId = "mathematics",
+                ),
+            )
+
+            val refreshed = requireNotNull(db.lessons().all().firstOrNull { it.id == "lesson-1" })
+            assertEquals("Existing lesson description", refreshed.description)
+            assertEquals("hard", refreshed.difficulty)
+            assertEquals(0.7f, refreshed.progress, 0.0001f)
+            assertEquals("v2", refreshed.contentVersion)
+            assertEquals(200L, refreshed.cachedAtEpochMillis)
+            assertNotNull(db.lessons().all().firstOrNull { it.id == "lesson-2" })
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun missingLearnerFailsClosedAndRecreatedAdapterKeepsLocalProgress() = runBlocking {
         val unusedDb = database()
         try {
