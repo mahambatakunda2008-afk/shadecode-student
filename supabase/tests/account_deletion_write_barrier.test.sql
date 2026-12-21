@@ -55,7 +55,6 @@ insert into public.export_logs(id,user_id,export_type,source_id,format,metadata)
 insert into public.feedback(id,user_id,type,message) values('54000000-0000-0000-0000-000000000008','10000000-0000-0000-0000-000000000001','product','Private feedback A');
 insert into public.survey_responses(id,survey_id,user_id,anonymous_id,answers) values('54000000-0000-0000-0000-000000000009','55000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','browser-A','{"answer":"A private answer"}');
 insert into public.ai_anomalies(id,user_id,description) values('54000000-0000-0000-0000-000000000014','10000000-0000-0000-0000-000000000001','Per-user anomaly description');
-insert into public.exam_logs(id,user_id) values('52000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001');
 select set_config('request.jwt.claim.sub','',false);
 select set_config('request.jwt.claim.role','anon',false);
 insert into public.feedback(id,user_id,type,message) values('54000000-0000-0000-0000-000000000015',null,'product','Anonymous feedback');
@@ -325,6 +324,7 @@ insert into public.topic_mastery(id,user_id) values('28000000-0000-0000-0000-000
 insert into public.learning_events(id,user_id) values('43000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002');
 insert into public.app_notifications(id,user_id) values('43000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000002');
 insert into public.ai_usage_logs(id,user_id,session_id,request_metadata,response_metadata) values('54000000-0000-0000-0000-000000000010','10000000-0000-0000-0000-000000000001','session-A','{"prompt":"private prompt"}','{"response":"private response"}');
+insert into public.exam_logs(id,user_id) values('52000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001');
 insert into public.traction_events(id,user_id,anonymous_id,session_id,name,path,properties,client_event_id) values('54000000-0000-0000-0000-000000000011','10000000-0000-0000-0000-000000000001','anon-A','session-A','lesson.opened','/learn','{"private":true}','event-A');
 insert into public.insights_archive(id,user_id,title,content,metadata) values('54000000-0000-0000-0000-000000000012','10000000-0000-0000-0000-000000000001','Private insight','Archive content','{"secret":true}');
 insert into public.challenge_attempts(id,user_id,user_name,percentage) values('54000000-0000-0000-0000-000000000013','10000000-0000-0000-0000-000000000001','Learner A',88);
