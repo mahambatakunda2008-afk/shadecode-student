@@ -29,3 +29,25 @@ describe("ShadeNet saved research ownership", () => {
     expect(code).not.toContain('objectStore(STORE).clear()');
   });
 });
+
+
+describe("ShadeNet IndexedDB schema migration", () => {
+  it("uses separate content and binary stores with one shared database opener", () => {
+    const database = readFileSync(path.join(process.cwd(), "src/lib/shadenet/database.ts"), "utf8");
+    const store = source();
+    const cache = readFileSync(path.join(process.cwd(), "src/lib/shadenet/cache.ts"), "utf8");
+    expect(database).toContain('const DB_VERSION = 4');
+    expect(database).toContain('createObjectStore(CONTENT_STORE, { keyPath: "contentHash" })');
+    expect(database).toContain('createObjectStore(BINARY_CACHE_STORE, { keyPath: "resourceId" })');
+    expect(database).toContain('createObjectStore("research", { keyPath: "id" })');
+    expect(database).toContain('legacy.openCursor()');
+    expect(database).toContain('if (isContentResource(value)) contentStore.put(value)');
+    expect(database).toContain('if (isBinaryCacheRecord(value)) binaryStore.put(value)');
+    expect(database).not.toContain('legacy.clear()');
+    expect(database).not.toContain('deleteObjectStore("resources")');
+    expect(store).toContain('import { CONTENT_STORE, openShadeNetDatabase } from "./database"');
+    expect(cache).toContain('import { BINARY_CACHE_STORE, openShadeNetDatabase } from "./database"');
+    expect(store).not.toContain('const DB_VERSION = 3');
+    expect(cache).not.toContain('const DB_VERSION = 1');
+  });
+});
