@@ -119,3 +119,21 @@ The grants catalog also showed broad table privileges for anon/authenticated on 
 This is not the complete 138-table personal-data inventory and does not replace the broader manifest. It does not establish every application writer, JSON identifier, provider-side copy, backup, local device copy, or legal retention basis. It also does not establish that the current RLS/grant combination is secure without effective-role tests.
 
 **Safety state:** read-only audit only. No production migration, Auth deletion, Storage action, account freeze, worker activation, or data deletion occurred.
+
+
+## Follow-up: trusted exam analytics writer trace (2026-12-21)
+
+The live production routine `public.record_exam_completion_analytics(uuid,uuid,text,text,numeric,integer,jsonb)` is called by two repository worker entrypoints on the pre-fix branch: the Supabase Edge Function `process-exam-outbox` and the legacy Next.js route `/api/internal/process-exam-outbox`. Both are service-role workers. The deployed Supabase Edge Function inventory reports `process-exam-outbox` ACTIVE, version 6, with platform JWT verification disabled; its handler independently validates the `x-cron-secret` against `CRON_SECRET` before creating the service-role client. The scheduled GitHub workflow invokes this Edge Function every 15 minutes.
+
+The normal Web submission path in `src/app/api/exam/mark/route.js` calls `getVerifiedUser(req)`, uses `user.id` as the authoritative owner, and checks signed paper provenance bound to that user and the exact question set. It then calls service-role-only `claim_exam_submission` and `complete_exam_submission` with that verified `user.id`. The database completion function inserts the outbox row with the same `p_user_id`; the worker obtains `job.user_id` from the claimed database row. The client does not choose the analytics owner. The five-argument legacy completion overload writes only the submission ledger, not the outbox.
+
+**Race/fence finding:** before the follow-up patch below, both worker entrypoints performed learner side effects through several independent service-role calls (including `record_exam_score`, `project_exam_topic_mastery`, `record_exam_completion_analytics`, and notification writes) and only then attempted to finish the outbox lease. A freeze could therefore race between those calls. The new SQL migration already defines `process_exam_completion_outbox(p_id,p_claim_token)`, which takes the same per-account advisory transaction lock as the deletion freeze, checks frozen state, performs all side effects, and transitions the outbox row to completed atomically. But the two repository workers had not yet been changed to call it. This was a real integration gap, not a theoretical one.
+
+On 2026-12-21, the PR branch was updated:
+- `supabase/functions/process-exam-outbox/index.ts` now calls only the atomic database processor for each claimed job; it no longer performs separate learner writes.
+- `src/app/api/internal/process-exam-outbox/route.ts` now follows the same atomic path.
+- Both retain their existing worker authentication, claim through `claim_exam_completion_outbox`, and use the retry/lease function only after processor errors.
+- Commits: `49970b6aa58c0e345cf39c94850ae721c3413d72` (Edge worker), `abfd0553ac0d733c0a9d4040b353d2e301f70821` (Next.js worker).
+- New PR-head workflow batch was queued at head `abfd0553ac0d733c0a9d4040b353d2e301f70821`; PostgreSQL atomic-outbox contract and CI/typecheck are not yet verified at this checkpoint.
+
+**Deployment boundary:** production still reports the Supabase Edge Function as active version 6. No function was deployed, no migration applied, no account frozen or deleted, and no production data changed. The branch's atomic processor migration and both worker updates must be reviewed and deployed together. Do not apply the migration alone: the existing deployed worker would continue making separate side-effect calls and would not yet use the atomic processor.
