@@ -257,3 +257,26 @@ Generated drafts are account-owned and should be removed by exact `user_id`, inc
 5. Trace and document the actual writer for `generated_course_approvals` before deciding whether it is unused legacy schema or an active external moderation workflow.
 
 **Safety:** only repository source and schema/function metadata were inspected. No WhatsApp provider calls, link/unlink actions, messages, generated course rows, production schema, or account data were changed.
+
+
+## 2026-12-21 correction: database triggers provide the draft-branch ingress fence
+
+The preceding application-writer trace correctly noted that the WhatsApp route handlers do not themselves call the account lifecycle RPC. However, the draft branch's `20261220280000_account_deletion_database_write_barrier.sql` adds database triggers that intercept the service-role writes. This is an important correction: the source branch does include a proposed database-level fence for these integrations.
+
+The draft migration:
+- Attaches the standard account write-barrier trigger to `platform_channel_identities`, `platform_channel_link_codes`, and `generated_course_drafts`. These triggers acquire the same per-account advisory lock as account freeze and reject writes for a frozen account.
+- Adds a dedicated `platform_channel_message_receipts` trigger. On insert, or on the first update of an ownerless receipt, it resolves an active channel identity by exact `channel + external_user_id`, assigns the verified internal `user_id`, acquires the same lifecycle lock, and rejects a frozen owner. It also blocks later owner reassignment.
+- Adds reviewer-identity lifecycle triggers for `generated_course_drafts.approved_by` and `generated_course_approvals.approved_by`, and transaction-scoped retention permits for neutralising a departing reviewer without deleting another user's draft.
+- Adds an Auth-user departure trigger that removes exact-owner receipts, channel identities, link codes and generated-course drafts, then neutralises reviewer attribution on retained drafts/approval records.
+
+This is a source-branch design, **not a live production guarantee**. The migration has not been applied to production, and the worker remains manual-review-only. The account-erasure release gate must require the migration and all dependent worker code to ship together.
+
+### Remaining receipt and integration edge cases
+
+- Existing receipts with NULL `user_id` cannot be reliably mapped if there is no matching active identity. The current production aggregate count for `platform_channel_message_receipts` is zero, but a future migration must still define a manual-review path for ambiguous legacy rows.
+- Once a channel identity is unlinked or deleted, later messages from that external identity should not be silently attached to the former account. Their retention and response behavior must be defined separately.
+- The special receipt trigger must be covered by a real two-account PostgreSQL contract: active identity A gets owner A at insert; A's frozen state rejects insert/update; B remains unaffected; a link-command receipt created before identity linking gains A only when the same verified external identity becomes active; a null/unlinked external identity stays ownerless.
+- Generated-course tests must prove the draft insert is blocked for frozen A, A's own draft is deleted, B's draft survives, and A's reviewer attribution is neutralised on B's retained draft/approval without changing other fields.
+- `generateCourseDraft` currently catches and logs draft-persistence failures, then continues returning the generated draft; its later profile timestamp update is also best-effort. A frozen-account rejection can therefore surface as a successful generation response even though persistence was blocked. This is not a deletion bypass, but the client response should distinguish an unpersisted preview from a saved draft, and generation should stop early for a frozen account before incurring provider work.
+
+**Correction boundary:** the earlier "Ingress/freeze race" paragraph should be read as identifying the missing explicit route-level check; the draft SQL trigger design addresses the database-write race for these tables if deployed and correctly tested. It does not yet prove every webhook side effect or external provider action is fenced.
