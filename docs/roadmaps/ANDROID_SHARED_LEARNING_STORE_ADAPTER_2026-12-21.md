@@ -40,10 +40,9 @@ The Windows client remains the other implementation of the shared contract. No p
 
 - Source changes committed to the draft PR branch.
 - Fresh Android, shared Kotlin, Windows, web CI and offline-navigation workflows were triggered for the resulting head.
-- The Android app build and main CI passed for head `1ec34d7`; the Android emulator instrumentation run failed during AndroidJUnit4 runner initialization, before a useful underlying exception was captured. A fresh run is pending for the current head.
-- Windows native compilation, storage tests and MSIX construction passed for `1ec34d7`; the package install/launch/uninstall step exceeded its five-minute step timeout. The step allowance is now 15 minutes and awaits a fresh run.
-- Room migration-from-v10 instrumentation, emulator behaviour and physical-device acceptance remain pending.
-- Do not treat this milestone as release-ready until the current-head checks pass, the existing Android lesson call sites are migrated, and physical-device acceptance is complete.
+- Previous-head Android app build and main CI passed for `1ec34d7`; the emulator instrumentation run failed during AndroidJUnit4 runner initialization, before the underlying exception was captured. The emulator workflow now uploads instrumentation reports on every outcome so a repeat failure is diagnosable.
+- Previous-head Windows native compilation, storage tests and MSIX construction passed for `1ec34d7`; install/launch/uninstall timed out. The step allowance is now 15 minutes, and the test script no longer recursively scans the entire Windows SDK to locate SignTool.
+- Current validation is running against the newer branch head. Do not treat this milestone as release-ready until current-head checks pass, Room migration-from-v10 is verified on emulator, the existing Android lesson call sites are migrated, and physical-device acceptance is complete.
 
 ## Commits
 
@@ -60,3 +59,8 @@ The Windows client remains the other implementation of the shared contract. No p
 
 - Atomic adapter-to-outbox integration and exact-revision worker acknowledgement: `1deda82ff39b9c0edbd1fa5e07fb7149dd0f3130`, `7237f9ebd23ae05e617a70d5068fcdccabc823f2`, `4b0e40ef8ee7f220e8af7296f547feb0e4b89615`
 - Coalesced lesson-progress outbox and acknowledgement regression coverage: `a176499a7cd5455fb58e1ffcddbb918048564ec3`, `2ec64ab99d8014353c7d5ad752ea72ab26b16c46`, `0630caf7d195ea61f656787b66368b1f248cb154`
+
+- Atomic shared-adapter progress + existing outbox integration: `1deda82ff39b9c0edbd1fa5e07fb7149dd0f3130`, `7237f9ebd23ae05e617a70d5068fcdccabc823f2`, `4b0e40ef8ee7f220e8af7296f547feb0e4b89615`
+- Per-lesson outbox coalescing and exact-revision acknowledgement tests: `a176499a7cd5455fb58e1ffcddbb918048564ec3`, `2ec64ab99d8014353c7d5ad752ea72ab26b16c46`, `0630caf7d195ea61f656787b66368b1f248cb154`
+- Android instrumentation report retention: `d12805a668c5a7f49a7f268a9cd5d86fcf4be5ea`
+- Windows MSIX lifecycle timeout and efficient SignTool lookup: `9a75fc85d13fb0e27cb80826ea101db22f2a0764`, `db9566f49c5e6e442b1d980b1f433a10ef950444`
