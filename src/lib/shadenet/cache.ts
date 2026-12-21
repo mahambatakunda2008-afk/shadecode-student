@@ -18,6 +18,7 @@ export class ShadeNetResourceCache {
   private async init(): Promise<void> {
     if (this.db) return;
     this.db = await openShadeNetDatabase();
+    this.db.addEventListener("versionchange", () => { this.db = null; });
   }
 
   async get(resourceId: string): Promise<ArrayBuffer | null> {
