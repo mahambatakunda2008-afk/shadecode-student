@@ -227,19 +227,23 @@ class OfflineStorage {
   async clearUser(userId: string): Promise<{ deleted: number }> {
     if (!userId) throw new Error("Clearing offline storage requires an exact user ID");
     await this.init();
-    const stores = ["lessonsByUser", "notesByUser", "quizzesByUser", PROGRESS_STORE, "tasksByUser", "subjectsByUser"];
+    const indexedStores = [
+      "lessonsByUser", "notesByUser", "quizzesByUser", PROGRESS_STORE,
+      "tasksByUser", "subjectsByUser", "progress", "tasks", "subjects",
+    ];
+    const legacyScannedStores = ["lessons", "notes", "quizzes"];
+    const allStores = [...indexedStores, ...legacyScannedStores];
     return new Promise((resolve, reject) => {
-      const transaction = this.db!.transaction(stores, "readwrite");
+      const transaction = this.db!.transaction(allStores, "readwrite");
       let deleted = 0;
-      for (const storeName of stores) {
+      for (const storeName of indexedStores) {
         const store = transaction.objectStore(storeName);
-        const indexName = storeName === "lessonsByUser" ? "userId" : "userId";
-        if (!store.indexNames.contains(indexName)) {
+        if (!store.indexNames.contains("userId")) {
           try { transaction.abort(); } catch {}
           reject(new Error(`Offline store is missing its owner index: ${storeName}`));
           return;
         }
-        const request = store.index(indexName).openCursor(userId);
+        const request = store.index("userId").openCursor(userId);
         request.onsuccess = () => {
           const cursor = request.result;
           if (!cursor) return;
@@ -249,11 +253,28 @@ class OfflineStorage {
         };
         request.onerror = () => { try { transaction.abort(); } catch {} reject(request.error ?? new Error(`Offline owner cleanup failed: ${storeName}`)); };
       }
+      // Legacy stores have no owner index. Scan and delete only rows whose
+      // explicit owner field matches; leave ownerless shared curriculum intact.
+      for (const storeName of legacyScannedStores) {
+        const request = transaction.objectStore(storeName).openCursor();
+        request.onsuccess = () => {
+          const cursor = request.result;
+          if (!cursor) return;
+          const value = cursor.value as { userId?: unknown; ownerUserId?: unknown };
+          if (value?.userId === userId || value?.ownerUserId === userId) {
+            cursor.delete();
+            deleted += 1;
+          }
+          cursor.continue();
+        };
+        request.onerror = () => { try { transaction.abort(); } catch {} reject(request.error ?? new Error(`Legacy offline cleanup failed: ${storeName}`)); };
+      }
       transaction.oncomplete = () => resolve({ deleted });
       transaction.onerror = () => reject(transaction.error ?? new Error("Offline owner cleanup transaction failed"));
       transaction.onabort = () => reject(transaction.error ?? new Error("Offline owner cleanup transaction aborted"));
     });
   }
+
   private async unsynced(store: string): Promise<any[]> { return new Promise((resolve, reject) => { const request = this.db!.transaction([store], "readonly").objectStore(store).getAll(); request.onerror = () => reject(request.error); request.onsuccess = () => resolve((request.result || []).filter((row: { synced?: boolean }) => row.synced === false)); }); }
   private async put(storeName: string, value: unknown): Promise<void> {
     return new Promise((resolve, reject) => {
