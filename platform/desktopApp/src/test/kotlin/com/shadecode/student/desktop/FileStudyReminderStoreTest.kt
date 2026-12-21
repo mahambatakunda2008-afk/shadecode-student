@@ -3,6 +3,7 @@ package com.shadecode.student.desktop
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -13,6 +14,29 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.joinAll
 
 class FileStudyReminderStoreTest {
+    @Test
+    fun malformedReminderFileIsPreservedAndMutationsFailClosed() = withTempDirectory { root ->
+        val learnerId = "learner-corrupt"
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(learnerId.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        val reminderFile = root.resolve("$digest.json")
+        val damagedContents = """[{"sessionId":"""
+        Files.writeString(reminderFile, damagedContents)
+
+        val store = FileStudyReminderStore(root)
+        val error = assertFailsWith<IllegalStateException> {
+            runBlocking {
+                store.schedule(
+                    DesktopStudyReminder(learnerId, "new-session", "Do not overwrite", 30_000L, 20_000L),
+                )
+            }
+        }
+
+        assertTrue(error.message.orEmpty().contains("saved file was left untouched"))
+        assertEquals(damagedContents, Files.readString(reminderFile))
+    }
+
     @Test
     fun reminderSurvivesStoreRecreationAndIsDeliveredOnlyOnce() = withTempDirectory { root ->
         val store = FileStudyReminderStore(root)
