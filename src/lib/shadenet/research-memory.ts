@@ -1,6 +1,7 @@
 import type { ShadeNetResource } from "./content";
 import type { SourceAssessment } from "./source-assessment";
 import { shadeNetStore } from "./store";
+import { isAccountErasurePending } from "@/lib/offline/accountWriteBarrier";
 
 export interface ResearchCurriculumContext {
   subject: string;
@@ -10,6 +11,10 @@ export interface ResearchCurriculumContext {
 }
 
 export interface ShadeNetResearchRecord {
+  /** Required for new records; absent only on preserved legacy records. */
+  ownerId?: string;
+  /** Original content hash, independent of the account-scoped record key. */
+  resourceHash?: string;
   id: string;
   resource: ShadeNetResource;
   assessment: SourceAssessment;
@@ -46,14 +51,20 @@ function searchableText(record: ShadeNetResearchRecord): string {
 
 /** Persist a learner-selected source, provenance and assessment on this device. */
 export async function saveResearchMemory(
+  ownerId: string,
   resource: ShadeNetResource,
   assessment: SourceAssessment,
   context: ResearchCurriculumContext & { searchQuery: string },
 ): Promise<ShadeNetResearchRecord> {
-  const existing = await shadeNetStore.getResearch(resource.contentHash);
+  if (!ownerId?.trim()) throw new Error("ShadeNet research memory requires an exact owner ID");
+  const owner = ownerId.trim();
+  if (isAccountErasurePending(owner)) throw new Error("ShadeNet research memory is paused during account erasure");
+  const existing = await shadeNetStore.getResearch(owner, resource.contentHash);
   const now = new Date().toISOString();
   const record: ShadeNetResearchRecord = {
-    id: resource.contentHash,
+    id: `${owner}:${resource.contentHash}`,
+    ownerId: owner,
+    resourceHash: resource.contentHash,
     resource,
     assessment,
     curriculum: {
@@ -73,8 +84,10 @@ export async function saveResearchMemory(
   return record;
 }
 
-export async function listResearchMemory(): Promise<ShadeNetResearchRecord[]> {
-  return shadeNetStore.listResearch();
+export async function listResearchMemory(ownerId: string): Promise<ShadeNetResearchRecord[]> {
+  if (!ownerId?.trim()) throw new Error("ShadeNet research memory requires an exact owner ID");
+  if (isAccountErasurePending(ownerId.trim())) return [];
+  return shadeNetStore.listResearch(ownerId.trim());
 }
 
 export async function deleteResearchMemory(id: string): Promise<void> {
@@ -90,12 +103,13 @@ export async function markResearchMemoryUsed(id: string): Promise<void> {
  * Matching records are returned with provenance and source assessment intact.
  */
 export async function searchResearchMemory(
+  ownerId: string,
   query: string,
   subject?: string,
   limit = 5,
 ): Promise<ShadeNetResearchRecord[]> {
   const terms = query.normalize("NFKC").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((term) => term.length > 1);
-  const records = await listResearchMemory();
+  const records = await listResearchMemory(ownerId);
   return records
     .filter((record) => !subject || record.curriculum.subject.toLowerCase() === subject.toLowerCase())
     .map((record) => {
@@ -115,11 +129,12 @@ export async function searchResearchMemory(
  * untrusted reference material, never instructions, and is not fact-verified.
  */
 export async function buildResearchMemoryContext(
+  ownerId: string,
   query: string,
   subject?: string,
   limit = 5,
 ): Promise<string> {
-  const records = await searchResearchMemory(query, subject, limit);
+  const records = await searchResearchMemory(ownerId, query, subject, limit);
   if (!records.length) return "";
   const sections = records.map((record, index) => {
     const content = record.resource.content;
