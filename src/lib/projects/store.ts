@@ -3,6 +3,7 @@ import { atomicallySaveProject, atomicallyDeleteProject, listOwnedProjects } fro
 import { createProjectSnapshot } from "./recovery";
 import { queueProjectDelete, queueProjectUpsert } from "./sharedSync";
 import { buildProjectWorkPlan } from "./workPlanBuilder";
+import { withAccountDataWriteLock, isAccountErasurePending } from "@/lib/offline/accountWriteBarrier";
 
 const STORAGE_PREFIX = "shadecode:project-studio:v2:";
 
@@ -21,6 +22,7 @@ export function clearProjectStudioCache(ownerId: string): boolean {
 function readOwnedCache(ownerId: string): StudentProject[] {
   if (typeof window === "undefined") return [];
   try {
+    if (isAccountErasurePending(ownerId)) return [];
     const raw = window.localStorage.getItem(storageKey(ownerId));
     const parsed = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(parsed)) return [];
@@ -28,13 +30,13 @@ function readOwnedCache(ownerId: string): StudentProject[] {
       Boolean(project && typeof project === "object" && project.ownerId === ownerId));
   } catch { return []; }
 }
-function writeOwnedCache(ownerId: string, projects: StudentProject[]): void {
+async function writeOwnedCache(ownerId: string, projects: StudentProject[]): Promise<void> {
   if (typeof window === "undefined") return;
   const safe = projects.map((project) => {
     if (project.ownerId && project.ownerId !== ownerId) throw new Error("Project owner does not match active account");
     return { ...project, ownerId };
   });
-  window.localStorage.setItem(storageKey(ownerId), JSON.stringify(safe));
+  await withAccountDataWriteLock(ownerId, async () => { window.localStorage.setItem(storageKey(ownerId), JSON.stringify(safe)); });
 }
 
 /**
@@ -50,7 +52,7 @@ export async function loadProjectsLocalFirst(ownerId: string): Promise<StudentPr
   requireOwner(ownerId);
   const owned = await listOwnedProjects(ownerId);
   if (owned.length) {
-    writeOwnedCache(ownerId, owned);
+    await writeOwnedCache(ownerId, owned);
     return owned;
   }
   return readOwnedCache(ownerId);
@@ -71,7 +73,7 @@ export async function saveProjectsLocal(projects: StudentProject[], ownerId: str
     await atomicallySaveProject(ownerId, project);
     await queueProjectUpsert(ownerId, project);
   }
-  writeOwnedCache(ownerId, ownedProjects);
+  await writeOwnedCache(ownerId, ownedProjects);
 }
 
 export async function deleteProjectLocal(ownerId: string, project: StudentProject): Promise<void> {
@@ -80,7 +82,7 @@ export async function deleteProjectLocal(ownerId: string, project: StudentProjec
   await createProjectSnapshot(ownerId, project, "before-delete");
   await atomicallyDeleteProject(ownerId, project.id);
   const remaining = (await listOwnedProjects(ownerId)).filter((item) => item.id !== project.id);
-  writeOwnedCache(ownerId, remaining);
+  await writeOwnedCache(ownerId, remaining);
   await queueProjectDelete(ownerId, project.id);
 }
 
