@@ -75,10 +75,8 @@ class FileStudyReminderStoreTest {
             }
             jobs.joinAll()
         }
-        assertEquals(
-            setOf("session-0", "session-1"),
-            FileStudyReminderStore(root).list("learner-a").map { it.sessionId }.toSet(),
-        )
+        val reminders = runBlocking { FileStudyReminderStore(root).list("learner-a") }
+        assertEquals(setOf("session-0", "session-1"), reminders.map { it.sessionId }.toSet())
     }
 
     @Test
