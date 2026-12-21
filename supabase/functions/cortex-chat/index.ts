@@ -25,7 +25,7 @@ function breakerFor(provider: ProviderId) {
 const PER_PROVIDER_MAX_MS = 6_500;
 const corsHeaders = {
   "access-control-allow-origin": "*",
-  "access-control-allow-headers": "authorization, apikey, content-type, x-client-info",
+  "access-control-allow-headers": "authorization, apikey, content-type, x-client-info, x-request-id",
   "access-control-allow-methods": "POST, OPTIONS",
   "cache-control": "no-store",
   "content-type": "application/json; charset=utf-8",
@@ -184,9 +184,9 @@ async function requestProvider(
 async function readBoundedRequestBody(
   request: Request,
   maxBytes: number,
-): Promise<{ raw: string; tooLarge: boolean }> {
+): Promise<{ raw: string; tooLarge: boolean; prefix: string }> {
   const reader = request.body?.getReader();
-  if (!reader) return { raw: "", tooLarge: false };
+  if (!reader) return { raw: "", tooLarge: false, prefix: "" };
   const decoder = new TextDecoder();
   let bytesRead = 0;
   let raw = "";
@@ -197,12 +197,14 @@ async function readBoundedRequestBody(
       bytesRead += value.byteLength;
       if (bytesRead > maxBytes) {
         await reader.cancel();
-        return { raw: "", tooLarge: true };
+        // Keep a small prefix for request-ID correlation without buffering the oversized body.
+        const prefix = (raw + new TextDecoder().decode(value.slice(0, Math.max(0, 2_048 - raw.length)))).slice(0, 2_048);
+        return { raw: "", tooLarge: true, prefix };
       }
       raw += decoder.decode(value, { stream: true });
     }
     raw += decoder.decode();
-    return { raw, tooLarge: false };
+    return { raw, tooLarge: false, prefix: raw.slice(0, 2_048) };
   } finally {
     reader.releaseLock();
   }
@@ -220,6 +222,8 @@ function contractError(requestId: string, code: "unauthorized" | "invalid_reques
 
 Deno.serve(async (req: Request) => {
   let requestId: string = crypto.randomUUID();
+  const headerRequestId = req.headers.get("x-request-id");
+  if (headerRequestId && REQUEST_ID_PATTERN.test(headerRequestId)) requestId = headerRequestId;
   try {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") {
@@ -237,6 +241,8 @@ Deno.serve(async (req: Request) => {
   try {
     const bounded = await readBoundedRequestBody(req, MAX_BODY_BYTES);
     if (bounded.tooLarge) {
+      const prefixMatch = bounded.prefix.match(/"requestId"\s*:\s*"([0-9a-f-]{36})"/i);
+      if (prefixMatch && REQUEST_ID_PATTERN.test(prefixMatch[1])) requestId = prefixMatch[1];
       return contractError(requestId, "invalid_request", "Request is too large.", false, 413);
     }
     raw = bounded.raw;
