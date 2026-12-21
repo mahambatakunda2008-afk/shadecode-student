@@ -76,9 +76,9 @@ internal fun DesktopStudyPlanner(
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("Study planner", style = MaterialTheme.typography.titleLarge)
+        Text("Quick offline sessions", style = MaterialTheme.typography.titleLarge)
         Text(
-            "Saved on this device. Cloud sync is not connected to this planner yet.",
+            "Sessions added here are saved on this device only. Your cloud-generated study plan is shown separately below.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.secondary,
         )
@@ -173,7 +173,7 @@ internal fun DesktopStudyPlanner(
                                 subject = ""
                                 topic = ""
                                 startsAt = LocalDateTime.now().plusHours(1).withSecond(0).withNano(0).format(formatter)
-                                message = "Study session saved locally."
+                                message = "Session saved on this device. It has not been added to your cloud study plan."
                             } catch (_: Exception) {
                                 message = "The session could not be saved. Your previous plan remains available."
                             } finally {
@@ -251,7 +251,7 @@ internal fun DesktopStudyPlanner(
                                                 }
                                                 plan = updated
                                                 progress = nextProgress
-                                                message = "Session completion saved on this device."
+                                                message = "Completion saved on this device. It has not been synced to your cloud study plan."
                                             } catch (_: Exception) {
                                                 message = "Completion could not be saved. Please retry."
                                             } finally {
