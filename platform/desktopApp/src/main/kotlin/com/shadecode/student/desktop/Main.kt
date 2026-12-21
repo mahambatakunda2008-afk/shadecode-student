@@ -41,6 +41,7 @@ import kotlinx.coroutines.sync.Mutex
 
 private data class DesktopAppServices(
     val localLearningStore: FileLocalLearningStore,
+    val studyPlanStore: FileStudyPlanStore,
     val credentialVault: ProtectedCredentialVault?,
     val sessionProvider: SupabaseDesktopSessionProvider?,
     val learningRepository: SupabaseDesktopLearningRepository?,
@@ -76,6 +77,7 @@ fun main() = application {
     }
     val services = DesktopAppServices(
         localLearningStore = localStore,
+        studyPlanStore = FileStudyPlanStore(dataDirectory),
         credentialVault = credentialVault,
         sessionProvider = sessionProvider,
         learningRepository = learningRepository,
@@ -311,6 +313,12 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
                             }
                         }
                     }
+                }
+                item {
+                    DesktopStudyPlanner(
+                        learnerId = state.learner.id,
+                        store = services.studyPlanStore,
+                    )
                 }
                 if (workspaceLoading) {
                     item {
