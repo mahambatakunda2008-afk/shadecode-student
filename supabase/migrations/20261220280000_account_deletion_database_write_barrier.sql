@@ -1017,3 +1017,74 @@ drop trigger if exists auth_user_ai_analytics_departure on auth.users;
 create trigger auth_user_ai_analytics_departure before delete on auth.users
 for each row execute function public.purge_account_ai_analytics_before_auth_delete();
 
+
+
+-- profiles is keyed by profiles.id (the Auth user ID), not user_id. Guard it
+-- separately so direct XP/profile RPCs cannot mutate the root learner record
+-- after a lifecycle freeze. Auth's cascading profile DELETE is allowed only
+-- through the transaction-bound cleanup permit created by the BEFORE DELETE
+-- Auth trigger below.
+create or replace function public.enforce_profile_account_deletion_write_barrier()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth, account_deletion_private
+as $fn$
+declare
+  v_role text := coalesce(auth.role(), '');
+  v_actor uuid := auth.uid();
+  v_owner uuid;
+  v_frozen boolean;
+  v_permitted boolean;
+begin
+  if tg_op='DELETE' then
+    v_owner := OLD.id;
+    select exists (
+      select 1 from account_deletion_private.cleanup_permits p
+      where p.transaction_id=txid_current()
+        and p.user_id=v_owner
+        and p.operation='DELETE'
+    ) into v_permitted;
+    if v_permitted then return OLD; end if;
+    raise exception 'Profile deletion requires an account cleanup permit';
+  end if;
+
+  v_owner := NEW.id;
+  if v_owner is null then raise exception 'Profile requires an Auth account identity'; end if;
+  if tg_op='UPDATE' and OLD.id is distinct from NEW.id then
+    raise exception 'Profile ownership cannot be changed';
+  end if;
+
+  if v_role='authenticated' then
+    if v_actor is null or v_actor is distinct from v_owner then
+      raise exception 'Profile ownership does not match authenticated user';
+    end if;
+  elsif v_role='service_role' then
+    null;
+  elsif tg_op='INSERT' and v_actor is null and v_role in ('','supabase_auth_admin')
+        and exists(select 1 from auth.users u where u.id=v_owner) then
+    -- The Auth user-creation trigger inserts the initial profile in the same
+    -- transaction as auth.users. No other unauthenticated profile write passes.
+    null;
+  else
+    raise exception 'Authenticated or trusted account-creation role required';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(v_owner::text,928374));
+  select exists (
+    select 1 from public.account_deletion_lifecycle d
+    where d.user_id=v_owner and d.state='frozen'
+  ) into v_frozen;
+  if v_frozen then
+    raise exception using errcode='P0001',message='Account is frozen';
+  end if;
+
+  return NEW;
+end;
+$fn$;
+
+revoke all on function public.enforce_profile_account_deletion_write_barrier() from public,anon,authenticated,service_role;
+drop trigger if exists account_deletion_profile_write_barrier on public.profiles;
+create trigger account_deletion_profile_write_barrier
+before insert or update or delete on public.profiles
+for each row execute function public.enforce_profile_account_deletion_write_barrier();
