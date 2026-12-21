@@ -43,6 +43,7 @@ data class CachedLesson(
         require(lessonId.isNotBlank()) { "Lesson id must not be blank" }
         require(title.isNotBlank()) { "Lesson title must not be blank" }
         require(contentVersion.isNotBlank()) { "Content version must not be blank" }
+        require(subjectId.isNotBlank()) { "Subject id must not be blank" }
         require(cachedAtEpochMillis >= 0) { "Cache time cannot be negative" }
     }
 }
