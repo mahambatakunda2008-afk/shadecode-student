@@ -30,7 +30,8 @@ describe("owner-scoped local account erasure coordinator", () => {
 
   it("does not claim completion when any cleanup step fails or caches are not confirmed cleared", () => {
     const code = source();
-    expect(code).toContain("complete: failures.length === 0");
+    expect(code).toContain("ownedDataCleared: failures.length === 0");
+    expect(code).toContain("complete: failures.length === 0 && unresolvedStores.length === 0");
     expect(code).toContain("if (!serviceWorkerCachesCleared) failures.push");
   });
 
