@@ -40,6 +40,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 
 private data class DesktopAppServices(
+    val operationGate: DesktopLearnerOperationGate,
     val localLearningStore: FileLocalLearningStore,
     val studyPlanStore: FileStudyPlanStore,
     val offlinePlannerStore: FileStudyPlanStore,
@@ -83,12 +84,14 @@ fun main() = application {
     val offlinePlannerStore = FileStudyPlanStore(dataDirectory.resolve("offline-planner"))
     val reminderStore = FileStudyReminderStore(dataDirectory.resolve("study-reminders"))
     val windowsReminderScheduler = if (isWindows) WindowsScheduledReminderScheduler(dataDirectory) else null
+    val operationGate = DesktopLearnerOperationGate(dataDirectory.resolve("account-erasure-pending"))
     val studyPlanRepository = sessionProvider?.let {
         runCatching {
             DesktopStudyPlanRepository(supabaseConfig.url, supabaseConfig.anonKey, it, studyPlanStore)
         }.getOrNull()
     }
     val services = DesktopAppServices(
+        operationGate = operationGate,
         localLearningStore = localStore,
         studyPlanStore = studyPlanStore,
         offlinePlannerStore = offlinePlannerStore,
@@ -145,6 +148,7 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
     LaunchedEffect(learnerId, services.learningRepository, services.studyPlanRepository) {
         val id = learnerId ?: return@LaunchedEffect
         val repository = services.learningRepository ?: return@LaunchedEffect
+        services.operationGate.runOrNull(id) {
         val transitionTracker = NetworkAvailabilityTransitionTracker()
         while (true) {
             val available = withContext(Dispatchers.IO) {
@@ -168,6 +172,7 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
             }
             delay(15_000)
         }
+        }
     }
 
     LaunchedEffect(learnerId, services.learningRepository, workspaceRefreshKey) {
@@ -175,6 +180,7 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
         cachedLessons = emptyList()
         val id = learnerId ?: return@LaunchedEffect
         val repository = services.learningRepository ?: return@LaunchedEffect
+        services.operationGate.runOrNull(id) {
         workspaceLoading = true
         message = null
         try {
@@ -200,6 +206,7 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
             }
         } finally {
             workspaceLoading = false
+        }
         }
     }
 
@@ -312,6 +319,7 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
                                     if (!progressSyncMutex.tryLock()) return@Button
                                     syncBusy = true
                                     scope.launch {
+                                        services.operationGate.runOrNull(state.learner.id) {
                                         try {
                                         runCatching {
                                             withContext(Dispatchers.IO) {
@@ -325,6 +333,7 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
                                         } finally {
                                             syncBusy = false
                                             progressSyncMutex.unlock()
+                                        }
                                         }
                                     }
                                 },
@@ -343,6 +352,7 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
                         cloudRepository = services.studyPlanRepository,
                         reminderStore = services.reminderStore,
                         windowsReminderScheduler = services.windowsReminderScheduler,
+                        operationGate = services.operationGate,
                     )
                 }
                 if (workspaceLoading) {
@@ -357,6 +367,7 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
                             learnerId = state.learner.id,
                             lesson = selectedLesson!!,
                             localStore = services.localLearningStore,
+                            operationGate = services.operationGate,
                             onBack = { selectedLesson = null },
                             onProgressChanged = { updatedProgress ->
                                 selectedLesson = selectedLesson?.copy(progress = updatedProgress)
