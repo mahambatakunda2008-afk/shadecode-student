@@ -42,9 +42,13 @@ try {
     $cert = New-SelfSignedCertificate -Type Custom -Subject $Publisher -FriendlyName "Shadecode Student ephemeral CI package signer" -CertStoreLocation "Cert:\CurrentUser\My" -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 -KeyUsage DigitalSignature -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3")
 
     Write-Host "CI MSIX test: exporting and trusting temporary certificate."
+    Write-Host "CI MSIX test: exporting public certificate."
     Export-Certificate -Cert $cert -FilePath $certFile -Force | Out-Null
+    Write-Host "CI MSIX test: exporting temporary signing key."
     Export-PfxCertificate -Cert $cert -FilePath $pfxFile -Password $pfxPassword -Force | Out-Null
+    Write-Host "CI MSIX test: trusting temporary certificate in CurrentUser Root."
     Import-Certificate -FilePath $certFile -CertStoreLocation $rootStore | Out-Null
+    Write-Host "CI MSIX test: trusting temporary certificate in CurrentUser TrustedPeople."
     Import-Certificate -FilePath $certFile -CertStoreLocation $peopleStore | Out-Null
 
     Write-Host "CI MSIX test: signing package."
