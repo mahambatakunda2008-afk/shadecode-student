@@ -987,3 +987,23 @@ Legacy Project Studio records/snapshots and `shadecode-student-local` projects w
 The 82-table PostgreSQL contract passed in run `50748327355` at head `54feed4`. The challenge-attribution regression passed in run `50750604959` at head `ac2ebf5`. The atomic exam-outbox contract passed in run `50750605031` at the same head. The new local-erasure TypeScript/test/lint workflow, including cross-account Project Studio queue regression tests, is queued in GitHub Actions (latest run `50752975618`, head `35b3ece`); its result is not yet claimed. No production migration, Auth deletion, Storage cleanup or worker activation has occurred.
 
 Status: **82-TABLE AND CHALLENGE-ATTRIBUTION CONTRACTS PASSED; LOCAL-ERASURE IMPLEMENTATION ADDED, VALIDATION PENDING; LEGACY OWNERLESS DATA AND FULL WRITER INVENTORY STILL BLOCK WORKER IMPLEMENTATION**.
+
+
+### 17.9 Authenticated request intake and non-destructive worker triage
+
+The server-side request intake now has a dedicated migration and Edge Function:
+- `public.request_account_deletion()` requires an authenticated JWT with an `auth_time` no older than ten minutes, serializes duplicate requests on the account advisory lock, and returns the existing active request rather than creating duplicates.
+- `account_deletion_requests` has user-scoped SELECT RLS; clients cannot insert, update or delete request rows directly.
+- `supabase/functions/request-account-deletion` verifies the bearer token with Supabase Auth before calling the narrowly scoped RPC. The response explicitly reports `deletion_started: false`.
+
+A leased, service-role-only triage queue has also been added:
+- `claim_account_deletion_requests` claims at most 25 requests using `FOR UPDATE SKIP LOCKED`, unique claim tokens, five-minute leases and attempt counters. Expired leases can be reclaimed.
+- `hold_account_deletion_for_review` requires the matching unexpired token and moves the request to `manual_review`; stale or incorrect tokens cannot move it.
+- `supabase/functions/process-account-deletion-queue` is protected by a dedicated worker secret and can only claim requests and place them into manual review. It reports `deletion_executed: false`.
+- Neither request intake nor the triage worker freezes accounts, grants cleanup permits, deletes database rows, deletes Storage objects or deletes Auth users.
+
+Isolated PostgreSQL contracts now cover recent-authentication enforcement, request idempotency, account isolation, service-role-only claims, unique leases, invalid-token rejection, expiry/reclaim, retry counters and non-freezing manual-review transitions. The worker workflow also type-checks both deletion Edge Functions. The latest request-intake test correction is at head `8d6ea0c`; worker CI is at head `2fe17ae`. Runs `50764378602` and `50764567466` are queued; neither contract is yet claimed as passing. The earlier request-intake run `50763249292` failed only at the test's attempt to inspect the private lifecycle table as an authenticated role; the test was corrected to perform that assertion as the fixture owner and a new run was triggered.
+
+The complete ownership manifest, full application/background/device writer inventory, exact Storage cleanup, server deletion executor, Auth deletion, user-facing Web/native status flows and independent legal/privacy/child-safety review remain outstanding. The triage worker is intentionally not a deletion worker. No production migration or Edge Function deployment has occurred.
+
+Status: **REQUEST INTAKE IMPLEMENTED; LEASED MANUAL-REVIEW TRIAGE IMPLEMENTED; LATEST CONTRACT RUNS QUEUED; DESTRUCTIVE EXECUTION DISABLED.**
