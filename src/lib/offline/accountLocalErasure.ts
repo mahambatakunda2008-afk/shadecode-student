@@ -10,6 +10,7 @@ import { offlineSync } from "./sync";
 import { mutationQueue } from "./mutationQueue";
 import { offlineStorage } from "./storage";
 import { clearAccountServiceWorkerData } from "./accountServiceWorkerErasure";
+import { clearAll as clearCortexVerifyAttempts } from "./cortex-queue";
 
 export interface LocalAccountErasureReport {
   accountId: string;
@@ -17,6 +18,7 @@ export interface LocalAccountErasureReport {
   ownedDataCleared: boolean;
   localFirst: { records: number; operations: number; conflicts: number } | null;
   queuedMutations: number | null;
+  cortexVerifyAttempts: number | null;
   offlineStorage: { lessons: number; notes: number; quizzes: number; progress: number; tasks: number; subjects: number } | null;
   serviceWorkerCachesCleared: boolean;
   failures: string[];
@@ -34,10 +36,11 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
   // to finish before any owner-scoped data is removed.
   await offlineSync.pauseForAccountErasure(userId);
 
-  const [localFirstResult, mutationResult, offlineResult, workerResult] = await Promise.allSettled([
+  const [localFirstResult, mutationResult, offlineResult, cortexResult, workerResult] = await Promise.allSettled([
     localFirstDB.clearUser(userId),
     mutationQueue.clearOwner(userId),
     offlineStorage.clearUser(userId),
+    clearCortexVerifyAttempts(userId),
     clearAccountServiceWorkerData(),
   ]);
   // Release the exclusive lock, but keep the durable marker and in-page pause.
@@ -47,11 +50,13 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
   const localFirst = localFirstResult.status === "fulfilled" ? localFirstResult.value : null;
   const queuedMutations = mutationResult.status === "fulfilled" ? mutationResult.value : null;
   const offline = offlineResult.status === "fulfilled" ? offlineResult.value : null;
+  const cortexVerifyAttempts = cortexResult.status === "fulfilled" ? cortexResult.value : null;
   const serviceWorkerCachesCleared = workerResult.status === "fulfilled" && workerResult.value;
   const failures: string[] = [];
   if (localFirstResult.status === "rejected") failures.push(`Local-first store cleanup: ${errorMessage(localFirstResult.reason)}`);
   if (mutationResult.status === "rejected") failures.push(`Mutation queue cleanup: ${errorMessage(mutationResult.reason)}`);
   if (offlineResult.status === "rejected") failures.push(`Offline storage cleanup: ${errorMessage(offlineResult.reason)}`);
+  if (cortexResult.status === "rejected") failures.push(`Cortex Verify queue cleanup: ${errorMessage(cortexResult.reason)}`);
   if (workerResult.status === "rejected") failures.push(`Service-worker cache cleanup: ${errorMessage(workerResult.reason)}`);
   if (!serviceWorkerCachesCleared) failures.push("Service-worker private caches were not confirmed cleared");
 
@@ -59,6 +64,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
     "Legacy unowned offline stores are preserved because their records cannot be attributed safely to this account.",
     "Local Project Studio records have no verified owner field or owner index and are preserved pending a schema-safe ownership migration.",
     "Legacy project recovery snapshots do not carry a verified owner field and are preserved.",
+    "Legacy Cortex Verify attempts in the v1 unowned store are preserved because their owner cannot be established.",
     "The legacy unscoped Cortex learner-memory key is preserved because its owner cannot be established.",
     "Generic legacy IndexedDB records without an owner field are preserved.",
     "Browser-managed backups and copies outside this origin are not covered by this operation.",
@@ -70,6 +76,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
     ownedDataCleared: failures.length === 0,
     localFirst,
     queuedMutations,
+    cortexVerifyAttempts,
     offlineStorage: offline,
     serviceWorkerCachesCleared,
     failures,
