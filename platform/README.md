@@ -1,5 +1,7 @@
 # Shadecode Student native platform foundation
 
+See [Windows feature parity and migration register](WINDOWS_FEATURE_PARITY.md) for current capability gaps, implementation order, and release gates.
+
 This is the isolated Kotlin Multiplatform foundation for the native Windows client. It lives outside the existing Android Gradle build so the current Android app and release pipeline remain untouched.
 
 ## Projects
