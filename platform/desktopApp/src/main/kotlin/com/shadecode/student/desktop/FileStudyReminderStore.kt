@@ -51,6 +51,29 @@ internal class FileStudyReminderStore(private val root: Path) {
             }
         }
 
+    /** Atomically claims and marks due reminders so two app processes cannot deliver the same item. */
+    suspend fun claimDue(learnerId: String, nowEpochMillis: Long): List<DesktopStudyReminder> =
+        withContext(Dispatchers.IO) {
+            withFileLock(learnerId) {
+                val records = readUnsafe(learnerId)
+                val due = records.filter {
+                    it.deliveredAtEpochMillis == null && it.remindAtEpochMillis <= nowEpochMillis
+                }.sortedBy { it.remindAtEpochMillis }
+                if (due.isNotEmpty()) {
+                    val dueIds = due.map { it.sessionId }.toSet()
+                    writeUnsafe(
+                        learnerId,
+                        records.map { reminder ->
+                            if (reminder.sessionId in dueIds && reminder.deliveredAtEpochMillis == null) {
+                                reminder.copy(deliveredAtEpochMillis = nowEpochMillis)
+                            } else reminder
+                        },
+                    )
+                }
+                due
+            }
+        }
+
     suspend fun markDelivered(learnerId: String, sessionId: String, deliveredAtEpochMillis: Long) =
         withContext(Dispatchers.IO) {
             withFileLock(learnerId) {
