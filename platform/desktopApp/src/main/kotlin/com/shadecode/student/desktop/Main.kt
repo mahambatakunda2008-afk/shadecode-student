@@ -33,6 +33,11 @@ import com.shadecode.student.core.CachedLesson
 import com.shadecode.student.core.ConnectivityState
 import com.shadecode.student.core.LearnerSessionState
 import com.shadecode.student.core.SessionUnavailableReason
+import com.shadecode.student.core.StudyPlanSnapshot
+import com.shadecode.student.core.StudySessionState
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -45,6 +50,7 @@ private data class DesktopAppServices(
     val credentialVault: ProtectedCredentialVault?,
     val sessionProvider: SupabaseDesktopSessionProvider?,
     val learningRepository: SupabaseDesktopLearningRepository?,
+    val studyPlanRepository: DesktopStudyPlanRepository?,
 )
 
 fun main() = application {
@@ -75,12 +81,19 @@ fun main() = application {
             )
         }.getOrNull()
     }
+    val studyPlanStore = FileStudyPlanStore(dataDirectory)
+    val studyPlanRepository = sessionProvider?.let {
+        runCatching {
+            DesktopStudyPlanRepository(supabaseConfig.url, supabaseConfig.anonKey, it, studyPlanStore)
+        }.getOrNull()
+    }
     val services = DesktopAppServices(
         localLearningStore = localStore,
         studyPlanStore = FileStudyPlanStore(dataDirectory),
         credentialVault = credentialVault,
         sessionProvider = sessionProvider,
         learningRepository = learningRepository,
+        studyPlanRepository = studyPlanRepository,
     )
     Window(onCloseRequest = ::exitApplication, title = "Shadecode Student") {
         MaterialTheme {
@@ -110,6 +123,10 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
     var workspace by remember { mutableStateOf<DesktopLearningWorkspace?>(null) }
     var selectedLesson by remember { mutableStateOf<DesktopLesson?>(null) }
     var cachedLessons by remember { mutableStateOf<List<CachedLesson>>(emptyList()) }
+    var studyPlan by remember { mutableStateOf<StudyPlanSnapshot?>(null) }
+    var studyPlanLoading by remember { mutableStateOf(false) }
+    var studyPlanMessage by remember { mutableStateOf<String?>(null) }
+    var completingSessionId by remember { mutableStateOf<String?>(null) }
     var workspaceLoading by remember { mutableStateOf(false) }
     var workspaceRefreshKey by remember { mutableStateOf(0) }
     var pendingSyncCount by remember { mutableStateOf(0) }
@@ -149,6 +166,20 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
                 }
             }
             delay(15_000)
+        }
+    }
+
+    LaunchedEffect(learnerId, services.studyPlanRepository, workspaceRefreshKey) {
+        val id = learnerId ?: return@LaunchedEffect
+        val repository = services.studyPlanRepository ?: return@LaunchedEffect
+        studyPlanLoading = true
+        studyPlanMessage = null
+        try {
+            studyPlan = withContext(Dispatchers.IO) { repository.loadPlan(id) }
+        } catch (error: Exception) {
+            studyPlanMessage = error.message ?: "Could not load your study plan."
+        } finally {
+            studyPlanLoading = false
         }
     }
 
@@ -422,6 +453,81 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
                                     color = MaterialTheme.colorScheme.secondary,
                                 )
                             }
+                        }
+                    }
+                    item { HorizontalDivider() }
+                    item {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text("Study Planner", style = MaterialTheme.typography.titleLarge)
+                            Text(
+                                "Your scheduled study sessions, saved on this device for offline access.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.secondary,
+                            )
+                            if (studyPlanLoading) {
+                                CircularProgressIndicator()
+                            } else if (studyPlan == null) {
+                                Text(studyPlanMessage ?: "No active study plan yet. Create one in Shadecode Student to see it here.")
+                            } else {
+                                val plan = studyPlan!!
+                                val completedCount = plan.sessions.count { it.state == StudySessionState.COMPLETED }
+                                Text("${plan.sessions.size} sessions · $completedCount completed · ${plan.sessions.size - completedCount} remaining")
+                                if (plan.sessions.isEmpty()) Text("Your plan has no scheduled sessions yet.")
+                            }
+                            studyPlanMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                        }
+                    }
+                    studyPlan?.let { plan ->
+                        items(plan.sessions.sortedBy { it.startsAtEpochMillis }, key = { "study-session-${it.id}" }) { session ->
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                val dateLabel = runCatching {
+                                    Instant.ofEpochMilli(session.startsAtEpochMillis)
+                                        .atZone(ZoneId.of(plan.timeZoneId))
+                                        .format(DateTimeFormatter.ofPattern("EEE, d MMM yyyy"))
+                                }.getOrDefault("Scheduled session")
+                                Text(dateLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+                                Text(session.subject, style = MaterialTheme.typography.titleMedium)
+                                Text(session.topic ?: session.title)
+                                Text("${session.durationMinutes} min · ${session.state.name.lowercase()}")
+                                if (session.state != StudySessionState.COMPLETED) {
+                                    Button(
+                                        onClick = {
+                                            val repository = services.studyPlanRepository ?: return@Button
+                                            completingSessionId = session.id
+                                            scope.launch {
+                                                try {
+                                                    studyPlan = withContext(Dispatchers.IO) {
+                                                        repository.completeSession(
+                                                            learnerId = state.learner.id,
+                                                            planId = plan.id,
+                                                            sessionId = session.id,
+                                                            actualDurationMinutes = null,
+                                                        )
+                                                    }
+                                                    studyPlanMessage = null
+                                                } catch (error: Exception) {
+                                                    studyPlanMessage = error.message ?: "Could not save session completion."
+                                                } finally {
+                                                    completingSessionId = null
+                                                }
+                                            }
+                                        },
+                                        enabled = completingSessionId == null,
+                                    ) {
+                                        if (completingSessionId == session.id) CircularProgressIndicator()
+                                        else Text("Mark complete")
+                                    }
+                                } else {
+                                    Text("Completed", color = MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                            HorizontalDivider()
                         }
                     }
                     item { HorizontalDivider() }
