@@ -73,3 +73,47 @@ Several identity-like columns do not reference Auth directly but reference `publ
 - Keep the account-deletion worker manual-review-only and do not apply migrations to production until all gates and the separate release decision are satisfied.
 
 **Safety record:** all production inspection for this update was read-only. No production migrations, account changes, Auth deletions, Storage operations, or worker activations were performed.
+
+
+## 2026-12-21 follow-up: live row and Storage ownership evidence
+
+A second read-only pass used the live `pg_constraint` catalog (rather than relying only on the earlier information-schema join) to enumerate direct references to `auth.users`. It confirms the following account-deletion blockers and dispositions remain present in production:
+
+- `exam_results.user_id` and `feedback.user_id`: NO ACTION.
+- `exam_question_topic_proposals.reviewer_id` and `user_roles.assigned_by`: NO ACTION.
+- `school_announcements.author_id`, `school_attendance_records.learner_id/marked_by`, and `school_attendance_sessions.created_by/updated_by`: RESTRICT.
+- Several other Auth references already use CASCADE or SET NULL; these still require ownership/retention verification but do not block the Auth row on their own.
+
+### Current row counts for restrictive / no-action records
+
+| Table | Rows observed | Interpretation |
+|---|---:|---|
+| `exam_results` | 52 | Existing account-owned exam history; proposed account-owned cascade needs exact two-account integration coverage. |
+| `feedback` | 8 | Existing raw feedback; proposed account-owned cascade removes personal free text rather than retaining it ownerless. |
+| `school_announcements` | 0 | Schema blocker exists, but no current rows in this table at audit time. |
+| `school_attendance_records` | 0 | Schema blocker exists, but no current rows in this table at audit time. |
+| `school_attendance_sessions` | 0 | Schema blocker exists, but no current rows in this table at audit time. |
+| `teacher_invites` | 0 | Related invite table currently empty. |
+| `exam_question_topic_proposals` | 0 | Reviewer FK exists, but no current proposals. |
+| `user_roles` | 1 | One row exists; its `assigned_by` is NULL, so it does not currently hold a departing-user reference. Last-admin/role succession is still a policy and integration concern. |
+
+These counts are a point-in-time production snapshot, not a retention policy or a guarantee that the tables will remain empty.
+
+### Storage ownership finding
+
+The live `storage.objects` metadata query found 58 objects in bucket `past-papers`. All 58 have both `owner` and `owner_id` NULL. They are therefore not safely attributable to an account through those Storage ownership fields. Treat this bucket as shared/unowned content until object paths, upload records, application references, and bucket policy establish exact ownership. Do not delete these objects as part of a user-account sweep.
+
+The Storage catalog exposes both UUID `owner` and text `owner_id` fields. Any future cleanup must account for both, version/delete-marker behavior, object paths and external references, and must run only against exact account-owned keys after a disposable two-account test. This audit did not read object contents or delete any objects.
+
+### Identity-column scan expansion
+
+A broader live scan found additional identity-like columns beyond the original provisional manifest, including:
+- learning/Cortex: `academic_contexts.user_id`, `cortex_events.user_id`, `cortex_generation_jobs.user_id`, `cortex_memory.user_id`, `daily_focus.user_id`, `learning_events.user_id`, `learning_signals.user_id`, `lesson_activity_events.user_id`, `lesson_notes.user_id`, `lesson_quiz_attempts.user_id`, `topic_mastery.user_id`;
+- exam/assessment: `exam_completion_outbox.user_id`, `exam_logs.user_id` (text, not UUID), `exam_mastery_projection_ledger.user_id`, `exam_result_questions.user_id`, `exam_submission_ledger.user_id`, `native_exam_attempts.user_id`, `native_exam_papers.user_id`, `paper_learning_attempts.user_id`, `paper_learning_sessions.user_id`, `user_question_attempts.user_id`;
+- platform/school: `platform_group_members.user_id`, `platform_institution_members.user_id`, `platform_user_relationships.created_by`, `school_announcement_recipients.user_id`, `school_announcements.author_id`, `school_attendance_sessions.created_by`, `teacher_learner_conversations.teacher_id`, `teacher_tutorial_reviews.reviewer_id`, `teacher_tutorials.author_id`;
+- generated content/projects: `generated_lessons.user_id`, `projects.user_id`, `project_evidence.user_id`, `project_milestones.user_id`, `user_careers.user_id`, `user_saved_questions.user_id`;
+- operations/telemetry: `ai_usage_logs.user_id`, `app_notifications.user_id`, `export_logs.user_id`, `push_device_tokens.user_id`, `recommendation_cache_versions.user_id`, `traction_events.user_id`.
+
+This is not a complete exhaustive list of every matching column; the full query output also included many additional account-scoped tables. It is a discovery list requiring FK, trigger, write-path, and payload review. In particular, do not assume every UUID or text value named `user_id` is a direct Auth ID without tracing its writer and semantics.
+
+**Safety:** this follow-up used catalog and aggregate-count queries only. No row contents, object contents, DDL, account state, Auth users, or Storage objects were modified.
