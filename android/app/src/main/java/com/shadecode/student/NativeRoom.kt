@@ -140,6 +140,10 @@ interface NativeProgressDao {
     suspend fun get(accountId: String, lessonId: String): NativeLessonProgressEntity?
     @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
     suspend fun save(progress: NativeLessonProgressEntity)
+
+    /** Clear only the exact progress revision that the server has acknowledged. */
+    @androidx.room.Query("UPDATE lesson_progress SET syncPending = 0 WHERE accountId = :accountId AND lessonId = :lessonId AND revision = :revision AND syncPending = 1")
+    suspend fun acknowledgeSync(accountId: String, lessonId: String, revision: Long): Int
     @androidx.room.Query("SELECT * FROM lesson_progress WHERE accountId = :accountId ORDER BY updatedAt DESC")
     suspend fun allForAccount(accountId: String): List<NativeLessonProgressEntity>
 }
