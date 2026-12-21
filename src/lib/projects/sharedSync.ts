@@ -17,6 +17,7 @@ async function currentOwnerId(): Promise<string | null> {
 export async function queueProjectUpsert(project: StudentProject): Promise<void> {
   const ownerId = await currentOwnerId();
   if (!ownerId) return;
+  if (!project.ownerUserId || project.ownerUserId !== ownerId) throw new Error("Project owner does not match the active account");
   await mutationQueue.enqueue({ ownerId, operation: "create", store: "projects", payload: { ...project, user_id: ownerId } });
   for (const evidence of project.evidence) {
     await mutationQueue.enqueue({
@@ -28,8 +29,10 @@ export async function queueProjectUpsert(project: StudentProject): Promise<void>
   }
 }
 
-export async function queueProjectDelete(projectId: string): Promise<void> {
+export async function queueProjectDelete(projectId: string, expectedOwnerId: string): Promise<void> {
+  if (!projectId || !expectedOwnerId) throw new Error("Project deletion requires an exact owner ID");
   const ownerId = await currentOwnerId();
   if (!ownerId) return;
+  if (ownerId !== expectedOwnerId) throw new Error("Project owner does not match the active account");
   await mutationQueue.enqueue({ ownerId, operation: "delete", store: "projects", payload: { id: projectId, user_id: ownerId } });
 }
