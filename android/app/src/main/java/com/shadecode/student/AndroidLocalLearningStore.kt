@@ -125,6 +125,11 @@ class AndroidLocalLearningStore private constructor(
         return database.progress().get(this.learnerId, lessonId)?.toLearningProgress()
     }
 
+    override suspend fun listProgress(learnerId: String): List<LearningProgress> {
+        requireOwner(learnerId)
+        return database.progress().allForAccount(this.learnerId).map { it.toLearningProgress() }
+    }
+
     override suspend fun listPendingProgress(learnerId: String): List<LearningProgress> {
         requireOwner(learnerId)
         return database.progress().allForAccount(this.learnerId)
