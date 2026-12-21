@@ -55,7 +55,7 @@ internal object IcsStudyCalendarImporter {
             val start = properties["DTSTART"]?.firstOrNull()?.let { parseDate(it, defaultZone) }
                 ?: return@mapNotNull null
             val end = properties["DTEND"]?.firstOrNull()?.let { parseDate(it, defaultZone) }
-            val durationSeconds = end?.minus(start)?.seconds?.takeIf { it > 0 }
+            val durationSeconds = end?.let { java.time.Duration.between(start, it).seconds }?.takeIf { it > 0 }
                 ?: properties["DURATION"]?.firstOrNull()?.value?.let(::parseDurationSeconds)
                 ?: 30L * 60L
             val minutes = ((durationSeconds + 59L) / 60L).coerceIn(1L, 1440L).toInt()
@@ -76,7 +76,7 @@ internal object IcsStudyCalendarImporter {
                 durationMinutes = minutes,
             )
         }
-        return IcsImportResult(sessions, skippedRecurring)
+        return IcsImportResult(sessions.distinctBy { it.id }, skippedRecurring)
     }
 
     private data class Property(val name: String, val params: Map<String, String>, val value: String)
