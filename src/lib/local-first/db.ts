@@ -1,5 +1,6 @@
 import type { LocalMeta, LocalOperation, LocalRecord, LocalConflict } from "./types";
 import { createOperationId } from "./operations";
+import { withAccountDataWriteLock } from "@/lib/offline/accountWriteBarrier";
 
 const DB_NAME = "shadecode-local-first";
 const DB_VERSION = 4;
@@ -93,10 +94,11 @@ class LocalFirstDB {
     });
   }
 
-  async putRecord(record: LocalRecord): Promise<void> { await this.transaction<void>(STORES.records, "readwrite", (store, resolve, reject) => { const request = store.put(record); request.onsuccess = () => resolve(); request.onerror = () => reject(request.error); }); }
+  async putRecord(record: LocalRecord): Promise<void> { return withAccountDataWriteLock(record.userId, async () => { await this.transaction<void>(STORES.records, "readwrite", (store, resolve, reject) => { const request = store.put(record); request.onsuccess = () => resolve(); request.onerror = () => reject(request.error); }); }); }
 
   async mutateRecord<T>(input: { id: string; entity: LocalRecord["entity"]; entityId?: string; userId: string; payload: T; mergePayload?: (existingPayload: T | null) => T; deviceId: string; deletedAt?: number }): Promise<LocalRecord<T>> {
     if (!input.userId) throw new Error("Local mutation requires an authenticated user");
+    return withAccountDataWriteLock(input.userId, async () => {
     await this.init();
     return new Promise<LocalRecord<T>>((resolve, reject) => {
       const transaction = this.db!.transaction([STORES.records, STORES.operations, STORES.meta], "readwrite"); const records = transaction.objectStore(STORES.records); const operations = transaction.objectStore(STORES.operations); const meta = transaction.objectStore(STORES.meta);
@@ -123,9 +125,10 @@ class LocalFirstDB {
       transaction.onerror = () => { if (!settled) { settled = true; reject(transaction.error ?? new Error("Local mutation failed")); } };
       transaction.onabort = () => { if (!settled) { settled = true; reject(transaction.error ?? new Error("Local mutation aborted")); } };
     });
+    });
   }
 
-  async putRecordAndOperation(record: LocalRecord, operation: LocalOperation): Promise<void> { await this.init(); await new Promise<void>((resolve, reject) => { const transaction = this.db!.transaction([STORES.records, STORES.operations], "readwrite"); transaction.objectStore(STORES.records).put(record); transaction.objectStore(STORES.operations).put(operation); transaction.oncomplete = () => resolve(); transaction.onerror = () => reject(transaction.error); transaction.onabort = () => reject(transaction.error ?? new Error("Local mutation aborted")); }); }
+  async putRecordAndOperation(record: LocalRecord, operation: LocalOperation): Promise<void> { if (!record.userId || operation.userId !== record.userId) throw new Error("Local record and operation owners must match"); return withAccountDataWriteLock(record.userId, async () => { await this.init(); await new Promise<void>((resolve, reject) => { const transaction = this.db!.transaction([STORES.records, STORES.operations], "readwrite"); transaction.objectStore(STORES.records).put(record); transaction.objectStore(STORES.operations).put(operation); transaction.oncomplete = () => resolve(); transaction.onerror = () => reject(transaction.error); transaction.onabort = () => reject(transaction.error ?? new Error("Local mutation aborted")); }); }); }
   async getRecord<T = unknown>(id: string): Promise<LocalRecord<T> | null> { return this.transaction<LocalRecord<T> | null>(STORES.records, "readonly", (store, resolve, reject) => { const request = store.get(id); request.onsuccess = () => resolve(request.result ?? null); request.onerror = () => reject(request.error); }); }
   async deleteRecordAndOperationsIfOwned(
     id: string,
@@ -134,6 +137,7 @@ class LocalFirstDB {
     entityId: string,
   ): Promise<boolean> {
     if (!id || !userId || !entity || !entityId) return false;
+    return withAccountDataWriteLock(userId, async () => {
     await this.init();
     return new Promise<boolean>((resolve, reject) => {
       const transaction = this.db!.transaction([STORES.records, STORES.operations], "readwrite");
@@ -166,15 +170,16 @@ class LocalFirstDB {
       transaction.onerror = () => reject(transaction.error);
       transaction.onabort = () => reject(transaction.error ?? new Error("Local record deletion aborted"));
     });
+    });
   }
 
   async getRecords(userId: string): Promise<LocalRecord[]> { return this.transaction<LocalRecord[]>(STORES.records, "readonly", (store, resolve, reject) => { const request = store.index("userId").getAll(userId); request.onsuccess = () => resolve(request.result ?? []); request.onerror = () => reject(request.error); }); }
-  async putOperation(operation: LocalOperation): Promise<void> { await this.transaction<void>(STORES.operations, "readwrite", (store, resolve, reject) => { const request = store.put(operation); request.onsuccess = () => resolve(); request.onerror = () => reject(request.error); }); }
+  async putOperation(operation: LocalOperation): Promise<void> { return withAccountDataWriteLock(operation.userId, async () => { await this.transaction<void>(STORES.operations, "readwrite", (store, resolve, reject) => { const request = store.put(operation); request.onsuccess = () => resolve(); request.onerror = () => reject(request.error); }); }); }
   async getOperations(userId: string): Promise<LocalOperation[]> { return this.transaction<LocalOperation[]>(STORES.operations, "readonly", (store, resolve, reject) => { const request = store.index("userId").getAll(userId); request.onsuccess = () => resolve((request.result ?? []).filter((operation) => operation?.kind)); request.onerror = () => reject(request.error); }); }
   async getPendingOperations(userId: string): Promise<LocalOperation[]> { return (await this.getOperations(userId)).filter((operation) => !operation.syncedAt); }
   async markOperationSynced(id: string, syncedAt = new Date().toISOString()): Promise<void> { await this.init(); await new Promise<void>((resolve, reject) => { const transaction = this.db!.transaction(STORES.operations, "readwrite"); const store = transaction.objectStore(STORES.operations); const request = store.get(id); request.onsuccess = () => { const operation = request.result as LocalOperation | undefined; if (operation) store.put({ ...operation, syncedAt }); }; request.onerror = () => reject(request.error); transaction.oncomplete = () => resolve(); transaction.onerror = () => reject(transaction.error); }); }
   async markRecordSynced(userId: string, entity: LocalRecord["entity"], entityId: string, syncVersion: number): Promise<void> { if (!userId || !Number.isSafeInteger(syncVersion) || syncVersion < 0) return; const records = await this.getRecords(userId); const record = records.find((candidate) => matchesLocalEntityIdentity(candidate, entity, entityId)); if (!record) return; await this.putRecord({ ...record, syncVersion }); }
-  async putConflict(conflict: LocalConflict): Promise<void> { await this.transaction<void>(STORES.conflicts, "readwrite", (store, resolve, reject) => { const request = store.put(conflict); request.onsuccess = () => resolve(); request.onerror = () => reject(request.error); }); }
+  async putConflict(conflict: LocalConflict): Promise<void> { return withAccountDataWriteLock(conflict.userId, async () => { await this.transaction<void>(STORES.conflicts, "readwrite", (store, resolve, reject) => { const request = store.put(conflict); request.onsuccess = () => resolve(); request.onerror = () => reject(request.error); }); }); }
   async getConflicts(userId: string): Promise<LocalConflict[]> { return this.transaction<LocalConflict[]>(STORES.conflicts, "readonly", (store, resolve, reject) => { const request = store.index("userId").getAll(userId); request.onsuccess = () => resolve(request.result ?? []); request.onerror = () => reject(request.error); }); }
   async nextClock(deviceId: string, remoteLamport = 0): Promise<{ sequence: number; lamport: number }> { await this.init(); return new Promise((resolve, reject) => { const transaction = this.db!.transaction(STORES.meta, "readwrite"); const store = transaction.objectStore(STORES.meta); const lamportRequest = store.get(LAMPORT_KEY); const sequenceKey = `${SEQUENCE_PREFIX}${deviceId}`; const sequenceRequest = store.get(sequenceKey); let lamport = 0; let sequence = 0; let ready = 0; const finish = () => { ready += 1; if (ready !== 2) return; lamport = Math.max(lamport, remoteLamport) + 1; sequence += 1; store.put({ key: LAMPORT_KEY, value: lamport }); store.put({ key: sequenceKey, value: sequence }); }; lamportRequest.onsuccess = () => { lamport = typeof lamportRequest.result?.value === "number" ? lamportRequest.result.value : 0; finish(); }; sequenceRequest.onsuccess = () => { sequence = typeof sequenceRequest.result?.value === "number" ? sequenceRequest.result.value : 0; finish(); }; lamportRequest.onerror = () => reject(lamportRequest.error); sequenceRequest.onerror = () => reject(sequenceRequest.error); transaction.oncomplete = () => resolve({ sequence, lamport }); transaction.onerror = () => reject(transaction.error); transaction.onabort = () => reject(transaction.error ?? new Error("Clock transaction aborted")); }); }
   async putMeta(meta: LocalMeta): Promise<void> { await this.transaction<void>(STORES.meta, "readwrite", (store, resolve, reject) => { const request = store.put(meta); request.onsuccess = () => resolve(); request.onerror = () => reject(request.error); }); }
