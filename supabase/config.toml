@@ -9,5 +9,7 @@ verify_jwt = true
 [functions.native-learn-memory]
 verify_jwt = true
 
+# The handler validates the bearer token with Supabase Auth itself so
+# unauthenticated/expired-session responses can retain the Cortex v1 envelope.
 [functions.cortex-chat]
-verify_jwt = true
+verify_jwt = false

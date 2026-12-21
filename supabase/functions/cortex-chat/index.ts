@@ -25,7 +25,7 @@ function breakerFor(provider: ProviderId) {
 const PER_PROVIDER_MAX_MS = 6_500;
 const corsHeaders = {
   "access-control-allow-origin": "*",
-  "access-control-allow-headers": "authorization, apikey, content-type, x-client-info",
+  "access-control-allow-headers": "authorization, apikey, content-type, x-client-info, x-request-id",
   "access-control-allow-methods": "POST, OPTIONS",
   "cache-control": "no-store",
   "content-type": "application/json; charset=utf-8",
@@ -181,18 +181,94 @@ async function requestProvider(
   return null;
 }
 
+async function readBoundedRequestBody(
+  request: Request,
+  maxBytes: number,
+): Promise<{ raw: string; tooLarge: boolean; prefix: string }> {
+  const reader = request.body?.getReader();
+  if (!reader) return { raw: "", tooLarge: false, prefix: "" };
+  const decoder = new TextDecoder();
+  let bytesRead = 0;
+  let raw = "";
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytesRead += value.byteLength;
+      if (bytesRead > maxBytes) {
+        await reader.cancel();
+        // Keep a small prefix for request-ID correlation without buffering the oversized body.
+        const prefix = (raw + new TextDecoder().decode(value.slice(0, Math.max(0, 2_048 - raw.length)))).slice(0, 2_048);
+        return { raw: "", tooLarge: true, prefix };
+      }
+      raw += decoder.decode(value, { stream: true });
+    }
+    raw += decoder.decode();
+    return { raw, tooLarge: false, prefix: raw.slice(0, 2_048) };
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+const REQUEST_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function contractError(requestId: string, code: "unauthorized" | "invalid_request" | "rate_limited" | "provider_unavailable" | "timeout" | "internal_error", message: string, retryable: boolean, status: number): Response {
+  return json({
+    contractVersion: 1,
+    requestId,
+    error: { code, message, retryable },
+  }, status);
+}
+
 Deno.serve(async (req: Request) => {
+  let requestId: string = crypto.randomUUID();
+  const headerRequestId = req.headers.get("x-request-id");
+  if (headerRequestId && REQUEST_ID_PATTERN.test(headerRequestId)) requestId = headerRequestId;
+  try {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  if (req.method !== "POST") return json({ error: { code: "method_not_allowed", message: "Method not allowed.", retryable: false } }, 405);
+  if (req.method !== "POST") {
+    return contractError(requestId, "invalid_request", "Method not allowed.", false, 405);
+  }
+
+  // Read the bounded envelope first so even authentication/configuration errors
+  // can echo the caller's request ID and satisfy the same v1 contract as success.
+  // Enforce the byte limit while streaming so request IDs can be recovered from
+  // the bounded prefix before rejecting an oversized payload.
+
+  let raw: string;
+  try {
+    const bounded = await readBoundedRequestBody(req, MAX_BODY_BYTES);
+    if (bounded.tooLarge) {
+      const prefixMatch = bounded.prefix.match(/"requestId"\s*:\s*"([0-9a-f-]{36})"/i);
+      if (prefixMatch && REQUEST_ID_PATTERN.test(prefixMatch[1])) requestId = prefixMatch[1];
+      return contractError(requestId, "invalid_request", "Request is too large.", false, 413);
+    }
+    raw = bounded.raw;
+  } catch {
+    return contractError(requestId, "invalid_request", "Expected a valid JSON request.", false, 400);
+  }
+
+  let parsedBody: unknown;
+  try {
+    parsedBody = JSON.parse(raw);
+  } catch {
+    return contractError(requestId, "invalid_request", "Expected a valid JSON request.", false, 400);
+  }
+  if (parsedBody && typeof parsedBody === "object" && !Array.isArray(parsedBody)) {
+    const candidate = (parsedBody as Record<string, unknown>).requestId;
+    if (typeof candidate === "string" && REQUEST_ID_PATTERN.test(candidate)) requestId = candidate;
+  }
 
   const authorization = req.headers.get("authorization") ?? "";
   const token = authorization.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
-  if (!token) return json({ error: { code: "unauthorized", message: "Sign in to use Cortex.", retryable: false } }, 401);
+  if (!token) {
+    return contractError(requestId, "unauthorized", "Sign in to use Cortex.", false, 401);
+  }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!supabaseUrl || !serviceRoleKey) {
-    return json({ error: { code: "service_unavailable", message: "Cortex is temporarily unavailable.", retryable: true } }, 503);
+    return contractError(requestId, "provider_unavailable", "Cortex is temporarily unavailable.", true, 503);
   }
 
   const supabase = createClient(supabaseUrl, serviceRoleKey, {
@@ -200,40 +276,18 @@ Deno.serve(async (req: Request) => {
   });
   const { data: authData, error: authError } = await supabase.auth.getUser(token);
   if (authError || !authData.user) {
-    return json({ error: { code: "unauthorized", message: "Your session is invalid or expired.", retryable: false } }, 401);
+    return contractError(requestId, "unauthorized", "Your session is invalid or expired.", false, 401);
   }
 
-  const declaredLength = Number(req.headers.get("content-length") || 0);
-  if (declaredLength > MAX_BODY_BYTES) {
-    return json({ contractVersion: 1, error: { code: "invalid_request", message: "Request is too large.", retryable: false } }, 413);
-  }
-
-  let raw: string;
-  try {
-    raw = await req.text();
-  } catch {
-    return json({ contractVersion: 1, error: { code: "invalid_request", message: "Expected a valid JSON request.", retryable: false } }, 400);
-  }
-  if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) {
-    return json({ contractVersion: 1, error: { code: "invalid_request", message: "Request is too large.", retryable: false } }, 413);
-  }
-
-  let parsedBody: unknown;
-  try { parsedBody = JSON.parse(raw); } catch {
-    return json({ contractVersion: 1, error: { code: "invalid_request", message: "Expected a valid JSON request.", retryable: false } }, 400);
-  }
   const parsed = parseCortexChatRequest(parsedBody);
   if (!parsed.ok) {
-    return json({ contractVersion: 1, error: { code: "invalid_request", message: "The Cortex chat request is invalid.", retryable: false } }, 400);
+    return contractError(requestId, "invalid_request", "The Cortex chat request is invalid.", false, 400);
   }
+  requestId = parsed.value.requestId;
 
   const { data: allowed, error: limitError } = await supabase.rpc("consume_native_ai_generation_slot", { p_user_id: authData.user.id });
   if (limitError || allowed !== true) {
-    return json({
-      contractVersion: 1,
-      requestId: parsed.value.requestId,
-      error: { code: "rate_limited", message: "Cortex request limit reached. Please wait before trying again.", retryable: true },
-    }, 429);
+    return contractError(requestId, "rate_limited", "Cortex request limit reached. Please wait before trying again.", true, 429);
   }
 
   const { config, secrets } = providerConfiguration();
@@ -298,7 +352,9 @@ Deno.serve(async (req: Request) => {
       mode: "cloud",
       offline: false,
       provider: result.provider,
-      attemptedProviders: result.attemptedProviders,
     },
   });
+  } catch {
+    return contractError(requestId, "internal_error", "Cortex could not complete this request.", true, 500);
+  }
 });
