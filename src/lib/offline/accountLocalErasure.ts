@@ -83,6 +83,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
     localFirst,
     queuedMutations,
     cortexVerifyAttempts,
+    dashboardCacheEntries,
     offlineStorage: offline,
     serviceWorkerCachesCleared,
     failures,
