@@ -89,7 +89,7 @@ fun main() = application {
     }
     val services = DesktopAppServices(
         localLearningStore = localStore,
-        studyPlanStore = FileStudyPlanStore(dataDirectory),
+        studyPlanStore = studyPlanStore,
         credentialVault = credentialVault,
         sessionProvider = sessionProvider,
         learningRepository = learningRepository,
