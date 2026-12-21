@@ -48,10 +48,10 @@ class WindowsScheduledReminderSchedulerTest {
     fun embeddedPowerShellKeepsItsRuntimeVariablesLiteral() {
         val script = WindowsScheduledReminderScheduler.powershellScriptForTest()
 
-        assertTrue(script.contains("[switch]\\$Register"))
-        assertTrue(script.contains("\\$ErrorActionPreference = 'Stop'"))
-        assertTrue(script.contains("if (\\$Register)"))
-        assertTrue(script.contains("Register-ScheduledTask -TaskName \\$TaskName"))
-        assertTrue(script.contains("Set-Content -LiteralPath (\\$PayloadPath + '.delivered')"))
+        assertTrue(script.contains("[switch]${'$'}Register"))
+        assertTrue(script.contains("${'$'}ErrorActionPreference = 'Stop'"))
+        assertTrue(script.contains("if (${'$'}Register)"))
+        assertTrue(script.contains("Register-ScheduledTask -TaskName ${'$'}TaskName"))
+        assertTrue(script.contains("Set-Content -LiteralPath (${'$'}PayloadPath + '.delivered')"))
     }
 }
