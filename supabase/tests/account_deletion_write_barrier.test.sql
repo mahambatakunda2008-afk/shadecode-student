@@ -10,7 +10,7 @@ insert into public.cortex_events values('23000000-0000-0000-0000-000000000001','
 
 -- Freeze A, then prove all operation types are rejected across the first-tranche tables.
 select public.freeze_account_for_deletion('10000000-0000-0000-0000-000000000001');
-do $$
+do $barrier$
 declare
   v_failed integer := 0;
 begin
@@ -39,14 +39,14 @@ begin
     insert into public.project_milestones values('27000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001',null,'Late milestone');
   exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
   if v_failed <> 8 then raise exception 'Expected eight frozen write rejections, got %',v_failed; end if;
-end $$;
+end $barrier$;
 
 -- B is unaffected.
 select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
 insert into public.tasks values('20000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000002','B task',false);
-do $$ begin
+do $barrier$ begin
   if not exists(select 1 from public.tasks where id='20000000-0000-0000-0000-000000000003') then raise exception 'Account B was incorrectly blocked'; end if;
-end $$;
+end $barrier$;
 
 -- Service-role writes remain available for active account B.
 select set_config('request.jwt.claim.sub','',false);
@@ -54,7 +54,7 @@ select set_config('request.jwt.claim.role','service_role',false);
 insert into public.tasks values('20000000-0000-0000-0000-000000000006','10000000-0000-0000-0000-000000000002','Service-managed B task',false);
 
 -- Service-role writers are also fenced unless a private permit is issued in the same transaction.
-do $$
+do $barrier$
 begin
   begin
     insert into public.tasks values('20000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000001','Service bypass attempt',false);
@@ -62,13 +62,13 @@ begin
   exception when others then
     if sqlerrm <> 'Account is frozen' then raise; end if;
   end;
-end $$;
+end $barrier$;
 
 -- The cleanup permit is bound to this transaction and frozen account. It permits
 -- the trusted cleanup delete, but cannot be used for another account or later txn.
 begin;
 select public.grant_account_deletion_cleanup_permit('10000000-0000-0000-0000-000000000001');
-do $
+do $barrier$
 begin
   begin
     update public.projects set title='Cleanup permit must not update' where id='21000000-0000-0000-0000-000000000001';
@@ -76,16 +76,16 @@ begin
   exception when others then
     if sqlerrm <> 'Account is frozen' then raise; end if;
   end;
-end $;
+end $barrier$;
 delete from public.tasks where id='20000000-0000-0000-0000-000000000001';
 do $ begin
   if exists(select 1 from public.tasks where id='20000000-0000-0000-0000-000000000001') then raise exception 'Permitted cleanup delete failed'; end if;
-end $;
+end $barrier$;
 commit;
 
 -- A permit for A does not authorize writes for frozen account C.
 select public.freeze_account_for_deletion('10000000-0000-0000-0000-000000000003');
-do $$
+do $barrier$
 begin
   begin
     insert into public.tasks values('20000000-0000-0000-0000-000000000005','10000000-0000-0000-0000-000000000003','Wrong account',false);
@@ -93,7 +93,7 @@ begin
   exception when others then
     if sqlerrm <> 'Account is frozen' then raise; end if;
   end;
-end $$;
+end $barrier$;
 
 -- Direct REST-style write and freeze serialize on the same account lock.
 select dblink_connect('direct_writer','host=127.0.0.1 port=5432 dbname=shadecode_test user=postgres password=postgres');
@@ -114,7 +114,7 @@ select dblink_disconnect('direct_writer');
 do $ begin
   if not exists(select 1 from public.tasks where id='20000000-0000-0000-0000-000000000007') then raise exception 'In-flight direct write did not commit before freeze'; end if;
   if not exists(select 1 from public.account_deletion_lifecycle where user_id='10000000-0000-0000-0000-000000000004') then raise exception 'Freeze did not serialize after direct write'; end if;
-end $;
+end $barrier$;
 select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000004',false);
 select set_config('request.jwt.claim.role','authenticated',false);
 do $ begin
@@ -124,6 +124,6 @@ do $ begin
   exception when others then
     if sqlerrm <> 'Account is frozen' then raise; end if;
   end;
-end $;
+end $barrier$;
 
 select 'account_deletion_database_write_barrier: PASS' as result;
