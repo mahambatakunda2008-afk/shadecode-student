@@ -96,7 +96,8 @@ internal class FileStudyReminderStore(private val root: Path) {
     suspend fun eraseLearner(learnerId: String): Boolean = withContext(Dispatchers.IO) {
         require(learnerId.isNotBlank()) { "Learner id must not be blank" }
         withFileLock(learnerId) {
-            Files.deleteIfExists(path(learnerId))
+            val file = path(learnerId)
+            !Files.exists(file) || Files.deleteIfExists(file)
         }
     }
 
