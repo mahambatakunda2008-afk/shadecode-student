@@ -3,7 +3,8 @@
  * This is not called by ordinary sign-out. It removes only rows with a verified
  * owner key and reports legacy stores whose ownership cannot be established.
  */
-import { localFirstDB } from "@/lib/local-first/db";\nimport { offlineSync } from "./sync";
+import { localFirstDB } from "@/lib/local-first/db";
+import { offlineSync } from "./sync";
 import { mutationQueue } from "./mutationQueue";
 import { offlineStorage } from "./storage";
 import { clearLocalLearnerMemory } from "@/lib/cortex/localLearnerMemory";
@@ -22,7 +23,9 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
 
   // Run independent owner-indexed stores in parallel. Each store performs its
   // deletes in a single IndexedDB read/write transaction.
-  await offlineSync.pauseForAccountDeletion();\n\n  const [localFirst, queuedMutations, offline] = await Promise.all([
+  await offlineSync.pauseForAccountDeletion();
+
+  const [localFirst, queuedMutations, offline] = await Promise.all([
     localFirstDB.clearUser(userId),
     mutationQueue.clearOwner(userId),
     offlineStorage.clearUser(userId),
@@ -38,7 +41,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
     unresolvedStores: [
       "shadecode-student-local/projects: legacy StudentProject records have no owner field and cannot be safely attributed.",
       "shadecode:cortex:learner-memory:v1: legacy unscoped memory is intentionally not copied or deleted because its owner is unknown.",
-      "In-flight network requests: caller must stop/wait for sync before invoking this local erasure primitive.",
+      "Writes initiated outside OfflineSync still require separate caller-level shutdown and verification.",
       "Service-worker/browser caches and device backups require separate verified cleanup.",
     ],
   };
