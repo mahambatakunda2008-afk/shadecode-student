@@ -7,7 +7,8 @@ Status: draft implementation on `feat/web-owner-scoped-erasure-primitives`, trac
 - `OfflineSync.pauseForAccountErasure(ownerId)` verifies the active authenticated account, persists an origin-wide owner-keyed marker, and acquires a same-origin Web Lock. Sync and owner-scoped local writes use the same lock. After cleanup, `finishAccountErasure(ownerId)` releases the exclusive lock but retains the marker and in-page pause. Only the explicit safe-abort `resumeAfterAccountErasure(ownerId)` clears the marker. If Web Locks or durable storage are unavailable, erasure fails closed.
 - `localFirstDB.clearUser(userId)` removes only records, operations, and conflicts selected through their exact `userId` indexes, in one IndexedDB transaction, and returns deletion counts.
 - `mutationQueue.clearOwner(ownerId)` removes only rows selected through the exact `ownerId` index.
-- `offlineStorage.clearUser(userId)` removes only rows from user-indexed stores and returns per-store counts.\n- `clearDashboardCache(userId)` removes only dashboard cache keys with the exact account prefix. Dashboard cache writes check the durable erasure marker first, so another same-origin tab cannot repopulate that account cache after erasure begins.
+- `offlineStorage.clearUser(userId)` removes only rows from user-indexed stores and returns per-store counts.
+- `clearDashboardCache(userId)` removes only dashboard cache keys with the exact account prefix. Dashboard cache writes check the durable erasure marker first, so another same-origin tab cannot repopulate that account cache after erasure begins.
 - The service worker accepts `CLEAR_ACCOUNT_DATA`, removes private page, RSC, lesson-page, and lesson-asset caches while preserving the static app shell, and acknowledges success or failure.
 - `eraseAccountLocalData(userId)` coordinates these operations, returns counts and failures, and does not claim completion when service-worker cleanup is unconfirmed.
 
