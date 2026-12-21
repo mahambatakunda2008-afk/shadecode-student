@@ -88,16 +88,11 @@ internal fun DesktopStudyPlanner(
         while (true) {
             val id = learnerId
             if (id != null) {
+                val deliveredAt = System.currentTimeMillis()
                 val due = withContext(Dispatchers.IO) {
-                    reminderStore.due(id, System.currentTimeMillis())
+                    reminderStore.claimDue(id, deliveredAt)
                 }
                 if (due.isNotEmpty()) {
-                    val deliveredAt = System.currentTimeMillis()
-                    due.forEach { reminder ->
-                        withContext(Dispatchers.IO) {
-                            reminderStore.markDelivered(id, reminder.sessionId, deliveredAt)
-                        }
-                    }
                     reminderSessionIds = reminderSessionIds - due.map { it.sessionId }.toSet()
                     message = due.joinToString(
                         prefix = "Study reminder(s): ",
