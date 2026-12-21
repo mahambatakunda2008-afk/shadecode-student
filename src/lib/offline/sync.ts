@@ -1,5 +1,6 @@
 /** Offline synchronization. The device is the primary data plane; the mutation queue is network transport. */
 import { mutationQueue, type OfflineMutation } from "./mutationQueue";
+import { runAccountSyncLocked } from "./accountWriteBarrier";
 import { createClient } from "@/lib/supabase/client";
 import { localFirstStore } from "@/lib/local-first/store";
 import { localTasks } from "@/lib/local-first/tasks";
@@ -106,7 +107,13 @@ export class OfflineSync {
     if (this.activeSyncPromise) await this.activeSyncPromise;
   }
 
-  /** Release the cross-tab lock only when the caller has safely aborted the workflow. */
+  /** Release the Web Lock after local cleanup while retaining the durable write/sync barrier. */
+  finishAccountErasure(ownerId: string): void {
+    if (!ownerId) throw new Error("Finishing offline account erasure requires an exact owner ID");
+    this.ownerErasureReleases.get(ownerId)?.();
+  }
+
+  /** Clear the barrier only when the caller has safely aborted the workflow. */
   resumeAfterAccountErasure(ownerId: string): void {
     if (!ownerId) throw new Error("Resuming offline sync requires an exact owner ID");
     this.pausedOwners.delete(ownerId);
@@ -129,7 +136,6 @@ export class OfflineSync {
     this.syncInProgress = true;
     const activePass = (async () => {
       try {
-        const locks = this.ownerLockManager();
         const run = async () => {
           const auth = await this.getCurrentUser();
           if (!auth || auth.user.id !== initialAuth.user.id || this.isOwnerErasurePending(initialAuth.user.id)) return;
@@ -155,8 +161,7 @@ export class OfflineSync {
             console.error("[OfflineSync] Exam submission sync failed:", error);
           }
         };
-        if (locks) await locks.request(this.ownerLockName(initialAuth.user.id), run);
-        else await run();
+        await runAccountSyncLocked(initialAuth.user.id, run);
       } catch (error) {
         console.error("[OfflineSync] Sync failed:", error);
       } finally {
