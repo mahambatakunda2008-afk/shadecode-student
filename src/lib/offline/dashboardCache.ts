@@ -17,6 +17,8 @@
  * coordination with that separate, more complex system.
  */
 
+import { isAccountErasurePending } from "./accountWriteBarrier";
+
 const CACHE_VERSION = 1;
 const PREFIX = "shadecode:dashboard-cache:v" + CACHE_VERSION + ":";
 
@@ -56,6 +58,21 @@ export function loadDashboardCache<T>(userId: string, slice: string): DashboardC
   } catch {
     return null;
   }
+}
+
+/** Remove only dashboard-cache entries whose account key exactly matches userId. */
+export function clearDashboardCache(userId: string): number {
+  if (!userId || userId.trim() !== userId) throw new Error("Dashboard cache cleanup requires an exact owner ID");
+  if (typeof window === "undefined") return 0;
+  const prefix = `${PREFIX}${userId}:`;
+  const keys: string[] = [];
+  // Collect first because removing keys while iterating localStorage can skip entries.
+  for (let index = 0; index < window.localStorage.length; index += 1) {
+    const key = window.localStorage.key(index);
+    if (key?.startsWith(prefix)) keys.push(key);
+  }
+  for (const key of keys) window.localStorage.removeItem(key);
+  return keys.length;
 }
 
 /** Human-readable "cached 4 minutes ago" style string for UI display. */
