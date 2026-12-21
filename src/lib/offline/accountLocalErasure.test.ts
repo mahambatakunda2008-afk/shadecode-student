@@ -25,7 +25,16 @@ describe("owner-scoped local account erasure coordinator", () => {
     expect(code).toContain("mutationQueue.clearOwner(userId)");
     expect(code).toContain("offlineStorage.clearUser(userId)");
     expect(code).toContain("clearAccountServiceWorkerData()");
+    expect(code).toContain("offlineSync.finishAccountErasure(userId)");
     expect(code).toContain('workerResult.status === "fulfilled" && workerResult.value');
+  });
+
+  it("releases the exclusive lock after cleanup without clearing the durable barrier", () => {
+    const code = source();
+    const settled = code.indexOf("Promise.allSettled([");
+    const finish = code.indexOf("offlineSync.finishAccountErasure(userId)");
+    expect(finish).toBeGreaterThan(settled);
+    expect(code).not.toContain("resumeAfterAccountErasure(userId)");
   });
 
   it("does not claim completion when any cleanup step fails or caches are not confirmed cleared", () => {
