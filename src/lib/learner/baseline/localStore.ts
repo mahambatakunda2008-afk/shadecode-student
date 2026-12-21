@@ -306,6 +306,52 @@ class BaselineLocalStore {
       blocked,
     };
   }
+
+  /**
+   * Erases only records whose indexed ownerId exactly matches the supplied
+   * authenticated account. Both stores are cleared in one IndexedDB
+   * transaction so a partial owner cleanup cannot be reported as successful.
+   */
+  async clearOwner(ownerId: string): Promise<{ attempts: number; responses: number }> {
+    requireOwner(ownerId);
+    const db = await this.open();
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction([ATTEMPTS, RESPONSES], "readwrite");
+      const attempts = transaction.objectStore(ATTEMPTS);
+      const responses = transaction.objectStore(RESPONSES);
+      const attemptKeysRequest = attempts.index("ownerId").getAllKeys(ownerId);
+      const responseKeysRequest = responses.index("ownerId").getAllKeys(ownerId);
+      let attemptKeys: IDBValidKey[] = [];
+      let responseKeys: IDBValidKey[] = [];
+      let attemptsReady = false;
+      let responsesReady = false;
+      let deletionStarted = false;
+
+      const deleteOwnedRows = () => {
+        if (!attemptsReady || !responsesReady || deletionStarted) return;
+        deletionStarted = true;
+        for (const key of attemptKeys) attempts.delete(key);
+        for (const key of responseKeys) responses.delete(key);
+      };
+
+      attemptKeysRequest.onsuccess = () => {
+        attemptKeys = attemptKeysRequest.result;
+        attemptsReady = true;
+        deleteOwnedRows();
+      };
+      responseKeysRequest.onsuccess = () => {
+        responseKeys = responseKeysRequest.result;
+        responsesReady = true;
+        deleteOwnedRows();
+      };
+      transaction.oncomplete = () => resolve({
+        attempts: attemptKeys.length,
+        responses: responseKeys.length,
+      });
+      transaction.onerror = () => reject(transaction.error ?? new Error("Could not erase baseline account data"));
+      transaction.onabort = () => reject(transaction.error ?? new Error("Baseline account erasure was aborted"));
+    });
+  }
 }
 
 export const baselineLocalStore = new BaselineLocalStore();
