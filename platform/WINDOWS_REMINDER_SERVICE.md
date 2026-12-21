@@ -2,57 +2,72 @@
 
 ## Status
 
-Design decision recorded. The current Windows reminder implementation is local persistence plus in-app polling. It does not wake a closed application and must not be described as an operating-system reminder service.
+The current implementation is local persistence plus in-app polling. It does not currently deliver reminders while the app is closed.
 
-This document defines the acceptance gate for extending it. No background task is registered by this design until the user explicitly enables the feature.
+**Chosen direction: Store-first MSIX plus scheduled local app notifications.** Do not start with a Task Scheduler helper. Windows documents a scheduled app-notification API that can deliver a notification while the app is not running, which is a smaller and more reliable first step for ordinary study reminders.
 
-## Notification API
+See [the Windows Store distribution plan](WINDOWS_STORE_DISTRIBUTION.md) for the package identity, build and release gates.
 
-Use the Windows App SDK `Microsoft.Windows.AppNotifications.AppNotificationManager` for local notifications. Microsoft recommends this API for new desktop applications, including unpackaged Win32 applications. Do not build new functionality on the legacy UWP `ToastNotificationManager` API.
+## Notification APIs
+
+Use the Windows App SDK `Microsoft.Windows.AppNotifications.AppNotificationManager` to register the app and build notification content. For future delivery, use the documented scheduled-notification bridge:
+
+- Build the payload with `AppNotificationBuilder`.
+- Create a `ScheduledToastNotification` from the payload.
+- Schedule it through `ToastNotificationManager.CreateToastNotifier().AddToSchedule(...)`.
+- Use opaque, deterministic tag/group values so the app can replace or cancel an existing scheduled notification without exposing learner IDs or session IDs.
+
+Microsoft's current scheduled-notification guidance explicitly combines `Microsoft.Windows.AppNotifications` for content with `Windows.UI.Notifications` for scheduling. This is a narrow use of the scheduling API, not a return to building new notification content on the legacy UWP API.
 
 References:
 
 - https://learn.microsoft.com/en-us/windows/apps/develop/notifications/
 - https://learn.microsoft.com/en-us/windows/apps/develop/notifications/app-notifications/app-notifications-dotnet
-- https://learn.microsoft.com/en-us/windows/windows-app-sdk/api/winrt/microsoft.windows.appnotifications.appnotificationmanager
+- https://learn.microsoft.com/en-us/windows/apps/develop/notifications/app-notifications/app-notifications-scheduled
 
-The notification host must register before displaying notifications and must provide a stable Shadecode Student display identity and local icon. The host must handle activation safely or deliberately expose a notification with no unsupported navigation action.
+## Delivery behavior and limits
 
-## Background execution model
+A scheduled app notification can appear while the main application is not running. Windows documents a five-minute delivery window. If the computer is off during that window and remains off for longer than five minutes, Windows may drop the notification.
 
-The background trigger must execute in the signed-in interactive user's context. Never register it as SYSTEM: an interactive notification must be associated with the learner's desktop session.
+Therefore:
 
-The trigger should invoke a small, versioned reminder-delivery entry point. It must not launch the full learning workspace or require a network connection. It must not transmit reminder data.
-
-A single reconciled task is preferred over one task per reminder. The task wakes at the next due reminder; after processing, the service calculates and registers the next wake-up. This reduces stale task accumulation when reminders are edited or cancelled.
+- Do not promise reminders will appear after the computer has been powered off for a long period.
+- On app startup, reconcile scheduled notifications against the local reminder store.
+- Surface overdue reminders as missed/reminder summaries on next launch.
+- If a reminder was cancelled, rescheduled or completed, remove/replace the corresponding scheduled OS notification.
+- If the app is uninstalled, Windows removes the app's notification identity and its scheduled notifications with the package lifecycle.
+- If stronger delivery guarantees after long sleep/power-off are later required, assess an MSIX background task with a time trigger separately. Do not assume a time trigger is exact or unrestricted; test its actual scheduling behavior and execution limits.
 
 ## Data and privacy rules
 
 - Reminder records remain in the existing local learner-scoped store.
-- Task names and command-line arguments must not contain titles, subjects, email addresses, learner IDs, or session IDs.
-- The delivery host reads reminders from the local store and uses the same cross-process locking/atomic-claim protocol as the application.
-- A reminder is claimed before display so multiple app instances cannot display it twice.
-- A failed notification must not silently mark a reminder as delivered. Delivery state must distinguish claimed, displayed, and failed/retryable outcomes, or use a recoverable lease.
-- No cloud push service, telemetry, or remote reminder storage is part of this feature.
+- No title, subject, email address, learner ID or session ID is placed in package/task metadata or notification arguments.
+- OS notification content may show the session title because the learner explicitly requested a reminder. Provide a clear control to disable OS notifications and continue in-app reminders.
+- Use the existing local locking and recoverable claim-token protocol when reconciling or delivering reminders.
+- A failed scheduling operation must leave the local reminder pending and visible in the app.
+- No cloud push service, Azure account, cloud reminder storage or telemetry is part of local study reminders.
+- Notification scheduling is OFF until the learner explicitly opts in.
 
 ## User controls and lifecycle
 
-- Background delivery is OFF until the user opts in.
-- Explain that Windows may suppress notifications through Focus Assist, app notification settings, battery saver, or policy.
-- Enabling registers the task and validates its action path.
-- Disabling removes the task and leaves local reminders intact.
-- Uninstall removes the task and notification registration where supported.
-- Startup reconciliation removes stale task versions and repairs a missing task only while the user preference remains enabled.
-- If task registration fails, in-app reminders continue working and the UI reports the limitation.
+- Explain that Windows notification settings, Focus Assist, Do Not Disturb, battery/power state and user policy can suppress or delay notifications.
+- Enabling notification delivery registers the app and schedules existing eligible reminders.
+- Disabling notification delivery cancels the app's scheduled reminders but leaves the local reminder records intact.
+- Rescheduling/cancelling/completing a study session updates the corresponding OS schedule.
+- Startup reconciliation repairs missing schedules only when the learner's preference remains enabled.
+- If OS scheduling is unavailable, in-app reminders continue and the UI reports the limitation without deleting reminder data.
 
 ## Required verification before release
 
-1. Windows CI compiles and packages the notification host.
-2. Unit tests cover safe task names/arguments, opt-in gating, enable/disable idempotency, stale-task reconciliation, and reminder rescheduling/cancellation.
-3. Windows integration tests run the task under the current interactive user and verify a real notification appears while the main app is closed.
-4. Tests verify duplicate delivery is prevented across app and helper processes.
-5. Tests verify a failed notification remains retryable and does not lose the reminder.
-6. Tests verify no reminder title or learner data appears in task metadata or process arguments.
-7. Installer/uninstaller tests verify task lifecycle and notification registration cleanup.
+1. Windows CI builds the MSIX package with the correct reserved identity.
+2. Notification registration and first-run setup work on a clean Store-style MSIX installation.
+3. A scheduled notification appears with the main app closed and Windows still running.
+4. Reschedule and cancel operations replace/remove the matching pending OS notification.
+5. A failed scheduling operation does not mark the local reminder delivered or lose the reminder.
+6. Reconciliation is idempotent across repeated app launches and concurrent app instances.
+7. Notification preference defaults OFF and disabling it cancels OS schedules while preserving local reminders.
+8. A computer powered off beyond the documented delivery window is handled as missed on next launch, not described as guaranteed delivery.
+9. Upgrade and uninstall behavior are tested on Windows 10/11 versions supported by the package.
+10. Notification display content and lock-screen privacy behavior are tested and disclosed.
 
-Until all seven checks pass on Windows, the feature remains experimental and must not be presented as closed-app notification support.
+Until these checks pass on real Windows installations, the feature remains experimental and must not be presented as verified closed-app reminder delivery.
