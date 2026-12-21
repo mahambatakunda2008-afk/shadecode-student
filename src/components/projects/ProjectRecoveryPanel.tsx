@@ -6,27 +6,27 @@ import type { StudentProject } from "@/lib/projects/types";
 import { createProjectSnapshot, listProjectSnapshots, restoreProjectSnapshot, type ProjectSnapshot } from "@/lib/projects/recovery";
 import { formatSnapshotTime, snapshotReasonLabel } from "@/lib/projects/recoveryUi";
 
-export function ProjectRecoveryPanel({ project, onRestore }: { project: StudentProject; onRestore: (project: StudentProject) => Promise<void> | void }) {
+export function ProjectRecoveryPanel({ ownerId, project, onRestore }: { ownerId: string; project: StudentProject; onRestore: (project: StudentProject) => Promise<void> | void }) {
   const [snapshots, setSnapshots] = useState<ProjectSnapshot[]>([]);
   const [busy, setBusy] = useState(false);
 
   async function refresh() {
-    try { setSnapshots(await listProjectSnapshots(project.id)); } catch { setSnapshots([]); }
+    try { setSnapshots(await listProjectSnapshots(ownerId, project.id)); } catch { setSnapshots([]); }
   }
 
-  useEffect(() => { void refresh(); }, [project.id]);
+  useEffect(() => { void refresh(); }, [ownerId, project.id]);
 
   async function saveCheckpoint() {
     setBusy(true);
-    try { await createProjectSnapshot(project, "manual"); await refresh(); } finally { setBusy(false); }
+    try { await createProjectSnapshot(ownerId, project, "manual"); await refresh(); } finally { setBusy(false); }
   }
 
   async function restore(snapshot: ProjectSnapshot) {
     if (!window.confirm(`Restore the project from ${formatSnapshotTime(snapshot.createdAt)}? Your current state will first be preserved.`)) return;
     setBusy(true);
     try {
-      await createProjectSnapshot(project, "before-restore");
-      await onRestore(await restoreProjectSnapshot(snapshot));
+      await createProjectSnapshot(ownerId, project, "before-restore");
+      await onRestore(await restoreProjectSnapshot(ownerId, snapshot));
       await refresh();
     } finally { setBusy(false); }
   }
