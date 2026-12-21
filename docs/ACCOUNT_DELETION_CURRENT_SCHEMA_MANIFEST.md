@@ -17,7 +17,9 @@
 - FK cascade behavior is not an ownership decision. Service-role workers bypass RLS and must implement this manifest explicitly.
 - No wildcard table discovery, dynamic SQL based only on column-name patterns, bucket-wide delete, prefix-only object delete, or Auth deletion before all stages are verified.
 
-## 2. Live metadata baseline
+## 2. Prior metadata baseline (revalidation required)
+
+The following read-only `information_schema` inventory was captured on 2026-12-20 from the source branch before the clean integration branch was created. It has **not** yet been rerun against current `main`; treat every count and table/column list below as provisional until that comparison is completed.
 
 A read-only `information_schema` inventory found **98 canonical identity-bearing columns across 95 public tables**. Thirteen identity columns across thirteen tables have no FK on that exact column: `curriculum_verification_events.reviewer_id`, `daily_focus.user_id`, `exam_logs.user_id` (text), `generated_course_drafts.user_id`, `insights_archive.user_id`, `learning_events.user_id`, `platform_channel_identities.user_id`, `platform_channel_link_codes.user_id`, `platform_channel_message_receipts.user_id`, `revisions.user_id`, `topic_mastery.user_id`, `user_careers.user_id`, and `user_cortex.user_id`.
 
