@@ -962,6 +962,12 @@ begin
   values(txid_current(),old.id,'generated_course_drafts','UPDATE')
   on conflict (transaction_id,user_id,table_name,operation) do nothing;
 
+  -- The challenge row is shared history. Keep its score/content, but remove the
+  -- departing challenger's display name before the FK clears challenger_id.
+  update public.challenges
+     set challenger_name='Former learner'
+   where challenger_id=old.id;
+
   delete from public.platform_channel_message_receipts where user_id=old.id;
   delete from public.platform_channel_identities where user_id=old.id;
   delete from public.platform_channel_link_codes where user_id=old.id;
