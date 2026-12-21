@@ -14,6 +14,8 @@ export type WorkAssessment = {
 
 export type WorkObject = {
   id: string;
+  /** Present on new records; absent only on preserved pre-ownership records. */
+  ownerId?: string;
   mode: StudySpaceMode;
   status?: WorkStatus;
   subject?: string;
@@ -31,6 +33,8 @@ export type WorkObject = {
 };
 
 export type StudySessionState = {
+  /** Present on new records; absent only on preserved pre-ownership records. */
+  ownerId?: string;
   workId: string;
   mode: StudySpaceMode;
   status: "active" | "paused" | "submitted" | "synced";
