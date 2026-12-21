@@ -38,6 +38,25 @@ jobs:
       - name: Package Windows MSI and EXE
         working-directory: platform
         run: gradle :desktopApp:packageReleaseMsi :desktopApp:packageReleaseExe --no-daemon
+      - name: Create Compose app image for Store packaging
+        working-directory: platform
+        run: gradle :desktopApp:createDistributable --no-daemon
+      - name: Build and validate CI-only MSIX package
+        shell: pwsh
+        run: |
+          ./platform/windows-store/Build-StorePackage.ps1 `
+            -IdentityName "ShadecodeStudentCI" `
+            -Publisher "CN=Shadecode Student CI" `
+            -PublisherDisplayName "Shadecode Student CI" `
+            -Version "0.0.0.0" `
+            -Architecture "x64"
+      - name: Upload CI-only MSIX validation package
+        uses: actions/upload-artifact@v4
+        with:
+          name: shadecode-student-msix-validation-${{ github.run_number }}
+          path: platform/desktopApp/build/store/*.msix
+          if-no-files-found: error
+          retention-days: 3
       - name: Upload Windows installers
         uses: actions/upload-artifact@v4
         with:
