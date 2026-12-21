@@ -332,13 +332,11 @@ self.addEventListener("message", (event) => {
   if (data.type === "CLEAR_ACCOUNT_DATA") {
     event.waitUntil((async () => {
       const privateCaches = [PAGE_CACHE, RSC_CACHE, LESSON_PAGE_CACHE, LESSON_ASSET_CACHE];
-      const results = await Promise.all(privateCaches.map((name) => caches.delete(name)));
+      const existing = new Set(await caches.keys());
+      const results = await Promise.all(privateCaches.filter((name) => existing.has(name)).map((name) => caches.delete(name)));
       const port = event.ports?.[0];
-      if (results.every(Boolean) || results.every((deleted, index) => !deleted && !privateCaches[index])) {
-        port?.postMessage({ type: "ACCOUNT_DATA_CLEARED" });
-      } else {
-        port?.postMessage({ type: "ACCOUNT_DATA_CLEAR_FAILED" });
-      }
+      if (results.every(Boolean)) port?.postMessage({ type: "ACCOUNT_DATA_CLEARED" });
+      else port?.postMessage({ type: "ACCOUNT_DATA_CLEAR_FAILED" });
     })().catch(() => {
       event.ports?.[0]?.postMessage({ type: "ACCOUNT_DATA_CLEAR_FAILED" });
     }));
