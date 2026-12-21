@@ -30,6 +30,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
   // Run independent owner-indexed stores in parallel. Each store performs its
   // deletes in a single IndexedDB read/write transaction.
   await offlineSync.pauseForAccountDeletion();
+  mutationQueue.pauseOwner(userId);
 
   const [localFirst, queuedMutations, offline, localProjectRecords, projectRecoverySnapshots, localGenericRecords] = await Promise.all([
     localFirstDB.clearUser(userId),
