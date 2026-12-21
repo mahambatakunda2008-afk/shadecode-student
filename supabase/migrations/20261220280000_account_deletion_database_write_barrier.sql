@@ -87,12 +87,7 @@ declare
   v_owner uuid;
   v_frozen boolean;
   v_permitted boolean;
-  v_admin boolean := false;
 begin
-  if v_role='authenticated' and tg_table_name='ai_anomalies' and v_actor is not null then
-    v_admin := public.has_role(v_actor,'admin');
-  end if;
-
   if tg_op = 'INSERT' then
     v_owner := nullif(to_jsonb(NEW)->>'user_id', '')::uuid;
   elsif tg_op = 'DELETE' then
@@ -205,7 +200,12 @@ declare
   v_owner uuid;
   v_frozen boolean;
   v_permitted boolean;
+  v_admin boolean := false;
 begin
+  if v_role='authenticated' and tg_table_name='ai_anomalies' and v_actor is not null then
+    v_admin := public.has_role(v_actor,'admin');
+  end if;
+
   if tg_op = 'INSERT' then
     v_owner := nullif(to_jsonb(NEW)->>'user_id', '')::uuid;
   elsif tg_op = 'DELETE' then
