@@ -36,6 +36,11 @@ import java.time.temporal.TemporalAdjusters
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 
+internal fun isWithinPlannerWeek(startsAtEpochMillis: Long, weekStart: LocalDate, zoneId: ZoneId): Boolean {
+    val day = Instant.ofEpochMilli(startsAtEpochMillis).atZone(zoneId).toLocalDate()
+    return !day.isBefore(weekStart) && !day.isAfter(weekStart.plusDays(6))
+}
+
 /** Native planner: authenticated cloud plan plus a clearly separate local-only quick-session lane. */
 @Composable
 internal fun DesktopStudyPlanner(
@@ -153,8 +158,7 @@ internal fun DesktopStudyPlanner(
                 }
                 val planZone = runCatching { ZoneId.of(current.timeZoneId) }.getOrDefault(zoneId)
                 val orderedSessions = current.sessions.filter { session ->
-                    val day = Instant.ofEpochMilli(session.startsAtEpochMillis).atZone(planZone).toLocalDate()
-                    !day.isBefore(weekStart) && !day.isAfter(weekStart.plusDays(6))
+                    isWithinPlannerWeek(session.startsAtEpochMillis, weekStart, planZone)
                 }.sortedBy { it.startsAtEpochMillis }
                 Text("${orderedSessions.size} session(s) this week", style = MaterialTheme.typography.bodySmall)
                 orderedSessions.forEachIndexed { index, session ->
@@ -332,8 +336,7 @@ internal fun DesktopStudyPlanner(
             }
             quickPlan?.let { current ->
                 val orderedQuickSessions = current.sessions.filter { session ->
-                    val day = Instant.ofEpochMilli(session.startsAtEpochMillis).atZone(zoneId).toLocalDate()
-                    !day.isBefore(weekStart) && !day.isAfter(weekStart.plusDays(6))
+                    isWithinPlannerWeek(session.startsAtEpochMillis, weekStart, zoneId)
                 }.sortedBy { it.startsAtEpochMillis }
                 Text("${orderedQuickSessions.size} quick session(s) this week", style = MaterialTheme.typography.bodySmall)
                 orderedQuickSessions.forEachIndexed { index, session ->
