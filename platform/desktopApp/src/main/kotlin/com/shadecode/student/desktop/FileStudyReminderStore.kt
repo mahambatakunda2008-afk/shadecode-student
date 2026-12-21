@@ -30,7 +30,7 @@ internal class FileStudyReminderStore(private val root: Path) {
     suspend fun schedule(reminder: DesktopStudyReminder) = withContext(Dispatchers.IO) {
         require(reminder.learnerId.isNotBlank() && reminder.sessionId.isNotBlank())
         require(reminder.startsAtEpochMillis > reminder.remindAtEpochMillis)
-        withFileLock(learnerId) {
+        withFileLock(reminder.learnerId) {
             val records = readUnsafe(reminder.learnerId).associateBy { it.sessionId }.toMutableMap()
             records[reminder.sessionId] = reminder.copy(deliveredAtEpochMillis = null)
             writeUnsafe(reminder.learnerId, records.values.toList())
