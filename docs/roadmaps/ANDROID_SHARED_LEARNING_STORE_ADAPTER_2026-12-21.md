@@ -15,7 +15,7 @@ The Android application now has an adapter implementing the shared Kotlin `Local
 - Room schema advanced from version 10 to 11. Migration 10→11 adds cached-content metadata and progress section/revision/sync-pending columns without dropping existing rows.
 - Progress writes are transactional and monotonic. Each write advances a local revision, preserves the last known section when no new section is supplied, and marks that exact snapshot pending.
 - The progress table is the coalesced local snapshot: one latest row per learner/lesson. Acknowledgement clears pending state only when the uploaded revision still matches the current row.
-- The lesson reader can render opaque plain-text content from the shared cache as a single readable block when it is not native block JSON.
+- Opaque plain-text cache content is wrapped in a normal reader block by the adapter. The native block parser retains its strict malformed-JSON behaviour.
 
 ### Added Android instrumentation coverage
 
@@ -49,4 +49,7 @@ The Windows client remains the other implementation of the shared contract. No p
 - Android adapter instrumentation tests: `8f68300dd7f641a226329b4f2051a3614ea3484b`
 - Test constructor correction: `6c272109a0c037e75e08aeca71fcd5b716461c04`
 - Shared contract subject validation: `7e861a727ed1d82f23fdca92d468c40aad3c7807`
-- Plain-text cached lesson rendering: `63881927b6a2459081b67814a2771215cbccfcea`
+- Plain-text cache encoding without weakening parser validation: `dce83c02dc9b1e409ebac70eeae335972a153346`
+- Regression preservation for malformed native lesson JSON: `fcd023192d8b2d0003bcb35aca8670c8efab1172`
+- Plain-text cache rendering test: `3984115a1a06fdb7c3d1178533463f52d2ec32b9`
+- Room v10 migration preservation test: `1c7b3959aa751d1159b95a77c426e74176f45bcf`
