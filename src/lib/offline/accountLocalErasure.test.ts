@@ -41,6 +41,14 @@ describe("owner-scoped local account erasure coordinator", () => {
     expect(code).toContain('workerResult.status === "fulfilled" && workerResult.value');
   });
 
+  it("includes owner-indexed learner baseline attempts and pending responses in erasure", () => {
+    const code = source();
+    expect(code).toContain('import { baselineLocalStore } from "@/lib/learner/baseline/localStore"');
+    expect(code).toContain("baselineLocalStore.clearOwner(userId)");
+    expect(code).toContain("baselineLocal");
+    expect(code).toContain("Baseline checkpoint cleanup");
+  });
+
   it("releases the exclusive lock after cleanup without clearing the durable barrier", () => {
     const code = source();
     const settled = code.indexOf("Promise.allSettled([");
