@@ -26,10 +26,8 @@ import java.util.concurrent.ConcurrentHashMap
  * per-user application-data directory and must not put credentials here.
  */
 class FileLocalLearningStore(private val root: Path) : LocalLearningStore {
-    // Serialise read-modify-write and acknowledgement for each learner/lesson pair.
-    private val progressLocks = ConcurrentHashMap<Path, Mutex>()
-
-    private fun progressLock(path: Path): Mutex = progressLocks.computeIfAbsent(path) { Mutex() }
+    // Shared across adapter instances in this process, not merely one store object.
+    private fun progressLock(path: Path): Mutex = progressLocks.computeIfAbsent(path.toAbsolutePath().normalize()) { Mutex() }
     override suspend fun saveLesson(lesson: CachedLesson) = withContext(Dispatchers.IO) {
         writeRecord(pathFor("lessons", lesson.learnerId, lesson.lessonId)) {
             writeInt(FORMAT_VERSION)
@@ -277,6 +275,9 @@ class FileLocalLearningStore(private val root: Path) : LocalLearningStore {
             .joinToString("") { "%02x".format(it) }
 
     companion object {
+        // Multiple windows/components may construct adapters for the same app-data root.
+        // A process-wide lock prevents their read-modify-write sequences from racing.
+        private val progressLocks = ConcurrentHashMap<Path, Mutex>()
         private const val FORMAT_VERSION = 2
         private const val MAX_STRING_BYTES = 64 * 1024 * 1024
         private val MAGIC = byteArrayOf(0x53, 0x43, 0x4c, 0x53) // "SCLS"
