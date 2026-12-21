@@ -83,6 +83,12 @@ internal fun DesktopStudyPlanner(
     }
 
     LaunchedEffect(learnerId, reminderStore) {
+        val initiallyPending = withContext(Dispatchers.IO) { reminderStore.list(learnerId) }
+        withContext(Dispatchers.IO) {
+            initiallyPending.filter { reminder ->
+                windowsReminderScheduler?.consumeDeliveredMarker(learnerId, reminder.sessionId) == true
+            }.forEach { reminder -> reminderStore.cancel(learnerId, reminder.sessionId) }
+        }
         val pendingReminders = withContext(Dispatchers.IO) { reminderStore.list(learnerId) }
         reminderSessionIds = pendingReminders.map { it.sessionId }.toSet()
         runCatching {
@@ -94,6 +100,16 @@ internal fun DesktopStudyPlanner(
             val id = learnerId
             if (id != null) {
                 val deliveredAt = System.currentTimeMillis()
+                val deliveredByWindows = withContext(Dispatchers.IO) {
+                    reminderStore.list(id).filter { reminder ->
+                        windowsReminderScheduler?.consumeDeliveredMarker(id, reminder.sessionId) == true
+                    }.also { delivered ->
+                        delivered.forEach { reminder -> reminderStore.cancel(id, reminder.sessionId) }
+                    }
+                }
+                if (deliveredByWindows.isNotEmpty()) {
+                    reminderSessionIds = reminderSessionIds - deliveredByWindows.map { it.sessionId }.toSet()
+                }
                 val due = withContext(Dispatchers.IO) {
                     reminderStore.claimDue(id, deliveredAt)
                 }
