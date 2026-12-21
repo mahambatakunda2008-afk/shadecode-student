@@ -218,6 +218,16 @@ begin
 end $barrier$;
 select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
 select public.lock_active_account_for_write();
+do $barrier$
+declare v_failed boolean:=false;
+begin
+  begin
+    perform public.lock_active_account_pair_for_write('10000000-0000-0000-0000-000000000001');
+  exception when others then
+    if sqlerrm='Account is frozen' then v_failed:=true; else raise; end if;
+  end;
+  if not v_failed then raise exception 'Active actor was allowed to create a shared conversation with a frozen participant'; end if;
+end $barrier$;
 select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 
 -- All shared school/institution mutation RPCs must enter through the same actor lock.
@@ -230,11 +240,18 @@ begin
     and p.proname = any(array[
       'create_institution_group','create_school_institution','set_institution_group_member',
       'set_institution_member','publish_school_announcement','save_school_attendance',
-      'start_teacher_learner_conversation','reply_teacher_learner_conversation',
       'mark_teacher_learner_messages_read','redeem_teacher_invite'
     ])
     and pg_get_functiondef(p.oid) like '%perform public.lock_active_account_for_write()%';
-  if v_count<>10 then raise exception 'Expected all ten shared write RPCs to use the account lifecycle lock, found %',v_count; end if;
+  if v_count<>8 then raise exception 'Expected eight shared write RPCs to use the single-account lifecycle lock, found %',v_count; end if;
+  if pg_get_functiondef('public.start_teacher_learner_conversation(uuid,uuid,uuid,text,text,text,text,text)'::regprocedure)
+       not like '%lock_active_account_pair_for_write(p_learner_id)%' then
+    raise exception 'Conversation creation does not lock the learner participant';
+  end if;
+  if pg_get_functiondef('public.reply_teacher_learner_conversation(uuid,text,text,text)'::regprocedure)
+       not like '%lock_active_account_pair_for_write(%' then
+    raise exception 'Conversation reply does not lock both participants';
+  end if;
 end $barrier$;
 
 -- Service-role writers cannot recreate a frozen account's relationship rows.
