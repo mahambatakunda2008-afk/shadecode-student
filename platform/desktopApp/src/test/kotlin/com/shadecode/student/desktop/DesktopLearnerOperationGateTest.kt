@@ -85,6 +85,17 @@ class DesktopLearnerOperationGateTest {
         assertTrue(markerNames.single().endsWith(".pending"))
     }
 
+
+    @Test
+    fun markerPersistenceFailureFailsClosed() = runBlocking {
+        val fileInsteadOfDirectory = Files.createTempFile("shadecode-erasure-marker-blocker", ".tmp")
+        val gate = DesktopLearnerOperationGate(fileInsteadOfDirectory.resolve("markers"))
+
+        assertFalse(gate.quiesce("learner-a"))
+        assertTrue(gate.isBlocked("learner-a"))
+        assertNull(gate.runOrNull("learner-a") { "must stay blocked" })
+    }
+
     @Test
     fun blankLearnerIdsAreRejected() = runBlocking {
         val gate = DesktopLearnerOperationGate()
