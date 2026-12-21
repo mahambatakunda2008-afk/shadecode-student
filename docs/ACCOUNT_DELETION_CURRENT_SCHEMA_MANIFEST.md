@@ -779,3 +779,18 @@ The migration has not been applied to the live Supabase project. The SQL contrac
 This first tranche's isolated contract now exercises one direct-write/freeze serialization race, but that test is still pending and does not prove every direct REST writer or trigger/cascade path. It also does not fence every active Edge Function, SECURITY DEFINER RPC, external ingress, local device queue or service-role path. The full table/writer inventory and cleanup worker remain blocked.
 
 Status: **IMPLEMENTED IN BRANCH; VALIDATION PENDING; NOT DEPLOYED; NOT A COMPLETE ACCOUNT FREEZE**.
+
+
+### 17.4 Existing trigger side effects that remain outside the barrier
+
+A second read-only live trigger/function-definition inspection shows why this first tranche is not a deletion-worker approval:
+
+- `learn_lessons` has AFTER DELETE trigger `learn_lessons_record_native_change`, calling `private.record_native_lesson_change()`. When the Auth user still exists, the function inserts a `native_lesson_changes` row for the deleted lesson. It uses advisory lock seed `0`, not the lifecycle lock seed `928374`, and does not consult `account_deletion_lifecycle`. A frozen-account cleanup delete can therefore create a new per-user sync/change row unless this trigger is deliberately suppressed or the generated row is explicitly drained and removed before Auth deletion.
+- `learn_lessons` also has INSERT/UPDATE triggers that can publish eligible lesson content into shared `lesson_library`, create traction analytics, bridge completion into `cortex_events`, and update learner curriculum objective progress. The write barrier blocks new frozen-account INSERT/UPDATE operations, but a future cleanup must still preserve or disposition already-published library content and clean downstream personal projections.
+- `focus_sessions` has an AFTER INSERT/UPDATE completion trigger that emits a learning notification. The barrier blocks frozen-account INSERT/UPDATE before this trigger, but notification/outbox ownership and cancellation remain separate inventory items.
+- `cortex_events` has an AFTER INSERT trigger that writes recommendation-cache invalidation/version rows. The barrier blocks frozen-account inserts, but the cache tables themselves are not yet covered.
+- `tasks` has a timestamp trigger; `subjects` has onboarding/catalogue guards. Their effects must be retained when applying the new BEFORE trigger.
+
+No trigger definition or production row was changed during this inspection. The `native_lesson_changes` behavior is an explicit blocker for cleanup sequencing and requires a dedicated regression contract before any worker can delete `learn_lessons`.
+
+Status: **TRIGGER SIDE-EFFECT AUDIT EXTENDED; CLEANUP SEQUENCING STILL BLOCKED**.
