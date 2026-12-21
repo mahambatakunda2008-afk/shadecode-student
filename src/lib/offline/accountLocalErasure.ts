@@ -14,6 +14,7 @@ import { clearAccountServiceWorkerData } from "./accountServiceWorkerErasure";
 export interface LocalAccountErasureReport {
   accountId: string;
   complete: boolean;
+  ownedDataCleared: boolean;
   localFirst: { records: number; operations: number; conflicts: number } | null;
   queuedMutations: number | null;
   offlineStorage: { lessons: number; notes: number; quizzes: number; progress: number; tasks: number; subjects: number } | null;
@@ -62,7 +63,8 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
 
   return {
     accountId: userId,
-    complete: failures.length === 0,
+    complete: failures.length === 0 && unresolvedStores.length === 0,
+    ownedDataCleared: failures.length === 0,
     localFirst,
     queuedMutations,
     offlineStorage: offline,
