@@ -280,3 +280,20 @@ This is a source-branch design, **not a live production guarantee**. The migrati
 - `generateCourseDraft` currently catches and logs draft-persistence failures, then continues returning the generated draft; its later profile timestamp update is also best-effort. A frozen-account rejection can therefore surface as a successful generation response even though persistence was blocked. This is not a deletion bypass, but the client response should distinguish an unpersisted preview from a saved draft, and generation should stop early for a frozen account before incurring provider work.
 
 **Correction boundary:** the earlier "Ingress/freeze race" paragraph should be read as identifying the missing explicit route-level check; the draft SQL trigger design addresses the database-write race for these tables if deployed and correctly tested. It does not yet prove every webhook side effect or external provider action is fenced.
+
+
+### Contract coverage gap confirmed
+
+The branch's current SQL test inventory contains no dedicated account-deletion contract for WhatsApp channel identity/link codes/message receipts or generated-course drafts/approvals. The existing `account_deletion_shared_record_retention.test.sql` covers teacher-learner conversations/messages and school attendance retention only. The shared-record test and fixture contain no channel or generated-course cases.
+
+Therefore the database triggers described above are proposed but not yet verified by a focused regression contract. Add a dedicated disposable PostgreSQL workflow that applies the real database-write-barrier migration and exercises:
+- account A and B each with an active WhatsApp identity and link code;
+- a receipt inserted before linking, then completed after identity resolution;
+- a receipt inserted for an already-linked identity;
+- a receipt with no active identity (remains ownerless);
+- account A frozen while a webhook attempts receipt insert/update, link-code consumption, or identity upsert;
+- exact deletion of A's identity, codes and owned receipts while B's remain;
+- account A's generated draft deletion, account B's draft retention, and A's reviewer attribution neutralisation on B's draft and approval record;
+- replayed webhook and stale link-code attempts after freeze.
+
+Until that contract passes on the exact current PR head, the WhatsApp/generated-course database fence is an implementation proposal, not verified release evidence.
