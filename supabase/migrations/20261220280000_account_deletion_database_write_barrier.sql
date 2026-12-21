@@ -676,6 +676,90 @@ for each row execute function public.enforce_account_deletion_write_barrier();
 
 
 
+
+-- WhatsApp receipts are created before/around identity resolution. Associate
+-- them with an active linked account at insert or first completion update, so
+-- account-owned message content can be purged without guessing from phone IDs.
+create or replace function public.enforce_channel_receipt_lifecycle_barrier()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth, account_deletion_private
+as $fn$
+declare
+  v_role text := coalesce(auth.role(),'');
+  v_owner uuid;
+  v_identity_user uuid;
+  v_frozen boolean;
+  v_permitted boolean;
+begin
+  if tg_op='DELETE' then
+    v_owner := OLD.user_id;
+    if v_owner is not null then
+      select exists (
+        select 1 from account_deletion_private.cleanup_permits p
+        where p.transaction_id=txid_current() and p.user_id=v_owner and p.operation='DELETE'
+      ) into v_permitted;
+      if v_permitted then return OLD; end if;
+    end if;
+    if v_role<>'service_role' then raise exception 'Service role required'; end if;
+    if v_owner is null then return OLD; end if;
+  else
+    if v_role<>'service_role' then raise exception 'Service role required'; end if;
+
+    if tg_op='INSERT' then
+      select i.user_id into v_identity_user
+      from public.platform_channel_identities i
+      where i.channel=NEW.channel
+        and i.external_user_id=NEW.external_user_id
+        and i.status='active'
+      limit 1;
+      if NEW.user_id is not null and NEW.user_id is distinct from v_identity_user then
+        raise exception 'Receipt owner does not match linked channel identity';
+      end if;
+      NEW.user_id := v_identity_user;
+      v_owner := v_identity_user;
+    else
+      if OLD.user_id is not null then
+        if NEW.user_id is distinct from OLD.user_id then
+          raise exception 'Receipt ownership cannot be changed';
+        end if;
+        v_owner := OLD.user_id;
+      else
+        select i.user_id into v_identity_user
+        from public.platform_channel_identities i
+        where i.channel=NEW.channel
+          and i.external_user_id=NEW.external_user_id
+          and i.status='active'
+        limit 1;
+        if NEW.user_id is not null and NEW.user_id is distinct from v_identity_user then
+          raise exception 'Receipt owner does not match linked channel identity';
+        end if;
+        NEW.user_id := v_identity_user;
+        v_owner := v_identity_user;
+      end if;
+    end if;
+
+    if v_owner is null then return NEW; end if;
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(v_owner::text,928374));
+  select exists (
+    select 1 from public.account_deletion_lifecycle d
+    where d.user_id=v_owner and d.state='frozen'
+  ) into v_frozen;
+  if v_frozen then
+    raise exception using errcode='P0001',message='Account is frozen';
+  end if;
+
+  if tg_op='DELETE' then return OLD; else return NEW; end if;
+end;
+$fn$;
+revoke all on function public.enforce_channel_receipt_lifecycle_barrier() from public,anon,authenticated,service_role;
+drop trigger if exists account_deletion_receipt_barrier on public.platform_channel_message_receipts;
+create trigger account_deletion_receipt_barrier before insert or update or delete on public.platform_channel_message_receipts
+for each row execute function public.enforce_channel_receipt_lifecycle_barrier();
+
 -- Auth deletion is permitted only after lifecycle freeze. Its private permits
 -- authorize exact-row deletion and one table-scoped challenge-history update.
 create or replace function public.purge_account_ai_analytics_before_auth_delete()
@@ -699,6 +783,10 @@ begin
   insert into account_deletion_private.retention_permits(transaction_id,user_id,table_name,operation)
   values(txid_current(),old.id,'challenge_attempts','UPDATE')
   on conflict (transaction_id,user_id,table_name,operation) do nothing;
+
+  delete from public.platform_channel_message_receipts where user_id=old.id;
+  delete from public.platform_channel_identities where user_id=old.id;
+  delete from public.platform_channel_link_codes where user_id=old.id;
 
   delete from public.ai_usage_logs where user_id=old.id;
   delete from public.traction_events where user_id=old.id;
