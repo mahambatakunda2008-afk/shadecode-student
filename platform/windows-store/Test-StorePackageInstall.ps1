@@ -18,11 +18,14 @@ if ($Publisher -notmatch '^CN=.+$') {
 
 $programFilesX86 = [Environment]::GetEnvironmentVariable("ProgramFiles(x86)")
 $windowsKit = Join-Path $programFilesX86 "Windows Kits\10\bin"
-$signTool = Get-ChildItem -Path $windowsKit -Filter "signtool.exe" -File -Recurse |
-    Where-Object { $_.FullName -match '\\x64\\signtool\.exe$' } |
+# Windows SDK versions are direct children of bin. Probe only the x64
+# executable path instead of recursively scanning the entire SDK tree.
+$signTool = Get-ChildItem -Path $windowsKit -Directory -ErrorAction SilentlyContinue |
     Sort-Object LastWriteTime -Descending |
+    ForEach-Object { Join-Path $_.FullName "x64\signtool.exe" } |
+    Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } |
     Select-Object -First 1
-if (-not $signTool) { throw "Windows SDK signtool.exe was not found." }
+if (-not $signTool) { throw "Windows SDK x64 signtool.exe was not found." }
 
 $cert = $null
 $certFile = Join-Path $env:RUNNER_TEMP "shadecode-msix-ci.cer"
@@ -45,13 +48,13 @@ try {
     Import-Certificate -FilePath $certFile -CertStoreLocation $peopleStore | Out-Null
 
     Write-Host "CI MSIX test: signing package."
-    & $signTool.FullName sign /fd SHA256 /f $pfxFile /p $pfxPasswordText $package
+    & $signTool sign /fd SHA256 /f $pfxFile /p $pfxPasswordText $package
     if ($LASTEXITCODE -ne 0) {
         throw "Signing the CI-only MSIX failed with exit code $LASTEXITCODE."
     }
 
     Write-Host "CI MSIX test: verifying package signature."
-    & $signTool.FullName verify /pa /v $package
+    & $signTool verify /pa /v $package
     if ($LASTEXITCODE -ne 0) {
         throw "Authenticode verification of the CI-only MSIX failed with exit code $LASTEXITCODE."
     }
