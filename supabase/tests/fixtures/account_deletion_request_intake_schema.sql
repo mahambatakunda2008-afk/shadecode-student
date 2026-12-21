@@ -6,8 +6,7 @@ do $$ begin
 end $$;
 create schema if not exists auth;
 create or replace function auth.uid() returns uuid language sql stable as $$
-  select nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'sub' is not null
-    and (current_setting('request.jwt.claims',true)::jsonb->>'sub')::uuid
+  select nullif(nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'sub','')::uuid
 $$;
 create or replace function auth.role() returns text language sql stable as $$
   select current_setting('request.jwt.claims',true)::jsonb->>'role'
