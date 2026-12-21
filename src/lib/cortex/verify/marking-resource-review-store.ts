@@ -85,7 +85,16 @@ export async function saveMarkingResourceReviewDraft(
   const db = await openDatabase();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, "readwrite");
-    tx.objectStore(STORE_NAME).put({ ...draft, ownerId: owner, savedAt: new Date().toISOString() } satisfies MarkingResourceReviewDraft);
+    const store = tx.objectStore(STORE_NAME);
+    const existingRequest = store.get(draft.resourceId);
+    existingRequest.onsuccess = () => {
+      const existing = existingRequest.result as MarkingResourceReviewDraft | undefined;
+      if (existing && existing.ownerId !== owner) {
+        tx.abort();
+        return;
+      }
+      store.put({ ...draft, ownerId: owner, savedAt: new Date().toISOString() } satisfies MarkingResourceReviewDraft);
+    };
     tx.oncomplete = () => { db.close(); resolve(); };
     tx.onerror = () => { db.close(); reject(tx.error || new Error("Could not save review corrections.")); };
     tx.onabort = () => { db.close(); reject(tx.error || new Error("Review save was cancelled.")); };
