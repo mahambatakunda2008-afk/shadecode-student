@@ -44,6 +44,14 @@ internal class WindowsScheduledReminderScheduler(
         return true
     }
 
+    fun consumeDeliveredMarker(learnerId: String, sessionId: String): Boolean {
+        if (!isWindows()) return false
+        val marker = markerPath(taskName(learnerId, sessionId))
+        if (!Files.isRegularFile(marker)) return false
+        Files.deleteIfExists(marker)
+        return true
+    }
+
     fun cancel(learnerId: String, sessionId: String) {
         if (!isWindows()) return
         installHelperScript()
@@ -55,6 +63,7 @@ internal class WindowsScheduledReminderScheduler(
             "-TaskName", taskName, "-PayloadPath", payload.toString(),
         ))
         Files.deleteIfExists(payload)
+        Files.deleteIfExists(markerPath(taskName))
     }
 
     fun reconcile(reminders: List<DesktopStudyReminder>) {
@@ -65,6 +74,8 @@ internal class WindowsScheduledReminderScheduler(
     private fun scriptPath(): Path = dataDirectory.resolve("windows-reminder-notification.ps1")
     private fun payloadPath(taskName: String): Path =
         dataDirectory.resolve("windows-reminders").resolve("$taskName.json")
+    private fun markerPath(taskName: String): Path =
+        dataDirectory.resolve("windows-reminders").resolve("$taskName.delivered")
 
     private fun writeAtomically(target: Path, content: String) {
         val temp = Files.createTempFile(target.parent, "reminder-", ".tmp")
@@ -154,6 +165,7 @@ if ($Show) {
         $notify.BalloonTipTitle = [string]$payload.subject
         $notify.BalloonTipText = [string]$payload.title
         $notify.ShowBalloonTip(10000)
+        Set-Content -LiteralPath ($PayloadPath + '.delivered') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
         Start-Sleep -Seconds 12
         $notify.Dispose()
     }
