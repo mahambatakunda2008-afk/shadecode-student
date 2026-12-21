@@ -6,7 +6,7 @@ do $barrier$
 declare
   v_table text;
 begin
-  foreach v_table in array array['tasks','subjects','learn_lessons','projects','project_evidence','project_milestones','focus_sessions','cortex_events','topic_mastery','canonical_learning_projection_ledger','learner_curriculum_objective_progress','recommendation_cache_versions','recommendation_cache_invalidation_events','learner_curriculum_assessment_attempts','lesson_activity_events','lesson_notes','lesson_quiz_attempts','generated_lessons','learner_baseline_attempts','lesson_prerequisites','learner_baseline_response_operations','cortex_verify_intervention_assessment_links','cortex_verify_intervention_receipts']
+  foreach v_table in array array['tasks','subjects','learn_lessons','projects','project_evidence','project_milestones','focus_sessions','cortex_events','topic_mastery','canonical_learning_projection_ledger','learner_curriculum_objective_progress','recommendation_cache_versions','recommendation_cache_invalidation_events','learner_curriculum_assessment_attempts','lesson_activity_events','lesson_notes','lesson_quiz_attempts','generated_lessons','learner_baseline_attempts','lesson_prerequisites','learner_baseline_response_operations','cortex_verify_intervention_assessment_links','cortex_verify_intervention_receipts','native_lesson_changes']
   loop
     if has_table_privilege('anon','public.'||v_table,'TRUNCATE')
       or has_table_privilege('authenticated','public.'||v_table,'TRUNCATE')
@@ -20,6 +20,16 @@ end $barrier$;
 select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 select set_config('request.jwt.claim.role','authenticated',false);
 insert into public.tasks values('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Active task',false);
+insert into public.subjects values('24000000-0000-0000-0000-000000000010','10000000-0000-0000-0000-000000000001','Active subject');
+insert into public.learn_lessons(id,user_id,subject_id,title) values
+  ('25000000-0000-0000-0000-000000000010','10000000-0000-0000-0000-000000000001','24000000-0000-0000-0000-000000000010','Active lesson to delete'),
+  ('25000000-0000-0000-0000-000000000011','10000000-0000-0000-0000-000000000001','24000000-0000-0000-0000-000000000010','Frozen cleanup lesson');
+delete from public.learn_lessons where id='25000000-0000-0000-0000-000000000010';
+do $barrier$ begin
+  if not exists(select 1 from public.native_lesson_changes where lesson_id='25000000-0000-0000-0000-000000000010' and deleted=true) then
+    raise exception 'Active lesson delete did not preserve normal native change notification';
+  end if;
+end $barrier$;
 insert into public.projects values('21000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Active project');
 insert into public.focus_sessions values('22000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001',25);
 insert into public.cortex_events values('23000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','study.started','{}');
@@ -131,6 +141,13 @@ begin
   exception when others then
     if sqlerrm <> 'Account is frozen' then raise; end if;
   end;
+  begin
+    insert into public.native_lesson_changes(user_id,subject_id,lesson_id,deleted)
+    values('10000000-0000-0000-0000-000000000001','24000000-0000-0000-0000-000000000010','25000000-0000-0000-0000-000000000011',true);
+    raise exception 'Frozen service-role native change write unexpectedly succeeded';
+  exception when others then
+    if sqlerrm <> 'Account is frozen' then raise; end if;
+  end;
 end $barrier$;
 
 -- The cleanup permit is bound to this transaction and frozen account. It permits
@@ -148,8 +165,12 @@ begin
 end $barrier$;
 delete from public.tasks where id='20000000-0000-0000-0000-000000000001';
 delete from public.topic_mastery where id='28000000-0000-0000-0000-000000000010';
+delete from public.learn_lessons where id='25000000-0000-0000-0000-000000000011';
 do $barrier$ begin
   if exists(select 1 from public.tasks where id='20000000-0000-0000-0000-000000000001') then raise exception 'Permitted cleanup delete failed'; end if;
+  if exists(select 1 from public.native_lesson_changes where lesson_id='25000000-0000-0000-0000-000000000011' and deleted=true) then
+    raise exception 'Frozen lesson cleanup re-enqueued a native change';
+  end if;
 end $barrier$;
 commit;
 
