@@ -47,6 +47,12 @@ describe("owner-scoped local account erasure coordinator", () => {
     expect(code).toContain("baselineLocalStore.clearOwner(userId)");
     expect(code).toContain("baselineLocal");
     expect(code).toContain("Baseline checkpoint cleanup");
+    expect(code).toContain("clearVerifyArtifacts(userId)");
+    expect(code).toContain("clearImportedMarkingResources(userId)");
+    expect(code).toContain("clearMarkingResourceReviewDrafts(userId)");
+    expect(code).toContain("clearCachedVerifyResults(userId)");
+    expect(code).toContain("clearVerifyLearnerModel(userId)");
+    expect(code).toContain("clearExamWorkspaceCache(userId)");
   });
 
   it("releases the exclusive lock after cleanup without clearing the durable barrier", () => {
