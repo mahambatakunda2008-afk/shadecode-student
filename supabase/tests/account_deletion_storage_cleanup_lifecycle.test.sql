@@ -1,7 +1,7 @@
 \set ON_ERROR_STOP on
 
 -- Privileged lifecycle functions must never be callable by client roles.
-do $
+do $privilege_check$
 begin
   if has_function_privilege('anon', 'public.finalize_account_deletion_storage_cleanup(bigint,text)', 'EXECUTE')
      or has_function_privilege('authenticated', 'public.finalize_account_deletion_storage_cleanup(bigint,text)', 'EXECUTE')
@@ -15,7 +15,7 @@ begin
     raise exception 'The trusted service role is missing required lifecycle function access';
   end if;
 end
-$;
+$privilege_check$;
 
 insert into auth.users(id) values
  ('70000000-0000-0000-0000-000000000001'),
