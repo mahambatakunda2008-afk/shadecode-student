@@ -101,12 +101,14 @@ describe("account erasure sync quiescence", () => {
     expect(source).toContain("locks.request(this.ownerLockName(ownerId)");
     expect(source).toContain("await new Promise<void>((resolve) => this.ownerErasureReleases.set(ownerId, resolve))");
     expect(source).toContain("this.ownerErasureReleases.get(ownerId)?.()");
+    expect(source).toContain("finishAccountErasure(ownerId: string)");
     expect(source).toContain("Cross-tab Web Locks are unavailable; account erasure is blocked");
   });
 
   it("runs each sync pass under the same owner lock and rechecks the authenticated account", () => {
     const source = readFileSync(path.join(process.cwd(), "src/lib/offline/sync.ts"), "utf8");
-    expect(source).toContain("locks.request(this.ownerLockName(initialAuth.user.id), run)");
+    expect(source).toContain("runAccountSyncLocked(initialAuth.user.id, run)");
+ts    expect(source).toContain("import { runAccountSyncLocked } from \"./accountWriteBarrier\";");
     expect(source).toContain("auth.user.id !== initialAuth.user.id");
     expect(source).toContain("this.isOwnerErasurePending(initialAuth.user.id)");
   });
