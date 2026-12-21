@@ -12,6 +12,7 @@ export class ShadeNetStore {
   async init(): Promise<void> {
     if (this.db) return;
     this.db = await openShadeNetDatabase();
+    this.db.addEventListener("versionchange", () => { this.db = null; });
   }
 
   async put<T>(resource: ShadeNetResource<T>): Promise<void> {
