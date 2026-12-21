@@ -27,6 +27,16 @@ create table if not exists account_deletion_private.cleanup_permits (
 );
 revoke all on account_deletion_private.cleanup_permits from public, anon, authenticated, service_role;
 
+create table if not exists account_deletion_private.retention_permits (
+  transaction_id bigint not null,
+  user_id uuid not null,
+  table_name text not null check (table_name = 'challenge_attempts'),
+  operation text not null check (operation = 'UPDATE'),
+  created_at timestamptz not null default clock_timestamp(),
+  primary key (transaction_id, user_id, table_name, operation)
+);
+revoke all on account_deletion_private.retention_permits from public, anon, authenticated, service_role;
+
 -- Called only from a trusted SECURITY DEFINER deletion transaction. The permit
 -- is scoped to txid_current(), so it cannot be carried into another request.
 create or replace function public.grant_account_deletion_cleanup_permit(p_user_id uuid)
@@ -161,6 +171,84 @@ drop trigger if exists account_deletion_write_barrier on public.cortex_events;
 create trigger account_deletion_write_barrier before insert or update or delete on public.cortex_events
 for each row execute function public.enforce_account_deletion_write_barrier();
 
+
+
+-- Nullable-owner tables can hold either an account-attributed row or a
+-- genuinely anonymous row. A signed-in session cannot erase its owner id.
+create or replace function public.enforce_nullable_account_deletion_write_barrier()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth, account_deletion_private
+as $fn$
+declare
+  v_role text := coalesce(auth.role(), '');
+  v_actor uuid := auth.uid();
+  v_owner uuid;
+  v_frozen boolean;
+  v_permitted boolean;
+begin
+  if tg_op = 'INSERT' then
+    v_owner := nullif(to_jsonb(NEW)->>'user_id', '')::uuid;
+  elsif tg_op = 'DELETE' then
+    v_owner := nullif(to_jsonb(OLD)->>'user_id', '')::uuid;
+  else
+    if (to_jsonb(OLD)->>'user_id') is distinct from (to_jsonb(NEW)->>'user_id') then
+      select exists (
+        select 1 from account_deletion_private.retention_permits p
+        where p.transaction_id=txid_current()
+          and p.user_id=nullif(to_jsonb(OLD)->>'user_id','')::uuid
+          and p.table_name=tg_table_name
+          and p.operation='UPDATE'
+      ) into v_permitted;
+      if tg_table_name='challenge_attempts' and v_permitted then
+        return NEW;
+      end if;
+      raise exception 'Account ownership cannot be changed';
+    end if;
+    v_owner := nullif(to_jsonb(NEW)->>'user_id', '')::uuid;
+  end if;
+
+  if v_owner is null then
+    if v_role in ('anon','service_role') then
+      if tg_op='DELETE' then return OLD; else return NEW; end if;
+    end if;
+    if v_role='authenticated' then
+      raise exception 'Anonymous record cannot be written by an authenticated user';
+    end if;
+    raise exception 'Anonymous or service role required for ownerless records';
+  end if;
+
+  if tg_op='DELETE' then
+    select exists (
+      select 1 from account_deletion_private.cleanup_permits p
+      where p.transaction_id=txid_current() and p.user_id=v_owner and p.operation='DELETE'
+    ) into v_permitted;
+    if v_permitted then return OLD; end if;
+  end if;
+
+  if v_role='authenticated' then
+    if v_actor is null or v_owner<>v_actor then
+      raise exception 'Record ownership does not match authenticated user';
+    end if;
+  elsif v_role<>'service_role' then
+    raise exception 'Authenticated or service role required';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(v_owner::text, 928374));
+  select exists (
+    select 1 from public.account_deletion_lifecycle d
+    where d.user_id=v_owner and d.state='frozen'
+  ) into v_frozen;
+
+  if not v_frozen then
+    if tg_op='DELETE' then return OLD; else return NEW; end if;
+  end if;
+
+  raise exception using errcode='P0001',message='Account is frozen';
+end;
+$fn$;
+revoke all on function public.enforce_nullable_account_deletion_write_barrier() from public,anon,authenticated,service_role;
 
 -- Account deletion of a lesson must not enqueue a fresh native sync-change row.
 -- Preserve the existing active-account behavior while suppressing writes for a
@@ -440,6 +528,58 @@ create trigger account_deletion_write_barrier before insert or update or delete 
 for each row execute function public.enforce_account_deletion_write_barrier();
 
 
+drop trigger if exists account_deletion_write_barrier on public.cortex_insights;
+create trigger account_deletion_write_barrier before insert or update or delete on public.cortex_insights
+for each row execute function public.enforce_nullable_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.study_topics;
+create trigger account_deletion_write_barrier before insert or update or delete on public.study_topics
+for each row execute function public.enforce_nullable_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.timetable;
+create trigger account_deletion_write_barrier before insert or update or delete on public.timetable
+for each row execute function public.enforce_nullable_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.daily_challenges;
+create trigger account_deletion_write_barrier before insert or update or delete on public.daily_challenges
+for each row execute function public.enforce_nullable_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.exams;
+create trigger account_deletion_write_barrier before insert or update or delete on public.exams
+for each row execute function public.enforce_nullable_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.exam_results;
+create trigger account_deletion_write_barrier before insert or update or delete on public.exam_results
+for each row execute function public.enforce_nullable_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.ai_usage_logs;
+create trigger account_deletion_write_barrier before insert or update or delete on public.ai_usage_logs
+for each row execute function public.enforce_nullable_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.export_logs;
+create trigger account_deletion_write_barrier before insert or update or delete on public.export_logs
+for each row execute function public.enforce_nullable_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.feedback;
+create trigger account_deletion_write_barrier before insert or update or delete on public.feedback
+for each row execute function public.enforce_nullable_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.survey_responses;
+create trigger account_deletion_write_barrier before insert or update or delete on public.survey_responses
+for each row execute function public.enforce_nullable_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.traction_events;
+create trigger account_deletion_write_barrier before insert or update or delete on public.traction_events
+for each row execute function public.enforce_nullable_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.insights_archive;
+create trigger account_deletion_write_barrier before insert or update or delete on public.insights_archive
+for each row execute function public.enforce_nullable_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.challenge_attempts;
+create trigger account_deletion_write_barrier before insert or update or delete on public.challenge_attempts
+for each row execute function public.enforce_nullable_account_deletion_write_barrier();
+
 -- User-owned notification, profile, revision and platform-link state from the next live grant tranche.
 drop trigger if exists account_deletion_write_barrier on public.cortex_generation_jobs;
 create trigger account_deletion_write_barrier before insert or update or delete on public.cortex_generation_jobs
@@ -516,4 +656,53 @@ for each row execute function public.enforce_account_deletion_write_barrier();
 drop trigger if exists account_deletion_write_barrier on public.exam_mastery_projection_ledger;
 create trigger account_deletion_write_barrier before insert or update or delete on public.exam_mastery_projection_ledger
 for each row execute function public.enforce_account_deletion_write_barrier();
+
+
+
+-- Auth deletion is permitted only after lifecycle freeze. Its private permits
+-- authorize exact-row deletion and one table-scoped challenge-history update.
+create or replace function public.purge_account_ai_analytics_before_auth_delete()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth, account_deletion_private
+as $fn$
+begin
+  if not exists (
+    select 1 from public.account_deletion_lifecycle d
+    where d.user_id=old.id and d.state='frozen'
+  ) then
+    raise exception 'Account must be frozen before Auth deletion';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(old.id::text, 928374));
+  insert into account_deletion_private.cleanup_permits(transaction_id,user_id,operation)
+  values(txid_current(),old.id,'DELETE')
+  on conflict (transaction_id,user_id,operation) do nothing;
+  insert into account_deletion_private.retention_permits(transaction_id,user_id,table_name,operation)
+  values(txid_current(),old.id,'challenge_attempts','UPDATE')
+  on conflict (transaction_id,user_id,table_name,operation) do nothing;
+
+  delete from public.ai_usage_logs where user_id=old.id;
+  delete from public.traction_events where user_id=old.id;
+  delete from public.exam_logs where user_id=old.id::text;
+  delete from public.exam_results where user_id=old.id;
+  delete from public.feedback where user_id=old.id;
+  delete from public.survey_responses where user_id=old.id;
+  delete from public.export_logs where user_id=old.id;
+  delete from public.insights_archive where user_id=old.id;
+  update public.challenge_attempts
+     set user_id=null,user_name='Former learner'
+   where user_id=old.id;
+  update public.ai_anomalies
+     set user_id=null,description='Anomaly record retained without account attribution',recommendation=null
+   where user_id=old.id;
+
+  return old;
+end;
+$fn$;
+revoke all on function public.purge_account_ai_analytics_before_auth_delete() from public,anon,authenticated,service_role;
+drop trigger if exists auth_user_ai_analytics_departure on auth.users;
+create trigger auth_user_ai_analytics_departure before delete on auth.users
+for each row execute function public.purge_account_ai_analytics_before_auth_delete();
 
