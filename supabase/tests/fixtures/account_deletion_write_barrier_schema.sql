@@ -107,6 +107,25 @@ create table public.learning_paths(id uuid primary key,user_id uuid not null,pay
 create table public.platform_channel_identities(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
 create table public.platform_channel_link_codes(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
 create table public.user_profiles(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.lesson_library(id uuid primary key,helpful_up integer not null default 0,helpful_down integer not null default 0);
+create table public.lesson_votes(id uuid primary key,user_id uuid not null,lesson_id uuid not null,helpful boolean not null);
+create or replace function public.apply_lesson_vote()
+returns trigger language plpgsql security definer set search_path=public
+as $fixture$
+begin
+  if tg_op in ('UPDATE','DELETE') then
+    update public.lesson_library set helpful_up=greatest(0,helpful_up-(case when old.helpful then 1 else 0 end)),
+      helpful_down=greatest(0,helpful_down-(case when old.helpful then 0 else 1 end)) where id=old.lesson_id;
+  end if;
+  if tg_op in ('INSERT','UPDATE') then
+    update public.lesson_library set helpful_up=helpful_up+(case when new.helpful then 1 else 0 end),
+      helpful_down=helpful_down+(case when new.helpful then 0 else 1 end) where id=new.lesson_id;
+  end if;
+  return null;
+end $fixture$;
+create trigger lesson_votes_apply after insert or update or delete on public.lesson_votes
+for each row execute function public.apply_lesson_vote();
+insert into public.lesson_library(id) values('50000000-0000-0000-0000-000000000001');
 create table public.insights(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
 create table public.primary_activity_progress(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
 
