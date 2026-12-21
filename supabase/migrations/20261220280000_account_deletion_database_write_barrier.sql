@@ -30,7 +30,7 @@ revoke all on account_deletion_private.cleanup_permits from public, anon, authen
 create table if not exists account_deletion_private.retention_permits (
   transaction_id bigint not null,
   user_id uuid not null,
-  table_name text not null check (table_name in ('challenge_attempts','ai_anomalies')),
+  table_name text not null check (table_name in ('challenge_attempts','ai_anomalies','generated_course_approvals','curriculum_verification_events')),
   operation text not null check (operation = 'UPDATE'),
   created_at timestamptz not null default clock_timestamp(),
   primary key (transaction_id, user_id, table_name, operation)
@@ -729,6 +729,71 @@ drop trigger if exists account_deletion_write_barrier on public.ai_anomalies;
 create trigger account_deletion_write_barrier before insert or update or delete on public.ai_anomalies
 for each row execute function public.enforce_nullable_account_deletion_write_barrier();
 
+
+-- Shared curriculum/approval audit rows retain their event, but reviewer
+-- attribution is neutralized when the reviewer account is deleted.
+alter table public.curriculum_verification_events add column if not exists reviewer_label text;
+alter table public.generated_course_approvals alter column approved_by drop not null;
+alter table public.generated_course_approvals add column if not exists approved_by_label text;
+
+create or replace function public.enforce_reviewer_identity_lifecycle_barrier()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth, account_deletion_private
+as $fn$
+declare
+  v_column text := tg_argv[0];
+  v_role text := coalesce(auth.role(),'');
+  v_old_owner uuid;
+  v_owner uuid;
+  v_frozen boolean;
+  v_permitted boolean;
+begin
+  if tg_op='INSERT' then
+    v_owner := nullif(to_jsonb(NEW)->>v_column,'')::uuid;
+  else
+    v_old_owner := nullif(to_jsonb(OLD)->>v_column,'')::uuid;
+    v_owner := nullif(to_jsonb(NEW)->>v_column,'')::uuid;
+    if v_old_owner is distinct from v_owner then
+      select exists (
+        select 1 from account_deletion_private.retention_permits p
+        where p.transaction_id=txid_current()
+          and p.user_id=v_old_owner
+          and p.table_name=tg_table_name
+          and p.operation='UPDATE'
+      ) into v_permitted;
+      if v_owner is null and v_permitted then return NEW; end if;
+      raise exception 'Reviewer ownership cannot be changed';
+    end if;
+  end if;
+
+  if v_role<>'service_role' then
+    raise exception 'Service role required';
+  end if;
+  if v_owner is null then return NEW; end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(v_owner::text,928374));
+  select exists (
+    select 1 from public.account_deletion_lifecycle d
+    where d.user_id=v_owner and d.state='frozen'
+  ) into v_frozen;
+  if v_frozen then
+    raise exception using errcode='P0001',message='Account is frozen';
+  end if;
+  return NEW;
+end;
+$fn$;
+revoke all on function public.enforce_reviewer_identity_lifecycle_barrier() from public,anon,authenticated,service_role;
+
+drop trigger if exists curriculum_reviewer_lifecycle_barrier on public.curriculum_verification_events;
+create trigger curriculum_reviewer_lifecycle_barrier before insert or update on public.curriculum_verification_events
+for each row execute function public.enforce_reviewer_identity_lifecycle_barrier('reviewer_id');
+
+drop trigger if exists generated_course_approver_lifecycle_barrier on public.generated_course_approvals;
+create trigger generated_course_approver_lifecycle_barrier before insert or update on public.generated_course_approvals
+for each row execute function public.enforce_reviewer_identity_lifecycle_barrier('approved_by');
+
 -- WhatsApp receipts are created before/around identity resolution. Associate
 -- them with an active linked account at insert or first completion update, so
 -- account-owned message content can be purged without guessing from phone IDs.
@@ -838,6 +903,12 @@ begin
   insert into account_deletion_private.retention_permits(transaction_id,user_id,table_name,operation)
   values(txid_current(),old.id,'ai_anomalies','UPDATE')
   on conflict (transaction_id,user_id,table_name,operation) do nothing;
+  insert into account_deletion_private.retention_permits(transaction_id,user_id,table_name,operation)
+  values(txid_current(),old.id,'generated_course_approvals','UPDATE')
+  on conflict (transaction_id,user_id,table_name,operation) do nothing;
+  insert into account_deletion_private.retention_permits(transaction_id,user_id,table_name,operation)
+  values(txid_current(),old.id,'curriculum_verification_events','UPDATE')
+  on conflict (transaction_id,user_id,table_name,operation) do nothing;
 
   delete from public.platform_channel_message_receipts where user_id=old.id;
   delete from public.platform_channel_identities where user_id=old.id;
@@ -850,6 +921,7 @@ begin
   delete from public.feedback where user_id=old.id;
   delete from public.survey_responses where user_id=old.id;
   delete from public.export_logs where user_id=old.id;
+  delete from public.generated_course_drafts where user_id=old.id;
   delete from public.insights_archive where user_id=old.id;
   delete from public.daily_focus where user_id=old.id;
   delete from public.learning_events where user_id=old.id;
@@ -863,6 +935,12 @@ begin
   update public.ai_anomalies
      set user_id=null,description='Anomaly record retained without account attribution',recommendation=null
    where user_id=old.id;
+  update public.generated_course_approvals
+     set approved_by=null,approved_by_label='Former reviewer'
+   where approved_by=old.id;
+  update public.curriculum_verification_events
+     set reviewer_id=null,reviewer_label='Former reviewer'
+   where reviewer_id=old.id;
 
   return old;
 end;
