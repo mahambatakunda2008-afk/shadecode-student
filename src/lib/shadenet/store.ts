@@ -102,7 +102,7 @@ export class ShadeNetStore {
     if (isAccountErasurePending(owner)) return null;
     await this.init();
     return new Promise((resolve, reject) => {
-      const request = this.db!.transaction([RESEARCH_STORE], "readonly").objectStore(RESEARCH_STORE).get(id);
+      const request = this.db!.transaction([RESEARCH_STORE], "readonly").objectStore(RESEARCH_STORE).get(`${owner}:${resourceHash}`);
       request.onerror = () => reject(request.error);
       request.onsuccess = () => resolve(request.result ?? null);
     });
@@ -114,7 +114,7 @@ export class ShadeNetStore {
     if (isAccountErasurePending(owner)) return [];
     await this.init();
     return new Promise((resolve, reject) => {
-      const request = this.db!.transaction([RESEARCH_STORE], "readonly").objectStore(RESEARCH_STORE).getAll();
+      const request = this.db!.transaction([RESEARCH_STORE], "readonly").objectStore(RESEARCH_STORE).index("ownerId").getAll(owner);
       request.onerror = () => reject(request.error);
       request.onsuccess = () => resolve(request.result || []);
     });
