@@ -178,6 +178,7 @@ create table public.survey_responses(id uuid primary key,survey_id uuid,user_id 
 create table public.traction_events(id uuid primary key,user_id uuid references auth.users(id) on delete set null,anonymous_id text,session_id text,name text,path text,properties jsonb,client_event_id text unique);
 create table public.insights_archive(id uuid primary key,user_id uuid,title text,content text,metadata jsonb);
 create table public.challenge_attempts(id uuid primary key,user_id uuid references auth.users(id) on delete set null,user_name text,percentage integer,verified boolean default false);
+create table public.challenges(id uuid primary key,challenger_id uuid references auth.users(id) on delete set null,challenger_name text,subject text);
 create table public.ai_anomalies(id uuid primary key,user_id uuid references auth.users(id) on delete set null,resolved_by uuid references auth.users(id) on delete set null,description text,recommendation text);
 create or replace function public.has_role(p_user_id uuid,p_role_name text)
 returns boolean language sql stable security definer set search_path=public
