@@ -87,7 +87,7 @@ fun main() = application {
             DesktopStudyPlanRepository(supabaseConfig.url, supabaseConfig.anonKey, it, studyPlanStore)
         }.getOrNull()
     }
-    val operationGate = DesktopLearnerOperationGate()
+    val operationGate = DesktopLearnerOperationGate(dataDirectory.resolve("account-erasure-pending"))
     val services = DesktopAppServices(
         operationGate = operationGate,
         localLearningStore = localStore,
