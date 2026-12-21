@@ -386,6 +386,10 @@ internal fun DesktopStudyPlanner(
                                                     actualDurationMinutes = actualMinutes,
                                                 )
                                             }
+                                            withContext(Dispatchers.IO) {
+                                                reminderStore.cancel(learnerId, session.id)
+                                            }
+                                            reminderSessionIds = reminderSessionIds - session.id
                                             activeTimerSessionId = null
                                             timerStartedAtNanos = null
                                             elapsedTimerSeconds = 0L
@@ -618,6 +622,10 @@ internal fun DesktopStudyPlanner(
                                             )
                                             withContext(Dispatchers.IO) { quickStore.savePlan(updated) }
                                             quickPlan = updated
+                                            withContext(Dispatchers.IO) {
+                                                reminderStore.cancel(learnerId, session.id)
+                                            }
+                                            reminderSessionIds = reminderSessionIds - session.id
                                             message = "Quick-session completion saved locally."
                                         } catch (_: Exception) {
                                             message = "Could not save quick-session completion."
