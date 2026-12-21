@@ -14,7 +14,7 @@ function installLocalStorageStub() {
     getItem: (key: string) => store.get(key) ?? null,
     setItem: (key: string, value: string) => { store.set(key, value); },
     removeItem: (key: string) => { store.delete(key); },
-    clear: () => { store.clear(); },
+    clear: () => { store.clear(); },\n    key: (index: number) => Array.from(store.keys())[index] ?? null,\n    get length() { return store.size; },
   };
   vi.stubGlobal("window", { localStorage: localStorageMock });
   return localStorageMock;
