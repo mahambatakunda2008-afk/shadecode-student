@@ -183,7 +183,7 @@ class LocalFirstDB {
   async clearUser(userId: string): Promise<{ records: number; operations: number; conflicts: number }> {
     if (!userId) throw new Error("Clearing local-first data requires an exact user ID");
     await this.init();
-    await new Promise<void>((resolve, reject) => {
+    return new Promise<{ records: number; operations: number; conflicts: number }>((resolve, reject) => {
       const transaction = this.db!.transaction([STORES.records, STORES.operations, STORES.conflicts], "readwrite");
       const targets = [STORES.records, STORES.operations, STORES.conflicts];
       const counts = { records: 0, operations: 0, conflicts: 0 };
