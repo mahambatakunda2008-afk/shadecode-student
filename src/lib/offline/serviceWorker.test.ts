@@ -553,10 +553,12 @@ describe("saving routes for offline (warm-up)", () => {
 
 describe("account erasure cache cleanup", () => {
   it("deletes private page and lesson caches, preserves static assets, and acknowledges completion", async () => {
-    for (const name of ["shadecode-static-v9", "shadecode-pages-v10", "shadecode-rsc-keyed-v10", "shadecode-lesson-pages-v1", "shadecode-lesson-assets-v1"]) {
+    for (const name of ["shadecode-pages-v10", "shadecode-rsc-keyed-v10", "shadecode-lesson-pages-v1", "shadecode-lesson-assets-v1"]) {
       const cache = await cachesMock.api.open(name);
       await cache.put(`${ORIGIN}/private-item`, new Response("private account data"));
     }
+    const staticCache = await cachesMock.api.open("shadecode-static-v9");
+    await staticCache.put(`${ORIGIN}/_next/static/chunks/app-immutable.js`, new Response("immutable app asset"));
     const acknowledgements: unknown[] = [];
     await fire("message", {
       data: { type: "CLEAR_ACCOUNT_DATA" },
@@ -564,6 +566,7 @@ describe("account erasure cache cleanup", () => {
     });
     expect([...cachesMock.stores.keys()]).toEqual(["shadecode-static-v9"]);
     expect(await cachesMock.api.match(`${ORIGIN}/private-item`)).toBeUndefined();
+    expect(await text(await cachesMock.api.match(`${ORIGIN}/_next/static/chunks/app-immutable.js`))).toBe("immutable app asset");
     expect(acknowledgements).toEqual([{ type: "ACCOUNT_DATA_CLEARED" }]);
   });
 
