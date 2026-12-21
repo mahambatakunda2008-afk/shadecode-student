@@ -27,8 +27,6 @@ on:
         type: choice
         options:
           - x64
-          - arm64
-          - x86
 
 permissions:
   contents: read
