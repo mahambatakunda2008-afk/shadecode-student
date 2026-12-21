@@ -35,10 +35,13 @@ export class OfflineSync {
   /** Block new sync for one account and wait for any current sync pass to quiesce. */
   async pauseForAccountErasure(ownerId: string): Promise<void> {
     if (!ownerId) throw new Error("Pausing offline sync requires an exact owner ID");
+    const auth = await this.getCurrentUser();
+    if (!auth || auth.user.id !== ownerId) {
+      throw new Error("Account erasure owner does not match the active authenticated account");
+    }
     this.pausedOwners.add(ownerId);
     mutationQueue.pauseOwner(ownerId);
-    const auth = await this.getCurrentUser();
-    if (auth?.user.id === ownerId && this.activeSyncPromise) await this.activeSyncPromise;
+    if (this.activeSyncPromise) await this.activeSyncPromise;
   }
 
   /** Roll back an erasure pause only when the caller has safely aborted the workflow. */
