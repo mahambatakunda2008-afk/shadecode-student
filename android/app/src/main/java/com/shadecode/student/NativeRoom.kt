@@ -30,6 +30,8 @@ data class NativeLessonEntity(
     val blocksJson: String,
     val progress: Float,
     val updatedAt: Long = System.currentTimeMillis(),
+    val contentVersion: String = "",
+    val cachedAtEpochMillis: Long = updatedAt,
 )
 
 @Entity(tableName = "lesson_progress", primaryKeys = ["accountId", "lessonId"])
@@ -40,6 +42,9 @@ data class NativeLessonProgressEntity(
     val progress: Float,
     val completed: Boolean,
     val updatedAt: Long = System.currentTimeMillis(),
+    val lastSectionId: String? = null,
+    val revision: Long = 0,
+    val syncPending: Boolean = false,
 )
 
 @Entity(tableName = "exam_attempts")
@@ -224,7 +229,7 @@ interface NativePracticeAttemptDao {
 
 @Database(
     entities = [NativeSubjectEntity::class, NativeLessonEntity::class, NativeLessonProgressEntity::class, NativePendingSyncEntity::class, NativeExamAttemptEntity::class, NativeExamHistoryEntity::class, NativePracticeAttemptEntity::class],
-    version = 10,
+    version = 11,
     exportSchema = false,
 )
 abstract class NativeDatabase : RoomDatabase() {
@@ -351,6 +356,17 @@ abstract class NativeDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE lessons ADD COLUMN contentVersion TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE lessons ADD COLUMN cachedAtEpochMillis INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE lesson_progress ADD COLUMN lastSectionId TEXT")
+                db.execSQL("ALTER TABLE lesson_progress ADD COLUMN revision INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE lesson_progress ADD COLUMN syncPending INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("UPDATE lessons SET cachedAtEpochMillis = updatedAt WHERE cachedAtEpochMillis = 0")
+            }
+        }
+
         internal val MIGRATION_9_10 = object : Migration(9, 10) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("""
@@ -400,7 +416,7 @@ abstract class NativeDatabase : RoomDatabase() {
                 Room.databaseBuilder(app, NativeDatabase::class.java, name)
                     // Version 1 already contains subjects, lesson_progress and pending_sync.
                     // Add the lesson cache without wiping offline progress or queued work.
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
                     .build()
             }
         }
