@@ -68,7 +68,7 @@ The primary durable sync path in `src/lib/offline/mutationQueue.ts` is a differe
 1. Complete a repository-wide call-site trace for the legacy `syncQueue.ts` exports, including dynamic imports and indirect re-exports.
 2. Trace Cortex runtime cache producers and consumers; determine whether cache keys and values are account-specific before adding selective cleanup.
 3. Integrate Cortex event-queue cleanup only after enqueue operations are protected against concurrent writes during erasure; its records already carry `userId`.
-4. Resolve the ShadeNet IndexedDB collision: `src/lib/shadenet/store.ts` opens `shadecode-shadenet` version 3 and creates `resources` with key path `contentHash`; `src/lib/shadenet/cache.ts` opens the same database at version 1 and expects the same store to use key path `resourceId`. Initialization order can therefore cause `DataError` on writes or `VersionError` on opens. Do not delete or recreate the existing store. Design a versioned, non-destructive migration that preserves both content resources and downloaded binary cache entries.
+4. ShadeNet's IndexedDB collision is now addressed on this branch by schema version 4. Content resources and binary downloads use separate stores with their correct key paths. The upgrade copies legacy records by shape into the appropriate new store and leaves the original ambiguous `resources` store intact. The migration still needs CI/runtime verification against both historical schema shapes.
 5. Keep server-side deletion, storage-object ownership, browser backups and any external provider data as separate inventory tracks. This browser-local audit does not certify those systems.
 
 ## Safety rule
