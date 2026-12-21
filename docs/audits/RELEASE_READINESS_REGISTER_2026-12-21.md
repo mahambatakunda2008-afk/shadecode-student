@@ -128,6 +128,8 @@ The metadata-only inventory is committed at [PRODUCTION_ACCOUNT_IDENTITY_SCHEMA_
 The current Supabase security lint also reports four finding categories: leaked-password protection disabled (warning), 26 SECURITY DEFINER functions callable by authenticated users (warning, each needs authorization review rather than blanket removal), pg_net installed in public (warning), and 18 RLS-enabled tables with no policies (info, classify as intentionally service-only or broken access). These are live baseline findings, not findings introduced by the unmerged PR #721.
 
 ### Production FK, Storage and automation review (read-only, 21 Dec 2026)
+A migration-by-migration comparison of PR #721 against the live FK catalog subsequently found **three unresolved Auth-delete blockers** in the branch: `exam_results.user_id`, `feedback.user_id`, and `exam_question_topic_proposals.reviewer_id` (all NO ACTION). The other six direct blockers have proposed retention handling in the school-record, announcement and role-assignment migrations. The teacher-media cleanup queue also retains raw `account_id` and `object_name`; post-cleanup retention/erasure is not defined. See the updated PR #721 implementation review for exact requirements. Keep the PR draft.
+
 
 A second live metadata pass expanded the account-erasure map beyond identity columns. Full snapshot: [PRODUCTION_ERASURE_FK_STORAGE_AUTOMATION_2026-12-21.md](PRODUCTION_ERASURE_FK_STORAGE_AUTOMATION_2026-12-21.md).
 
