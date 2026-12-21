@@ -44,17 +44,18 @@ class SessionStore(private val context: Context) {
     /** Clear this credential store only when it still belongs to the exact account. */
     suspend fun clearForAccount(accountId: String): Boolean {
         if (accountId.isBlank()) return false
-        var cleared = false
+        var targetAccountAbsent = false
         context.sessionDataStore.edit { preferences ->
             if (preferences[Keys.userId] == accountId) {
                 preferences.remove(Keys.accessToken)
                 preferences.remove(Keys.refreshToken)
                 preferences.remove(Keys.userId)
                 preferences.remove(Keys.email)
-                cleared = true
             }
+            // A different active account is deliberately preserved.
+            targetAccountAbsent = preferences[Keys.userId] != accountId
         }
-        return cleared
+        return targetAccountAbsent
     }
 
     suspend fun clear() {
