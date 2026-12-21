@@ -101,6 +101,18 @@ The work is now split across multiple drafts; none should be treated as a comple
 
 **Integration decision:** treat #721 as the backend integration candidate, #723/#722 as web local-data components, #719 as the Windows local-data component, and #552 as the request/disclosure UI candidate. Reconcile them against one reviewed ownership inventory and one lifecycle contract before integration. No production migrations, account freezes, destructive worker activation, or real account deletions are authorised by this audit.
 
+### PR #721 source-level review (21 Dec 2026)
+
+A separate implementation review is now committed at [ACCOUNT_DELETION_PR721_IMPLEMENTATION_REVIEW_2026-12-21.md](ACCOUNT_DELETION_PR721_IMPLEMENTATION_REVIEW_2026-12-21.md), and the findings are posted on PR #721.
+
+- All 15 GitHub Actions runs on the reviewed PR head passed.
+- The request intake, recent-auth requirement, owner-scoped status lookup, idempotent request creation, leased queue and manual-review-only worker are sound foundations.
+- Keep the PR draft. The included schema manifest still names the older branch and calls its 98-column / 95-table inventory provisional. Refresh it against the exact current main schema before any executor work.
+- The Auth BEFORE DELETE handler creates transaction-scoped cleanup/retention permits but does not clean them after FK cascades. Define safe post-cascade permit cleanup and an explicit retention/tombstone policy for raw UUIDs in deletion request/lifecycle metadata.
+- Destructive execution, Storage cleanup, client local erasure and end-to-end deletion remain unimplemented.
+
+This review found no reason to enable a destructive worker or run production migrations. It is a source-level review, not production-schema verification.
+
 ## 6. Critical issue clusters to close
 
 1. **Data trust and production correctness:** authenticated Learn end-to-end acceptance and legacy-client review (the canonical schema/query mismatch appears corrected in current code and recent production evidence), canonical event-store/migration drift, production RLS/RPC grants, answer-key/challenge authorization, learner isolation and production query behaviour.
