@@ -8,6 +8,8 @@ begin
 end $$;
 
 create schema if not exists auth;
+create schema if not exists private;
+create table auth.users(id uuid primary key);
 create or replace function auth.uid()
 returns uuid language sql stable
 as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
@@ -24,6 +26,35 @@ create table public.account_deletion_lifecycle (
 create table public.tasks(id uuid primary key,user_id uuid not null,title text not null,completed boolean not null default false);
 create table public.subjects(id uuid primary key,user_id uuid not null,name text not null);
 create table public.learn_lessons(id uuid primary key,user_id uuid not null,subject_id uuid,title text not null,progress integer not null default 0);
+create table public.native_lesson_changes(
+  revision bigint generated always as identity primary key,
+  user_id uuid not null,
+  subject_id uuid not null,
+  lesson_id uuid not null,
+  deleted boolean not null default false,
+  changed_at timestamptz not null default now()
+);
+insert into auth.users(id) values
+  ('10000000-0000-0000-0000-000000000001'),
+  ('10000000-0000-0000-0000-000000000002'),
+  ('10000000-0000-0000-0000-000000000003'),
+  ('10000000-0000-0000-0000-000000000004');
+create or replace function private.record_native_lesson_change()
+returns trigger language plpgsql security definer set search_path=public,pg_temp
+as $
+begin
+  if tg_op='DELETE' then
+    insert into public.native_lesson_changes(user_id,subject_id,lesson_id,deleted)
+    values(old.user_id,old.subject_id,old.id,true);
+    return old;
+  end if;
+  insert into public.native_lesson_changes(user_id,subject_id,lesson_id,deleted)
+  values(new.user_id,new.subject_id,new.id,false);
+  return new;
+end $;
+create trigger learn_lessons_record_native_change
+after insert or update or delete on public.learn_lessons
+for each row execute function private.record_native_lesson_change();
 create table public.projects(id uuid primary key,user_id uuid not null,title text not null);
 create table public.project_evidence(id uuid primary key,user_id uuid not null,project_id uuid,title text not null);
 create table public.project_milestones(id uuid primary key,user_id uuid not null,project_id uuid,title text not null);
