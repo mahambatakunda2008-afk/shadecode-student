@@ -7,7 +7,7 @@ Status: draft implementation on `feat/web-owner-scoped-erasure-primitives`, trac
 - `OfflineSync.pauseForAccountErasure(ownerId)` verifies the active authenticated account, persists an origin-wide owner-keyed marker, and acquires a same-origin Web Lock. Sync and owner-scoped local writes use the same lock. After cleanup, `finishAccountErasure(ownerId)` releases the exclusive lock but retains the marker and in-page pause. Only the explicit safe-abort `resumeAfterAccountErasure(ownerId)` clears the marker. If Web Locks or durable storage are unavailable, erasure fails closed.
 - `localFirstDB.clearUser(userId)` removes only records, operations, and conflicts selected through their exact `userId` indexes, in one IndexedDB transaction, and returns deletion counts.
 - `mutationQueue.clearOwner(ownerId)` removes only rows selected through the exact `ownerId` index.
-- `offlineStorage.clearUser(userId)` removes only rows from user-indexed stores and returns per-store counts.
+- `offlineStorage.clearUser(userId)` removes only rows from user-indexed stores and returns per-store counts.\n- `clearDashboardCache(userId)` removes only dashboard cache keys with the exact account prefix. Dashboard cache writes check the durable erasure marker first, so another same-origin tab cannot repopulate that account cache after erasure begins.
 - The service worker accepts `CLEAR_ACCOUNT_DATA`, removes private page, RSC, lesson-page, and lesson-asset caches while preserving the static app shell, and acknowledges success or failure.
 - `eraseAccountLocalData(userId)` coordinates these operations, returns counts and failures, and does not claim completion when service-worker cleanup is unconfirmed.
 
@@ -68,3 +68,11 @@ These records need a separate ownership migration: establish trustworthy ownersh
 - The v2 `attempts_v2` store has a `userId` index. New attempt writes and owner-scoped deletes now use the shared account write barrier; local erasure clears only rows for the exact owner and reports the count.
 - The legacy v1 `attempts` store is deliberately retained and is never assigned to the active account. Its owner cannot be established, so it remains unresolved.
 - The separate `shadecode:cortex:learner-memory:v1` legacy localStorage key is also unscoped. It remains preserved pending the account-key migration path; do not clear it based solely on the currently active session.
+
+
+## Additional local-cache and queue audit (2026-12-21)
+
+- Dashboard cache entries use the exact key prefix `shadecode:dashboard-cache:v1:<user-id>:`. The erasure coordinator now clears only keys under the exact owner prefix and reports the number of entries removed. Cache writes refuse to proceed when that account's durable erasure marker is present; if marker access fails, the existing best-effort cache wrapper suppresses the write rather than risking repopulation.
+- The legacy `src/lib/offline/syncQueue.ts` stores all pending mutations in one localStorage array under `shadecode:offline:mutations:v1`. Its `LocalMutation` contract and queue API do not provide a verified owner boundary in this store. It is not cleared or assigned to the active account. It remains part of the unresolved legacy-data inventory until the mutation schema and every producer/consumer can be migrated safely.
+- The generic `src/lib/offline/indexedDb.ts` records are keyed by record ID and have no owner field; they remain preserved.
+- The two Project Studio databases and recovery snapshots remain ownerless as documented above. No account ID is inferred from the current session or project ID.
