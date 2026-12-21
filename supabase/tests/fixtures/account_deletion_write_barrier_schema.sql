@@ -104,8 +104,8 @@ create table public.user_achievements(id uuid primary key,user_id uuid not null,
 create table public.revision_queue(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
 create table public.revisions(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
 create table public.learning_paths(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
-create table public.platform_channel_identities(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
-create table public.platform_channel_link_codes(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.platform_channel_identities(id uuid primary key,user_id uuid not null,channel text not null default 'whatsapp',external_user_id text not null default 'fixture-external',role text not null default 'student',status text not null default 'active',metadata jsonb not null default '{}'::jsonb,linked_at timestamptz not null default now(),created_at timestamptz not null default now(),updated_at timestamptz not null default now(),unique(channel,external_user_id));
+create table public.platform_channel_link_codes(id uuid primary key,user_id uuid not null,channel text not null default 'whatsapp',role text not null default 'student',code_digest text not null default 'fixture-digest',expires_at timestamptz not null default (now()+interval '10 minutes'),used_at timestamptz,created_at timestamptz not null default now());
 create table public.user_profiles(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
 create table public.lesson_library(id uuid primary key,helpful_up integer not null default 0,helpful_down integer not null default 0);
 create table public.lesson_votes(id uuid primary key,user_id uuid not null,lesson_id uuid not null,helpful boolean not null);
@@ -179,3 +179,22 @@ create table public.traction_events(id uuid primary key,user_id uuid references 
 create table public.insights_archive(id uuid primary key,user_id uuid,title text,content text,metadata jsonb);
 create table public.challenge_attempts(id uuid primary key,user_id uuid references auth.users(id) on delete set null,user_name text,percentage integer,verified boolean default false);
 create table public.ai_anomalies(id uuid primary key,user_id uuid references auth.users(id) on delete set null,resolved_by uuid references auth.users(id) on delete set null,description text,recommendation text);
+
+create table public.platform_channel_message_receipts(
+  id uuid primary key,
+  channel text not null default 'whatsapp',
+  external_message_id text not null,
+  external_user_id text not null,
+  phone_number_id text not null,
+  user_id uuid,
+  status text not null default 'processing',
+  response_text text,
+  delivery_status text,
+  processing_started_at timestamptz not null default now(),
+  delivered_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  lease_until timestamptz not null default (now()+interval '2 minutes'),
+  processed_at timestamptz,
+  unique(channel,external_message_id)
+);
