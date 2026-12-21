@@ -56,7 +56,7 @@ The following are release configuration, not source-code guesses:
 
 Keep package identity values in repository variables or non-secret CI configuration after reservation. They are public package metadata, not credentials. Never store signing private keys or Partner Center secrets in source control.
 
-The initial Store package should target the architecture actually built and tested. Add ARM64 only after a real ARM64 build and runtime test; do not advertise unsupported architectures.
+The initial Store package is deliberately restricted to **x64**: the current Compose distributable and CI packaging lane build and validate x64 only. The manual workflow and packaging script reject ARM64 and x86 selections. Add either architecture only after a dedicated architecture-specific build, package validation and runtime test; do not advertise unsupported architectures.
 
 The Windows Native Foundation workflow also builds and validates a CI-only MSIX using a clearly fake package identity. That artifact proves packaging mechanics only; it must never be submitted to Partner Center. The manual `Windows Store MSIX package` workflow accepts the real reserved identity after account setup.
 
