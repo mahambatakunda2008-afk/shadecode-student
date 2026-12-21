@@ -32,6 +32,8 @@ describe("owner-scoped local account erasure coordinator", () => {
     expect(code).toContain("clearLocalProjects(userId)");
     expect(code).toContain("clearProjectRecovery(userId)");
     expect(code).toContain("clearProjectStudioCache(userId)");
+    expect(code).toContain('clearLocalRecordsByOwner(userId, "student-project")');
+    expect(code).toContain("genericProjectRecords");
     expect(code).toContain("projectRecoverySnapshots");
     expect(code).toContain("offlineProjectRecords");
     expect(code).toContain("dashboardCacheEntries");
