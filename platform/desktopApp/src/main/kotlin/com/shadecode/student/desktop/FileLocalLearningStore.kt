@@ -82,6 +82,25 @@ class FileLocalLearningStore(private val root: Path) : LocalLearningStore {
             readProgress(pathFor("progress", learnerId, lessonId), learnerId, lessonId)
         }
 
+    override suspend fun listProgress(learnerId: String): List<LearningProgress> =
+        withContext(Dispatchers.IO) {
+            require(learnerId.isNotBlank()) { "Learner id must not be blank" }
+            val directory = root.resolve("progress")
+            if (!Files.isDirectory(directory)) return@withContext emptyList()
+            val records = mutableListOf<LearningProgress>()
+            Files.list(directory).use { files ->
+                val iterator = files.iterator()
+                while (iterator.hasNext()) {
+                    val path = iterator.next()
+                    if (!Files.isRegularFile(path) || !path.fileName.toString().endsWith(".bin")) continue
+                    runCatching { readProgress(path) }.getOrNull()
+                        ?.takeIf { it.learnerId == learnerId }
+                        ?.let(records::add)
+                }
+            }
+            records.sortedWith(compareBy<LearningProgress> { it.updatedAtEpochMillis }.thenBy { it.lessonId })
+        }
+
     override suspend fun listPendingProgress(learnerId: String): List<LearningProgress> =
         withContext(Dispatchers.IO) {
             require(learnerId.isNotBlank()) { "Learner id must not be blank" }
