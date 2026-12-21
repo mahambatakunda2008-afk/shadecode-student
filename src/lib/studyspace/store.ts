@@ -38,6 +38,7 @@ async function putOwned<T extends { ownerId?: string }>(
   value: T,
 ): Promise<void> {
   const owner = requireOwner(ownerId);
+  if (value.ownerId && value.ownerId !== owner) throw new Error("StudySpace record owner mismatch");
   return withAccountDataWriteLock(owner, async () => {
     const db = await openDb();
     try {
