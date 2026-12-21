@@ -71,6 +71,8 @@ export type ProjectOutline = {
 
 export type StudentProject = {
   id: string;
+  /** Exact authenticated owner for local-device isolation and erasure. */
+  ownerUserId?: string;
   title: string;
   subject: string;
   board: string;
