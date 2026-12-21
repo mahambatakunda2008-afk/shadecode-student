@@ -256,3 +256,28 @@ create table public.curriculum_verification_events(
   evidence jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now()
 );
+
+create table public.content_reviews(
+  id uuid primary key,
+  question_id text not null,
+  bank text not null,
+  verdict text not null,
+  note text,
+  reviewer_id uuid,
+  reviewer_label text,
+  reviewed_at timestamptz not null default now()
+);
+create table public.exam_question_topic_proposals(
+  id uuid primary key,
+  question_id uuid not null,
+  proposed_topic_id text not null,
+  confidence numeric,
+  evidence text not null,
+  source text not null,
+  model text,
+  status text not null,
+  reviewer_id uuid,
+  reviewer_label text,
+  reviewed_at timestamptz,
+  created_at timestamptz not null default now()
+);
