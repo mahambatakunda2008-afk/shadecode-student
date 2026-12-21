@@ -18,6 +18,7 @@ import { clearProjectRecovery } from "@/lib/projects/recovery";
 import { clearProjectStudioCache } from "@/lib/projects/store";
 import { clearLocalRecordsByOwner } from "./indexedDb";
 import { baselineLocalStore } from "@/lib/learner/baseline/localStore";
+import { clearExamPaperBlobs } from "@/lib/local-first/exam-paper-blob";
 import { clearVerifyArtifacts } from "@/lib/cortex/verify/artifact-store";
 import { clearImportedMarkingResources } from "@/lib/cortex/verify/marking-resource-import-store";
 import { clearMarkingResourceReviewDrafts } from "@/lib/cortex/verify/marking-resource-review-store";
@@ -44,6 +45,7 @@ export interface LocalAccountErasureReport {
   cachedVerifyResults: number | null;
   verifyLearnerModelCleared: boolean;
   examWorkspaceCacheCleared: boolean;
+  examPaperBlobs: number | null;
   offlineStorage: { lessons: number; notes: number; quizzes: number; progress: number; tasks: number; subjects: number } | null;
   serviceWorkerCachesCleared: boolean;
   failures: string[];
@@ -72,7 +74,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
   // to finish before any owner-scoped data is removed.
   await offlineSync.pauseForAccountErasure(userId);
 
-  const [localFirstResult, mutationResult, offlineResult, cortexResult, dashboardResult, projectResult, offlineProjectResult, recoveryResult, projectCacheResult, genericProjectResult, baselineResult, verifyArtifactsResult, importedResourcesResult, reviewDraftsResult, cachedResultsResult, learnerModelResult, examWorkspaceResult, workerResult] = await Promise.allSettled([
+  const [localFirstResult, mutationResult, offlineResult, cortexResult, dashboardResult, projectResult, offlineProjectResult, recoveryResult, projectCacheResult, genericProjectResult, baselineResult, verifyArtifactsResult, importedResourcesResult, reviewDraftsResult, cachedResultsResult, learnerModelResult, examWorkspaceResult, examPaperBlobsResult, workerResult] = await Promise.allSettled([
     localFirstDB.clearUser(userId),
     mutationQueue.clearOwner(userId),
     offlineStorage.clearUser(userId),
@@ -90,6 +92,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
     clearCachedVerifyResults(userId),
     Promise.resolve().then(() => clearVerifyLearnerModel(userId)),
     Promise.resolve().then(() => clearExamWorkspaceCache(userId)),
+    clearExamPaperBlobs(userId),
     clearAccountServiceWorkerData(),
   ]);
   // Release the exclusive lock, but keep the durable marker and in-page pause.
@@ -113,6 +116,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
   const cachedVerifyResults = cachedResultsResult.status === "fulfilled" ? cachedResultsResult.value : null;
   const verifyLearnerModelCleared = learnerModelResult.status === "fulfilled" && learnerModelResult.value;
   const examWorkspaceCacheCleared = examWorkspaceResult.status === "fulfilled" && examWorkspaceResult.value;
+  const examPaperBlobs = examPaperBlobsResult.status === "fulfilled" ? examPaperBlobsResult.value : null;
   const serviceWorkerCachesCleared = workerResult.status === "fulfilled" && workerResult.value;
   const failures: string[] = [];
   if (localFirstResult.status === "rejected") failures.push(`Local-first store cleanup: ${errorMessage(localFirstResult.reason)}`);
@@ -132,6 +136,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
   if (cachedResultsResult.status === "rejected") failures.push(`Verify result cache cleanup: ${errorMessage(cachedResultsResult.reason)}`);
   if (learnerModelResult.status === "rejected" || !verifyLearnerModelCleared) failures.push("Verify learner model cache was not confirmed cleared");
   if (examWorkspaceResult.status === "rejected" || !examWorkspaceCacheCleared) failures.push("Account-scoped exam workspace cache was not confirmed cleared");
+  if (examPaperBlobsResult.status === "rejected") failures.push(`Original exam paper cleanup: ${errorMessage(examPaperBlobsResult.reason)}`);
   if (workerResult.status === "rejected") failures.push(`Service-worker cache cleanup: ${errorMessage(workerResult.reason)}`);
   if (!serviceWorkerCachesCleared) failures.push("Service-worker private caches were not confirmed cleared");
 
@@ -167,6 +172,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
     cachedVerifyResults,
     verifyLearnerModelCleared,
     examWorkspaceCacheCleared,
+    examPaperBlobs,
     offlineStorage: offline,
     serviceWorkerCachesCleared,
     failures,
