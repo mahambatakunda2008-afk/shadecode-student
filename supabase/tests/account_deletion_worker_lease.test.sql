@@ -11,7 +11,8 @@ do $$ begin
     perform * from public.claim_account_deletion_requests(10);
     raise exception 'authenticated user claimed worker queue';
   exception when insufficient_privilege then
-    if sqlerrm not like '%Service role required%' then raise; end if;
+    -- Either the function ACL blocks execution or its internal service-role guard rejects it.
+    null;
   end;
 end $$;
 reset role;
