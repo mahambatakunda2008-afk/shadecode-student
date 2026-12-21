@@ -348,7 +348,6 @@ Deno.serve(async (req: Request) => {
       mode: "cloud",
       offline: false,
       provider: result.provider,
-      attemptedProviders: result.attemptedProviders,
     },
   });
   } catch {
