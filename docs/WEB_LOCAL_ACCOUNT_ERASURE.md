@@ -50,3 +50,14 @@ CI is required for typecheck, lint, tests, build, and offline navigation. This d
 - Sync sets a module-scoped active-owner context while it holds the lock. This lets its own database/queue writes proceed without recursively requesting the same exclusive lock.
 - Added behavioral tests for marker rejection, storage failure, exact owner validation, and sync's nested-write path. Added coordinator tests for releasing the lock while retaining the marker.
 - This is same-origin coordination, not a cross-device guarantee. Ownerless project and recovery records remain untouched. Fresh CI/typecheck results are required before treating the branch as validated.
+
+
+## Ownerless project-data audit
+
+The following local project stores were inspected on 2026-12-21 and are intentionally not erased or gated by an account ID yet:
+
+- `src/lib/offline/projectStore.ts` uses IndexedDB database `shadecode-student-local`, store `projects`, keyed only by project `id`. Its `StudentProject` records do not include an owner field.
+- `src/lib/projects/localProjectRepository.ts` uses IndexedDB database `shadecode-student-projects`, store `project-records`, also keyed only by project `id`. Its `StudentProject` schema likewise has no owner field.
+- `StudentProject` in `src/lib/projects/types.ts` has no authenticated owner identifier. Assigning the currently signed-in user during deletion would risk claiming legacy records that may have been created under another account or before sign-in.
+
+These records need a separate ownership migration: establish trustworthy ownership at project creation/import, define how legacy ownerless projects are reviewed or retained, add owner indexes and owner-filtered reads/writes, then include exact-owner deletion. Until that is designed and verified, they remain unresolved and must not be reported as erased. Do not infer ownership from the active session or project ID.
