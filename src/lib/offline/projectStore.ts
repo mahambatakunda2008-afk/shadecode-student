@@ -1,4 +1,5 @@
 import type { StudentProject } from "@/lib/projects/types";
+import { withAccountDataWriteLock, isAccountErasurePending } from "./accountWriteBarrier";
 
 const DB_NAME = "shadecode-student-local";
 const DB_VERSION = 2;
@@ -30,6 +31,7 @@ function openDb(): Promise<IDBDatabase> {
 
 export async function getLocalProjects(ownerId: string): Promise<StudentProject[]> {
   requireOwner(ownerId);
+  if (isAccountErasurePending(ownerId)) return [];
   const db = await openDb();
   try {
     return await new Promise((resolve, reject) => {
@@ -43,14 +45,26 @@ export async function getLocalProjects(ownerId: string): Promise<StudentProject[
 export async function putLocalProject(ownerId: string, project: StudentProject): Promise<void> {
   requireOwner(ownerId);
   if (project.ownerId && project.ownerId !== ownerId) throw new Error("Project owner does not match storage owner");
+  await withAccountDataWriteLock(ownerId, async () => {
+  await withAccountDataWriteLock(ownerId, async () => {
   const db = await openDb();
   try {
     await new Promise<void>((resolve, reject) => {
-      const request = db.transaction(STORE, "readwrite").objectStore(STORE).put({ ...project, ownerId });
-      request.onerror = () => reject(request.error);
-      request.onsuccess = () => resolve();
+      const tx = db.transaction(STORE, "readwrite");
+      const store = tx.objectStore(STORE);
+      const existing = store.get(project.id);
+      existing.onsuccess = () => {
+        const current = existing.result as StudentProject | undefined;
+        if (current && current.ownerId !== ownerId) { tx.abort(); reject(new Error("Project ID is already owned by another account or is a legacy unowned record")); return; }
+        store.put({ ...project, ownerId });
+      };
+      existing.onerror = () => { tx.abort(); reject(existing.error ?? new Error("Could not verify project owner")); };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error ?? new Error("Project write transaction aborted"));
     });
   } finally { db.close(); }
+  });
 }
 
 export async function deleteLocalProject(ownerId: string, id: string): Promise<void> {
@@ -69,6 +83,7 @@ export async function deleteLocalProject(ownerId: string, id: string): Promise<v
       tx.onabort = () => reject(tx.error ?? new Error("Project delete transaction aborted"));
     });
   } finally { db.close(); }
+  });
 }
 
 export async function clearLocalProjects(ownerId: string): Promise<number> {
