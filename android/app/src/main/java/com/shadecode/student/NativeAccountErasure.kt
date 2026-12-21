@@ -11,11 +11,13 @@ data class NativeAccountErasureReport(
     val syncWorkersStopped: Boolean,
     val roomDatabaseDeleted: Boolean,
     val legacyExamSnapshotDeleted: Boolean,
-    val nativePreferencesRemoved: Int,
+    val nativePreferencesRemoved: Int?,
     val sessionCredentialsCleared: Boolean,
     val unresolved: List<String>,
 ) {
-    val complete: Boolean get() = unresolved.isEmpty()
+    val localDeviceCleanupComplete: Boolean
+        get() = syncWorkersStopped && roomDatabaseDeleted && legacyExamSnapshotDeleted &&
+            nativePreferencesRemoved != null && sessionCredentialsCleared
 }
 
 /**
@@ -67,7 +69,7 @@ suspend fun eraseNativeAccountData(
 
     val preferencesRemoved = runCatching {
         store.eraseAccountData(accountId)
-    }.getOrDefault(0)
+    }.getOrNull()
 
     val sessionCleared = runCatching {
         SessionStore(app).clearForAccount(accountId)
@@ -76,7 +78,7 @@ suspend fun eraseNativeAccountData(
     val unresolved = buildList {
         if (!roomDeleted) add("The account-specific Room database file could not be confirmed deleted.")
         if (!legacyExamDeleted) add("The legacy exam-attempt snapshot could not be confirmed deleted.")
-        if (preferencesRemoved < 0) add("Native account preferences could not be enumerated.")
+        if (preferencesRemoved == null) add("Native account preferences could not be enumerated or erased.")
         if (!sessionCleared) add("The separate native session store could not confirm target-account credential cleanup.")
         add("Android app backups and any disconnected device copies require separate retention handling.")
         add("Server records, push-provider registrations, and external processor copies are outside this device-local operation.")
