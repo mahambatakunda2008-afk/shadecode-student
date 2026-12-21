@@ -5,6 +5,8 @@ import com.shadecode.student.core.LearningProgress
 import com.shadecode.student.core.LocalLearningStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.DataInputStream
@@ -15,6 +17,7 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Windows/JVM adapter for the shared learning-store contract.
@@ -23,6 +26,10 @@ import java.security.MessageDigest
  * per-user application-data directory and must not put credentials here.
  */
 class FileLocalLearningStore(private val root: Path) : LocalLearningStore {
+    // Serialise read-modify-write and acknowledgement for each learner/lesson pair.
+    private val progressLocks = ConcurrentHashMap<Path, Mutex>()
+
+    private fun progressLock(path: Path): Mutex = progressLocks.computeIfAbsent(path) { Mutex() }
     override suspend fun saveLesson(lesson: CachedLesson) = withContext(Dispatchers.IO) {
         writeRecord(pathFor("lessons", lesson.learnerId, lesson.lessonId)) {
             writeInt(FORMAT_VERSION)
@@ -63,18 +70,23 @@ class FileLocalLearningStore(private val root: Path) : LocalLearningStore {
         }
 
     override suspend fun saveProgress(progress: LearningProgress) = withContext(Dispatchers.IO) {
-        val previous = readProgress(pathFor("progress", progress.learnerId, progress.lessonId), progress.learnerId, progress.lessonId)
-        val mergedValue = maxOf(previous?.progress ?: 0f, progress.progress).coerceIn(0f, 1f)
-        val incomingIsCurrentOrNewer = previous == null || progress.revision >= previous.revision
-        val merged = progress.copy(
-            completed = previous?.completed == true || progress.completed || mergedValue >= 1f,
-            progress = if (previous?.completed == true || progress.completed || mergedValue >= 1f) 1f else mergedValue,
-            lastSectionId = if (incomingIsCurrentOrNewer) progress.lastSectionId else previous?.lastSectionId,
-            updatedAtEpochMillis = maxOf(progress.updatedAtEpochMillis, previous?.updatedAtEpochMillis ?: 0L),
-            revision = maxOf(progress.revision, (previous?.revision ?: -1L) + 1L),
-            syncPending = true,
-        )
-        writeProgress(merged)
+        val path = pathFor("progress", progress.learnerId, progress.lessonId)
+        progressLock(path).withLock {
+            // The lock covers the complete read/merge/write sequence. Atomic file
+            // replacement alone prevents torn files, not lost concurrent updates.
+            val previous = readProgress(path, progress.learnerId, progress.lessonId)
+            val mergedValue = maxOf(previous?.progress ?: 0f, progress.progress).coerceIn(0f, 1f)
+            val incomingIsCurrentOrNewer = previous == null || progress.revision >= previous.revision
+            val merged = progress.copy(
+                completed = previous?.completed == true || progress.completed || mergedValue >= 1f,
+                progress = if (previous?.completed == true || progress.completed || mergedValue >= 1f) 1f else mergedValue,
+                lastSectionId = if (incomingIsCurrentOrNewer) progress.lastSectionId else previous?.lastSectionId,
+                updatedAtEpochMillis = maxOf(progress.updatedAtEpochMillis, previous?.updatedAtEpochMillis ?: 0L),
+                revision = maxOf(progress.revision, (previous?.revision ?: -1L) + 1L),
+                syncPending = true,
+            )
+            writeProgress(merged)
+        }
     }
 
     override suspend fun getProgress(learnerId: String, lessonId: String): LearningProgress? =
@@ -125,11 +137,13 @@ class FileLocalLearningStore(private val root: Path) : LocalLearningStore {
         lessonId: String,
         revision: Long,
     ): Boolean = withContext(Dispatchers.IO) {
-        val current = readProgress(pathFor("progress", learnerId, lessonId), learnerId, lessonId)
-            ?: return@withContext false
-        if (!current.syncPending || current.revision != revision) return@withContext false
-        writeProgress(current.copy(syncPending = false))
-        true
+        val path = pathFor("progress", learnerId, lessonId)
+        progressLock(path).withLock {
+            val current = readProgress(path, learnerId, lessonId) ?: return@withLock false
+            if (!current.syncPending || current.revision != revision) return@withLock false
+            writeProgress(current.copy(syncPending = false))
+            true
+        }
     }
 
     private fun writeProgress(progress: LearningProgress) {
