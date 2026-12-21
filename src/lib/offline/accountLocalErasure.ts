@@ -10,7 +10,7 @@ import { offlineSync } from "./sync";
 import { mutationQueue } from "./mutationQueue";
 import { offlineStorage } from "./storage";
 import { clearAccountServiceWorkerData } from "./accountServiceWorkerErasure";
-import { clearAll as clearCortexVerifyAttempts } from "./cortex-queue";
+import { clearAll as clearCortexVerifyAttempts } from "./cortex-queue";\nimport { clearDashboardCache } from "./dashboardCache";
 
 export interface LocalAccountErasureReport {
   accountId: string;
@@ -18,7 +18,7 @@ export interface LocalAccountErasureReport {
   ownedDataCleared: boolean;
   localFirst: { records: number; operations: number; conflicts: number } | null;
   queuedMutations: number | null;
-  cortexVerifyAttempts: number | null;
+  cortexVerifyAttempts: number | null;\n  dashboardCacheEntries: number | null;
   offlineStorage: { lessons: number; notes: number; quizzes: number; progress: number; tasks: number; subjects: number } | null;
   serviceWorkerCachesCleared: boolean;
   failures: string[];
@@ -36,7 +36,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
   // to finish before any owner-scoped data is removed.
   await offlineSync.pauseForAccountErasure(userId);
 
-  const [localFirstResult, mutationResult, offlineResult, cortexResult, workerResult] = await Promise.allSettled([
+  const [localFirstResult, mutationResult, offlineResult, cortexResult, dashboardResult, workerResult] = await Promise.allSettled([
     localFirstDB.clearUser(userId),
     mutationQueue.clearOwner(userId),
     offlineStorage.clearUser(userId),
@@ -50,13 +50,13 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
   const localFirst = localFirstResult.status === "fulfilled" ? localFirstResult.value : null;
   const queuedMutations = mutationResult.status === "fulfilled" ? mutationResult.value : null;
   const offline = offlineResult.status === "fulfilled" ? offlineResult.value : null;
-  const cortexVerifyAttempts = cortexResult.status === "fulfilled" ? cortexResult.value : null;
+  const cortexVerifyAttempts = cortexResult.status === "fulfilled" ? cortexResult.value : null;\n  const dashboardCacheEntries = dashboardResult.status === "fulfilled" ? dashboardResult.value : null;
   const serviceWorkerCachesCleared = workerResult.status === "fulfilled" && workerResult.value;
   const failures: string[] = [];
   if (localFirstResult.status === "rejected") failures.push(`Local-first store cleanup: ${errorMessage(localFirstResult.reason)}`);
   if (mutationResult.status === "rejected") failures.push(`Mutation queue cleanup: ${errorMessage(mutationResult.reason)}`);
   if (offlineResult.status === "rejected") failures.push(`Offline storage cleanup: ${errorMessage(offlineResult.reason)}`);
-  if (cortexResult.status === "rejected") failures.push(`Cortex Verify queue cleanup: ${errorMessage(cortexResult.reason)}`);
+  if (cortexResult.status === "rejected") failures.push(`Cortex Verify queue cleanup: ${errorMessage(cortexResult.reason)}`);\n  if (dashboardResult.status === "rejected") failures.push(`Dashboard cache cleanup: ${errorMessage(dashboardResult.reason)}`);
   if (workerResult.status === "rejected") failures.push(`Service-worker cache cleanup: ${errorMessage(workerResult.reason)}`);
   if (!serviceWorkerCachesCleared) failures.push("Service-worker private caches were not confirmed cleared");
 
