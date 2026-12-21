@@ -50,6 +50,9 @@ export async function POST(req) {
     });
 
     if (error) {
+      if (error.message === "Account is frozen") {
+        return NextResponse.json({ error: "Account is frozen.", code: "ACCOUNT_FROZEN" }, { status: 423 });
+      }
       console.error("[focus/complete] atomic completion failed", error.message);
       return NextResponse.json({ error: "Unable to save focus session. It remains queued for retry." }, { status: 500 });
     }
