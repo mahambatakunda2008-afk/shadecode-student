@@ -505,3 +505,15 @@ drop trigger if exists account_deletion_write_barrier on public.exam_logs;
 create trigger account_deletion_write_barrier before insert or update or delete on public.exam_logs
 for each row execute function public.enforce_text_user_account_deletion_barrier();
 
+drop trigger if exists account_deletion_write_barrier on public.generated_course_drafts;
+create trigger account_deletion_write_barrier before insert or update or delete on public.generated_course_drafts
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.sync_revisions;
+create trigger account_deletion_write_barrier before insert or update or delete on public.sync_revisions
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.exam_mastery_projection_ledger;
+create trigger account_deletion_write_barrier before insert or update or delete on public.exam_mastery_projection_ledger
+for each row execute function public.enforce_account_deletion_write_barrier();
+
