@@ -68,6 +68,7 @@ internal fun DesktopStudyPlanner(
     var loading by remember(learnerId) { mutableStateOf(true) }
     var saving by remember(learnerId) { mutableStateOf(false) }
     var message by remember(learnerId) { mutableStateOf<String?>(null) }
+    var reminderSessionIds by remember(learnerId) { mutableStateOf<Set<String>>(emptySet()) }
     var activeTimerSessionId by remember(learnerId) { mutableStateOf<String?>(null) }
     var timerStartedAtNanos by remember(learnerId) { mutableStateOf<Long?>(null) }
     var elapsedTimerSeconds by remember(learnerId) { mutableStateOf(0L) }
@@ -81,6 +82,9 @@ internal fun DesktopStudyPlanner(
     }
 
     LaunchedEffect(learnerId, reminderStore) {
+        reminderSessionIds = withContext(Dispatchers.IO) {
+            reminderStore.list(learnerId).map { it.sessionId }.toSet()
+        }
         while (true) {
             val id = learnerId
             if (id != null) {
@@ -328,7 +332,12 @@ internal fun DesktopStudyPlanner(
                                                 )
                                             }
                                         }.onSuccess {
-                                            message = "10-minute reminder saved locally. It appears while Shadecode Student is running; overdue reminders are checked next time you open the app."
+                                            reminderSessionIds = reminderSessionIds + session.id
+                                            message = if (remindAt == now) {
+                                                "Reminder saved locally for this session. It appears while Shadecode Student is running."
+                                            } else {
+                                                "10-minute reminder saved locally. It appears while Shadecode Student is running; overdue reminders are checked next time you open the app."
+                                            }
                                         }.onFailure {
                                             message = "Could not save this study reminder."
                                         }
@@ -336,22 +345,25 @@ internal fun DesktopStudyPlanner(
                                 }
                             },
                         ) { Text("Remind me") }
-                        Button(
-                            enabled = !saving,
-                            onClick = {
-                                scope.launch {
-                                    runCatching {
-                                        withContext(Dispatchers.IO) {
-                                            reminderStore.cancel(learnerId, session.id)
+                        if (session.id in reminderSessionIds) {
+                            Button(
+                                enabled = !saving,
+                                onClick = {
+                                    scope.launch {
+                                        runCatching {
+                                            withContext(Dispatchers.IO) {
+                                                reminderStore.cancel(learnerId, session.id)
+                                            }
+                                        }.onSuccess {
+                                            reminderSessionIds = reminderSessionIds - session.id
+                                            message = "Study reminder cancelled."
+                                        }.onFailure {
+                                            message = "Could not cancel this study reminder."
                                         }
-                                    }.onSuccess {
-                                        message = "Any saved reminder for this session has been cancelled."
-                                    }.onFailure {
-                                        message = "Could not cancel this study reminder."
                                     }
-                                }
-                            },
-                        ) { Text("Cancel reminder") }
+                                },
+                            ) { Text("Cancel reminder") }
+                        }
                         if (session.state == StudySessionState.COMPLETED) {
                             Text("Completed", color = MaterialTheme.colorScheme.primary)
                         } else if (activeTimerSessionId == session.id) {
@@ -551,7 +563,12 @@ internal fun DesktopStudyPlanner(
                                                     )
                                                 }
                                             }.onSuccess {
-                                                message = "10-minute reminder saved locally. It appears while Shadecode Student is running; overdue reminders are checked next time you open the app."
+                                                reminderSessionIds = reminderSessionIds + session.id
+                                                message = if (remindAt == now) {
+                                                    "Reminder saved locally for this session. It appears while Shadecode Student is running."
+                                                } else {
+                                                    "10-minute reminder saved locally. It appears while Shadecode Student is running; overdue reminders are checked next time you open the app."
+                                                }
                                             }.onFailure {
                                                 message = "Could not save this study reminder."
                                             }
@@ -559,22 +576,25 @@ internal fun DesktopStudyPlanner(
                                     }
                                 },
                             ) { Text("Remind me") }
-                            Button(
-                                enabled = !saving,
-                                onClick = {
-                                    scope.launch {
-                                        runCatching {
-                                            withContext(Dispatchers.IO) {
-                                                reminderStore.cancel(learnerId, session.id)
+                            if (session.id in reminderSessionIds) {
+                                Button(
+                                    enabled = !saving,
+                                    onClick = {
+                                        scope.launch {
+                                            runCatching {
+                                                withContext(Dispatchers.IO) {
+                                                    reminderStore.cancel(learnerId, session.id)
+                                                }
+                                            }.onSuccess {
+                                                reminderSessionIds = reminderSessionIds - session.id
+                                                message = "Study reminder cancelled."
+                                            }.onFailure {
+                                                message = "Could not cancel this study reminder."
                                             }
-                                        }.onSuccess {
-                                            message = "Any saved reminder for this session has been cancelled."
-                                        }.onFailure {
-                                            message = "Could not cancel this study reminder."
                                         }
-                                    }
-                                },
-                            ) { Text("Cancel reminder") }
+                                    },
+                                ) { Text("Cancel reminder") }
+                            }
                             if (session.state == StudySessionState.COMPLETED) {
                                 Text("Done", color = MaterialTheme.colorScheme.primary)
                             } else {
