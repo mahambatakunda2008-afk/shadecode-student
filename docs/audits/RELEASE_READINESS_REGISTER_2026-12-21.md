@@ -127,6 +127,20 @@ The metadata-only inventory is committed at [PRODUCTION_ACCOUNT_IDENTITY_SCHEMA_
 
 The current Supabase security lint also reports four finding categories: leaked-password protection disabled (warning), 26 SECURITY DEFINER functions callable by authenticated users (warning, each needs authorization review rather than blanket removal), pg_net installed in public (warning), and 18 RLS-enabled tables with no policies (info, classify as intentionally service-only or broken access). These are live baseline findings, not findings introduced by the unmerged PR #721.
 
+### Production FK, Storage and automation review (read-only, 21 Dec 2026)
+
+A second live metadata pass expanded the account-erasure map beyond identity columns. Full snapshot: [PRODUCTION_ERASURE_FK_STORAGE_AUTOMATION_2026-12-21.md](PRODUCTION_ERASURE_FK_STORAGE_AUTOMATION_2026-12-21.md).
+
+- **100** FK column relationships reference `auth.users`: 76 CASCADE, 15 SET NULL, 4 NO ACTION and 5 RESTRICT.
+- **9 direct NO ACTION / RESTRICT blockers** require deliberate handling before Auth deletion: exam question reviewer, exam result owner, feedback owner, school announcement author, attendance actor and learner, attendance session creator/updater, and role assignment actor.
+- Four private Storage buckets exist: `community-uploads-pending`, `past-papers`, `shadecode-backups`, and `teacher-media`. Exact-key/version deletion and shared-content retention must be implemented through Storage APIs, not broad metadata SQL.
+- Storage ownership is represented through both `owner` and `owner_id`, while path conventions also encode user IDs. Both must be reconciled.
+- Live triggers can enqueue push work, create analytics/Cortex events, sync revisions and update projections after writes. Deletion must fence and drain these effects.
+- Four active pg_cron jobs dispatch push work and enqueue learning engagement/task/streak notifications. No account-deletion worker schedule is present in production.
+- PR #721 remains manual-review only and is not deployed.
+
+No production data, objects, migrations, cron jobs or account state were changed.
+
 ## 6. Critical issue clusters to close
 
 1. **Data trust and production correctness:** authenticated Learn end-to-end acceptance and legacy-client review (the canonical schema/query mismatch appears corrected in current code and recent production evidence), canonical event-store/migration drift, production RLS/RPC grants, answer-key/challenge authorization, learner isolation and production query behaviour.
