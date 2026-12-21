@@ -29,7 +29,7 @@ A PR, a green general CI job, a design document, or an artifact from an earlier 
 
 | Area | Current status | Evidence / remaining acceptance |
 |---|---|---|
-| Web core / production Learn | **Blocked** | General CI and offline-navigation workflows have passed on selected PR heads, but issue #619 is the current open P0 Learn schema/query mismatch tracker. Resolve the live `learn_lessons` schema mismatch and verify the actual deployed web journeys against the production schema. A successful web build is not production acceptance. |
+| Web core / production Learn | **Implemented, verification pending** | Follow-up read-only production evidence posted to #619 on 20 Dec confirms the deployed `learn_lessons` schema and canonical Web/Android query selections now agree; the canonical Web route selects deployed columns, joins subject display names through `subject_id`, and rejects non-UUID lesson IDs. A 24-hour log slice showed no matching Learn schema failures. Remaining acceptance is authenticated Web and Android list/open/generate/save/progress/reopen, legacy-client review, and post-session production-log verification. Do not perform a blind schema change or claim the full Learn journey verified. |
 | Web offline and sync | **Implemented, verification pending** | Offline navigation checks and selected local-first flows exist. Complete learner-facing offline acceptance for lessons, quiz attempts, progress, account switching, retries, idempotency, conflict handling, process restart, and reconnect on supported browsers/devices. |
 | Android build and packaging | **Verified in CI on PR #717 head** | Android App workflow #4760 passed: unit tests, debug APK, signed release APK, Play AAB, signature/package metadata checks, and its emulator install/launch step. These are CI artifacts from that PR head, not a published production release. |
 | Android dedicated emulator smoke | **Blocked / investigate** | Separate Android emulator smoke workflow #587 failed in Android test-runner initialization after ADB/emulator startup errors. Do not treat this as proof of an app-code defect; reconcile the runner failure and obtain a clean repeat. Physical Android device acceptance remains outstanding. |
@@ -90,7 +90,7 @@ The PR itself explicitly leaves media rendering, full OS notification/background
 
 ## 6. Critical issue clusters to close
 
-1. **Data trust and production correctness:** live Learn schema mismatch, canonical event-store/migration drift, production RLS/RPC grants, answer-key/challenge authorization, learner isolation and production query behaviour.
+1. **Data trust and production correctness:** authenticated Learn end-to-end acceptance and legacy-client review (the canonical schema/query mismatch appears corrected in current code and recent production evidence), canonical event-store/migration drift, production RLS/RPC grants, answer-key/challenge authorization, learner isolation and production query behaviour.
 2. **Privacy and account lifecycle:** complete data inventory, user-facing deletion, server-side ownership and re-authentication, retries/cascade coverage, public deletion URL, accurate policy and Play Data Safety alignment.
 3. **Offline integrity:** durable local persistence, account-scoped queues, idempotent replay, version/conflict policy, process-death recovery, reconnect and honest pending-state UI.
 4. **Core learning loop:** generated lesson recovery, source grounding, reliable quiz/exam attempt save/resume, verified marking evidence, mastery transfer and useful next action.
@@ -100,7 +100,7 @@ The PR itself explicitly leaves media rendering, full OS notification/background
 ## 7. Recommended release sequence
 
 ### P0: make the existing product trustworthy
-- Resolve production Learn schema/query mismatch.
+- Complete authenticated Web/Android Learn end-to-end acceptance and legacy-client review; the canonical schema/query mismatch appears corrected in current code and recent production evidence.
 - Complete privacy/data inventory and safe account deletion.
 - Close critical Supabase/RLS/RPC and migration issues.
 - Finish core Learn and exam-attempt persistence/recovery.
