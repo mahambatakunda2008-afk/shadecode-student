@@ -68,6 +68,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: shadecode-student-store-msix-${{ inputs.version }}-${{ inputs.architecture }}
-          path: platform/desktopApp/build/store/*.msix
+          path: |
+            platform/desktopApp/build/store/*.msix
+            platform/desktopApp/build/store/*.msixupload
           if-no-files-found: error
           retention-days: 14
