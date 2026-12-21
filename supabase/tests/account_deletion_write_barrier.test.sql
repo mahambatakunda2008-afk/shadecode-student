@@ -26,7 +26,19 @@ begin
   begin
     insert into public.cortex_events values('23000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','study.completed','{}');
   exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
-  if v_failed <> 4 then raise exception 'Expected four frozen write rejections, got %',v_failed; end if;
+  begin
+    insert into public.subjects values('24000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Late subject');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.learn_lessons values('25000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001',null,'Late lesson',0);
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.project_evidence values('26000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001',null,'Late evidence');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.project_milestones values('27000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001',null,'Late milestone');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  if v_failed <> 8 then raise exception 'Expected eight frozen write rejections, got %',v_failed; end if;
 end $$;
 
 -- B is unaffected.
@@ -36,9 +48,12 @@ do $$ begin
   if not exists(select 1 from public.tasks where id='20000000-0000-0000-0000-000000000003') then raise exception 'Account B was incorrectly blocked'; end if;
 end $$;
 
--- Service-role writers are also fenced unless a private permit is issued in the same transaction.
+-- Service-role writes remain available for active account B.
 select set_config('request.jwt.claim.sub','',false);
 select set_config('request.jwt.claim.role','service_role',false);
+insert into public.tasks values('20000000-0000-0000-0000-000000000006','10000000-0000-0000-0000-000000000002','Service-managed B task',false);
+
+-- Service-role writers are also fenced unless a private permit is issued in the same transaction.
 do $$
 begin
   begin
@@ -51,11 +66,13 @@ end $$;
 
 -- The cleanup permit is bound to this transaction and frozen account. It permits
 -- the trusted cleanup delete, but cannot be used for another account or later txn.
+begin;
 select public.grant_account_deletion_cleanup_permit('10000000-0000-0000-0000-000000000001');
 delete from public.tasks where id='20000000-0000-0000-0000-000000000001';
-do $$ begin
+do $ begin
   if exists(select 1 from public.tasks where id='20000000-0000-0000-0000-000000000001') then raise exception 'Permitted cleanup delete failed'; end if;
-end $$;
+end $;
+commit;
 
 -- A permit for A does not authorize writes for frozen account C.
 select public.freeze_account_for_deletion('10000000-0000-0000-0000-000000000003');
