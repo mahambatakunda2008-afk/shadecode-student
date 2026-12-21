@@ -52,7 +52,6 @@ jobs:
           src/lib/offline/mutationQueue.test.ts
           src/lib/offline/storage.ts
           src/lib/offline/sync.ts
-          src/lib/offline/accountLocalErasure.ts
           src/lib/offline/indexedDb.ts
           src/lib/local-first/db.ts
           src/lib/projects/types.ts
@@ -63,6 +62,5 @@ jobs:
           src/lib/projects/sharedSync.test.ts
           src/lib/projects/recovery.test.ts
           src/lib/cortex/localLearnerMemory.ts
-          src/lib/cortex/localLearnerMemory.test.ts
           "src/app/(app)/projects"
           src/components/projects/ProjectRecoveryPanel.tsx
