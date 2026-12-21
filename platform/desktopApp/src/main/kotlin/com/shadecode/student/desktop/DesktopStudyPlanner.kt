@@ -185,6 +185,7 @@ internal fun DesktopStudyPlanner(
                     if (title.isBlank() || subject.isBlank() || parsedStart == null || parsedDuration == null || parsedDuration !in 1..1440) {
                         message = "Enter a plan name, subject, valid local start time and duration (1–1440 minutes)."
                     } else {
+                        val sessionDuration = parsedDuration ?: 45
                         saving = true
                         scope.launch {
                             try {
@@ -199,7 +200,7 @@ internal fun DesktopStudyPlanner(
                                     subject = subject.trim(),
                                     topic = topic.trim().takeIf { it.isNotBlank() },
                                     startsAtEpochMillis = parsedStart.atZone(zoneId).toInstant().toEpochMilli(),
-                                    durationMinutes = parsedDuration,
+                                    durationMinutes = sessionDuration,
                                 )
                                 val updated = StudyPlanSnapshot(
                                     id = planId,
