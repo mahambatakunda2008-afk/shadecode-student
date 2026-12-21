@@ -23,6 +23,7 @@ internal data class DesktopStudyReminder(
     val startsAtEpochMillis: Long,
     val remindAtEpochMillis: Long,
     val deliveredAtEpochMillis: Long? = null,
+    val claimedAtEpochMillis: Long? = null,
 )
 
 /** Atomic, learner-scoped reminder persistence. Reminders never leave this device. */
@@ -32,59 +33,91 @@ internal class FileStudyReminderStore(private val root: Path) {
         require(reminder.startsAtEpochMillis > reminder.remindAtEpochMillis)
         withFileLock(reminder.learnerId) {
             val records = readUnsafe(reminder.learnerId).associateBy { it.sessionId }.toMutableMap()
-            records[reminder.sessionId] = reminder.copy(deliveredAtEpochMillis = null)
+            records[reminder.sessionId] = reminder.copy(
+                deliveredAtEpochMillis = null,
+                claimedAtEpochMillis = null,
+            )
             writeUnsafe(reminder.learnerId, records.values.toList())
         }
     }
 
-    /** Returns only reminders that are still pending; delivered records remain persisted. */
+    /** Returns reminders not yet delivered, including those held by a live delivery lease. */
     suspend fun list(learnerId: String): List<DesktopStudyReminder> = withContext(Dispatchers.IO) {
         withFileLock(learnerId) { readUnsafe(learnerId).filter { it.deliveredAtEpochMillis == null } }
     }
 
+    /** Returns due reminders that are not currently held by an unexpired delivery lease. */
     suspend fun due(learnerId: String, nowEpochMillis: Long): List<DesktopStudyReminder> =
         withContext(Dispatchers.IO) {
             withFileLock(learnerId) {
-                readUnsafe(learnerId).filter {
-                    it.deliveredAtEpochMillis == null && it.remindAtEpochMillis <= nowEpochMillis
+                readUnsafe(learnerId).filter { reminder ->
+                    reminder.deliveredAtEpochMillis == null &&
+                        reminder.remindAtEpochMillis <= nowEpochMillis &&
+                        reminder.claimedAtEpochMillis.isLeaseExpired(nowEpochMillis)
                 }.sortedBy { it.remindAtEpochMillis }
             }
         }
 
-    /** Atomically claims and marks due reminders so two app processes cannot deliver the same item. */
-    suspend fun claimDue(learnerId: String, nowEpochMillis: Long): List<DesktopStudyReminder> =
-        withContext(Dispatchers.IO) {
-            withFileLock(learnerId) {
-                val records = readUnsafe(learnerId)
-                val due = records.filter {
-                    it.deliveredAtEpochMillis == null && it.remindAtEpochMillis <= nowEpochMillis
-                }.sortedBy { it.remindAtEpochMillis }
-                if (due.isNotEmpty()) {
-                    val dueIds = due.map { it.sessionId }.toSet()
-                    writeUnsafe(
-                        learnerId,
-                        records.map { reminder ->
-                            if (reminder.sessionId in dueIds && reminder.deliveredAtEpochMillis == null) {
-                                reminder.copy(deliveredAtEpochMillis = nowEpochMillis)
-                            } else reminder
-                        },
-                    )
-                }
-                due
+    /**
+     * Atomically leases due reminders. A crashed delivery process cannot strand a reminder:
+     * the lease expires and another process may claim it. Delivery must be acknowledged with
+     * [markDelivered] only after the user-facing notification has been accepted.
+     */
+    suspend fun claimDue(
+        learnerId: String,
+        nowEpochMillis: Long,
+        leaseDurationMillis: Long = DEFAULT_CLAIM_LEASE_MILLIS,
+    ): List<DesktopStudyReminder> = withContext(Dispatchers.IO) {
+        require(leaseDurationMillis > 0L)
+        withFileLock(learnerId) {
+            val records = readUnsafe(learnerId)
+            val due = records.filter { reminder ->
+                reminder.deliveredAtEpochMillis == null &&
+                    reminder.remindAtEpochMillis <= nowEpochMillis &&
+                    reminder.claimedAtEpochMillis.isLeaseExpired(nowEpochMillis, leaseDurationMillis)
+            }.sortedBy { it.remindAtEpochMillis }
+            if (due.isNotEmpty()) {
+                val dueIds = due.map { it.sessionId }.toSet()
+                writeUnsafe(
+                    learnerId,
+                    records.map { reminder ->
+                        if (reminder.sessionId in dueIds && reminder.deliveredAtEpochMillis == null) {
+                            reminder.copy(claimedAtEpochMillis = nowEpochMillis)
+                        } else reminder
+                    },
+                )
             }
+            due
         }
+    }
 
+    /** Acknowledges successful display and releases the delivery lease. */
     suspend fun markDelivered(learnerId: String, sessionId: String, deliveredAtEpochMillis: Long) =
         withContext(Dispatchers.IO) {
             withFileLock(learnerId) {
                 val records = readUnsafe(learnerId).map {
                     if (it.sessionId == sessionId && it.deliveredAtEpochMillis == null) {
-                        it.copy(deliveredAtEpochMillis = deliveredAtEpochMillis)
+                        it.copy(
+                            deliveredAtEpochMillis = deliveredAtEpochMillis,
+                            claimedAtEpochMillis = null,
+                        )
                     } else it
                 }
                 writeUnsafe(learnerId, records)
             }
         }
+
+    /** Releases a failed delivery attempt immediately instead of waiting for lease expiry. */
+    suspend fun releaseClaim(learnerId: String, sessionId: String) = withContext(Dispatchers.IO) {
+        withFileLock(learnerId) {
+            val records = readUnsafe(learnerId).map {
+                if (it.sessionId == sessionId && it.deliveredAtEpochMillis == null) {
+                    it.copy(claimedAtEpochMillis = null)
+                } else it
+            }
+            writeUnsafe(learnerId, records)
+        }
+    }
 
     suspend fun cancel(learnerId: String, sessionId: String) = withContext(Dispatchers.IO) {
         withFileLock(learnerId) {
@@ -108,6 +141,9 @@ internal class FileStudyReminderStore(private val root: Path) {
                     remindAtEpochMillis = item.getLong("remindAtEpochMillis"),
                     deliveredAtEpochMillis = if (item.isNull("deliveredAtEpochMillis")) null
                         else item.getLong("deliveredAtEpochMillis"),
+                    // Older reminder files do not contain a claim timestamp; they remain pending.
+                    claimedAtEpochMillis = if (!item.has("claimedAtEpochMillis") || item.isNull("claimedAtEpochMillis")) null
+                        else item.getLong("claimedAtEpochMillis"),
                 )
             }
         } catch (error: Exception) {
@@ -130,7 +166,8 @@ internal class FileStudyReminderStore(private val root: Path) {
                 .put("title", record.title)
                 .put("startsAtEpochMillis", record.startsAtEpochMillis)
                 .put("remindAtEpochMillis", record.remindAtEpochMillis)
-                .put("deliveredAtEpochMillis", record.deliveredAtEpochMillis ?: JSONObject.NULL))
+                .put("deliveredAtEpochMillis", record.deliveredAtEpochMillis ?: JSONObject.NULL)
+                .put("claimedAtEpochMillis", record.claimedAtEpochMillis ?: JSONObject.NULL))
         }
         val target = path(learnerId)
         Files.createDirectories(target.parent)
@@ -162,8 +199,12 @@ internal class FileStudyReminderStore(private val root: Path) {
     private fun path(learnerId: String) = root.resolve("${digest(learnerId)}.json")
 
     private companion object {
+        const val DEFAULT_CLAIM_LEASE_MILLIS = 60_000L
         val processLocks = ConcurrentHashMap<Path, ReentrantLock>()
     }
+
+    private fun Long?.isLeaseExpired(nowEpochMillis: Long, leaseDurationMillis: Long = DEFAULT_CLAIM_LEASE_MILLIS): Boolean =
+        this == null || nowEpochMillis - this >= leaseDurationMillis
 
     private fun digest(value: String) = MessageDigest.getInstance("SHA-256")
         .digest(value.toByteArray(Charsets.UTF_8))
