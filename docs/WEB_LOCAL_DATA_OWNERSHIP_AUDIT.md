@@ -20,6 +20,7 @@ This is an implementation audit, not a claim that every browser-managed copy or 
 | Cortex Verify result cache | Exact `userId` index | `clearCachedVerifyResults(userId)`; cache mutations use the shared write barrier | Owner-scoped |
 | Cortex Verify learner model | Account-specific localStorage key: `shadecode:cortex:verify-learner-model:v1:<encoded-userId>` | `clearVerifyLearnerModel(userId)`; reads/writes are blocked while erasure is pending | Owner-scoped |
 | Exam workspace recovery cache | Account-specific key: `shadecode-exam-workspace:<userId>` | Exact key removed and verified by local erasure coordinator | Owner-scoped |
+| Original exam paper blobs | Exact `userId` field and owner index | `clearExamPaperBlobs(userId)`; save/delete operations use the shared write barrier | Owner-scoped |
 | Offline papers | Exact owner argument and barrier-protected writes | Owner-scoped paper cleanup | Owner-scoped |
 | Dashboard read cache | Account ID embedded in each cache key: `shadecode:dashboard-cache:v1:<userId>:<slice>` | `clearDashboardCache(userId)` removes only exact-prefix keys | Owner-scoped |
 | Project Studio local projects | `ownerId` field and IndexedDB owner indexes | Exact-owner cleanup in both Project Studio stores | Owner-scoped |
@@ -40,6 +41,9 @@ The following formats do not carry a trustworthy account owner. They must not be
 - Legacy unscoped Cortex learner-memory key. The separate Verify learner model is account-keyed and included in cleanup.
 - Any ownerless legacy mutation queue entries.
 - Browser-managed backups outside the application's verified ownership boundary.
+- StudySpace work objects and sessions: current IndexedDB records have no owner field or owner index, so preserve them pending an explicit ownership migration.
+- ShadeNet research-memory records: records can contain learner notes and personal research context but currently have no owner field or owner index; preserve them until ownership can be established safely.
+- Cortex runtime localStorage cache: the cache uses one global key and its complete key-to-user data flow has not yet been traced; preserve it pending call-site review.
 
 A separate review-and-import flow is required before any ownerless project or learning data can be attached to an account.
 
@@ -54,7 +58,9 @@ The primary durable sync path in `src/lib/offline/mutationQueue.ts` is a differe
 ## Remaining audit work
 
 1. Complete a repository-wide call-site trace for the legacy `syncQueue.ts` exports, including dynamic imports and indirect re-exports.
-2. Continue scanning the remaining browser persistence modules and confirm any new owner-indexed stores are included in the coordinator.
+2. Design safe owner migrations for StudySpace work/session records and ShadeNet research-memory records before adding them to account erasure.
+3. Trace Cortex runtime cache keys to determine whether any entries contain account-specific data.
+4. Continue scanning the remaining browser persistence modules and confirm any new owner-indexed stores are included in the coordinator.
 3. Continue checking less-obvious browser stores and ensure each newly discovered owner-scoped store is included in `eraseAccountLocalData(userId)` with an exact-owner cleanup primitive.
 4. Keep server-side deletion, storage-object ownership, browser backups and any external provider data as separate inventory tracks. This browser-local audit does not certify those systems.
 
