@@ -63,7 +63,7 @@ internal class WindowsScheduledReminderScheduler(
             "-TaskName", taskName, "-PayloadPath", payload.toString(),
         ))
         Files.deleteIfExists(payload)
-        Files.deleteIfExists(markerPath(taskName))
+        Files.deleteIfExists(markerPathFor(taskName))
     }
 
     fun reconcile(reminders: List<DesktopStudyReminder>) {
