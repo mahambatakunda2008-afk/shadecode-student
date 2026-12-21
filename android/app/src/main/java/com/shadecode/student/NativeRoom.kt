@@ -405,6 +405,17 @@ abstract class NativeDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Close the account's Room handle before deleting its isolated database file.
+         * The legacy shared database is deliberately never touched here.
+         */
+        fun eraseAccountDatabase(context: Context, accountId: String): Boolean {
+            require(accountId.isNotBlank()) { "A learner account is required for local erasure." }
+            val name = databaseName(accountId)
+            instances.remove(name)?.close()
+            return context.applicationContext.deleteDatabase(name)
+        }
+
         fun appContext(): Context = requireNotNull(applicationContext) { "Native database has not been initialized." }
     }
 }
