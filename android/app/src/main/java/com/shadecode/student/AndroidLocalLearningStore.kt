@@ -18,16 +18,19 @@ import org.json.JSONObject
 class AndroidLocalLearningStore private constructor(
     private val learnerId: String,
     private val database: NativeDatabase,
+    private val scheduleSync: (() -> Unit)?,
 ) : LocalLearningStore {
 
     constructor(context: Context, learnerId: String) : this(
         requireLearnerId(learnerId),
         NativeDatabase.get(context.applicationContext, learnerId),
+        { NativeSyncWorker.schedule(context.applicationContext) },
     )
 
     internal constructor(database: NativeDatabase, learnerId: String, inMemoryTestDatabase: Boolean) : this(
         requireLearnerId(learnerId),
         database,
+        null,
     ) {
         require(inMemoryTestDatabase) { "The secondary constructor is reserved for isolated tests." }
     }
@@ -76,6 +79,7 @@ class AndroidLocalLearningStore private constructor(
             } else {
                 maxOf(previous?.progress ?: 0f, progress.progress).coerceIn(0f, 1f)
             }
+            val nextRevision = maxOf(previous?.revision ?: 0L, progress.revision) + 1L
             database.progress().save(
                 NativeLessonProgressEntity(
                     accountId = learnerId,
@@ -90,11 +94,26 @@ class AndroidLocalLearningStore private constructor(
                         previous?.updatedAt ?: 0L,
                     ),
                     lastSectionId = progress.lastSectionId ?: previous?.lastSectionId,
-                    revision = maxOf(previous?.revision ?: 0L, progress.revision) + 1L,
+                    revision = nextRevision,
                     syncPending = true,
                 ),
             )
+            // The progress snapshot and its upload instruction are committed in
+            // the same Room transaction. A crash cannot leave one without the other.
+            database.sync().enqueueIfAbsent(
+                NativePendingSyncEntity(
+                    operation = "lesson_progress",
+                    accountId = learnerId,
+                    operationId = "lesson-progress:${progress.lessonId}:$nextRevision",
+                    payload = JSONObject()
+                        .put("lessonId", progress.lessonId)
+                        .put("progress", monotonicProgress)
+                        .put("revision", nextRevision)
+                        .toString(),
+                ),
+            )
         }
+        scheduleSync?.invoke()
     }
 
     override suspend fun getProgress(learnerId: String, lessonId: String): LearningProgress? {
