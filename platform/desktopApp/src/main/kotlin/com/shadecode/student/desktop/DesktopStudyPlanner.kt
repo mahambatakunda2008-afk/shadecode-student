@@ -336,6 +336,22 @@ internal fun DesktopStudyPlanner(
                                 }
                             },
                         ) { Text("Remind me") }
+                        Button(
+                            enabled = !saving,
+                            onClick = {
+                                scope.launch {
+                                    runCatching {
+                                        withContext(Dispatchers.IO) {
+                                            reminderStore.cancel(learnerId, session.id)
+                                        }
+                                    }.onSuccess {
+                                        message = "Any saved reminder for this session has been cancelled."
+                                    }.onFailure {
+                                        message = "Could not cancel this study reminder."
+                                    }
+                                }
+                            },
+                        ) { Text("Cancel reminder") }
                         if (session.state == StudySessionState.COMPLETED) {
                             Text("Completed", color = MaterialTheme.colorScheme.primary)
                         } else if (activeTimerSessionId == session.id) {
@@ -543,6 +559,22 @@ internal fun DesktopStudyPlanner(
                                     }
                                 },
                             ) { Text("Remind me") }
+                            Button(
+                                enabled = !saving,
+                                onClick = {
+                                    scope.launch {
+                                        runCatching {
+                                            withContext(Dispatchers.IO) {
+                                                reminderStore.cancel(learnerId, session.id)
+                                            }
+                                        }.onSuccess {
+                                            message = "Any saved reminder for this session has been cancelled."
+                                        }.onFailure {
+                                            message = "Could not cancel this study reminder."
+                                        }
+                                    }
+                                },
+                            ) { Text("Cancel reminder") }
                             if (session.state == StudySessionState.COMPLETED) {
                                 Text("Done", color = MaterialTheme.colorScheme.primary)
                             } else {
