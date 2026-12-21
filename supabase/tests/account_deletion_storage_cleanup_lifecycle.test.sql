@@ -1,5 +1,22 @@
 \set ON_ERROR_STOP on
 
+-- Privileged lifecycle functions must never be callable by client roles.
+do $
+begin
+  if has_function_privilege('anon', 'public.finalize_account_deletion_storage_cleanup(bigint,text)', 'EXECUTE')
+     or has_function_privilege('authenticated', 'public.finalize_account_deletion_storage_cleanup(bigint,text)', 'EXECUTE')
+     or has_function_privilege('anon', 'public.purge_expired_account_deletion_storage_audit(integer)', 'EXECUTE')
+     or has_function_privilege('authenticated', 'public.purge_expired_account_deletion_storage_audit(integer)', 'EXECUTE') then
+    raise exception 'A client role can execute a privileged Storage cleanup function';
+  end if;
+
+  if not has_function_privilege('service_role', 'public.finalize_account_deletion_storage_cleanup(bigint,text)', 'EXECUTE')
+     or not has_function_privilege('service_role', 'public.purge_expired_account_deletion_storage_audit(integer)', 'EXECUTE') then
+    raise exception 'The trusted service role is missing required lifecycle function access';
+  end if;
+end
+$;
+
 insert into auth.users(id) values
  ('70000000-0000-0000-0000-000000000001'),
  ('70000000-0000-0000-0000-000000000002');
@@ -26,7 +43,9 @@ begin
 end
 $$;
 
--- Simulate a separately authorised Storage API deletion of A's exact object.
+-- Fixture-only simulation: this isolated PostgreSQL test cannot call the Storage API.
+-- Remove the fixture metadata row to model the state after a separately authorised
+-- Storage API deletion. Never use SQL against storage.objects to delete production files.
 delete from storage.objects
  where bucket_id='teacher-media'
    and name='70000000-0000-0000-0000-000000000001/tutorial-a/media.png';
