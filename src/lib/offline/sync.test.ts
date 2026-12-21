@@ -81,7 +81,9 @@ describe("account erasure sync quiescence", () => {
     expect(source).toContain("async pauseForAccountErasure(ownerId: string)");
     expect(source).toContain("this.pausedOwners.add(ownerId)");
     expect(source).toContain("mutationQueue.pauseOwner(ownerId)");
-    expect(source).toContain("if (auth?.user.id === ownerId && this.activeSyncPromise) await this.activeSyncPromise");
+    expect(source).toContain("if (!auth || auth.user.id !== ownerId)");
+    expect(source).toContain("Account erasure owner does not match the active authenticated account");
+    expect(source).toContain("if (this.activeSyncPromise) await this.activeSyncPromise");
     expect(source).toContain("this.pausedOwners.has(initialAuth.user.id)");
     expect(source).toContain("resumeAfterAccountErasure(ownerId: string)");
     expect(source).toContain("mutationQueue.resumeOwner(ownerId)");
