@@ -49,6 +49,7 @@ internal fun DesktopStudyPlanner(
     quickStore: FileStudyPlanStore,
     cloudRepository: DesktopStudyPlanRepository?,
     reminderStore: FileStudyReminderStore,
+    windowsReminderScheduler: WindowsScheduledReminderScheduler?,
 ) {
     val scope = rememberCoroutineScope()
     val formatter = remember { DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm") }
@@ -82,8 +83,12 @@ internal fun DesktopStudyPlanner(
     }
 
     LaunchedEffect(learnerId, reminderStore) {
-        reminderSessionIds = withContext(Dispatchers.IO) {
-            reminderStore.list(learnerId).map { it.sessionId }.toSet()
+        val pendingReminders = withContext(Dispatchers.IO) { reminderStore.list(learnerId) }
+        reminderSessionIds = pendingReminders.map { it.sessionId }.toSet()
+        runCatching {
+            withContext(Dispatchers.IO) { windowsReminderScheduler?.reconcile(pendingReminders) }
+        }.onFailure {
+            message = "Some Windows reminders could not be re-registered. They remain saved on this device."
         }
         while (true) {
             val id = learnerId
@@ -339,27 +344,31 @@ internal fun DesktopStudyPlanner(
                                 } else {
                                     val remindAt = maxOf(now, session.startsAtEpochMillis - 10L * 60L * 1000L)
                                     scope.launch {
-                                        runCatching {
-                                            withContext(Dispatchers.IO) {
-                                                reminderStore.schedule(
-                                                    DesktopStudyReminder(
-                                                        learnerId = learnerId,
-                                                        sessionId = session.id,
-                                                        title = "${session.subject}: ${session.topic ?: session.title}",
-                                                        startsAtEpochMillis = session.startsAtEpochMillis,
-                                                        remindAtEpochMillis = remindAt,
-                                                    ),
-                                                )
-                                            }
-                                        }.onSuccess {
-                                            reminderSessionIds = reminderSessionIds + session.id
-                                            message = if (remindAt == now) {
-                                                "Reminder saved locally for this session. It appears while Shadecode Student is running."
-                                            } else {
-                                                "10-minute reminder saved locally. It appears while Shadecode Student is running; overdue reminders are checked next time you open the app."
-                                            }
-                                        }.onFailure {
+                                        val reminder = DesktopStudyReminder(
+                                            learnerId = learnerId,
+                                            sessionId = session.id,
+                                            title = "${session.subject}: ${session.topic ?: session.title}",
+                                            startsAtEpochMillis = session.startsAtEpochMillis,
+                                            remindAtEpochMillis = remindAt,
+                                        )
+                                        val saved = runCatching {
+                                            withContext(Dispatchers.IO) { reminderStore.schedule(reminder) }
+                                        }
+                                        if (saved.isFailure) {
                                             message = "Could not save this study reminder."
+                                        } else {
+                                            reminderSessionIds = reminderSessionIds + session.id
+                                            val osSchedule = runCatching {
+                                                withContext(Dispatchers.IO) { windowsReminderScheduler?.schedule(reminder) }
+                                            }
+                                            message = when {
+                                                windowsReminderScheduler == null ->
+                                                    "Reminder saved locally. It will appear while Shadecode Student is running."
+                                                osSchedule.isSuccess ->
+                                                    "Windows reminder scheduled. Windows may defer it while the PC is asleep or you are signed out."
+                                                else ->
+                                                    "Reminder saved locally, but Windows could not schedule its background notification. It will still be checked while the app is running."
+                                            }
                                         }
                                     }
                                 }
@@ -372,13 +381,14 @@ internal fun DesktopStudyPlanner(
                                     scope.launch {
                                         runCatching {
                                             withContext(Dispatchers.IO) {
+                                                windowsReminderScheduler?.cancel(learnerId, session.id)
                                                 reminderStore.cancel(learnerId, session.id)
                                             }
                                         }.onSuccess {
                                             reminderSessionIds = reminderSessionIds - session.id
                                             message = "Study reminder cancelled."
                                         }.onFailure {
-                                            message = "Could not cancel this study reminder."
+                                            message = "Could not fully cancel this study reminder. Check the reminder again before relying on it."
                                         }
                                     }
                                 },
@@ -409,6 +419,7 @@ internal fun DesktopStudyPlanner(
                                             }
                                             val reminderCancelled = runCatching {
                                                 withContext(Dispatchers.IO) {
+                                                    windowsReminderScheduler?.cancel(learnerId, session.id)
                                                     reminderStore.cancel(learnerId, session.id)
                                                 }
                                             }.isSuccess
