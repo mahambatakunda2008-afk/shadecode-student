@@ -22,6 +22,10 @@ on:
       - "src/app/(app)/projects/**"
       - ".github/workflows/account-deletion-local-erasure.yml"
 
+concurrency:
+  group: account-deletion-local-erasure-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
