@@ -6,7 +6,7 @@ do $barrier$
 declare
   v_table text;
 begin
-  foreach v_table in array array['tasks','subjects','learn_lessons','projects','project_evidence','project_milestones','focus_sessions','cortex_events','topic_mastery','canonical_learning_projection_ledger','learner_curriculum_objective_progress','recommendation_cache_versions','recommendation_cache_invalidation_events','learner_curriculum_assessment_attempts','lesson_activity_events','lesson_notes','lesson_quiz_attempts','generated_lessons','learner_baseline_attempts','lesson_prerequisites','learner_baseline_response_operations','cortex_verify_intervention_assessment_links','cortex_verify_intervention_receipts','native_lesson_changes','academic_contexts','daily_focus','study_plans','cortex_memory','user_cortex','learning_events','learning_signals','learner_brain_events','user_careers','user_past_paper_state','user_question_attempts','user_saved_questions','paper_learning_attempts','paper_learning_sessions','paper_learning_transfer_questions','exam_submission_ledger','exam_result_questions','native_exam_attempts','native_exam_papers','cortex_generation_jobs','native_ai_generation_limits','app_notifications','push_device_tokens','notification_preferences','user_achievements','revision_queue','revisions','learning_paths','platform_channel_identities','platform_channel_link_codes','user_profiles','insights','primary_activity_progress','lesson_votes','exam_logs','generated_course_drafts','sync_revisions','exam_mastery_projection_ledger','cortex_insights','study_topics','timetable','daily_challenges','exams','exam_results','ai_usage_logs','export_logs','feedback','survey_responses','traction_events','insights_archive','challenge_attempts','platform_channel_message_receipts']
+  foreach v_table in array array['tasks','subjects','learn_lessons','projects','project_evidence','project_milestones','focus_sessions','cortex_events','topic_mastery','canonical_learning_projection_ledger','learner_curriculum_objective_progress','recommendation_cache_versions','recommendation_cache_invalidation_events','learner_curriculum_assessment_attempts','lesson_activity_events','lesson_notes','lesson_quiz_attempts','generated_lessons','learner_baseline_attempts','lesson_prerequisites','learner_baseline_response_operations','cortex_verify_intervention_assessment_links','cortex_verify_intervention_receipts','native_lesson_changes','academic_contexts','daily_focus','study_plans','cortex_memory','user_cortex','learning_events','learning_signals','learner_brain_events','user_careers','user_past_paper_state','user_question_attempts','user_saved_questions','paper_learning_attempts','paper_learning_sessions','paper_learning_transfer_questions','exam_submission_ledger','exam_result_questions','native_exam_attempts','native_exam_papers','cortex_generation_jobs','native_ai_generation_limits','app_notifications','push_device_tokens','notification_preferences','user_achievements','revision_queue','revisions','learning_paths','platform_channel_identities','platform_channel_link_codes','user_profiles','insights','primary_activity_progress','lesson_votes','exam_logs','generated_course_drafts','sync_revisions','exam_mastery_projection_ledger','cortex_insights','study_topics','timetable','daily_challenges','exams','exam_results','ai_usage_logs','export_logs','feedback','survey_responses','traction_events','insights_archive','challenge_attempts','platform_channel_message_receipts','ai_anomalies']
   loop
     if has_table_privilege('anon','public.'||v_table,'TRUNCATE')
       or has_table_privilege('authenticated','public.'||v_table,'TRUNCATE')
@@ -25,6 +25,19 @@ begin
       and a.privilege_type='TRUNCATE'
   ) then
     raise exception 'A public-schema default privilege still grants TRUNCATE';
+  end if;
+end $barrier$;
+
+do $barrier$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='ai_anomalies'
+      and policyname='Admins can manage ai_anomalies'
+      and qual ilike '%has_role%'
+      and with_check ilike '%has_role%'
+  ) then
+    raise exception 'ai_anomalies admin-only RLS policy was not repaired';
   end if;
 end $barrier$;
 
@@ -416,9 +429,12 @@ begin
     insert into public.platform_channel_message_receipts(id,channel,external_message_id,external_user_id,phone_number_id) values('56300000-0000-0000-0000-000000000001','whatsapp','late-A','external-A','phone-id');
   exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
   begin
+    insert into public.ai_anomalies(id,user_id,description) values('54100000-0000-0000-0000-000000000025','10000000-0000-0000-0000-000000000001','Frozen anomaly');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
     update public.platform_channel_message_receipts set response_text='late update' where id='56200000-0000-0000-0000-000000000001';
   exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
-  if v_failed<>6 then raise exception 'Expected six service-role nullable-owner rejections, got %',v_failed; end if;
+  if v_failed<>7 then raise exception 'Expected seven service-role nullable-owner rejections, got %',v_failed; end if;
 end $barrier$;
 
 -- The text-keyed exam log path must reject frozen inserts, updates and deletes,
