@@ -90,7 +90,26 @@ However, **three live NO ACTION relationships are not addressed by any migration
 
 These constraints can prevent the final Auth delete from succeeding. They are not merely future polish. Add dedicated migrations, tests and ownership/retention decisions before treating the backend foundation as migration-complete.
 
-## 5. Storage cleanup queue retention gap
+## 5. Implemented a targeted reviewer-attribution fix on PR #721
+
+I added a small migration and an isolated PostgreSQL contract test to the existing PR branch:
+
+- `supabase/migrations/20261220310000_exam_question_proposal_reviewer_retention.sql`
+- `supabase/tests/fixtures/account_deletion_exam_question_proposal_reviewer_schema.sql`
+- `supabase/tests/account_deletion_exam_question_proposal_reviewer.test.sql`
+- `.github/workflows/account-deletion-exam-question-proposal-reviewer-retention.yml`
+
+The migration changes only `exam_question_topic_proposals.reviewer_id` to `ON DELETE SET NULL`. It preserves the proposal, evidence, review status and timestamp, and clears only the departing reviewer's direct Auth reference. The test verifies that the proposal and evidence remain and an unrelated reviewer's attribution is unchanged.
+
+The workflow was observed queued on PR head `d29020d0ec3f901886df99cb041ceefbfd6f4f9d`. **This change is not yet CI-verified.** Do not merge based on the presence of the workflow alone.
+
+Two direct NO ACTION blockers remain without a migration in this PR:
+- `exam_results.user_id`
+- `feedback.user_id`
+
+Both are nullable in production, but their retention/de-identification treatment requires a product/privacy decision. Exam scores and feedback text may remain personal or identifying even after the user ID is cleared, so I have deliberately not guessed a destructive or retention policy.
+
+## 6. Storage cleanup queue retention gap
 
 The teacher-tutorial retention migration creates `private.account_deletion_storage_cleanup` with raw `account_id` and exact `object_name` fields. The Auth BEFORE DELETE trigger inserts pending/manual-review entries for teacher-media objects and deletes draft tutorial rows, but this migration does not define a post-cleanup retention/erasure policy for those queue rows.
 
