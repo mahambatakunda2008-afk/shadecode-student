@@ -206,6 +206,36 @@ select set_config('request.jwt.claim.role','authenticated',false);
 
 -- Freeze A, then prove all operation types are rejected across the first-tranche tables.
 select public.freeze_account_for_deletion('10000000-0000-0000-0000-000000000001');
+do $barrier$
+declare v_failed boolean:=false;
+begin
+  begin
+    perform public.lock_active_account_for_write();
+  exception when others then
+    if sqlerrm='Account is frozen' then v_failed:=true; else raise; end if;
+  end;
+  if not v_failed then raise exception 'Frozen account write-lock helper did not reject A'; end if;
+end $barrier$;
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+select public.lock_active_account_for_write();
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+
+-- All shared school/institution mutation RPCs must enter through the same actor lock.
+do $barrier$
+declare v_count integer;
+begin
+  select count(*) into v_count
+  from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+  where n.nspname='public'
+    and p.proname = any(array[
+      'create_institution_group','create_school_institution','set_institution_group_member',
+      'set_institution_member','publish_school_announcement','save_school_attendance',
+      'start_teacher_learner_conversation','reply_teacher_learner_conversation',
+      'mark_teacher_learner_messages_read','redeem_teacher_invite'
+    ])
+    and pg_get_functiondef(p.oid) like '%perform public.lock_active_account_for_write()%';
+  if v_count<>10 then raise exception 'Expected all ten shared write RPCs to use the account lifecycle lock, found %',v_count; end if;
+end $barrier$;
 
 -- Service-role writers cannot recreate a frozen account's relationship rows.
 select set_config('request.jwt.claim.sub','',false);
