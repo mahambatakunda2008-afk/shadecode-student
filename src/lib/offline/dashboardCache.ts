@@ -51,7 +51,9 @@ export interface DashboardCacheResult<T> {
 
 export function loadDashboardCache<T>(userId: string, slice: string): DashboardCacheResult<T> | null {
   if (typeof window === "undefined") return null;
+  if (!userId || userId.trim() !== userId) return null;
   try {
+    if (isAccountErasurePending(userId)) return null;
     const raw = window.localStorage.getItem(keyFor(userId, slice));
     if (!raw) return null;
     const envelope = JSON.parse(raw) as CacheEnvelope<T>;
