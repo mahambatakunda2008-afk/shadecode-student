@@ -33,10 +33,13 @@ internal object DesktopAccountErasure {
         reminderStore: FileStudyReminderStore,
         credentialVault: ProtectedCredentialVault?,
         sessionProvider: SupabaseDesktopSessionProvider?,
+        operationGate: DesktopLearnerOperationGate,
         quiesceSync: suspend (String) -> Boolean,
     ): DesktopAccountErasureReport {
         require(learnerId.isNotBlank()) { "Learner id must not be blank" }
-        val quiesced = runCatching { quiesceSync(learnerId) }.getOrDefault(false)
+        val operationsQuiesced = runCatching { operationGate.quiesce(learnerId) }.getOrDefault(false)
+        val syncQuiesced = operationsQuiesced && runCatching { quiesceSync(learnerId) }.getOrDefault(false)
+        val quiesced = operationsQuiesced && syncQuiesced
         if (!quiesced) {
             return DesktopAccountErasureReport(
                 learnerId, false, 0, 0, false, false,
