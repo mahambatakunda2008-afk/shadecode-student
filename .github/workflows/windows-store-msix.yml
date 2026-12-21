@@ -51,13 +51,19 @@ jobs:
         run: gradle :shared:allTests :desktopApp:test :desktopApp:createDistributable --no-daemon
       - name: Build and validate unsigned MSIX
         shell: pwsh
+        env:
+          STORE_IDENTITY_NAME: ${{ inputs.identity_name }}
+          STORE_PUBLISHER: ${{ inputs.publisher }}
+          STORE_PUBLISHER_DISPLAY_NAME: ${{ inputs.publisher_display_name }}
+          STORE_VERSION: ${{ inputs.version }}
+          STORE_ARCHITECTURE: ${{ inputs.architecture }}
         run: |
           ./platform/windows-store/Build-StorePackage.ps1 `
-            -IdentityName "${{ inputs.identity_name }}" `
-            -Publisher "${{ inputs.publisher }}" `
-            -PublisherDisplayName "${{ inputs.publisher_display_name }}" `
-            -Version "${{ inputs.version }}" `
-            -Architecture "${{ inputs.architecture }}"
+            -IdentityName "$env:STORE_IDENTITY_NAME" `
+            -Publisher "$env:STORE_PUBLISHER" `
+            -PublisherDisplayName "$env:STORE_PUBLISHER_DISPLAY_NAME" `
+            -Version "$env:STORE_VERSION" `
+            -Architecture "$env:STORE_ARCHITECTURE"
       - name: Upload unsigned Store package
         uses: actions/upload-artifact@v4
         with:
