@@ -265,9 +265,14 @@ describe("lesson page cache isolation", () => {
       const cache = await cachesMock.api.open(name);
       await cache.put(`${ORIGIN}/private-item`, new Response("account data"));
     }
-    await fire("message", { data: { type: "CLEAR_ACCOUNT_DATA" } });
+    const acknowledgements: unknown[] = [];
+    await fire("message", {
+      data: { type: "CLEAR_ACCOUNT_DATA" },
+      ports: [{ postMessage: (message: unknown) => acknowledgements.push(message) }],
+    });
     expect([...cachesMock.stores.keys()].sort()).toEqual(["shadecode-static-v9"]);
     expect(await cachesMock.api.match(`${ORIGIN}/private-item`)).toBeUndefined();
+    expect(acknowledgements).toEqual([{ type: "ACCOUNT_DATA_CLEARED" }]);
   });
 
   it("rejects non-lesson and unsafe warm requests", async () => {
