@@ -9,6 +9,11 @@ import {
 } from "./research-memory";
 import type { SourceAssessment } from "./source-assessment";
 
+vi.mock("@/lib/offline/accountWriteBarrier", () => ({
+  isAccountErasurePending: () => false,
+  withAccountDataWriteLock: (_owner: string, operation: () => Promise<unknown>) => operation(),
+}));
+
 const assessment: SourceAssessment = {
   authority: "academic-institution",
   authorityReason: "Academic-domain signal only.",
