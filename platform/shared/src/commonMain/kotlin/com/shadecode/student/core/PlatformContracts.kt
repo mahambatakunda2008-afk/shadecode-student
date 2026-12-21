@@ -35,6 +35,8 @@ data class CachedLesson(
     val content: String,
     val contentVersion: String,
     val cachedAtEpochMillis: Long,
+    /** Subject ownership for native catalogues; legacy stores may use the uncategorised bucket. */
+    val subjectId: String = "uncategorized",
 ) {
     init {
         require(learnerId.isNotBlank()) { "Cached lesson must belong to a learner" }
