@@ -2,7 +2,7 @@ name: Account deletion storage cleanup lifecycle contract
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, integration/account-erasure-clean-main]
     paths:
       - "supabase/migrations/20261220250000_teacher_tutorial_deletion_retention.sql"
       - "supabase/migrations/20261221300000_account_deletion_storage_cleanup_lifecycle.sql"
@@ -40,17 +40,17 @@ jobs:
           echo "POSTGRES_CONTAINER=$POSTGRES_CONTAINER" >> "$GITHUB_ENV"
       - name: Prepare pre-migration schema fixture
         run: |
-          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \\
+          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
             < supabase/tests/fixtures/account_deletion_teacher_tutorial_retention_schema.sql
       - name: Apply teacher tutorial retention migration
         run: |
-          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \\
+          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
             < supabase/migrations/20261220250000_teacher_tutorial_deletion_retention.sql
       - name: Apply storage cleanup lifecycle migration
         run: |
-          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \\
+          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
             < supabase/migrations/20261221300000_account_deletion_storage_cleanup_lifecycle.sql
       - name: Verify storage cleanup lifecycle
         run: |
-          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \\
+          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
             < supabase/tests/account_deletion_storage_cleanup_lifecycle.test.sql
