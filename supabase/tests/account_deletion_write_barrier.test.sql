@@ -95,4 +95,35 @@ begin
   end;
 end $$;
 
+-- Direct REST-style write and freeze serialize on the same account lock.
+select dblink_connect('direct_writer','host=127.0.0.1 port=5432 dbname=shadecode_test user=postgres password=postgres');
+select dblink_send_query('direct_writer',
+  $with claim as materialized (
+      select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000004',false),
+             set_config('request.jwt.claim.role','authenticated',false),
+             set_config('test.direct_write_delay','on',false)
+    )
+    insert into public.tasks(id,user_id,title)
+    select '20000000-0000-0000-0000-000000000007','10000000-0000-0000-0000-000000000004','Direct in-flight task'
+    from claim returning id$
+);
+select pg_sleep(0.25);
+select public.freeze_account_for_deletion('10000000-0000-0000-0000-000000000004');
+select * from dblink_get_result('direct_writer') as t(id uuid);
+select dblink_disconnect('direct_writer');
+do $ begin
+  if not exists(select 1 from public.tasks where id='20000000-0000-0000-0000-000000000007') then raise exception 'In-flight direct write did not commit before freeze'; end if;
+  if not exists(select 1 from public.account_deletion_lifecycle where user_id='10000000-0000-0000-0000-000000000004') then raise exception 'Freeze did not serialize after direct write'; end if;
+end $;
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000004',false);
+select set_config('request.jwt.claim.role','authenticated',false);
+do $ begin
+  begin
+    insert into public.tasks values('20000000-0000-0000-0000-000000000008','10000000-0000-0000-0000-000000000004','Late direct replay',false);
+    raise exception 'Late direct write crossed freeze';
+  exception when others then
+    if sqlerrm <> 'Account is frozen' then raise; end if;
+  end;
+end $;
+
 select 'account_deletion_database_write_barrier: PASS' as result;
