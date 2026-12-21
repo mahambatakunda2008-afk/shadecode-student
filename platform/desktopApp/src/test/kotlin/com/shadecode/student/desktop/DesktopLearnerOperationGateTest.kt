@@ -7,6 +7,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -63,6 +64,25 @@ class DesktopLearnerOperationGateTest {
         assertTrue(result)
         assertNull(gate.runOrNull("learner-a") { "late write" })
         worker.cancelAndJoin()
+    }
+
+
+    @Test
+    fun pendingMarkerSurvivesGateRecreationWithoutStoringRawLearnerId() = runBlocking {
+        val markerDirectory = Files.createTempDirectory("shadecode-erasure-marker-test")
+        val firstProcessGate = DesktopLearnerOperationGate(markerDirectory)
+
+        assertTrue(firstProcessGate.quiesce("learner-private-id"))
+
+        val restartedGate = DesktopLearnerOperationGate(markerDirectory)
+        assertTrue(restartedGate.isBlocked("learner-private-id"))
+        assertNull(restartedGate.runOrNull("learner-private-id") { "must remain blocked" })
+        val markerNames = Files.list(markerDirectory).use { paths ->
+            paths.map { it.fileName.toString() }.toList()
+        }
+        assertEquals(1, markerNames.size)
+        assertFalse(markerNames.single().contains("learner-private-id"))
+        assertTrue(markerNames.single().endsWith(".pending"))
     }
 
     @Test
