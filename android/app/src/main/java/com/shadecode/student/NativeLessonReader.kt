@@ -339,6 +339,7 @@ fun NativeLessonReader(
         // Reading an earlier section is revision, not lost learning. Keep the
         // furthest completed point while still allowing the learner to navigate back.
         progress = nativeLessonNextProgress(progress, requested)
+        val requestedSectionId = "block:$current"
         saved = false
         scope.launch {
             progressWriteMutex.withLock {
@@ -351,7 +352,7 @@ fun NativeLessonReader(
                             learnerId = session.userId,
                             lessonId = lesson.id,
                             completed = durableProgress >= 1f,
-                            lastSectionId = "block:$current",
+                            lastSectionId = requestedSectionId,
                             updatedAtEpochMillis = System.currentTimeMillis(),
                             revision = previous?.revision ?: 0L,
                             progress = durableProgress,
