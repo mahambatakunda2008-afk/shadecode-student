@@ -67,6 +67,17 @@ export function openShadeNetDatabase(): Promise<IDBDatabase> {
         binaryStore.createIndex("cachedAt", "cachedAt", { unique: false });
       }
 
+      if (!db.objectStoreNames.contains("research")) {
+        const research = db.createObjectStore("research", { keyPath: "id" });
+        research.createIndex("subject", "curriculum.subject", { unique: false });
+        research.createIndex("ownerId", "ownerId", { unique: false });
+        research.createIndex("savedAt", "savedAt", { unique: false });
+        research.createIndex("lastUsedAt", "lastUsedAt", { unique: false });
+      } else {
+        const research = transaction.objectStore("research");
+        if (!research.indexNames.contains("ownerId")) research.createIndex("ownerId", "ownerId", { unique: false });
+      }
+
       // Version 1-3 used one ambiguous "resources" store. Copy by record
       // shape, not by its historical keyPath, and never delete source rows.
       if (db.objectStoreNames.contains("resources")) {
