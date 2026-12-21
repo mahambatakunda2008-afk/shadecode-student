@@ -34,7 +34,7 @@ export async function deleteProjectLocal(project: StudentProject, userId: string
   await atomicallyDeleteProject(project.id, userId);
   const remaining = (await loadProjectsLocalFirst(userId)).filter((item) => item.id !== project.id);
   await putLocalRecord({ id: collectionId(userId), entity: ENTITY, value: remaining, updatedAt: Date.now(), userId });
-  await queueProjectDelete(project.id);
+  await queueProjectDelete(project.id, userId);
 }
 
 export function createProject(input: {
