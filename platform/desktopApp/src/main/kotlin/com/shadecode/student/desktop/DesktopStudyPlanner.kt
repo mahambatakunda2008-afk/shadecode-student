@@ -130,7 +130,7 @@ internal fun DesktopStudyPlanner(
                 onClick = {
                     val parsedStart = runCatching { LocalDateTime.parse(startsAt, formatter) }.getOrNull()
                     val parsedDuration = duration.toIntOrNull()
-                    if (title.isBlank() || subject.isBlank() || parsedStart == null || parsedDuration !in 1..1440) {
+                    if (title.isBlank() || subject.isBlank() || parsedStart == null || parsedDuration == null || parsedDuration !in 1..1440) {
                         message = "Enter a plan name, subject, valid local start time and duration (1–1440 minutes)."
                     } else {
                         saving = true
