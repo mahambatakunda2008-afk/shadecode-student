@@ -114,13 +114,7 @@ internal fun parseNativeLessonBlocks(json: String): List<NativeLessonBlock> = ru
             )
         }
     }
-}.getOrElse {
-    // Shared cached lesson content is intentionally opaque text. Preserve it as a
-    // readable lesson block when it is not encoded in the native block JSON format.
-    if (json.isBlank()) emptyList() else listOf(
-        NativeLessonBlock(type = "concept", title = "", content = json),
-    )
-}
+}.getOrDefault(emptyList())
 
 internal fun nativeLessonProgressForCurrentBlock(currentIndex: Int, blockCount: Int): Float =
     if (blockCount <= 0) 0f else currentIndex.coerceIn(0, blockCount).toFloat() / blockCount
