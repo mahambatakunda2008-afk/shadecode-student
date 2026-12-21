@@ -1,10 +1,10 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, FolderKanban, Plus, ShieldCheck, Sparkles, Wand2 } from "lucide-react";
 import { useUser } from "@/contexts/UserContext";
-import { buildInitialWorkPlan, createProject, loadProjects, saveProjects } from "@/lib/projects/store";
+import { buildInitialWorkPlan, createProject, loadProjectsLocalFirst, saveProjectsLocal } from "@/lib/projects/store";
 import { ProjectRequirements, StudentProject } from "@/lib/projects/types";
 
 const stageCopy: Record<StudentProject["academicStage"], string> = {
@@ -27,9 +27,15 @@ const initialRequirements: ProjectRequirements = {
 };
 
 export default function ProjectsPage() {
-  const { profile } = useUser();
+  const { user, profile } = useUser();
   const defaultStage = inferStage(profile?.study_level);
-  const [projects, setProjects] = useState<StudentProject[]>(() => loadProjects());
+  const [projects, setProjects] = useState<StudentProject[]>([]);
+  useEffect(() => {
+    let active = true;
+    if (!user?.id) { setProjects([]); return () => { active = false; }; }
+    void loadProjectsLocalFirst(user.id).then((items) => { if (active) setProjects(items); }).catch((error) => console.error("[Project Studio] local load failed", error));
+    return () => { active = false; };
+  }, [user?.id]);
   const [creating, setCreating] = useState(false);
   const [title, setTitle] = useState("");
   const [subject, setSubject] = useState("");
@@ -43,12 +49,12 @@ export default function ProjectsPage() {
 
   function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!title.trim()) return;
-    const project = createProject({ title, subject, board, academicStage: defaultStage, gradeOrForm: grade, brief, requirements });
+    if (!title.trim() || !user?.id) return;
+    const project = createProject({ ownerUserId: user.id, title, subject, board, academicStage: defaultStage, gradeOrForm: grade, brief, requirements });
     project.workPlan = buildInitialWorkPlan(project);
     const next = [project, ...projects];
     setProjects(next);
-    saveProjects(next);
+    void saveProjectsLocal(next, user.id).catch((error) => console.error("[Project Studio] local save failed", error));
     setTitle(""); setSubject(""); setBoard(""); setGrade(""); setBrief(""); setRequirements(initialRequirements); setCreating(false);
   }
 
