@@ -198,7 +198,34 @@ class DesktopStudyPlanRepositoryTest {
             revision = 1,
             updatedAtEpochMillis = 3_000L,
         )
-        runBlocking { store.saveProgress(progress) }
+        runBlocking {
+            store.savePlan(
+                com.shadecode.student.core.StudyPlanSnapshot(
+                    id = "plan-uuid",
+                    learnerId = "learner-a",
+                    title = "Weekly plan",
+                    timeZoneId = "Africa/Harare",
+                    revision = 1,
+                    updatedAtEpochMillis = 3_000L,
+                    sessions = listOf(
+                        com.shadecode.student.core.StudySession(
+                            id = "session-1",
+                            learnerId = "learner-a",
+                            planId = "plan-uuid",
+                            title = "Functions",
+                            subject = "Mathematics",
+                            topic = "Functions",
+                            startsAtEpochMillis = 2_000L,
+                            durationMinutes = 45,
+                            state = com.shadecode.student.core.StudySessionState.COMPLETED,
+                            completedAtEpochMillis = 3_000L,
+                            actualDurationMinutes = 38,
+                        ),
+                    ),
+                ),
+            )
+            store.saveProgress(progress)
+        }
         var sentBody = ""
         val sessions = object : DesktopProgressSession {
             override suspend fun accessTokenFor(learnerId: String): String? = "access-token"
