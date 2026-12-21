@@ -772,10 +772,10 @@ New isolated PostgreSQL contract files:
 - `supabase/tests/account_deletion_write_barrier.test.sql`
 - `.github/workflows/account-deletion-write-barrier.yml`
 
-The test contract covers active authenticated writes, frozen insert/update/delete rejection across all eight first-tranche tables, unaffected account B, service-role writes for an active account, service-role rejection for a frozen account, and transaction-bound DELETE permission with an explicit assertion that the permit cannot UPDATE frozen rows. GitHub Actions run `50718744853` was queued at head `e31ea1a80b0e83d736eaeca453bd1c257aef36ee` at the time of this update; it is **not yet claimed as passing**.
+The test contract covers active authenticated writes, frozen insert/update/delete rejection across all eight first-tranche tables, unaffected account B, service-role writes for an active account, service-role rejection for a frozen account, transaction-bound DELETE permission with an explicit assertion that the permit cannot UPDATE frozen rows, and a dblink race where an in-flight direct write holds the shared lock while freeze waits. GitHub Actions run `50718744853` was queued at head `e31ea1a80b0e83d736eaeca453bd1c257aef36ee` at the time of this update; it is **not yet claimed as passing**.
 
 The migration has not been applied to the live Supabase project. The SQL contract is an isolated fixture, not a production migration rehearsal. Before expanding the barrier, reconcile trigger ordering and cascade effects on the live schema, and verify every service-role writer. Do not add shared school records, published content, moderation records, platform receipts or unresolved tables to this trigger set.
 
-This first tranche does not yet prove the race between every direct REST writer and freeze, nor does it fence every active Edge Function, SECURITY DEFINER RPC, external ingress, local device queue or service-role path. The full table/writer inventory and cleanup worker remain blocked.
+This first tranche's isolated contract now exercises one direct-write/freeze serialization race, but that test is still pending and does not prove every direct REST writer or trigger/cascade path. It also does not fence every active Edge Function, SECURITY DEFINER RPC, external ingress, local device queue or service-role path. The full table/writer inventory and cleanup worker remain blocked.
 
 Status: **IMPLEMENTED IN BRANCH; VALIDATION PENDING; NOT DEPLOYED; NOT A COMPLETE ACCOUNT FREEZE**.
