@@ -126,11 +126,12 @@ class NativeSyncWorker(
                     if (acknowledgedRevision >= 0L) {
                         // A stale upload may finish after a newer local write.
                         // Clear pending only when the exact uploaded revision is current.
-                        database.progress().acknowledgeSync(
-                            workerAccountId,
-                            payload.getString("lessonId"),
-                            acknowledgedRevision,
-                        )
+                        AndroidLocalLearningStore(applicationContext, workerAccountId)
+                            .acknowledgeProgressSync(
+                                workerAccountId,
+                                payload.getString("lessonId"),
+                                acknowledgedRevision,
+                            )
                     }
                 }
                 database.sync().delete(item)
