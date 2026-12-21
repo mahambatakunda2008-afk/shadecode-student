@@ -104,6 +104,21 @@ The PR has no user-facing deletion request/status UI and no local cleanup integr
 | End-to-end account deletion | Not implemented / not verified |
 | Production rollout | Not authorised |
 
-## 6. Safety boundary
+## 6. Live production metadata check (read-only)
+
+A read-only catalog inspection was then performed against the connected live ShadeCode Student Supabase project. No application rows, Auth users, Storage objects, or user content were queried.
+
+- 138 public base tables.
+- 108 candidate account/identity columns across 98 tables, using an explicit name pattern that includes user/owner/author/reviewer/teacher/learner/contributor/sender/challenger/approver/publisher/creator/updater/actor/recipient identifiers.
+- 91 of those columns have a declared FK on that exact column; 17 do not.
+- The 17 no-FK columns include the 13 older manifest entries plus additional identity-like fields such as `generated_course_approvals.approved_by`, `generated_course_drafts.approved_by`, and external channel IDs. These must be dispositioned, not silently ignored.
+- The live migration ledger has 245 entries and ends at `20261220134822` (`leaderboard_view_reads_public_projection`). The proposed account-deletion migration series in PR #721 is not present in the live applied ledger.
+- The current production `community_uploads.contributor_id` is still NOT NULL; the PR proposes a nullable retained-attribution path. That is a proposed schema transition, not a live behavior today.
+
+The detailed reproducible metadata-only snapshot is [PRODUCTION_ACCOUNT_IDENTITY_SCHEMA_SNAPSHOT_2026-12-21.md](PRODUCTION_ACCOUNT_IDENTITY_SCHEMA_SNAPSHOT_2026-12-21.md).
+
+The live counts use a broader, explicitly documented column-name pattern than the older manifest, so they are not a direct one-to-one count comparison. They demonstrate why the old manifest cannot be treated as the current production inventory. JSON/text payloads, object metadata, device-local data, logs and processors remain outside this column inventory.
+
+## 7. Safety boundary
 
 No PR was merged, no production migration was applied, no worker was activated, no account was frozen or deleted, and no user data was changed during this review.
