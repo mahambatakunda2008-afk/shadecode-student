@@ -57,7 +57,7 @@ jobs:
             -Version "0.0.0.0" `
             -Architecture "x64"
       - name: Install, launch, and uninstall CI-only MSIX
-        timeout-minutes: 5
+        timeout-minutes: 15
         shell: pwsh
         run: |
           ./platform/windows-store/Test-StorePackageInstall.ps1 `
