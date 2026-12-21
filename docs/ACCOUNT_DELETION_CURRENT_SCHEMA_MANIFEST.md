@@ -872,36 +872,63 @@ The latest live non-null `user_id` inventory now leaves only five public tables 
 The remaining unguarded `user_id` tables are primarily nullable-owner analytics/shared records listed above. The migration's global TRUNCATE revocation protects public tables against TRUNCATE and TRUNCATE ... CASCADE, but does not itself block row-level INSERT/UPDATE/DELETE on those unguarded nullable/shared tables. They remain part of the full 95-table writer inventory and worker blocker.
 
 
-### 17.6 Nullable-owner personal records and Auth-delete cleanup
+### 17.6 Nullable-owner records, channel receipts and Auth-delete cleanup
 
-A live schema, RLS/grant, FK and application-writer pass classified nullable `user_id` rows. Nullability is not treated as proof of anonymity: the new nullable-owner trigger allows ownerless writes only from the anonymous or service role. An authenticated session cannot deliberately set `user_id = NULL` to bypass its account freeze. Non-null owner rows use the same per-user advisory lock and lifecycle row as the 61-table guard.
+A live schema, RLS/grant, FK and application-writer pass classified nullable `user_id` rows. Nullability is not treated as proof of anonymity: the nullable-owner trigger allows ownerless writes only from the anonymous or service role. An authenticated session cannot deliberately set `user_id = NULL` to bypass its account freeze. Non-null owner rows use the same per-user advisory lock and lifecycle row as the original 61-table barrier.
 
-The new `public.enforce_nullable_account_deletion_write_barrier()` is attached to thirteen additional tables, bringing the total guarded row-write surface to 74:
+The new `public.enforce_nullable_account_deletion_write_barrier()` covers fourteen additional tables:
 
 - Personal learner data: `cortex_insights`, `study_topics`, `timetable`, `daily_challenges`, `exams`, `exam_results`.
 - Personal/support records: `export_logs`, `feedback`, `survey_responses`, `insights_archive`.
 - Service-role telemetry/ingress: `ai_usage_logs`, `traction_events`.
-- Shared challenge history: `challenge_attempts`, with its own trusted attribution-neutralization permit.
+- Shared challenge history: `challenge_attempts`, with a transaction- and table-scoped attribution-neutralization permit.
+- AI anomaly records: `ai_anomalies`, with admin-only cross-account writes permitted only while the target account is active.
 
-The existing Auth BEFORE DELETE trigger is replaced in this migration. It refuses Auth deletion unless the account is already frozen, takes the same advisory lock, and creates private transaction-bound cleanup/retention permits. It deletes exact-user rows from `ai_usage_logs`, `traction_events`, `exam_logs`, `exam_results`, `feedback`, `survey_responses`, `export_logs` and `insights_archive`. Profile/Auth FK cascades remove account-owned Cortex insights, study topics, timetable, exams and daily challenges under the same transaction permit. It preserves challenge score history but clears the account ID and replaces the display name with `Former learner`. It also removes direct anomaly attribution and scrubs the anomaly description/recommendation while retaining aggregate anomaly metrics.
+This adds fourteen guarded tables to the 61-table base. The WhatsApp receipt table has its own custom lifecycle trigger, bringing the total to **76 guarded tables**.
 
-The private retention permit is table-scoped to `challenge_attempts` and `ai_anomalies`, transaction-scoped, It cannot be used to update other frozen-account tables. The normal cleanup permit remains DELETE-only.
+#### Auth deletion and private permits
 
-The isolated write-barrier contract now also models the Auth trigger and checks that:
-- authenticated writes to all thirteen nullable-owner tables are rejected after freeze;
-- service-role writes to AI usage, traction, archived insights and challenge attempts are rejected after freeze;
-- an authenticated user cannot insert an ownerless feedback row to evade the barrier;
-- genuine anonymous feedback and anonymous exam-result rows remain;
-- Auth deletion removes the exact user's private rows and cascades personal rows;
-- challenge history is neutralized, while another user's rows and anonymous rows survive.
+The Auth BEFORE DELETE trigger refuses Auth deletion unless the account is already frozen, takes the same advisory lock, and creates private transaction-bound cleanup/retention permits. It deletes exact-user rows from `ai_usage_logs`, `traction_events`, `exam_logs`, `exam_results`, `feedback`, `survey_responses`, `export_logs`, `insights_archive`, linked `platform_channel_message_receipts`, `platform_channel_identities` and `platform_channel_link_codes`.
 
-The expanded 74-table/Auth-delete contract **passed** in GitHub Actions run `50746138995` at head `c683a11`. A further WhatsApp receipt lifecycle tranche raised the total to 75: linked receipts are attributed through the exact active `(channel, external_user_id)` identity on insert or first post-link update; frozen receipt writes are blocked; and Auth deletion removes linked receipts, channel identities and unused link codes. The full 75-table contract **passed** in run `50746531905` at head `de604eb`. The 76th guarded table is `ai_anomalies`: its live policy had been named admin-only while both expressions were `true`; the migration now requires `public.has_role(auth.uid(),'admin')` for both USING and WITH CHECK, and the nullable-owner trigger permits admin writes only when the target account is active. The 76-table contract, including admin/non-admin RLS behavior and frozen-target rejection, **passed** in run `50746905711` at head `847b839` on PostgreSQL 17. No production migration or Auth deletion has been executed.
+Profile/Auth FK cascades remove account-owned Cortex insights, study topics, timetable, exams and daily challenges under the same transaction permit. Challenge score history is preserved but its account ID is cleared and display name becomes `Former learner`. AI anomaly metrics are retained with the user attribution removed and description/recommendation scrubbed.
+
+The private retention permit is transaction-scoped and table-scoped to `challenge_attempts` and `ai_anomalies`. It cannot authorize ownership changes in other tables. The normal cleanup permit remains DELETE-only and is never exposed to client roles. The generic, nullable-owner, text-keyed exam-log and WhatsApp receipt triggers all recognize the private permit for exact-user Auth cleanup, including when Auth runs under its own database role rather than a service-role request JWT.
+
+#### WhatsApp receipt attribution
+
+The webhook claims a receipt before it may know the linked account. The database trigger now resolves an active `platform_channel_identities` row using the exact `(channel, external_user_id)` pair:
+- already-linked receipts are attributed on INSERT;
+- a receipt claimed just before a successful link-code exchange is attributed on its first subsequent UPDATE;
+- a linked account's receipt writes are blocked after freeze;
+- Auth deletion removes that account's linked receipts, channel identity and unused link codes;
+- another account's linked receipts and unlinked external receipts remain.
+
+No phone-number or external-user identifier is guessed or used as an account key without an active identity mapping.
+
+#### Validation
+
+The isolated PostgreSQL 17 contract checks:
+- authenticated and service-role writes to all 76 guarded tables;
+- ownerless writes from anonymous/service roles and rejection of authenticated ownerless bypasses;
+- exact-user Auth cleanup, FK cascades and shared-record neutralization;
+- cleanup permits under an Auth-admin request context;
+- active admin writes to anomalies, non-admin denial, and frozen-target rejection;
+- WhatsApp receipt auto-attribution, pre-link receipt attribution, frozen writes, and account-isolated cleanup;
+- preservation of another user's rows and genuinely unlinked/anonymous records.
+
+Validation history:
+- 61-table base barrier passed in run `50721869417`.
+- 74-table nullable-owner/Auth cleanup passed in run `50746138995`.
+- 75-table WhatsApp receipt barrier passed in run `50746531905`.
+- Full 76-table barrier, including the repaired `ai_anomalies` admin policy, passed in run `50746905711` at head `847b839`.
+
+No production migration, Auth deletion, Storage cleanup or worker activation has occurred.
 
 **Still excluded / unresolved:**
-- `platform_channel_message_receipts` now auto-associate to an active linked account using the exact channel/external-user identity and are deleted with that account. Receipts for unlinked external users remain ownerless and retain external user IDs, phone-number IDs and response text; they need a separate TTL/provider-retention and content-scrubbing policy.
-- `traction_events` rows with null `user_id` can still contain anonymous/session IDs and arbitrary properties. The cleanup intentionally deletes exact authenticated `user_id` rows only; shared browser identifiers are not safe account keys.
+- WhatsApp receipts for unlinked external users remain ownerless and retain external user IDs, phone-number IDs and response text. They need a separate TTL/provider-retention and content-scrubbing policy.
+- `traction_events` rows with null `user_id` can still contain anonymous/session IDs and arbitrary properties. Cleanup deletes exact authenticated `user_id` rows only; shared browser identifiers are not safe account keys.
 - `survey_responses` with null `user_id` may contain `anonymous_id` and free-form answer JSON; they remain outside per-account deletion because no reliable account mapping exists.
-- `ai_anomalies` has an RLS policy named as admin-only whose live `USING` and `WITH CHECK` expressions are both `true`. The new Auth trigger neutralizes departing-user attribution, but the policy itself is a separate security defect that must be fixed and tested before enabling client writes.
-- Anonymous feedback, anonymous exam results, and other ownerless submissions require a separate retention schedule and content-scrubbing policy; account deletion cannot claim to erase records that were never associated with an account.
+- Anonymous feedback, anonymous exam results and other ownerless submissions need a separate retention schedule and content-scrubbing policy.
+- Offline devices, queued mutations, local-first databases, provider-side backups/logs, legal/child-consent requirements and all remaining nullable identity-bearing columns still require end-to-end reconciliation before a deletion worker can be enabled.
 
-Status: **76-TABLE NULLABLE-OWNER/AUTH-CLEANUP CONTRACT PASSED; NOT DEPLOYED; EXTERNAL RECEIPT/ANONYMOUS RETENTION AND AI-ANOMALY RLS STILL BLOCK RELEASE**.
+Status: **76-TABLE DATABASE WRITE BARRIER AND AUTH-CLEANUP CONTRACT PASSED; NOT DEPLOYED; ANONYMOUS/EXTERNAL RETENTION AND FULL 95-TABLE WRITER INVENTORY STILL BLOCK RELEASE**.
