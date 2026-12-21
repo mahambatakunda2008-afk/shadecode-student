@@ -436,3 +436,7 @@ drop trigger if exists account_deletion_write_barrier on public.primary_activity
 create trigger account_deletion_write_barrier before insert or update or delete on public.primary_activity_progress
 for each row execute function public.enforce_account_deletion_write_barrier();
 
+drop trigger if exists account_deletion_write_barrier on public.lesson_votes;
+create trigger account_deletion_write_barrier before insert or update or delete on public.lesson_votes
+for each row execute function public.enforce_account_deletion_write_barrier();
+
