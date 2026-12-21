@@ -4,7 +4,7 @@ param(
     [Parameter(Mandatory = $true)][string]$Publisher,
     [Parameter(Mandatory = $true)][string]$PublisherDisplayName,
     [Parameter(Mandatory = $true)][string]$Version,
-    [ValidateSet("x64", "arm64", "x86")][string]$Architecture = "x64"
+    [ValidateSet("x64")][string]$Architecture = "x64"
 )
 
 $ErrorActionPreference = "Stop"
