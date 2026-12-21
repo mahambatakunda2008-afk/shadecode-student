@@ -477,8 +477,13 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
       // Fire two click events in the same task. The synchronous progression
       // lock must accept only the first and advance exactly one question.
       await retakeFinalProgression.evaluate((button) => {
-        button.click();
-        button.click();
+        const click = () => button.dispatchEvent(new MouseEvent("click", {
+          bubbles: true,
+          cancelable: true,
+          view: window,
+        }));
+        click();
+        click();
       });
       await expect(page.getByText(/^2 \/ \d+$/)).toBeVisible({ timeout: 15_000 });
     } else {
