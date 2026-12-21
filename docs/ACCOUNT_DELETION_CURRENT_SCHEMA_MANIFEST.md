@@ -733,3 +733,49 @@ This changes the scope of the implementation gate:
 This was a read-only policy/grant inspection. No RLS policy, table grant, table row or production schema was changed.
 
 Status: **BLOCKED**. The authenticated sync RPC fence is useful defense-in-depth but must not be treated as a complete account write barrier until direct table and service-role paths are also fenced.
+
+
+## 17. First-tranche database write barrier (implementation and validation gate, 2026-12-21)
+
+After section 16 identified direct REST/Data API writes that bypass the authenticated sync RPC, a narrow database-level barrier has been added on the branch.
+
+### 17.1 Covered tables
+
+The new migration `supabase/migrations/20261220280000_account_deletion_database_write_barrier.sql` attaches a row-level BEFORE INSERT/UPDATE/DELETE trigger to this first explicitly user-owned tranche:
+
+- `tasks`
+- `subjects`
+- `learn_lessons`
+- `projects`
+- `project_evidence`
+- `project_milestones`
+- `focus_sessions`
+- `cortex_events`
+
+The live schema inspection confirmed that each table in this tranche has a canonical `user_id` UUID column. The selected RLS/grant inspection also confirmed direct authenticated write paths for these tables. This is not a claim that all personal-data writers or all 95 tables are covered.
+
+### 17.2 Guard and cleanup permit design
+
+- The trigger derives the owner from OLD/NEW row values; it does not accept a client-supplied target account ID.
+- Authenticated writes must match `auth.uid()`; ownership cannot be transferred by UPDATE.
+- Both authenticated and service-role writes acquire the same per-user advisory transaction lock and check `account_deletion_lifecycle`.
+- Frozen-account writes fail with the stable `Account is frozen` error.
+- Service-role cleanup requires a permit inserted into a private schema table, keyed by `txid_current()` and the exact frozen user UUID.
+- Only `service_role` can execute `grant_account_deletion_cleanup_permit(uuid)`; the private schema/table are not granted to client roles.
+- The permit helper only grants a permit for an account already frozen and takes the same advisory lock. A trusted future SECURITY DEFINER cleanup transaction must call it and perform its approved deletes within that same database transaction. Calling it as a standalone RPC does not create a permit that survives into a later request.
+
+### 17.3 Contract tests and limitations
+
+New isolated PostgreSQL contract files:
+
+- `supabase/tests/fixtures/account_deletion_write_barrier_schema.sql`
+- `supabase/tests/account_deletion_write_barrier.test.sql`
+- `.github/workflows/account-deletion-write-barrier.yml`
+
+The test contract covers active authenticated writes, frozen insert/update/delete rejection, the first-tranche table set, unaffected account B, service-role writes for an active account, service-role rejection for a frozen account, and transaction-bound cleanup permission. GitHub Actions run `50718744853` was queued at head `e31ea1a80b0e83d736eaeca453bd1c257aef36ee` at the time of this update; it is **not yet claimed as passing**.
+
+The migration has not been applied to the live Supabase project. The SQL contract is an isolated fixture, not a production migration rehearsal. Before expanding the barrier, reconcile trigger ordering and cascade effects on the live schema, and verify every service-role writer. Do not add shared school records, published content, moderation records, platform receipts or unresolved tables to this trigger set.
+
+This first tranche does not yet prove the race between every direct REST writer and freeze, nor does it fence every active Edge Function, SECURITY DEFINER RPC, external ingress, local device queue or service-role path. The full table/writer inventory and cleanup worker remain blocked.
+
+Status: **IMPLEMENTED IN BRANCH; VALIDATION PENDING; NOT DEPLOYED; NOT A COMPLETE ACCOUNT FREEZE**.
