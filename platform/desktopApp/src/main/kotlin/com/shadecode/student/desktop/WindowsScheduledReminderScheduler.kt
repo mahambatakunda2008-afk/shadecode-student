@@ -120,6 +120,8 @@ internal class WindowsScheduledReminderScheduler(
             }
         }
 
+        internal fun powershellScriptForTest(): String = POWERSHELL_SCRIPT
+
         private val POWERSHELL_SCRIPT = """
 param(
     [switch]${'$'}Register,
