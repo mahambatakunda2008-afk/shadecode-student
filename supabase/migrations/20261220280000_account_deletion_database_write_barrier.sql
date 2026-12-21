@@ -300,3 +300,81 @@ for each row execute function public.enforce_account_deletion_write_barrier();
 drop trigger if exists account_deletion_write_barrier on public.native_lesson_changes;
 create trigger account_deletion_write_barrier before insert or update or delete on public.native_lesson_changes
 for each row execute function public.enforce_account_deletion_write_barrier();
+
+-- Additional UUID-owned academic, Cortex and examination state from the live writer/grant audit.
+drop trigger if exists account_deletion_write_barrier on public.academic_contexts;
+create trigger account_deletion_write_barrier before insert or update or delete on public.academic_contexts
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.daily_focus;
+create trigger account_deletion_write_barrier before insert or update or delete on public.daily_focus
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.study_plans;
+create trigger account_deletion_write_barrier before insert or update or delete on public.study_plans
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.cortex_memory;
+create trigger account_deletion_write_barrier before insert or update or delete on public.cortex_memory
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.user_cortex;
+create trigger account_deletion_write_barrier before insert or update or delete on public.user_cortex
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.learning_events;
+create trigger account_deletion_write_barrier before insert or update or delete on public.learning_events
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.learning_signals;
+create trigger account_deletion_write_barrier before insert or update or delete on public.learning_signals
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.learner_brain_events;
+create trigger account_deletion_write_barrier before insert or update or delete on public.learner_brain_events
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.user_careers;
+create trigger account_deletion_write_barrier before insert or update or delete on public.user_careers
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.user_past_paper_state;
+create trigger account_deletion_write_barrier before insert or update or delete on public.user_past_paper_state
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.user_question_attempts;
+create trigger account_deletion_write_barrier before insert or update or delete on public.user_question_attempts
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.user_saved_questions;
+create trigger account_deletion_write_barrier before insert or update or delete on public.user_saved_questions
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.paper_learning_attempts;
+create trigger account_deletion_write_barrier before insert or update or delete on public.paper_learning_attempts
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.paper_learning_sessions;
+create trigger account_deletion_write_barrier before insert or update or delete on public.paper_learning_sessions
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.paper_learning_transfer_questions;
+create trigger account_deletion_write_barrier before insert or update or delete on public.paper_learning_transfer_questions
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.exam_submission_ledger;
+create trigger account_deletion_write_barrier before insert or update or delete on public.exam_submission_ledger
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.exam_result_questions;
+create trigger account_deletion_write_barrier before insert or update or delete on public.exam_result_questions
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.native_exam_attempts;
+create trigger account_deletion_write_barrier before insert or update or delete on public.native_exam_attempts
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.native_exam_papers;
+create trigger account_deletion_write_barrier before insert or update or delete on public.native_exam_papers
+for each row execute function public.enforce_account_deletion_write_barrier();
+
