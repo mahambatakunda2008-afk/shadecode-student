@@ -152,6 +152,13 @@ internal class DesktopStudyPlanRepository(
         updatedPlan
     }
 
+    suspend fun syncPendingProgress(learnerId: String): Boolean {
+        val plan = store.readPlan(learnerId) ?: return false
+        val progress = store.readProgress(learnerId, plan.id) ?: return true
+        if (progress.completedSessionIds.isEmpty()) return true
+        return syncProgress(learnerId, progress)
+    }
+
     suspend fun syncProgress(learnerId: String, snapshot: StudyPlanProgressSnapshot): Boolean =
         withContext(Dispatchers.IO) {
             val firstToken = sessions.accessTokenFor(learnerId) ?: return@withContext false
