@@ -14,7 +14,7 @@ $$;
 create or replace function auth.jwt() returns jsonb language sql stable as $$
   select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb
 $$;
-create table public.account_deletion_lifecycle(
+create table if not exists public.account_deletion_lifecycle(
   user_id uuid primary key,
   state text not null check(state='frozen'),
   frozen_at timestamptz not null default now(),
