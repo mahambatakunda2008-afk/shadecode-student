@@ -6,7 +6,7 @@ do $barrier$
 declare
   v_table text;
 begin
-  foreach v_table in array array['tasks','subjects','learn_lessons','projects','project_evidence','project_milestones','focus_sessions','cortex_events','topic_mastery','canonical_learning_projection_ledger','learner_curriculum_objective_progress','recommendation_cache_versions','recommendation_cache_invalidation_events','learner_curriculum_assessment_attempts','lesson_activity_events','lesson_notes','lesson_quiz_attempts','generated_lessons','learner_baseline_attempts','lesson_prerequisites','learner_baseline_response_operations','cortex_verify_intervention_assessment_links','cortex_verify_intervention_receipts','native_lesson_changes','academic_contexts','daily_focus','study_plans','cortex_memory','user_cortex','learning_events','learning_signals','learner_brain_events','user_careers','user_past_paper_state','user_question_attempts','user_saved_questions','paper_learning_attempts','paper_learning_sessions','paper_learning_transfer_questions','exam_submission_ledger','exam_result_questions','native_exam_attempts','native_exam_papers','cortex_generation_jobs','native_ai_generation_limits','app_notifications','push_device_tokens','notification_preferences','user_achievements','revision_queue','revisions','learning_paths','platform_channel_identities','platform_channel_link_codes','user_profiles','insights','primary_activity_progress','lesson_votes']
+  foreach v_table in array array['tasks','subjects','learn_lessons','projects','project_evidence','project_milestones','focus_sessions','cortex_events','topic_mastery','canonical_learning_projection_ledger','learner_curriculum_objective_progress','recommendation_cache_versions','recommendation_cache_invalidation_events','learner_curriculum_assessment_attempts','lesson_activity_events','lesson_notes','lesson_quiz_attempts','generated_lessons','learner_baseline_attempts','lesson_prerequisites','learner_baseline_response_operations','cortex_verify_intervention_assessment_links','cortex_verify_intervention_receipts','native_lesson_changes','academic_contexts','daily_focus','study_plans','cortex_memory','user_cortex','learning_events','learning_signals','learner_brain_events','user_careers','user_past_paper_state','user_question_attempts','user_saved_questions','paper_learning_attempts','paper_learning_sessions','paper_learning_transfer_questions','exam_submission_ledger','exam_result_questions','native_exam_attempts','native_exam_papers','cortex_generation_jobs','native_ai_generation_limits','app_notifications','push_device_tokens','notification_preferences','user_achievements','revision_queue','revisions','learning_paths','platform_channel_identities','platform_channel_link_codes','user_profiles','insights','primary_activity_progress','lesson_votes','exam_logs']
   loop
     if has_table_privilege('anon','public.'||v_table,'TRUNCATE')
       or has_table_privilege('authenticated','public.'||v_table,'TRUNCATE')
@@ -50,6 +50,13 @@ insert into public.daily_focus(id,user_id) values('43000000-0000-0000-0000-00000
 insert into public.user_profiles(id,user_id) values('43000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000001');
 insert into public.lesson_votes(id,user_id,lesson_id,helpful) values('51000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001',true);
 do $barrier$ begin if (select helpful_up from public.lesson_library where id='50000000-0000-0000-0000-000000000001') <> 1 then raise exception 'Active lesson vote did not update shared aggregate'; end if; end $barrier$;
+
+-- exam_logs is service-role-only and stores UUID identities as text.
+select set_config('request.jwt.claim.sub','',false);
+select set_config('request.jwt.claim.role','service_role',false);
+insert into public.exam_logs(id,user_id) values('52000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+select set_config('request.jwt.claim.role','authenticated',false);
 
 -- Freeze A, then prove all operation types are rejected across the first-tranche tables.
 select public.freeze_account_for_deletion('10000000-0000-0000-0000-000000000001');
@@ -253,6 +260,29 @@ insert into public.topic_mastery(id,user_id) values('28000000-0000-0000-0000-000
 insert into public.learning_events(id,user_id) values('43000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002');
 insert into public.app_notifications(id,user_id) values('43000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000002');
 
+-- The text-keyed exam log path must reject frozen inserts, updates and deletes,
+-- and reject non-UUID identities rather than silently skipping the lifecycle check.
+do $barrier$
+declare v_failed integer := 0;
+begin
+  begin
+    insert into public.exam_logs(id,user_id) values('52000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    update public.exam_logs set payload='{"blocked":true}'::jsonb where id='52000000-0000-0000-0000-000000000001';
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    delete from public.exam_logs where id='52000000-0000-0000-0000-000000000001';
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  if v_failed <> 3 then raise exception 'Expected three frozen exam-log rejections, got %',v_failed; end if;
+  begin
+    insert into public.exam_logs(id,user_id) values('52000000-0000-0000-0000-000000000003','not-a-uuid');
+    raise exception 'Invalid text identity unexpectedly accepted';
+  exception when others then
+    if sqlerrm <> 'Invalid account identity in exam_logs' then raise; end if;
+  end;
+end $barrier$;
+
 -- Service-role writers are also fenced unless a private permit is issued in the same transaction.
 do $barrier$
 begin
@@ -298,6 +328,7 @@ delete from public.topic_mastery where id='28000000-0000-0000-0000-000000000010'
 delete from public.learn_lessons where id='25000000-0000-0000-0000-000000000011';
 delete from public.native_lesson_changes where user_id='10000000-0000-0000-0000-000000000001';
 delete from public.lesson_votes where user_id='10000000-0000-0000-0000-000000000001';
+delete from public.exam_logs where user_id='10000000-0000-0000-0000-000000000001';
 do $barrier$ begin
   if exists(select 1 from public.tasks where id='20000000-0000-0000-0000-000000000001') then raise exception 'Permitted cleanup delete failed'; end if;
   if exists(select 1 from public.native_lesson_changes where user_id='10000000-0000-0000-0000-000000000001') then
@@ -305,6 +336,9 @@ do $barrier$ begin
   end if;
   if (select helpful_up from public.lesson_library where id='50000000-0000-0000-0000-000000000001') <> 0 then
     raise exception 'Lesson vote cleanup did not reverse the shared aggregate';
+  end if;
+  if exists(select 1 from public.exam_logs where user_id='10000000-0000-0000-0000-000000000001') then
+    raise exception 'Permitted cleanup did not remove exam logs';
   end if;
 end $barrier$;
 commit;
