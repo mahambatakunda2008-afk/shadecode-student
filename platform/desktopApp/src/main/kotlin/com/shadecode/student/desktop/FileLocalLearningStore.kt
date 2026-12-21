@@ -151,6 +151,38 @@ class FileLocalLearningStore(private val root: Path) : LocalLearningStore {
         }
     }
 
+    /**
+     * Deletes only records whose embedded learner ID exactly matches the target.
+     * Corrupt or unreadable records are preserved and counted for manual review.
+     */
+    suspend fun eraseLearner(learnerId: String): DesktopFileErasureResult = withContext(Dispatchers.IO) {
+        require(learnerId.isNotBlank()) { "Learner id must not be blank" }
+        var deleted = 0
+        var unresolved = 0
+        for (kind in listOf("lessons", "progress")) {
+            val directory = root.resolve(kind)
+            if (!Files.isDirectory(directory)) continue
+            Files.list(directory).use { files ->
+                val iterator = files.iterator()
+                while (iterator.hasNext()) {
+                    val path = iterator.next()
+                    if (!Files.isRegularFile(path) || !path.fileName.toString().endsWith(".bin")) continue
+                    val owner = runCatching {
+                        if (kind == "lessons") readCachedLesson(path).learnerId
+                        else readProgress(path)?.learnerId
+                    }.getOrNull()
+                    if (owner == null) {
+                        unresolved += 1
+                    } else if (owner == learnerId) {
+                        if (runCatching { Files.deleteIfExists(path) }.getOrDefault(false)) deleted += 1
+                        else unresolved += 1
+                    }
+                }
+            }
+        }
+        DesktopFileErasureResult(deleted, unresolved)
+    }
+
     private fun writeProgress(progress: LearningProgress) {
         writeRecord(pathFor("progress", progress.learnerId, progress.lessonId)) {
             writeInt(FORMAT_VERSION)
