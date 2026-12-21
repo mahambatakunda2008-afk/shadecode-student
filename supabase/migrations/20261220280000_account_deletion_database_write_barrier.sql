@@ -851,6 +851,12 @@ begin
   delete from public.survey_responses where user_id=old.id;
   delete from public.export_logs where user_id=old.id;
   delete from public.insights_archive where user_id=old.id;
+  delete from public.daily_focus where user_id=old.id;
+  delete from public.learning_events where user_id=old.id;
+  delete from public.revisions where user_id=old.id;
+  delete from public.topic_mastery where user_id=old.id;
+  delete from public.user_careers where user_id=old.id;
+  delete from public.user_cortex where user_id=old.id;
   update public.challenge_attempts
      set user_id=null,user_name='Former learner'
    where user_id=old.id;
