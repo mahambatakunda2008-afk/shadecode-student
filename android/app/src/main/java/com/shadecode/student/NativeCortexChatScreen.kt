@@ -40,8 +40,9 @@ import kotlinx.coroutines.withContext
 private data class CortexChatLine(val role: String, val content: String)
 
 /**
- * Native, local-only Cortex companion chat. Conversation turns are held in
+ * Native, local-first Cortex companion chat. Conversation turns are held in
  * Compose memory only: leaving this destination clears them; nothing is saved.
+ * Cloud inference is available only through an explicit per-turn opt-in.
  */
 @Composable
 internal fun NativeCortexChatScreen(
@@ -81,13 +82,24 @@ internal fun NativeCortexChatScreen(
         }
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("PRIVATE · ON DEVICE", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    if (cloudFallbackAllowed) "ON-DEVICE FIRST · CLOUD FALLBACK ENABLED" else "ON-DEVICE FIRST · CLOUD OFF",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                )
                 Text(status, style = MaterialTheme.typography.bodySmall)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = cloudFallbackAllowed, onCheckedChange = { cloudFallbackAllowed = it })
+                    Checkbox(
+                        checked = cloudFallbackAllowed,
+                        onCheckedChange = { cloudFallbackAllowed = it },
+                        enabled = !sending,
+                    )
                     Column {
                         Text("Allow cloud fallback", style = MaterialTheme.typography.labelLarge)
-                        Text("Only if local AI cannot answer. Your chat is sent to ShadeCode cloud AI.", style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            "If local AI cannot answer, recent chat context is sent through ShadeCode servers to a configured AI provider.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     }
                 }
             }
@@ -164,12 +176,14 @@ internal fun NativeCortexChatScreen(
                         if (engine == null && !cloudFallbackAllowed) {
                             status = "Local AI is unavailable. Enable cloud fallback explicitly if you want to send this conversation to ShadeCode cloud AI."
                         } else {
+                            // Freeze the learner's consent choice for this turn; it cannot change mid-request.
+                            val allowCloudForThisTurn = cloudFallbackAllowed
                             val history = (transcript.map { NativeCortexChatMessage(it.role, it.content) } +
                                 NativeCortexChatMessage("user", question)).takeLast(24)
                             transcript.add(CortexChatLine("user", question))
                             draft = ""
                             sending = true
-                            status = "Trying on-device AI first. Cloud fallback is ${if (cloudFallbackAllowed) "enabled by your choice" else "off"}."
+                            status = "Trying on-device AI first. Cloud fallback is ${if (allowCloudForThisTurn) "enabled for this turn" else "off for this turn"}."
                             scope.launch {
                                 try {
                                     val request = NativeCortexChatRequest(style = style, messages = history)
@@ -178,7 +192,7 @@ internal fun NativeCortexChatScreen(
                                     val localResponse = runCatching { engine?.reply(request) }.getOrNull()
                                     val response = if (localResponse != null) {
                                         localResponse
-                                    } else if (cloudFallbackAllowed) {
+                                    } else if (allowCloudForThisTurn) {
                                         status = "Local AI could not answer. Sending this turn to cloud AI as you allowed…"
                                         withContext(Dispatchers.IO) {
                                             val json = api.generateCortexChat(session, request)
