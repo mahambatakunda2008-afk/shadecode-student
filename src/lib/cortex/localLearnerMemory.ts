@@ -1,3 +1,5 @@
+import { getLocalLearnerId } from "@/lib/local-first/identity";
+
 export interface LocalLearnerMemory {
   version: 1;
   recentTopics: string[];
@@ -36,7 +38,9 @@ const empty = (): LocalLearnerMemory => ({
 export function readLocalLearnerMemory(): LocalLearnerMemory {
   if (typeof window === "undefined") return empty();
   try {
-    const key = currentMemoryKey();\n    if (!key) return empty();\n    const raw = localStorage.getItem(key);
+    const key = currentMemoryKey();
+    if (!key) return empty();
+    const raw = localStorage.getItem(key);
     if (!raw) return empty();
     const value = JSON.parse(raw) as Partial<LocalLearnerMemory>;
     return {
@@ -52,7 +56,9 @@ export function readLocalLearnerMemory(): LocalLearnerMemory {
 
 export function writeLocalLearnerMemory(memory: LocalLearnerMemory) {
   if (typeof window === "undefined") return;
-  const key = currentMemoryKey();\n  if (!key) return;\n  try { localStorage.setItem(key, JSON.stringify({ ...memory, version: 1, cachedAt: new Date().toISOString() })); } catch {}
+  const key = currentMemoryKey();
+  if (!key) return;
+  try { localStorage.setItem(key, JSON.stringify({ ...memory, version: 1, cachedAt: new Date().toISOString() })); } catch {}
 }
 
 export function rememberLocalTopic(topic: string) {
