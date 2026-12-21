@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchesLocalEntityIdentity } from "../db";
+import { matchesLocalEntityIdentity, localFirstDB } from "../db";
 
 describe("local-first sync entity identity", () => {
   it("matches progress by lesson id when the storage key is user-scoped", () => {
@@ -42,5 +42,12 @@ describe("local-first sync entity identity", () => {
       payload: {},
     };
     expect(matchesLocalEntityIdentity(task, "subject", "task-1")).toBe(false);
+  });
+});
+
+
+describe("local-first erasure guard", () => {
+  it("rejects cleanup without an exact owner before opening IndexedDB", async () => {
+    await expect(localFirstDB.clearUser("")).rejects.toThrow("Clearing local-first data requires an exact user ID");
   });
 });
