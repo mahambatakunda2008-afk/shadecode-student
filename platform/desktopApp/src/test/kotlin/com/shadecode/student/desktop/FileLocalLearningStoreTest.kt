@@ -145,6 +145,34 @@ class FileLocalLearningStoreTest {
     }
 
     @Test
+    fun separateStoreInstancesShareProgressWriteCoordination() = withTempDirectory { root ->
+        runBlocking {
+            coroutineScope {
+                (1..24).map { revision ->
+                    async {
+                        FileLocalLearningStore(root).saveProgress(
+                            LearningProgress(
+                                learnerId = "learner-a",
+                                lessonId = "lesson-multi-store",
+                                completed = false,
+                                lastSectionId = "block:$revision",
+                                updatedAtEpochMillis = revision.toLong(),
+                                revision = revision.toLong(),
+                                progress = revision / 24f,
+                            ),
+                        )
+                    }
+                }.awaitAll()
+            }
+            val saved = FileLocalLearningStore(root).getProgress("learner-a", "lesson-multi-store")!!
+            assertEquals(1f, saved.progress)
+            assertTrue(saved.revision >= 24L)
+            assertTrue(saved.syncPending)
+            assertEquals("block:24", saved.lastSectionId)
+        }
+    }
+
+    @Test
     fun concurrentAcknowledgementCannotClearANewerProgressSnapshot() = withTempDirectory { root ->
         val store = FileLocalLearningStore(root)
         runBlocking {
