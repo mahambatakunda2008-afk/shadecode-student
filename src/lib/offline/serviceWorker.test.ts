@@ -260,6 +260,16 @@ describe("lesson page cache isolation", () => {
     expect([...cachesMock.stores.keys()]).not.toContain("shadecode-lesson-pages-v1");
   });
 
+  it("clears account-specific offline pages and lesson assets without deleting the app shell", async () => {
+    for (const name of ["shadecode-static-v9", "shadecode-pages-v10", "shadecode-rsc-keyed-v10", "shadecode-lesson-pages-v1", "shadecode-lesson-assets-v1"]) {
+      const cache = await cachesMock.api.open(name);
+      await cache.put(`${ORIGIN}/private-item`, new Response("account data"));
+    }
+    await fire("message", { data: { type: "CLEAR_ACCOUNT_DATA" } });
+    expect([...cachesMock.stores.keys()].sort()).toEqual(["shadecode-static-v9"]);
+    expect(await cachesMock.api.match(`${ORIGIN}/private-item`)).toBeUndefined();
+  });
+
   it("rejects non-lesson and unsafe warm requests", async () => {
     fetchCalls.length = 0;
     await fire("message", { data: { type: "WARM_LESSON", route: "/dashboard" } });
