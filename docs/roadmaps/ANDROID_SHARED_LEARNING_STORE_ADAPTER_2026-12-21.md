@@ -90,4 +90,5 @@ The Windows client remains the other implementation of the shared contract. No p
 - The delete is keyed by learner, lesson, and exact revision-derived operation ID. A stale acknowledgement cannot remove a newer queued revision.
 - Added regression assertions that a stale acknowledgement leaves the queue intact and an exact acknowledgement clears both the pending flag and matching queue row.
 - Commits: `d0e40dc597912db003423cf84e48c1a94eaef432`, `11300b88c9efab2e4c6ba822d276d3f149c68c57`, `90de1144052ae3b7e3c69a716dec8546de0522f7`.
+- The existing `NativeSyncWorker` now delegates successful lesson-progress acknowledgements to `AndroidLocalLearningStore`, so the normal upload path uses the same atomic contract instead of separately clearing the Room progress row and deleting the outbox record.
 - Fresh Android instrumentation and CI validation are pending; this change is not yet reported as passing.
