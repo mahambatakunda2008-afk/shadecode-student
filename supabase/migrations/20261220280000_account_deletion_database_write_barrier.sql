@@ -699,6 +699,15 @@ for each row execute function public.enforce_account_deletion_write_barrier();
 
 
 
+
+-- Experiment assignments are account-attributed when a user is signed in.
+-- Remove the authenticated NULL-owner allowance; anonymous assignments belong
+-- to the service-side ingestion path and remain possible there.
+drop policy if exists "users can create own experiment assignments" on public.experiment_assignments;
+create policy "users can create own experiment assignments"
+  on public.experiment_assignments for insert to authenticated
+  with check (user_id=auth.uid());
+
 -- The previous live policy was named admin-only but had USING/WITH CHECK=true.
 -- Repair it before exposing this nullable-owner table to authenticated clients.
 alter table public.ai_anomalies enable row level security;
@@ -707,6 +716,14 @@ create policy "Admins can manage ai_anomalies"
   on public.ai_anomalies for all to authenticated
   using (public.has_role(auth.uid(),'admin'))
   with check (public.has_role(auth.uid(),'admin'));
+
+drop trigger if exists account_deletion_write_barrier on public.achievements;
+create trigger account_deletion_write_barrier before insert or update or delete on public.achievements
+for each row execute function public.enforce_nullable_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.experiment_assignments;
+create trigger account_deletion_write_barrier before insert or update or delete on public.experiment_assignments
+for each row execute function public.enforce_nullable_account_deletion_write_barrier();
 
 drop trigger if exists account_deletion_write_barrier on public.ai_anomalies;
 create trigger account_deletion_write_barrier before insert or update or delete on public.ai_anomalies
