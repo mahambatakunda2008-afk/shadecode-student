@@ -95,15 +95,16 @@ New Project Studio records now carry an explicit `ownerId` from the active devic
 Two IndexedDB stores now have owner indexes:
 - `shadecode-student-projects/project-records` (schema version 2)
 - `shadecode-student-local/projects` (schema version 2)
+- `shadecode-student/records` (schema version 2), for the generic project repository entity
 
 Project creation, saving, deletion, reads, recovery checkpoints and restore are owner-scoped. Normal writes use the same account write lock and durable erasure marker as the other protected stores. A project ID collision with a different owner or an ownerless legacy row is rejected instead of overwriting it.
 
-Recovery snapshots now include `ownerId`, use an owner index, and are listed/restored only for the matching account. The erasure coordinator removes the exact owner's rows from both project stores, the recovery store, and the v2 Project Studio localStorage key, reporting each count/result.
+Recovery snapshots now include `ownerId`, use an owner index, and are listed/restored only for the matching account. The erasure coordinator removes the exact owner's rows from both project stores, the recovery store, the generic local project repository, and the v2 Project Studio localStorage key, reporting each count/result.
 
 Legacy project data remains intentionally preserved:
 - Existing rows in the two databases that predate the owner index have no `ownerId` and are not assigned to the active account.
 - Existing snapshots without an owner field are not attributed to any account.
 - The old unscoped Project Studio localStorage key and generic local-first project collection are preserved.
-- The older generic `projectRepository` records do not carry a verified owner index and remain unresolved until their producers and consumers are audited.
+- New generic `projectRepository` records now carry an owner ID and are cleared by the owner index. Existing generic project records without an owner remain preserved.
 
 This is a safe forward migration, not a claim that old project data has been erased. A separate user-confirmed legacy review/import path is still needed if old ownerless projects must be brought into the new workspace.
