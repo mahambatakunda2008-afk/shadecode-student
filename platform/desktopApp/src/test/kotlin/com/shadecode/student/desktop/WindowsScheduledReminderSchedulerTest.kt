@@ -5,6 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import java.nio.file.Path
+import java.nio.file.Path
 
 class WindowsScheduledReminderSchedulerTest {
     @Test
@@ -31,5 +32,15 @@ class WindowsScheduledReminderSchedulerTest {
 
         assertTrue(!taskName.contains("learner-private-id"))
         assertTrue(!taskName.contains("session-private-id"))
+    }
+    @Test
+    fun deliveryMarkerPathMatchesThePowerShellHelperConvention() {
+        val scheduler = WindowsScheduledReminderScheduler(Path.of("test-data"))
+        val taskName = WindowsScheduledReminderScheduler.taskName("learner-a", "session-1")
+
+        assertEquals(
+            Path.of("test-data", "windows-reminders", "$taskName.json.delivered"),
+            scheduler.markerPathFor(taskName),
+        )
     }
 }
