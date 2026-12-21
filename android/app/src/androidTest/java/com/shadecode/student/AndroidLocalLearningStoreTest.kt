@@ -238,6 +238,19 @@ class AndroidLocalLearningStoreTest {
             store.saveLesson(lesson)
             assertEquals(lesson, store.getLesson("learner-a", "lesson-1"))
             assertEquals(listOf(lesson), store.listCachedLessons("learner-a"))
+
+            val plainTextLesson = lesson.copy(
+                lessonId = "lesson-2",
+                title = "Plain-text lesson",
+                content = "A plain-text explanation that must remain readable offline.",
+                contentVersion = "content-v1",
+            )
+            store.saveLesson(plainTextLesson)
+            assertEquals(plainTextLesson, store.getLesson("learner-a", "lesson-2"))
+            val nativeBlocks = parseNativeLessonBlocks(
+                requireNotNull(db.lessons().all().first { it.id == "lesson-2" }.blocksJson),
+            )
+            assertEquals("A plain-text explanation that must remain readable offline.", nativeBlocks.single().content)
             assertThrows(IllegalArgumentException::class.java) {
                 runBlocking { store.listCachedLessons("learner-b") }
             }
