@@ -46,7 +46,9 @@ create table public.lesson_prerequisites(id uuid primary key,lesson_id uuid not 
 grant truncate on public.tasks, public.subjects, public.learn_lessons, public.projects,
   public.project_evidence, public.project_milestones, public.focus_sessions, public.cortex_events,
   public.topic_mastery, public.canonical_learning_projection_ledger, public.learner_curriculum_objective_progress,
-  public.recommendation_cache_versions, public.recommendation_cache_invalidation_events
+  public.recommendation_cache_versions, public.recommendation_cache_invalidation_events,
+  public.learner_curriculum_assessment_attempts, public.lesson_activity_events, public.lesson_notes,
+  public.lesson_quiz_attempts, public.generated_lessons, public.learner_baseline_attempts, public.lesson_prerequisites
 to anon, authenticated, service_role;
 
 create or replace function public.freeze_account_for_deletion(p_user_id uuid)
