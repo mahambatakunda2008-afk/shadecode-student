@@ -10,6 +10,10 @@
 -- erase referencing tables without row-level checks. No client/service role
 -- needs this capability; keep exact-row DELETE as the only cleanup mechanism.
 revoke truncate on all tables in schema public from anon, authenticated, service_role;
+alter default privileges for role postgres in schema public
+  revoke truncate on tables from anon, authenticated, service_role;
+alter default privileges for role supabase_admin in schema public
+  revoke truncate on tables from anon, authenticated, service_role;
 
 create schema if not exists account_deletion_private;
 revoke all on schema account_deletion_private from public, anon, authenticated;
