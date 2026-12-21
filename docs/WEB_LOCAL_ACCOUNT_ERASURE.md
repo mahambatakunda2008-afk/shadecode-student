@@ -4,7 +4,7 @@ Status: draft implementation on `feat/web-owner-scoped-erasure-primitives`, trac
 
 ## Implemented primitives
 
-- `OfflineSync.pauseForAccountErasure(ownerId)` verifies the active authenticated account and acquires a same-origin Web Lock scoped to that account. Every sync pass requests the same lock, so other tabs cannot begin syncing while erasure holds it. The erasure lock remains held until an explicit safe-abort resume; if Web Locks are unavailable, erasure fails closed.
+- `OfflineSync.pauseForAccountErasure(ownerId)` verifies the active authenticated account, persists an origin-wide owner-keyed marker, and acquires a same-origin Web Lock. Sync and owner-scoped local writes use the same lock. After cleanup, `finishAccountErasure(ownerId)` releases the exclusive lock but retains the marker and in-page pause. Only the explicit safe-abort `resumeAfterAccountErasure(ownerId)` clears the marker. If Web Locks or durable storage are unavailable, erasure fails closed.
 - `localFirstDB.clearUser(userId)` removes only records, operations, and conflicts selected through their exact `userId` indexes, in one IndexedDB transaction, and returns deletion counts.
 - `mutationQueue.clearOwner(ownerId)` removes only rows selected through the exact `ownerId` index.
 - `offlineStorage.clearUser(userId)` removes only rows from user-indexed stores and returns per-store counts.
@@ -19,7 +19,7 @@ Status: draft implementation on `feat/web-owner-scoped-erasure-primitives`, trac
 - Sync is paused before local cleanup. If cleanup is incomplete, the pause remains in place so the caller cannot silently resume syncing deleted data.
 - The private cache buckets are origin-wide, not partitioned per account. Clearing them can remove offline page/lesson caches for other accounts on the same browser, while retaining the generic static app shell.
 - No owner is inferred for legacy rows. Unowned offline records, local Project Studio records without an owner index, legacy recovery snapshots, unscoped Cortex memory, generic ownerless IndexedDB records, and browser-managed backups are preserved and reported as unresolved.
-- The cross-tab lock coordinates the offline sync engine only. Independent local write paths, other browser contexts that do not use this lock, and cross-device activity still require separate shutdown/ownership controls before production deletion. A complete end-user flow also needs authenticated request/status UI and a documented retry/recovery experience.
+- Owner-scoped writes through the local-first database, offline content storage, and mutation-queue enqueue path now use the shared barrier. This does not cover ownerless Project Studio/recovery stores, unknown direct IndexedDB writers, other browser profiles/devices, or external application contexts. A complete end-user flow also needs authenticated request/status UI and a documented retry/recovery experience.
 
 ## Validation
 
@@ -41,3 +41,12 @@ CI is required for typecheck, lint, tests, build, and offline navigation. This d
 - This does not yet stop independent local writes that bypass the sync engine, other browser profiles/devices, or external application contexts. Those remain explicit production blockers.
 
 - The persistent marker remains in place after local cleanup and across page reloads. It is removed only by the explicit safe-abort resume path. If browser storage cannot read or write the marker, sync/erasure fails closed.
+
+
+## Owner-scoped write barrier milestone (2026-12-21)
+
+- Added `accountWriteBarrier.ts`: normal owner-scoped writes and sync passes use the same per-account Web Lock. The durable erasure marker is checked inside the lock, so a write queued behind erasure is rejected after the lock is released.
+- Wrapped local-first record/operation/conflict writes, user-scoped offline lesson/note/quiz/task/subject writes and deletes, and mutation-queue enqueue. Canonical progress writes are guarded by the local-first database to avoid nested lock acquisition.
+- Sync sets a module-scoped active-owner context while it holds the lock. This lets its own database/queue writes proceed without recursively requesting the same exclusive lock.
+- Added behavioral tests for marker rejection, storage failure, exact owner validation, and sync's nested-write path. Added coordinator tests for releasing the lock while retaining the marker.
+- This is same-origin coordination, not a cross-device guarantee. Ownerless project and recovery records remain untouched. Fresh CI/typecheck results are required before treating the branch as validated.
