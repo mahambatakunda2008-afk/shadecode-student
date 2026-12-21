@@ -170,3 +170,43 @@ The existing functions need not each duplicate freeze logic because all their pr
 Latest code/test commit at this checkpoint: `6db6df02bc8b24cf91cc4ca8e7a83d535fad99a4`. The new write-barrier workflow run `50883195949`, CI `50883195871`, typecheck `50883195780`, and atomic outbox contract `50883195903` were queued; no pass is claimed for this head yet.
 
 **Production boundary:** this is draft-branch SQL and test-fixture work only. The live production database has not received these triggers or migrations. No Auth deletion, account freeze, data mutation, or Edge Function deployment occurred.
+
+
+## Follow-up: shared institutional writers and relationship-row freeze gates (2026-12-21)
+
+The five special-case `user_id` tables were not fully covered by the first generic trigger comparison. Their Auth-deletion retention paths were present, but retention alone did not prevent a frozen account from being re-added to a school/group, receiving a new announcement-recipient row, or receiving a role assignment while its deletion request remained in manual review. This is now addressed in the draft migration.
+
+### Relationship rows
+
+- `platform_institution_members` and `platform_group_members` now have a dedicated BEFORE INSERT/UPDATE trigger. It acquires the actor and target account advisory locks in deterministic UUID order and rejects writes if either account is frozen. Deletes are deliberately not blocked: revoking/removing a relationship cannot recreate account data, and Auth cascades still remove the departing account's rows.
+- `school_announcement_recipients` uses the same actor/recipient lock. A frozen publisher is rejected. If an individual recipient is frozen, the recipient INSERT is skipped rather than aborting publication to all other active members; updates to an existing frozen recipient are rejected.
+- `user_roles` now has a separate BEFORE INSERT/UPDATE trigger. It fences the target user, the acting administrator, and the assigned-by account. Auth deletion grants a transaction-scoped `user_roles` retention permit, neutralizes the departing assigner's attribution to `Former administrator`, and then allows the Auth cascade to remove the departing user's own role rows. The role assignment's shared history for other users remains.
+
+### Shared school/institution RPCs
+
+The draft migration now redefines the following SECURITY DEFINER write entrypoints to call `lock_active_account_for_write()` before doing any work:
+- `create_school_institution`, `create_institution_group`;
+- `set_institution_member`, `set_institution_group_member`;
+- `publish_school_announcement`, `save_school_attendance`;
+- `start_teacher_learner_conversation`, `reply_teacher_learner_conversation`, `mark_teacher_learner_messages_read`;
+- `redeem_teacher_invite`.
+
+This covers shared writes whose author/sender is the active account rather than a row's `user_id`. The helper takes the same advisory lock as account freeze and rejects a frozen actor. Relationship triggers independently protect target/recipient accounts. Read-only listing/search RPCs were not changed.
+
+### Tests added
+
+The write-barrier fixture now includes the four relationship/role tables and their Auth FK behavior. The contract checks:
+- active profile updates remain possible;
+- frozen authenticated and service-role profile updates fail;
+- the common write-lock helper rejects a frozen account and accepts an active one;
+- all ten shared school/institution write RPCs call that helper;
+- frozen targets cannot be added to institution/group membership or role grants;
+- a frozen administrator cannot grant a role to another account;
+- frozen announcement recipients are skipped;
+- Auth deletion removes only A's relationship rows, preserves B's rows, and neutralizes A's assigner attribution on B's retained role grant.
+
+Implementation commits: relationship/role triggers `d17a1f0`, fixture `ff70601`, relationship tests `a584c51`, shared RPC locks `0f76637`, frozen-recipient behavior `713e11e`, and contract assertions `c1fee26`. The migration header was clarified in `af0909b`.
+
+The latest relevant workflow batch at head `c1fee26018f1ec663891120f199af4ac00662496` included the database write-barrier contract, CI, and typecheck, all queued at the last check. The documentation/header-only commit after that did not change executable behavior. No pass is claimed for these new tests yet.
+
+**Production boundary:** these are draft-branch changes only. The live Supabase database still has not received the lifecycle triggers or function overrides. No account freeze/deletion or production data change occurred.
