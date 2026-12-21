@@ -79,6 +79,9 @@ export async function POST(request: NextRequest) {
       p_event: normalized.event,
     });
     if (persistError) {
+      if (persistError.message === "Account is frozen") {
+        return NextResponse.json({ error: "Account is frozen.", code: "ACCOUNT_FROZEN" }, { status: 423 });
+      }
       console.error("[learning-events] persistence failed:", persistError);
       return NextResponse.json({ error: "Failed to persist learning event" }, { status: 500 });
     }
