@@ -22,9 +22,9 @@ internal data class DesktopAccountErasureReport(
 }
 
 /**
- * Coordinates exact-owner desktop cleanup. The caller must first stop and join
- * every learner-scoped sync/load coroutine; the callback is a mandatory gate,
- * not an optional best-effort notification.
+ * Coordinates exact-owner desktop cleanup. The operation gate closes admission,
+ * persists the pending marker, and cancels/joins registered learner work before
+ * the additional sync-quiescence callback is allowed to approve local deletion.
  */
 internal object DesktopAccountErasure {
     suspend fun erase(
