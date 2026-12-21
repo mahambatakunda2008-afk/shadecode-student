@@ -125,7 +125,22 @@ internal fun DesktopStudyPlanner(
                         if (saving) CircularProgressIndicator() else Text("Retry study plan sync")
                     }
                 }
-                current.sessions.sortedBy { it.startsAtEpochMillis }.forEach { session ->
+                val orderedSessions = current.sessions.sortedBy { it.startsAtEpochMillis }
+                val planZone = runCatching { ZoneId.of(current.timeZoneId) }.getOrDefault(zoneId)
+                orderedSessions.forEachIndexed { index, session ->
+                    val sessionDay = Instant.ofEpochMilli(session.startsAtEpochMillis).atZone(planZone).toLocalDate()
+                    val previousDay = orderedSessions.getOrNull(index - 1)?.let {
+                        Instant.ofEpochMilli(it.startsAtEpochMillis).atZone(planZone).toLocalDate()
+                    }
+                    if (index == 0 || previousDay != sessionDay) {
+                        val today = java.time.LocalDate.now(planZone)
+                        val dayLabel = when (sessionDay) {
+                            today -> "Today"
+                            today.plusDays(1) -> "Tomorrow"
+                            else -> sessionDay.format(DateTimeFormatter.ofPattern("EEEE, d MMMM"))
+                        }
+                        Text(dayLabel, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    }
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                         verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -286,7 +301,21 @@ internal fun DesktopStudyPlanner(
                 if (saving) CircularProgressIndicator() else Text("Add quick session")
             }
             quickPlan?.let { current ->
-                current.sessions.sortedBy { it.startsAtEpochMillis }.forEach { session ->
+                val orderedQuickSessions = current.sessions.sortedBy { it.startsAtEpochMillis }
+                orderedQuickSessions.forEachIndexed { index, session ->
+                    val sessionDay = Instant.ofEpochMilli(session.startsAtEpochMillis).atZone(zoneId).toLocalDate()
+                    val previousDay = orderedQuickSessions.getOrNull(index - 1)?.let {
+                        Instant.ofEpochMilli(it.startsAtEpochMillis).atZone(zoneId).toLocalDate()
+                    }
+                    if (index == 0 || previousDay != sessionDay) {
+                        val today = java.time.LocalDate.now(zoneId)
+                        val dayLabel = when (sessionDay) {
+                            today -> "Today"
+                            today.plusDays(1) -> "Tomorrow"
+                            else -> sessionDay.format(DateTimeFormatter.ofPattern("EEEE, d MMMM"))
+                        }
+                        Text(dayLabel, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
