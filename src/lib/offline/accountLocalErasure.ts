@@ -3,7 +3,7 @@
  * This is not called by ordinary sign-out. It removes only rows with a verified
  * owner key and reports legacy stores whose ownership cannot be established.
  */
-import { localFirstDB } from "@/lib/local-first/db";
+import { localFirstDB } from "@/lib/local-first/db";\nimport { offlineSync } from "./sync";
 import { mutationQueue } from "./mutationQueue";
 import { offlineStorage } from "./storage";
 import { clearLocalLearnerMemory } from "@/lib/cortex/localLearnerMemory";
@@ -22,7 +22,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
 
   // Run independent owner-indexed stores in parallel. Each store performs its
   // deletes in a single IndexedDB read/write transaction.
-  const [localFirst, queuedMutations, offline] = await Promise.all([
+  await offlineSync.pauseForAccountDeletion();\n\n  const [localFirst, queuedMutations, offline] = await Promise.all([
     localFirstDB.clearUser(userId),
     mutationQueue.clearOwner(userId),
     offlineStorage.clearUser(userId),
