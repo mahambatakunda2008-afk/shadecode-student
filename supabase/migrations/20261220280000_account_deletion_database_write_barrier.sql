@@ -1,0 +1,147 @@
+-- Database-level account lifecycle barrier for explicitly user-owned records.
+-- Requires account_deletion_lifecycle and the shared advisory-lock seed from
+-- 20261220180000_atomic_exam_outbox_deletion_fence.sql.
+--
+-- This is intentionally a narrow first tranche. Do not add shared/institutional
+-- tables until their ownership and trigger/cascade behavior are classified.
+
+create schema if not exists account_deletion_private;
+revoke all on schema account_deletion_private from public, anon, authenticated;
+
+create table if not exists account_deletion_private.cleanup_permits (
+  transaction_id bigint not null,
+  user_id uuid not null,
+  created_at timestamptz not null default clock_timestamp(),
+  primary key (transaction_id, user_id)
+);
+revoke all on account_deletion_private.cleanup_permits from public, anon, authenticated, service_role;
+
+-- Called only from a trusted SECURITY DEFINER deletion transaction. The permit
+-- is scoped to txid_current(), so it cannot be carried into another request.
+create or replace function public.grant_account_deletion_cleanup_permit(p_user_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth, account_deletion_private
+as $fn$
+begin
+  if coalesce(auth.role(), '') <> 'service_role' then
+    raise exception 'Service role required for deletion cleanup';
+  end if;
+  if p_user_id is null then
+    raise exception 'Account identity is required';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(p_user_id::text, 928374));
+
+  if not exists (
+    select 1 from public.account_deletion_lifecycle d
+    where d.user_id = p_user_id and d.state = 'frozen'
+  ) then
+    raise exception 'Account must be frozen before cleanup';
+  end if;
+
+  insert into account_deletion_private.cleanup_permits(transaction_id, user_id)
+  values (txid_current(), p_user_id)
+  on conflict (transaction_id, user_id) do nothing;
+end;
+$fn$;
+
+revoke all on function public.grant_account_deletion_cleanup_permit(uuid) from public, anon, authenticated;
+grant execute on function public.grant_account_deletion_cleanup_permit(uuid) to service_role;
+
+create or replace function public.enforce_account_deletion_write_barrier()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth, account_deletion_private
+as $fn$
+declare
+  v_role text := coalesce(auth.role(), '');
+  v_actor uuid := auth.uid();
+  v_owner uuid;
+  v_frozen boolean;
+  v_permitted boolean;
+begin
+  if tg_op = 'INSERT' then
+    v_owner := nullif(to_jsonb(NEW)->>'user_id', '')::uuid;
+  elsif tg_op = 'DELETE' then
+    v_owner := nullif(to_jsonb(OLD)->>'user_id', '')::uuid;
+  else
+    if (to_jsonb(OLD)->>'user_id') is distinct from (to_jsonb(NEW)->>'user_id') then
+      raise exception 'Account ownership cannot be changed';
+    end if;
+    v_owner := nullif(to_jsonb(NEW)->>'user_id', '')::uuid;
+  end if;
+
+  if v_owner is null then
+    raise exception 'Owned record requires an account identity';
+  end if;
+
+  if v_role = 'authenticated' then
+    if v_actor is null or v_owner <> v_actor then
+      raise exception 'Record ownership does not match authenticated user';
+    end if;
+  elsif v_role <> 'service_role' then
+    raise exception 'Authenticated or service role required';
+  end if;
+
+  -- Same lock and seed as freeze_account_for_deletion and the sync RPC.
+  perform pg_advisory_xact_lock(hashtextextended(v_owner::text, 928374));
+
+  select exists (
+    select 1 from public.account_deletion_lifecycle d
+    where d.user_id = v_owner and d.state = 'frozen'
+  ) into v_frozen;
+
+  if not v_frozen then
+    return case when tg_op = 'DELETE' then OLD else NEW end;
+  end if;
+
+  if v_role = 'service_role' then
+    select exists (
+      select 1 from account_deletion_private.cleanup_permits p
+      where p.transaction_id = txid_current() and p.user_id = v_owner
+    ) into v_permitted;
+    if v_permitted then
+      return case when tg_op = 'DELETE' then OLD else NEW end;
+    end if;
+  end if;
+
+  raise exception using errcode = 'P0001', message = 'Account is frozen';
+end;
+$fn$;
+
+revoke all on function public.enforce_account_deletion_write_barrier() from public, anon, authenticated, service_role;
+
+drop trigger if exists account_deletion_write_barrier on public.tasks;
+create trigger account_deletion_write_barrier before insert or update or delete on public.tasks
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.subjects;
+create trigger account_deletion_write_barrier before insert or update or delete on public.subjects
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.learn_lessons;
+create trigger account_deletion_write_barrier before insert or update or delete on public.learn_lessons
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.projects;
+create trigger account_deletion_write_barrier before insert or update or delete on public.projects
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.project_evidence;
+create trigger account_deletion_write_barrier before insert or update or delete on public.project_evidence
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.project_milestones;
+create trigger account_deletion_write_barrier before insert or update or delete on public.project_milestones
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.focus_sessions;
+create trigger account_deletion_write_barrier before insert or update or delete on public.focus_sessions
+for each row execute function public.enforce_account_deletion_write_barrier();
+
+drop trigger if exists account_deletion_write_barrier on public.cortex_events;
+create trigger account_deletion_write_barrier before insert or update or delete on public.cortex_events
+for each row execute function public.enforce_account_deletion_write_barrier();
