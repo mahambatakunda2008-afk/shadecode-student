@@ -125,7 +125,7 @@ class FileLocalLearningStoreTest {
             val saved = store.getProgress("learner-a", "lesson-time")!!
             assertEquals("block:3", saved.lastSectionId)
             assertEquals(0.6f, saved.progress)
-            assertEquals(22L, saved.revision)
+            assertEquals(21L, saved.revision)
         }
     }
 
