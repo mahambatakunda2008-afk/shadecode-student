@@ -1,7 +1,5 @@
 package com.shadecode.student.desktop
 
-import java.nio.file.Path
-
 internal data class DesktopFileErasureResult(
     val deletedRecords: Int,
     val unresolvedRecords: Int,
@@ -29,7 +27,6 @@ internal data class DesktopAccountErasureReport(
 internal object DesktopAccountErasure {
     suspend fun erase(
         learnerId: String,
-        dataRoot: Path,
         localLearningStore: FileLocalLearningStore,
         studyPlanStore: FileStudyPlanStore,
         offlinePlannerStore: FileStudyPlanStore,
