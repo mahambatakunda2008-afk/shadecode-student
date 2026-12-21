@@ -129,7 +129,7 @@ insert into public.lesson_library(id) values('50000000-0000-0000-0000-0000000000
 create table public.insights(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
 create table public.primary_activity_progress(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
 create table public.exam_logs(id uuid primary key,user_id text not null,payload jsonb not null default '{}'::jsonb);
-create table public.generated_course_drafts(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.generated_course_drafts(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb,draft jsonb not null default '{}'::jsonb,moderation_issues jsonb default '[]'::jsonb,status text not null default 'pending',result jsonb,error text,approved_at timestamptz,approved_by uuid);
 create table public.sync_revisions(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
 create table public.exam_mastery_projection_ledger(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
 
@@ -234,3 +234,25 @@ with check ((user_id=auth.uid()) or (user_id is null));
 create policy "users can read own experiment assignments" on public.experiment_assignments for select to authenticated
 using ((user_id=auth.uid()) or has_role(auth.uid(),'admin'));
 grant all on public.experiment_assignments to authenticated,service_role;
+
+create table public.generated_course_approvals(
+  id uuid primary key,
+  draft_id uuid not null references public.generated_course_drafts(id) on delete cascade,
+  approved_by uuid not null,
+  approved_at timestamptz not null default now(),
+  notes jsonb,
+  approved_by_label text
+);
+create table public.curriculum_versions(id uuid primary key);
+create table public.curriculum_objectives(id uuid primary key);
+create table public.curriculum_verification_events(
+  id uuid primary key,
+  curriculum_version_id uuid references public.curriculum_versions(id) on delete cascade,
+  objective_id uuid references public.curriculum_objectives(id) on delete cascade,
+  action text not null,
+  reviewer_id uuid,
+  reviewer_label text,
+  notes text,
+  evidence jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
