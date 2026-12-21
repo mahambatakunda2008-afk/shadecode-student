@@ -109,7 +109,12 @@ internal fun DesktopStudyPlanner(
                     due.forEach { reminder ->
                         try {
                             withContext(Dispatchers.IO) {
-                                reminderStore.markDelivered(id, reminder.sessionId, deliveredAt)
+                                reminderStore.markDelivered(
+                                id,
+                                reminder.sessionId,
+                                requireNotNull(reminder.claimToken),
+                                deliveredAt,
+                            )
                             }
                         } catch (cancelled: kotlinx.coroutines.CancellationException) {
                             throw cancelled
