@@ -7,6 +7,7 @@ import { retrieveKnowledge, type KnowledgeRetrievalResult } from "@/lib/shadenet
 import type { ShadeNetResource } from "@/lib/shadenet/content";
 import { assessKnowledgeSources } from "@/lib/shadenet/source-assessment";
 import { listResearchMemory, saveResearchMemory } from "@/lib/shadenet/research-memory";
+import { useUser } from "@/contexts/UserContext";
 
 function trustLabel(status?: string) {
   switch (status) {
@@ -19,6 +20,7 @@ function trustLabel(status?: string) {
 }
 
 export default function ShadeNetKnowledgeSearch({ subjects }: { subjects: Array<{ id: string; name: string }> }) {
+  const { user } = useUser();
   const [query, setQuery] = useState("");
   const [subject, setSubject] = useState(subjects[0]?.name ?? "");
   const [busy, setBusy] = useState(false);
@@ -36,15 +38,16 @@ export default function ShadeNetKnowledgeSearch({ subjects }: { subjects: Array<
 
   useEffect(() => {
     let active = true;
-    void listResearchMemory().then((records) => {
+    if (!user?.id) { setSavedIds(new Set()); setMemoryCount(0); return () => { active = false; }; }
+    void listResearchMemory(user.id).then((records) => {
       if (!active) return;
-      setSavedIds(new Set(records.map((record) => record.id)));
+      setSavedIds(new Set(records.map((record) => record.resourceHash ?? record.id)));
       setMemoryCount(records.length);
     }).catch(() => {
       if (active) setMemoryMessage("Local research memory is unavailable in this browser.");
     });
     return () => { active = false; };
-  }, []);
+  }, [user?.id]);
 
   async function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -98,11 +101,11 @@ export default function ShadeNetKnowledgeSearch({ subjects }: { subjects: Array<
   }
 
   async function saveSource(resource: ShadeNetResource, assessment: ReturnType<typeof assessKnowledgeSources>[number]["assessment"] | undefined) {
-    if (savingId || !assessment) return;
+    if (savingId || !assessment || !user?.id) return;
     setSavingId(resource.contentHash);
     setMemoryMessage("");
     try {
-      await saveResearchMemory(resource, assessment, { subject, qualification: resource.metadata.qualification, syllabus: resource.metadata.syllabus, topic: query.trim(), searchQuery: query.trim() });
+      await saveResearchMemory(user.id, resource, assessment, { subject, qualification: resource.metadata.qualification, syllabus: resource.metadata.syllabus, topic: query.trim(), searchQuery: query.trim() });
       const wasSaved = savedIds.has(resource.contentHash);
       setSavedIds((current) => new Set(current).add(resource.contentHash));
       if (!wasSaved) setMemoryCount((current) => current + 1);
@@ -240,7 +243,7 @@ export default function ShadeNetKnowledgeSearch({ subjects }: { subjects: Array<
                 {assessment?.authorityReason && <p className="mt-1 text-xs text-[var(--muted-foreground)]">{assessment.authorityReason}</p>}
                 {assessment?.dateReason && <p className="mt-1 text-xs text-[var(--muted-foreground)]">{assessment.dateReason}</p>}
                 {assessment?.reviewFlags.map((flag) => <p key={flag} className="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-2 text-xs">{flag}</p>)}
-                <button type="button" onClick={() => void saveSource(resource, assessment)} disabled={!assessment || savingId === resource.contentHash} className="mt-3 inline-flex min-h-9 items-center gap-2 rounded-lg border border-[var(--card-border)] px-3 text-xs font-medium disabled:opacity-60">
+                <button type="button" onClick={() => void saveSource(resource, assessment)} disabled={!user?.id || !assessment || savingId === resource.contentHash} className="mt-3 inline-flex min-h-9 items-center gap-2 rounded-lg border border-[var(--card-border)] px-3 text-xs font-medium disabled:opacity-60">
                   <BookmarkCheck size={14} aria-hidden="true" />
                   {savingId === resource.contentHash ? "Saving…" : savedIds.has(resource.contentHash) ? "Saved to Research Memory" : "Save to Research Memory"}
                 </button>
