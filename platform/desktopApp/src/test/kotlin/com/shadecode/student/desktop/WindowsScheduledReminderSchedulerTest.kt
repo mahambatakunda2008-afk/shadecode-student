@@ -1,0 +1,34 @@
+package com.shadecode.student.desktop
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
+
+class WindowsScheduledReminderSchedulerTest {
+    @Test
+    fun taskIdentityIsStableForTheSameLearnerAndSession() {
+        val first = WindowsScheduledReminderScheduler.taskName("learner-a", "session-1")
+        val second = WindowsScheduledReminderScheduler.taskName("learner-a", "session-1")
+
+        assertEquals(first, second)
+        assertTrue(first.startsWith("ShadecodeStudent-Reminder-"))
+        assertTrue(first.length <= 64)
+    }
+
+    @Test
+    fun taskIdentityIsIsolatedAcrossLearnersAndSessions() {
+        val original = WindowsScheduledReminderScheduler.taskName("learner-a", "session-1")
+
+        assertNotEquals(original, WindowsScheduledReminderScheduler.taskName("learner-b", "session-1"))
+        assertNotEquals(original, WindowsScheduledReminderScheduler.taskName("learner-a", "session-2"))
+    }
+
+    @Test
+    fun taskIdentityDoesNotExposeLearnerOrSessionIdentifiers() {
+        val taskName = WindowsScheduledReminderScheduler.taskName("learner-private-id", "session-private-id")
+
+        assertTrue(!taskName.contains("learner-private-id"))
+        assertTrue(!taskName.contains("session-private-id"))
+    }
+}
