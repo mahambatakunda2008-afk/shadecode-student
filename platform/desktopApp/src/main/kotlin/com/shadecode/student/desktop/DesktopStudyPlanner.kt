@@ -26,26 +26,25 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 
-/**
- * Local-first native planner. Until the shared cloud sync contract is connected,
- * this UI clearly keeps plan changes on this device.
- */
+/** Native planner: authenticated cloud plan plus a clearly separate local-only quick-session lane. */
 @Composable
 internal fun DesktopStudyPlanner(
     learnerId: String,
-    store: FileStudyPlanStore,
+    quickStore: FileStudyPlanStore,
+    cloudRepository: DesktopStudyPlanRepository?,
 ) {
     val scope = rememberCoroutineScope()
     val formatter = remember { DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm") }
     val zoneId = remember { ZoneId.systemDefault() }
-    var plan by remember(learnerId) { mutableStateOf<StudyPlanSnapshot?>(null) }
-    var progress by remember(learnerId) { mutableStateOf<StudyPlanProgressSnapshot?>(null) }
-    var title by remember(learnerId) { mutableStateOf("My study plan") }
+    var cloudPlan by remember(learnerId) { mutableStateOf<StudyPlanSnapshot?>(null) }
+    var quickPlan by remember(learnerId) { mutableStateOf<StudyPlanSnapshot?>(null) }
+    var title by remember(learnerId) { mutableStateOf("My quick sessions") }
     var subject by remember(learnerId) { mutableStateOf("") }
     var topic by remember(learnerId) { mutableStateOf("") }
     var startsAt by remember(learnerId) {
@@ -56,17 +55,15 @@ internal fun DesktopStudyPlanner(
     var saving by remember(learnerId) { mutableStateOf(false) }
     var message by remember(learnerId) { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(learnerId, store) {
+    LaunchedEffect(learnerId, quickStore, cloudRepository) {
         loading = true
         try {
-            val loadedPlan = withContext(Dispatchers.IO) { store.readPlan(learnerId) }
-            plan = loadedPlan
-            progress = loadedPlan?.let {
-                withContext(Dispatchers.IO) { store.readProgress(learnerId, it.id) }
-            }
-            if (loadedPlan != null) title = loadedPlan.title
+            cloudPlan = cloudRepository?.loadPlan(learnerId)
+            quickPlan = withContext(Dispatchers.IO) { quickStore.readPlan(learnerId) }
+            if (quickPlan != null) title = quickPlan!!.title
         } catch (_: Exception) {
-            message = "Your saved study plan could not be read. Existing local data has been left untouched."
+            message = "Your planner could not be refreshed. Saved offline sessions remain on this device."
+            quickPlan = withContext(Dispatchers.IO) { quickStore.readPlan(learnerId) }
         } finally {
             loading = false
         }
@@ -76,15 +73,69 @@ internal fun DesktopStudyPlanner(
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("Quick offline sessions", style = MaterialTheme.typography.titleLarge)
+        Text("Study Planner", style = MaterialTheme.typography.titleLarge)
         Text(
-            "Sessions added here are saved on this device only. Your cloud-generated study plan is shown separately below.",
+            "Your signed-in study plan syncs through Shadecode. Quick sessions are stored separately on this device.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.secondary,
         )
         if (loading) {
             CircularProgressIndicator()
         } else {
+            cloudPlan?.let { current ->
+                Text("Your study plan", style = MaterialTheme.typography.titleMedium)
+                val completed = current.sessions.count { it.state == StudySessionState.COMPLETED }
+                Text("${current.sessions.size} scheduled · $completed completed · ${current.sessions.size - completed} remaining")
+                if (current.sessions.isEmpty()) Text("Your cloud plan has no scheduled sessions yet.")
+                current.sessions.sortedBy { it.startsAtEpochMillis }.forEach { session ->
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        val date = Instant.ofEpochMilli(session.startsAtEpochMillis)
+                            .atZone(runCatching { ZoneId.of(current.timeZoneId) }.getOrDefault(zoneId))
+                            .format(DateTimeFormatter.ofPattern("EEE, d MMM yyyy"))
+                        Text(session.subject, style = MaterialTheme.typography.bodyLarge)
+                        Text(session.topic ?: session.title)
+                        Text(
+                            "$date · ${session.durationMinutes} min",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.secondary,
+                        )
+                        if (session.state == StudySessionState.COMPLETED) {
+                            Text("Completed", color = MaterialTheme.colorScheme.primary)
+                        } else {
+                            Button(
+                                enabled = !saving && cloudRepository != null,
+                                onClick = {
+                                    val repository = cloudRepository ?: return@Button
+                                    saving = true
+                                    scope.launch {
+                                        try {
+                                            cloudPlan = withContext(Dispatchers.IO) {
+                                                repository.completeSession(
+                                                    learnerId = learnerId,
+                                                    planId = current.id,
+                                                    sessionId = session.id,
+                                                    actualDurationMinutes = session.durationMinutes,
+                                                )
+                                            }
+                                            message = "Completion saved locally. Cloud sync will retry when the connection is available."
+                                        } catch (error: Exception) {
+                                            message = error.message ?: "Could not save study completion."
+                                        } finally {
+                                            saving = false
+                                        }
+                                    }
+                                },
+                            ) {
+                                if (saving) CircularProgressIndicator() else Text("Mark complete")
+                            }
+                        }
+                    }
+                }
+            } ?: Text("No active cloud study plan was found. Your quick sessions still work offline.")
+            Text("Quick offline sessions", style = MaterialTheme.typography.titleMedium)
             OutlinedTextField(
                 value = title,
                 onValueChange = { title = it },
@@ -134,10 +185,9 @@ internal fun DesktopStudyPlanner(
                         message = "Enter a plan name, subject, valid local start time and duration (1–1440 minutes)."
                     } else {
                         saving = true
-                        message = null
                         scope.launch {
                             try {
-                                val current = plan
+                                val current = quickPlan
                                 val planId = current?.id ?: UUID.randomUUID().toString()
                                 val now = System.currentTimeMillis()
                                 val session = StudySession(
@@ -159,23 +209,14 @@ internal fun DesktopStudyPlanner(
                                     updatedAtEpochMillis = now,
                                     sessions = current?.sessions.orEmpty() + session,
                                 )
-                                withContext(Dispatchers.IO) { store.savePlan(updated) }
-                                plan = updated
-                                progress = progress ?: StudyPlanProgressSnapshot(
-                                    learnerId = learnerId,
-                                    planId = planId,
-                                    completedSessionIds = emptySet(),
-                                    completedAtEpochMillisBySession = emptyMap(),
-                                    actualDurationMinutesBySession = emptyMap(),
-                                    revision = 0,
-                                    updatedAtEpochMillis = 0,
-                                )
+                                withContext(Dispatchers.IO) { quickStore.savePlan(updated) }
+                                quickPlan = updated
                                 subject = ""
                                 topic = ""
                                 startsAt = LocalDateTime.now().plusHours(1).withSecond(0).withNano(0).format(formatter)
-                                message = "Session saved on this device. It has not been added to your cloud study plan."
+                                message = "Quick session saved on this device. It is separate from your cloud plan."
                             } catch (_: Exception) {
-                                message = "The session could not be saved. Your previous plan remains available."
+                                message = "The quick session could not be saved. Your previous sessions remain available."
                             } finally {
                                 saving = false
                             }
@@ -185,84 +226,54 @@ internal fun DesktopStudyPlanner(
                 enabled = !saving,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                if (saving) CircularProgressIndicator() else Text("Add study session")
+                if (saving) CircularProgressIndicator() else Text("Add quick session")
             }
-            plan?.let { current ->
-                Text(current.title, style = MaterialTheme.typography.titleMedium)
-                if (current.sessions.isEmpty()) {
-                    Text("Your plan is ready. Add your first study session.")
-                }
+            quickPlan?.let { current ->
                 current.sessions.sortedBy { it.startsAtEpochMillis }.forEach { session ->
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text(session.title, style = MaterialTheme.typography.bodyLarge)
-                        val date = java.time.Instant.ofEpochMilli(session.startsAtEpochMillis)
-                            .atZone(runCatching { ZoneId.of(current.timeZoneId) }.getOrDefault(zoneId))
-                            .format(DateTimeFormatter.ofPattern("EEE, d MMM · HH:mm"))
-                        Text(
-                            "${session.subject} · $date · ${session.durationMinutes} min",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.secondary,
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (session.state == StudySessionState.COMPLETED) {
-                                Text("Completed", color = MaterialTheme.colorScheme.primary)
-                            } else {
-                                Button(
-                                    enabled = !saving,
-                                    onClick = {
-                                        saving = true
-                                        scope.launch {
-                                            try {
-                                                val now = System.currentTimeMillis()
-                                                val completed = session.copy(
-                                                    state = StudySessionState.COMPLETED,
-                                                    completedAtEpochMillis = now,
-                                                    actualDurationMinutes = session.durationMinutes,
-                                                )
-                                                val updated = current.copy(
-                                                    revision = current.revision + 1L,
-                                                    updatedAtEpochMillis = now,
-                                                    sessions = current.sessions.map {
-                                                        if (it.id == session.id) completed else it
-                                                    },
-                                                )
-                                                val previous = progress ?: StudyPlanProgressSnapshot(
-                                                    learnerId = learnerId,
-                                                    planId = current.id,
-                                                    completedSessionIds = emptySet(),
-                                                    completedAtEpochMillisBySession = emptyMap(),
-                                                    actualDurationMinutesBySession = emptyMap(),
-                                                    revision = 0,
-                                                    updatedAtEpochMillis = 0,
-                                                )
-                                                val nextProgress = previous.copy(
-                                                    completedSessionIds = previous.completedSessionIds + session.id,
-                                                    completedAtEpochMillisBySession = previous.completedAtEpochMillisBySession + (session.id to now),
-                                                    actualDurationMinutesBySession = previous.actualDurationMinutesBySession + (session.id to session.durationMinutes),
-                                                    revision = previous.revision + 1L,
-                                                    updatedAtEpochMillis = now,
-                                                )
-                                                withContext(Dispatchers.IO) {
-                                                    store.savePlan(updated)
-                                                    store.saveProgress(nextProgress)
-                                                }
-                                                plan = updated
-                                                progress = nextProgress
-                                                message = "Completion saved on this device. It has not been synced to your cloud study plan."
-                                            } catch (_: Exception) {
-                                                message = "Completion could not be saved. Please retry."
-                                            } finally {
-                                                saving = false
-                                            }
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(session.title)
+                            Text(
+                                "${session.subject} · ${session.durationMinutes} min",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.secondary,
+                            )
+                        }
+                        if (session.state == StudySessionState.COMPLETED) {
+                            Text("Done", color = MaterialTheme.colorScheme.primary)
+                        } else {
+                            Button(
+                                enabled = !saving,
+                                onClick = {
+                                    saving = true
+                                    scope.launch {
+                                        try {
+                                            val now = System.currentTimeMillis()
+                                            val updated = current.copy(
+                                                revision = current.revision + 1,
+                                                updatedAtEpochMillis = now,
+                                                sessions = current.sessions.map {
+                                                    if (it.id == session.id) it.copy(
+                                                        state = StudySessionState.COMPLETED,
+                                                        completedAtEpochMillis = now,
+                                                        actualDurationMinutes = it.durationMinutes,
+                                                    ) else it
+                                                },
+                                            )
+                                            withContext(Dispatchers.IO) { quickStore.savePlan(updated) }
+                                            quickPlan = updated
+                                            message = "Quick-session completion saved locally."
+                                        } catch (_: Exception) {
+                                            message = "Could not save quick-session completion."
+                                        } finally {
+                                            saving = false
                                         }
-                                    },
-                                ) {
-                                    Text("Mark complete")
-                                }
-                            }
+                                    }
+                                },
+                            ) { Text("Done") }
                         }
                     }
                 }
