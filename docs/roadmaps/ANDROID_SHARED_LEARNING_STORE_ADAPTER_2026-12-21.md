@@ -17,7 +17,7 @@ The Android application now has an adapter implementing the shared Kotlin `Local
 - The progress table is the coalesced local snapshot: one latest row per learner/lesson. Acknowledgement clears pending state only when the uploaded revision still matches the current row.
 - Adapter writes now enqueue the matching authenticated `lesson_progress` operation in the existing Room `pending_sync` outbox within the same Room transaction. The outbox is coalesced per learner/lesson, so a newer snapshot replaces older queued snapshots without creating a second sync system.
 - The existing `NativeSyncWorker` now acknowledges the exact uploaded revision after the server accepts it. If a newer local revision was written while an older upload was in flight, the old acknowledgement cannot clear the newer pending state. WorkManager is scheduled after the transaction commits.
-- The Android lesson reader now restores progress through `LocalLearningStore` and writes section progress through the shared adapter. This removes its previous direct progress-table/outbox write path, so normal reader progress now exercises the shared contract and atomic sync bridge.
+- The Android lesson reader now restores progress through `LocalLearningStore` and writes section progress through the shared adapter. Its previous direct progress-table/outbox write path has been removed. The reader captures the requested section before launching asynchronous persistence, preventing a quick navigation action from changing the section associated with an earlier save. Normal reader progress now exercises the shared contract and atomic sync bridge.
 - Opaque plain-text cache content is wrapped in a normal reader block by the adapter. The native block parser retains its strict malformed-JSON behaviour.
 
 ### Added Android instrumentation coverage
@@ -33,7 +33,7 @@ The Android application now has an adapter implementing the shared Kotlin `Local
 
 ## Integration boundary still open
 
-The shared adapter is now connected to the existing authenticated outbox and worker acknowledgement path, but this is **not yet a complete migration of Android lesson workflows**. Existing Android lesson screens still write through their current Room DAO/outbox code. The next step is to migrate those call sites deliberately, preserving the current reader's monotonic progress and offline behaviour, then remove duplicate paths only after parity tests pass.
+The primary Android lesson reader is now migrated to the shared contract. This is **not yet a complete migration of every Android lesson workflow**: other lesson-related screens and background paths may still use their existing Room DAO/outbox calls. The next step is to inventory those remaining call sites, migrate them deliberately, and remove duplicate paths only after parity tests pass.
 
 The Windows client remains the other implementation of the shared contract. No production database, server policy, cloud deployment, or learner data was changed.
 
@@ -43,7 +43,7 @@ The Windows client remains the other implementation of the shared contract. No p
 - Fresh Android, shared Kotlin, Windows, web CI and offline-navigation workflows were triggered for the resulting head.
 - Previous-head Android app build and main CI passed for `1ec34d7`; the emulator instrumentation run failed during AndroidJUnit4 runner initialization, before the underlying exception was captured. The emulator workflow now uploads instrumentation reports on every outcome so a repeat failure is diagnosable.
 - Windows native compilation, storage tests, desktop compilation, MSI/EXE packaging and MSIX construction passed on head `4e7e023`. Its install/launch/uninstall test still timed out after 15 minutes. The test script now emits a separate marker before and after each certificate export/trust operation to identify the blocking command in the next run; SignTool discovery was also changed to avoid a recursive SDK scan.
-- Current validation is running against the newer branch head. Do not treat this milestone as release-ready until current-head checks pass, Room migration-from-v10 is verified on emulator, the existing Android lesson call sites are migrated, and physical-device acceptance is complete.
+- Current validation is running against the newer branch head. Do not treat this milestone as release-ready until current-head checks pass, Room migration-from-v10 is verified on emulator, the remaining Android lesson call sites are migrated, and physical-device acceptance is complete.
 
 ## Commits
 
@@ -69,3 +69,9 @@ The Windows client remains the other implementation of the shared contract. No p
 - Android lesson-reader migration to the shared progress store: `605e5dae92cae25011ebfcc84659bc323e4d15a9`
 - JUnit 4 test return-type correction: `bd31c909032fea088c4738460354e66db7ee43f3`
 - Windows certificate trust-step diagnostics: `d9205c5e94a2b6b2ac44e7af3d31133619565a7c`
+
+
+## Follow-up validation and fixes
+
+- `f503eb257d3f20dea67122375a131690a38130a2`: capture the lesson section ID before asynchronous progress persistence so navigation cannot retarget an in-flight save.
+- `9c60d0ad0b501294f60a22ff0dc00171bbfbba30`: replace the hosted-runner `Import-Certificate` trust step in the CI-only MSIX lifecycle test with direct .NET certificate-store operations after the import command stalled. This remains a CI test-path change, not a production signing or trust change.
