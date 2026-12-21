@@ -135,4 +135,15 @@ class FileStudyPlanStoreTest {
         revision = 1,
         updatedAtEpochMillis = 1_000L,
     )
+    private inline fun withTempDirectory(block: (java.nio.file.Path) -> Unit) {
+        val root = Files.createTempDirectory("shadecode-study-plan-test")
+        try {
+            block(root)
+        } finally {
+            Files.walk(root).use { paths ->
+                paths.sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists)
+            }
+        }
+    }
+
 }
