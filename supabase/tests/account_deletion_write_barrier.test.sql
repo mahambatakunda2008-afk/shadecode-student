@@ -211,7 +211,13 @@ begin
   begin
     insert into public.platform_channel_identities(id,user_id) values('42600001-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
   exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
-  if v_failed <> 52 then raise exception 'Expected fifty-two frozen write rejections, got %',v_failed; end if;
+  begin
+    insert into public.platform_channel_link_codes(id,user_id) values('42700000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.user_profiles(id,user_id) values('42700001-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  if v_failed <> 54 then raise exception 'Expected fifty-four frozen write rejections, got %',v_failed; end if;
 end $barrier$;
 
 -- B is unaffected.
