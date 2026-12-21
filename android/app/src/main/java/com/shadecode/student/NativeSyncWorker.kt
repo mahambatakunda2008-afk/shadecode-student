@@ -121,6 +121,18 @@ class NativeSyncWorker(
                     }
                     deliver(session)
                 }
+                if (item.operation == "lesson_progress" && payload.has("revision")) {
+                    val acknowledgedRevision = payload.optLong("revision", -1L)
+                    if (acknowledgedRevision >= 0L) {
+                        // A stale upload may finish after a newer local write.
+                        // Clear pending only when the exact uploaded revision is current.
+                        database.progress().acknowledgeSync(
+                            workerAccountId,
+                            payload.getString("lessonId"),
+                            acknowledgedRevision,
+                        )
+                    }
+                }
                 database.sync().delete(item)
             } catch (_: Exception) {
                 return@withContext Result.retry()
