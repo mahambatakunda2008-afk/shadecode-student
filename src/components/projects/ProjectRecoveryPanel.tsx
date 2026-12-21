@@ -14,7 +14,7 @@ export function ProjectRecoveryPanel({ ownerId, project, onRestore }: { ownerId:
     try { setSnapshots(await listProjectSnapshots(ownerId, project.id)); } catch { setSnapshots([]); }
   }
 
-  useEffect(() => { void refresh(); }, [ownerId, project.id]);
+  useEffect(() => { setSnapshots([]); void refresh(); }, [ownerId, project.id]);
 
   async function saveCheckpoint() {
     setBusy(true);
