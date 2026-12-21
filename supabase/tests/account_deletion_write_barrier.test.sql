@@ -6,7 +6,7 @@ do $barrier$
 declare
   v_table text;
 begin
-  foreach v_table in array array['tasks','subjects','learn_lessons','projects','project_evidence','project_milestones','focus_sessions','cortex_events','topic_mastery','canonical_learning_projection_ledger','learner_curriculum_objective_progress','recommendation_cache_versions','recommendation_cache_invalidation_events','learner_curriculum_assessment_attempts','lesson_activity_events','lesson_notes','lesson_quiz_attempts','generated_lessons','learner_baseline_attempts','lesson_prerequisites']
+  foreach v_table in array array['tasks','subjects','learn_lessons','projects','project_evidence','project_milestones','focus_sessions','cortex_events','topic_mastery','canonical_learning_projection_ledger','learner_curriculum_objective_progress','recommendation_cache_versions','recommendation_cache_invalidation_events','learner_curriculum_assessment_attempts','lesson_activity_events','lesson_notes','lesson_quiz_attempts','generated_lessons','learner_baseline_attempts','lesson_prerequisites','learner_baseline_response_operations','cortex_verify_intervention_assessment_links','cortex_verify_intervention_receipts']
   loop
     if has_table_privilege('anon','public.'||v_table,'TRUNCATE')
       or has_table_privilege('authenticated','public.'||v_table,'TRUNCATE')
@@ -88,7 +88,16 @@ begin
   begin
     insert into public.learner_baseline_attempts(id,user_id) values('31000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
   exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
-  if v_failed <> 19 then raise exception 'Expected nineteen frozen write rejections, got %',v_failed; end if;
+  begin
+    insert into public.learner_baseline_response_operations(id,user_id) values('32000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.cortex_verify_intervention_assessment_links(id,user_id) values('33000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.cortex_verify_intervention_receipts(id,user_id) values('34000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  if v_failed <> 22 then raise exception 'Expected twenty-two frozen write rejections, got %',v_failed; end if;
 end $barrier$;
 
 -- B is unaffected.
