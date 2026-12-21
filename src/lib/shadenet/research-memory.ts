@@ -80,7 +80,7 @@ export async function saveResearchMemory(
     lastUsedAt: existing?.lastUsedAt ?? null,
     learnerNote: existing?.learnerNote,
   };
-  await shadeNetStore.saveResearch(record);
+  await shadeNetStore.saveResearch(owner, record);
   return record;
 }
 
@@ -90,12 +90,14 @@ export async function listResearchMemory(ownerId: string): Promise<ShadeNetResea
   return shadeNetStore.listResearch(ownerId.trim());
 }
 
-export async function deleteResearchMemory(id: string): Promise<void> {
-  await shadeNetStore.deleteResearch(id);
+export async function deleteResearchMemory(ownerId: string, id: string): Promise<void> {
+  if (!ownerId?.trim()) throw new Error("ShadeNet research memory requires an exact owner ID");
+  await shadeNetStore.deleteResearch(ownerId.trim(), id);
 }
 
-export async function markResearchMemoryUsed(id: string): Promise<void> {
-  await shadeNetStore.markResearchUsed(id);
+export async function markResearchMemoryUsed(ownerId: string, id: string): Promise<void> {
+  if (!ownerId?.trim()) throw new Error("ShadeNet research memory requires an exact owner ID");
+  await shadeNetStore.markResearchUsed(ownerId.trim(), id);
 }
 
 /**
