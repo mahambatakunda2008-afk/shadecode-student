@@ -76,6 +76,25 @@ create table public.lesson_prerequisites(id uuid primary key,lesson_id uuid not 
 create table public.learner_baseline_response_operations(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
 create table public.cortex_verify_intervention_assessment_links(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
 create table public.cortex_verify_intervention_receipts(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.academic_contexts(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.daily_focus(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.study_plans(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.cortex_memory(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.user_cortex(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.learning_events(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.learning_signals(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.learner_brain_events(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.user_careers(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.user_past_paper_state(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.user_question_attempts(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.user_saved_questions(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.paper_learning_attempts(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.paper_learning_sessions(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.paper_learning_transfer_questions(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.exam_submission_ledger(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.exam_result_questions(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.native_exam_attempts(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.native_exam_papers(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
 
 -- Reproduce both the live broad table grants and default grants for future tables.
 grant truncate on all tables in schema public to anon, authenticated, service_role;
