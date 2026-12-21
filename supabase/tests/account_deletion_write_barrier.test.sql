@@ -339,7 +339,7 @@ do $barrier$
 declare v_failed integer := 0;
 begin
   begin
-    insert into public.ai_usage_logs(id,user_id,feature,provider,model,success) values('54100000-0000-0000-0000-000000000010','10000000-0000-0000-0000-000000000001','chat','provider','model',true);
+    insert into public.ai_usage_logs(id,user_id) values('54100000-0000-0000-0000-000000000010','10000000-0000-0000-0000-000000000001');
   exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
   begin
     insert into public.traction_events(id,user_id,name,properties,client_event_id) values('54100000-0000-0000-0000-000000000011','10000000-0000-0000-0000-000000000001','late.event','{}','late-A');
