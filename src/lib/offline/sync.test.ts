@@ -108,7 +108,17 @@ describe("account erasure sync quiescence", () => {
     const source = readFileSync(path.join(process.cwd(), "src/lib/offline/sync.ts"), "utf8");
     expect(source).toContain("locks.request(this.ownerLockName(initialAuth.user.id), run)");
     expect(source).toContain("auth.user.id !== initialAuth.user.id");
-    expect(source).toContain("this.pausedOwners.has(initialAuth.user.id)");
+    expect(source).toContain("this.isOwnerErasurePending(initialAuth.user.id)");
+  });
+
+  it("persists an origin-wide erasure marker so waiting or newly opened tabs cannot resume sync", () => {
+    const source = readFileSync(path.join(process.cwd(), "src/lib/offline/sync.ts"), "utf8");
+    expect(source).toContain("shadecode:account-erasure-pending:");
+    expect(source).toContain('localStorage.setItem(this.ownerErasureMarkerKey(ownerId), "pending")');
+    expect(source).toContain('localStorage.getItem(this.ownerErasureMarkerKey(ownerId)) === "pending"');
+    expect(source).toContain("localStorage.removeItem(this.ownerErasureMarkerKey(ownerId))");
+    expect(source).toContain("Could not persist the cross-tab account erasure marker; cleanup is blocked");
+    expect(source).toContain("Could not clear the persistent account erasure marker; sync remains blocked");
   });
 });
 
