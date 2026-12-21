@@ -44,7 +44,7 @@ jobs:
       - name: TypeScript contract
         run: npx tsc --noEmit
       - name: Focused local-erasure tests
-        run: npx vitest run src/lib/offline/mutationQueue.test.ts src/lib/cortex/localLearnerMemory.test.ts src/lib/projects/recovery.test.ts
+        run: npx vitest run src/lib/offline/mutationQueue.test.ts src/lib/cortex/localLearnerMemory.test.ts src/lib/projects/recovery.test.ts src/lib/projects/sharedSync.test.ts
       - name: Lint changed local-erasure surfaces
         run: >-
           npx eslint
@@ -59,6 +59,8 @@ jobs:
           src/lib/projects/store.ts
           src/lib/projects/localProjectRepository.ts
           src/lib/projects/recovery.ts
+          src/lib/projects/sharedSync.ts
+          src/lib/projects/sharedSync.test.ts
           src/lib/projects/recovery.test.ts
           src/lib/cortex/localLearnerMemory.ts
           src/lib/cortex/localLearnerMemory.test.ts
