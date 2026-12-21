@@ -964,7 +964,7 @@ This extends the previously passing 78-table contract (run `50747229548`, head `
 - exact deletion of the newly classified no-FK learner stores;
 - preservation of other accounts' data.
 
-The 82-table contract is awaiting GitHub Actions validation. It is not yet claimed as passing.
+The 82-table contract passed in run `50748327355` at head `54feed4` on PostgreSQL 17. The challenge-attribution regression passed in run `50750604959` at head `ac2ebf5`.
 
 
 ### 17.8 Challenge display attribution and offline-device cleanup
@@ -978,12 +978,12 @@ The local-device audit has since been extended with explicit owner-scoped erasur
 - `src/lib/offline/mutationQueue.ts` now supports exact-owner `clearOwner(userId)`, plus an in-memory owner pause that rejects new queue writes during erasure.
 - `src/lib/offline/sync.ts` can stop scheduled sync and wait for an active sync cycle to finish before local erasure begins.
 - `src/lib/offline/storage.ts` clears owner-indexed lessons, notes, quizzes, progress, tasks and subjects, and scans legacy lesson/note/quiz stores to remove only rows carrying the exact owner field.
-- New Project Studio records now carry `ownerUserId`; collection records are keyed and tagged by account; local project records and recovery snapshots have owner indexes and exact-owner cleanup. Project recovery rejects restoring another account's snapshot.
+- New Project Studio records now carry `ownerUserId`; collection records are keyed and tagged by account; both Project Studio's project database and the separate legacy offline project database have owner indexes and exact-owner cleanup. Recovery snapshots are owner-indexed and project recovery rejects restoring another account's snapshot.
 - Cortex learner memory now writes to a per-owner v2 localStorage key. The prior v1 unscoped key is no longer read, copied or deleted because its owner cannot be proven.
 - `src/lib/offline/accountLocalErasure.ts` coordinates these local cleanups and returns deletion counts plus unresolved-store warnings. It is an explicit primitive only, not connected to ordinary sign-out or an enabled account-deletion UI.
 
-Legacy Project Studio records/snapshots without owner fields remain preserved and inaccessible pending ownership review. Other unresolved device surfaces include ownerless local cache entries, browser/service-worker caches, independent writers outside `OfflineSync`, device backups and devices that remain offline. A server cannot remotely erase a disconnected device.
+Legacy Project Studio records/snapshots and `shadecode-student-local` projects without owner fields remain preserved and inaccessible pending ownership review. The legacy `shadecode-project-studio-v1` localStorage collection is also not migrated or deleted because it has no reliable owner attribution. Other unresolved device surfaces include ownerless local cache entries, browser/service-worker caches, independent writers outside `OfflineSync`, device backups and devices that remain offline. A server cannot remotely erase a disconnected device.
 
-The 82-table PostgreSQL contract passed in run `50748327355` at head `54feed4`. The challenge-attribution regression passed in run `50750604959` at head `ac2ebf5`. The atomic exam-outbox contract passed in run `50750605031` at the same head. The new local-erasure TypeScript/test/lint workflow is being added and is awaiting validation. No production migration, Auth deletion, Storage cleanup or worker activation has occurred.
+The 82-table PostgreSQL contract passed in run `50748327355` at head `54feed4`. The challenge-attribution regression passed in run `50750604959` at head `ac2ebf5`. The atomic exam-outbox contract passed in run `50750605031` at the same head. The new local-erasure TypeScript/test/lint workflow is running in GitHub Actions (latest run `50752506329`, head `d4acddd`); its result is not yet claimed. No production migration, Auth deletion, Storage cleanup or worker activation has occurred.
 
 Status: **82-TABLE AND CHALLENGE-ATTRIBUTION CONTRACTS PASSED; LOCAL-ERASURE IMPLEMENTATION ADDED, VALIDATION PENDING; LEGACY OWNERLESS DATA AND FULL WRITER INVENTORY STILL BLOCK WORKER IMPLEMENTATION**.
