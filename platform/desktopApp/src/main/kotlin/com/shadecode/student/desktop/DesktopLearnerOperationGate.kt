@@ -84,7 +84,8 @@ internal class DesktopLearnerOperationGate(
                 StandardOpenOption.WRITE,
             ).use { channel ->
                 if (channel.size() == 0L) {
-                    channel.write(ByteBuffer.wrap("pending\n".toByteArray(StandardCharsets.UTF_8)))
+                    val markerBytes = ByteBuffer.wrap("pending\n".toByteArray(StandardCharsets.UTF_8))
+                    while (markerBytes.hasRemaining()) channel.write(markerBytes)
                 }
                 channel.force(true)
             }
