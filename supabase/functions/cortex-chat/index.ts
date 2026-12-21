@@ -192,7 +192,7 @@ function contractError(requestId: string, code: "unauthorized" | "invalid_reques
 }
 
 Deno.serve(async (req: Request) => {
-  let requestId = crypto.randomUUID();
+  let requestId: string = crypto.randomUUID();
   try {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") {
