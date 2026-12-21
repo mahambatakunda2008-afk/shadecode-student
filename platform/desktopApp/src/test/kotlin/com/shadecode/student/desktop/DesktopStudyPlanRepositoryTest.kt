@@ -1,6 +1,9 @@
 package com.shadecode.student.desktop
 
 import kotlinx.coroutines.runBlocking
+import com.shadecode.student.core.StudyPlanSnapshot
+import com.shadecode.student.core.StudySession
+import com.shadecode.student.core.StudySessionState
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -84,6 +87,62 @@ class DesktopStudyPlanRepositoryTest {
         val failure = runCatching { runBlocking { repository.loadPlan("learner-a") } }.exceptionOrNull()
         assertTrue(failure != null)
     }
+    @Test
+    fun offlineCompletionIsPersistedBeforeAnyCloudAttempt() = withTempDirectory { root ->
+        val store = FileStudyPlanStore(root)
+        val plan = StudyPlanSnapshot(
+            id = "plan-uuid",
+            learnerId = "learner-a",
+            title = "Weekly plan",
+            timeZoneId = "Africa/Harare",
+            revision = 1,
+            updatedAtEpochMillis = 1_000L,
+            sessions = listOf(
+                StudySession(
+                    id = "session-1",
+                    learnerId = "learner-a",
+                    planId = "plan-uuid",
+                    title = "Functions",
+                    subject = "Mathematics",
+                    topic = "Functions",
+                    startsAtEpochMillis = 10_000L,
+                    durationMinutes = 45,
+                ),
+            ),
+        )
+        runBlocking { store.savePlan(plan) }
+        val sessions = object : DesktopProgressSession {
+            override suspend fun accessTokenFor(learnerId: String): String? = null
+            override suspend fun refreshAfterUnauthorized(learnerId: String, rejectedAccessToken: String): String? = null
+        }
+        val transport = StudyPlanTransport { _, _, _, _, _ ->
+            error("Cloud transport must not be called without a signed-in access token")
+        }
+        val repository = DesktopStudyPlanRepository(
+            "https://example.supabase.co",
+            "public-anon-key",
+            sessions,
+            store,
+            transport,
+        )
+
+        val completed = runBlocking {
+            repository.completeSession(
+                learnerId = "learner-a",
+                planId = "plan-uuid",
+                sessionId = "session-1",
+                actualDurationMinutes = 42,
+                completedAtEpochMillis = 20_000L,
+            )
+        }
+        val savedProgress = runBlocking { store.readProgress("learner-a", "plan-uuid") }
+
+        assertEquals(StudySessionState.COMPLETED, completed.sessions.single().state)
+        assertEquals(setOf("session-1"), savedProgress?.completedSessionIds)
+        assertEquals(42, savedProgress?.actualDurationMinutesBySession?.get("session-1"))
+        assertEquals(20_000L, savedProgress?.completedAtEpochMillisBySession?.get("session-1"))
+    }
+
     private inline fun withTempDirectory(block: (java.nio.file.Path) -> Unit) {
         val root = Files.createTempDirectory("shadecode-study-plan-test")
         try {
