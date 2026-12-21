@@ -17,8 +17,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-emulator-smoke-${{ github.ref }}
-  cancel-in-progress: true
+  # Keep each commit's emulator evidence; newer pushes must not cancel an in-flight validation.
+  group: android-emulator-smoke-${{ github.ref }}-${{ github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   launch:
