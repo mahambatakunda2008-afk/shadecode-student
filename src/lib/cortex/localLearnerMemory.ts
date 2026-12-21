@@ -7,7 +7,22 @@ export interface LocalLearnerMemory {
   cachedAt: string;
 }
 
-const KEY = "shadecode:cortex:learner-memory:v1";
+const KEY_PREFIX = "shadecode:cortex:learner-memory:v2:";
+
+export function localLearnerMemoryKey(userId: string): string {
+  if (!userId) throw new Error("Local learner memory requires an exact owner ID");
+  return `${KEY_PREFIX}${userId}`;
+}
+
+function currentMemoryKey(): string | null {
+  const ownerId = getLocalLearnerId();
+  return ownerId ? localLearnerMemoryKey(ownerId) : null;
+}
+
+export function clearLocalLearnerMemory(userId: string): void {
+  if (typeof window === "undefined" || !userId) return;
+  try { localStorage.removeItem(localLearnerMemoryKey(userId)); } catch {}
+}
 
 const empty = (): LocalLearnerMemory => ({
   version: 1,
@@ -21,7 +36,7 @@ const empty = (): LocalLearnerMemory => ({
 export function readLocalLearnerMemory(): LocalLearnerMemory {
   if (typeof window === "undefined") return empty();
   try {
-    const raw = localStorage.getItem(KEY);
+    const key = currentMemoryKey();\n    if (!key) return empty();\n    const raw = localStorage.getItem(key);
     if (!raw) return empty();
     const value = JSON.parse(raw) as Partial<LocalLearnerMemory>;
     return {
@@ -37,7 +52,7 @@ export function readLocalLearnerMemory(): LocalLearnerMemory {
 
 export function writeLocalLearnerMemory(memory: LocalLearnerMemory) {
   if (typeof window === "undefined") return;
-  try { localStorage.setItem(KEY, JSON.stringify({ ...memory, version: 1, cachedAt: new Date().toISOString() })); } catch {}
+  const key = currentMemoryKey();\n  if (!key) return;\n  try { localStorage.setItem(key, JSON.stringify({ ...memory, version: 1, cachedAt: new Date().toISOString() })); } catch {}
 }
 
 export function rememberLocalTopic(topic: string) {
