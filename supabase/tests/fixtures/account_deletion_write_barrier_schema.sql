@@ -107,6 +107,8 @@ create table public.learning_paths(id uuid primary key,user_id uuid not null,pay
 create table public.platform_channel_identities(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
 create table public.platform_channel_link_codes(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
 create table public.user_profiles(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.insights(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
+create table public.primary_activity_progress(id uuid primary key,user_id uuid not null,payload jsonb not null default '{}'::jsonb);
 
 -- Reproduce both the live broad table grants and default grants for future tables.
 grant truncate on all tables in schema public to anon, authenticated, service_role;
