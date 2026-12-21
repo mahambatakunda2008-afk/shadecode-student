@@ -71,10 +71,12 @@ do $$ begin
 end $$;
 reset role;
 
--- The second request remains processing until its lease expires; simulate expiry and reclaim.
-update public.account_deletion_requests
-set lease_expires_at=now()-interval '1 second'
-where request_id=(select request_id from claimed order by request_id desc limit 1);
+-- The other claimed request remains processing until its lease expires.
+-- Select by current status, not UUID ordering: claim order is intentionally unspecified.
+update public.account_deletion_requests r
+set lease_expires_at=clock_timestamp()-interval '1 second'
+where r.request_id in (select request_id from claimed)
+  and r.status='processing';
 set role service_role;
 create temporary table reclaimed as select * from public.claim_account_deletion_requests(10);
 reset role;
