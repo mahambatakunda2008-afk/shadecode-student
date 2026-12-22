@@ -138,7 +138,7 @@ public interface IApplicationActivationManager
 public class ApplicationActivationManager
 {
 }
-"@
+
 public static class ShadecodePackageActivation
 {
     public static int Activate(string appUserModelId, string arguments, out uint processId)
