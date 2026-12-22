@@ -51,7 +51,7 @@ The following formats do not carry a trustworthy account owner. They must not be
 - Browser-managed backups outside the application's verified ownership boundary.
 - Legacy ownerless StudySpace work objects and sessions remain preserved; new records are owner-scoped.
 - Legacy ownerless ShadeNet research-memory records remain preserved; new records are owner-scoped. The shared content-hash resource cache remains because it is not a learner saved-research record.
-- Cortex event queue: `shadecode:cortex:event-queue` is a shared key containing events with `userId`. The queue has an exact-owner filter/clear helper, but the account-erasure coordinator does not yet call it. Preserve pending a barrier-safe integration so events cannot be re-enqueued during erasure.
+- Cortex event queue: `shadecode:cortex:event-queue` is a shared key containing events with `userId`. Enqueue and acknowledgement use the account write barrier, reads hide the exact owner's events while erasure is pending, and the coordinator removes only exact-owner events under the durable erasure marker. Malformed or unowned records cause cleanup to fail closed and remain preserved.
 
 A separate review-and-import flow is required before any ownerless project or learning data can be attached to an account.
 
@@ -71,7 +71,7 @@ The primary durable sync path in `src/lib/offline/mutationQueue.ts` is a differe
 
 1. Complete a repository-wide call-site trace for the legacy `syncQueue.ts` exports, including dynamic imports and indirect re-exports.
 2. Confirm exact-owner browser Cortex runtime cache cleanup in CI; server-process memory remains outside browser-local erasure.
-3. Integrate Cortex event-queue cleanup only after enqueue operations are protected against concurrent writes during erasure; its records already carry `userId`.
+3. Finish the broader producer/consumer trace for legacy queue exports, including indirect re-exports and dynamic imports; the known Cortex event-queue write, acknowledgement, read, and cleanup paths are now owner-barrier protected.
 4. ShadeNet's IndexedDB collision is now addressed on this branch by schema version 4. Content resources and binary downloads use separate stores with their correct key paths. The upgrade copies legacy records by shape into the appropriate new store and leaves the original ambiguous `resources` store intact. The migration still needs CI/runtime verification against both historical schema shapes.
 5. Verify the owner-aware StudySpace and ShadeNet call-site changes with the next CI run; source-level API alignment is implemented, but no passing build has yet confirmed it.
 6. Keep server-side deletion, storage-object ownership, browser backups and any external provider data as separate inventory tracks. This browser-local audit does not certify those systems.
