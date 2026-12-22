@@ -98,6 +98,7 @@ describe("owner-scoped local account erasure coordinator", () => {
       "Legacy ownerless Project Studio records",
       "Legacy recovery snapshots",
       "legacy unscoped Cortex learner-memory key",
+      "per-owner Cortex learner-memory v2 key introduced separately in PR #722",
       "Generic legacy IndexedDB records",
       "Browser-managed backups",
       "Encrypted cloud sync backups in Supabase Storage",
