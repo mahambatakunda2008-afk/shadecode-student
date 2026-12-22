@@ -6,7 +6,7 @@ Windows reminders currently have three delivery paths:
 
 1. **In-app reminders:** local reminders are persisted and polled while Shadecode Student is running.
 2. **Store-native scheduled notifications:** when the packaged helper is present and Windows accepts the schedule, the app builds modern notification content with Windows App SDK and schedules it through the documented scheduled-toast API.
-3. **Experimental compatibility fallback:** when the helper is absent or cannot schedule, the app uses Windows Task Scheduler and a PowerShell notification-area balloon. This fallback is not Store-native.
+3. **Experimental compatibility fallback:** when the helper is absent, unpackaged builds use Windows Task Scheduler and a PowerShell notification-area balloon. This fallback is not Store-native.
 
 The selection and fallback logic is implemented in `WindowsScheduledReminderScheduler.kt`. The Store-native path is integrated but remains unverified until Windows CI builds it and an interactive Windows installation proves scheduling, display, cancellation and rescheduling. The Task Scheduler fallback remains experimental. Do not describe closed-app delivery as release-ready.
 
@@ -43,7 +43,7 @@ The first Store-native implementation prototype now lives in `platform/windows-n
 - Its Windows App SDK runtime is configured for self-contained deployment so the packaged app does not depend on a separately installed runtime.
 - Both Windows CI packaging workflows build the helper. The MSIX packager includes it under the app image and validates that the executable is present after unpacking.
 
-The Kotlin reminder service now prefers this helper when it is present in the packaged app image. It passes only a deterministic opaque tag, the learner-approved reminder title and an ISO-8601 delivery time. The helper can schedule, replace, cancel, list and query notification history. If the helper cannot schedule, the Kotlin service falls back to the experimental Task Scheduler path.
+The Kotlin reminder service now prefers this helper when it is present in the packaged app image. It passes only a deterministic opaque tag, the learner-approved reminder title and an ISO-8601 delivery time. The helper can schedule, replace, cancel, list and query notification history. If the helper is present but cannot schedule, the local reminder stays saved and in-app delivery remains available. The packaged Store path does not launch PowerShell. The Task Scheduler fallback is used only when the Store helper is absent, such as unpackaged direct-installer builds.
 
 History-based duplicate suppression is best-effort: if the learner or Windows clears Action Center history before Shadecode checks it, the app cannot prove that the toast was seen and may surface the still-pending local reminder in-app. Local reminder records remain authoritative.
 
