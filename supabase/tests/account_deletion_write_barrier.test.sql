@@ -174,6 +174,10 @@ select set_config('request.jwt.claim.role','authenticated',false);
 -- Seed shared relationship rows and role history before freezing A.
 select set_config('request.jwt.claim.sub','',false);
 select set_config('request.jwt.claim.role','service_role',false);
+-- Keep a pre-existing generation job so the frozen-account test exercises
+-- asynchronous checkpoint/reconciliation UPDATE and cleanup DELETE paths too.
+insert into public.cortex_generation_jobs(id,user_id) values
+ ('0286f900-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001');
 insert into public.roles(id,name) values
  ('59000000-0000-0000-0000-000000000001','student'),
  ('59000000-0000-0000-0000-000000000002','admin'),
@@ -320,6 +324,15 @@ do $barrier$
 declare
   v_failed integer := 0;
 begin
+  begin
+    update public.cortex_generation_jobs set payload='{"checkpoint":"late"}'::jsonb
+    where id='0286f900-0000-0000-0000-000000000002';
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    delete from public.cortex_generation_jobs where id='0286f900-0000-0000-0000-000000000002';
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  if v_failed<>2 then raise exception 'Frozen Cortex generation job UPDATE/DELETE paths were not both blocked, got %',v_failed; end if;
+  v_failed:=0;
   begin
     insert into public.tasks values('20000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','Late task',false);
   exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
