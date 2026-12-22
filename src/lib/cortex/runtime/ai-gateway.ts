@@ -65,7 +65,7 @@ async function executeBehaviorInsight(payload: CortexBehaviorInsightPayload, fin
 async function executeBehaviorSummary(payload: CortexBehaviorSummaryPayload, fingerprint: string, cacheKey: string): Promise<CortexAIResponse<"behavior.summary">> {
   const insight = await requestBehaviorInsight(payload.behaviorSummary.trim(), payload.userId, payload.curriculumContext);
   const result: CortexAIResponse<"behavior.summary"> = { requestType: "behavior.summary", provider: "ai", cached: false, fingerprint, cacheKey, data: { insight } };
-  setCachedCortexValue(cacheKey, result);
+  await setCachedCortexValue(cacheKey, result, payload.userId);
   return result;
 }
 
