@@ -17,7 +17,7 @@ This is an implementation audit, not a claim that every browser-managed copy or 
 | Cortex Verify captures/artifacts | Exact `userId` index | `clearVerifyArtifacts(userId)`; save/delete operations use the shared write barrier | Owner-scoped |
 | Imported marking resources | Exact `ownerId` index | `clearImportedMarkingResources(userId)`; save/delete operations use the shared write barrier | Owner-scoped |
 | Marking-resource review drafts | Exact `ownerId` index | `clearMarkingResourceReviewDrafts(userId)`; draft writes use the shared write barrier | Owner-scoped |
-| Cortex Verify result cache | Exact `userId` index | `clearCachedVerifyResults(userId)`; cache mutations use the shared write barrier | Owner-scoped |
+| Cortex Verify result cache | Exact `userId` index | `clearCachedVerifyResults(userId)`; cache mutations use the shared write barrier | Owner-scoped |\n| Cortex AI browser runtime cache | Exact request scope includes request type and `userId` | `clearCortexRuntimeCacheForOwner(userId)` removes only the two verified request-type prefixes; browser writes use the shared account write barrier and reads are blocked while erasure is pending | Owner-scoped browser cache |
 | Cortex Verify learner model | Account-specific localStorage key: `shadecode:cortex:verify-learner-model:v1:<encoded-userId>` | `clearVerifyLearnerModel(userId)`; reads/writes are blocked while erasure is pending | Owner-scoped |
 | Exam workspace recovery cache | Account-specific key: `shadecode-exam-workspace:<userId>` | Exact key removed and verified by local erasure coordinator | Owner-scoped |
 | Original exam paper blobs | Exact `userId` field and owner index | `clearExamPaperBlobs(userId)`; save/delete operations use the shared write barrier | Owner-scoped |
@@ -66,7 +66,7 @@ The primary durable sync path in `src/lib/offline/mutationQueue.ts` is a differe
 ## Remaining audit work
 
 1. Complete a repository-wide call-site trace for the legacy `syncQueue.ts` exports, including dynamic imports and indirect re-exports.
-2. Trace Cortex runtime cache producers and consumers; determine whether cache keys and values are account-specific before adding selective cleanup.
+2. Account-scope the browser Cortex runtime cache and verify exact-owner cleanup with CI; server-process memory remains outside browser-local erasure.
 3. Integrate Cortex event-queue cleanup only after enqueue operations are protected against concurrent writes during erasure; its records already carry `userId`.
 4. ShadeNet's IndexedDB collision is now addressed on this branch by schema version 4. Content resources and binary downloads use separate stores with their correct key paths. The upgrade copies legacy records by shape into the appropriate new store and leaves the original ambiguous `resources` store intact. The migration still needs CI/runtime verification against both historical schema shapes.
 5. Verify the owner-aware StudySpace and ShadeNet call-site changes with the next CI run; source-level API alignment is implemented, but no passing build has yet confirmed it.
@@ -83,4 +83,4 @@ When ownership is ambiguous, preserve the record and report the unresolved bound
 - The runtime cache in `src/lib/cortex/runtime/cache.ts` uses the single `shadecode:cortex:cache` key. Its API accepts opaque caller-supplied keys, and the existing unit test only proves that distinct caller-provided scopes produce distinct keys. That does not establish that all production callers include a trustworthy owner ID.
 - GitHub code-search requests for the queue exports and runtime cache key returned zero matches with `incomplete_results: true`. The repository tree confirms the event emitter and queue modules, but the available search result is insufficient to certify a complete producer/consumer trace, including indirect exports and dynamic imports.
 - **Decision:** leave both stores untouched and report them unresolved. Do not add selective cleanup, change the synchronous event API, or infer ownership until a complete source trace and barrier-safe write design are verified.
-- The prior PR head's CI and offline-navigation workflows were queued at the time of the last check. This audit-document commit has no workflow result yet. StudySpace/ShadeNet caller migration and the ShadeNet v4 migration remain unverified until fresh checks finish on the new head.
+- The previous CI failure was one stale ShadeNet source-contract assertion that expected the owner index in `store.ts` after schema ownership moved to `database.ts`; the latest branch updates that assertion. The new Cortex runtime cache changes and ShadeNet v4 migration still require fresh CI verification.
