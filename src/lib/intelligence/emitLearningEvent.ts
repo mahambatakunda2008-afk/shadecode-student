@@ -122,6 +122,23 @@ function writeDiscoveryQueue(queue: QueuedDiscoveryProgress[]) {
   }
 }
 
+export async function enqueueDiscoveryProgress(
+  ownerId: string,
+  progress: Omit<QueuedDiscoveryProgress, "userId">,
+): Promise<void> {
+  if (!ownerId || ownerId.trim() !== ownerId || getRememberedUserId() !== ownerId) {
+    throw new Error("Discovery progress enqueue requires the exact active owner ID");
+  }
+  await withAccountDataWriteLock(ownerId, async () => {
+    await withAccountDataWriteLock(QUEUE_LOCK_OWNER, async () => {
+      const queue = readDiscoveryQueue();
+      const next = queue.filter((item) => !(item.userId === ownerId && item.activityId === progress.activityId));
+      next.push({ ...progress, userId: ownerId });
+      writeDiscoveryQueue(next);
+    });
+  });
+}
+
 
 /**
  * Clears only this owner's local learning queues and Discovery snapshots.
@@ -132,6 +149,7 @@ export async function clearLearningEventLocalDataForOwner(ownerId: string): Prom
   learningEvents: number;
   discoveryProgress: number;
   discoveryActivityCaches: number;
+  discoveryHomeCacheCleared: boolean;
   crossProductEvidence: boolean;
 }> {
   if (!ownerId || ownerId.trim() !== ownerId) throw new Error("Learning-event erasure requires an exact owner ID");
@@ -174,11 +192,15 @@ export async function clearLearningEventLocalDataForOwner(ownerId: string): Prom
     }
   }
 
+  const homeCacheKey = `shadecode:discovery:home:v3:${ownerId}`;
+  localStorage.removeItem(homeCacheKey);
+  if (localStorage.getItem(homeCacheKey) !== null) throw new Error("Discovery home cache cleanup could not be verified");
+
   const evidenceKey = crossProductEvidenceStorageKey(ownerId);
   const crossProductEvidence = localStorage.getItem(evidenceKey) !== null;
   localStorage.removeItem(evidenceKey);
   if (localStorage.getItem(evidenceKey) !== null) throw new Error("Cross-product evidence cleanup could not be verified");
-  return { learningEvents, discoveryProgress, discoveryActivityCaches, crossProductEvidence };
+  return { learningEvents, discoveryProgress, discoveryActivityCaches, discoveryHomeCacheCleared: true, crossProductEvidence };
   });
 }
 
@@ -214,10 +236,10 @@ async function post(input: LearningEventInput): Promise<boolean> {
   } catch { return false; }
 }
 
-export async function flushDiscoveryProgress(): Promise<void> {
+export async function flushDiscoveryProgress(expectedUserId?: string): Promise<void> {
   if (typeof window === "undefined" || flushingDiscovery || !navigator.onLine) return;
   const activeUserId = getRememberedUserId();
-  if (!activeUserId) return;
+  if (!activeUserId || (expectedUserId && activeUserId !== expectedUserId)) return;
   flushingDiscovery = true;
   try {
     await withAccountDataWriteLock(activeUserId, async () => {
