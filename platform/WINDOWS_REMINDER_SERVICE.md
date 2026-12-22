@@ -2,12 +2,13 @@
 
 ## Current implementation status
 
-Windows reminders currently have two delivery paths:
+Windows reminders currently have three delivery paths:
 
 1. **In-app reminders:** local reminders are persisted and polled while Shadecode Student is running.
-2. **Experimental closed-app reminders:** on Windows, the app registers a one-shot task with Windows Task Scheduler. When the signed-in user session is available, the task starts a PowerShell helper that uses `System.Windows.Forms.NotifyIcon` to show a notification-area balloon.
+2. **Store-native scheduled notifications:** when the packaged helper is present and Windows accepts the schedule, the app builds modern notification content with Windows App SDK and schedules it through the documented scheduled-toast API.
+3. **Experimental compatibility fallback:** when the helper is absent or cannot schedule, the app uses Windows Task Scheduler and a PowerShell notification-area balloon. This fallback is not Store-native.
 
-The Task Scheduler path is implemented in `WindowsScheduledReminderScheduler.kt` and is experimental. It is not the Store-native scheduled app-notification design described below, and it has not yet been verified on a real interactive Windows installation. Do not describe closed-app delivery as release-ready.
+The selection and fallback logic is implemented in `WindowsScheduledReminderScheduler.kt`. The Store-native path is integrated but remains unverified until Windows CI builds it and an interactive Windows installation proves scheduling, display, cancellation and rescheduling. The Task Scheduler fallback remains experimental. Do not describe closed-app delivery as release-ready.
 
 ## Current Task Scheduler behavior and limitations
 
@@ -21,9 +22,7 @@ The Task Scheduler path is implemented in `WindowsScheduledReminderScheduler.kt`
 - Reminder task names are derived from a SHA-256 digest of learner and session identifiers. Raw identifiers are not used as task names.
 - The helper payload contains the reminder title and a generic product subject. It is stored in the app's local data directory.
 
-## Preferred production direction: Store-native scheduled notifications
-
-The preferred production direction remains an MSIX-first implementation using Windows App SDK notifications, rather than a PowerShell/Task Scheduler helper.
+## Store-native scheduled notification implementation
 
 Microsoft's documented scheduled-notification bridge uses:
 
@@ -44,7 +43,9 @@ The first Store-native implementation prototype now lives in `platform/windows-n
 - Its Windows App SDK runtime is configured for self-contained deployment so the packaged app does not depend on a separately installed runtime.
 - Both Windows CI packaging workflows build the helper. The MSIX packager includes it under the app image and validates that the executable is present after unpacking.
 
-This prototype is intentionally not yet called by the Kotlin reminder service. The existing Task Scheduler path remains the active delivery path until the helper compiles, packages, and passes package-identity scheduling/cancellation tests. It must also be tested on a real interactive Windows desktop before replacing the fallback.
+The Kotlin reminder service now prefers this helper when it is present in the packaged app image. It passes only a deterministic opaque tag, the learner-approved reminder title and an ISO-8601 delivery time. The helper can schedule, replace, cancel, list and query notification history. If the helper cannot schedule, the Kotlin service falls back to the experimental Task Scheduler path.
+
+History-based duplicate suppression is best-effort: if the learner or Windows clears Action Center history before Shadecode checks it, the app cannot prove that the toast was seen and may surface the still-pending local reminder in-app. Local reminder records remain authoritative.
 
 References:
 
