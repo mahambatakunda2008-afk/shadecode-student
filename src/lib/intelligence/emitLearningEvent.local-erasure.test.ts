@@ -4,11 +4,13 @@ vi.mock("./learningEvents", () => ({ isLearningEventDeliveryComplete: () => true
 vi.mock("@/lib/fetchWithTimeout", () => ({ fetchWithTimeout: vi.fn() }));
 vi.mock("@/lib/local-first/identity", () => ({ getRememberedUserId: () => "user-a" }));
 vi.mock("@/lib/cortex/verify/learner-model-store", () => ({ recordVerifyLearningSignal: vi.fn() }));
+const pendingOwners = new Set(["user-a"]);
 vi.mock("@/lib/offline/accountWriteBarrier", () => ({
+  isAccountErasurePending: (ownerId: string) => pendingOwners.has(ownerId),
   withAccountDataWriteLock: async (ownerId: string, operation: () => Promise<unknown>) => { lockOwners.push(ownerId); return operation(); },
 }));
 
-import { clearLearningEventLocalDataForOwner } from "./emitLearningEvent";
+import { clearLearningEventLocalDataForOwner, emitLearningEvent, flushDiscoveryProgress } from "./emitLearningEvent";
 import { crossProductEvidenceStorageKey } from "./crossProductEvidence";
 
 const values = new Map<string, string>();
