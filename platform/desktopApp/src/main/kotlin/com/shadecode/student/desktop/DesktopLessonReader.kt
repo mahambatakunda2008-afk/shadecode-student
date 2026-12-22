@@ -78,6 +78,23 @@ private fun parseStringArray(value: Any?): List<String> = when (value) {
     else -> emptyList()
 }
 
+internal fun desktopLessonResumeIndex(
+    progress: Float,
+    blockCount: Int,
+    lastSectionId: String? = null,
+): Int {
+    if (blockCount <= 0) return 0
+    // Completion percentage is monotonic, but the last visited section is a
+    // navigation position. Prefer the exact saved section when it is valid.
+    val savedSectionIndex = lastSectionId
+        ?.takeIf { it.startsWith("block:") }
+        ?.removePrefix("block:")
+        ?.toIntOrNull()
+        ?.takeIf { it in 0 until blockCount }
+    return savedSectionIndex
+        ?: (progress.coerceIn(0f, 1f) * blockCount).toInt().coerceIn(0, blockCount - 1)
+}
+
 @Composable
 internal fun DesktopLessonReader(
     learnerId: String,
@@ -99,12 +116,11 @@ internal fun DesktopLessonReader(
             localStore.getProgress(learnerId, lesson.id)
         }
         if (blocks.isNotEmpty()) {
-            val remoteIndex = (lesson.progress * blocks.size).toInt().coerceIn(0, blocks.lastIndex)
-            val localIndex = local?.lastSectionId
-                ?.removePrefix("block:")
-                ?.toIntOrNull()
-                ?.coerceIn(0, blocks.lastIndex)
-            currentIndex = maxOf(remoteIndex, localIndex ?: 0)
+            currentIndex = desktopLessonResumeIndex(
+                progress = maxOf(lesson.progress, local?.progress ?: 0f),
+                blockCount = blocks.size,
+                lastSectionId = local?.lastSectionId,
+            )
             completionRequested = local?.completed == true || lesson.progress >= 1f
             progress = maxOf(
                 lesson.progress.coerceIn(0f, 1f),
