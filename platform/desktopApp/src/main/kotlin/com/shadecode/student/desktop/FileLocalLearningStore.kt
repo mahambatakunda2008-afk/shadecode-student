@@ -39,6 +39,7 @@ class FileLocalLearningStore(private val root: Path) : LocalLearningStore {
             writeString(lesson.content)
             writeString(lesson.contentVersion)
             writeLong(lesson.cachedAtEpochMillis)
+            writeString(lesson.subjectId)
         }
     }
 
@@ -217,6 +218,8 @@ class FileLocalLearningStore(private val root: Path) : LocalLearningStore {
             content = readString(),
             contentVersion = readString(),
             cachedAtEpochMillis = readLong(),
+            // Version 3 adds subject ownership; old records remain readable.
+            subjectId = if (version >= 3) readString() else "uncategorized",
         )
         require(expectedLearnerId == null || lesson.learnerId == expectedLearnerId) {
             "Cached lesson learner does not match the requested account"
@@ -285,7 +288,7 @@ class FileLocalLearningStore(private val root: Path) : LocalLearningStore {
         // A bounded process-wide stripe set coordinates adapter instances without
         // retaining one lock forever for every lesson ever opened.
         private val progressLocks = Array(64) { Mutex() }
-        private const val FORMAT_VERSION = 2
+        private const val FORMAT_VERSION = 3
         private const val MAX_STRING_BYTES = 64 * 1024 * 1024
         private val MAGIC = byteArrayOf(0x53, 0x43, 0x4c, 0x53) // "SCLS"
     }
