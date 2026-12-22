@@ -143,8 +143,12 @@ alter default privileges for role supabase_admin in schema public
 -- Minimal school-conversation schema required to compile the guarded SECURITY DEFINER reply path.
 create table public.teacher_learner_conversations (
   id uuid primary key,
+  institution_id uuid,
+  group_id uuid,
   teacher_id uuid not null,
   learner_id uuid not null,
+  subject text,
+  topic text,
   status text not null default 'open',
   last_message_at timestamptz,
   updated_at timestamptz not null default now()
@@ -156,6 +160,7 @@ create table public.teacher_learner_messages (
   message_kind text not null default 'message',
   body text not null,
   context_label text,
+  read_at timestamptz,
   created_at timestamptz not null default now()
 );
 
