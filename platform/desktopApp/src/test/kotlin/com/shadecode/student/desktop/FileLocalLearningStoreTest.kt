@@ -6,7 +6,10 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import java.io.BufferedOutputStream
+import java.io.DataOutputStream
 import java.nio.file.Files
+import java.security.MessageDigest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -31,6 +34,51 @@ class FileLocalLearningStoreTest {
         val actual = runBlocking { reopened.getLesson("learner-a", "lesson-1") }
 
         assertEquals(lesson, actual)
+    }
+
+    @Test
+    fun cachedLessonSubjectOwnershipSurvivesStoreRecreationAndListing() = withTempDirectory { root ->
+        val lesson = CachedLesson(
+            learnerId = "learner-a",
+            lessonId = "physics-lesson",
+            title = "Forces",
+            content = "lesson blocks",
+            contentVersion = "v7",
+            cachedAtEpochMillis = 77,
+            subjectId = "physics",
+        )
+        runBlocking { FileLocalLearningStore(root).saveLesson(lesson) }
+
+        val reopened = FileLocalLearningStore(root)
+        assertEquals("physics", reopened.getLesson("learner-a", "physics-lesson")?.subjectId)
+        assertEquals("physics", reopened.listCachedLessons("learner-a").single().subjectId)
+    }
+
+    @Test
+    fun legacyVersionOneAndTwoLessonsRemainReadable() = withTempDirectory { root ->
+        for (version in 1..2) {
+            writeLegacyLessonRecord(
+                root = root,
+                version = version,
+                learnerId = "learner-a",
+                lessonId = "legacy-$version",
+                title = "Legacy lesson $version",
+                content = "legacy content",
+                contentVersion = "v$version",
+                cachedAtEpochMillis = version.toLong(),
+            )
+        }
+
+        val store = FileLocalLearningStore(root)
+        runBlocking {
+            for (version in 1..2) {
+                val lesson = store.getLesson("learner-a", "legacy-$version")
+                assertNotNull(lesson)
+                assertEquals("legacy content", lesson.content)
+                assertEquals("uncategorized", lesson.subjectId)
+            }
+            assertEquals(2, store.listCachedLessons("learner-a").size)
+        }
     }
 
     @Test
@@ -260,6 +308,33 @@ class FileLocalLearningStoreTest {
 
         assertNotNull(failure)
         assertTrue(failure is Exception)
+    }
+
+    private fun writeLegacyLessonRecord(
+        root: java.nio.file.Path,
+        version: Int,
+        learnerId: String,
+        lessonId: String,
+        title: String,
+        content: String,
+        contentVersion: String,
+        cachedAtEpochMillis: Long,
+    ) {
+        val key = MessageDigest.getInstance("SHA-256")
+            .digest("$learnerId\u0000$lessonId".toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        val directory = root.resolve("lessons")
+        Files.createDirectories(directory)
+        DataOutputStream(BufferedOutputStream(Files.newOutputStream(directory.resolve("$key.bin")))).use { output ->
+            output.write(byteArrayOf(0x53, 0x43, 0x4c, 0x53))
+            output.writeInt(version)
+            listOf(learnerId, lessonId, title, content, contentVersion).forEach { value ->
+                val bytes = value.toByteArray(Charsets.UTF_8)
+                output.writeInt(bytes.size)
+                output.write(bytes)
+            }
+            output.writeLong(cachedAtEpochMillis)
+        }
     }
 
     private inline fun withTempDirectory(block: (java.nio.file.Path) -> Unit) {
