@@ -166,7 +166,7 @@ internal class WindowsScheduledReminderScheduler(
 
         internal fun notificationTag(learnerId: String, sessionId: String): String {
             val digest = MessageDigest.getInstance("SHA-256")
-                .digest("$learnerId\\u0000$sessionId".toByteArray(Charsets.UTF_8))
+                .digest("$learnerId\u0000$sessionId".toByteArray(Charsets.UTF_8))
                 .take(8)
                 .joinToString("") { "%02x".format(it) }
             return digest
