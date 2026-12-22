@@ -139,15 +139,22 @@ public class ApplicationActivationManager
 {
 }
 "@
+public static class ShadecodePackageActivation
+{
+    public static int Activate(string appUserModelId, string arguments, out uint processId)
+    {
+        var manager = (IApplicationActivationManager)new ApplicationActivationManager();
+        return manager.ActivateApplication(appUserModelId, arguments, 0, out processId);
+    }
+}
+"@
     Add-Type -TypeDefinition $activationSource
-    $activationManager = [IApplicationActivationManager][ApplicationActivationManager]::new()
     $bridgeAumid = "$($installedPackage.PackageFamilyName)!ShadecodeNotificationsBridge"
     $bridgeArguments = 'package-smoke "' + $bridgeResultPath + '"'
     [uint32]$bridgeProcessId = 0
-    $activationHresult = $activationManager.ActivateApplication(
+    $activationHresult = [ShadecodePackageActivation]::Activate(
         $bridgeAumid,
         $bridgeArguments,
-        0,
         [ref]$bridgeProcessId
     )
     if ($activationHresult -ne 0) {
