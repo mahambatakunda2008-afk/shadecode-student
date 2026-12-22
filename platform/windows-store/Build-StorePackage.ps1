@@ -170,7 +170,7 @@ $packagedExe = $appNode.GetAttribute("Executable").Replace('\', [System.IO.Path]
 if (-not (Test-Path (Join-Path $validationRoot $packagedExe) -PathType Leaf)) {
     throw "The application executable referenced by the package manifest is missing."
 }
-$packagedNotificationBridge = Join-Path $validationRoot "windows-notifications\Shadecode.WindowsNotifications.exe"
+$packagedNotificationBridge = Join-Path $validationRoot "app\windows-notifications\Shadecode.WindowsNotifications.exe"
 if (-not (Test-Path -LiteralPath $packagedNotificationBridge -PathType Leaf)) {
     throw "The packaged Store app is missing its Windows scheduled notification bridge."
 }
