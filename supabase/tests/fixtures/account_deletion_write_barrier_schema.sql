@@ -258,6 +258,17 @@ create table public.curriculum_verification_events(
   created_at timestamptz not null default now()
 );
 
+create table public.teacher_invites(
+  id uuid primary key,
+  code_hash text not null unique,
+  note text,
+  created_by uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  used_by uuid references auth.users(id) on delete set null,
+  used_at timestamptz
+);
+
 create table public.content_reviews(
   id uuid primary key,
   question_id text not null,
