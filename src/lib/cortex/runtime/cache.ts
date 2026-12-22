@@ -112,7 +112,18 @@ export function clearCortexRuntimeCacheForOwner(ownerId: string): number {
   if (!owner || owner !== ownerId) throw new Error("Cortex runtime cache erasure requires an exact owner ID");
   if (!isBrowser()) return 0;
 
-  const state = readClientCache();
+  let parsed: unknown;
+  try {
+    const raw = window.localStorage.getItem(CLIENT_STORAGE_KEY);
+    parsed = raw ? JSON.parse(raw) : {};
+  } catch {
+    throw new Error("Cortex runtime cache could not be read for account erasure");
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("Cortex runtime cache has an unrecognized format and was preserved");
+  }
+
+  const state = parsed as Record<string, unknown>;
   let removed = 0;
   for (const requestType of CACHE_REQUEST_TYPES) {
     const prefix = `${requestType}:${owner}:`;
@@ -123,13 +134,22 @@ export function clearCortexRuntimeCacheForOwner(ownerId: string): number {
       }
     }
   }
-  writeClientCache(state);
-  const remaining = readClientCache();
-  for (const requestType of CACHE_REQUEST_TYPES) {
-    const prefix = `${requestType}:${owner}:`;
-    if (Object.keys(remaining).some((key) => key.startsWith(prefix))) {
-      throw new Error("Cortex runtime cache entries could not be confirmed cleared");
+
+  try {
+    window.localStorage.setItem(CLIENT_STORAGE_KEY, JSON.stringify(state));
+    const rawAfterWrite = window.localStorage.getItem(CLIENT_STORAGE_KEY);
+    const verified: unknown = rawAfterWrite ? JSON.parse(rawAfterWrite) : {};
+    if (!verified || typeof verified !== "object" || Array.isArray(verified)) {
+      throw new Error("Cortex runtime cache verification returned an invalid format");
     }
+    for (const requestType of CACHE_REQUEST_TYPES) {
+      const prefix = `${requestType}:${owner}:`;
+      if (Object.keys(verified as Record<string, unknown>).some((key) => key.startsWith(prefix))) {
+        throw new Error("Cortex runtime cache entries could not be confirmed cleared");
+      }
+    }
+  } catch (error) {
+    throw error instanceof Error ? error : new Error("Cortex runtime cache could not be verified after erasure");
   }
   return removed;
 }
