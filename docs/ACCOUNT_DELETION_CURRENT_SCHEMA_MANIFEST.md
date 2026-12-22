@@ -1077,3 +1077,28 @@ These are not per-account counts and do not establish that all rows are personal
 ### Verification boundary
 
 The 16 trigger declarations were checked in the current PR branch source. Production counts and column metadata were queried read-only. No production migration, policy, trigger, Auth account, row, Storage object, freeze, or deletion request was changed or executed. This checkpoint does not unblock the worker.
+
+### Deep trace: Cortex generation queue and learner brain events (2026-12-22)
+
+The live catalog confirms both tables have a direct Auth foreign key with ON DELETE CASCADE. This describes database behavior only; it does not replace the account lifecycle fence or prove that all asynchronous work has stopped.
+
+**cortex_generation_jobs**
+- Live total: 168 rows.
+- Primary key: id (UUID); user_id is NOT NULL and references auth.users(id) ON DELETE CASCADE.
+- Payload-bearing fields include request, partial, result, and error (JSONB). The row also carries status/stage, progress counters, retry_count, heartbeat_at, lease_id, and lease_until.
+- The live status constraint includes queued, warming, generating, partial, complete, failed, and cancelled.
+- Live RLS policies permit authenticated users to insert/select/update only their own jobs. The table is RLS-enabled.
+- Live service-role routines identified by catalog source inspection: claim_cortex_generation_job, checkpoint_cortex_generation, and reconcile_cortex_generation_job. The checkpoint routine updates the job and can insert/update a corresponding learn_lessons row in the same database transaction.
+- The draft lifecycle migration declares a BEFORE INSERT/UPDATE/DELETE account_deletion_write_barrier on this table. The related learn_lessons table is also guarded in the draft migration. These triggers are not installed in production.
+- Required worker rule: freeze must prevent new claims and checkpoint/reconciliation writes, and the deletion worker must account for active leases. A pre-existing lease must not be allowed to recreate a lesson or other learner state after cleanup. JSONB request/result/error payloads must be treated as personal until their exact content contract is reviewed.
+
+**learner_brain_events**
+- Live total: 705 rows.
+- Primary key: id (bigint); user_id is NOT NULL and references auth.users(id) ON DELETE CASCADE.
+- Additional fields include subject/topic/topic_key, event_type, outcome, difficulty, metadata (JSONB), and created_at. Metadata and free-text-like topic fields may contain learner-specific context.
+- Live RLS permits authenticated users to read only their own rows and explicitly denies authenticated INSERT. The table is RLS-enabled; privileged server-side writers therefore need to be traced and fenced separately.
+- The draft lifecycle migration declares a BEFORE INSERT/UPDATE/DELETE account_deletion_write_barrier on this table. This trigger is not installed in production.
+- Required disposition: delete only the departing account's event rows unless a separately approved, demonstrably irreversible aggregate is produced. Preserve other learners' rows and shared curriculum definitions.
+
+**Important distinction:** Auth cascade is a final referential-integrity backstop, not a safe asynchronous cleanup protocol. The account deletion process must first fence and drain generation jobs and all service-role writers, then verify the learner-owned payload and lesson rows are gone or correctly retained before Auth deletion. No live row payloads or personal identifiers were selected in this inspection.
+
