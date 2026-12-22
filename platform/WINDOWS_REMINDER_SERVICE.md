@@ -42,6 +42,7 @@ The first Store-native implementation prototype now lives in `platform/windows-n
 - The helper uses only opaque notification tags and a fixed `study` group. It accepts no learner or session identifiers.
 - Its Windows App SDK runtime is configured for self-contained deployment so the packaged app does not depend on a separately installed runtime.
 - Both Windows CI packaging workflows build the helper. The MSIX packager includes it under the app image and validates that the executable is present after unpacking.
+- The MSIX manifest registers the helper as a hidden full-trust application entry. The Windows package lifecycle test activates it by AUMID and verifies that Windows accepts a scheduled notification and then confirms its cancellation.
 
 The Kotlin reminder service now prefers this helper when it is present in the packaged app image. It passes only a deterministic opaque tag, the learner-approved reminder title and an ISO-8601 delivery time. The helper can schedule, replace, cancel, list and query notification history. If the helper is present but cannot schedule, the local reminder stays saved and in-app delivery remains available. The packaged Store path does not launch PowerShell. The Task Scheduler fallback is used only when the Store helper is absent, such as unpackaged direct-installer builds.
 
