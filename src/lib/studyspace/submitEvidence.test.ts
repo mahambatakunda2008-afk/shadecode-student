@@ -47,7 +47,7 @@ describe("submitStudySpaceEvidence", () => {
     const evidence = await submitStudySpaceEvidence(work, "user-1");
     await Promise.resolve();
 
-    expect(saveWorkObject).toHaveBeenCalledWith(work);
+    expect(saveWorkObject).toHaveBeenCalledWith("user-1", { ...work, ownerId: "user-1" });
     expect(updateTopicMasteryFromEvidence).toHaveBeenCalledWith("user-1", evidence);
     expect(invalidateCache).toHaveBeenCalledWith("user-1");
     expect(emitCortexEvent).toHaveBeenCalledTimes(1);
