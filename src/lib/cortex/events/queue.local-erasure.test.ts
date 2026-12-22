@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { pendingOwners, lockOwners } = vi.hoisted(() => ({
   pendingOwners: new Set<string>(),
@@ -35,6 +35,10 @@ const event = (userId: string, id: string) => ({
   data: { lessonId: "lesson-1" },
 });
 
+beforeEach(() => {
+  vi.stubGlobal("navigator", { locks: { request: async (_name: string, operation: () => Promise<unknown>) => operation() } });
+});
+
 afterEach(() => {
   values.clear();
   lockOwners.length = 0;
@@ -53,6 +57,16 @@ describe("Cortex event queue account isolation", () => {
     expect(lockOwners).toContain("user-a");
     expect(lockOwners).toContain("shadecode-cortex-event-queue");
     expect(getQueuedCortexEvents("user-a").map(item => item.id)).toEqual(["event-a"]);
+  });
+
+  it("fails closed without Web Locks rather than racing shared queue writes", async () => {
+    vi.stubGlobal("window", { localStorage: storage, dispatchEvent: vi.fn() });
+    vi.stubGlobal("navigator", {});
+    vi.stubGlobal("CustomEvent", class { constructor(public type: string, public init: unknown) {} });
+
+    await enqueueCortexEvent(event("user-a", "event-a"));
+
+    expect(values.has(key)).toBe(false);
   });
 
   it("does not write when account erasure is pending", async () => {
