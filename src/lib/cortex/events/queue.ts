@@ -14,6 +14,16 @@ function isBrowser() {
   return typeof window !== "undefined";
 }
 
+function withSharedQueueLock<T>(operation: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator === "undefined"
+    ? undefined
+    : (navigator as Navigator & { locks?: { request?: unknown } }).locks;
+  if (!locks || typeof locks.request !== "function") {
+    return Promise.reject(new Error("Cortex event queue requires Web Locks for cross-tab safety"));
+  }
+  return withAccountDataWriteLock(QUEUE_LOCK_OWNER, operation);
+}
+
 function assertOwner(userId: string) {
   if (!userId || userId.trim() !== userId) {
     throw new Error("Cortex event queue requires an exact owner ID");
@@ -108,7 +118,7 @@ export function enqueueCortexEvent(input: CortexEventInput): Promise<void> {
   assertOwner(input.userId);
   const nextEvent = createCortexEvent(input);
   return withAccountDataWriteLock(input.userId, async () => {
-    await withAccountDataWriteLock(QUEUE_LOCK_OWNER, async () => {
+    await withSharedQueueLock(async () => {
       const state = readStateStrict();
       const alreadyQueued = state.events.some((event) => event.userId === nextEvent.userId && event.id === nextEvent.id);
       if (alreadyQueued) return;
@@ -158,7 +168,7 @@ export async function clearCortexEventQueueForOwner(userId: string): Promise<num
     throw new Error("Cortex event queue cleanup requires the active account-erasure barrier");
   }
   if (!isBrowser()) throw new Error("Browser storage is unavailable for Cortex event queue cleanup");
-  return withAccountDataWriteLock(QUEUE_LOCK_OWNER, async () => {
+  return withSharedQueueLock(async () => {
     const state = readStateStrict();
     const owned = state.events.filter((event) => event.userId === userId).length;
     const remaining = state.events.filter((event) => event.userId !== userId);
