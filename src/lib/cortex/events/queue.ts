@@ -102,11 +102,11 @@ export function createCortexEvent(input: CortexEventInput): CortexEvent {
  * Preserve the synchronous event-emitter contract for existing callers while
  * serializing the actual localStorage mutation with account erasure.
  */
-export function enqueueCortexEvent(input: CortexEventInput) {
-  if (!isBrowser()) return;
+export function enqueueCortexEvent(input: CortexEventInput): Promise<void> {
+  if (!isBrowser()) return Promise.resolve();
   assertOwner(input.userId);
   const nextEvent = createCortexEvent(input);
-  void withAccountDataWriteLock(input.userId, async () => {
+  return withAccountDataWriteLock(input.userId, async () => {
     const state = readStateStrict();
     const alreadyQueued = state.events.some((event) => event.userId === nextEvent.userId && event.id === nextEvent.id);
     if (alreadyQueued) return;
@@ -120,7 +120,7 @@ export function enqueueCortexEvent(input: CortexEventInput) {
     if (duplicate) return;
     writeState({ events: [...state.events, nextEvent].slice(-50) });
     window.dispatchEvent(new CustomEvent<CortexEvent>(BROWSER_EVENT, { detail: nextEvent }));
-  }).catch(() => undefined);
+  }).then(() => undefined).catch(() => undefined);
 }
 
 export function getQueuedCortexEvents(userId: string) {
@@ -129,10 +129,10 @@ export function getQueuedCortexEvents(userId: string) {
 }
 
 /** Queue acknowledgement is serialized so it cannot race account erasure or a concurrent enqueue. */
-export function clearQueuedCortexEvents(userId: string, processedIds?: string[]) {
+export function clearQueuedCortexEvents(userId: string, processedIds?: string[]): Promise<void> {
   assertOwner(userId);
-  if (!isBrowser()) return;
-  void withAccountDataWriteLock(userId, async () => {
+  if (!isBrowser()) return Promise.resolve();
+  return withAccountDataWriteLock(userId, async () => {
     const state = readStateStrict();
     const remaining = state.events.filter((event) => {
       if (event.userId !== userId) return true;
@@ -140,7 +140,7 @@ export function clearQueuedCortexEvents(userId: string, processedIds?: string[])
       return !processedIds.includes(event.id);
     });
     writeState({ events: remaining });
-  }).catch(() => undefined);
+  }).then(() => undefined).catch(() => undefined);
 }
 
 /**
