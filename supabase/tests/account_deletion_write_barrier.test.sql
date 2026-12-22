@@ -583,6 +583,10 @@ begin
 end $barrier$;
 
 -- The experiment assignment endpoint cannot use user_id=NULL while signed in.
+-- The preceding fixture section deliberately exercises service-role writes;
+-- restore a real authenticated request context for this assertion.
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+select set_config('request.jwt.claim.role','authenticated',false);
 do $barrier$
 begin
   begin
@@ -592,8 +596,10 @@ begin
     if sqlerrm <> 'Anonymous record cannot be written by an authenticated user' then raise; end if;
   end;
 end $barrier$;
+select set_config('request.jwt.claim.role','service_role',false);
 
 -- A signed-in user cannot evade lifecycle ownership by submitting an ownerless row.
+select set_config('request.jwt.claim.role','authenticated',false);
 do $barrier$
 begin
   begin
