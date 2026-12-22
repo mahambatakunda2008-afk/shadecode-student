@@ -84,8 +84,9 @@ internal class WindowsScheduledReminderScheduler(
             check(org.json.JSONObject(output).optBoolean("ok")) {
                 "Could not confirm cancellation of the Store-native Windows notification."
             }
-            Files.deleteIfExists(payload)
-            Files.deleteIfExists(markerPathFor(taskName))
+            if (Files.exists(payload)) Files.deleteIfExists(payload)
+            val marker = markerPathFor(taskName)
+            if (Files.exists(marker)) Files.deleteIfExists(marker)
             return
         }
         installHelperScript()
@@ -94,8 +95,9 @@ internal class WindowsScheduledReminderScheduler(
             "-File", scriptPath().toString(), "-Cancel",
             "-TaskName", taskName, "-PayloadPath", payload.toString(),
         ))
-        Files.deleteIfExists(payload)
-        Files.deleteIfExists(markerPathFor(taskName))
+        if (Files.exists(payload)) Files.deleteIfExists(payload)
+        val marker = markerPathFor(taskName)
+        if (Files.exists(marker)) Files.deleteIfExists(marker)
     }
 
     fun reconcile(reminders: List<DesktopStudyReminder>) {
