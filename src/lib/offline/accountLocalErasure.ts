@@ -30,6 +30,7 @@ import { clearCortexRuntimeCacheForOwner } from "@/lib/cortex/runtime/cache";
 import { clearLearningEventLocalDataForOwner } from "@/lib/intelligence/emitLearningEvent";
 import { clearLessonActivityQueuesForOwner } from "@/lib/learn/lessonActivityLocalQueue";
 import { clearVerifyLearningEventOutboxForOwner } from "@/lib/cortex/verify/learning-event-outbox";
+import { clearCortexEventQueueForOwner } from "@/lib/cortex/events/queue";
 
 export interface LocalAccountErasureReport {
   accountId: string;
@@ -42,6 +43,7 @@ export interface LocalAccountErasureReport {
   learningEventLocal: { learningEvents: number; discoveryProgress: number; discoveryActivityCaches: number; discoveryHomeCacheCleared: boolean; crossProductEvidence: boolean } | null;
   lessonActivityQueues: number | null;
   verifyLearningOutboxEvents: number | null;
+  cortexEventQueueEvents: number | null;
   dashboardCacheEntries: number | null;
   projectRecords: number | null;
   offlineProjectRecords: number | null;
@@ -86,7 +88,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
   // to finish before any owner-scoped data is removed.
   await offlineSync.pauseForAccountErasure(userId);
 
-  const [localFirstResult, mutationResult, offlineResult, cortexResult, cortexRuntimeCacheResult, learningEventLocalResult, lessonActivityResult, verifyLearningOutboxResult, dashboardResult, projectResult, offlineProjectResult, recoveryResult, projectCacheResult, genericProjectResult, baselineResult, verifyArtifactsResult, importedResourcesResult, reviewDraftsResult, cachedResultsResult, learnerModelResult, examWorkspaceResult, examPaperBlobsResult, studySpaceResult, shadeNetResearchResult, workerResult] = await Promise.allSettled([
+  const [localFirstResult, mutationResult, offlineResult, cortexResult, cortexRuntimeCacheResult, learningEventLocalResult, lessonActivityResult, verifyLearningOutboxResult, cortexEventQueueResult, dashboardResult, projectResult, offlineProjectResult, recoveryResult, projectCacheResult, genericProjectResult, baselineResult, verifyArtifactsResult, importedResourcesResult, reviewDraftsResult, cachedResultsResult, learnerModelResult, examWorkspaceResult, examPaperBlobsResult, studySpaceResult, shadeNetResearchResult, workerResult] = await Promise.allSettled([
     localFirstDB.clearUser(userId),
     mutationQueue.clearOwner(userId),
     offlineStorage.clearUser(userId),
@@ -95,6 +97,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
     Promise.resolve().then(() => clearLearningEventLocalDataForOwner(userId)),
     Promise.resolve().then(() => clearLessonActivityQueuesForOwner(userId)),
     Promise.resolve().then(() => clearVerifyLearningEventOutboxForOwner(userId)),
+    Promise.resolve().then(() => clearCortexEventQueueForOwner(userId)),
     Promise.resolve().then(() => clearDashboardCache(userId)),
     clearOwnedProjects(userId),
     clearLocalProjects(userId),
@@ -125,6 +128,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
   const learningEventLocal = learningEventLocalResult.status === "fulfilled" ? learningEventLocalResult.value : null;
   const lessonActivityQueues = lessonActivityResult.status === "fulfilled" ? lessonActivityResult.value : null;
   const verifyLearningOutboxEvents = verifyLearningOutboxResult.status === "fulfilled" ? verifyLearningOutboxResult.value : null;
+  const cortexEventQueueEvents = cortexEventQueueResult.status === "fulfilled" ? cortexEventQueueResult.value : null;
   const dashboardCacheEntries = dashboardResult.status === "fulfilled" ? dashboardResult.value : null;
   const projectRecords = projectResult.status === "fulfilled" ? projectResult.value : null;
   const offlineProjectRecords = offlineProjectResult.status === "fulfilled" ? offlineProjectResult.value : null;
@@ -151,6 +155,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
   if (learningEventLocalResult.status === "rejected") failures.push(`Learning-event local cleanup: ${errorMessage(learningEventLocalResult.reason)}`);
   if (lessonActivityResult.status === "rejected") failures.push(`Lesson activity queue cleanup: ${errorMessage(lessonActivityResult.reason)}`);
   if (verifyLearningOutboxResult.status === "rejected") failures.push(`Verify learning outbox cleanup: ${errorMessage(verifyLearningOutboxResult.reason)}`);
+  if (cortexEventQueueResult.status === "rejected") failures.push(`Cortex event queue cleanup: ${errorMessage(cortexEventQueueResult.reason)}`);
   if (dashboardResult.status === "rejected") failures.push(`Dashboard cache cleanup: ${errorMessage(dashboardResult.reason)}`);
   if (projectResult.status === "rejected") failures.push(`Project Studio record cleanup: ${errorMessage(projectResult.reason)}`);
   if (offlineProjectResult.status === "rejected") failures.push(`Offline project record cleanup: ${errorMessage(offlineProjectResult.reason)}`);
@@ -179,7 +184,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
     "The legacy unscoped Cortex learner-memory key is preserved because its owner cannot be established.",
     "Legacy ownerless StudySpace work and session records are preserved; new owner-indexed records are cleaned.",
     "Legacy ownerless ShadeNet research records are preserved; new owner-indexed research records are cleaned. Shared public resource-cache entries are retained.",
-    "The legacy synchronous Cortex event queue is preserved until its complete producer/consumer trace supports a barrier-safe migration; legacy malformed or unowned queue entries are also retained.",
+    "The legacy global offline mutation queue is preserved because its records do not contain a verified account owner; no account is guessed from the active session.",
     "Records outside this browser origin remain out of scope.",
     "Server-process Cortex runtime cache is owner-keyed but is outside this browser-local erasure operation; it is ephemeral process memory, not a persistent browser record.",
     "The old unscoped Project Studio localStorage key is preserved because its projects cannot be attributed safely to an account.",
@@ -198,6 +203,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
     learningEventLocal,
     lessonActivityQueues,
     verifyLearningOutboxEvents,
+    cortexEventQueueEvents,
     dashboardCacheEntries,
     projectRecords,
     offlineProjectRecords,
