@@ -10,7 +10,7 @@ vi.mock("@/lib/offline/accountWriteBarrier", () => ({
   withAccountDataWriteLock: async (ownerId: string, operation: () => Promise<unknown>) => { lockOwners.push(ownerId); return operation(); },
 }));
 
-import { clearLearningEventLocalDataForOwner, emitLearningEvent, flushDiscoveryProgress } from "./emitLearningEvent";
+import { clearLearningEventLocalDataForOwner, emitLearningEvent, enqueueDiscoveryProgress, flushDiscoveryProgress } from "./emitLearningEvent";
 import { crossProductEvidenceStorageKey } from "./crossProductEvidence";
 
 const values = new Map<string, string>();
@@ -85,6 +85,45 @@ describe("owner-scoped learning event local erasure", () => {
     await expect(clearLearningEventLocalDataForOwner("user-a")).rejects.toThrow();
     expect(values.get("shadecode:cortex:event-queue:v2")).toBe("{not-json");
     expect(values.has("shadecode:discovery:activity:v4:user-b:activity-b")).toBe(true);
+  });
+
+  it("writes Discovery progress under both the account and shared queue locks", async () => {
+    vi.stubGlobal("window", {});
+    vi.stubGlobal("localStorage", storage);
+
+    await enqueueDiscoveryProgress("user-a", {
+      activityId: "activity-1",
+      progress: 100,
+      completed: true,
+      attempt_count: 2,
+      last_completed_at: "2026-12-22T08:00:00.000Z",
+    });
+
+    expect(lockOwners).toContain("user-a");
+    expect(lockOwners).toContain("shadecode-shared-learning-queue");
+    expect(JSON.parse(values.get("shadecode:discovery:progress-queue:v2")!)).toEqual([{
+      userId: "user-a",
+      activityId: "activity-1",
+      progress: 100,
+      completed: true,
+      attempt_count: 2,
+      last_completed_at: "2026-12-22T08:00:00.000Z",
+    }]);
+  });
+
+  it("does not replace an unrecognized Discovery queue during enqueue", async () => {
+    vi.stubGlobal("window", {});
+    vi.stubGlobal("localStorage", storage);
+    values.set("shadecode:discovery:progress-queue:v2", "{not-json");
+
+    await expect(enqueueDiscoveryProgress("user-a", {
+      activityId: "activity-1",
+      progress: 100,
+      completed: true,
+      attempt_count: 1,
+      last_completed_at: "2026-12-22T08:00:00.000Z",
+    })).rejects.toThrow("valid array");
+    expect(values.get("shadecode:discovery:progress-queue:v2")).toBe("{not-json");
   });
 
   it("preserves malformed event queues instead of overwriting them during offline enqueue", async () => {
