@@ -99,7 +99,7 @@ export function createCortexEvent(input: CortexEventInput): CortexEvent {
 }
 
 /**
- * Preserve the synchronous event-emitter contract for existing callers while
+ * Preserve the event-emitter semantics for existing callers while
  * serializing the actual localStorage mutation with account erasure.
  */
 export function enqueueCortexEvent(input: CortexEventInput): Promise<void> {
