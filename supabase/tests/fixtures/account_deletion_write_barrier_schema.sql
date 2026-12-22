@@ -357,3 +357,32 @@ using(public.is_current_user_admin()) with check(public.is_current_user_admin())
 grant all on public.user_roles to authenticated,service_role;
 grant all on public.platform_institution_members,public.platform_group_members,
   public.school_announcement_recipients to authenticated,service_role;
+
+
+-- Minimal school messaging schema used by the lifecycle-fenced RPC definitions.
+-- These tables are intentionally structural fixtures: the contract below tests
+-- that the migration can compile against the real RPC dependencies.
+create table public.teacher_learner_conversations(
+  id uuid primary key default gen_random_uuid(),
+  institution_id uuid not null references public.platform_institutions(id),
+  group_id uuid not null references public.platform_groups(id),
+  teacher_id uuid not null references auth.users(id),
+  learner_id uuid not null references auth.users(id),
+  subject text,
+  topic text,
+  status text not null default 'open',
+  last_message_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create table public.teacher_learner_messages(
+  id uuid primary key default gen_random_uuid(),
+  conversation_id uuid not null references public.teacher_learner_conversations(id) on delete cascade,
+  sender_id uuid not null references auth.users(id),
+  message_kind text not null default 'message',
+  body text not null,
+  context_label text,
+  read_at timestamptz,
+  created_at timestamptz not null default now()
+);
+grant all on public.teacher_learner_conversations,public.teacher_learner_messages to authenticated,service_role;
