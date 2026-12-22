@@ -37,7 +37,7 @@ export interface LocalAccountErasureReport {
   queuedMutations: number | null;
   cortexVerifyAttempts: number | null;
   cortexRuntimeCacheEntries: number | null;
-  learningEventLocal: { learningEvents: number; discoveryProgress: number; discoveryActivityCaches: number; crossProductEvidence: boolean } | null;
+  learningEventLocal: { learningEvents: number; discoveryProgress: number; discoveryActivityCaches: number; discoveryHomeCacheCleared: boolean; crossProductEvidence: boolean } | null;
   dashboardCacheEntries: number | null;
   projectRecords: number | null;
   offlineProjectRecords: number | null;
