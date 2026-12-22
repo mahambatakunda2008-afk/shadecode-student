@@ -103,5 +103,6 @@ describe("owner-scoped local account erasure coordinator", () => {
       "Browser-managed backups",
       "Encrypted cloud sync backups in Supabase Storage",
     ]) expect(code).toContain(item);
+    expect(code).toContain("shadecode-backups/<userId>/latest.scsync");
   });
 });
