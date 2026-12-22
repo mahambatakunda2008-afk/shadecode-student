@@ -124,11 +124,7 @@ internal fun DesktopLessonReader(
             completionRequested = local?.completed == true || lesson.progress >= 1f
             progress = maxOf(
                 lesson.progress.coerceIn(0f, 1f),
-                when {
-                    completionRequested -> 1f
-                    localIndex != null -> localIndex.toFloat() / blocks.size
-                    else -> 0f
-                },
+                if (completionRequested) 1f else (local?.progress ?: 0f).coerceIn(0f, 1f),
             ).coerceIn(0f, 1f)
         }
         restored = true
