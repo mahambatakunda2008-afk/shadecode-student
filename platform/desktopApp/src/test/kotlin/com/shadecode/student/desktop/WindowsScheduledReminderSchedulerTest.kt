@@ -54,6 +54,62 @@ class WindowsScheduledReminderSchedulerTest {
     }
 
     @Test
+    fun packagedBridgeSchedulesWithOpaqueTagWithoutLaunchingPowerShell() {
+        val commands = mutableListOf<List<String>>()
+        val scheduler = WindowsScheduledReminderScheduler(
+            dataDirectory = Path.of("test-data"),
+            processRunner = { error("Store package must not launch PowerShell") },
+            notificationBridgeExecutable = Path.of("Shadecode.WindowsNotifications.exe"),
+            bridgeProcessRunner = { command -> commands += command; "{\"ok\":true}" },
+            windowsPlatform = { true },
+        )
+        val now = System.currentTimeMillis()
+        val reminder = DesktopStudyReminder(
+            learnerId = "learner-private-id",
+            sessionId = "session-private-id",
+            title = "Mathematics revision",
+            startsAtEpochMillis = now + 20 * 60_000L,
+            remindAtEpochMillis = now + 10 * 60_000L,
+        )
+
+        assertTrue(scheduler.schedule(reminder))
+        assertEquals("schedule", commands.single()[1])
+        assertEquals(16, commands.single()[2].length)
+        assertTrue(commands.single().none { it.contains("learner-private-id") || it.contains("session-private-id") })
+    }
+
+    @Test
+    fun packagedBridgeCancellationDoesNotLaunchPowerShell() {
+        val commands = mutableListOf<List<String>>()
+        val scheduler = WindowsScheduledReminderScheduler(
+            dataDirectory = Path.of("test-data"),
+            processRunner = { error("Store package must not launch PowerShell") },
+            notificationBridgeExecutable = Path.of("Shadecode.WindowsNotifications.exe"),
+            bridgeProcessRunner = { command -> commands += command; "{\"ok\":true}" },
+            windowsPlatform = { true },
+        )
+
+        scheduler.cancel("learner-a", "session-1")
+
+        assertEquals("cancel", commands.single()[1])
+        assertEquals(16, commands.single()[2].length)
+    }
+
+    @Test
+    fun packagedBridgeUsesNotificationHistoryToDetectDelivery() {
+        val commands = mutableListOf<List<String>>()
+        val scheduler = WindowsScheduledReminderScheduler(
+            dataDirectory = Path.of("test-data"),
+            notificationBridgeExecutable = Path.of("Shadecode.WindowsNotifications.exe"),
+            bridgeProcessRunner = { command -> commands += command; "{\"ok\":true,\"delivered\":true}" },
+            windowsPlatform = { true },
+        )
+
+        assertTrue(scheduler.consumeDeliveredMarker("learner-a", "session-1"))
+        assertEquals("was-delivered", commands.single()[1])
+    }
+
+    @Test
     fun deliveryMarkerPathMatchesThePowerShellHelperConvention() {
         val scheduler = WindowsScheduledReminderScheduler(Path.of("test-data"))
         val taskName = WindowsScheduledReminderScheduler.taskName("learner-a", "session-1")
