@@ -25,7 +25,7 @@ internal class WindowsScheduledReminderScheduler(
     fun schedule(reminder: DesktopStudyReminder): Boolean {
         if (!isWindows() || reminder.remindAtEpochMillis <= System.currentTimeMillis()) return false
         notificationBridgeExecutable?.let { bridge ->
-            val scheduled = runCatching {
+            return runCatching {
                 val output = bridgeProcessRunner(listOf(
                     bridge.toString(),
                     "schedule",
@@ -34,8 +34,8 @@ internal class WindowsScheduledReminderScheduler(
                     java.time.Instant.ofEpochMilli(reminder.remindAtEpochMillis).toString(),
                 ))
                 check(org.json.JSONObject(output).optBoolean("ok")) { "Windows notification bridge rejected the schedule." }
-            }.isSuccess
-            if (scheduled) return true
+                true
+            }.getOrDefault(false)
         }
         installHelperScript()
         val taskName = taskName(reminder.learnerId, reminder.sessionId)
@@ -76,15 +76,18 @@ internal class WindowsScheduledReminderScheduler(
 
     fun cancel(learnerId: String, sessionId: String) {
         if (!isWindows()) return
-        val bridgeFailure = notificationBridgeExecutable?.let { bridge ->
-            runCatching {
-                val output = bridgeProcessRunner(listOf(bridge.toString(), "cancel", notificationTag(learnerId, sessionId)))
-                check(org.json.JSONObject(output).optBoolean("ok")) { "Windows notification bridge rejected cancellation." }
-            }.exceptionOrNull()
-        }
-        installHelperScript()
         val taskName = taskName(learnerId, sessionId)
         val payload = payloadPath(taskName)
+        notificationBridgeExecutable?.let { bridge ->
+            val output = bridgeProcessRunner(listOf(bridge.toString(), "cancel", notificationTag(learnerId, sessionId)))
+            check(org.json.JSONObject(output).optBoolean("ok")) {
+                "Could not confirm cancellation of the Store-native Windows notification."
+            }
+            Files.deleteIfExists(payload)
+            Files.deleteIfExists(markerPathFor(taskName))
+            return
+        }
+        installHelperScript()
         processRunner(listOf(
             powershellExecutable, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
             "-File", scriptPath().toString(), "-Cancel",
@@ -92,9 +95,6 @@ internal class WindowsScheduledReminderScheduler(
         ))
         Files.deleteIfExists(payload)
         Files.deleteIfExists(markerPathFor(taskName))
-        if (bridgeFailure != null) {
-            throw IllegalStateException("Could not confirm cancellation of the Store-native Windows notification.", bridgeFailure)
-        }
     }
 
     fun reconcile(reminders: List<DesktopStudyReminder>) {
