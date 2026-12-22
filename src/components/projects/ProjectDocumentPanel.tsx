@@ -30,6 +30,7 @@ const artifactId = (projectId: string, taskId: string) => `project-artifact:${pr
 function toWorkObject(artifact: GeneratedProjectArtifact, project: StudentProject): WorkObject {
   return {
     id: artifactId(project.id, artifact.taskId),
+    ownerId: project.ownerId,
     mode: "workmate",
     status: "draft",
     subject: project.subject,
@@ -51,7 +52,9 @@ export default function ProjectDocumentPanel({ project, onSave }: Props) {
 
   useEffect(() => {
     let active = true;
-    void listWorkObjects().then((objects) => {
+    const ownerId = project.ownerId;
+    if (!ownerId) { setArtifacts([]); return () => { active = false; }; }
+    void listWorkObjects(ownerId).then((objects) => {
       if (!active) return;
       const restored = objects
         .filter((item) => item.id.startsWith(`project-artifact:${project.id}:`) && typeof item.response === "string")
@@ -77,8 +80,10 @@ export default function ProjectDocumentPanel({ project, onSave }: Props) {
     if (running) return;
     setRunning(true); setWorkerMessage(null);
     try {
+      const ownerId = project.ownerId;
+      if (!ownerId) throw new Error("Project artifacts require an exact owner ID");
       const result = executeProjectWorker(project);
-      await Promise.all(result.artifacts.map((artifact) => saveWorkObject(toWorkObject(artifact, project))));
+      await Promise.all(result.artifacts.map((artifact) => saveWorkObject(ownerId, toWorkObject(artifact, project))));
       setArtifacts(result.artifacts);
       setWorkerMessage(result.artifacts.length ? `${result.artifacts.length} editable draft${result.artifacts.length === 1 ? "" : "s"} generated and saved to StudySpace.` : "The worker found no unblocked digital task. Complete the required real-world evidence first.");
     } catch (error) {
@@ -89,7 +94,9 @@ export default function ProjectDocumentPanel({ project, onSave }: Props) {
 
   async function saveArtifact(artifact: GeneratedProjectArtifact) {
     const next = { ...artifact, generatedAt: artifact.generatedAt };
-    await saveWorkObject(toWorkObject(next, project));
+    const ownerId = project.ownerId;
+    if (!ownerId) throw new Error("Project artifacts require an exact owner ID");
+    await saveWorkObject(ownerId, toWorkObject(next, project));
     setArtifacts((current) => current.map((item) => item.id === artifact.id ? next : item));
   }
 
