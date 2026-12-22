@@ -232,9 +232,18 @@ internal fun DesktopStudyPlanner(
                     enabled = reminderPreferenceLoaded && !saving,
                     onCheckedChange = { enabled ->
                         scope.launch {
-                            runCatching {
+                            val preferenceSaved = runCatching {
                                 withContext(Dispatchers.IO) {
                                     reminderPreferenceStore.setEnabled(learnerId, enabled)
+                                }
+                            }
+                            if (preferenceSaved.isFailure) {
+                                message = "Could not save the Windows notification preference. No reminder tasks were changed."
+                                return@launch
+                            }
+                            backgroundNotificationsEnabled = enabled
+                            val taskUpdate = runCatching {
+                                withContext(Dispatchers.IO) {
                                     val pending = reminderStore.list(learnerId)
                                     if (enabled) {
                                         windowsReminderScheduler.reconcile(pending)
@@ -244,15 +253,16 @@ internal fun DesktopStudyPlanner(
                                         }
                                     }
                                 }
-                            }.onSuccess {
-                                backgroundNotificationsEnabled = enabled
-                                message = if (enabled) {
+                            }
+                            message = when {
+                                taskUpdate.isFailure && enabled ->
+                                    "Windows notifications are enabled, but some reminders could not be scheduled. Your local reminders remain saved."
+                                taskUpdate.isFailure ->
+                                    "Windows notifications are disabled. Some old Windows tasks could not be cancelled; review them before relying on this device."
+                                enabled ->
                                     "Windows notifications enabled. Upcoming study reminders may appear while Shadecode Student is closed."
-                                } else {
+                                else ->
                                     "Windows notifications disabled. Your reminders remain saved and will appear while the app is running."
-                                }
-                            }.onFailure {
-                                message = "Could not update the Windows notification preference. Your saved reminders are unchanged."
                             }
                         }
                     },
