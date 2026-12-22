@@ -28,6 +28,7 @@ import { clearStudySpaceOwner } from "@/lib/studyspace/store";
 import { shadeNetStore } from "@/lib/shadenet/store";
 import { clearCortexRuntimeCacheForOwner } from "@/lib/cortex/runtime/cache";
 import { clearLearningEventLocalDataForOwner } from "@/lib/intelligence/emitLearningEvent";
+import { clearLessonActivityQueuesForOwner } from "@/lib/learn/lessonActivityLocalQueue";
 
 export interface LocalAccountErasureReport {
   accountId: string;
@@ -38,6 +39,7 @@ export interface LocalAccountErasureReport {
   cortexVerifyAttempts: number | null;
   cortexRuntimeCacheEntries: number | null;
   learningEventLocal: { learningEvents: number; discoveryProgress: number; discoveryActivityCaches: number; discoveryHomeCacheCleared: boolean; crossProductEvidence: boolean } | null;
+  lessonActivityQueues: number | null;
   dashboardCacheEntries: number | null;
   projectRecords: number | null;
   offlineProjectRecords: number | null;
@@ -82,13 +84,14 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
   // to finish before any owner-scoped data is removed.
   await offlineSync.pauseForAccountErasure(userId);
 
-  const [localFirstResult, mutationResult, offlineResult, cortexResult, cortexRuntimeCacheResult, learningEventLocalResult, dashboardResult, projectResult, offlineProjectResult, recoveryResult, projectCacheResult, genericProjectResult, baselineResult, verifyArtifactsResult, importedResourcesResult, reviewDraftsResult, cachedResultsResult, learnerModelResult, examWorkspaceResult, examPaperBlobsResult, studySpaceResult, shadeNetResearchResult, workerResult] = await Promise.allSettled([
+  const [localFirstResult, mutationResult, offlineResult, cortexResult, cortexRuntimeCacheResult, learningEventLocalResult, lessonActivityResult, dashboardResult, projectResult, offlineProjectResult, recoveryResult, projectCacheResult, genericProjectResult, baselineResult, verifyArtifactsResult, importedResourcesResult, reviewDraftsResult, cachedResultsResult, learnerModelResult, examWorkspaceResult, examPaperBlobsResult, studySpaceResult, shadeNetResearchResult, workerResult] = await Promise.allSettled([
     localFirstDB.clearUser(userId),
     mutationQueue.clearOwner(userId),
     offlineStorage.clearUser(userId),
     clearCortexVerifyAttempts(userId),
     Promise.resolve().then(() => clearCortexRuntimeCacheForOwner(userId)),
     Promise.resolve().then(() => clearLearningEventLocalDataForOwner(userId)),
+    Promise.resolve().then(() => clearLessonActivityQueuesForOwner(userId)),
     Promise.resolve().then(() => clearDashboardCache(userId)),
     clearOwnedProjects(userId),
     clearLocalProjects(userId),
@@ -117,6 +120,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
   const cortexVerifyAttempts = cortexResult.status === "fulfilled" ? cortexResult.value : null;
   const cortexRuntimeCacheEntries = cortexRuntimeCacheResult.status === "fulfilled" ? cortexRuntimeCacheResult.value : null;
   const learningEventLocal = learningEventLocalResult.status === "fulfilled" ? learningEventLocalResult.value : null;
+  const lessonActivityQueues = lessonActivityResult.status === "fulfilled" ? lessonActivityResult.value : null;
   const dashboardCacheEntries = dashboardResult.status === "fulfilled" ? dashboardResult.value : null;
   const projectRecords = projectResult.status === "fulfilled" ? projectResult.value : null;
   const offlineProjectRecords = offlineProjectResult.status === "fulfilled" ? offlineProjectResult.value : null;
@@ -141,6 +145,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
   if (cortexResult.status === "rejected") failures.push(`Cortex Verify queue cleanup: ${errorMessage(cortexResult.reason)}`);
   if (cortexRuntimeCacheResult.status === "rejected") failures.push(`Cortex runtime cache cleanup: ${errorMessage(cortexRuntimeCacheResult.reason)}`);
   if (learningEventLocalResult.status === "rejected") failures.push(`Learning-event local cleanup: ${errorMessage(learningEventLocalResult.reason)}`);
+  if (lessonActivityResult.status === "rejected") failures.push(`Lesson activity queue cleanup: ${errorMessage(lessonActivityResult.reason)}`);
   if (dashboardResult.status === "rejected") failures.push(`Dashboard cache cleanup: ${errorMessage(dashboardResult.reason)}`);
   if (projectResult.status === "rejected") failures.push(`Project Studio record cleanup: ${errorMessage(projectResult.reason)}`);
   if (offlineProjectResult.status === "rejected") failures.push(`Offline project record cleanup: ${errorMessage(offlineProjectResult.reason)}`);
@@ -186,6 +191,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
     cortexVerifyAttempts,
     cortexRuntimeCacheEntries,
     learningEventLocal,
+    lessonActivityQueues,
     dashboardCacheEntries,
     projectRecords,
     offlineProjectRecords,
