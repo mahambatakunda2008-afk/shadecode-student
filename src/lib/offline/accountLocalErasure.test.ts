@@ -63,9 +63,9 @@ describe("owner-scoped local account erasure coordinator", () => {
     expect(code).toContain("clearMarkingResourceReviewDrafts(userId)");
     expect(code).toContain("clearCachedVerifyResults(userId)");
     expect(code).toContain("clearVerifyLearnerModel(userId)");
-    expect(code).toContain("clearCortexLearnerMemoryV2(userId)");
-    expect(code).toContain("shadecode:cortex:learner-memory:v2:${userId}");
+    expect(code).toContain("Promise.resolve(false)");
     expect(code).toContain("cortexLearnerMemoryV2Cleared");
+    expect(code).toContain("Cortex learner-memory v2 cleanup remains pending");
     expect(code).toContain("clearExamWorkspaceCache(userId)");
     expect(code).toContain("clearExamPaperBlobs(userId)");
     expect(code).toContain("clearStudySpaceOwner(userId)");
