@@ -35,6 +35,9 @@ type QueuedDiscoveryProgress = {
 
 const QUEUE_KEY = "shadecode:cortex:event-queue:v2";
 const DISCOVERY_QUEUE_KEY = "shadecode:discovery:progress-queue:v2";
+// Both outboxes share one localStorage key across accounts, so mutations need
+// a queue-wide lock in addition to the per-owner lifecycle lock.
+const QUEUE_LOCK_OWNER = "shadecode-shared-learning-queue";
 const MAX_QUEUE = 200;
 const MAX_DISCOVERY_QUEUE = 100;
 const POST_TIMEOUT_MS = 7_000;
@@ -57,10 +60,12 @@ function writeQueue(queue: QueuedLearningEvent[]) {
 
 async function enqueue(input: LearningEventInput, ownerId: string) {
   await withAccountDataWriteLock(ownerId, async () => {
-    const queue = readQueue();
-    if (queue.some(item => item.ownerId === ownerId && item.input.source === input.source && item.input.sourceEventId === input.sourceEventId)) return;
-    queue.push({ ownerId, input });
-    writeQueue(queue);
+    await withAccountDataWriteLock(QUEUE_LOCK_OWNER, async () => {
+      const queue = readQueue();
+      if (queue.some(item => item.ownerId === ownerId && item.input.source === input.source && item.input.sourceEventId === input.sourceEventId)) return;
+      queue.push({ ownerId, input });
+      writeQueue(queue);
+    });
   });
 }
 
@@ -84,17 +89,18 @@ function writeDiscoveryQueue(queue: QueuedDiscoveryProgress[]) {
  * Call while the account-erasure Web Lock is held; this intentionally does
  * not acquire that lock recursively. Invalid queue JSON fails closed.
  */
-export function clearLearningEventLocalDataForOwner(ownerId: string): {
+export async function clearLearningEventLocalDataForOwner(ownerId: string): Promise<{
   learningEvents: number;
   discoveryProgress: number;
   discoveryActivityCaches: number;
   crossProductEvidence: boolean;
-} {
+}> {
   if (!ownerId) throw new Error("Learning-event erasure requires an exact owner ID");
   if (typeof window === "undefined" || typeof localStorage === "undefined") {
     throw new Error("Browser storage is unavailable for learning-event erasure");
   }
 
+  return withAccountDataWriteLock(QUEUE_LOCK_OWNER, async () => {
   const learningRaw = localStorage.getItem(QUEUE_KEY);
   const learningQueue = learningRaw ? JSON.parse(learningRaw) : [];
   if (!Array.isArray(learningQueue)) throw new Error("Learning-event queue is not a valid array");
@@ -131,6 +137,7 @@ export function clearLearningEventLocalDataForOwner(ownerId: string): {
   localStorage.removeItem(evidenceKey);
   if (localStorage.getItem(evidenceKey) !== null) throw new Error("Cross-product evidence cleanup could not be verified");
   return { learningEvents, discoveryProgress, discoveryActivityCaches, crossProductEvidence };
+  });
 }
 
 async function post(input: LearningEventInput): Promise<boolean> {
@@ -172,19 +179,22 @@ export async function flushDiscoveryProgress(): Promise<void> {
   flushingDiscovery = true;
   try {
     await withAccountDataWriteLock(activeUserId, async () => {
-    const queue = readDiscoveryQueue();
-    const remaining: QueuedDiscoveryProgress[] = [];
+    const queue = await withAccountDataWriteLock(QUEUE_LOCK_OWNER, async () => readDiscoveryQueue());
+    const delivered = new Set<string>();
     const { createClient } = await import("@/lib/supabase/client");
     const supabase = createClient();
     for (const queued of queue) {
-      if (queued.userId !== activeUserId) {
-        remaining.push(queued);
-        continue;
-      }
+      if (queued.userId !== activeUserId) continue;
       const { error } = await supabase.from("primary_activity_progress").upsert(queued, { onConflict: "user_id,activity_id" });
-      if (error) remaining.push(queued);
+      if (!error) delivered.add(`${queued.activityId}:${queued.last_completed_at}:${queued.attempt_count}`);
     }
-    writeDiscoveryQueue(remaining);
+    await withAccountDataWriteLock(QUEUE_LOCK_OWNER, async () => {
+      const latest = readDiscoveryQueue();
+      writeDiscoveryQueue(latest.filter((item) =>
+        item.userId !== activeUserId ||
+        !delivered.has(`${item.activityId}:${item.last_completed_at}:${item.attempt_count}`),
+      ));
+    });
     });
   } catch { /* A pending account erasure blocks queue replay. */ }
   finally { flushingDiscovery = false; }
@@ -197,16 +207,19 @@ export async function flushLearningEvents(): Promise<void> {
   flushing = true;
   try {
     await withAccountDataWriteLock(activeUserId, async () => {
-    const queue = readQueue();
-    const remaining: QueuedLearningEvent[] = [];
+    const queue = await withAccountDataWriteLock(QUEUE_LOCK_OWNER, async () => readQueue());
+    const delivered = new Set<string>();
     for (const queued of queue) {
-      if (queued.ownerId !== activeUserId) {
-        remaining.push(queued);
-        continue;
-      }
-      if (!(await post(queued.input))) remaining.push(queued);
+      if (queued.ownerId !== activeUserId) continue;
+      if (await post(queued.input)) delivered.add(`${queued.input.source}:${queued.input.sourceEventId}`);
     }
-    writeQueue(remaining);
+    await withAccountDataWriteLock(QUEUE_LOCK_OWNER, async () => {
+      const latest = readQueue();
+      writeQueue(latest.filter((item) =>
+        item.ownerId !== activeUserId ||
+        !delivered.has(`${item.input.source}:${item.input.sourceEventId}`),
+      ));
+    });
     });
   } catch { /* A pending account erasure blocks queue replay. */ }
   finally { flushing = false; }
