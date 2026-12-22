@@ -4,7 +4,7 @@ vi.mock("./learningEvents", () => ({ isLearningEventDeliveryComplete: () => true
 vi.mock("@/lib/fetchWithTimeout", () => ({ fetchWithTimeout: vi.fn() }));
 vi.mock("@/lib/local-first/identity", () => ({ getRememberedUserId: () => "user-a" }));
 vi.mock("@/lib/cortex/verify/learner-model-store", () => ({ recordVerifyLearningSignal: vi.fn() }));
-const pendingOwners = new Set(["user-a"]);
+const { pendingOwners, lockOwners } = vi.hoisted(() => ({ pendingOwners: new Set(["user-a"]), lockOwners: [] as string[] }));
 vi.mock("@/lib/offline/accountWriteBarrier", () => ({
   isAccountErasurePending: (ownerId: string) => pendingOwners.has(ownerId),
   withAccountDataWriteLock: async (ownerId: string, operation: () => Promise<unknown>) => { lockOwners.push(ownerId); return operation(); },
@@ -14,7 +14,7 @@ import { clearLearningEventLocalDataForOwner, emitLearningEvent, enqueueDiscover
 import { crossProductEvidenceStorageKey } from "./crossProductEvidence";
 
 const values = new Map<string, string>();
-const lockOwners: string[] = [];
+
 const storage = {
   get length() { return values.size; },
   getItem: (key: string) => values.get(key) ?? null,
