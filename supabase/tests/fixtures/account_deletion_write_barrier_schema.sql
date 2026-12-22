@@ -140,6 +140,25 @@ alter default privileges for role postgres in schema public
 alter default privileges for role supabase_admin in schema public
   grant all on tables to anon, authenticated, service_role;
 
+-- Minimal school-conversation schema required to compile the guarded SECURITY DEFINER reply path.
+create table public.teacher_learner_conversations (
+  id uuid primary key,
+  teacher_id uuid not null,
+  learner_id uuid not null,
+  status text not null default 'open',
+  last_message_at timestamptz,
+  updated_at timestamptz not null default now()
+);
+create table public.teacher_learner_messages (
+  id uuid primary key default gen_random_uuid(),
+  conversation_id uuid not null references public.teacher_learner_conversations(id) on delete cascade,
+  sender_id uuid not null,
+  message_kind text not null default 'message',
+  body text not null,
+  context_label text,
+  created_at timestamptz not null default now()
+);
+
 create or replace function public.freeze_account_for_deletion(p_user_id uuid)
 returns boolean
 language plpgsql security definer set search_path=pg_catalog,public
