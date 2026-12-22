@@ -74,3 +74,12 @@ The primary durable sync path in `src/lib/offline/mutationQueue.ts` is a differe
 ## Safety rule
 
 When ownership is ambiguous, preserve the record and report the unresolved boundary. A safe incomplete erasure report is preferable to deleting another learner's data.
+
+
+## Cortex queue/cache call-site trace update (2026-12-22)
+
+- The Cortex event queue is written through `enqueueCortexEvent`, exposed by `emitCortexEvent` in `src/lib/cortex/events/emit.ts`. The queue write remains synchronous and uses the shared `shadecode:cortex:event-queue` localStorage key. Its events carry `userId`, but no account write barrier is used yet.
+- The runtime cache in `src/lib/cortex/runtime/cache.ts` uses the single `shadecode:cortex:cache` key. Its API accepts opaque caller-supplied keys, and the existing unit test only proves that distinct caller-provided scopes produce distinct keys. That does not establish that all production callers include a trustworthy owner ID.
+- GitHub code-search requests for the queue exports and runtime cache key returned zero matches with `incomplete_results: true`. The repository tree confirms the event emitter and queue modules, but the available search result is insufficient to certify a complete producer/consumer trace, including indirect exports and dynamic imports.
+- **Decision:** leave both stores untouched and report them unresolved. Do not add selective cleanup, change the synchronous event API, or infer ownership until a complete source trace and barrier-safe write design are verified.
+- The current PR head's CI and offline-navigation workflows are queued. StudySpace/Sha​​deNet caller migration and the ShadeNet v4 migration remain unverified until those checks finish.
