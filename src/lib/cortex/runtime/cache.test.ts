@@ -54,6 +54,7 @@ describe("Cortex response cache resilience", () => {
 
   it("clears only the exact owner's runtime cache entries", () => {
     const initial = {
+      "shadecode:account-erasure-pending:user-a": "pending",
       "shadecode:cortex:cache": JSON.stringify({
         "behavior.insight:user-a:lesson-1": { createdAt: new Date().toISOString(), value: "A insight" },
         "behavior.summary:user-a:summary-1": { createdAt: new Date().toISOString(), value: "A summary" },
