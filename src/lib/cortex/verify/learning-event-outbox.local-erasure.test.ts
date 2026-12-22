@@ -5,6 +5,7 @@ vi.mock("@/lib/offline/accountWriteBarrier", () => ({
   isAccountErasurePending: (ownerId: string) => pendingOwners.has(ownerId),
   withAccountDataWriteLock: async (ownerId: string, operation: () => Promise<unknown>) => {
     lockOwners.push(ownerId);
+    if (pendingOwners.has(ownerId)) throw new Error("Account erasure is pending");
     return operation();
   },
 }));
@@ -35,7 +36,6 @@ afterEach(() => {
   values.clear();
   lockOwners.length = 0;
   pendingOwners.clear();
-  pendingOwners.add("user-a");
   vi.unstubAllGlobals();
 });
 
@@ -48,6 +48,15 @@ describe("owner-scoped Verify learning outbox", () => {
 
     expect(lockOwners).toContain("user-a");
     expect(JSON.parse(values.get("shadecode:cortex:verify-learning-outbox:v1:user-a")!)).toEqual([event]);
+  });
+
+  it("blocks enqueue while the exact account is pending erasure", async () => {
+    vi.stubGlobal("window", {});
+    vi.stubGlobal("localStorage", storage);
+    pendingOwners.add("user-a");
+
+    await expect(enqueueVerifyLearningEvent("user-a", event)).rejects.toThrow(/erasure is pending/i);
+    expect(values.has("shadecode:cortex:verify-learning-outbox:v1:user-a")).toBe(false);
   });
 
   it("preserves malformed queue data instead of replacing it", async () => {
