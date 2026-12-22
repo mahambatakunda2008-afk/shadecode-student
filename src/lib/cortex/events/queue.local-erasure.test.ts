@@ -65,8 +65,10 @@ describe("Cortex event queue account isolation", () => {
     vi.stubGlobal("CustomEvent", class { constructor(public type: string, public init: unknown) {} });
 
     await enqueueCortexEvent(event("user-a", "event-a"));
+    values.set(key, JSON.stringify({ events: [event("user-a", "existing")] }));
+    await clearQueuedCortexEvents("user-a", ["existing"]);
 
-    expect(values.has(key)).toBe(false);
+    expect(JSON.parse(values.get(key)!).events.map((item: { id: string }) => item.id)).toEqual(["existing"]);
   });
 
   it("does not write when account erasure is pending", async () => {
