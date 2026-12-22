@@ -61,12 +61,11 @@ jobs:
           curl -fsSL https://cdn.jsdelivr.net/npm/axe-core@4.10.2/axe.min.js -o e2e/vendor/axe.min.js || echo "axe-core unavailable; the accessibility scan will be skipped"
 
       - name: Skip authenticated checks until dedicated QA credentials are configured
-        if: env.HAS_E2E_QA != 'true'
+        if: inputs.mode == 'production' && env.HAS_E2E_QA != 'true'
         run: echo "::warning::Authenticated browser checks skipped. Configure E2E_QA_EMAIL and E2E_QA_PASSWORD for a dedicated QA account."
 
       - name: Run mobile layout checks (production)
-        if: env.HAS_E2E_QA == 'true'
-        if: inputs.mode == 'production'
+        if: inputs.mode == 'production' && env.HAS_E2E_QA == 'true'
         env:
           BASE_URL: ${{ inputs.base_url }}
           E2E_EMAIL: ${{ secrets.E2E_QA_EMAIL }}
