@@ -85,7 +85,7 @@ class WindowsScheduledReminderSchedulerTest {
             dataDirectory = Path.of("test-data"),
             processRunner = { powershellInvoked = true },
             notificationBridgeExecutable = Path.of("Shadecode.WindowsNotifications.exe"),
-            bridgeProcessRunner = { "{\\"ok\\":false,\\"error\\":\\"notifications disabled\\"}" },
+            bridgeProcessRunner = { "{\"ok\":false,\"error\":\"notifications disabled\"}" },
             windowsPlatform = { true },
         )
         val now = System.currentTimeMillis()
