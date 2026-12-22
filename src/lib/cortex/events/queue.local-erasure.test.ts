@@ -83,6 +83,46 @@ describe("Cortex event queue account isolation", () => {
     expect(values.get(key)).toContain("legacy");
   });
 
+  it("preserves malformed legacy queue bytes on enqueue and acknowledgement", async () => {
+    vi.stubGlobal("window", { localStorage: storage, dispatchEvent: vi.fn() });
+    vi.stubGlobal("CustomEvent", class { constructor(public type: string, public init: unknown) {} });
+    const malformed = "{not-json";
+    values.set(key, malformed);
+
+    await enqueueCortexEvent(event("user-a", "new-event"));
+    await clearQueuedCortexEvents("user-a", ["legacy"]);
+
+    expect(values.get(key)).toBe(malformed);
+  });
+
+  it("preserves an unrecognized queue root instead of treating it as empty", async () => {
+    vi.stubGlobal("window", { localStorage: storage, dispatchEvent: vi.fn() });
+    vi.stubGlobal("CustomEvent", class { constructor(public type: string, public init: unknown) {} });
+    const unrecognized = JSON.stringify({ legacyEvents: [event("user-a", "legacy")] });
+    values.set(key, unrecognized);
+
+    await enqueueCortexEvent(event("user-a", "new-event"));
+    await clearQueuedCortexEvents("user-a", ["legacy"]);
+
+    expect(values.get(key)).toBe(unrecognized);
+  });
+
+  it("does not write when localStorage cannot read the existing queue", async () => {
+    const setItem = vi.fn();
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: () => { throw new Error("storage read denied"); },
+        setItem,
+      },
+      dispatchEvent: vi.fn(),
+    });
+    vi.stubGlobal("CustomEvent", class { constructor(public type: string, public init: unknown) {} });
+
+    await enqueueCortexEvent(event("user-a", "new-event"));
+
+    expect(setItem).not.toHaveBeenCalled();
+  });
+
   it("blocks queue reads while erasure is pending", () => {
     vi.stubGlobal("window", { localStorage: storage });
     pendingOwners.add("user-a");
