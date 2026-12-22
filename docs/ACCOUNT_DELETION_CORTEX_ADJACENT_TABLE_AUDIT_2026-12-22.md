@@ -84,3 +84,16 @@ The draft lifecycle migration declares barriers for both user_past_paper_state a
 
 The shared past_papers and syllabi records are lookup/catalogue data. Account cleanup must not delete them.
 
+## Follow-up: achievement XP chain and profile identity
+
+The achievement writer is server-side, not a browser-session write:
+
+- src/lib/cortex/achievements.ts creates a Supabase service-role client, reads account stats, and inserts into user_achievements for the explicit user ID supplied by its server-side callers.
+- The insert fires notify_achievement_unlocked(), which calls emit_learning_notification() and creates an app_notifications row.
+- On successful achievement insertion, checkAndUnlockAchievements calls awardXPBySource().
+- src/lib/xp/manager.ts uses the service-role client to call increment_xp for the same explicit user ID. This updates public.profiles, whose identity key is id rather than user_id.
+- The draft lifecycle migration has a separate profile barrier on public.profiles, so this XP path must be included in the profile-specific freeze contract. The generic user_id trigger alone would not cover profiles.id.
+- The notification created by the achievement trigger is another row in app_notifications and must be included in exact-owner cleanup. Deleting user_achievements does not itself delete that notification.
+
+The achievement catalogue is static shared product data; only user_achievements unlock snapshots are account-owned. Never delete the catalogue as part of one user's erasure.
+
