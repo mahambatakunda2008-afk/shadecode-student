@@ -235,12 +235,12 @@ export async function emitLearningEvent(input: LearningEventInput): Promise<bool
     }
   }
   if (!navigator.onLine) {
-    if (ownerId) enqueue(input, ownerId);
+    if (ownerId) { try { await enqueue(input, ownerId); } catch { /* Erasure marker blocks late local enqueue. */ } }
     return false;
   }
   const sent = await post(input);
   if (!sent && ownerId) {
-    enqueue(input, ownerId);
+    try { await enqueue(input, ownerId); } catch { /* Erasure marker blocks late local enqueue. */ }
     // A 202 projection-pending response is already persisted server-side, but
     // the mastery read model still needs another idempotent projection pass.
     // Retry once after a short delay; if it is still unavailable, keep the
