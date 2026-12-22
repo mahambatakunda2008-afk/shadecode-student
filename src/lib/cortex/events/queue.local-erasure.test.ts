@@ -51,6 +51,7 @@ describe("Cortex event queue account isolation", () => {
 
     await vi.waitFor(() => expect(JSON.parse(values.get(key) || '{"events":[]}').events).toHaveLength(1));
     expect(lockOwners).toContain("user-a");
+    expect(lockOwners).toContain("shadecode-cortex-event-queue");
     expect(getQueuedCortexEvents("user-a").map(item => item.id)).toEqual(["event-a"]);
   });
 
@@ -65,21 +66,22 @@ describe("Cortex event queue account isolation", () => {
     expect(values.has(key)).toBe(false);
   });
 
-  it("clears only the selected owner while preserving other accounts", () => {
+  it("clears only the selected owner while preserving other accounts under the shared queue lock", async () => {
     vi.stubGlobal("window", { localStorage: storage });
     pendingOwners.add("user-a");
     values.set(key, JSON.stringify({ events: [event("user-a", "a"), event("user-ab", "ab"), event("user-b", "b")] }));
 
-    expect(clearCortexEventQueueForOwner("user-a")).toBe(1);
+    await expect(clearCortexEventQueueForOwner("user-a")).resolves.toBe(1);
+    expect(lockOwners).toContain("shadecode-cortex-event-queue");
     expect(JSON.parse(values.get(key)!).events.map((item: { userId: string }) => item.userId)).toEqual(["user-ab", "user-b"]);
   });
 
-  it("preserves malformed and unowned queue state instead of overwriting it", () => {
+  it("preserves malformed and unowned queue state instead of overwriting it", async () => {
     vi.stubGlobal("window", { localStorage: storage });
     pendingOwners.add("user-a");
     values.set(key, JSON.stringify({ events: [{ id: "legacy", type: "lesson_completed" }] }));
 
-    expect(() => clearCortexEventQueueForOwner("user-a")).toThrow("unowned or malformed");
+    await expect(clearCortexEventQueueForOwner("user-a")).rejects.toThrow("unowned or malformed");
     expect(values.get(key)).toContain("legacy");
   });
 
@@ -139,6 +141,7 @@ describe("Cortex event queue account isolation", () => {
     clearQueuedCortexEvents("user-a", ["a"]);
     await vi.waitFor(() => expect(JSON.parse(values.get(key)!).events).toHaveLength(1));
     expect(lockOwners).toContain("user-a");
+    expect(lockOwners).toContain("shadecode-cortex-event-queue");
     expect(JSON.parse(values.get(key)!).events[0].userId).toBe("user-b");
   });
 });
