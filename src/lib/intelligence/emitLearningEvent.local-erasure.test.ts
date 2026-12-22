@@ -5,13 +5,14 @@ vi.mock("@/lib/fetchWithTimeout", () => ({ fetchWithTimeout: vi.fn() }));
 vi.mock("@/lib/local-first/identity", () => ({ getRememberedUserId: () => "user-a" }));
 vi.mock("@/lib/cortex/verify/learner-model-store", () => ({ recordVerifyLearningSignal: vi.fn() }));
 vi.mock("@/lib/offline/accountWriteBarrier", () => ({
-  withAccountDataWriteLock: async (_ownerId: string, operation: () => Promise<unknown>) => operation(),
+  withAccountDataWriteLock: async (ownerId: string, operation: () => Promise<unknown>) => { lockOwners.push(ownerId); return operation(); },
 }));
 
 import { clearLearningEventLocalDataForOwner } from "./emitLearningEvent";
 import { crossProductEvidenceStorageKey } from "./crossProductEvidence";
 
 const values = new Map<string, string>();
+const lockOwners: string[] = [];
 const storage = {
   get length() { return values.size; },
   getItem: (key: string) => values.get(key) ?? null,
@@ -22,6 +23,7 @@ const storage = {
 
 afterEach(() => {
   values.clear();
+  lockOwners.length = 0;
   vi.unstubAllGlobals();
 });
 
@@ -45,8 +47,9 @@ describe("owner-scoped learning event local erasure", () => {
     values.set(crossProductEvidenceStorageKey("user-a"), '["event-a"]');
     values.set(crossProductEvidenceStorageKey("user-b"), '["event-b"]');
 
-    const result = clearLearningEventLocalDataForOwner("user-a");
+    const result = await clearLearningEventLocalDataForOwner("user-a");
 
+    expect(lockOwners).toContain("shadecode-shared-learning-queue");
     expect(result).toEqual({
       learningEvents: 1,
       discoveryProgress: 1,
@@ -74,7 +77,7 @@ describe("owner-scoped learning event local erasure", () => {
     values.set("shadecode:cortex:event-queue:v2", "{not-json");
     values.set("shadecode:discovery:activity:v4:user-b:activity-b", "{}");
 
-    expect(() => clearLearningEventLocalDataForOwner("user-a")).toThrow();
+    await expect(clearLearningEventLocalDataForOwner("user-a")).rejects.toThrow();
     expect(values.get("shadecode:cortex:event-queue:v2")).toBe("{not-json");
     expect(values.has("shadecode:discovery:activity:v4:user-b:activity-b")).toBe(true);
   });
@@ -82,6 +85,6 @@ describe("owner-scoped learning event local erasure", () => {
   it("requires an exact owner ID", () => {
     vi.stubGlobal("window", {});
     vi.stubGlobal("localStorage", storage);
-    expect(() => clearLearningEventLocalDataForOwner("")).toThrow("exact owner ID");
+    await expect(clearLearningEventLocalDataForOwner("")).rejects.toThrow("exact owner ID");
   });
 });
