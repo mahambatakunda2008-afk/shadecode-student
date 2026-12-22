@@ -97,7 +97,7 @@ function recordVerifyEvent(attempt: CortexAttempt, result: VerifyResult, topicId
       userId: attempt.userId, subject: attempt.subject, topic: topicId,
       question: attempt.question, occurredAt: new Date().toISOString(),
     });
-    enqueueVerifyLearningEvent(attempt.userId, {
+    void enqueueVerifyLearningEvent(attempt.userId, {
       sourceEventId: attempt.id,
       subjectId: attempt.subject || "General",
       topicId,
@@ -117,8 +117,7 @@ function recordVerifyEvent(attempt: CortexAttempt, result: VerifyResult, topicId
           ...(intervention.teachingStrategy ? { teachingStrategy: intervention.teachingStrategy } : {}),
         } : {}),
       },
-    });
-    void flushVerifyLearningEvents(attempt.userId);
+    }).then(() => flushVerifyLearningEvents(attempt.userId)).catch(() => undefined);
   }
   emitCortexEvent({
     id: attempt.id,
