@@ -126,7 +126,7 @@ $manifest = @"
                           Square44x44Logo="Assets\Square44x44Logo.png"
                           BackgroundColor="#0B1020" />
     </Application>
-    <Application Id="ShadecodeNotificationsBridge" Executable="app\windows-notifications\Shadecode.WindowsNotifications.exe" EntryPoint="Windows.FullTrustApplication">
+    <Application Id="ShadecodeNotificationsBridge" Executable="App\app\windows-notifications\Shadecode.WindowsNotifications.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements AppListEntry="none"
                           DisplayName="Shadecode Notifications Bridge"
                           Description="Internal scheduled notification component"
@@ -175,14 +175,14 @@ if (-not $identityNode -or
 }
 if (-not $appNode) { throw "The packaged application entry point is missing." }
 $bridgeNode = $validatedManifestXml.SelectSingleNode("/*[local-name()='Package']/*[local-name()='Applications']/*[local-name()='Application'][@Id='ShadecodeNotificationsBridge']")
-if (-not $bridgeNode -or $bridgeNode.GetAttribute("Executable") -ne "app\windows-notifications\Shadecode.WindowsNotifications.exe") {
+if (-not $bridgeNode -or $bridgeNode.GetAttribute("Executable") -ne "App\app\windows-notifications\Shadecode.WindowsNotifications.exe") {
     throw "The hidden notification bridge application entry point is missing or misconfigured."
 }
 $packagedExe = $appNode.GetAttribute("Executable").Replace('\', [System.IO.Path]::DirectorySeparatorChar).Replace('/', [System.IO.Path]::DirectorySeparatorChar)
 if (-not (Test-Path (Join-Path $validationRoot $packagedExe) -PathType Leaf)) {
     throw "The application executable referenced by the package manifest is missing."
 }
-$packagedNotificationBridge = Join-Path $validationRoot "app\windows-notifications\Shadecode.WindowsNotifications.exe"
+$packagedNotificationBridge = Join-Path $validationRoot "App\app\windows-notifications\Shadecode.WindowsNotifications.exe"
 if (-not (Test-Path -LiteralPath $packagedNotificationBridge -PathType Leaf)) {
     throw "The packaged Store app is missing its Windows scheduled notification bridge."
 }
