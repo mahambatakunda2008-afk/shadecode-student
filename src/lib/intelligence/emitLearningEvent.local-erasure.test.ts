@@ -84,6 +84,36 @@ describe("owner-scoped learning event local erasure", () => {
     expect(values.has("shadecode:discovery:activity:v4:user-b:activity-b")).toBe(true);
   });
 
+  it("preserves malformed event queues instead of overwriting them during offline enqueue", async () => {
+    vi.stubGlobal("window", {});
+    vi.stubGlobal("navigator", { onLine: false });
+    vi.stubGlobal("localStorage", storage);
+    values.set("shadecode:cortex:event-queue:v2", "{not-json");
+
+    await emitLearningEvent({ source: "test", sourceEventId: "event-1", type: "test.event" });
+
+    expect(values.get("shadecode:cortex:event-queue:v2")).toBe("{not-json");
+  });
+
+  it("preserves malformed Discovery queues when a flush cannot safely read them", async () => {
+    vi.stubGlobal("window", {});
+    vi.stubGlobal("navigator", { onLine: true });
+    vi.stubGlobal("localStorage", storage);
+    values.set("shadecode:discovery:progress-queue:v2", "{not-json");
+
+    await flushDiscoveryProgress();
+
+    expect(values.get("shadecode:discovery:progress-queue:v2")).toBe("{not-json");
+  });
+
+  it("requires the active erasure marker before clearing learning queues", async () => {
+    vi.stubGlobal("window", {});
+    vi.stubGlobal("localStorage", storage);
+    pendingOwners.delete("user-a");
+
+    await expect(clearLearningEventLocalDataForOwner("user-a")).rejects.toThrow("active account-erasure barrier");
+  });
+
   it("requires an exact owner ID", async () => {
     vi.stubGlobal("window", {});
     vi.stubGlobal("localStorage", storage);
