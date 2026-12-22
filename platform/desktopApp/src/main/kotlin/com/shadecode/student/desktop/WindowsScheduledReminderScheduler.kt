@@ -19,9 +19,24 @@ internal class WindowsScheduledReminderScheduler(
     private val dataDirectory: Path,
     private val powershellExecutable: String = "powershell.exe",
     private val processRunner: (List<String>) -> Unit = ::runProcess,
+    private val notificationBridgeExecutable: Path? = resolveNotificationBridgeExecutable(),
+    private val bridgeProcessRunner: (List<String>) -> String = ::runBridgeProcess,
 ) {
     fun schedule(reminder: DesktopStudyReminder): Boolean {
         if (!isWindows() || reminder.remindAtEpochMillis <= System.currentTimeMillis()) return false
+        notificationBridgeExecutable?.let { bridge ->
+            val scheduled = runCatching {
+                val output = bridgeProcessRunner(listOf(
+                    bridge.toString(),
+                    "schedule",
+                    notificationTag(reminder.learnerId, reminder.sessionId),
+                    reminder.title.take(180),
+                    java.time.Instant.ofEpochMilli(reminder.remindAtEpochMillis).toString(),
+                ))
+                check(org.json.JSONObject(output).optBoolean("ok")) { "Windows notification bridge rejected the schedule." }
+            }.isSuccess
+            if (scheduled) return true
+        }
         installHelperScript()
         val taskName = taskName(reminder.learnerId, reminder.sessionId)
         val payload = payloadPath(taskName)
@@ -46,6 +61,13 @@ internal class WindowsScheduledReminderScheduler(
 
     fun consumeDeliveredMarker(learnerId: String, sessionId: String): Boolean {
         if (!isWindows()) return false
+        notificationBridgeExecutable?.let { bridge ->
+            val delivered = runCatching {
+                val output = bridgeProcessRunner(listOf(bridge.toString(), "was-delivered", notificationTag(learnerId, sessionId)))
+                org.json.JSONObject(output).optBoolean("delivered")
+            }.getOrDefault(false)
+            if (delivered) return true
+        }
         val marker = markerPathFor(taskName(learnerId, sessionId))
         if (!Files.isRegularFile(marker)) return false
         Files.deleteIfExists(marker)
@@ -54,6 +76,12 @@ internal class WindowsScheduledReminderScheduler(
 
     fun cancel(learnerId: String, sessionId: String) {
         if (!isWindows()) return
+        val bridgeFailure = notificationBridgeExecutable?.let { bridge ->
+            runCatching {
+                val output = bridgeProcessRunner(listOf(bridge.toString(), "cancel", notificationTag(learnerId, sessionId)))
+                check(org.json.JSONObject(output).optBoolean("ok")) { "Windows notification bridge rejected cancellation." }
+            }.exceptionOrNull()
+        }
         installHelperScript()
         val taskName = taskName(learnerId, sessionId)
         val payload = payloadPath(taskName)
@@ -64,6 +92,9 @@ internal class WindowsScheduledReminderScheduler(
         ))
         Files.deleteIfExists(payload)
         Files.deleteIfExists(markerPathFor(taskName))
+        if (bridgeFailure != null) {
+            throw IllegalStateException("Could not confirm cancellation of the Store-native Windows notification.", bridgeFailure)
+        }
     }
 
     fun reconcile(reminders: List<DesktopStudyReminder>) {
@@ -109,6 +140,36 @@ internal class WindowsScheduledReminderScheduler(
                 .take(12)
                 .joinToString("") { "%02x".format(it) }
             return "ShadecodeStudent-Reminder-$digest"
+        }
+
+        private fun resolveNotificationBridgeExecutable(): Path? {
+            val launcher = System.getProperty("jpackage.app-path")
+                ?.takeIf { it.isNotBlank() }
+                ?.let { runCatching { Path.of(it) }.getOrNull() }
+            val candidates = buildList {
+                launcher?.parent?.resolve("app")?.resolve("windows-notifications")
+                    ?.resolve("Shadecode.WindowsNotifications.exe")?.let(::add)
+                add(Path.of("platform", "windows-notifications", "publish", "win-x64", "Shadecode.WindowsNotifications.exe").toAbsolutePath())
+            }
+            return candidates.firstOrNull { Files.isRegularFile(it) }
+        }
+
+        private fun runBridgeProcess(command: List<String>): String {
+            val process = ProcessBuilder(command).redirectErrorStream(true).start()
+            val output = process.inputStream.bufferedReader().use { it.readText() }
+            val exitCode = process.waitFor()
+            check(exitCode == 0) {
+                "Windows App SDK notification bridge failed (exit $exitCode): " + output.take(1200)
+            }
+            return output.trim()
+        }
+
+        internal fun notificationTag(learnerId: String, sessionId: String): String {
+            val digest = MessageDigest.getInstance("SHA-256")
+                .digest("$learnerId\\u0000$sessionId".toByteArray(Charsets.UTF_8))
+                .take(8)
+                .joinToString("") { "%02x".format(it) }
+            return digest
         }
 
         private fun runProcess(command: List<String>) {
