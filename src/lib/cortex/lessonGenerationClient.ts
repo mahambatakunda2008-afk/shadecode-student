@@ -724,7 +724,7 @@ async function tryCloudLesson(job: GenerationJob<LessonGenerationInput>, token: 
     let data: any = null;
     let lastError: unknown = null;
     const request = resolvedRequest(job);
-    const researchMemoryContext = await buildResearchMemoryContext(request.topic, job.request.subject, 4).catch(() => "");
+    const researchMemoryContext = await researchContext(request.topic, job.request.subject);
     const sectionCount = request.broadTopic ? 6 : 4;
     const persistedPartial = job.partial && typeof job.partial === "object" ? job.partial : null;
     let assembledBlocks: Array<Record<string, unknown>> = persistedPartial && Array.isArray((persistedPartial as Record<string, unknown>).blocks)
