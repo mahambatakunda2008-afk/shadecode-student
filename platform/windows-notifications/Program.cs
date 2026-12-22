@@ -41,13 +41,13 @@ internal static class Program
             if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
                 throw new PlatformNotSupportedException("Windows 10 version 2004 or later is required.");
 
-            var notifier = ToastNotificationManager.CreateToastNotifier();
             return args[0] switch
             {
-                "schedule" => Schedule(notifier, args),
-                "cancel" => Cancel(notifier, args),
-                "list" => List(notifier),
+                "schedule" => Schedule(ToastNotificationManager.CreateToastNotifier(), args),
+                "cancel" => Cancel(ToastNotificationManager.CreateToastNotifier(), args),
+                "list" => List(ToastNotificationManager.CreateToastNotifier()),
                 "was-delivered" => WasDelivered(args),
+                "package-smoke" => PackageSmoke(args),
                 _ => throw new ArgumentException("Unknown command.")
             };
         }
@@ -134,6 +134,65 @@ internal static class Program
         return 0;
     }
 
+    private static int PackageSmoke(string[] args)
+    {
+        if (args.Length != 2)
+            throw new ArgumentException("package-smoke requires a result-file path.");
+
+        var resultPath = args[1];
+        try
+        {
+            var notifier = ToastNotificationManager.CreateToastNotifier();
+            var tag = "CI" + Guid.NewGuid().ToString("N")[..14];
+            var payload = new AppNotificationBuilder()
+                .AddText("Shadecode Student")
+                .AddText("Packaged notification bridge smoke test")
+                .BuildNotification()
+                .Payload;
+            var xml = new XmlDocument();
+            xml.LoadXml(payload);
+            var delivery = DateTimeOffset.Now.AddMinutes(1);
+            var scheduled = new ScheduledToastNotification(xml, delivery)
+            {
+                Tag = tag,
+                Group = NotificationGroup,
+                ExpirationTime = delivery.AddMinutes(5)
+            };
+
+            notifier.AddToSchedule(scheduled);
+            var registered = notifier.GetScheduledToastNotifications()
+                .Any(item => item.Tag == tag && item.Group == NotificationGroup);
+            if (!registered)
+                throw new InvalidOperationException("Windows did not retain the scheduled notification.");
+
+            notifier.RemoveFromSchedule(scheduled);
+            var remainsScheduled = notifier.GetScheduledToastNotifications()
+                .Any(item => item.Tag == tag && item.Group == NotificationGroup);
+            ToastNotificationManager.History.Remove(tag, NotificationGroup);
+            if (remainsScheduled)
+                throw new InvalidOperationException("Windows did not remove the scheduled notification.");
+
+            var result = new
+            {
+                ok = true,
+                operation = "package-identity-schedule-cancel",
+                scheduleRegistered = registered,
+                cancellationConfirmed = !remainsScheduled
+            };
+            var json = JsonSerializer.Serialize(result);
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(resultPath))!);
+            File.WriteAllText(resultPath, json);
+            Console.WriteLine(json);
+            return 0;
+        }
+        catch (Exception error)
+        {
+            var json = JsonSerializer.Serialize(new { ok = false, error = error.Message });
+            File.WriteAllText(resultPath, json);
+            throw;
+        }
+    }
+
     private static int WasDelivered(string[] args)
     {
         if (args.Length != 2)
@@ -172,5 +231,6 @@ internal static class Program
         Console.WriteLine("  list");
         Console.WriteLine("  self-test");
         Console.WriteLine("  was-delivered <opaque-tag>");
+        Console.WriteLine("  package-smoke <result-file-path>");
     }
 }
