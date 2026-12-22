@@ -126,7 +126,7 @@ export default function Cortex({ userId, trigger }: CortexProps) {
         return false;
       }
 
-      setCachedCortexInsight(cacheKey, insight);
+      setCachedCortexInsight(cacheKey, insight, userId);
       clearQueuedCortexEvents(
         userId,
         processedEvents.map((event) => event.id)
