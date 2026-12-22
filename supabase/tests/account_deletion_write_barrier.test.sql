@@ -181,6 +181,9 @@ select set_config('request.jwt.claim.role','service_role',false);
 -- asynchronous checkpoint/reconciliation UPDATE and cleanup DELETE paths too.
 insert into public.cortex_generation_jobs(id,user_id) values
  ('0286f900-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001');
+-- Seed an event before freeze so service-role cleanup/update paths are tested too.
+insert into public.learner_brain_events(id,user_id) values
+ ('0286f900-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000001');
 insert into public.roles(id,name) values
  ('59000000-0000-0000-0000-000000000001','student'),
  ('59000000-0000-0000-0000-000000000002','admin'),
@@ -346,6 +349,15 @@ begin
     delete from public.cortex_generation_jobs where id='0286f900-0000-0000-0000-000000000002';
   exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
   if v_failed<>2 then raise exception 'Frozen Cortex generation job UPDATE/DELETE paths were not both blocked, got %',v_failed; end if;
+  v_failed:=0;
+  begin
+    update public.learner_brain_events set payload='{"checkpoint":"late"}'::jsonb
+    where id='0286f900-0000-0000-0000-000000000003';
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    delete from public.learner_brain_events where id='0286f900-0000-0000-0000-000000000003';
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  if v_failed<>2 then raise exception 'Frozen learner brain event UPDATE/DELETE paths were not both blocked, got %',v_failed; end if;
   v_failed:=0;
   begin
     insert into public.tasks values('20000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','Late task',false);
