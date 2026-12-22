@@ -37,6 +37,16 @@ class WindowsReminderPreferenceStoreTest {
     }
 
     @Test
+    fun unreadablePreferenceFailsClosed() {
+        val root = Files.createTempDirectory("reminder-preferences")
+        val store = WindowsReminderPreferenceStore(root)
+        Files.createDirectories(root)
+        Files.writeString(store.preferencePathForTest("learner-a"), "{not-json")
+
+        assertFalse(store.isEnabled("learner-a"))
+    }
+
+    @Test
     fun preferenceFilenameDoesNotExposeLearnerIdentifier() {
         val root = Files.createTempDirectory("reminder-preferences")
         val store = WindowsReminderPreferenceStore(root)
