@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowRight, Check, CloudOff, Compass, RotateCcw, Sparkles, Star, X } from "lucide-react";
 import { useUser } from "@/contexts/UserContext";
 import { createClient } from "@/lib/supabase/client";
-import { emitLearningEvent, flushDiscoveryProgress, primaryActivityCompletedEvent, withLearningQueueWriteLock } from "@/lib/intelligence/emitLearningEvent";
+import { emitLearningEvent, enqueueDiscoveryProgress, flushDiscoveryProgress, primaryActivityCompletedEvent } from "@/lib/intelligence/emitLearningEvent";
 import { withAccountDataWriteLock } from "@/lib/offline/accountWriteBarrier";
 
 type Question = { id: string; prompt: string; choices: string[]; answer: string; hint?: string };
@@ -13,11 +13,22 @@ type Progress = { progress: number; completed: boolean; attempt_count: number; l
 type ActivityCache = { activity: Activity; index: number; correct: number; finished: boolean; attemptId?: string };
 
 const cachePrefix = "shadecode:discovery:activity:v4:";
-const queueKey = "shadecode:discovery:progress-queue:v2";
 
 function readCache(userId: string, activityId: string): ActivityCache | null { try { return JSON.parse(localStorage.getItem(`${cachePrefix}${userId}:${activityId}`) || "null"); } catch { return null; } }
 async function writeCache(userId: string, activityId: string, value: ActivityCache) { try { await withAccountDataWriteLock(userId, async () => { localStorage.setItem(`${cachePrefix}${userId}:${activityId}`, JSON.stringify(value)); }); } catch { /* A pending erasure must win over an activity-cache write. */ } }
-async function queueProgress(userId: string, activityId: string, attemptCount: number) { try { await withAccountDataWriteLock(userId, async () => { await withLearningQueueWriteLock(async () => { const current = JSON.parse(localStorage.getItem(queueKey) || "[]"); const queue = Array.isArray(current) ? current.filter((x) => !(x?.userId === userId && x?.activityId === activityId)) : []; queue.push({ userId, activityId, progress: 100, completed: true, attempt_count: attemptCount, last_completed_at: new Date().toISOString() }); localStorage.setItem(queueKey, JSON.stringify(queue.slice(-100))); }); }); } catch { /* A pending erasure must win over a progress-queue write. */ } }
+async function queueProgress(userId: string, activityId: string, attemptCount: number) {
+  try {
+    await enqueueDiscoveryProgress(userId, {
+      activityId,
+      progress: 100,
+      completed: true,
+      attempt_count: attemptCount,
+      last_completed_at: new Date().toISOString(),
+    });
+  } catch {
+    // A pending erasure or an unrecognized queue must win over a new write.
+  }
+}
 function newAttemptId() { return typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`; }
 
 export default function DiscoveryActivity({ activityId }: { activityId: string }) {
