@@ -1783,7 +1783,7 @@ begin
  insert into public.teacher_learner_conversations(institution_id,group_id,teacher_id,learner_id,subject,topic) values(p_institution_id,p_group_id,v_teacher,p_learner_id,nullif(btrim(coalesce(p_subject,'')),''),nullif(btrim(coalesce(p_topic,'')),'')) returning id into v_id;
  insert into public.teacher_learner_messages(conversation_id,sender_id,message_kind,body,context_label) values(v_id,v_teacher,coalesce(p_message_kind,'message'),btrim(p_body),nullif(btrim(coalesce(p_context_label,'')),''));
  return v_id;
-end $function$
+end $function$;
 
 
 -- Shared conversation writes affect both participants, so lock both accounts.
