@@ -100,6 +100,7 @@ describe("owner-scoped local account erasure coordinator", () => {
       "legacy unscoped Cortex learner-memory key",
       "Generic legacy IndexedDB records",
       "Browser-managed backups",
+      "Encrypted cloud sync backups in Supabase Storage",
     ]) expect(code).toContain(item);
   });
 });
