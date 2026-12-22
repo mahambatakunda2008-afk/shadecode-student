@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text.Json;
-using Microsoft.Windows.AppNotifications.Builder;
 using Windows.Data.Xml.Dom;
 using Windows.UI.Notifications;
 
@@ -22,11 +21,7 @@ internal static class Program
 
             if (args[0] == "self-test")
             {
-                var payload = new AppNotificationBuilder()
-                    .AddText("Shadecode Student")
-                    .AddText("Notification bridge self-test")
-                    .BuildNotification()
-                    .Payload;
+                var payload = BuildToastPayload("Notification bridge self-test");
                 var document = new XmlDocument();
                 document.LoadXml(payload);
                 Console.WriteLine(JsonSerializer.Serialize(new
@@ -58,6 +53,13 @@ internal static class Program
         }
     }
 
+    private static string BuildToastPayload(string title)
+    {
+        var escapedTitle = System.Security.SecurityElement.Escape(title)
+            ?? throw new ArgumentException("Notification title could not be encoded.");
+        return $"<toast><visual><binding template=\"ToastGeneric\"><text>Shadecode Student</text><text>{escapedTitle}</text></binding></visual></toast>";
+    }
+
     private static int Schedule(ToastNotifier notifier, string[] args)
     {
         if (args.Length != 4)
@@ -80,11 +82,7 @@ internal static class Program
         CancelMatching(notifier, tag);
         ToastNotificationManager.History.Remove(tag, NotificationGroup);
 
-        var payload = new AppNotificationBuilder()
-            .AddText("Shadecode Student")
-            .AddText(title)
-            .BuildNotification()
-            .Payload;
+        var payload = BuildToastPayload(title);
 
         var xml = new XmlDocument();
         xml.LoadXml(payload);
@@ -144,11 +142,7 @@ internal static class Program
         {
             var notifier = ToastNotificationManager.CreateToastNotifier();
             var tag = "CI" + Guid.NewGuid().ToString("N")[..14];
-            var payload = new AppNotificationBuilder()
-                .AddText("Shadecode Student")
-                .AddText("Packaged notification bridge smoke test")
-                .BuildNotification()
-                .Payload;
+            var payload = BuildToastPayload("Packaged notification bridge smoke test");
             var xml = new XmlDocument();
             xml.LoadXml(payload);
             var delivery = DateTimeOffset.Now.AddMinutes(1);
