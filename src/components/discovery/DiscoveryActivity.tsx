@@ -5,7 +5,7 @@ import { ArrowRight, Check, CloudOff, Compass, RotateCcw, Sparkles, Star, X } fr
 import { useUser } from "@/contexts/UserContext";
 import { createClient } from "@/lib/supabase/client";
 import { emitLearningEvent, enqueueDiscoveryProgress, flushDiscoveryProgress, primaryActivityCompletedEvent } from "@/lib/intelligence/emitLearningEvent";
-import { withAccountDataWriteLock } from "@/lib/offline/accountWriteBarrier";
+import { isAccountErasurePending, withAccountDataWriteLock } from "@/lib/offline/accountWriteBarrier";
 
 type Question = { id: string; prompt: string; choices: string[]; answer: string; hint?: string };
 type Activity = { id: string; subject: string; topic: string; skill: string; title: string; content: { instructions?: string; questions?: Question[] }; offline_ready: boolean };
@@ -14,7 +14,7 @@ type ActivityCache = { activity: Activity; index: number; correct: number; finis
 
 const cachePrefix = "shadecode:discovery:activity:v4:";
 
-function readCache(userId: string, activityId: string): ActivityCache | null { try { return JSON.parse(localStorage.getItem(`${cachePrefix}${userId}:${activityId}`) || "null"); } catch { return null; } }
+function readCache(userId: string, activityId: string): ActivityCache | null { try { if (isAccountErasurePending(userId)) return null; return JSON.parse(localStorage.getItem(`${cachePrefix}${userId}:${activityId}`) || "null"); } catch { return null; } }
 async function writeCache(userId: string, activityId: string, value: ActivityCache) { try { await withAccountDataWriteLock(userId, async () => { localStorage.setItem(`${cachePrefix}${userId}:${activityId}`, JSON.stringify(value)); }); } catch { /* A pending erasure must win over an activity-cache write. */ } }
 async function queueProgress(userId: string, activityId: string, attemptCount: number) {
   try {
