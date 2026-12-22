@@ -28,7 +28,7 @@ afterEach(() => {
 });
 
 describe("owner-scoped learning event local erasure", () => {
-  it("removes only the selected owner's event queues, Discovery caches and cross-product evidence", () => {
+  it("removes only the selected owner's event queues, Discovery caches and cross-product evidence", async () => {
     vi.stubGlobal("window", {});
     vi.stubGlobal("localStorage", storage);
     values.set("shadecode:cortex:event-queue:v2", JSON.stringify([
@@ -71,7 +71,7 @@ describe("owner-scoped learning event local erasure", () => {
     expect(values.has(crossProductEvidenceStorageKey("user-b"))).toBe(true);
   });
 
-  it("fails closed on malformed queue data without deleting unrelated records", () => {
+  it("fails closed on malformed queue data without deleting unrelated records", async () => {
     vi.stubGlobal("window", {});
     vi.stubGlobal("localStorage", storage);
     values.set("shadecode:cortex:event-queue:v2", "{not-json");
@@ -82,7 +82,7 @@ describe("owner-scoped learning event local erasure", () => {
     expect(values.has("shadecode:discovery:activity:v4:user-b:activity-b")).toBe(true);
   });
 
-  it("requires an exact owner ID", () => {
+  it("requires an exact owner ID", async () => {
     vi.stubGlobal("window", {});
     vi.stubGlobal("localStorage", storage);
     await expect(clearLearningEventLocalDataForOwner("")).rejects.toThrow("exact owner ID");
