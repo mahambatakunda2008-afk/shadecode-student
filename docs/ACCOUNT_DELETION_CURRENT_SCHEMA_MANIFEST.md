@@ -1009,3 +1009,71 @@ Isolated PostgreSQL contracts now cover recent-authentication enforcement, reque
 The complete ownership manifest, full application/background/device writer inventory, exact Storage cleanup, server deletion executor, Auth deletion, user-facing Web/native status flows and independent legal/privacy/child-safety review remain outstanding. The triage worker is intentionally not a deletion worker. No production migration or Edge Function deployment has occurred.
 
 Status: **REQUEST INTAKE IMPLEMENTED; LEASED MANUAL-REVIEW TRIAGE IMPLEMENTED; LATEST CONTRACT RUNS QUEUED; DESTRUCTIVE EXECUTION DISABLED.**
+
+## 2026-12-22 live-catalog reconciliation checkpoint
+
+This addendum supersedes the provisional 95-table / 98-column baseline in section 2 for the specific checks recorded here. It is a read-only production inspection; the branch migration and worker remain un-deployed.
+
+### Expanded owner-column inventory
+
+A fresh information_schema.columns query against the active production project found **83 public tables with a user_id column**. This is a table count, not a complete personal-data count: other owner/actor columns, JSON payloads, text identifiers, external identities, and device/provider copies require separate treatment. The earlier 95-table / 98-column baseline must not be used as a complete current inventory.
+
+The current draft migration 20261220280000_account_deletion_database_write_barrier.sql contains explicit BEFORE INSERT/UPDATE/DELETE account_deletion_write_barrier trigger declarations for the following additional user-linked tables inspected in this pass:
+
+- ai_anomalies
+- challenge_attempts
+- cortex_generation_jobs
+- cortex_verify_intervention_assessment_links
+- cortex_verify_intervention_receipts
+- daily_challenges
+- experiment_assignments
+- learner_baseline_response_operations
+- learner_brain_events
+- learning_paths
+- lesson_votes
+- native_ai_generation_limits
+- primary_activity_progress
+- user_achievements
+- user_past_paper_state
+- user_profiles
+
+These are source-branch declarations only. They are **not installed in production**, and the presence of a trigger does not decide whether its row should be deleted, retained, anonymised, or transferred. The worker still has no approved executable disposition for these tables.
+
+### Aggregate production row counts observed
+
+The following counts are whole-table totals at the time of inspection. No individual user identifiers or row content were selected.
+
+| Table | Total rows |
+|---|---:|
+| ai_anomalies | 0 |
+| challenge_attempts | 0 |
+| cortex_generation_jobs | 168 |
+| cortex_verify_intervention_assessment_links | 0 |
+| cortex_verify_intervention_receipts | 0 |
+| daily_challenges | 0 |
+| experiment_assignments | 0 |
+| learner_baseline_response_operations | 0 |
+| learner_brain_events | 705 |
+| learning_paths | 43 |
+| lesson_votes | 0 |
+| native_ai_generation_limits | 0 |
+| primary_activity_progress | 0 |
+| user_achievements | 6 |
+| user_past_paper_state | 9 |
+| user_profiles | 80 |
+
+These are not per-account counts and do not establish that all rows are personal or eligible for deletion.
+
+### Required disposition work before worker implementation
+
+1. Add each of the 16 tables above to the disposition register, or explicitly cross-reference an existing register entry. For each, record its exact owner key, primary/unique key, FK delete behavior, downstream references, writers, triggers, RLS, retention semantics, and A/B fixture.
+2. Trace cortex_generation_jobs and learner_brain_events first because they contain non-zero production data (168 and 705 rows respectively). Inspect payload columns and worker/retry paths without selecting personal row content.
+3. Review learning_paths, user_profiles, user_achievements, and user_past_paper_state for derived/shared references and trigger side effects before classifying them as ordinary account-owned data.
+4. Treat lesson_votes as a relationship between a user and a lesson; deleting the vote must not delete or mutate the shared lesson.
+5. Verify experiment_assignments against experiment definitions and analytics before deciding whether deletion or aggregate retention is appropriate.
+6. Inspect the exact FK targets and delete actions for each table. RLS enabled with zero policies is not evidence of a safe deletion path; it may mean the table is inaccessible through the Data API and only privileged code can mutate it.
+7. Repeat the same reconciliation for all remaining owner/actor columns that are not named user_id, including creator/reviewer/sender/recipient/contributor IDs and identifiers embedded in JSON or text.
+
+### Verification boundary
+
+The 16 trigger declarations were checked in the current PR branch source. Production counts and column metadata were queried read-only. No production migration, policy, trigger, Auth account, row, Storage object, freeze, or deletion request was changed or executed. This checkpoint does not unblock the worker.
