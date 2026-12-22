@@ -111,7 +111,7 @@ export function createCortexEvent(input: CortexEventInput): CortexEvent {
 
 /**
  * Preserve the event-emitter semantics for existing callers while
- * serializing the actual localStorage mutation with account erasure.
+ * serializing the actual localStorage mutation across accounts and erasure.
  */
 export function enqueueCortexEvent(input: CortexEventInput): Promise<void> {
   if (!isBrowser()) return Promise.resolve();
@@ -141,12 +141,12 @@ export function getQueuedCortexEvents(userId: string) {
   return readState().events.filter((event) => event.userId === userId);
 }
 
-/** Queue acknowledgement is serialized so it cannot race account erasure or a concurrent enqueue. */
+/** Queue acknowledgement is serialized across accounts so it cannot race erasure or another enqueue. */
 export function clearQueuedCortexEvents(userId: string, processedIds?: string[]): Promise<void> {
   assertOwner(userId);
   if (!isBrowser()) return Promise.resolve();
   return withAccountDataWriteLock(userId, async () => {
-    await withAccountDataWriteLock(QUEUE_LOCK_OWNER, async () => {
+    await withSharedQueueLock(async () => {
       const state = readStateStrict();
       const remaining = state.events.filter((event) => {
         if (event.userId !== userId) return true;
