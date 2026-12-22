@@ -1,0 +1,87 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("./learningEvents", () => ({ isLearningEventDeliveryComplete: () => true }));
+vi.mock("@/lib/fetchWithTimeout", () => ({ fetchWithTimeout: vi.fn() }));
+vi.mock("@/lib/local-first/identity", () => ({ getRememberedUserId: () => "user-a" }));
+vi.mock("@/lib/cortex/verify/learner-model-store", () => ({ recordVerifyLearningSignal: vi.fn() }));
+vi.mock("@/lib/offline/accountWriteBarrier", () => ({
+  withAccountDataWriteLock: async (_ownerId: string, operation: () => Promise<unknown>) => operation(),
+}));
+
+import { clearLearningEventLocalDataForOwner } from "./emitLearningEvent";
+import { crossProductEvidenceStorageKey } from "./crossProductEvidence";
+
+const values = new Map<string, string>();
+const storage = {
+  get length() { return values.size; },
+  getItem: (key: string) => values.get(key) ?? null,
+  setItem: (key: string, value: string) => { values.set(key, value); },
+  removeItem: (key: string) => { values.delete(key); },
+  key: (index: number) => [...values.keys()][index] ?? null,
+};
+
+afterEach(() => {
+  values.clear();
+  vi.unstubAllGlobals();
+});
+
+describe("owner-scoped learning event local erasure", () => {
+  it("removes only the selected owner's event queues, Discovery caches and cross-product evidence", () => {
+    vi.stubGlobal("window", {});
+    vi.stubGlobal("localStorage", storage);
+    values.set("shadecode:cortex:event-queue:v2", JSON.stringify([
+      { ownerId: "user-a", input: { sourceEventId: "a1" } },
+      { ownerId: "user-b", input: { sourceEventId: "b1" } },
+      { legacy: true },
+    ]));
+    values.set("shadecode:discovery:progress-queue:v2", JSON.stringify([
+      { userId: "user-a", activityId: "activity-a" },
+      { userId: "user-b", activityId: "activity-b" },
+      { legacy: true },
+    ]));
+    values.set("shadecode:discovery:activity:v4:user-a:activity-a", "{}");
+    values.set("shadecode:discovery:activity:v4:user-a:activity-b", "{}");
+    values.set("shadecode:discovery:activity:v4:user-b:activity-a", "{}");
+    values.set(crossProductEvidenceStorageKey("user-a"), '["event-a"]');
+    values.set(crossProductEvidenceStorageKey("user-b"), '["event-b"]');
+
+    const result = clearLearningEventLocalDataForOwner("user-a");
+
+    expect(result).toEqual({
+      learningEvents: 1,
+      discoveryProgress: 1,
+      discoveryActivityCaches: 2,
+      crossProductEvidence: true,
+    });
+    expect(JSON.parse(values.get("shadecode:cortex:event-queue:v2")!)).toEqual([
+      { ownerId: "user-b", input: { sourceEventId: "b1" } },
+      { legacy: true },
+    ]);
+    expect(JSON.parse(values.get("shadecode:discovery:progress-queue:v2")!)).toEqual([
+      { userId: "user-b", activityId: "activity-b" },
+      { legacy: true },
+    ]);
+    expect(values.has("shadecode:discovery:activity:v4:user-a:activity-a")).toBe(false);
+    expect(values.has("shadecode:discovery:activity:v4:user-a:activity-b")).toBe(false);
+    expect(values.has("shadecode:discovery:activity:v4:user-b:activity-a")).toBe(true);
+    expect(values.has(crossProductEvidenceStorageKey("user-a"))).toBe(false);
+    expect(values.has(crossProductEvidenceStorageKey("user-b"))).toBe(true);
+  });
+
+  it("fails closed on malformed queue data without deleting unrelated records", () => {
+    vi.stubGlobal("window", {});
+    vi.stubGlobal("localStorage", storage);
+    values.set("shadecode:cortex:event-queue:v2", "{not-json");
+    values.set("shadecode:discovery:activity:v4:user-b:activity-b", "{}");
+
+    expect(() => clearLearningEventLocalDataForOwner("user-a")).toThrow();
+    expect(values.get("shadecode:cortex:event-queue:v2")).toBe("{not-json");
+    expect(values.has("shadecode:discovery:activity:v4:user-b:activity-b")).toBe(true);
+  });
+
+  it("requires an exact owner ID", () => {
+    vi.stubGlobal("window", {});
+    vi.stubGlobal("localStorage", storage);
+    expect(() => clearLearningEventLocalDataForOwner("")).toThrow("exact owner ID");
+  });
+});
