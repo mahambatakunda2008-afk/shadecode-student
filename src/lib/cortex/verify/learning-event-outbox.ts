@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from "@/lib/fetchWithTimeout";
 import { isAccountErasurePending, withAccountDataWriteLock } from "@/lib/offline/accountWriteBarrier";
 
 export type VerifyLearningEvent = {
@@ -11,6 +12,8 @@ export type VerifyLearningEvent = {
 
 const KEY_PREFIX = "shadecode:cortex:verify-learning-outbox:v1:";
 const MAX_PENDING = 100;
+const MAX_EVENTS_PER_FLUSH = 5;
+const POST_TIMEOUT_MS = 7_000;
 const flushingUsers = new Set<string>();
 
 function keyFor(userId: string) {
@@ -71,10 +74,10 @@ export async function flushVerifyLearningEvents(userId: string): Promise<void> {
   flushingUsers.add(userId);
   try {
     await withAccountDataWriteLock(userId, async () => {
-      const events = read(userId);
+      const events = read(userId).slice(0, MAX_EVENTS_PER_FLUSH);
       for (const event of events) {
         try {
-          const response = await fetch("/api/intelligence/events", {
+          const response = await fetchWithTimeout("/api/intelligence/events", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             credentials: "include",
@@ -88,7 +91,7 @@ export async function flushVerifyLearningEvents(userId: string): Promise<void> {
               occurredAt: event.occurredAt,
               metadata: event.metadata,
             }),
-          });
+          }, POST_TIMEOUT_MS);
           const payload = await response.json().catch(() => null);
           if (!response.ok || payload?.persisted !== true || payload?.projectionPending === true) continue;
           const remaining = read(userId).filter(item => item.sourceEventId !== event.sourceEventId);
