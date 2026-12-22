@@ -50,6 +50,16 @@ class DesktopLessonReaderTest {
     }
 
     @Test
+    fun resumesTheExactLastVisitedSectionBeforeUsingMonotonicCompletionPercentage() {
+        assertEquals(2, desktopLessonResumeIndex(0.8f, 10, "block:2"))
+        assertEquals(8, desktopLessonResumeIndex(0.8f, 10, "block:8"))
+        assertEquals(8, desktopLessonResumeIndex(0.8f, 10, null))
+        assertEquals(8, desktopLessonResumeIndex(0.8f, 10, "block:99"))
+        assertEquals(8, desktopLessonResumeIndex(0.8f, 10, "block:not-a-number"))
+        assertEquals(0, desktopLessonResumeIndex(0.8f, 0, "block:2"))
+    }
+
+    @Test
     fun malformedOrEmptyLessonBlocksReturnAnEmptyList() {
         assertTrue(parseDesktopLessonBlocks("not-json").isEmpty())
         assertTrue(parseDesktopLessonBlocks("[]").isEmpty())
