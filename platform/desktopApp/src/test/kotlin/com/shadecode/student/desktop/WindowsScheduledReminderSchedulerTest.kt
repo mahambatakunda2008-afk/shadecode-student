@@ -79,6 +79,29 @@ class WindowsScheduledReminderSchedulerTest {
     }
 
     @Test
+    fun packagedBridgeFailureKeepsReminderLocalWithoutPowerShellFallback() {
+        var powershellInvoked = false
+        val scheduler = WindowsScheduledReminderScheduler(
+            dataDirectory = Path.of("test-data"),
+            processRunner = { powershellInvoked = true },
+            notificationBridgeExecutable = Path.of("Shadecode.WindowsNotifications.exe"),
+            bridgeProcessRunner = { "{\\"ok\\":false,\\"error\\":\\"notifications disabled\\"}" },
+            windowsPlatform = { true },
+        )
+        val now = System.currentTimeMillis()
+        val reminder = DesktopStudyReminder(
+            learnerId = "learner-a",
+            sessionId = "session-1",
+            title = "Physics revision",
+            startsAtEpochMillis = now + 20 * 60_000L,
+            remindAtEpochMillis = now + 10 * 60_000L,
+        )
+
+        assertTrue(!scheduler.schedule(reminder))
+        assertTrue(!powershellInvoked)
+    }
+
+    @Test
     fun packagedBridgeCancellationDoesNotLaunchPowerShell() {
         val commands = mutableListOf<List<String>>()
         val scheduler = WindowsScheduledReminderScheduler(
