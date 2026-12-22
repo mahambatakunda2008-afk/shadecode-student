@@ -184,7 +184,6 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
     "The legacy unscoped Cortex learner-memory key is preserved because its owner cannot be established.",
     "Legacy ownerless StudySpace work and session records are preserved; new owner-indexed records are cleaned.",
     "Legacy ownerless ShadeNet research records are preserved; new owner-indexed research records are cleaned. Shared public resource-cache entries are retained.",
-    "The legacy global offline mutation queue is preserved because its records do not contain a verified account owner; no account is guessed from the active session.",
     "Records outside this browser origin remain out of scope.",
     "Server-process Cortex runtime cache is owner-keyed but is outside this browser-local erasure operation; it is ephemeral process memory, not a persistent browser record.",
     "The old unscoped Project Studio localStorage key is preserved because its projects cannot be attributed safely to an account.",
