@@ -4,25 +4,7 @@ import { useEffect, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { getLocalLearnerId } from "@/lib/local-first/identity";
 import { lessonReadingTimeEvent, lessonSectionViewedEvent } from "@/lib/intelligence/emitLearningEvent";
-
-type ActivityEvent =
-  | { clientEventId: string; type: "section_view"; sectionId: string; occurredAt: string }
-  | { clientEventId: string; type: "reading_time"; durationSeconds: number; occurredAt: string };
-
-const queueKey = (userId: string, lessonId: string) => `shadecode:lesson-activity:v1:${userId}:${lessonId}`;
-function readQueue(key: string): ActivityEvent[] {
-  try {
-    const value = JSON.parse(localStorage.getItem(key) || "[]");
-    return Array.isArray(value) ? value.filter(item => item && typeof item.clientEventId === "string") : [];
-  } catch { return []; }
-}
-function enqueue(key: string, event: ActivityEvent) {
-  const queue = readQueue(key);
-  if (!queue.some(item => item.clientEventId === event.clientEventId)) {
-    queue.push(event);
-    try { localStorage.setItem(key, JSON.stringify(queue.slice(-500))); } catch {}
-  }
-}
+import { enqueueLessonActivityEvent, flushLessonActivityQueue, readLessonActivityQueue } from "@/lib/learn/lessonActivityLocalQueue";
 
 export default function LessonActivityTracker({ lessonId, userId, subject, topic, onViewedSections, onTimeSpentSeconds }: {
   lessonId: string;
@@ -44,7 +26,6 @@ export default function LessonActivityTracker({ lessonId, userId, subject, topic
     let startedAt = 0;
     let displayedSeconds = 0;
     let flushTimer: ReturnType<typeof setInterval> | null = null;
-    const key = queueKey(userId, lessonId);
     const supabase = createClient();
 
     const token = async () => {
@@ -63,28 +44,29 @@ export default function LessonActivityTracker({ lessonId, userId, subject, topic
     };
 
     const flush = async (allowDisposed = false) => {
-      if (!navigator.onLine) return;
-      const queue = readQueue(key);
-      if (!queue.length) return;
+      if (!navigator.onLine || (disposed && !allowDisposed)) return;
       const accessToken = await token();
-      if (!accessToken || (disposed && !allowDisposed)) return;
+      if (!accessToken) return;
       try {
-        const response = await fetch("/api/learn/activity", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
-          body: JSON.stringify({ lessonId, events: queue.slice(0, 40) }),
+        await flushLessonActivityQueue(userId, lessonId, async (events) => {
+          if (disposed && !allowDisposed) return [];
+          const response = await fetch("/api/learn/activity", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+            body: JSON.stringify({ lessonId, events }),
+          });
+          return response.ok ? events.map(event => event.clientEventId) : [];
         });
-        if (!response.ok) return;
-        const sent = new Set(queue.slice(0, 40).map(event => event.clientEventId));
-        try { localStorage.setItem(key, JSON.stringify(readQueue(key).filter(event => !sent.has(event.clientEventId)))); } catch {}
       } catch {}
     };
-
+    const enqueue = (event: Parameters<typeof enqueueLessonActivityEvent>[2]) => {
+      void enqueueLessonActivityEvent(userId, lessonId, event).then(() => flush()).catch(() => undefined);
+    };
     const recordTime = () => {
       if (!activeSection || !startedAt) return;
       const seconds = Math.min(60, Math.floor((Date.now() - startedAt) / 1000));
       if (seconds < 5) return;
-      enqueue(key, { clientEventId: crypto.randomUUID(), type: "reading_time", durationSeconds: seconds, occurredAt: new Date(startedAt).toISOString() });
+      enqueue({ clientEventId: crypto.randomUUID(), type: "reading_time", durationSeconds: seconds, occurredAt: new Date(startedAt).toISOString() });
       displayedSeconds += seconds;
       timeCallbackRef.current?.(displayedSeconds);
       if (getLocalLearnerId() === userId && !userId.startsWith("device:")) {
@@ -99,7 +81,7 @@ export default function LessonActivityTracker({ lessonId, userId, subject, topic
       activeSection = sectionId;
       startedAt = sectionId && document.visibilityState === "visible" ? Date.now() : 0;
       if (sectionId) {
-        enqueue(key, { clientEventId: crypto.randomUUID(), type: "section_view", sectionId, occurredAt: new Date().toISOString() });
+        enqueue({ clientEventId: crypto.randomUUID(), type: "section_view", sectionId, occurredAt: new Date().toISOString() });
         if (getLocalLearnerId() === userId && !userId.startsWith("device:")) {
           void lessonSectionViewedEvent(lessonId, subject, topic, sectionId);
         }
@@ -115,7 +97,7 @@ export default function LessonActivityTracker({ lessonId, userId, subject, topic
     document.querySelectorAll<HTMLElement>(".lesson-unit[id]").forEach(section => observer.observe(section));
 
     const reportLocalTime = () => {
-      const queuedSeconds = readQueue(key).reduce((sum, event) =>
+      const queuedSeconds = readLessonActivityQueue(userId, lessonId).reduce((sum, event) =>
         sum + (event.type === "reading_time" ? event.durationSeconds : 0), 0);
       displayedSeconds = Math.max(displayedSeconds, queuedSeconds);
       timeCallbackRef.current?.(displayedSeconds);
@@ -132,7 +114,7 @@ export default function LessonActivityTracker({ lessonId, userId, subject, topic
         const result = await response.json();
         if (!disposed && Array.isArray(result.viewedSections)) callbackRef.current(result.viewedSections.filter((id: unknown): id is string => typeof id === "string"));
         if (!disposed) {
-          const queuedSeconds = readQueue(key).reduce((sum, event) =>
+          const queuedSeconds = readLessonActivityQueue(userId, lessonId).reduce((sum, event) =>
             sum + (event.type === "reading_time" ? event.durationSeconds : 0), 0);
           const remoteSeconds = Number.isFinite(result.timeSpentSeconds) ? Math.max(0, Number(result.timeSpentSeconds)) : 0;
           // Never let a late/stale remote snapshot erase time already counted locally.
