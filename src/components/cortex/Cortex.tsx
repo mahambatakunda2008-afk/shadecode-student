@@ -107,7 +107,7 @@ export default function Cortex({ userId, trigger }: CortexProps) {
       const cacheKey = createCortexCacheKey(userId, fingerprint);
 
       if (insights[0]?.insight === insight) {
-        setCachedCortexInsight(cacheKey, insight, userId);
+        await setCachedCortexInsight(cacheKey, insight, userId);
         clearQueuedCortexEvents(
           userId,
           processedEvents.map((event) => event.id)
