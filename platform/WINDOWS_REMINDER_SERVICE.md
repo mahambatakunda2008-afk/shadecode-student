@@ -34,6 +34,18 @@ Microsoft's documented scheduled-notification bridge uses:
 
 This is a narrow use of the documented scheduling API, not a return to building new notification content with the legacy UWP API.
 
+### Isolated implementation prototype
+
+The first Store-native implementation prototype now lives in `platform/windows-notifications/`:
+
+- A small .NET 10 x64 helper builds notification content with `AppNotificationBuilder` from Windows App SDK 2.7.2.
+- It schedules and cancels through `ScheduledToastNotification` / `ToastNotificationManager`, matching Microsoft's documented bridge.
+- The helper uses only opaque notification tags and a fixed `study` group. It accepts no learner or session identifiers.
+- Its Windows App SDK runtime is configured for self-contained deployment so the packaged app does not depend on a separately installed runtime.
+- Both Windows CI packaging workflows build the helper. The MSIX packager includes it under the app image and validates that the executable is present after unpacking.
+
+This prototype is intentionally not yet called by the Kotlin reminder service. The existing Task Scheduler path remains the active delivery path until the helper compiles, packages, and passes package-identity scheduling/cancellation tests. It must also be tested on a real interactive Windows desktop before replacing the fallback.
+
 References:
 
 - https://learn.microsoft.com/en-us/windows/apps/develop/notifications/
