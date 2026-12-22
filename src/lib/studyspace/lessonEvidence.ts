@@ -23,8 +23,10 @@ export function lessonWorkObject(input: {
   };
 }
 
-export async function recordLessonEvidence(input: Parameters<typeof lessonWorkObject>[0]): Promise<WorkObject> {
-  const work = lessonWorkObject(input);
-  await saveWorkObject(work);
+export async function recordLessonEvidence(ownerId: string, input: Parameters<typeof lessonWorkObject>[0]): Promise<WorkObject> {
+  const owner = ownerId.trim();
+  if (!owner) throw new Error("Lesson evidence requires an exact owner ID");
+  const work = { ...lessonWorkObject(input), ownerId: owner };
+  await saveWorkObject(owner, work);
   return work;
 }
