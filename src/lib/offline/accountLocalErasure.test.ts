@@ -27,6 +27,8 @@ describe("owner-scoped local account erasure coordinator", () => {
     expect(code).toContain("clearAccountServiceWorkerData()");
     expect(code).toContain("offlineSync.finishAccountErasure(userId)");
     expect(code).toContain("clearCortexVerifyAttempts(userId)");
+    expect(code).toContain("clearCortexRuntimeCacheForOwner(userId)");
+    expect(code).toContain("cortexRuntimeCacheEntries");
     expect(code).toContain("clearDashboardCache(userId)");
     expect(code).toContain("clearOwnedProjects(userId)");
     expect(code).toContain("clearLocalProjects(userId)");
