@@ -47,6 +47,7 @@ internal static class Program
                 "schedule" => Schedule(notifier, args),
                 "cancel" => Cancel(notifier, args),
                 "list" => List(notifier),
+                "was-delivered" => WasDelivered(args),
                 _ => throw new ArgumentException("Unknown command.")
             };
         }
@@ -77,6 +78,7 @@ internal static class Program
             throw new ArgumentException("Scheduled delivery cannot be more than 365 days away.");
 
         CancelMatching(notifier, tag);
+        ToastNotificationManager.History.Remove(tag, NotificationGroup);
 
         var payload = new AppNotificationBuilder()
             .AddText("Shadecode Student")
@@ -112,6 +114,7 @@ internal static class Program
 
         var tag = ValidateTag(args[1]);
         var removed = CancelMatching(notifier, tag);
+        ToastNotificationManager.History.Remove(tag, NotificationGroup);
         Console.WriteLine(JsonSerializer.Serialize(new { ok = true, operation = "cancelled", tag, removed }));
         return 0;
     }
@@ -128,6 +131,18 @@ internal static class Program
             .ToArray();
 
         Console.WriteLine(JsonSerializer.Serialize(new { ok = true, scheduled }));
+        return 0;
+    }
+
+    private static int WasDelivered(string[] args)
+    {
+        if (args.Length != 2)
+            throw new ArgumentException("was-delivered requires: <opaque-tag>");
+
+        var tag = ValidateTag(args[1]);
+        var delivered = ToastNotificationManager.History.GetHistory()
+            .Any(item => item.Group == NotificationGroup && item.Tag == tag);
+        Console.WriteLine(JsonSerializer.Serialize(new { ok = true, operation = "delivery-status", tag, delivered }));
         return 0;
     }
 
@@ -156,5 +171,6 @@ internal static class Program
         Console.WriteLine("  cancel <opaque-tag>");
         Console.WriteLine("  list");
         Console.WriteLine("  self-test");
+        Console.WriteLine("  was-delivered <opaque-tag>");
     }
 }
