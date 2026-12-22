@@ -34,6 +34,26 @@ class WindowsScheduledReminderSchedulerTest {
     }
 
     @Test
+    fun storeNotificationTagIsStableAndWithinWindowsLengthLimit() {
+        val first = WindowsScheduledReminderScheduler.notificationTag("learner-a", "session-1")
+        val second = WindowsScheduledReminderScheduler.notificationTag("learner-a", "session-1")
+
+        assertEquals(first, second)
+        assertEquals(16, first.length)
+        assertTrue(first.all { it.isLetterOrDigit() })
+    }
+
+    @Test
+    fun storeNotificationTagIsLearnerScopedAndDoesNotExposeIdentifiers() {
+        val original = WindowsScheduledReminderScheduler.notificationTag("learner-a", "session-1")
+
+        assertNotEquals(original, WindowsScheduledReminderScheduler.notificationTag("learner-b", "session-1"))
+        assertNotEquals(original, WindowsScheduledReminderScheduler.notificationTag("learner-a", "session-2"))
+        assertTrue(!original.contains("learner-a"))
+        assertTrue(!original.contains("session-1"))
+    }
+
+    @Test
     fun deliveryMarkerPathMatchesThePowerShellHelperConvention() {
         val scheduler = WindowsScheduledReminderScheduler(Path.of("test-data"))
         val taskName = WindowsScheduledReminderScheduler.taskName("learner-a", "session-1")
