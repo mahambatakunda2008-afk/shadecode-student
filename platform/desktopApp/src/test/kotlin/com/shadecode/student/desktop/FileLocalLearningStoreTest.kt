@@ -50,8 +50,10 @@ class FileLocalLearningStoreTest {
         runBlocking { FileLocalLearningStore(root).saveLesson(lesson) }
 
         val reopened = FileLocalLearningStore(root)
-        assertEquals("physics", reopened.getLesson("learner-a", "physics-lesson")?.subjectId)
-        assertEquals("physics", reopened.listCachedLessons("learner-a").single().subjectId)
+        runBlocking {
+            assertEquals("physics", reopened.getLesson("learner-a", "physics-lesson")?.subjectId)
+            assertEquals("physics", reopened.listCachedLessons("learner-a").single().subjectId)
+        }
     }
 
     @Test
