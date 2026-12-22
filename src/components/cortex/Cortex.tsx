@@ -107,7 +107,7 @@ export default function Cortex({ userId, trigger }: CortexProps) {
       const cacheKey = createCortexCacheKey(userId, fingerprint);
 
       if (insights[0]?.insight === insight) {
-        await await setCachedCortexInsight(cacheKey, insight, userId);
+        await setCachedCortexInsight(cacheKey, insight, userId);
         await clearQueuedCortexEvents(
           userId,
           processedEvents.map((event) => event.id)
@@ -126,7 +126,7 @@ export default function Cortex({ userId, trigger }: CortexProps) {
         return false;
       }
 
-      setCachedCortexInsight(cacheKey, insight, userId);
+      await setCachedCortexInsight(cacheKey, insight, userId);
       await clearQueuedCortexEvents(
         userId,
         processedEvents.map((event) => event.id)
@@ -156,7 +156,7 @@ export default function Cortex({ userId, trigger }: CortexProps) {
       const cachedInsight = getCachedCortexInsight(cacheKey, userId);
 
       if (cachedInsight) {
-        clearQueuedCortexEvents(
+        await clearQueuedCortexEvents(
           userId,
           queuedEvents.map((event) => event.id)
         );
