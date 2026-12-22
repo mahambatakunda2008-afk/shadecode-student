@@ -21,7 +21,7 @@ This is an implementation audit, not a claim that every browser-managed copy or 
 | Cortex Verify learner model | Account-specific localStorage key: `shadecode:cortex:verify-learner-model:v1:<encoded-userId>` | `clearVerifyLearnerModel(userId)`; reads/writes are blocked while erasure is pending | Owner-scoped |
 | Exam workspace recovery cache | Account-specific key: `shadecode-exam-workspace:<userId>` | Exact key removed and verified by local erasure coordinator | Owner-scoped |
 | Original exam paper blobs | Exact `userId` field and owner index | `clearExamPaperBlobs(userId)`; save/delete operations use the shared write barrier | Owner-scoped |
-| StudySpace work objects and sessions | New records carry `ownerId`; both stores have owner indexes | Owner-aware reads/writes/deletes; `clearStudySpaceOwner(userId)` clears both stores in one transaction | New records owner-scoped; legacy ownerless records preserved |
+| StudySpace work objects and sessions | New records carry `ownerId`; both stores have owner indexes | Owner-aware reads/writes/deletes; `clearStudySpaceOwner(userId)` clears both stores in one transaction. Exam, lesson-evidence, project-worker, adaptive-recommendation and submission call sites now pass the authenticated owner ID | New records owner-scoped; legacy ownerless records preserved |
 | ShadeNet saved research memory | New records carry `ownerId`; research store has owner index and composite `<ownerId>:<resourceHash>` keys | Owner-aware save/read/list/delete/use; `clearResearchOwner(userId)` clears only the owner saved research | New records owner-scoped; legacy ownerless research preserved |
 | ShadeNet shared resource cache | Content-hash keyed public/reference resources; no account ownership | Retained during account erasure because it is shared content cache, not learner research memory | Shared, not account-owned |
 | Offline papers | Exact owner argument and barrier-protected writes | Owner-scoped paper cleanup | Owner-scoped |
@@ -69,7 +69,7 @@ The primary durable sync path in `src/lib/offline/mutationQueue.ts` is a differe
 2. Trace Cortex runtime cache producers and consumers; determine whether cache keys and values are account-specific before adding selective cleanup.
 3. Integrate Cortex event-queue cleanup only after enqueue operations are protected against concurrent writes during erasure; its records already carry `userId`.
 4. ShadeNet's IndexedDB collision is now addressed on this branch by schema version 4. Content resources and binary downloads use separate stores with their correct key paths. The upgrade copies legacy records by shape into the appropriate new store and leaves the original ambiguous `resources` store intact. The migration still needs CI/runtime verification against both historical schema shapes.
-5. Keep server-side deletion, storage-object ownership, browser backups and any external provider data as separate inventory tracks. This browser-local audit does not certify those systems.
+5. Verify the owner-aware StudySpace and ShadeNet call-site changes with the next CI run; source-level API alignment is implemented, but no passing build has yet confirmed it.\n6. Keep server-side deletion, storage-object ownership, browser backups and any external provider data as separate inventory tracks. This browser-local audit does not certify those systems.
 
 ## Safety rule
 
