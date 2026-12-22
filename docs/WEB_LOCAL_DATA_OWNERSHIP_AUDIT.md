@@ -17,7 +17,8 @@ This is an implementation audit, not a claim that every browser-managed copy or 
 | Cortex Verify captures/artifacts | Exact `userId` index | `clearVerifyArtifacts(userId)`; save/delete operations use the shared write barrier | Owner-scoped |
 | Imported marking resources | Exact `ownerId` index | `clearImportedMarkingResources(userId)`; save/delete operations use the shared write barrier | Owner-scoped |
 | Marking-resource review drafts | Exact `ownerId` index | `clearMarkingResourceReviewDrafts(userId)`; draft writes use the shared write barrier | Owner-scoped |
-| Cortex Verify result cache | Exact `userId` index | `clearCachedVerifyResults(userId)`; cache mutations use the shared write barrier | Owner-scoped |\n| Cortex AI browser runtime cache | Exact request scope includes request type and `userId` | `clearCortexRuntimeCacheForOwner(userId)` removes only the two verified request-type prefixes; browser writes use the shared account write barrier and reads are blocked while erasure is pending | Owner-scoped browser cache |
+| Cortex Verify result cache | Exact `userId` index | `clearCachedVerifyResults(userId)`; cache mutations use the shared write barrier | Owner-scoped |
+| Cortex AI browser runtime cache | Exact request scope includes request type and `userId` | `clearCortexRuntimeCacheForOwner(userId)` removes only the two verified request-type prefixes; browser writes use the shared account write barrier and reads are blocked while erasure is pending | Owner-scoped browser cache |
 | Cortex Verify learner model | Account-specific localStorage key: `shadecode:cortex:verify-learner-model:v1:<encoded-userId>` | `clearVerifyLearnerModel(userId)`; reads/writes are blocked while erasure is pending | Owner-scoped |
 | Exam workspace recovery cache | Account-specific key: `shadecode-exam-workspace:<userId>` | Exact key removed and verified by local erasure coordinator | Owner-scoped |
 | Original exam paper blobs | Exact `userId` field and owner index | `clearExamPaperBlobs(userId)`; save/delete operations use the shared write barrier | Owner-scoped |
@@ -65,7 +66,7 @@ The primary durable sync path in `src/lib/offline/mutationQueue.ts` is a differe
 ## Remaining audit work
 
 1. Complete a repository-wide call-site trace for the legacy `syncQueue.ts` exports, including dynamic imports and indirect re-exports.
-2. Verify exact-owner browser Cortex runtime cache cleanup with CI; server-process memory remains outside browser-local erasure.
+2. Confirm exact-owner browser Cortex runtime cache cleanup in CI; server-process memory remains outside browser-local erasure.
 3. Integrate Cortex event-queue cleanup only after enqueue operations are protected against concurrent writes during erasure; its records already carry `userId`.
 4. ShadeNet's IndexedDB collision is now addressed on this branch by schema version 4. Content resources and binary downloads use separate stores with their correct key paths. The upgrade copies legacy records by shape into the appropriate new store and leaves the original ambiguous `resources` store intact. The migration still needs CI/runtime verification against both historical schema shapes.
 5. Verify the owner-aware StudySpace and ShadeNet call-site changes with the next CI run; source-level API alignment is implemented, but no passing build has yet confirmed it.
