@@ -8,18 +8,19 @@ const memory = () => readFileSync(path.join(process.cwd(), "src/lib/shadenet/res
 describe("ShadeNet saved research ownership", () => {
   it("uses owner-indexed records and composite owner/resource keys", () => {
     const code = source();
-    expect(code).toContain('createIndex("ownerId", "ownerId"');
+    const database = readFileSync(path.join(process.cwd(), "src/lib/shadenet/database.ts"), "utf8");
+    expect(database).toContain('research.createIndex("ownerId", "ownerId"');
     expect(code).toContain('get(`${owner}:${resourceHash}`)');
     expect(code).toContain('index("ownerId").getAll(owner)');
     expect(code).toContain('get(`${owner}:${id}`)');
   });
   it("requires owner identity throughout the research-memory API", () => {
     const code = memory();
-    expect(code).toContain("saveResearchMemory(\n  ownerId: string");
+    expect(code).toContain("saveResearchMemory(\\n  ownerId: string");
     expect(code).toContain("listResearchMemory(ownerId: string)");
     expect(code).toContain("deleteResearchMemory(ownerId: string");
-    expect(code).toContain("searchResearchMemory(\n  ownerId: string");
-    expect(code).toContain("buildResearchMemoryContext(\n  ownerId: string");
+    expect(code).toContain("searchResearchMemory(\\n  ownerId: string");
+    expect(code).toContain("buildResearchMemoryContext(\\n  ownerId: string");
   });
   it("protects mutations and clears only saved research, not shared resources", () => {
     const code = source();
