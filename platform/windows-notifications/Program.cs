@@ -20,6 +20,24 @@ internal static class Program
                 return 0;
             }
 
+            if (args[0] == "self-test")
+            {
+                var payload = new AppNotificationBuilder()
+                    .AddText("Shadecode Student")
+                    .AddText("Notification bridge self-test")
+                    .BuildNotification()
+                    .Payload;
+                var document = new XmlDocument();
+                document.LoadXml(payload);
+                Console.WriteLine(JsonSerializer.Serialize(new
+                {
+                    ok = true,
+                    operation = "content-self-test",
+                    hasToastPayload = !string.IsNullOrWhiteSpace(document.GetXml())
+                }));
+                return 0;
+            }
+
             if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
                 throw new PlatformNotSupportedException("Windows 10 version 2004 or later is required.");
 
@@ -137,5 +155,6 @@ internal static class Program
         Console.WriteLine("  schedule <opaque-tag> <title> <ISO-8601-time>");
         Console.WriteLine("  cancel <opaque-tag>");
         Console.WriteLine("  list");
+        Console.WriteLine("  self-test");
     }
 }
