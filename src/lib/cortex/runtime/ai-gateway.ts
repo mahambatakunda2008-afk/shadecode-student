@@ -17,7 +17,7 @@ function assertStructuredPayload(payload: unknown): asserts payload is CortexStr
   if (!payload || typeof payload !== "object" || Array.isArray(payload) || !isStructuredValue(payload)) throw new Error("Cortex AI payload must be a structured JSON object.");
 }
 function hashText(input: string) { let hash = 0; for (let i = 0; i < input.length; i++) { hash = (hash << 5) - hash + input.charCodeAt(i); hash |= 0; } return Math.abs(hash).toString(36); }
-function normalizeUserId(userId: string) { const normalized = userId.trim(); if (!normalized || normalized !== userId) throw new Error("Cortex AI requests require an exact owner ID"); return normalized; }
+function normalizeUserId(userId: string) { if (typeof userId !== "string") throw new Error("Cortex AI requests require an exact owner ID"); const normalized = userId.trim(); if (!normalized || normalized !== userId) throw new Error("Cortex AI requests require an exact owner ID"); return normalized; }
 function curriculumFingerprint(payload: { curriculumContext?: CortexBehaviorInsightPayload["curriculumContext"] }) {
   const identity = payload.curriculumContext?.identity;
   return identity
@@ -58,14 +58,14 @@ async function executeBehaviorInsight(payload: CortexBehaviorInsightPayload, fin
   const insight = localInsight || await requestBehaviorInsight(buildBehaviorSummary(payload.snapshot, payload.events ?? []), payload.userId, payload.curriculumContext);
   const provider: CortexAIProvider = localInsight ? "local" : "ai";
   const result: CortexAIResponse<"behavior.insight"> = { requestType: "behavior.insight", provider, cached: false, fingerprint, cacheKey, data: { insight } };
-  await setCachedCortexValue(cacheKey, result, payload.userId);
+  try { await setCachedCortexValue(cacheKey, result, payload.userId); } catch { /* Cache is optional; the primary Cortex result remains usable. */ }
   return result;
 }
 
 async function executeBehaviorSummary(payload: CortexBehaviorSummaryPayload, fingerprint: string, cacheKey: string): Promise<CortexAIResponse<"behavior.summary">> {
   const insight = await requestBehaviorInsight(payload.behaviorSummary.trim(), payload.userId, payload.curriculumContext);
   const result: CortexAIResponse<"behavior.summary"> = { requestType: "behavior.summary", provider: "ai", cached: false, fingerprint, cacheKey, data: { insight } };
-  await setCachedCortexValue(cacheKey, result, payload.userId);
+  try { await setCachedCortexValue(cacheKey, result, payload.userId); } catch { /* Cache is optional; the primary Cortex result remains usable. */ }
   return result;
 }
 
