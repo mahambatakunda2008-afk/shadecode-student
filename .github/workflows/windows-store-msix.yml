@@ -9,6 +9,7 @@ on:
       - "platform/windows-store/**"
       - "platform/desktopApp/**"
       - "platform/shared/**"
+      - "platform/windows-notifications/**"
   workflow_dispatch:
     inputs:
       identity_name:
