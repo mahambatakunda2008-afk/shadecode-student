@@ -30,6 +30,8 @@ describe("owner-scoped local account erasure coordinator", () => {
     expect(code).toContain("clearCortexRuntimeCacheForOwner(userId)");
     expect(code).toContain("clearLearningEventLocalDataForOwner(userId)");
     expect(code).toContain("clearLessonActivityQueuesForOwner(userId)");
+    expect(code).toContain("clearVerifyLearningEventOutboxForOwner(userId)");
+    expect(code).toContain("verifyLearningOutboxEvents");
     expect(code).toContain("lessonActivityQueues");
     expect(code).toContain("learningEventLocal");
     expect(code).toContain("discoveryHomeCacheCleared");
