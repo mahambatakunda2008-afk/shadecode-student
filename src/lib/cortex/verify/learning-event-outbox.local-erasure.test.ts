@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const pendingOwners = new Set(["user-a"]);
+const pendingOwners = new Set<string>();
 const lockOwners: string[] = [];
 vi.mock("@/lib/offline/accountWriteBarrier", () => ({
   isAccountErasurePending: (ownerId: string) => pendingOwners.has(ownerId),
@@ -79,6 +79,7 @@ describe("owner-scoped Verify learning outbox", () => {
 
   it("clears only the selected owner's outbox under the erasure marker", () => {
     vi.stubGlobal("localStorage", storage);
+    pendingOwners.add("user-a");
     values.set("shadecode:cortex:verify-learning-outbox:v1:user-a", JSON.stringify([event]));
     values.set("shadecode:cortex:verify-learning-outbox:v1:user-ab", JSON.stringify([event]));
 
