@@ -113,6 +113,61 @@ try {
         throw "The packaged app did not remain running within $LaunchTimeoutSeconds seconds after activation."
     }
 
+    Write-Host "CI MSIX test: activating the hidden notification bridge with package identity."
+    $bridgeResultPath = Join-Path $env:RUNNER_TEMP "shadecode-notification-bridge-smoke.json"
+    Remove-Item -LiteralPath $bridgeResultPath -Force -ErrorAction SilentlyContinue
+    $activationSource = @"
+using System;
+using System.Runtime.InteropServices;
+
+[ComImport]
+[Guid("2e941141-7f97-4756-ba1d-9decde894a3d")]
+[InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface IApplicationActivationManager
+{
+    [PreserveSig]
+    int ActivateApplication(
+        [MarshalAs(UnmanagedType.LPWStr)] string appUserModelId,
+        [MarshalAs(UnmanagedType.LPWStr)] string arguments,
+        uint options,
+        out uint processId);
+}
+
+[ComImport]
+[Guid("45BA127D-10A8-46EA-8AB7-56EA9078943C")]
+public class ApplicationActivationManager
+{
+}
+"@
+    Add-Type -TypeDefinition $activationSource
+    $activationManager = [ApplicationActivationManager]::new()
+    $bridgeAumid = "$($installedPackage.PackageFamilyName)!ShadecodeNotificationsBridge"
+    $bridgeArguments = 'package-smoke "' + $bridgeResultPath + '"'
+    [uint32]$bridgeProcessId = 0
+    $activationHresult = $activationManager.ActivateApplication(
+        $bridgeAumid,
+        $bridgeArguments,
+        0,
+        [ref]$bridgeProcessId
+    )
+    if ($activationHresult -ne 0) {
+        throw "Activating the packaged notification bridge failed (HRESULT $activationHresult)."
+    }
+
+    $bridgeDeadline = (Get-Date).AddSeconds(30)
+    do {
+        Start-Sleep -Seconds 1
+    } while (-not (Test-Path -LiteralPath $bridgeResultPath -PathType Leaf) -and (Get-Date) -lt $bridgeDeadline)
+    if (-not (Test-Path -LiteralPath $bridgeResultPath -PathType Leaf)) {
+        throw "The packaged notification bridge did not write its package-identity smoke-test result."
+    }
+    $bridgeResult = Get-Content -Raw -LiteralPath $bridgeResultPath | ConvertFrom-Json
+    if (-not $bridgeResult.ok -or -not $bridgeResult.scheduleRegistered -or -not $bridgeResult.cancellationConfirmed) {
+        throw "The packaged notification bridge failed scheduling/cancellation validation: $($bridgeResult | ConvertTo-Json -Compress)"
+    }
+    Remove-Item -LiteralPath $bridgeResultPath -Force
+    Write-Host "PASS: packaged notification bridge obtained package identity, scheduled a toast, and confirmed cancellation."
+
     Write-Host "PASS: MSIX signed, signature verified, installed, and application process observed (PID $($process.Id))."
 
     # Prove removal succeeds on the success path instead of silently relying on finally cleanup.
