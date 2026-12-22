@@ -25,7 +25,7 @@ on:
         required: true
 
 concurrency:
-  group: offline-navigation-${{ github.event.pull_request.number || github.ref }}
+  group: offline-navigation-global
   cancel-in-progress: true
 
 jobs:
