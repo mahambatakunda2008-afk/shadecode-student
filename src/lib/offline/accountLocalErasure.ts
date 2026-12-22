@@ -182,6 +182,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
     "Legacy recovery snapshots without an owner field are preserved; new owner-indexed snapshots are cleaned.",
     "Legacy Cortex Verify attempts in the v1 unowned store are preserved because their owner cannot be established.",
     "The legacy unscoped Cortex learner-memory key is preserved because its owner cannot be established.",
+    "The per-owner Cortex learner-memory v2 key introduced separately in PR #722 is not present in this branch yet; after that migration is integrated, exact-owner v2 cleanup must be added here. The unscoped v1 key remains preserved because its owner cannot be proven.",
     "Legacy ownerless StudySpace work and session records are preserved; new owner-indexed records are cleaned.",
     "Legacy ownerless ShadeNet research records are preserved; new owner-indexed research records are cleaned. Shared public resource-cache entries are retained.",
     "Records outside this browser origin remain out of scope.",
