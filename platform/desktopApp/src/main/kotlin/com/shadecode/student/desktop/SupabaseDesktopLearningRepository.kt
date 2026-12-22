@@ -196,7 +196,7 @@ internal class SupabaseDesktopLearningRepository(
                 // A full disk must not make an otherwise successful online lesson load fail.
                 val cached = runCatching {
                     localStore.saveLesson(
-                        CachedLesson(learnerId, id, title, blocks, version, System.currentTimeMillis()),
+                        CachedLesson(learnerId, id, title, blocks, version, System.currentTimeMillis(), subject.id),
                     )
                 }.isSuccess
                 if (cached) cachedCount++
