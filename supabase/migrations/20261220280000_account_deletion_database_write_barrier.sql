@@ -1304,7 +1304,7 @@ begin
        set membership_role = 'administrator', status = 'active', updated_at = now();
     return v_group_id;
 end;
-$function$
+$function$;
 
 
 -- Account lifecycle fence: this SECURITY DEFINER write path must lock and reject a frozen actor.
@@ -1361,7 +1361,7 @@ begin
 
     return v_institution_id;
 end;
-$function$
+$function$;
 
 
 -- Account lifecycle fence: this SECURITY DEFINER write path must lock and reject a frozen actor.
@@ -1380,7 +1380,7 @@ begin
  get diagnostics v_count=row_count;
  update public.app_notifications set read_at=now() where user_id=v_user and read_at is null and metadata->>'conversationId'=p_conversation_id::text;
  return v_count;
-end $function$
+end $function$;
 
 
 -- Account lifecycle fence: this SECURITY DEFINER write path must lock and reject a frozen actor.
@@ -1464,7 +1464,7 @@ begin
 
   return v_announcement_id;
 end;
-$function$
+$function$;
 
 
 -- Account lifecycle fence: this SECURITY DEFINER write path must lock and reject a frozen actor.
@@ -1505,7 +1505,7 @@ begin
 
   return true;
 end;
-$function$
+$function$;
 
 
 -- Account lifecycle fence: this SECURITY DEFINER write path must lock and reject a frozen actor.
@@ -1547,7 +1547,7 @@ begin
   where id = p_conversation_id;
   return v_message_id;
 end;
-$function$
+$function$;
 
 
 -- Account lifecycle fence: this SECURITY DEFINER write path must lock and reject a frozen actor.
@@ -1683,7 +1683,7 @@ begin
     end if;
     return v_session_id;
 end;
-$function$
+$function$;
 
 
 -- Account lifecycle fence: this SECURITY DEFINER write path must lock and reject a frozen actor.
@@ -1721,7 +1721,7 @@ begin
     on conflict (group_id, user_id) do update
        set membership_role = excluded.membership_role, status = excluded.status, updated_at = now();
 end;
-$function$
+$function$;
 
 
 -- Account lifecycle fence: this SECURITY DEFINER write path must lock and reject a frozen actor.
@@ -1758,7 +1758,7 @@ begin
     on conflict (institution_id, user_id) do update
        set membership_role = excluded.membership_role, status = excluded.status, updated_at = now();
 end;
-$function$
+$function$;
 
 
 -- Account lifecycle fence: this SECURITY DEFINER write path must lock and reject a frozen actor.
