@@ -24,6 +24,10 @@ on:
         description: "Explicit web app URL to check (legacy web client only)"
         required: true
 
+concurrency:
+  group: offline-navigation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   offline-navigation:
     runs-on: ubuntu-latest
