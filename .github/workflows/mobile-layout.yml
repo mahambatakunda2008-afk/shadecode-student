@@ -26,6 +26,8 @@ on:
 
 jobs:
   mobile-layout:
+    env:
+      HAS_E2E_QA: ${{ secrets.E2E_QA_EMAIL != '' && secrets.E2E_QA_PASSWORD != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -58,12 +60,17 @@ jobs:
           mkdir -p e2e/vendor
           curl -fsSL https://cdn.jsdelivr.net/npm/axe-core@4.10.2/axe.min.js -o e2e/vendor/axe.min.js || echo "axe-core unavailable; the accessibility scan will be skipped"
 
+      - name: Skip authenticated checks until dedicated QA credentials are configured
+        if: env.HAS_E2E_QA != 'true'
+        run: echo "::warning::Authenticated browser checks skipped. Configure E2E_QA_EMAIL and E2E_QA_PASSWORD for a dedicated QA account."
+
       - name: Run mobile layout checks (production)
+        if: env.HAS_E2E_QA == 'true'
         if: inputs.mode == 'production'
         env:
           BASE_URL: ${{ inputs.base_url }}
-          E2E_EMAIL: ${{ secrets.E2E_EMAIL }}
-          E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+          E2E_EMAIL: ${{ secrets.E2E_QA_EMAIL }}
+          E2E_PASSWORD: ${{ secrets.E2E_QA_PASSWORD }}
         run: npx playwright test e2e/mobile --reporter=github,list --retries=0
 
       - name: Run mobile layout checks (local dev server)
