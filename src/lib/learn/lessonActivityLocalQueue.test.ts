@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const pendingOwners = new Set<string>();
-const lockOwners: string[] = [];
+const { pendingOwners, lockOwners } = vi.hoisted(() => ({ pendingOwners: new Set<string>(), lockOwners: [] as string[] }));
 vi.mock("@/lib/offline/accountWriteBarrier", () => ({
   isAccountErasurePending: (ownerId: string) => pendingOwners.has(ownerId),
   withAccountDataWriteLock: async (ownerId: string, operation: () => Promise<unknown>) => {
