@@ -68,3 +68,19 @@ The draft lifecycle migration declares row-level write-barrier triggers for thes
 5. Complete the remaining twelve-table disposition review and reconcile all non-user_id actor/relationship columns.
 
 No production rows, triggers, policies, migrations, Auth users or Storage objects were changed. The worker remains manual-review-only.
+
+## Follow-up: exact past-paper state writer found
+
+The previously unresolved writer is now identified:
+
+- Route: src/app/api/exam-hub/papers/[id]/state/route.ts (POST).
+- It authenticates using the Supabase server client and derives the owner from auth.getUser(); the request cannot choose user_id.
+- It validates the learner's configured subjects and verifies that the paper belongs to an allowed syllabus.
+- It upserts one state row keyed by (user_id, paper_id), covering bookmarks, status, page, score, time and offline-download state.
+- When a paper is marked completed with a numeric score, the same request also updates cortex_memory with weak/strong subjects and capped exam-score history. This second write is best-effort and not in the same transaction as the paper-state upsert.
+- The route is online HTTP, not evidence of a durable offline queue. The paper page initiates automatic in-progress state only when online.
+
+The draft lifecycle migration declares barriers for both user_past_paper_state and cortex_memory. Production still has no lifecycle table or those draft triggers. A freeze test must race the route's first upsert and its secondary Cortex memory upsert separately; the two-step route can otherwise leave partial progress state.
+
+The shared past_papers and syllabi records are lookup/catalogue data. Account cleanup must not delete them.
+
