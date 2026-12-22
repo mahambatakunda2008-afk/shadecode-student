@@ -111,6 +111,7 @@ export function clearCortexRuntimeCacheForOwner(ownerId: string): number {
   const owner = ownerId.trim();
   if (!owner || owner !== ownerId) throw new Error("Cortex runtime cache erasure requires an exact owner ID");
   if (!isBrowser()) return 0;
+  if (!isAccountErasurePending(owner)) throw new Error("Cortex runtime cache cleanup requires an active account-erasure marker");
 
   let parsed: unknown;
   try {
