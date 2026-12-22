@@ -67,17 +67,6 @@ export interface LocalAccountErasureReport {
   unresolvedStores: string[];
 }
 
-function clearCortexLearnerMemoryV2(userId: string): boolean {
-  if (typeof window === "undefined") return false;
-  const key = `shadecode:cortex:learner-memory:v2:${userId}`;
-  try {
-    window.localStorage.removeItem(key);
-    return window.localStorage.getItem(key) === null;
-  } catch {
-    return false;
-  }
-}
-
 function clearExamWorkspaceCache(userId: string): boolean {
   if (typeof window === "undefined") return false;
   const key = `shadecode-exam-workspace:${userId}`;
@@ -122,7 +111,9 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
     clearMarkingResourceReviewDrafts(userId),
     clearCachedVerifyResults(userId),
     Promise.resolve().then(() => clearVerifyLearnerModel(userId)),
-    Promise.resolve().then(() => clearCortexLearnerMemoryV2(userId)),
+    // PR #722 owns the v2 migration; this branch still runs the legacy v1 module.
+    // Do not report a no-op removal as proof that v2 memory is integrated/cleared.
+    Promise.resolve(false),
     Promise.resolve().then(() => clearExamWorkspaceCache(userId)),
     clearExamPaperBlobs(userId),
     clearStudySpaceOwner(userId),
@@ -197,6 +188,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
     "Legacy recovery snapshots without an owner field are preserved; new owner-indexed snapshots are cleaned.",
     "Legacy Cortex Verify attempts in the v1 unowned store are preserved because their owner cannot be established.",
     "The legacy unscoped Cortex learner-memory key is preserved because its owner cannot be established.",
+    "Cortex learner-memory v2 cleanup remains pending: the v2 owner-scoped producer is in PR #722 and is not present in this branch snapshot.",
     "Legacy ownerless StudySpace work and session records are preserved; new owner-indexed records are cleaned.",
     "Legacy ownerless ShadeNet research records are preserved; new owner-indexed research records are cleaned. Shared public resource-cache entries are retained.",
     "Records outside this browser origin remain out of scope.",
