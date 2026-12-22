@@ -38,10 +38,6 @@ const DISCOVERY_QUEUE_KEY = "shadecode:discovery:progress-queue:v2";
 // Both outboxes share one localStorage key across accounts, so mutations need
 // a queue-wide lock in addition to the per-owner lifecycle lock.
 const QUEUE_LOCK_OWNER = "shadecode-shared-learning-queue";
-export function withLearningQueueWriteLock<T>(operation: () => Promise<T>): Promise<T> {
-  return withAccountDataWriteLock(QUEUE_LOCK_OWNER, operation);
-}
-
 const MAX_QUEUE = 200;
 const MAX_DISCOVERY_QUEUE = 100;
 const POST_TIMEOUT_MS = 7_000;
