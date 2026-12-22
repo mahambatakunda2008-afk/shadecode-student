@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -50,6 +51,7 @@ internal fun DesktopStudyPlanner(
     cloudRepository: DesktopStudyPlanRepository?,
     reminderStore: FileStudyReminderStore,
     windowsReminderScheduler: WindowsScheduledReminderScheduler?,
+    reminderPreferenceStore: WindowsReminderPreferenceStore,
 ) {
     val scope = rememberCoroutineScope()
     val formatter = remember { DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm") }
@@ -70,6 +72,8 @@ internal fun DesktopStudyPlanner(
     var saving by remember(learnerId) { mutableStateOf(false) }
     var message by remember(learnerId) { mutableStateOf<String?>(null) }
     var reminderSessionIds by remember(learnerId) { mutableStateOf<Set<String>>(emptySet()) }
+    var backgroundNotificationsEnabled by remember(learnerId) { mutableStateOf(false) }
+    var reminderPreferenceLoaded by remember(learnerId) { mutableStateOf(false) }
     var activeTimerSessionId by remember(learnerId) { mutableStateOf<String?>(null) }
     var timerStartedAtNanos by remember(learnerId) { mutableStateOf<Long?>(null) }
     var elapsedTimerSeconds by remember(learnerId) { mutableStateOf(0L) }
@@ -82,8 +86,13 @@ internal fun DesktopStudyPlanner(
         }
     }
 
-    LaunchedEffect(learnerId, reminderStore) {
+    LaunchedEffect(learnerId, reminderStore, reminderPreferenceStore) {
         val initiallyPending = withContext(Dispatchers.IO) { reminderStore.list(learnerId) }
+        val notificationsEnabled = withContext(Dispatchers.IO) {
+            reminderPreferenceStore.isEnabled(learnerId)
+        }
+        backgroundNotificationsEnabled = notificationsEnabled
+        reminderPreferenceLoaded = true
         withContext(Dispatchers.IO) {
             initiallyPending.filter { reminder ->
                 windowsReminderScheduler?.consumeDeliveredMarker(learnerId, reminder.sessionId) == true
@@ -92,9 +101,17 @@ internal fun DesktopStudyPlanner(
         val pendingReminders = withContext(Dispatchers.IO) { reminderStore.list(learnerId) }
         reminderSessionIds = pendingReminders.map { it.sessionId }.toSet()
         runCatching {
-            withContext(Dispatchers.IO) { windowsReminderScheduler?.reconcile(pendingReminders) }
+            withContext(Dispatchers.IO) {
+                if (notificationsEnabled) {
+                    windowsReminderScheduler?.reconcile(pendingReminders)
+                } else {
+                    pendingReminders.forEach { reminder ->
+                        windowsReminderScheduler?.cancel(learnerId, reminder.sessionId)
+                    }
+                }
+            }
         }.onFailure {
-            message = "Some Windows reminders could not be re-registered. They remain saved on this device."
+            message = "Some Windows reminder tasks could not be reconciled. Your local reminders remain saved."
         }
         while (true) {
             val id = learnerId
@@ -205,6 +222,51 @@ internal fun DesktopStudyPlanner(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.secondary,
         )
+        if (windowsReminderScheduler != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Checkbox(
+                    checked = backgroundNotificationsEnabled,
+                    enabled = reminderPreferenceLoaded && !saving,
+                    onCheckedChange = { enabled ->
+                        scope.launch {
+                            runCatching {
+                                withContext(Dispatchers.IO) {
+                                    reminderPreferenceStore.setEnabled(learnerId, enabled)
+                                    val pending = reminderStore.list(learnerId)
+                                    if (enabled) {
+                                        windowsReminderScheduler.reconcile(pending)
+                                    } else {
+                                        pending.forEach { reminder ->
+                                            windowsReminderScheduler.cancel(learnerId, reminder.sessionId)
+                                        }
+                                    }
+                                }
+                            }.onSuccess {
+                                backgroundNotificationsEnabled = enabled
+                                message = if (enabled) {
+                                    "Windows notifications enabled. Upcoming study reminders may appear while Shadecode Student is closed."
+                                } else {
+                                    "Windows notifications disabled. Your reminders remain saved and will appear while the app is running."
+                                }
+                            }.onFailure {
+                                message = "Could not update the Windows notification preference. Your saved reminders are unchanged."
+                            }
+                        }
+                    },
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Windows notifications", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "Allow study reminders while the app is closed. Off by default; local in-app reminders remain available.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.secondary,
+                    )
+                }
+            }
+        }
         Button(
             enabled = !loading && !saving,
             modifier = Modifier.fillMaxWidth(),
@@ -384,11 +446,13 @@ internal fun DesktopStudyPlanner(
                                         } else {
                                             reminderSessionIds = reminderSessionIds + session.id
                                             val osSchedule = runCatching {
-                                                withContext(Dispatchers.IO) { windowsReminderScheduler?.schedule(reminder) == true }
+                                                withContext(Dispatchers.IO) {
+                                    backgroundNotificationsEnabled && windowsReminderScheduler?.schedule(reminder) == true
+                                }
                                             }
                                             message = when {
-                                                windowsReminderScheduler == null ->
-                                                    "Reminder saved locally. It will appear while Shadecode Student is running."
+                                                windowsReminderScheduler == null || !backgroundNotificationsEnabled ->
+                                                    "Reminder saved locally. Windows notifications are off; it will appear while Shadecode Student is running."
                                                 osSchedule.getOrDefault(false) ->
                                                     "Windows reminder scheduled. Windows may defer it while the PC is asleep or you are signed out."
                                                 osSchedule.isSuccess ->
