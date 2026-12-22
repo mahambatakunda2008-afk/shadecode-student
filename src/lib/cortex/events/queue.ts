@@ -4,6 +4,7 @@ import { CortexEvent, CortexEventInput } from "@/lib/cortex/types";
 const STORAGE_KEY = "shadecode:cortex:event-queue";
 const BROWSER_EVENT = "shadecode:cortex:event";
 const DEDUPE_WINDOW_MS = 12_000;
+const QUEUE_LOCK_OWNER = "shadecode-cortex-event-queue";
 
 interface EventQueueState {
   events: CortexEvent[];
@@ -107,19 +108,21 @@ export function enqueueCortexEvent(input: CortexEventInput): Promise<void> {
   assertOwner(input.userId);
   const nextEvent = createCortexEvent(input);
   return withAccountDataWriteLock(input.userId, async () => {
-    const state = readStateStrict();
-    const alreadyQueued = state.events.some((event) => event.userId === nextEvent.userId && event.id === nextEvent.id);
-    if (alreadyQueued) return;
-    const nextFingerprint = buildEventFingerprint(nextEvent);
-    const duplicate = state.events.some((event) => {
-      const createdAt = new Date(event.createdAt).getTime();
-      return event.userId === nextEvent.userId &&
-        Date.now() - createdAt < DEDUPE_WINDOW_MS &&
-        buildEventFingerprint(event) === nextFingerprint;
+    await withAccountDataWriteLock(QUEUE_LOCK_OWNER, async () => {
+      const state = readStateStrict();
+      const alreadyQueued = state.events.some((event) => event.userId === nextEvent.userId && event.id === nextEvent.id);
+      if (alreadyQueued) return;
+      const nextFingerprint = buildEventFingerprint(nextEvent);
+      const duplicate = state.events.some((event) => {
+        const createdAt = new Date(event.createdAt).getTime();
+        return event.userId === nextEvent.userId &&
+          Date.now() - createdAt < DEDUPE_WINDOW_MS &&
+          buildEventFingerprint(event) === nextFingerprint;
+      });
+      if (duplicate) return;
+      writeState({ events: [...state.events, nextEvent].slice(-50) });
+      window.dispatchEvent(new CustomEvent<CortexEvent>(BROWSER_EVENT, { detail: nextEvent }));
     });
-    if (duplicate) return;
-    writeState({ events: [...state.events, nextEvent].slice(-50) });
-    window.dispatchEvent(new CustomEvent<CortexEvent>(BROWSER_EVENT, { detail: nextEvent }));
   }).then(() => undefined).catch(() => undefined);
 }
 
@@ -133,13 +136,15 @@ export function clearQueuedCortexEvents(userId: string, processedIds?: string[])
   assertOwner(userId);
   if (!isBrowser()) return Promise.resolve();
   return withAccountDataWriteLock(userId, async () => {
-    const state = readStateStrict();
-    const remaining = state.events.filter((event) => {
-      if (event.userId !== userId) return true;
-      if (!processedIds || processedIds.length === 0) return false;
-      return !processedIds.includes(event.id);
+    await withAccountDataWriteLock(QUEUE_LOCK_OWNER, async () => {
+      const state = readStateStrict();
+      const remaining = state.events.filter((event) => {
+        if (event.userId !== userId) return true;
+        if (!processedIds || processedIds.length === 0) return false;
+        return !processedIds.includes(event.id);
+      });
+      writeState({ events: remaining });
     });
-    writeState({ events: remaining });
   }).then(() => undefined).catch(() => undefined);
 }
 
@@ -147,20 +152,22 @@ export function clearQueuedCortexEvents(userId: string, processedIds?: string[])
  * Called by account erasure only after its durable marker and exclusive lock
  * are active. The shared queue is retained if any record cannot be attributed.
  */
-export function clearCortexEventQueueForOwner(userId: string): number {
+export async function clearCortexEventQueueForOwner(userId: string): Promise<number> {
   assertOwner(userId);
   if (!isAccountErasurePending(userId)) {
     throw new Error("Cortex event queue cleanup requires the active account-erasure barrier");
   }
   if (!isBrowser()) throw new Error("Browser storage is unavailable for Cortex event queue cleanup");
-  const state = readStateStrict();
-  const owned = state.events.filter((event) => event.userId === userId).length;
-  const remaining = state.events.filter((event) => event.userId !== userId);
-  writeState({ events: remaining });
-  if (readStateStrict().events.some((event) => event.userId === userId)) {
-    throw new Error("Cortex event queue cleanup could not be verified");
-  }
-  return owned;
+  return withAccountDataWriteLock(QUEUE_LOCK_OWNER, async () => {
+    const state = readStateStrict();
+    const owned = state.events.filter((event) => event.userId === userId).length;
+    const remaining = state.events.filter((event) => event.userId !== userId);
+    writeState({ events: remaining });
+    if (readStateStrict().events.some((event) => event.userId === userId)) {
+      throw new Error("Cortex event queue cleanup could not be verified");
+    }
+    return owned;
+  });
 }
 
 export function subscribeToCortexEvents(listener: (event: CortexEvent) => void) {
