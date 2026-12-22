@@ -461,11 +461,13 @@ internal fun DesktopStudyPlanner(
                                 }
                                             }
                                             message = when {
-                                                windowsReminderScheduler == null || !backgroundNotificationsEnabled ->
+                                                windowsReminderScheduler == null ->
+                                                    "Reminder saved locally. It will appear while Shadecode Student is running."
+                                                !backgroundNotificationsEnabled ->
                                                     "Reminder saved locally. Windows notifications are off; it will appear while Shadecode Student is running."
                                                 osSchedule.getOrDefault(false) ->
                                                     "Windows reminder scheduled. Windows may defer it while the PC is asleep or you are signed out."
-                                                osSchedule.isSuccess ->
+                                                osSchedule.isSuccess && remindAt <= now ->
                                                     "Reminder saved locally. It is due now and will be surfaced while Shadecode Student is running."
                                                 else ->
                                                     "Reminder saved locally, but Windows could not schedule its background notification. It will still be checked while the app is running."
