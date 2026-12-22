@@ -46,7 +46,6 @@ The following formats do not carry a trustworthy account owner. They must not be
 - Browser-managed backups outside the application's verified ownership boundary.
 - Legacy ownerless StudySpace work objects and sessions remain preserved; new records are owner-scoped.
 - Legacy ownerless ShadeNet research-memory records remain preserved; new records are owner-scoped. The shared content-hash resource cache remains because it is not a learner saved-research record.
-- Cortex runtime localStorage cache: `shadecode:cortex:cache` is one global key. The cache API accepts opaque keys and the full producer/consumer key flow has not yet been traced; preserve it pending call-site review.
 - Cortex event queue: `shadecode:cortex:event-queue` is a shared key containing events with `userId`. The queue has an exact-owner filter/clear helper, but the account-erasure coordinator does not yet call it. Preserve pending a barrier-safe integration so events cannot be re-enqueued during erasure.
 
 A separate review-and-import flow is required before any ownerless project or learning data can be attached to an account.
@@ -66,7 +65,7 @@ The primary durable sync path in `src/lib/offline/mutationQueue.ts` is a differe
 ## Remaining audit work
 
 1. Complete a repository-wide call-site trace for the legacy `syncQueue.ts` exports, including dynamic imports and indirect re-exports.
-2. Account-scope the browser Cortex runtime cache and verify exact-owner cleanup with CI; server-process memory remains outside browser-local erasure.
+2. Verify exact-owner browser Cortex runtime cache cleanup with CI; server-process memory remains outside browser-local erasure.
 3. Integrate Cortex event-queue cleanup only after enqueue operations are protected against concurrent writes during erasure; its records already carry `userId`.
 4. ShadeNet's IndexedDB collision is now addressed on this branch by schema version 4. Content resources and binary downloads use separate stores with their correct key paths. The upgrade copies legacy records by shape into the appropriate new store and leaves the original ambiguous `resources` store intact. The migration still needs CI/runtime verification against both historical schema shapes.
 5. Verify the owner-aware StudySpace and ShadeNet call-site changes with the next CI run; source-level API alignment is implemented, but no passing build has yet confirmed it.
@@ -80,7 +79,8 @@ When ownership is ambiguous, preserve the record and report the unresolved bound
 ## Cortex queue/cache call-site trace update (2026-12-22)
 
 - The Cortex event queue is written through `enqueueCortexEvent`, exposed by `emitCortexEvent` in `src/lib/cortex/events/emit.ts`. The queue write remains synchronous and uses the shared `shadecode:cortex:event-queue` localStorage key. Its events carry `userId`, but no account write barrier is used yet.
-- The runtime cache in `src/lib/cortex/runtime/cache.ts` uses the single `shadecode:cortex:cache` key. Its API accepts opaque caller-supplied keys, and the existing unit test only proves that distinct caller-provided scopes produce distinct keys. That does not establish that all production callers include a trustworthy owner ID.
-- GitHub code-search requests for the queue exports and runtime cache key returned zero matches with `incomplete_results: true`. The repository tree confirms the event emitter and queue modules, but the available search result is insufficient to certify a complete producer/consumer trace, including indirect exports and dynamic imports.
-- **Decision:** leave both stores untouched and report them unresolved. Do not add selective cleanup, change the synchronous event API, or infer ownership until a complete source trace and barrier-safe write design are verified.
+- The runtime cache producer/consumer trace identified `src/lib/cortex/runtime/ai-gateway.ts` as the browser cache consumer. Both supported request types construct scopes containing the exact `userId`; the gateway now rejects blank or whitespace-padded IDs. Browser writes use the shared account write barrier, reads fail closed while erasure is pending, and `clearCortexRuntimeCacheForOwner` removes and verifies only the exact owner's known request-type prefixes. A test covers preservation of another user's keys.
+- The runtime cache also has a server-process in-memory map. It is keyed by the same user-scoped cache key but cannot be reached by browser-local erasure; it is ephemeral process memory and remains outside this local coordinator.
+- GitHub code-search requests for the event queue exports returned zero matches with `incomplete_results: true`. The repository tree confirms the event emitter and queue modules, but the available search result is insufficient to certify a complete producer/consumer trace, including indirect exports and dynamic imports.
+- **Decision:** the browser runtime cache now has exact-owner cleanup; keep the Cortex event queue untouched and unresolved until enqueue writes participate in the account-erasure barrier.
 - The previous CI failure was one stale ShadeNet source-contract assertion that expected the owner index in `store.ts` after schema ownership moved to `database.ts`; the latest branch updates that assertion. The new Cortex runtime cache changes and ShadeNet v4 migration still require fresh CI verification.
