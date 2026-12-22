@@ -56,6 +56,7 @@ export interface LocalAccountErasureReport {
   markingResourceReviewDrafts: number | null;
   cachedVerifyResults: number | null;
   verifyLearnerModelCleared: boolean;
+  cortexLearnerMemoryV2Cleared: boolean;
   examWorkspaceCacheCleared: boolean;
   examPaperBlobs: number | null;
   studySpace: { work: number; sessions: number } | null;
@@ -64,6 +65,17 @@ export interface LocalAccountErasureReport {
   serviceWorkerCachesCleared: boolean;
   failures: string[];
   unresolvedStores: string[];
+}
+
+function clearCortexLearnerMemoryV2(userId: string): boolean {
+  if (typeof window === "undefined") return false;
+  const key = `shadecode:cortex:learner-memory:v2:${userId}`;
+  try {
+    window.localStorage.removeItem(key);
+    return window.localStorage.getItem(key) === null;
+  } catch {
+    return false;
+  }
 }
 
 function clearExamWorkspaceCache(userId: string): boolean {
@@ -88,7 +100,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
   // to finish before any owner-scoped data is removed.
   await offlineSync.pauseForAccountErasure(userId);
 
-  const [localFirstResult, mutationResult, offlineResult, cortexResult, cortexRuntimeCacheResult, learningEventLocalResult, lessonActivityResult, verifyLearningOutboxResult, cortexEventQueueResult, dashboardResult, projectResult, offlineProjectResult, recoveryResult, projectCacheResult, genericProjectResult, baselineResult, verifyArtifactsResult, importedResourcesResult, reviewDraftsResult, cachedResultsResult, learnerModelResult, examWorkspaceResult, examPaperBlobsResult, studySpaceResult, shadeNetResearchResult, workerResult] = await Promise.allSettled([
+  const [localFirstResult, mutationResult, offlineResult, cortexResult, cortexRuntimeCacheResult, learningEventLocalResult, lessonActivityResult, verifyLearningOutboxResult, cortexEventQueueResult, dashboardResult, projectResult, offlineProjectResult, recoveryResult, projectCacheResult, genericProjectResult, baselineResult, verifyArtifactsResult, importedResourcesResult, reviewDraftsResult, cachedResultsResult, learnerModelResult, cortexLearnerMemoryV2Result, examWorkspaceResult, examPaperBlobsResult, studySpaceResult, shadeNetResearchResult, workerResult] = await Promise.allSettled([
     localFirstDB.clearUser(userId),
     mutationQueue.clearOwner(userId),
     offlineStorage.clearUser(userId),
@@ -110,6 +122,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
     clearMarkingResourceReviewDrafts(userId),
     clearCachedVerifyResults(userId),
     Promise.resolve().then(() => clearVerifyLearnerModel(userId)),
+    Promise.resolve().then(() => clearCortexLearnerMemoryV2(userId)),
     Promise.resolve().then(() => clearExamWorkspaceCache(userId)),
     clearExamPaperBlobs(userId),
     clearStudySpaceOwner(userId),
@@ -141,6 +154,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
   const markingResourceReviewDrafts = reviewDraftsResult.status === "fulfilled" ? reviewDraftsResult.value : null;
   const cachedVerifyResults = cachedResultsResult.status === "fulfilled" ? cachedResultsResult.value : null;
   const verifyLearnerModelCleared = learnerModelResult.status === "fulfilled" && learnerModelResult.value;
+  const cortexLearnerMemoryV2Cleared = cortexLearnerMemoryV2Result.status === "fulfilled" && cortexLearnerMemoryV2Result.value;
   const examWorkspaceCacheCleared = examWorkspaceResult.status === "fulfilled" && examWorkspaceResult.value;
   const examPaperBlobs = examPaperBlobsResult.status === "fulfilled" ? examPaperBlobsResult.value : null;
   const studySpace = studySpaceResult.status === "fulfilled" ? studySpaceResult.value : null;
@@ -168,6 +182,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
   if (reviewDraftsResult.status === "rejected") failures.push(`Marking resource review cleanup: ${errorMessage(reviewDraftsResult.reason)}`);
   if (cachedResultsResult.status === "rejected") failures.push(`Verify result cache cleanup: ${errorMessage(cachedResultsResult.reason)}`);
   if (learnerModelResult.status === "rejected" || !verifyLearnerModelCleared) failures.push("Verify learner model cache was not confirmed cleared");
+  if (cortexLearnerMemoryV2Result.status === "rejected" || !cortexLearnerMemoryV2Cleared) failures.push("Cortex learner memory v2 was not confirmed cleared");
   if (examWorkspaceResult.status === "rejected" || !examWorkspaceCacheCleared) failures.push("Account-scoped exam workspace cache was not confirmed cleared");
   if (examPaperBlobsResult.status === "rejected") failures.push(`Original exam paper cleanup: ${errorMessage(examPaperBlobsResult.reason)}`);
   if (studySpaceResult.status === "rejected") failures.push(`StudySpace cleanup: ${errorMessage(studySpaceResult.reason)}`);
@@ -182,7 +197,6 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
     "Legacy recovery snapshots without an owner field are preserved; new owner-indexed snapshots are cleaned.",
     "Legacy Cortex Verify attempts in the v1 unowned store are preserved because their owner cannot be established.",
     "The legacy unscoped Cortex learner-memory key is preserved because its owner cannot be established.",
-    "The per-owner Cortex learner-memory v2 key introduced separately in PR #722 is not present in this branch yet; after that migration is integrated, exact-owner v2 cleanup must be added here. The unscoped v1 key remains preserved because its owner cannot be proven.",
     "Legacy ownerless StudySpace work and session records are preserved; new owner-indexed records are cleaned.",
     "Legacy ownerless ShadeNet research records are preserved; new owner-indexed research records are cleaned. Shared public resource-cache entries are retained.",
     "Records outside this browser origin remain out of scope.",
@@ -217,6 +231,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
     markingResourceReviewDrafts,
     cachedVerifyResults,
     verifyLearnerModelCleared,
+    cortexLearnerMemoryV2Cleared,
     examWorkspaceCacheCleared,
     examPaperBlobs,
     studySpace,
