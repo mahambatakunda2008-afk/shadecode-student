@@ -16,11 +16,11 @@ describe("ShadeNet saved research ownership", () => {
   });
   it("requires owner identity throughout the research-memory API", () => {
     const code = memory();
-    expect(code).toContain("saveResearchMemory(\\n  ownerId: string");
+    expect(code).toContain("saveResearchMemory(\n  ownerId: string");
     expect(code).toContain("listResearchMemory(ownerId: string)");
     expect(code).toContain("deleteResearchMemory(ownerId: string");
-    expect(code).toContain("searchResearchMemory(\\n  ownerId: string");
-    expect(code).toContain("buildResearchMemoryContext(\\n  ownerId: string");
+    expect(code).toContain("searchResearchMemory(\n  ownerId: string");
+    expect(code).toContain("buildResearchMemoryContext(\n  ownerId: string");
   });
   it("protects mutations and clears only saved research, not shared resources", () => {
     const code = source();
