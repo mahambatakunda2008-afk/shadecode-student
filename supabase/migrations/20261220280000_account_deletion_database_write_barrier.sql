@@ -775,7 +775,9 @@ set search_path = pg_catalog, public, auth, account_deletion_private
 as $fn$
 declare
   v_column text := tg_argv[0];
+  v_allow_authenticated boolean := coalesce(tg_argv[1],'false')='true';
   v_role text := coalesce(auth.role(),'');
+  v_actor uuid := auth.uid();
   v_old_owner uuid;
   v_owner uuid;
   v_frozen boolean;
@@ -799,7 +801,12 @@ begin
     end if;
   end if;
 
-  if v_role<>'service_role' then
+  if v_role='authenticated' then
+    if not v_allow_authenticated or v_actor is null or v_actor is distinct from v_owner
+       or not (public.has_role(v_actor,'teacher') or public.has_role(v_actor,'admin')) then
+      raise exception 'Authenticated reviewer must own the record and have a teacher or admin role';
+    end if;
+  elsif v_role<>'service_role' then
     raise exception 'Service role required';
   end if;
   if v_owner is null then return NEW; end if;
@@ -827,7 +834,13 @@ for each row execute function public.enforce_reviewer_identity_lifecycle_barrier
 
 drop trigger if exists content_reviewer_lifecycle_barrier on public.content_reviews;
 create trigger content_reviewer_lifecycle_barrier before insert or update on public.content_reviews
-for each row execute function public.enforce_reviewer_identity_lifecycle_barrier('reviewer_id');
+for each row execute function public.enforce_reviewer_identity_lifecycle_barrier('reviewer_id','true');
+
+-- The teacher-invite API uses the authenticated admin client. Fence creation
+-- by the creator identity; Auth FKs handle creator deletion and used_by nulling.
+drop trigger if exists teacher_invite_creator_lifecycle_barrier on public.teacher_invites;
+create trigger teacher_invite_creator_lifecycle_barrier before insert on public.teacher_invites
+for each row execute function public.enforce_reviewer_identity_lifecycle_barrier('created_by','true');
 
 drop trigger if exists exam_topic_reviewer_lifecycle_barrier on public.exam_question_topic_proposals;
 create trigger exam_topic_reviewer_lifecycle_barrier before insert or update on public.exam_question_topic_proposals
@@ -1011,7 +1024,7 @@ begin
      set reviewer_id=null,reviewer_label='Former reviewer'
    where reviewer_id=old.id;
   update public.content_reviews
-     set reviewer_id=null,reviewer_label='Former reviewer'
+     set reviewer_id=null,reviewer_label='Former reviewer',note=null
    where reviewer_id=old.id;
   update public.exam_question_topic_proposals
      set reviewer_id=null,reviewer_label='Former reviewer'
