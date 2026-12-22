@@ -126,6 +126,14 @@ $manifest = @"
                           Square44x44Logo="Assets\Square44x44Logo.png"
                           BackgroundColor="#0B1020" />
     </Application>
+    <Application Id="ShadecodeNotificationsBridge" Executable="app\windows-notifications\Shadecode.WindowsNotifications.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements AppListEntry="none"
+                          DisplayName="Shadecode Notifications Bridge"
+                          Description="Internal scheduled notification component"
+                          Square150x150Logo="Assets\Square150x150Logo.png"
+                          Square44x44Logo="Assets\Square44x44Logo.png"
+                          BackgroundColor="#0B1020" />
+    </Application>
   </Applications>
   <Capabilities>
     <rescap:Capability Name="runFullTrust" />
@@ -166,6 +174,10 @@ if (-not $identityNode -or
     throw "The packaged identity does not match the requested Store package inputs."
 }
 if (-not $appNode) { throw "The packaged application entry point is missing." }
+$bridgeNode = $validatedManifestXml.SelectSingleNode("/*[local-name()='Package']/*[local-name()='Applications']/*[local-name()='Application'][@Id='ShadecodeNotificationsBridge']")
+if (-not $bridgeNode -or $bridgeNode.GetAttribute("Executable") -ne "app\windows-notifications\Shadecode.WindowsNotifications.exe") {
+    throw "The hidden notification bridge application entry point is missing or misconfigured."
+}
 $packagedExe = $appNode.GetAttribute("Executable").Replace('\', [System.IO.Path]::DirectorySeparatorChar).Replace('/', [System.IO.Path]::DirectorySeparatorChar)
 if (-not (Test-Path (Join-Path $validationRoot $packagedExe) -PathType Leaf)) {
     throw "The application executable referenced by the package manifest is missing."
