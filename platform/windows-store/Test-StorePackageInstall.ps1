@@ -140,7 +140,7 @@ public class ApplicationActivationManager
 }
 "@
     Add-Type -TypeDefinition $activationSource
-    $activationManager = [ApplicationActivationManager]::new()
+    $activationManager = [IApplicationActivationManager][ApplicationActivationManager]::new()
     $bridgeAumid = "$($installedPackage.PackageFamilyName)!ShadecodeNotificationsBridge"
     $bridgeArguments = 'package-smoke "' + $bridgeResultPath + '"'
     [uint32]$bridgeProcessId = 0
