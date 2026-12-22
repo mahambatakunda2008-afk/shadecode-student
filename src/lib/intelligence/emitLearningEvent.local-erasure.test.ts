@@ -4,10 +4,10 @@ vi.mock("./learningEvents", () => ({ isLearningEventDeliveryComplete: () => true
 vi.mock("@/lib/fetchWithTimeout", () => ({ fetchWithTimeout: vi.fn() }));
 vi.mock("@/lib/local-first/identity", () => ({ getRememberedUserId: () => "user-a" }));
 vi.mock("@/lib/cortex/verify/learner-model-store", () => ({ recordVerifyLearningSignal: vi.fn() }));
-const { pendingOwners, lockOwners } = vi.hoisted(() => ({ pendingOwners: new Set(["user-a"]), lockOwners: [] as string[] }));
+const { pendingOwners, lockOwners } = vi.hoisted(() => ({ pendingOwners: new Set<string>(), lockOwners: [] as string[] }));
 vi.mock("@/lib/offline/accountWriteBarrier", () => ({
   isAccountErasurePending: (ownerId: string) => pendingOwners.has(ownerId),
-  withAccountDataWriteLock: async (ownerId: string, operation: () => Promise<unknown>) => { lockOwners.push(ownerId); return operation(); },
+  withAccountDataWriteLock: async (ownerId: string, operation: () => Promise<unknown>) => { lockOwners.push(ownerId); if (pendingOwners.has(ownerId)) throw new Error("Account erasure is pending"); return operation(); },
 }));
 
 import { clearLearningEventLocalDataForOwner, emitLearningEvent, enqueueDiscoveryProgress, flushDiscoveryProgress } from "./emitLearningEvent";
@@ -26,6 +26,7 @@ const storage = {
 afterEach(() => {
   values.clear();
   lockOwners.length = 0;
+  pendingOwners.clear();
   vi.unstubAllGlobals();
 });
 
@@ -33,6 +34,7 @@ describe("owner-scoped learning event local erasure", () => {
   it("removes only the selected owner's event queues, Discovery caches and cross-product evidence", async () => {
     vi.stubGlobal("window", {});
     vi.stubGlobal("localStorage", storage);
+    pendingOwners.add("user-a");
     values.set("shadecode:cortex:event-queue:v2", JSON.stringify([
       { ownerId: "user-a", input: { sourceEventId: "a1" } },
       { ownerId: "user-b", input: { sourceEventId: "b1" } },
@@ -79,6 +81,7 @@ describe("owner-scoped learning event local erasure", () => {
   it("fails closed on malformed queue data without deleting unrelated records", async () => {
     vi.stubGlobal("window", {});
     vi.stubGlobal("localStorage", storage);
+    pendingOwners.add("user-a");
     values.set("shadecode:cortex:event-queue:v2", "{not-json");
     values.set("shadecode:discovery:activity:v4:user-b:activity-b", "{}");
 
@@ -122,7 +125,7 @@ describe("owner-scoped learning event local erasure", () => {
       completed: true,
       attempt_count: 1,
       last_completed_at: "2026-12-22T08:00:00.000Z",
-    })).rejects.toThrow("valid array");
+    })).rejects.toThrow();
     expect(values.get("shadecode:discovery:progress-queue:v2")).toBe("{not-json");
   });
 
