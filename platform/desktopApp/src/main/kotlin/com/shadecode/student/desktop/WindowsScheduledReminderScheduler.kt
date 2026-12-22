@@ -21,6 +21,7 @@ internal class WindowsScheduledReminderScheduler(
     private val processRunner: (List<String>) -> Unit = ::runProcess,
     private val notificationBridgeExecutable: Path? = resolveNotificationBridgeExecutable(),
     private val bridgeProcessRunner: (List<String>) -> String = ::runBridgeProcess,
+    private val windowsPlatform: () -> Boolean = { System.getProperty("os.name").startsWith("Windows", ignoreCase = true) },
 ) {
     fun schedule(reminder: DesktopStudyReminder): Boolean {
         if (!isWindows() || reminder.remindAtEpochMillis <= System.currentTimeMillis()) return false
@@ -130,8 +131,7 @@ internal class WindowsScheduledReminderScheduler(
         }
     }
 
-    private fun isWindows(): Boolean =
-        System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
+    private fun isWindows(): Boolean = windowsPlatform()
 
     companion object {
         internal fun taskName(learnerId: String, sessionId: String): String {
