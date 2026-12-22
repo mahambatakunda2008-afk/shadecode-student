@@ -8,12 +8,12 @@ import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.security.MessageDigest
 
 /**
- * Schedules reminders with Windows Task Scheduler so delivery does not depend on
- * Shadecode Student remaining open. Delivery runs in the signed-in interactive
- * user's session and uses the Windows notification-area balloon API.
+ * Prefers the Store-packaged Windows App SDK scheduled-notification bridge.
+ * Unpackaged builds, or builds where the bridge cannot schedule, fall back to
+ * the experimental Task Scheduler notification-area helper.
  *
- * Windows may defer a missed task until the user signs in. Sleep, sign-out, Focus
- * Assist and notification settings remain controlled by Windows.
+ * Native scheduled notifications can be dropped when Windows is unavailable
+ * beyond its documented delivery window. Local reminders remain authoritative.
  */
 internal class WindowsScheduledReminderScheduler(
     private val dataDirectory: Path,
