@@ -8,7 +8,7 @@ import {
   toPrivateCrossProductSignal,
 } from "./crossProductEvidence";
 import { recordVerifyLearningSignal } from "@/lib/cortex/verify/learner-model-store";
-import { withAccountDataWriteLock } from "@/lib/offline/accountWriteBarrier";
+import { isAccountErasurePending, withAccountDataWriteLock } from "@/lib/offline/accountWriteBarrier";
 
 type LearningMetadata = Record<string, string | number | boolean | null>;
 export type LearningEventInput = {
@@ -50,16 +50,35 @@ let flushingDiscovery = false;
 
 function readQueue(): QueuedLearningEvent[] {
   if (typeof window === "undefined") return [];
-  try {
-    const parsed = JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]");
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((item): item is QueuedLearningEvent => Boolean(item?.ownerId && item?.input?.sourceEventId));
-  } catch { return []; }
+  const raw = localStorage.getItem(QUEUE_KEY);
+  if (!raw) return [];
+  const parsed: unknown = JSON.parse(raw);
+  if (!Array.isArray(parsed)) throw new Error("Learning-event queue is not a valid array");
+  for (const item of parsed) {
+    if (
+      !item ||
+      typeof item.ownerId !== "string" ||
+      !item.ownerId ||
+      item.ownerId.trim() !== item.ownerId ||
+      !item.input ||
+      typeof item.input !== "object" ||
+      typeof item.input.source !== "string" ||
+      typeof item.input.sourceEventId !== "string" ||
+      !item.input.sourceEventId
+    ) {
+      throw new Error("Learning-event queue contains an unrecognized record");
+    }
+  }
+  return parsed as QueuedLearningEvent[];
 }
 
 function writeQueue(queue: QueuedLearningEvent[]) {
   if (typeof window === "undefined") return;
-  try { localStorage.setItem(QUEUE_KEY, JSON.stringify(queue.slice(-MAX_QUEUE))); } catch {}
+  const serialized = JSON.stringify(queue.slice(-MAX_QUEUE));
+  localStorage.setItem(QUEUE_KEY, serialized);
+  if (localStorage.getItem(QUEUE_KEY) !== serialized) {
+    throw new Error("Learning-event queue write could not be verified");
+  }
 }
 
 async function enqueue(input: LearningEventInput, ownerId: string) {
@@ -75,16 +94,32 @@ async function enqueue(input: LearningEventInput, ownerId: string) {
 
 function readDiscoveryQueue(): QueuedDiscoveryProgress[] {
   if (typeof window === "undefined") return [];
-  try {
-    const parsed = JSON.parse(localStorage.getItem(DISCOVERY_QUEUE_KEY) || "[]");
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((item): item is QueuedDiscoveryProgress => Boolean(item?.userId && item?.activityId));
-  } catch { return []; }
+  const raw = localStorage.getItem(DISCOVERY_QUEUE_KEY);
+  if (!raw) return [];
+  const parsed: unknown = JSON.parse(raw);
+  if (!Array.isArray(parsed)) throw new Error("Discovery progress queue is not a valid array");
+  for (const item of parsed) {
+    if (
+      !item ||
+      typeof item.userId !== "string" ||
+      !item.userId ||
+      item.userId.trim() !== item.userId ||
+      typeof item.activityId !== "string" ||
+      !item.activityId
+    ) {
+      throw new Error("Discovery progress queue contains an unrecognized record");
+    }
+  }
+  return parsed as QueuedDiscoveryProgress[];
 }
 
 function writeDiscoveryQueue(queue: QueuedDiscoveryProgress[]) {
   if (typeof window === "undefined") return;
-  try { localStorage.setItem(DISCOVERY_QUEUE_KEY, JSON.stringify(queue.slice(-MAX_DISCOVERY_QUEUE))); } catch {}
+  const serialized = JSON.stringify(queue.slice(-MAX_DISCOVERY_QUEUE));
+  localStorage.setItem(DISCOVERY_QUEUE_KEY, serialized);
+  if (localStorage.getItem(DISCOVERY_QUEUE_KEY) !== serialized) {
+    throw new Error("Discovery progress queue write could not be verified");
+  }
 }
 
 
@@ -99,7 +134,10 @@ export async function clearLearningEventLocalDataForOwner(ownerId: string): Prom
   discoveryActivityCaches: number;
   crossProductEvidence: boolean;
 }> {
-  if (!ownerId) throw new Error("Learning-event erasure requires an exact owner ID");
+  if (!ownerId || ownerId.trim() !== ownerId) throw new Error("Learning-event erasure requires an exact owner ID");
+  if (!isAccountErasurePending(ownerId)) {
+    throw new Error("Learning-event erasure requires the active account-erasure barrier");
+  }
   if (typeof window === "undefined" || typeof localStorage === "undefined") {
     throw new Error("Browser storage is unavailable for learning-event erasure");
   }
