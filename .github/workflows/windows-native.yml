@@ -57,6 +57,12 @@ jobs:
       - name: Create Compose app image for Store packaging
         working-directory: platform
         run: gradle :desktopApp:createDistributable --no-daemon
+      - name: Set up .NET SDK for Windows notification bridge
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Build Windows scheduled notification bridge
+        run: dotnet publish platform/windows-notifications/WindowsNotifications.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishDir=platform/windows-notifications/publish/win-x64/
       - name: Build and validate CI-only MSIX package
         shell: pwsh
         run: |
