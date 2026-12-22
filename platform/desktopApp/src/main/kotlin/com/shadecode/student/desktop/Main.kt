@@ -45,6 +45,7 @@ private data class DesktopAppServices(
     val offlinePlannerStore: FileStudyPlanStore,
     val reminderStore: FileStudyReminderStore,
     val windowsReminderScheduler: WindowsScheduledReminderScheduler?,
+    val reminderPreferenceStore: WindowsReminderPreferenceStore,
     val credentialVault: ProtectedCredentialVault?,
     val sessionProvider: SupabaseDesktopSessionProvider?,
     val learningRepository: SupabaseDesktopLearningRepository?,
@@ -83,6 +84,7 @@ fun main() = application {
     val offlinePlannerStore = FileStudyPlanStore(dataDirectory.resolve("offline-planner"))
     val reminderStore = FileStudyReminderStore(dataDirectory.resolve("study-reminders"))
     val windowsReminderScheduler = if (isWindows) WindowsScheduledReminderScheduler(dataDirectory) else null
+    val reminderPreferenceStore = WindowsReminderPreferenceStore(dataDirectory.resolve("reminder-preferences"))
     val studyPlanRepository = sessionProvider?.let {
         runCatching {
             DesktopStudyPlanRepository(supabaseConfig.url, supabaseConfig.anonKey, it, studyPlanStore)
@@ -94,6 +96,7 @@ fun main() = application {
         offlinePlannerStore = offlinePlannerStore,
         reminderStore = reminderStore,
         windowsReminderScheduler = windowsReminderScheduler,
+        reminderPreferenceStore = reminderPreferenceStore,
         credentialVault = credentialVault,
         sessionProvider = sessionProvider,
         learningRepository = learningRepository,
@@ -343,6 +346,7 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
                         cloudRepository = services.studyPlanRepository,
                         reminderStore = services.reminderStore,
                         windowsReminderScheduler = services.windowsReminderScheduler,
+                        reminderPreferenceStore = services.reminderPreferenceStore,
                     )
                 }
                 if (workspaceLoading) {
