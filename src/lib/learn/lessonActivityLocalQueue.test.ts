@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const pendingOwners = new Set(["user-a"]);
+const pendingOwners = new Set<string>();
 const lockOwners: string[] = [];
 vi.mock("@/lib/offline/accountWriteBarrier", () => ({
   isAccountErasurePending: (ownerId: string) => pendingOwners.has(ownerId),
@@ -30,7 +30,6 @@ afterEach(() => {
   values.clear();
   lockOwners.length = 0;
   pendingOwners.clear();
-  pendingOwners.add("user-a");
   vi.unstubAllGlobals();
 });
 
@@ -80,6 +79,7 @@ describe("owner-scoped lesson activity queue", () => {
 
   it("clears only the exact owner's lesson queues while the erasure marker is active", () => {
     vi.stubGlobal("localStorage", storage);
+    pendingOwners.add("user-a");
     values.set("shadecode:lesson-activity:v1:user-a:lesson-1", "[]");
     values.set("shadecode:lesson-activity:v1:user-a:lesson-2", "[]");
     values.set("shadecode:lesson-activity:v1:user-ab:lesson-1", "[]");
@@ -92,6 +92,7 @@ describe("owner-scoped lesson activity queue", () => {
 
   it("blocks owner queue reads while erasure is pending", () => {
     vi.stubGlobal("localStorage", storage);
+    pendingOwners.add("user-a");
     values.set("shadecode:lesson-activity:v1:user-a:lesson-1", "[]");
 
     expect(readLessonActivityQueue("user-a", "lesson-1")).toEqual([]);
