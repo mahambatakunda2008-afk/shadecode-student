@@ -43,6 +43,7 @@ describe("owner-scoped learning event local erasure", () => {
       { userId: "user-b", activityId: "activity-b" },
       { legacy: true },
     ]));
+    values.set("shadecode:discovery:home:v3:user-a", "{\"activities\":[]}");
     values.set("shadecode:discovery:activity:v4:user-a:activity-a", "{}");
     values.set("shadecode:discovery:activity:v4:user-a:activity-b", "{}");
     values.set("shadecode:discovery:activity:v4:user-b:activity-a", "{}");
@@ -56,6 +57,7 @@ describe("owner-scoped learning event local erasure", () => {
       learningEvents: 1,
       discoveryProgress: 1,
       discoveryActivityCaches: 2,
+      discoveryHomeCacheCleared: true,
       crossProductEvidence: true,
     });
     expect(JSON.parse(values.get("shadecode:cortex:event-queue:v2")!)).toEqual([
@@ -66,6 +68,7 @@ describe("owner-scoped learning event local erasure", () => {
       { userId: "user-b", activityId: "activity-b" },
       { legacy: true },
     ]);
+    expect(values.has("shadecode:discovery:home:v3:user-a")).toBe(false);
     expect(values.has("shadecode:discovery:activity:v4:user-a:activity-a")).toBe(false);
     expect(values.has("shadecode:discovery:activity:v4:user-a:activity-b")).toBe(false);
     expect(values.has("shadecode:discovery:activity:v4:user-b:activity-a")).toBe(true);
