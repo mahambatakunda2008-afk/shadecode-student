@@ -17,7 +17,9 @@ internal class WindowsReminderPreferenceStore(private val root: Path) {
         require(learnerId.isNotBlank())
         val file = preferencePath(learnerId)
         if (!Files.isRegularFile(file)) return false
-        return JSONObject(Files.readString(file)).optBoolean("backgroundNotificationsEnabled", false)
+        return runCatching {
+            JSONObject(Files.readString(file)).optBoolean("backgroundNotificationsEnabled", false)
+        }.getOrDefault(false)
     }
 
     @Synchronized
