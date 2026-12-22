@@ -27,7 +27,7 @@ This is an implementation audit, not a claim that every browser-managed copy or 
 | ShadeNet shared resource cache | Content-hash keyed public/reference resources; no account ownership | Retained during account erasure because it is shared content cache, not learner research memory | Shared, not account-owned |
 | Offline papers | Exact owner argument and barrier-protected writes | Owner-scoped paper cleanup | Owner-scoped |
 | Dashboard read cache | Account ID embedded in each cache key: `shadecode:dashboard-cache:v1:<userId>:<slice>` | `clearDashboardCache(userId)` removes only exact-prefix keys | Owner-scoped |
-| Discovery home and activity caches | Account ID embedded in `shadecode:discovery:home:v3:<userId>` and `shadecode:discovery:activity:v4:<userId>:<activityId>` | Home-cache writes use the account barrier; reads fail closed during erasure; learning-event cleanup removes the exact home key and activity prefix | Owner-scoped |
+| Discovery home and activity caches | Account ID embedded in `shadecode:discovery:home:v3:<userId>` and `shadecode:discovery:activity:v4:<userId>:<activityId>` | Home-cache writes use the account barrier; home and activity-cache reads fail closed during erasure; learning-event cleanup removes the exact home key and activity prefix | Owner-scoped |
 | Project Studio local projects | `ownerId` field and IndexedDB owner indexes | Exact-owner cleanup in both Project Studio stores | Owner-scoped |
 | Project recovery snapshots | `ownerId` field and owner index | Exact-owner cleanup | Owner-scoped |
 | Generic local project records | Optional `ownerId`; new writes use exact owner | Exact-owner cleanup; legacy ownerless rows preserved | Forward migration |
