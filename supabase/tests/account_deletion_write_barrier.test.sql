@@ -132,6 +132,9 @@ insert into public.generated_course_approvals(id,draft_id,approved_by,notes) val
  ('58100000-0000-0000-0000-000000000001','58000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002','{"review":"A draft"}'),
  ('58100000-0000-0000-0000-000000000002','58000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','{"review":"A approved B draft"}'),
  ('58100000-0000-0000-0000-000000000003','58000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002','{"review":"B own approval"}');
+insert into public.teacher_invites(id,code_hash,note,created_by,expires_at,used_by,used_at) values
+ ('58800000-0000-0000-0000-000000000001','invite-A','A invite','10000000-0000-0000-0000-000000000001',now()+interval '1 day','10000000-0000-0000-0000-000000000002',now()),
+ ('58800000-0000-0000-0000-000000000002','invite-B','B invite','10000000-0000-0000-0000-000000000002',now()+interval '1 day','10000000-0000-0000-0000-000000000001',now());
 insert into public.content_reviews(id,question_id,bank,verdict,note,reviewer_id) values
  ('58400000-0000-0000-0000-000000000001','question-A','math','approved','A review note','10000000-0000-0000-0000-000000000001'),
  ('58400000-0000-0000-0000-000000000002','question-B','math','approved','B review note','10000000-0000-0000-0000-000000000002');
@@ -182,6 +185,17 @@ insert into public.roles(id,name) values
  ('59000000-0000-0000-0000-000000000001','student'),
  ('59000000-0000-0000-0000-000000000002','admin'),
  ('59000000-0000-0000-0000-000000000003','teacher');
+
+-- The teacher-review and admin-invite routes use an authenticated Supabase
+-- client. Confirm these writes remain valid through the lifecycle trigger.
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000004',false);
+select set_config('request.jwt.claim.role','authenticated',false);
+insert into public.content_reviews(id,question_id,bank,verdict,reviewer_id)
+values('58400000-0000-0000-0000-000000000004','question-admin','math','correct','10000000-0000-0000-0000-000000000004');
+insert into public.teacher_invites(id,code_hash,created_by,expires_at)
+values('58800000-0000-0000-0000-000000000004','invite-admin','10000000-0000-0000-0000-000000000004',now()+interval '1 day');
+select set_config('request.jwt.claim.sub','',false);
+select set_config('request.jwt.claim.role','service_role',false);
 insert into public.platform_institutions(id) values
  ('59100000-0000-0000-0000-000000000001'),
  ('59100000-0000-0000-0000-000000000002');
@@ -634,6 +648,28 @@ begin
   end;
 end $barrier$;
 
+-- Authenticated reviewer and invite writers must also be blocked after freeze.
+do $barrier$
+declare v_failed integer := 0;
+begin
+  insert into public.account_deletion_lifecycle(user_id,state)
+  values('10000000-0000-0000-0000-000000000004','frozen');
+  perform set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000004',false);
+  perform set_config('request.jwt.claim.role','authenticated',false);
+  begin
+    insert into public.content_reviews(id,question_id,bank,verdict,reviewer_id)
+    values('58400000-0000-0000-0000-000000000005','late-admin-question','math','correct','10000000-0000-0000-0000-000000000004');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  begin
+    insert into public.teacher_invites(id,code_hash,created_by,expires_at)
+    values('58800000-0000-0000-0000-000000000005','invite-frozen','10000000-0000-0000-0000-000000000004',now()+interval '1 day');
+  exception when others then if sqlerrm='Account is frozen' then v_failed:=v_failed+1; else raise; end if; end;
+  if v_failed<>2 then raise exception 'Expected two frozen authenticated reviewer/invite rejections, got %',v_failed; end if;
+  perform set_config('request.jwt.claim.sub','',false);
+  perform set_config('request.jwt.claim.role','service_role',false);
+  delete from public.account_deletion_lifecycle where user_id='10000000-0000-0000-0000-000000000004';
+end $barrier$;
+
 -- Service-role nullable-owner writers must also be blocked for frozen accounts.
 do $barrier$
 declare v_failed integer := 0;
@@ -826,6 +862,8 @@ begin
   if not exists(select 1 from public.platform_channel_identities where user_id='10000000-0000-0000-0000-000000000002' and external_user_id='external-B') then raise exception 'B WhatsApp identity was changed'; end if;
   if not exists(select 1 from public.platform_channel_link_codes where user_id='10000000-0000-0000-0000-000000000002' and code_digest='digest-B') then raise exception 'B WhatsApp link code was changed'; end if;
   if not exists(select 1 from public.platform_channel_message_receipts where id='56200000-0000-0000-0000-000000000003' and user_id is null) then raise exception 'Unlinked WhatsApp receipt was incorrectly removed'; end if;
+  if exists(select 1 from public.teacher_invites where id='58800000-0000-0000-0000-000000000001') then raise exception 'A creator-owned teacher invite survived Auth deletion'; end if;
+  if not exists(select 1 from public.teacher_invites where id='58800000-0000-0000-0000-000000000002' and created_by='10000000-0000-0000-0000-000000000002' and used_by is null) then raise exception 'B invite was removed or A redeemer attribution was not neutralized'; end if;
   if exists(select 1 from public.daily_focus where user_id='10000000-0000-0000-0000-000000000001') then raise exception 'A daily focus survived Auth deletion'; end if;
   if exists(select 1 from public.learning_events where user_id='10000000-0000-0000-0000-000000000001') then raise exception 'A learning events survived Auth deletion'; end if;
   if exists(select 1 from public.revisions where user_id='10000000-0000-0000-0000-000000000001') then raise exception 'A revisions survived Auth deletion'; end if;
@@ -846,7 +884,7 @@ begin
   if not exists(select 1 from public.generated_course_approvals where id='58100000-0000-0000-0000-000000000003' and approved_by='10000000-0000-0000-0000-000000000002') then raise exception 'B approval attribution was changed'; end if;
   if not exists(select 1 from public.curriculum_verification_events where id='58200000-0000-0000-0000-000000000001' and reviewer_id is null and reviewer_label='Former reviewer' and action='verified') then raise exception 'A curriculum verification event was not retained with neutral attribution'; end if;
   if not exists(select 1 from public.curriculum_verification_events where id='58200000-0000-0000-0000-000000000002' and reviewer_id='10000000-0000-0000-0000-000000000002') then raise exception 'B curriculum reviewer attribution was changed'; end if;
-  if not exists(select 1 from public.content_reviews where id='58400000-0000-0000-0000-000000000001' and reviewer_id is null and reviewer_label='Former reviewer' and verdict='approved') then raise exception 'A content review was not retained with neutral attribution'; end if;
+  if not exists(select 1 from public.content_reviews where id='58400000-0000-0000-0000-000000000001' and reviewer_id is null and reviewer_label='Former reviewer' and note is null and verdict='approved') then raise exception 'A content review was not retained with neutral attribution and note redaction'; end if;
   if not exists(select 1 from public.content_reviews where id='58400000-0000-0000-0000-000000000002' and reviewer_id='10000000-0000-0000-0000-000000000002') then raise exception 'B content review attribution was changed'; end if;
   if not exists(select 1 from public.exam_question_topic_proposals where id='58500000-0000-0000-0000-000000000001' and reviewer_id is null and reviewer_label='Former reviewer' and status='accepted') then raise exception 'A exam-topic proposal was not retained with neutral attribution'; end if;
   if not exists(select 1 from public.exam_question_topic_proposals where id='58500000-0000-0000-0000-000000000002' and reviewer_id='10000000-0000-0000-0000-000000000002') then raise exception 'B exam-topic proposal attribution was changed'; end if;
