@@ -72,3 +72,68 @@ A follow-up implementation is now committed on this PR:
 
 **Platform limitation:** this first implementation uses the Windows notification-area balloon mechanism, not a packaged-app Windows toast with Action Center history. Task Scheduler can defer a missed task until the user signs in, but it cannot guarantee delivery while the PC is powered off or override Windows notification suppression.
 
+
+
+## Follow-up validation on 2026-12-22
+
+**Validated commit:** `b0622ae9106982a4795661bde1088a115603a07f`  
+**Pull request:** [#717](https://github.com/mahambatakunda2008-afk/shadecode-student/pull/717)  
+**Result:** all six workflow runs completed successfully on this exact commit.
+
+| Area | Run | Result |
+|---|---:|---|
+| Android emulator install and launch | [50880546755](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/50880546755) | Passed |
+| Android release build and signing | [50880546812](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/50880546812) | Passed |
+| Windows native foundation and tests | [50880546839](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/50880546839) | Passed |
+| Windows Store-format MSIX package | [50880547653](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/50880547653) | Passed |
+| Offline navigation | [50880546761](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/50880546761) | Passed |
+| Web CI | [50880546703](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/50880546703) | Passed |
+
+### Android release artifact evidence
+
+The Android workflow executed all production signing steps, not just debug packaging:
+
+- Production keystore preparation completed.
+- Signed release APK and Play Store AAB build completed.
+- APK signature verification and AAB signature verification completed.
+- Package name, version code/name, minimum SDK and target SDK checks completed.
+- Signed APK, AAB and SHA-256 checksum artifacts were uploaded.
+
+Artifacts from run 50880546812:
+
+- `shadecode-student-android-release-4825` (signed APK, 84,970,713 bytes).
+- `shadecode-student-android-aab-4825` (Play Store bundle, 114,557,970 bytes).
+- `shadecode-student-android-checksums-4825` (SHA-256 manifest).
+- `shadecode-student-android-debug-4825` (debug APK).
+
+These are signed CI build artifacts. They have **not** been uploaded to Google Play, and the workflow did not publish a public GitHub release.
+
+### Windows artifact evidence
+
+Artifacts from Windows Native Foundation run 50880546839:
+
+- `shadecode-student-windows-foundation-357` (Windows distributable output).
+- `shadecode-student-msix-validation-357` (CI-only MSIX validation package).
+- `windows-local-learning-test-reports-357` (test reports).
+
+Artifact from Windows Store MSIX run 50880547653:
+
+- `shadecode-student-store-msix-0.0.0.1-x64` (unsigned Store-format MSIX).
+
+The Store-format artifact uses the workflow's CI fallback identity and version because this was a pull-request validation run. It is **not** the reserved production Partner Center identity and must not be submitted to the Store.
+
+### Artifact retention
+
+GitHub Actions reported the following expiry dates at validation time:
+
+- Android signed release APK, AAB and checksums: 2027-01-20.
+- Windows distributable: 2027-01-04.
+- Windows CI-only MSIX validation package: 2026-12-24.
+- Windows Store-format MSIX: 2027-01-04.
+- Android instrumentation report: 2026-12-28.
+
+Download and archive required release candidates before these dates. CI artifacts are temporary and are not a permanent distribution channel.
+
+### Current release decision
+
+The six automated workflows are green on the validated commit, including Android signed artifact generation. The PR remains draft and unmerged. Windows Task Scheduler reminder delivery remains experimental and requires interactive Windows verification; the production Store-native notification implementation is still outstanding. Physical-device acceptance, public store listings, Partner Center identity/certification, Google Play submission and public publication remain incomplete.
