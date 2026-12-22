@@ -189,6 +189,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
     "The old unscoped Project Studio localStorage key is preserved because its projects cannot be attributed safely to an account.",
     "Generic legacy IndexedDB records without an owner field are preserved.",
     "Browser-managed backups and copies outside this origin are not covered by this operation.",
+    "Encrypted cloud sync backups in Supabase Storage (`shadecode-backups/<userId>/latest.scsync`) are outside this browser-local coordinator and require separate server-side object-erasure verification.",
   ];
 
   return {
