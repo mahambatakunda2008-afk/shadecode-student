@@ -84,6 +84,13 @@ describe("owner-scoped local account erasure coordinator", () => {
     expect(code).toContain("if (!serviceWorkerCachesCleared) failures.push");
   });
 
+  it("integrates exact-owner Cortex event queue cleanup instead of reporting it unresolved", () => {
+    const code = source();
+    expect(code).toContain("clearCortexEventQueueForOwner(userId)");
+    expect(code).toContain("cortexEventQueueEvents");
+    expect(code).not.toContain("legacy synchronous Cortex event queue");
+  });
+
   it("documents data classes intentionally preserved when ownership is uncertain", () => {
     const code = source();
     for (const item of [
@@ -93,7 +100,6 @@ describe("owner-scoped local account erasure coordinator", () => {
       "legacy unscoped Cortex learner-memory key",
       "Generic legacy IndexedDB records",
       "Browser-managed backups",
-      "legacy synchronous Cortex event queue",
     ]) expect(code).toContain(item);
   });
 });
