@@ -61,3 +61,45 @@ The production Store identity, publisher certificate, Partner Center reservation
 **Do not describe this checkpoint as a public release or full feature parity.** PR #717 remains draft and unmerged. No production deployment, Microsoft Store submission or Google Play publication was performed by these validation runs.
 
 The successful automated checks establish a repeatable native build and packaging baseline. They do not establish full Windows feature parity, production backend readiness or real-learner acceptance.
+
+## Follow-up validation on 2026-12-22
+
+**Validated commit:** `e1eb31d20daebb49335b7290bb55e728ac46f55a`
+
+The Windows package test harness was corrected to call `IApplicationActivationManager.ActivateApplication` through a C# helper. The test now exercises activation of the packaged notification bridge under the installed package identity.
+
+| Area | Workflow run | Result |
+|---|---:|---|
+| Windows Native Foundation | [51063917668](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/51063917668) | Passed |
+| Windows Store-format MSIX | [51063917622](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/51063917622) | Passed |
+| General web CI | [51063917683](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/51063917683) | Passed |
+| Offline navigation | [51063917620](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/51063917620) | Passed |
+| Android emulator install and launch | [51063917599](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/51063917599) | Passed |
+| Android App packaging and checks | [51063917730](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/51063917730) | Passed |
+
+### Windows lifecycle evidence
+
+The Windows Native Foundation job completed all of these steps successfully:
+
+- Shared Kotlin tests and Windows local-learning storage tests.
+- Native Windows desktop compilation.
+- MSI and EXE packaging.
+- Windows notification bridge compilation and content smoke test.
+- CI-only MSIX creation and structural validation.
+- Temporary test signing and signature verification.
+- MSIX installation and main application launch.
+- Packaged notification bridge activation using its package identity.
+- Toast scheduling and cancellation confirmation.
+- Package uninstall and confirmation that the package was no longer registered.
+
+The job log explicitly reported:
+- `PASS: packaged notification bridge obtained package identity, scheduled a toast, and confirmed cancellation.`
+- `PASS: MSIX signed, signature verified, installed, and application process observed`
+- `PASS: MSIX package was removed and is no longer registered.`
+
+The Store-format workflow separately compiled and smoke-tested the bridge, built the unsigned x64 Store-format MSIX, structurally validated it, and uploaded it as a CI artifact.
+
+### Current boundary
+
+These checks validate the CI build/package lifecycle. They do not establish physical-device acceptance, complete Windows feature parity, production publisher identity, Microsoft Store certification or publication. PR #717 remains open, draft and unmerged. No production deployment or Store submission was performed.
+
