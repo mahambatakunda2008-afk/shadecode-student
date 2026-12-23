@@ -21,9 +21,15 @@ function currentMemoryKey(): string | null {
   return ownerId ? localLearnerMemoryKey(ownerId) : null;
 }
 
-export function clearLocalLearnerMemory(userId: string): void {
-  if (typeof window === "undefined" || !userId) return;
-  try { localStorage.removeItem(localLearnerMemoryKey(userId)); } catch {}
+export function clearLocalLearnerMemory(userId: string): boolean {
+  if (typeof window === "undefined" || !userId) return false;
+  try {
+    const key = localLearnerMemoryKey(userId);
+    localStorage.removeItem(key);
+    return localStorage.getItem(key) === null;
+  } catch {
+    return false;
+  }
 }
 
 const empty = (): LocalLearnerMemory => ({
