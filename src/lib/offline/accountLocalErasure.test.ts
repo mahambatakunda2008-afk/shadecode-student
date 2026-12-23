@@ -63,9 +63,10 @@ describe("owner-scoped local account erasure coordinator", () => {
     expect(code).toContain("clearMarkingResourceReviewDrafts(userId)");
     expect(code).toContain("clearCachedVerifyResults(userId)");
     expect(code).toContain("clearVerifyLearnerModel(userId)");
-    expect(code).toContain("Promise.resolve(false)");
+    expect(code).toContain('import { clearLocalLearnerMemory } from "@/lib/cortex/localLearnerMemory"');
+    expect(code).toContain("clearLocalLearnerMemory(userId)");
     expect(code).toContain("cortexLearnerMemoryV2Cleared");
-    expect(code).toContain("Cortex learner-memory v2 cleanup remains pending");
+    expect(code).not.toContain("Cortex learner-memory v2 cleanup remains pending");
     expect(code).toContain("clearExamWorkspaceCache(userId)");
     expect(code).toContain("clearExamPaperBlobs(userId)");
     expect(code).toContain("clearStudySpaceOwner(userId)");
@@ -101,7 +102,6 @@ describe("owner-scoped local account erasure coordinator", () => {
       "Legacy ownerless Project Studio records",
       "Legacy recovery snapshots",
       "legacy unscoped Cortex learner-memory key",
-      "Cortex learner-memory v2 cleanup remains pending",
       "Generic legacy IndexedDB records",
       "Browser-managed backups",
       "Encrypted cloud sync backups in Supabase Storage",
