@@ -22,7 +22,7 @@ The `shadecode_native` preferences store contains account-specific keys for:
 - lab notebook;
 - delivered-device-notification IDs.
 
-Learner-memory context is stored under a SHA-256-derived key based on account, subject and topic. The key itself does not reveal the account. Existing records have no owner index, so a deletion routine cannot safely identify old hashed entries by scanning key names alone. Future writes need a per-account index of the exact generated key names; legacy unindexed entries must remain unresolved until a safe ownership migration exists.
+Learner-memory context is stored under a SHA-256-derived key based on account, subject and topic. The key itself does not reveal the account. The current erasure branch now adds a per-account owner index for new writes and exposes a cleanup method that removes only the exact indexed key names. Old hashed records created before the index existed remain unindexed; they are counted and preserved because their owner cannot be reconstructed safely.
 
 The access token, refresh token, user ID and email are global keys in this DataStore because the app currently has one active session. They may only be cleared as part of erasing the matching active account, not as a broad preference-store wipe.
 
@@ -51,7 +51,7 @@ Neither referenced project directory or source file exists in the current `main`
 ## Required implementation gates
 
 1. Define a server-side account deletion request/status contract shared by Web and native clients. Client-side local wiping must not be presented as server-side account deletion.
-2. Implement Android owner-indexed learner-memory keys for new writes and document legacy unindexed records as unresolved.
+2. Complete the Android local-erasure coordinator and wire it to the owner-indexed learner-memory cleanup method; legacy unindexed records remain unresolved.
 3. Implement an Android local erasure coordinator with durable write/sync fencing, account-scoped WorkManager cancellation, verified DataStore cleanup, exact Room database closure/deletion, and a matching-account session check.
 4. Add Android tests for two accounts (erase A, preserve B), in-flight sync and enqueue races, worker restart, failed deletion verification, and legacy database/key preservation.
 5. Restore or create the Windows application/core project structure before implementing equivalent Windows local-data erasure and tests.
