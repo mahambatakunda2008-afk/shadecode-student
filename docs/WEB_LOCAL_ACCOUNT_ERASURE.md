@@ -10,7 +10,8 @@ Status: draft implementation on `feat/web-owner-scoped-erasure-primitives`, trac
 - `offlineStorage.clearUser(userId)` removes only rows from user-indexed stores and returns per-store counts.
 - `clearDashboardCache(userId)` removes only dashboard cache keys with the exact account prefix. Dashboard cache writes check the durable erasure marker first, so another same-origin tab cannot repopulate that account cache after erasure begins.
 - The service worker accepts `CLEAR_ACCOUNT_DATA`, removes private page, RSC, lesson-page, and lesson-asset caches while preserving the static app shell, and acknowledges success or failure.
-- `eraseAccountLocalData(userId)` coordinates these operations, returns counts and failures, and does not claim completion when service-worker cleanup is unconfirmed.
+- Cortex learner memory now uses an exact-owner v2 localStorage key. The coordinator clears only `shadecode:cortex:learner-memory:v2:<userId>` and verifies the key is absent; another account's key is preserved.
+- `eraseAccountLocalData(userId)` coordinates these operations, returns counts and failures, and does not claim completion when service-worker or Cortex memory cleanup is unconfirmed.
 
 ## Safety boundaries
 
@@ -19,7 +20,7 @@ Status: draft implementation on `feat/web-owner-scoped-erasure-primitives`, trac
 - The authenticated owner check is mandatory before cleanup starts.
 - Sync is paused before local cleanup. If cleanup is incomplete, the pause remains in place so the caller cannot silently resume syncing deleted data.
 - The private cache buckets are origin-wide, not partitioned per account. Clearing them can remove offline page/lesson caches for other accounts on the same browser, while retaining the generic static app shell.
-- No owner is inferred for legacy rows. Unowned offline records, local Project Studio records without an owner index, legacy recovery snapshots, unscoped Cortex memory, generic ownerless IndexedDB records, and browser-managed backups are preserved and reported as unresolved.
+- No owner is inferred for legacy rows. Unowned offline records, local Project Studio records without an owner index, legacy recovery snapshots, the legacy unscoped Cortex learner-memory v1 key, generic ownerless IndexedDB records, and browser-managed backups are preserved and reported as unresolved.
 - Owner-scoped writes through the local-first database, offline content storage, and mutation-queue enqueue path now use the shared barrier. This does not cover ownerless Project Studio/recovery stores, unknown direct IndexedDB writers, other browser profiles/devices, or external application contexts. A complete end-user flow also needs authenticated request/status UI and a documented retry/recovery experience.
 
 ## Validation
