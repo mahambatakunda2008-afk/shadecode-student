@@ -48,3 +48,20 @@ At the 2026-12-22 13:05 UTC sample:
 - Offline workflow serialization: `bdb02f661ea74d9cb445c077d315e139acb86199`
 - Global offline concurrency: `bdb02f661ea74d9cb445c077d315e139acb86199` (supersedes the earlier per-PR group)
 - QA-only E2E credentials: `f7b04b692761491cb8f20ba4e3d0d5c7d5bd1627`, `c07aa44c0bbc0b4643971485f5f88c5194e964fa`, `30dc7998092c52b350e5fad75922c31dd596a758`, `96653dfae263a8c3b45a8fc37e443e9a68c8eec8`, and mobile condition correction `fcb07261f896bdbe4745c2921444c2f3cc32ec95`.
+
+
+## Follow-up verification — 2026-12-23 07:21 UTC
+
+- The repository commit `45b2cd340a19ec80ce3117ffcf88d0642513f096` has successful `CI` and `Android App` workflow runs. The CI run's typecheck, lint, tests, build, and database contract jobs completed successfully. This does not yet prove the four authenticated browser workflows run with the new QA secrets.
+- Rechecked the offline-navigation and mobile-layout workflow definitions: both reference only the dedicated `E2E_QA_EMAIL` / `E2E_QA_PASSWORD` secrets for authenticated checks. Offline navigation has a single global concurrency group.
+- Project status remains `ACTIVE_HEALTHY`.
+- At 2026-12-23 07:21 UTC, `pg_stat_database` reported 805,501,133,159 cumulative temporary bytes and 281,239 temporary files, with 99.99927% block cache hit ratio. Compared with the 2026-12-22 13:05 UTC sample, this is an increase of about 4.86 GB and 1,854 files over approximately 18 hours. Both snapshots are cumulative counters since 2026-03-30, not the Supabase dashboard Disk I/O metric.
+- The 24-hour unified log sample contained 63,609 edge, 13,656 Auth, 3,465 PostgreSQL, 1,451 function, 1,435 PostgREST, 1,358 function-edge, 360 Auth-audit, and 130 Realtime entries. No log attributes contained the phrase `temporary file`. This is absence of matching log text, not proof that no temporary I/O occurred.
+- A current `pg_stat_activity` sample showed 13 idle client sessions, 2 extension sessions, and 1 active session; no wait event was reported for the active session.
+- The highest retained temporary-write statements still include curriculum aggregation statements with one call each (about 73s and 50s). Other high entries include catalog/metadata queries. The one-call curriculum entries are not evidence of recurring production workload; do not rewrite or index production tables based on these statistics alone.
+- Supabase's current issue checks also report warnings for leaked-password protection being disabled, 110 RLS init-plan findings, 27 authenticated-callable SECURITY DEFINER functions, one extension in the public schema, and 9 multiple-permissive-policy findings. These are separate review items, not established causes of the Disk I/O warning. Do not bulk-revoke function grants or rewrite RLS policies without reviewing each function's intended access contract.
+- No production schema, policies, student data, user credentials, or application query behaviour were changed during this follow-up.
+
+### Current blocker
+
+The actual Disk I/O usage/budget chart for the warning period is still not accessible through the connected database telemetry. A screenshot or exported time-series from the Supabase dashboard is required to identify whether the warning tracks temporary writes, reads, or another I/O source. Until then, avoid speculative production optimisations.
