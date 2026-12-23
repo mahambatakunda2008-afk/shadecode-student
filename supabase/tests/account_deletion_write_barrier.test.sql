@@ -275,6 +275,72 @@ begin
   end if;
 end $barrier$;
 
+-- Exercise the real conversation reply RPC, not only its source text.
+-- A is frozen. Replies in an A/B conversation must fail for either participant,
+-- while B must still be able to reply in a separate B/C conversation.
+reset role;
+insert into public.teacher_learner_conversations
+  (id,teacher_id,learner_id,subject,topic,status)
+values
+  ('59400000-0000-0000-0000-000000000001',
+   '10000000-0000-0000-0000-000000000001',
+   '10000000-0000-0000-0000-000000000002','Mathematics','A/B frozen pair','open'),
+  ('59400000-0000-0000-0000-000000000002',
+   '10000000-0000-0000-0000-000000000002',
+   '10000000-0000-0000-0000-000000000003','Physics','B/C active pair','open');
+
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+set role authenticated;
+do $barrier$
+declare v_rejected boolean:=false;
+begin
+  begin
+    perform public.reply_teacher_learner_conversation(
+      '59400000-0000-0000-0000-000000000001','A must not reply after freeze'
+    );
+  exception when others then
+    if sqlerrm='Account is frozen' then v_rejected:=true; else raise; end if;
+  end;
+  if not v_rejected then raise exception 'Frozen participant A was allowed to reply'; end if;
+end
+$barrier$;
+
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+do $barrier$
+declare v_rejected boolean:=false;
+begin
+  begin
+    perform public.reply_teacher_learner_conversation(
+      '59400000-0000-0000-0000-000000000001','B must not reply into frozen A history'
+    );
+  exception when others then
+    if sqlerrm='Account is frozen' then v_rejected:=true; else raise; end if;
+  end;
+  if not v_rejected then raise exception 'Active participant B was allowed to write into frozen A conversation'; end if;
+
+  perform public.reply_teacher_learner_conversation(
+    '59400000-0000-0000-0000-000000000002','B can still reply in active B/C conversation'
+  );
+end
+$barrier$;
+reset role;
+do $barrier$
+begin
+  if (select count(*) from public.teacher_learner_messages
+      where conversation_id='59400000-0000-0000-0000-000000000001')<>0 then
+    raise exception 'A/B frozen conversation received a new message';
+  end if;
+  if (select count(*) from public.teacher_learner_messages
+      where conversation_id='59400000-0000-0000-0000-000000000002'
+        and sender_id='10000000-0000-0000-0000-000000000002'
+        and body='B can still reply in active B/C conversation')<>1 then
+    raise exception 'Active B/C conversation reply was not persisted';
+  end if;
+end
+$barrier$;
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+
 -- Service-role writers cannot recreate a frozen account's relationship rows.
 select set_config('request.jwt.claim.sub','',false);
 select set_config('request.jwt.claim.role','service_role',false);
