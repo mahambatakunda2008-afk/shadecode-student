@@ -1,0 +1,58 @@
+# Native account-erasure audit (2026-12-23)
+
+Scope: read-only inspection of the Android client and the Windows client structure on `main`. This document records implementation gaps; it does not authorise deletion of production data or device data.
+
+## Android findings
+
+### Local database isolation
+
+- `NativeDatabase.get(context, accountId)` derives a SHA-256 account-specific database filename (`shadecode_student_<digest>.db`).
+- The Room database contains learner progress, pending sync rows, exam attempts/history and practice attempts. The subjects and lessons tables do not carry an account column because the database file itself is the account boundary.
+- The legacy shared database is deliberately left untouched because historical rows cannot safely be attributed to an account.
+- A correct account-erasure path must close and evict only the exact account's Room instance before deleting that account's database file. It must never delete the legacy shared database or another account's database.
+
+### DataStore account records
+
+The `shadecode_native` preferences store contains account-specific keys for:
+
+- cached profile, notifications and notification preferences;
+- cached tasks and timetable;
+- learner subject-name snapshots;
+- pending native sync operations;
+- lab notebook;
+- delivered-device-notification IDs.
+
+Learner-memory context is stored under a SHA-256-derived key based on account, subject and topic. The key itself does not reveal the account. Existing records have no owner index, so a deletion routine cannot safely identify old hashed entries by scanning key names alone. Future writes need a per-account index of the exact generated key names; legacy unindexed entries must remain unresolved until a safe ownership migration exists.
+
+The access token, refresh token, user ID and email are global keys in this DataStore because the app currently has one active session. They may only be cleared as part of erasing the matching active account, not as a broad preference-store wipe.
+
+### Sign-out is not account erasure
+
+- `NativeStore.clearSession()` intentionally removes credentials only and preserves cached academic data and offline queues.
+- The root sign-out callback separately cancels account notification sync and reminders, then clears the session. It does not erase Room or account-specific DataStore records.
+- `SessionStore` defines a second DataStore named `shadecode_session`; its usage must be traced before deletion work so no duplicate or legacy credentials survive.
+
+### Worker and notification fencing
+
+- `NativeSyncWorker` uses one global unique-work name (`shadecode-native-sync`) and checks the active session's account before processing each queued operation.
+- Notification sync has account-specific unique work names and can be cancelled for one account.
+- Reminder work can be cancelled by account tag.
+- A safe erasure coordinator must establish a durable local erasure barrier before cancelling work and clearing storage. Merely cancelling WorkManager is insufficient because an in-flight screen or enqueue path could schedule work again. The coordinator must wait for active work to stop, cancel the global sync lane (the app has one active session), cancel the target account's notification/reminder work, clear only target-owned DataStore keys, close/delete the target Room database, and clear the matching session last or under a guarded transaction. It must verify each step and report unresolved legacy stores.
+
+## Windows findings
+
+The repository's `windows/ShadecodeStudent.sln` references:
+
+- `windows/src/Shadecode.Student.Core/Shadecode.Student.Core.csproj`
+- `windows/src/Shadecode.Student.App/Shadecode.Student.App.csproj`
+
+Neither referenced project directory or source file exists in the current `main` tree. The only other Windows file is the calendar/time integration plan. Consequently, a Windows account-erasure implementation cannot yet be inspected or tested in this repository snapshot. The Windows client scaffold and its local storage/session architecture are prerequisites.
+
+## Required implementation gates
+
+1. Define a server-side account deletion request/status contract shared by Web and native clients. Client-side local wiping must not be presented as server-side account deletion.
+2. Implement Android owner-indexed learner-memory keys for new writes and document legacy unindexed records as unresolved.
+3. Implement an Android local erasure coordinator with durable write/sync fencing, account-scoped WorkManager cancellation, verified DataStore cleanup, exact Room database closure/deletion, and a matching-account session check.
+4. Add Android tests for two accounts (erase A, preserve B), in-flight sync and enqueue races, worker restart, failed deletion verification, and legacy database/key preservation.
+5. Restore or create the Windows application/core project structure before implementing equivalent Windows local-data erasure and tests.
+6. Do not claim cross-platform erasure complete until Web, Android and Windows each report verified local cleanup and the backend lifecycle independently confirms server-side cleanup.
