@@ -11,6 +11,25 @@ import kotlinx.coroutines.flow.first
 private val Context.nativeStore by preferencesDataStore(name = "shadecode_native")
 
 class NativeStore(private val context: Context) {
+    companion object {
+        internal fun learnerMemoryOwnerIndexKeyName(accountId: String): String {
+            require(accountId.isNotBlank()) { "A learner account is required for memory ownership." }
+            return "learner_memory_owner_index_$accountId"
+        }
+
+        internal fun learnerMemoryContextKeyName(accountId: String, subject: String, topic: String): String {
+            require(accountId.isNotBlank() && subject.isNotBlank() && topic.isNotBlank()) {
+                "Learner memory keys require an exact account, subject and topic."
+            }
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(
+                    listOf(accountId, subject.trim().lowercase(), topic.trim().lowercase())
+                        .joinToString("|").toByteArray(Charsets.UTF_8),
+                )
+                .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+            return "learner_memory_$digest"
+        }
+    }
     private val accessToken = stringPreferencesKey("access_token")
     private val refreshToken = stringPreferencesKey("refresh_token")
     private val userId = stringPreferencesKey("user_id")
@@ -275,24 +294,6 @@ class NativeStore(private val context: Context) {
         }.getOrDefault(emptyList())
     }
 
-
-    internal fun learnerMemoryOwnerIndexKeyName(accountId: String): String {
-        require(accountId.isNotBlank()) { "A learner account is required for memory ownership." }
-        return "learner_memory_owner_index_$accountId"
-    }
-
-    internal fun learnerMemoryContextKeyName(accountId: String, subject: String, topic: String): String {
-        require(accountId.isNotBlank() && subject.isNotBlank() && topic.isNotBlank()) {
-            "Learner memory keys require an exact account, subject and topic."
-        }
-        val digest = java.security.MessageDigest.getInstance("SHA-256")
-            .digest(
-                listOf(accountId, subject.trim().lowercase(), topic.trim().lowercase())
-                    .joinToString("|").toByteArray(Charsets.UTF_8),
-            )
-            .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
-        return "learner_memory_$digest"
-    }
 
     private fun learnerMemoryContextKey(accountId: String, subject: String, topic: String) =
         stringPreferencesKey(learnerMemoryContextKeyName(accountId, subject, topic))
