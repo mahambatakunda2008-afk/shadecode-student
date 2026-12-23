@@ -114,7 +114,7 @@ export async function eraseAccountLocalData(userId: string): Promise<LocalAccoun
     Promise.resolve().then(() => clearVerifyLearnerModel(userId)),
     // PR #722 owns the v2 migration; this branch still runs the legacy v1 module.
     // Do not report a no-op removal as proof that v2 memory is integrated/cleared.
-    Promise.resolve().then(() => { clearLocalLearnerMemory(userId); return true; }),
+    Promise.resolve().then(() => clearLocalLearnerMemory(userId)),
     Promise.resolve().then(() => clearExamWorkspaceCache(userId)),
     clearExamPaperBlobs(userId),
     clearStudySpaceOwner(userId),
