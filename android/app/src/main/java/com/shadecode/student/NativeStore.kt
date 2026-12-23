@@ -11,6 +11,25 @@ import kotlinx.coroutines.flow.first
 private val Context.nativeStore by preferencesDataStore(name = "shadecode_native")
 
 class NativeStore(private val context: Context) {
+    companion object {
+        internal fun learnerMemoryOwnerIndexKeyName(accountId: String): String {
+            require(accountId.isNotBlank()) { "A learner account is required for memory ownership." }
+            return "learner_memory_owner_index_$accountId"
+        }
+
+        internal fun learnerMemoryContextKeyName(accountId: String, subject: String, topic: String): String {
+            require(accountId.isNotBlank() && subject.isNotBlank() && topic.isNotBlank()) {
+                "Learner memory keys require an exact account, subject and topic."
+            }
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(
+                    listOf(accountId, subject.trim().lowercase(), topic.trim().lowercase())
+                        .joinToString("|").toByteArray(Charsets.UTF_8),
+                )
+                .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+            return "learner_memory_$digest"
+        }
+    }
     private val accessToken = stringPreferencesKey("access_token")
     private val refreshToken = stringPreferencesKey("refresh_token")
     private val userId = stringPreferencesKey("user_id")
@@ -277,14 +296,46 @@ class NativeStore(private val context: Context) {
 
 
     private fun learnerMemoryContextKey(accountId: String, subject: String, topic: String) =
-        stringPreferencesKey(
-            "learner_memory_" + java.security.MessageDigest.getInstance("SHA-256")
-                .digest(
-                    listOf(accountId, subject.trim().lowercase(), topic.trim().lowercase())
-                        .joinToString("|").toByteArray(Charsets.UTF_8),
-                )
-                .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') },
+        stringPreferencesKey(learnerMemoryContextKeyName(accountId, subject, topic))
+
+    /**
+     * Removes only learner-memory keys recorded in this account's explicit owner
+     * index. Older hashed keys without an index are preserved and counted because
+     * their owner cannot be reconstructed safely from the key name.
+     */
+    suspend fun clearIndexedLearnerMemoryContext(accountId: String): NativeLearnerMemoryCleanupResult {
+        require(accountId.isNotBlank()) { "A learner account is required for memory cleanup." }
+        var removed = 0
+        var unindexed = 0
+        val indexKey = stringPreferencesKey(learnerMemoryOwnerIndexKeyName(accountId))
+        context.nativeStore.edit { preferences ->
+            val indexedNames = runCatching {
+                val rows = JSONArray(preferences[indexKey] ?: "[]")
+                buildSet {
+                    for (index in 0 until rows.length()) {
+                        val name = rows.optString(index)
+                        if (name.matches(Regex("learner_memory_[a-f0-9]{64}"))) add(name)
+                    }
+                }
+            }.getOrDefault(emptySet())
+
+            indexedNames.forEach { name ->
+                val key = stringPreferencesKey(name)
+                if (preferences.contains(key)) {
+                    preferences.remove(key)
+                    removed += 1
+                }
+            }
+            unindexed = preferences.asMap().keys.count { key ->
+                key.name.matches(Regex("learner_memory_[a-f0-9]{64}")) && key.name !in indexedNames
+            }
+            preferences.remove(indexKey)
+        }
+        return NativeLearnerMemoryCleanupResult(
+            indexedKeysRemoved = removed,
+            unindexedLegacyKeysPreserved = unindexed,
         )
+    }
 
     suspend fun saveLearnerMemoryContext(
         accountId: String,
@@ -298,7 +349,19 @@ class NativeStore(private val context: Context) {
             .put("context", memoryContext.take(1800))
             .put("savedAtMillis", savedAtMillis)
             .toString()
-        context.nativeStore.edit { it[learnerMemoryContextKey(accountId, subject, topic)] = encoded }
+        val memoryKey = learnerMemoryContextKey(accountId, subject, topic)
+        val ownerIndexKey = stringPreferencesKey(learnerMemoryOwnerIndexKeyName(accountId))
+        context.nativeStore.edit { preferences ->
+            preferences[memoryKey] = encoded
+            val indexed = runCatching { JSONArray(preferences[ownerIndexKey] ?: "[]") }.getOrDefault(JSONArray())
+            val names = buildSet {
+                for (index in 0 until indexed.length()) indexed.optString(index).takeIf {
+                    it.matches(Regex("learner_memory_[a-f0-9]{64}"))
+                }?.let(::add)
+                add(memoryKey.name)
+            }
+            preferences[ownerIndexKey] = JSONArray(names.toList()).toString()
+        }
     }
 
     suspend fun readLearnerMemoryContext(
@@ -484,4 +547,10 @@ data class NativeLabNotebookEntry(
     val summary: String,
     val detail: String,
     val createdAt: Long,
+)
+
+
+data class NativeLearnerMemoryCleanupResult(
+    val indexedKeysRemoved: Int,
+    val unindexedLegacyKeysPreserved: Int,
 )

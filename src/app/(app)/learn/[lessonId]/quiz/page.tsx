@@ -734,119 +734,126 @@ export default function QuizPage() {
   }
 
   async function next() {
-    // Progression is allowed only after the selected answer is durably
-    // checkpointed and explicitly confirmed. This prevents Next racing the
-    // asynchronous IndexedDB write started by confirm().
-    if (selected === null || !confirmed || checkpointSaving || submitting) return;
-    const newAnswers = [...answers, selected];
-    if (current < questions.length - 1) {
-      const stepSaved = await saveCheckpoint(newAnswers, current + 1, null, false);
-      if (!stepSaved) {
-        setSubmissionError("This answer could not be saved yet. Try again before moving on.");
-        return;
-      }
-      setSubmissionError("");
-      setAnswers(newAnswers);
-      setCurrent(c => c + 1);
-      setSelected(null);
-      setConfirmed(false);
-      return;
-    }
-
-    if (offlinePractice) {
-      // Persist the completed answer set before showing results. A force-close
-      // after this point must reopen the same results, not restart the quiz.
-      const completedSaved = await saveCheckpoint(
-        answers,
-        current,
-        selected,
-        true,
-        questions,
-        true,
-      );
-      if (!completedSaved) {
-        setSubmissionError("Your final answer could not be saved. Keep this screen open and try again.");
-        return;
-      }
-      // The checkpoint stores prior answers plus the final selection separately
-      // so its cursor remains valid and can be restored after a restart.
-      const currentCheckpoint = await getQuizAttemptCheckpoint(quizUserId, lessonId).catch(() => null);
-      if (!currentCheckpoint) {
-        setSubmissionError("Your completed quiz could not be confirmed on this device. Please keep this screen open.");
-        return;
-      }
-      const completedAnswers = [...currentCheckpoint.answers, selected];
-      const completedCorrect = currentCheckpoint.questions.reduce(
-        (count, question, index) => count + (completedAnswers[index] === question.correctIndex ? 1 : 0),
-        0,
-      );
-      try {
-        await saveQuizAttemptResult(quizUserId, {
-          attemptId: quizAttemptIdRef.current,
-          lessonId,
-          questions: currentCheckpoint.questions,
-          answers: completedAnswers,
-          correct: completedCorrect,
-          total: currentCheckpoint.questions.length,
-          percentage: Math.round((completedCorrect / currentCheckpoint.questions.length) * 100),
-          offlinePractice: true,
-          completedAt: new Date().toISOString(),
-        });
-      } catch {
-        setSubmissionError("Your completed quiz is saved on this device. The result archive could not be written yet, so keep this result open before starting a retake.");
-        return;
-      }
-      setAnswers(completedAnswers);
-      setPhase("results");
-      return;
-    }
-
-    const checkpointSaved = await saveCheckpoint(answers, current, selected, true);
-    setSubmissionError(checkpointSaved ? "" : "Local recovery could not be saved. The server will still verify your answers if the connection is available.");
-    setSubmitting(true);
+    // Lock progression synchronously before the first asynchronous checkpoint
+    // write. This prevents rapid or repeated clicks from advancing the same
+    // confirmed answer more than once or racing a later checkpoint write.
+    if (selected === null || !confirmed || checkpointSaving || checkpointSavingRef.current || submitting) return;
+    checkpointSavingRef.current = true;
+    setCheckpointSaving(true);
     try {
-      const verifyReceiptId = getVerifyInterventionReceipt({ userId: quizUserId, subject: lessonSubject, topic: lessonTopic });
-      const submitBody = JSON.stringify({ attemptId: quizAttemptIdRef.current, answers: newAnswers, ...(verifyReceiptId ? { verifyInterventionReceiptId: verifyReceiptId } : {}) });
-      const sb = createClient();
-      const sessionResult = await sb.auth.getSession();
-      if (sessionResult.error || !sessionResult.data.session || sessionResult.data.session.user.id !== quizUserId) {
-        throw new Error("Your answers are saved on this device. Verified marking could not complete just now. Retry when ready.");
-      }
-      let submitSession = sessionResult.data.session;
-      if (submitSession.expires_at && submitSession.expires_at * 1000 <= Date.now() + 60_000) {
-        const refreshed = await sb.auth.refreshSession();
-        if (refreshed.error || !refreshed.data.session || refreshed.data.session.user.id !== quizUserId) {
-          throw new Error("Your answers are saved on this device. Verified marking is temporarily unavailable. Retry when ready.");
+      const newAnswers = [...answers, selected];
+      if (current < questions.length - 1) {
+        const stepSaved = await saveCheckpoint(newAnswers, current + 1, null, false);
+        if (!stepSaved) {
+          setSubmissionError("This answer could not be saved yet. Try again before moving on.");
+          return;
         }
-        submitSession = refreshed.data.session;
+        setSubmissionError("");
+        setAnswers(newAnswers);
+        setCurrent(c => c + 1);
+        setSelected(null);
+        setConfirmed(false);
+        return;
       }
-      setToken(submitSession.access_token);
-      const sendSubmission = (accessToken: string) => fetch("/api/learn/quiz/submit", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
-        body: submitBody,
-      });
-      let response = await sendSubmission(submitSession.access_token);
-      if (response.status === 401) {
-        const refreshed = await sb.auth.refreshSession();
-        if (refreshed.error || !refreshed.data.session || refreshed.data.session.user.id !== quizUserId) {
+  
+      if (offlinePractice) {
+        // Persist the completed answer set before showing results. A force-close
+        // after this point must reopen the same results, not restart the quiz.
+        const completedSaved = await saveCheckpoint(
+          answers,
+          current,
+          selected,
+          true,
+          questions,
+          true,
+        );
+        if (!completedSaved) {
+          setSubmissionError("Your final answer could not be saved. Keep this screen open and try again.");
+          return;
+        }
+        // The checkpoint stores prior answers plus the final selection separately
+        // so its cursor remains valid and can be restored after a restart.
+        const currentCheckpoint = await getQuizAttemptCheckpoint(quizUserId, lessonId).catch(() => null);
+        if (!currentCheckpoint) {
+          setSubmissionError("Your completed quiz could not be confirmed on this device. Please keep this screen open.");
+          return;
+        }
+        const completedAnswers = [...currentCheckpoint.answers, selected];
+        const completedCorrect = currentCheckpoint.questions.reduce(
+          (count, question, index) => count + (completedAnswers[index] === question.correctIndex ? 1 : 0),
+          0,
+        );
+        try {
+          await saveQuizAttemptResult(quizUserId, {
+            attemptId: quizAttemptIdRef.current,
+            lessonId,
+            questions: currentCheckpoint.questions,
+            answers: completedAnswers,
+            correct: completedCorrect,
+            total: currentCheckpoint.questions.length,
+            percentage: Math.round((completedCorrect / currentCheckpoint.questions.length) * 100),
+            offlinePractice: true,
+            completedAt: new Date().toISOString(),
+          });
+        } catch {
+          setSubmissionError("Your completed quiz is saved on this device. The result archive could not be written yet, so keep this result open before starting a retake.");
+          return;
+        }
+        setAnswers(completedAnswers);
+        setPhase("results");
+        return;
+      }
+  
+      const checkpointSaved = await saveCheckpoint(answers, current, selected, true);
+      setSubmissionError(checkpointSaved ? "" : "Local recovery could not be saved. The server will still verify your answers if the connection is available.");
+      setSubmitting(true);
+      try {
+        const verifyReceiptId = getVerifyInterventionReceipt({ userId: quizUserId, subject: lessonSubject, topic: lessonTopic });
+        const submitBody = JSON.stringify({ attemptId: quizAttemptIdRef.current, answers: newAnswers, ...(verifyReceiptId ? { verifyInterventionReceiptId: verifyReceiptId } : {}) });
+        const sb = createClient();
+        const sessionResult = await sb.auth.getSession();
+        if (sessionResult.error || !sessionResult.data.session || sessionResult.data.session.user.id !== quizUserId) {
           throw new Error("Your answers are saved on this device. Verified marking could not complete just now. Retry when ready.");
         }
-        submitSession = refreshed.data.session;
+        let submitSession = sessionResult.data.session;
+        if (submitSession.expires_at && submitSession.expires_at * 1000 <= Date.now() + 60_000) {
+          const refreshed = await sb.auth.refreshSession();
+          if (refreshed.error || !refreshed.data.session || refreshed.data.session.user.id !== quizUserId) {
+            throw new Error("Your answers are saved on this device. Verified marking is temporarily unavailable. Retry when ready.");
+          }
+          submitSession = refreshed.data.session;
+        }
         setToken(submitSession.access_token);
-        response = await sendSubmission(submitSession.access_token);
+        const sendSubmission = (accessToken: string) => fetch("/api/learn/quiz/submit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+          body: submitBody,
+        });
+        let response = await sendSubmission(submitSession.access_token);
+        if (response.status === 401) {
+          const refreshed = await sb.auth.refreshSession();
+          if (refreshed.error || !refreshed.data.session || refreshed.data.session.user.id !== quizUserId) {
+            throw new Error("Your answers are saved on this device. Verified marking could not complete just now. Retry when ready.");
+          }
+          submitSession = refreshed.data.session;
+          setToken(submitSession.access_token);
+          response = await sendSubmission(submitSession.access_token);
+        }
+        const result = await response.json();
+        if (!response.ok) throw new Error(result?.error || "Could not verify this quiz. Please retry.");
+        if (verifyReceiptId && result.verifyInterventionLinked === true) clearVerifyInterventionReceipt(quizUserId, verifyReceiptId);
+        await applyVerifiedResult(result, questions, newAnswers, quizUserId, lessonSubject, lessonTopic);
+        if (reviewSessionIdRef.current) {
+          try { sessionStorage.removeItem("shadecode:cortex:active-review:v1"); } catch {}
+        }
+      } catch (error) {
+        setSubmissionError(error instanceof Error ? error.message : "Could not verify this quiz. Please retry.");
+      } finally {
+        setSubmitting(false);
       }
-      const result = await response.json();
-      if (!response.ok) throw new Error(result?.error || "Could not verify this quiz. Please retry.");
-      if (verifyReceiptId && result.verifyInterventionLinked === true) clearVerifyInterventionReceipt(quizUserId, verifyReceiptId);
-      await applyVerifiedResult(result, questions, newAnswers, quizUserId, lessonSubject, lessonTopic);
-      if (reviewSessionIdRef.current) {
-        try { sessionStorage.removeItem("shadecode:cortex:active-review:v1"); } catch {}
-      }
-    } catch (error) {
-      setSubmissionError(error instanceof Error ? error.message : "Could not verify this quiz. Please retry.");
     } finally {
-      setSubmitting(false);
+      checkpointSavingRef.current = false;
+      setCheckpointSaving(false);
     }
   }
 

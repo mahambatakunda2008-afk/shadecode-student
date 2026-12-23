@@ -13,3 +13,11 @@ verify_jwt = true
 # unauthenticated/expired-session responses can retain the Cortex v1 envelope.
 [functions.cortex-chat]
 verify_jwt = false
+
+# Account-deletion request intake validates the user's bearer token again.
+[functions.request-account-deletion]
+verify_jwt = true
+
+# The queue handler authenticates with its dedicated worker secret.
+[functions.process-account-deletion-queue]
+verify_jwt = false
