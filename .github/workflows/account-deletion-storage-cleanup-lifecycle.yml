@@ -1,0 +1,56 @@
+name: Account deletion storage cleanup lifecycle contract
+
+on:
+  pull_request:
+    branches: [main, integration/account-erasure-clean-main]
+    paths:
+      - "supabase/migrations/20261220250000_teacher_tutorial_deletion_retention.sql"
+      - "supabase/migrations/20261221300000_account_deletion_storage_cleanup_lifecycle.sql"
+      - "supabase/tests/fixtures/account_deletion_teacher_tutorial_retention_schema.sql"
+      - "supabase/tests/account_deletion_storage_cleanup_lifecycle.test.sql"
+      - ".github/workflows/account-deletion-storage-cleanup-lifecycle.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: shadecode_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d shadecode_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Locate PostgreSQL client in service container
+        run: |
+          POSTGRES_CONTAINER="$(docker ps -q --filter ancestor=postgres:17 | head -n 1)"
+          test -n "$POSTGRES_CONTAINER"
+          echo "POSTGRES_CONTAINER=$POSTGRES_CONTAINER" >> "$GITHUB_ENV"
+      - name: Prepare pre-migration schema fixture
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
+            < supabase/tests/fixtures/account_deletion_teacher_tutorial_retention_schema.sql
+      - name: Apply teacher tutorial retention migration
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
+            < supabase/migrations/20261220250000_teacher_tutorial_deletion_retention.sql
+      - name: Apply storage cleanup lifecycle migration
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
+            < supabase/migrations/20261221300000_account_deletion_storage_cleanup_lifecycle.sql
+      - name: Verify storage cleanup lifecycle
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
+            < supabase/tests/account_deletion_storage_cleanup_lifecycle.test.sql
