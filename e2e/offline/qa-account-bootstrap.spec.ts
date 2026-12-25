@@ -13,9 +13,9 @@ test('bootstrap dedicated offline QA account and complete onboarding', async ({ 
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL(url => url.pathname === '/dashboard' || url.pathname === '/onboarding', { timeout: 8000 }).catch(() => undefined);
 
-  if (/\/dashboard|\/onboarding/.test(page.url())) {
+  if (page.url().includes('/dashboard') || page.url().includes('/onboarding')) {
     if (page.url().includes('/onboarding')) await completeOnboarding(page);
-    await expect(page).toHaveURL(/\/dashboard/);
+    await expect(page).toHaveURL(url => url.pathname === '/dashboard');
     return;
   }
 
@@ -25,8 +25,7 @@ test('bootstrap dedicated offline QA account and complete onboarding', async ({ 
   await page.locator('#signup-password').fill(password);
   await page.locator('#signup-confirm-password').fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
-
-  await page.waitForURL(/\/onboarding|\/auth\/verify|\/dashboard/, { timeout: 20000 }).catch(async () => {
+  await page.waitForURL(url => ['/onboarding', '/auth/verify', '/dashboard'].includes(url.pathname), { timeout: 20000 }).catch(async () => {
     const alert = page.getByRole('alert');
     const message = (await alert.count()) ? (await alert.first().innerText()).trim() : 'No signup response was rendered.';
     throw new Error('QA account signup failed: ' + message);
@@ -36,7 +35,7 @@ test('bootstrap dedicated offline QA account and complete onboarding', async ({ 
     throw new Error('Supabase created the QA account but requires email verification. Verify the message sent to E2E_QA_EMAIL, then rerun this workflow.');
   }
   if (page.url().includes('/onboarding')) await completeOnboarding(page);
-  await expect(page).toHaveURL(/\/dashboard/);
+  await expect(page).toHaveURL(url => url.pathname === '/dashboard');
 });
 
 async function completeOnboarding(page: import('@playwright/test').Page) {
@@ -48,5 +47,5 @@ async function completeOnboarding(page: import('@playwright/test').Page) {
   await page.getByRole('button', { name: /^Mathematics/ }).first().click();
   await page.getByRole('button', { name: /Continue/ }).click();
   await page.getByRole('button', { name: /Start learning/ }).click();
-  await expect(page).toHaveURL(/\/dashboard/, { timeout: 30000 });
+  await expect(page).toHaveURL(url => url.pathname === '/dashboard', { timeout: 30000 });
 }
