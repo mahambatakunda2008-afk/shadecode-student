@@ -106,6 +106,53 @@ test("tasks: add subject, add task and complete it offline; survives reload; syn
   }
 });
 
+test("timetable: plan saves offline, survives reload and syncs once after reconnect", async ({ page, context }) => {
+  test.setTimeout(180_000);
+  await signIn(page);
+  const stamp = clock();
+  const subject = `Offline timetable ${stamp}`;
+  const row: Record<string, unknown> = { page: "timetable offline save and reconnect" };
+  try {
+    await visitThenGoOffline(page, context, "/timetable");
+    await page.goto("/timetable", { waitUntil: "domcontentloaded" });
+
+    await page.getByLabel("Add a custom subject").fill(subject);
+    await page.getByRole("button", { name: "Add subject" }).click();
+    await expect(page.getByText(subject, { exact: true }).first()).toBeVisible({ timeout: 10_000 });
+    await page.getByRole("button", { name: /^Generate Schedule/ }).click();
+    await expect(page.getByText("Today's Plan")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(subject, { exact: true }).last()).toBeVisible();
+
+    await page.getByRole("button", { name: "Save Plan" }).click();
+    await expect(page.getByRole("button", { name: /Saved/ })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("alert")).toContainText("Saved on this device", { timeout: 10_000 });
+    row.savedOffline = "ok";
+
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(page.getByText("Today's Plan")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(subject, { exact: true }).last()).toBeVisible({ timeout: 10_000 });
+    row.recoveredAfterOfflineReload = "ok";
+
+    const syncResponse = page.waitForResponse(response => {
+      const request = response.request();
+      return new URL(response.url()).pathname.endsWith("/rest/v1/rpc/replace_own_timetable") &&
+        request.method() === "POST";
+    }, { timeout: 30_000 });
+    await context.setOffline(false);
+    const response = await syncResponse;
+    row.reconnectSyncStatus = response.status();
+    expect(response.ok(), "the deferred timetable RPC must succeed after reconnect").toBe(true);
+
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(page.getByText("Today's Plan")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(subject, { exact: true }).last()).toBeVisible({ timeout: 10_000 });
+    row.afterReconnect = "ok";
+  } finally {
+    results.push(row);
+    await context.setOffline(false).catch(() => undefined);
+  }
+});
+
 test("focus: timer starts and counts down offline", async ({ page, context }) => {
   test.setTimeout(180_000);
   await signIn(page);
