@@ -45,21 +45,21 @@ test.afterAll(() => fs.writeFileSync(`${OUT}/functionality.json`, JSON.stringify
 test.beforeEach(async ({ page }) => { page.on("dialog", (d) => void d.accept()); });
 
 async function dismissSurveyIfPresent(page: Page) {
-  // The survey is fetched asynchronously and can cover controls near the
-  // bottom of the mobile viewport. Give it a brief chance to appear, then
-  // dismiss it using its visible "Maybe later" action (or its close control).
-  const maybeLater = page.getByRole("button", { name: "Maybe later" });
+  // The in-app feedback survey can appear asynchronously and cover controls
+  // near the bottom of the mobile viewport. "Maybe later" is rendered as
+  // clickable text rather than an accessible button in the current UI.
+  const maybeLater = page.getByText("Maybe later", { exact: true });
   const close = page.getByRole("button", { name: "Dismiss survey" });
   await Promise.race([
-    maybeLater.waitFor({ state: "visible", timeout: 2500 }),
-    close.waitFor({ state: "visible", timeout: 2500 }),
+    maybeLater.waitFor({ state: "visible", timeout: 5000 }),
+    close.waitFor({ state: "visible", timeout: 5000 }),
   ]).catch(() => undefined);
   if (await maybeLater.isVisible().catch(() => false)) {
-    await maybeLater.click();
-    await expect(maybeLater).toBeHidden();
+    await maybeLater.click({ timeout: 5000 });
+    await expect(maybeLater).toBeHidden({ timeout: 5000 });
   } else if (await close.isVisible().catch(() => false)) {
-    await close.click();
-    await expect(close).toBeHidden();
+    await close.click({ timeout: 5000 });
+    await expect(close).toBeHidden({ timeout: 5000 });
   }
 }
 
