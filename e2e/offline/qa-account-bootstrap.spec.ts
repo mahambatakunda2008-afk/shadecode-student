@@ -11,7 +11,7 @@ test('bootstrap dedicated offline QA account and complete onboarding', async ({ 
   await page.getByLabel('Email').fill(email);
   await page.locator('#login-password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.waitForURL(/\\/dashboard|\\/onboarding/, { timeout: 8000 }).catch(() => undefined);
+  await page.waitForURL(url => url.pathname === '/dashboard' || url.pathname === '/onboarding', { timeout: 8000 }).catch(() => undefined);
 
   if (/\/dashboard|\/onboarding/.test(page.url())) {
     if (page.url().includes('/onboarding')) await completeOnboarding(page);
