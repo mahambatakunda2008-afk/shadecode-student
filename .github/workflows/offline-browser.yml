@@ -84,7 +84,11 @@ jobs:
           BASE_URL: ${{ github.event_name == 'pull_request' && 'http://127.0.0.1:3000' || inputs.base_url }}
           E2E_EMAIL: ${{ secrets.E2E_QA_EMAIL }}
           E2E_PASSWORD: ${{ secrets.E2E_QA_PASSWORD }}
-        run: npx playwright test e2e/offline --reporter=github,list --retries=0
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            npx playwright test e2e/offline/qa-account-bootstrap.spec.ts --reporter=github,list --retries=0
+          fi
+          npx playwright test e2e/offline --reporter=github,list --retries=0
 
       - name: Publish offline results
         if: always()
