@@ -12,6 +12,8 @@ declare
   v_finalized boolean;
   v_job record;
   v_reclaimed record;
+  v_extra record;
+  v_retry_at timestamptz;
 begin
   select * into v_claim
   from public.claim_exam_submission(v_user,v_attempt,v_hash);
@@ -53,6 +55,18 @@ begin
     raise exception 'Outbox failure acknowledgement did not update the job';
   end if;
 
+  select next_attempt_at into v_retry_at
+  from public.exam_completion_outbox
+  where id = v_job.id;
+  if v_retry_at is null or v_retry_at <= now() then
+    raise exception 'Failed job did not receive a future retry time';
+  end if;
+
+  if (select status from public.exam_completion_outbox where id=v_job.id) <> 'pending' then
+    raise exception 'Failed job did not return to pending state';
+  end if;
+
+  -- Make the retry eligible without waiting for the production backoff interval.
   update public.exam_completion_outbox
   set next_attempt_at = now() - interval '1 second'
   where id = v_job.id;
@@ -70,6 +84,24 @@ begin
 
   if public.finish_exam_completion_outbox(v_job.id,v_job.claim_token,null) then
     raise exception 'Stale worker token was incorrectly allowed to finalize';
+  end if;
+
+  if not exists (
+    select 1 from public.exam_completion_outbox
+    where id = v_reclaimed.id
+      and status = 'completed'
+      and completed_at is not null
+      and last_error is null
+  ) then
+    raise exception 'Successful retry did not persist the terminal completed state';
+  end if;
+
+  -- A completed job must never be returned to another worker.
+  select * into v_extra
+  from public.claim_exam_completion_outbox(10)
+  where attempt_id = v_attempt;
+  if v_extra.id is not null then
+    raise exception 'Completed outbox job was claimed again';
   end if;
 end $$;
 
