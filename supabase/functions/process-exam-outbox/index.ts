@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { acknowledgeFailedOutboxJob } from "./failure-acknowledgement.ts";
 
 type OutboxPayload = {
   eventId: string;
@@ -202,6 +203,7 @@ Deno.serve(async (request: Request) => {
 
     let completed = 0;
     let failed = 0;
+    let acknowledgementFailed = 0;
     for (const job of jobs ?? []) {
       try {
         await processJob(supabase, job);
@@ -213,13 +215,16 @@ Deno.serve(async (request: Request) => {
       } catch (error) {
         const message = error instanceof Error ? error.message : "Unknown outbox processing error";
         console.error("[exam-outbox] Job failed:", job.id, message);
-        await supabase.rpc("finish_exam_completion_outbox", {
-          p_id: job.id, p_claim_token: job.claim_token, p_error: message,
+        const acknowledged = await acknowledgeFailedOutboxJob({
+          finish: () => supabase.rpc("finish_exam_completion_outbox", {
+            p_id: job.id, p_claim_token: job.claim_token, p_error: message,
+          }),
         });
+        if (!acknowledged) acknowledgementFailed += 1;
         failed += 1;
       }
     }
-    return json({ claimed: jobs?.length ?? 0, completed, failed });
+    return json({ claimed: jobs?.length ?? 0, completed, failed, acknowledgementFailed });
   } catch (error) {
     console.error("[exam-outbox] Worker failed:", error);
     return json({ error: "Outbox processing failed." }, 500);
