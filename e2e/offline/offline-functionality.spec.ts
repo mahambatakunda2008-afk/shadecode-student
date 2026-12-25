@@ -133,6 +133,11 @@ test("timetable: plan saves offline, survives reload and syncs once after reconn
     await expect(page.getByText(subject, { exact: true }).last()).toBeVisible({ timeout: 10_000 });
     row.recoveredAfterOfflineReload = "ok";
 
+    let syncRequestCount = 0;
+    page.on("request", request => {
+      if (new URL(request.url()).pathname.endsWith("/rest/v1/rpc/replace_own_timetable") &&
+          request.method() === "POST") syncRequestCount += 1;
+    });
     const syncResponse = page.waitForResponse(response => {
       const request = response.request();
       return new URL(response.url()).pathname.endsWith("/rest/v1/rpc/replace_own_timetable") &&
@@ -142,6 +147,9 @@ test("timetable: plan saves offline, survives reload and syncs once after reconn
     const response = await syncResponse;
     row.reconnectSyncStatus = response.status();
     expect(response.ok(), "the deferred timetable RPC must succeed after reconnect").toBe(true);
+    await page.waitForTimeout(1500);
+    row.reconnectSyncRequests = syncRequestCount;
+    expect(syncRequestCount, "one saved timetable should be submitted exactly once").toBe(1);
 
     await page.reload({ waitUntil: "domcontentloaded" });
     await expect(page.getByText("Today's Plan")).toBeVisible({ timeout: 15_000 });
