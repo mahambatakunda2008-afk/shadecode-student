@@ -298,6 +298,9 @@ jobs:
         with:
           deno-version: v2.x
 
+      - name: Test exam outbox failure acknowledgement
+        run: deno test supabase/functions/process-exam-outbox/failure-acknowledgement_test.ts
+
       - name: Test speech synthesis request policy
         run: deno test supabase/functions/native-speech-synthesize/policy_test.ts
 
