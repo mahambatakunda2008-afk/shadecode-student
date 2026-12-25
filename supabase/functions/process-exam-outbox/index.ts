@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { acknowledgeFailedOutboxJob } from "./failure-acknowledgement.ts";
+import { processOutboxBatch } from "./process-batch.ts";
 
 type OutboxPayload = {
   eventId: string;
@@ -201,30 +202,24 @@ Deno.serve(async (request: Request) => {
       return json({ error: "Could not claim outbox jobs." }, 503);
     }
 
-    let completed = 0;
-    let failed = 0;
-    let acknowledgementFailed = 0;
-    for (const job of jobs ?? []) {
-      try {
-        await processJob(supabase, job);
-        const { data: finished, error } = await supabase.rpc("finish_exam_completion_outbox", {
-          p_id: job.id, p_claim_token: job.claim_token, p_error: null,
-        });
-        if (error || finished !== true) throw new Error(error?.message || "Outbox completion lease was lost");
-        completed += 1;
-      } catch (error) {
-        const message = error instanceof Error ? error.message : "Unknown outbox processing error";
-        console.error("[exam-outbox] Job failed:", job.id, message);
-        const acknowledged = await acknowledgeFailedOutboxJob({
-          finish: () => supabase.rpc("finish_exam_completion_outbox", {
-            p_id: job.id, p_claim_token: job.claim_token, p_error: message,
-          }),
-        });
-        if (!acknowledged) acknowledgementFailed += 1;
-        failed += 1;
-      }
-    }
-    return json({ claimed: jobs?.length ?? 0, completed, failed, acknowledgementFailed });
+    const batch = await processOutboxBatch({
+      jobs: jobs ?? [],
+      process: (job) => processJob(supabase, job),
+      finish: (job, errorMessage) => supabase.rpc("finish_exam_completion_outbox", {
+        p_id: job.id,
+        p_claim_token: job.claim_token,
+        p_error: errorMessage,
+      }),
+      acknowledgeFailure: (job, message) => acknowledgeFailedOutboxJob({
+        finish: () => supabase.rpc("finish_exam_completion_outbox", {
+          p_id: job.id,
+          p_claim_token: job.claim_token,
+          p_error: message,
+        }),
+      }),
+      onFailure: (job, message) => console.error("[exam-outbox] Job failed:", job.id, message),
+    });
+    return json(batch);
   } catch (error) {
     console.error("[exam-outbox] Worker failed:", error);
     return json({ error: "Outbox processing failed." }, 500);
