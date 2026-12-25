@@ -44,6 +44,14 @@ test.beforeAll(() => fs.mkdirSync(OUT, { recursive: true }));
 test.afterAll(() => fs.writeFileSync(`${OUT}/functionality.json`, JSON.stringify(results, null, 2)));
 test.beforeEach(async ({ page }) => { page.on("dialog", (d) => void d.accept()); });
 
+async function dismissSurveyIfPresent(page: Page) {
+  const dismiss = page.getByRole("button", { name: "Dismiss survey" });
+  if (await dismiss.isVisible().catch(() => false)) {
+    await dismiss.click();
+    await expect(dismiss).toBeHidden();
+  }
+}
+
 test("cold restart: remembered learner can reopen the app with the network disabled", async ({ page, context }) => {
   test.setTimeout(180_000);
   await signIn(page);
@@ -114,10 +122,12 @@ test("timetable: plan saves offline, survives reload and syncs once after reconn
   const row: Record<string, unknown> = { page: "timetable offline save and reconnect" };
   try {
     await visitThenGoOffline(page, context, "/timetable");
-    await page.goto("/timetable", { waitUntil: "domcontentloaded" });
-
-    await page.getByLabel("Add a custom subject").fill(subject);
-    await page.getByRole("button", { name: "Add subject" }).click();
+    const subjectInput = page.getByLabel("Add a custom subject");
+    await expect(subjectInput).toBeVisible({ timeout: 10_000 });
+    await subjectInput.fill(subject);
+    await subjectInput.press("Enter");
+    const generateButton = page.getByRole("button", { name: /^Generate Schedule/ });
+    await expect(generateButton).toBeEnabled({ timeout: 10_000 });
     await expect(page.getByText(subject, { exact: true }).first()).toBeVisible({ timeout: 10_000 });
     await page.getByRole("button", { name: /^Generate Schedule/ }).click();
     await expect(page.getByText("Today's Plan")).toBeVisible({ timeout: 10_000 });
@@ -271,6 +281,7 @@ test("lesson quiz: answers survive offline reload and verify after reconnect", a
       await page.getByRole("button", { name: "Retake" }).click();
     }
     await expect(answerGroup).toBeVisible({ timeout: 30_000 });
+    await dismissSurveyIfPresent(page);
     const questionCount = await page.getByRole("radio").count();
     if (questionCount !== 4) throw new Error(`Expected four answer options, found ${questionCount}`);
     row.quizLoadedOnline = "ok";
@@ -423,6 +434,7 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
           // click bypasses Playwright's actionability checks and can silently
           // do nothing while the option is temporarily disabled during a save.
           await expect(firstOption).toBeEnabled({ timeout: 15_000 });
+          await dismissSurveyIfPresent(page);
           await firstOption.click({ timeout: 15_000 });
         }
         // Answer selection is persisted asynchronously to IndexedDB. Do not
