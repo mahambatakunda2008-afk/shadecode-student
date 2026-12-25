@@ -45,10 +45,21 @@ test.afterAll(() => fs.writeFileSync(`${OUT}/functionality.json`, JSON.stringify
 test.beforeEach(async ({ page }) => { page.on("dialog", (d) => void d.accept()); });
 
 async function dismissSurveyIfPresent(page: Page) {
-  const dismiss = page.getByRole("button", { name: "Dismiss survey" });
-  if (await dismiss.isVisible().catch(() => false)) {
-    await dismiss.click();
-    await expect(dismiss).toBeHidden();
+  // The survey is fetched asynchronously and can cover controls near the
+  // bottom of the mobile viewport. Give it a brief chance to appear, then
+  // dismiss it using its visible "Maybe later" action (or its close control).
+  const maybeLater = page.getByRole("button", { name: "Maybe later" });
+  const close = page.getByRole("button", { name: "Dismiss survey" });
+  await Promise.race([
+    maybeLater.waitFor({ state: "visible", timeout: 2500 }),
+    close.waitFor({ state: "visible", timeout: 2500 }),
+  ]).catch(() => undefined);
+  if (await maybeLater.isVisible().catch(() => false)) {
+    await maybeLater.click();
+    await expect(maybeLater).toBeHidden();
+  } else if (await close.isVisible().catch(() => false)) {
+    await close.click();
+    await expect(close).toBeHidden();
   }
 }
 
@@ -129,7 +140,9 @@ test("timetable: plan saves offline, survives reload and syncs once after reconn
     const generateButton = page.getByRole("button", { name: /^Generate Schedule/ });
     await expect(generateButton).toBeEnabled({ timeout: 10_000 });
     await expect(page.getByText(subject, { exact: true }).first()).toBeVisible({ timeout: 10_000 });
-    await page.getByRole("button", { name: /^Generate Schedule/ }).click();
+    await dismissSurveyIfPresent(page);
+    await generateButton.evaluate(element => element.scrollIntoView({ block: "center" }));
+    await generateButton.click();
     await expect(page.getByText("Today's Plan")).toBeVisible({ timeout: 10_000 });
     await expect(page.getByText(subject, { exact: true }).last()).toBeVisible();
 
@@ -454,6 +467,8 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
       await expect(progression).toBeVisible({ timeout: 15_000 });
       await expect(progression).toBeEnabled({ timeout: 15_000 });
       const progressionLabel = (await progression.innerText()).trim();
+      await dismissSurveyIfPresent(page);
+      await progression.evaluate(element => element.scrollIntoView({ block: "center" }));
       if (progressionLabel.includes("Verify & See Results")) {
         await progression.click({ timeout: 10_000 });
         verifySubmitted = true;
