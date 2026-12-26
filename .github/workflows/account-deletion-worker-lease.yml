@@ -4,7 +4,10 @@ on:
   push:
     branches: [fix/account-deletion-outbox-fence]
     paths:
+      - "supabase/migrations/20261220290000_account_deletion_request_intake.sql"
       - "supabase/migrations/20261220300000_account_deletion_worker_leases.sql"
+      - "supabase/tests/fixtures/account_deletion_request_intake_schema.sql"
+      - "supabase/tests/account_deletion_request_intake.test.sql"
       - "supabase/tests/fixtures/account_deletion_worker_lease_schema.sql"
       - "supabase/tests/account_deletion_worker_lease.test.sql"
       - "supabase/functions/process-account-deletion-queue/index.ts"
@@ -65,6 +68,14 @@ jobs:
         run: |
           docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
             < supabase/tests/fixtures/account_deletion_worker_lease_schema.sql
+      - name: Apply request-intake migration
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
+            < supabase/migrations/20261220290000_account_deletion_request_intake.sql
+      - name: Verify authenticated request intake, idempotency, cooldown and owner isolation
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
+            < supabase/tests/account_deletion_request_intake.test.sql
       - name: Apply worker lease migration
         run: |
           docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
