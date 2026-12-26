@@ -7,7 +7,7 @@ name: Offline navigation checks
 # Run manually with an explicitly supplied web URL when a web build is intentionally under test.
 on:
   pull_request:
-    branches: [main]
+    branches: [main, fix/nonblocking-in-app-survey]
     paths:
       - "e2e/offline/**"
       - "e2e/survey.spec.ts"
