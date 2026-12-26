@@ -21,7 +21,7 @@ Android currently contains:
 - PCM validation and an app-owned native playback path.
 - A Flite JNI baseline retained as temporary integration evidence.
 
-The desktop client currently has no speech destination, synthesis runtime, voice-pack manager, or inline audio playback. Its Gradle module targets JVM 17 and currently packages Compose Desktop with MSI/EXE. No speech-native dependency is presently declared in the desktop module. The Android VITS adapter is real source code, but it is not evidence of an approved Shona model pack or Windows integration.
+The desktop client currently has no speech destination, synthesis runtime, voice-pack manager, or inline audio playback. A provider-neutral request/capability/PCM-stream contract and unit tests now exist in `DesktopNarrationContract.kt`; this is a domain boundary only, not a synthesis implementation. Its Gradle module targets JVM 17 and currently packages Compose Desktop with MSI/EXE. No speech-native dependency is presently declared in the desktop module. The Android VITS adapter is real source code, but it is not evidence of an approved Shona model pack or Windows integration.
 
 The Windows feature-parity register must therefore continue to say speech is not integrated until a complete vertical slice exists.
 
@@ -90,9 +90,9 @@ A successful JVM unit test or CI package build alone is not evidence that native
 
 ## 6. Sequencing
 
-1. Build a minimal Windows x64 runtime spike against the official TTS-enabled Sherpa-ONNX distribution; verify native loading, ABI, DLL dependencies, clean-machine behaviour and upstream checksums.
-2. Complete the binary dependency/licence inventory for the exact runtime archive and select a voice pack only after its weights, lexicon, tokens, source checkpoint and redistribution terms are independently verified. Do not select a language model based only on its marketing label.
-3. Define and test the desktop narration contract without coupling the UI to a specific provider.
+1. Build a minimal Windows x64 runtime spike against the official TTS-enabled Sherpa-ONNX distribution; verify native loading, ABI, DLL dependencies, clean-machine behaviour and upstream checksums. The pinned archive download/checksum step is currently slow in CI and has not completed.
+2. Define and test the provider-neutral desktop narration request, capability and bounded PCM stream contract. **Implemented as a contract and unit tests only; no provider or UI is connected.**
+3. Complete the binary dependency/licence inventory for the exact runtime archive and select a voice pack only after its weights, lexicon, tokens, source checkpoint and redistribution terms are independently verified. Do not select a language model based only on its marketing label.
 4. Integrate native runtime loading and bounded PCM synthesis.
 5. Add app-owned playback and cancellation.
 6. Add lesson-level controls and accessibility feedback.
