@@ -226,7 +226,10 @@ internal class SupabaseDesktopLearningRepository(
     suspend fun syncPendingProgress(learnerId: String): Int = withContext(Dispatchers.IO) {
         require(learnerId.isNotBlank()) { "Learner id must not be blank" }
         var acknowledged = 0
-        for (snapshot in localStore.listPendingProgress(learnerId)) {
+        while (true) {
+            // Re-read after every acknowledgement. A newer local revision may replace
+            // the queued snapshot while the previous revision is in flight.
+            val snapshot = localStore.listPendingProgress(learnerId).firstOrNull() ?: break
             try {
                 val firstToken = sessions.accessTokenFor(learnerId) ?: break
                 var response = patchProgress(snapshot, firstToken)
@@ -250,6 +253,11 @@ internal class SupabaseDesktopLearningRepository(
                 // Revision compare prevents an in-flight upload from clearing newer local work.
                 if (localStore.acknowledgeProgressSync(learnerId, snapshot.lessonId, snapshot.revision)) {
                     acknowledged++
+                } else {
+                    // A replacement revision is expected to be next. If the same revision
+                    // is still at the head, stop rather than retrying it forever.
+                    val current = localStore.listPendingProgress(learnerId).firstOrNull()
+                    if (current?.lessonId == snapshot.lessonId && current.revision == snapshot.revision) break
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
