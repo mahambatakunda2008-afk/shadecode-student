@@ -36,6 +36,7 @@ internal data class DesktopLessonBlock(
     val steps: List<String>,
     val options: List<String>,
     val answer: String?,
+    val explanation: String?,
 )
 
 internal fun parseDesktopLessonBlocks(json: String): List<DesktopLessonBlock> = runCatching {
@@ -48,7 +49,7 @@ internal fun parseDesktopLessonBlocks(json: String): List<DesktopLessonBlock> = 
                 DesktopLessonBlock(
                     type = firstText(item, "type", "kind").ifBlank { "concept" },
                     title = firstText(item, "title", "heading"),
-                    content = firstText(item, "content", "text", "body", "explanation", "description"),
+                    content = firstText(item, "content", "text", "body", "explanation", "description", "question"),
                     formula = firstText(item, "formula", "equation").takeIf { it.isNotBlank() },
                     exampleQuestion = example?.let { firstText(it, "question", "prompt") }
                         ?.takeIf { it.isNotBlank() },
@@ -59,6 +60,8 @@ internal fun parseDesktopLessonBlocks(json: String): List<DesktopLessonBlock> = 
                     },
                     options = parseStringArray(item.opt("options")),
                     answer = firstText(item, "answer", "correctAnswer").takeIf { it.isNotBlank() },
+                    explanation = firstText(item, "feedback", "explanation", "rationale")
+                        .takeIf { it.isNotBlank() },
                 ),
             )
         }
@@ -78,14 +81,28 @@ private fun parseStringArray(value: Any?): List<String> = when (value) {
     else -> emptyList()
 }
 
+internal fun desktopLessonAnswerIsCorrect(selected: String, answer: String, options: List<String>): Boolean {
+    val normalizedSelected = selected.trim().lowercase().replace(Regex("\\s+"), " ")
+    val normalizedAnswer = answer.trim().lowercase().replace(Regex("\\s+"), " ")
+    if (normalizedSelected.isBlank() || normalizedAnswer.isBlank()) return false
+    if (normalizedSelected == normalizedAnswer) return true
+    val selectedIndex = options.indexOfFirst {
+        it.trim().lowercase().replace(Regex("\\s+"), " ") == normalizedSelected
+    }
+    if (selectedIndex < 0) return false
+    val letter = ('A'.code + selectedIndex).toChar().lowercase()
+    return normalizedAnswer == letter ||
+        normalizedAnswer.startsWith("$letter.") ||
+        normalizedAnswer.startsWith("$letter)") ||
+        normalizedAnswer.startsWith("$letter:")
+}
+
 internal fun desktopLessonResumeIndex(
     progress: Float,
     blockCount: Int,
     lastSectionId: String? = null,
 ): Int {
     if (blockCount <= 0) return 0
-    // Completion percentage is monotonic, but the last visited section is a
-    // navigation position. Prefer the exact saved section when it is valid.
     val savedSectionIndex = lastSectionId
         ?.takeIf { it.startsWith("block:") }
         ?.removePrefix("block:")
@@ -109,7 +126,14 @@ internal fun DesktopLessonReader(
     var progress by remember(learnerId, lesson.id) { mutableStateOf(lesson.progress.coerceIn(0f, 1f)) }
     var restored by remember(learnerId, lesson.id) { mutableStateOf(false) }
     var completionRequested by remember(learnerId, lesson.id) { mutableStateOf(false) }
+    var selectedOption by remember(learnerId, lesson.id) { mutableStateOf<String?>(null) }
+    var answerRevealed by remember(learnerId, lesson.id) { mutableStateOf(false) }
     var savedMessage by remember(learnerId, lesson.id) { mutableStateOf("Progress is saved on this device.") }
+
+    LaunchedEffect(currentIndex) {
+        selectedOption = null
+        answerRevealed = false
+    }
 
     LaunchedEffect(learnerId, lesson.id, blocks.size) {
         val local = withContext(Dispatchers.IO) {
@@ -156,7 +180,6 @@ internal fun DesktopLessonReader(
                     ?: error("Saved progress could not be read back.")
             }
         }.onSuccess { durableProgress ->
-            // Cloud sync starts only after the durable local revision exists.
             val synced = runCatching { onProgressSaved(durableProgress) }.getOrDefault(0)
             savedMessage = if (synced > 0) {
                 "Progress saved on this device and synced."
@@ -202,9 +225,7 @@ internal fun DesktopLessonReader(
             if (block.content.isNotBlank()) {
                 Text(block.content, style = MaterialTheme.typography.bodyLarge)
             }
-            block.formula?.let {
-                Text(it, style = MaterialTheme.typography.titleMedium)
-            }
+            block.formula?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
             block.exampleQuestion?.let {
                 Text("Example question", style = MaterialTheme.typography.titleMedium)
                 Text(it)
@@ -215,18 +236,41 @@ internal fun DesktopLessonReader(
             }
             if (block.steps.isNotEmpty()) {
                 Text("Steps", style = MaterialTheme.typography.titleMedium)
-                block.steps.forEachIndexed { index, step ->
-                    Text("${index + 1}. $step")
-                }
+                block.steps.forEachIndexed { index, step -> Text("${index + 1}. $step") }
             }
             if (block.options.isNotEmpty()) {
-                Text("Options", style = MaterialTheme.typography.titleMedium)
+                Text("Check your understanding", style = MaterialTheme.typography.titleMedium)
                 block.options.forEachIndexed { index, option ->
-                    Text("${'A' + index}. $option")
+                    OutlinedButton(
+                        onClick = { selectedOption = option },
+                        enabled = selectedOption == null,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("${('A'.code + index).toChar()}. $option")
+                    }
                 }
-            }
-            block.answer?.let {
-                Text("Answer: $it", style = MaterialTheme.typography.titleMedium)
+                if (selectedOption != null) {
+                    val correct = block.answer?.let {
+                        desktopLessonAnswerIsCorrect(selectedOption.orEmpty(), it, block.options)
+                    } ?: false
+                    Text(
+                        if (correct) "Correct. Well done." else "Not quite. Review the answer below.",
+                        color = if (correct) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    block.answer?.let { Text("Correct answer: $it") }
+                    block.explanation?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                }
+            } else {
+                block.answer?.let { answer ->
+                    OutlinedButton(onClick = { answerRevealed = !answerRevealed }) {
+                        Text(if (answerRevealed) "Hide answer" else "Reveal answer")
+                    }
+                    if (answerRevealed) {
+                        Text("Answer: $answer", style = MaterialTheme.typography.titleMedium)
+                        block.explanation?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                    }
+                }
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
