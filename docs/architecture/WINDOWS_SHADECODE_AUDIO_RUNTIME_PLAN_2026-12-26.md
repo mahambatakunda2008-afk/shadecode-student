@@ -123,3 +123,14 @@ The initial candidate check found authoritative upstream support, so the next st
 ### Current conclusion
 
 Sherpa-ONNX is technically credible for a Windows x64 TTS spike. Do not yet add it as a production dependency, ship its DLLs, or download a voice model. The next implementation step is a disposable/CI-verifiable native-load and synthesis spike using a known redistributable test voice whose complete licence chain is confirmed. The Shona candidate review remains a separate gate.
+
+
+## 9. Reproducible Windows runtime-load spike
+
+A dedicated GitHub Actions workflow now verifies the official upstream Windows x64 shared MT Release archive:
+
+- Exact asset: `sherpa-onnx-v2.0.4-win-x64-shared-MT-Release.tar.bz2`
+- Upstream release asset SHA-256: `111d4a471e049b65137bef589837f4fdcab4d4732cc4e4a7f2412f16063d41bc`
+- Workflow: [Windows Sherpa-ONNX TTS runtime spike](../../.github/workflows/windows-sherpa-tts-runtime-spike.yml)
+
+The workflow downloads the pinned archive, verifies its SHA-256 before extraction, loads the C API DLL on a Windows 2022 x64 runner, and checks for the offline TTS create/generate/destroy exports. It does not download a model, synthesize speech, validate audio playback, or prove clean consumer-machine packaging. Those remain subsequent gates.
