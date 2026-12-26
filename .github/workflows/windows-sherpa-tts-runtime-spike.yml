@@ -101,6 +101,13 @@ jobs:
           if (-not $dumpbin) { throw "x64 dumpbin.exe was not found in the Visual Studio toolchain." }
           $dlls = Get-ChildItem -Path $env:RUNNER_TEMP -Filter "*.dll" -File -Recurse
           if (-not $dlls) { throw "No DLL files were found in the extracted Sherpa runtime." }
+          $cApi = Get-ChildItem -Path $env:RUNNER_TEMP -Filter "sherpa-onnx-c-api.dll" -File -Recurse | Select-Object -First 1
+          foreach ($requiredName in @("onnxruntime.dll", "onnxruntime_providers_shared.dll")) {
+            $requiredPath = Join-Path $cApi.Directory.FullName $requiredName
+            if (-not (Test-Path -LiteralPath $requiredPath -PathType Leaf)) {
+              throw "Required Sherpa/ONNX runtime dependency is missing beside the C API DLL: $requiredName"
+            }
+          }
           $report = Join-Path $env:RUNNER_TEMP "sherpa-dll-dependencies.txt"
           "Sherpa-ONNX v2.0.4 Windows x64 DLL import inventory" | Set-Content -LiteralPath $report
           "Tool: $($dumpbin.FullName)" | Add-Content -LiteralPath $report
@@ -114,6 +121,14 @@ jobs:
           Get-Content -LiteralPath $report | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
           "DLL dependency inventory generated for $($dlls.Count) files." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
           Write-Host "Dependency report: $report"
+
+      - name: Upload native DLL dependency inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: sherpa-windows-dll-dependency-inventory
+          path: ${{ runner.temp }}/sherpa-dll-dependencies.txt
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Load native library and verify TTS exports
         shell: pwsh
