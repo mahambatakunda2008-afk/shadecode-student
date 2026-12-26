@@ -1,9 +1,11 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
+      ...corsHeaders,
       "content-type": "application/json; charset=utf-8",
       "cache-control": "no-store",
     },
@@ -11,6 +13,10 @@ function json(body: unknown, status = 200): Response {
 }
 
 Deno.serve(async (request: Request) => {
+  if (request.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
+
   if (request.method !== "POST" && request.method !== "GET") {
     return json({ error: "Method not allowed." }, 405);
   }
@@ -61,6 +67,12 @@ Deno.serve(async (request: Request) => {
   if (error) {
     if (error.code === "42501") {
       return json({ error: "Please sign in again before requesting account deletion." }, 403);
+    }
+    if (error.code === "PZ001") {
+      return json({ error: "A deletion request was submitted recently. Please wait before submitting another." }, 429);
+    }
+    if (error.code === "P0001") {
+      return json({ error: "This account is already frozen. Contact support for recovery." }, 409);
     }
     console.error("[account-deletion] Request intake failed:", error.message);
     return json({ error: "Could not record the deletion request." }, 503);
