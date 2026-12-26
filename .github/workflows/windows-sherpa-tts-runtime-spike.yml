@@ -58,7 +58,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: sherpa-onnx-pinned-windows-x64-v2.0.4
-          path: ${{ runner.temp }}
+          path: ${{ runner.temp }}/sherpa-stage
 
       - name: Re-verify transferred archive and extracted runtime
         shell: pwsh
