@@ -25,11 +25,18 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
+          $ProgressPreference = "SilentlyContinue"
           $name = "sherpa-onnx-v2.0.4-win-x64-shared-MT-Release.tar.bz2"
           $url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/$name"
           $expected = "111d4a471e049b65137bef589837f4fdcab4d4732cc4e4a7f2412f16063d41bc"
           $archive = Join-Path $env:RUNNER_TEMP $name
-          Invoke-WebRequest -Uri $url -OutFile $archive
+          # curl avoids PowerShell progress-rendering overhead on larger release assets.
+          # Retries and a hard timeout prevent a stalled upstream transfer from occupying a runner indefinitely.
+          & curl.exe --location --fail --silent --show-error --retry 4 --retry-all-errors --retry-delay 3 --connect-timeout 30 --max-time 300 --output $archive $url
+          if ($LASTEXITCODE -ne 0) { throw "Upstream release archive download failed (curl exit $LASTEXITCODE)." }
+          if (-not (Test-Path -LiteralPath $archive) -or (Get-Item -LiteralPath $archive).Length -ne 33731595) {
+            throw "Upstream archive is missing or its byte length does not match the pinned release asset."
+          }
           $actual = (Get-FileHash -Path $archive -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($actual -ne $expected) {
             throw "Upstream archive SHA-256 mismatch. Expected $expected, got $actual"
