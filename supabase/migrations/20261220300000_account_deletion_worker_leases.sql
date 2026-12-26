@@ -20,7 +20,7 @@ security definer
 set search_path = pg_catalog, public, auth
 as $fn$
 begin
-  if coalesce(current_setting('request.jwt.claim.role', true),'') <> 'service_role' then
+  if coalesce(auth.jwt()->>'role','') <> 'service_role' then
     raise exception using errcode='42501', message='Service role required';
   end if;
 
@@ -62,7 +62,7 @@ as $fn$
 declare
   v_updated integer;
 begin
-  if coalesce(current_setting('request.jwt.claim.role', true),'') <> 'service_role' then
+  if coalesce(auth.jwt()->>'role','') <> 'service_role' then
     raise exception using errcode='42501', message='Service role required';
   end if;
   if p_request_id is null or p_claim_token is null
