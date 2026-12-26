@@ -7,7 +7,7 @@ function installStorage(cryptoApi: Partial<Crypto> | undefined = {
   randomUUID: () => TEST_DEVICE_UUID,
 }) {
   const values = new Map<string, string>();
-  vi.stubGlobal("crypto", cryptoApi);
+  vi.stubGlobal("window", cryptoApi ? { crypto: cryptoApi } : {});
   vi.stubGlobal("localStorage", {
     getItem: (key: string) => values.get(key) ?? null,
     setItem: (key: string, value: string) => values.set(key, value),
@@ -40,8 +40,7 @@ describe("device-local learner identity", () => {
   });
 
   it("does not create an identity when secure randomness is unavailable", () => {
-    const values = installStorage();
-    vi.stubGlobal("crypto", undefined);
+    const values = installStorage(undefined);
     const id = getLocalLearnerId();
     expect(id).toBeNull();
     expect(values.has("shadecode:device-learner-id")).toBe(false);
