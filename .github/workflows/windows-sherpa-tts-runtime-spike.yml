@@ -1,0 +1,93 @@
+name: Windows Sherpa-ONNX TTS runtime spike
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/windows-sherpa-tts-runtime-spike.yml"
+      - "docs/architecture/WINDOWS_SHADECODE_AUDIO_RUNTIME_PLAN_2026-12-26.md"
+      - "platform/desktopApp/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-sherpa-tts-spike-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-upstream-runtime:
+    name: Verify pinned Windows x64 TTS runtime
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - name: Download and verify upstream release archive
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $name = "sherpa-onnx-v2.0.4-win-x64-shared-MT-Release.tar.bz2"
+          $url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/$name"
+          $expected = "111d4a471e049b65137bef589837f4fdcab4d4732cc4e4a7f2412f16063d41bc"
+          $archive = Join-Path $env:RUNNER_TEMP $name
+          Invoke-WebRequest -Uri $url -OutFile $archive
+          $actual = (Get-FileHash -Path $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) {
+            throw "Upstream archive SHA-256 mismatch. Expected $expected, got $actual"
+          }
+          "Verified $name SHA-256: $actual" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          $destination = Join-Path $env:RUNNER_TEMP "sherpa-onnx"
+          New-Item -ItemType Directory -Path $destination | Out-Null
+          tar -xjf $archive -C $destination
+          if ($LASTEXITCODE -ne 0) { throw "Failed to extract upstream archive" }
+
+      - name: Load native library and verify TTS exports
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $root = Join-Path $env:RUNNER_TEMP "sherpa-onnx"
+          $dll = Get-ChildItem -Path $root -Filter "sherpa-onnx-c-api.dll" -Recurse |
+            Select-Object -First 1
+          if (-not $dll) { throw "sherpa-onnx-c-api.dll was not found in the pinned archive" }
+
+          $env:PATH = "$($dll.Directory.FullName);$env:PATH"
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class NativeProbe {
+            [DllImport("kernel32", CharSet=CharSet.Unicode, SetLastError=true)]
+            public static extern bool SetDllDirectory(string path);
+            [DllImport("kernel32", CharSet=CharSet.Unicode, SetLastError=true)]
+            public static extern IntPtr LoadLibrary(string path);
+            [DllImport("kernel32", CharSet=CharSet.Ansi, SetLastError=true)]
+            public static extern IntPtr GetProcAddress(IntPtr module, string name);
+            [DllImport("kernel32", SetLastError=true)]
+            public static extern bool FreeLibrary(IntPtr module);
+          }
+          '@
+
+          if (-not [NativeProbe]::SetDllDirectory($dll.Directory.FullName)) {
+            throw "SetDllDirectory failed: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())"
+          }
+          $module = [NativeProbe]::LoadLibrary($dll.FullName)
+          if ($module -eq [IntPtr]::Zero) {
+            throw "LoadLibrary failed: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())"
+          }
+          try {
+            $required = @(
+              "SherpaOnnxCreateOfflineTts",
+              "SherpaOnnxOfflineTtsGenerateWithConfig",
+              "SherpaOnnxDestroyOfflineTts",
+              "SherpaOnnxDestroyOfflineTtsGeneratedAudio"
+            )
+            foreach ($symbol in $required) {
+              $address = [NativeProbe]::GetProcAddress($module, $symbol)
+              if ($address -eq [IntPtr]::Zero) { throw "Missing TTS export: $symbol" }
+              "Verified native export: $symbol" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+            }
+            "Loaded $($dll.FullName) successfully on Windows x64." |
+              Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          }
+          finally {
+            [void][NativeProbe]::FreeLibrary($module)
+            [void][NativeProbe]::SetDllDirectory($null)
+          }
