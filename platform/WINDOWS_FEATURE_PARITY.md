@@ -22,7 +22,7 @@ Status is based on source inspection of the Windows foundation branch. "Not inte
 | School messages and announcements | Not integrated | No Windows destination. |
 | Notification centre | Not integrated | No Windows destination. |
 | School finance | Not integrated | No Windows destination. |
-| Speech and accessibility workflows | Not integrated | No Windows speech destination/runtime. |
+| Speech and accessibility workflows | Not integrated | No Windows speech destination/runtime. A separate architecture plan defines a provider-neutral, app-managed offline TTS path; Sherpa-ONNX is only a candidate pending Windows x64 runtime, licence and voice-pack verification. |
 | File integration | Not implemented | No complete learner-facing file workflow. |
 
 ## Migration order
@@ -39,6 +39,7 @@ Each slice must be usable end-to-end, have tests, and preserve the Android app's
    - Add inline media rendering, controlled downloads and offline resource caching; current support only opens safe HTTPS Markdown links with the system handler.
    - Add explicit cross-device progress conflict detection and a recoverable learner-facing resolution path.
    - Verify offline-first behavior through restart, account switch, and network interruption tests.
+   - Investigate app-managed Windows offline narration using the gates in [the Windows Shadecode Audio runtime plan](../docs/architecture/WINDOWS_SHADECODE_AUDIO_RUNTIME_PLAN_2026-12-26.md); do not substitute OS-installed speech or claim language support without evaluation.
 
 3. **Cortex desktop vertical slice**
    - Reuse the versioned Cortex request/response contract and canonical backend route.
