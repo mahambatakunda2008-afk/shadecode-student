@@ -544,17 +544,16 @@ class NativeStore(private val context: Context) {
                 }
             }.getOrDefault(emptySet())
 
-            val allIndexedMemoryNames = preferences.asMap().keys
+            val allIndexedMemoryNames = mutableSetOf<String>()
+            preferences.asMap().keys
                 .filter { it.name.startsWith("learner_memory_owner_index_") }
-                .flatMapTo(mutableSetOf()) { ownerIndex ->
+                .forEach { ownerIndex ->
                     runCatching {
                         val rows = JSONArray(preferences[stringPreferencesKey(ownerIndex.name)] ?: "[]")
-                        buildList {
-                            for (index in 0 until rows.length()) {
-                                rows.optString(index).takeIf(memoryPattern::matches)?.let(::add)
-                            }
+                        for (index in 0 until rows.length()) {
+                            rows.optString(index).takeIf(memoryPattern::matches)?.let(allIndexedMemoryNames::add)
                         }
-                    }.getOrDefault(emptyList())
+                    }
                 }
             unindexedLegacyMemoryKeysPreserved = preferences.asMap().keys.count { key ->
                 memoryPattern.matches(key.name) && key.name !in allIndexedMemoryNames
