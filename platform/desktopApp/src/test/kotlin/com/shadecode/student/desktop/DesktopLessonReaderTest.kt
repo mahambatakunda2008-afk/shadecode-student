@@ -53,6 +53,25 @@ class DesktopLessonReaderTest {
     }
 
     @Test
+    fun extractsOnlySafeHttpsMarkdownResourceLinksAndClassifiesMedia() {
+        val links = desktopLessonLinks(
+            """
+            Read [the notes](https://school.example/notes.pdf) and view
+            ![diagram](https://cdn.example/diagram.png).
+            Listen [to audio](https://cdn.example/topic.mp3?download=1).
+            Ignore [insecure](http://cdn.example/file.mp4),
+            [credential URL](https://user:pass@cdn.example/file.mp4),
+            and [javascript](javascript:alert(1)).
+            """.trimIndent(),
+        )
+
+        assertEquals(3, links.size)
+        assertEquals(listOf("PDF", "Image", "Audio"), links.map { it.kind })
+        assertEquals("the notes", links[0].label)
+        assertTrue(links.all { it.uri.scheme == "https" })
+    }
+
+    @Test
     fun acceptsCorrectMultipleChoiceAnswersAsTextOrOptionLabel() {
         val options = listOf("2", "3", "4")
         assertTrue(desktopLessonAnswerIsCorrect("3", "3", options))
