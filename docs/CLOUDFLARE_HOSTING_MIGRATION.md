@@ -10,7 +10,7 @@ Move ShadeCode Student off Vercel without reducing Web capability or breaking th
 - API route handlers, server components, Supabase SSR, and server-side AI orchestration.
 - Custom service worker and offline asset/navigation behavior.
 - Sentry Next.js integration.
-- Vercel Analytics and Speed Insights dependencies are present and need replacement or removal.
+- The root layout no longer imports Vercel Analytics or Speed Insights. The two packages remain unused direct dependencies on `main`; PR #746 proposes removing them. No replacement telemetry has been selected.
 - Server packages include `@napi-rs/canvas`, `pdfjs-dist`, and `sharp`; native/runtime compatibility must be tested.
 - `next.config.ts` includes `serverExternalPackages` and PDF worker file tracing.
 
