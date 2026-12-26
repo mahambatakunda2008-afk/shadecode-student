@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { clearRememberedUser, getLocalLearnerId, rememberActiveUser } from "./identity";
 
-function installStorage() {
+function installStorage(cryptoApi: Partial<Crypto> | undefined = {
+  randomUUID: () => "secure-device-id",
+}) {
   const values = new Map<string, string>();
-  vi.stubGlobal("window", {});
+  vi.stubGlobal("window", cryptoApi ? { crypto: cryptoApi } : {});
   vi.stubGlobal("localStorage", {
     getItem: (key: string) => values.get(key) ?? null,
     setItem: (key: string, value: string) => values.set(key, value),
@@ -18,9 +20,29 @@ describe("device-local learner identity", () => {
   it("creates and reuses a stable device workspace without signing in", () => {
     const values = installStorage();
     const first = getLocalLearnerId();
-    expect(first).toMatch(/^device:/);
+    expect(first).toBe("device:secure-device-id");
     expect(getLocalLearnerId()).toBe(first);
     expect(values.get("shadecode:device-learner-id")).toBe(first);
+  });
+
+  it("uses secure random bytes when randomUUID is unavailable", () => {
+    const values = installStorage({
+      getRandomValues: (bytes: Uint8Array) => {
+        bytes.fill(0xab);
+        return bytes;
+      },
+    });
+    const id = getLocalLearnerId();
+    expect(id).toBe(`device:${"ab".repeat(16)}`);
+    expect(values.get("shadecode:device-learner-id")).toBe(id);
+  });
+
+  it("does not create an identity when secure randomness is unavailable", () => {
+    const values = installStorage();
+    vi.stubGlobal("window", {});
+    const id = getLocalLearnerId();
+    expect(id).toBeNull();
+    expect(values.has("shadecode:device-learner-id")).toBe(false);
   });
 
   it("uses an existing signed-in learner's local namespace when present", () => {
