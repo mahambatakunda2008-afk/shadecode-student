@@ -78,7 +78,7 @@ jobs:
             echo "Configure E2E_QA_EMAIL and E2E_QA_PASSWORD to run the authenticated offline matrix."
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Run offline navigation checks
+      - name: Verify QA sign-in and run offline navigation checks
         if: env.HAS_E2E_QA == 'true'
         env:
           BASE_URL: ${{ github.event_name == 'pull_request' && 'http://127.0.0.1:3000' || inputs.base_url }}
