@@ -40,7 +40,7 @@ describe("device-local learner identity", () => {
   });
 
   it("does not create an identity when secure randomness is unavailable", () => {
-    const values = installStorage(undefined);
+    const values = installStorage({});
     const id = getLocalLearnerId();
     expect(id).toBeNull();
     expect(values.has("shadecode:device-learner-id")).toBe(false);
