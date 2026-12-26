@@ -132,10 +132,10 @@ class SupabaseDesktopLearningRepositoryTest {
                         LearningProgress("learner-a", "lesson-1", false, "section-2", 200, 2, 0.6f),
                     )
                 }
-                assertTrue(body.contains("\\"progress\\":40"))
+                assertTrue(body.contains("\"progress\":40"))
                 DesktopProgressHttpResponse(200, """[{"id":"lesson-1","user_id":"learner-a","progress":40}]""")
             } else {
-                assertTrue(body.contains("\\"progress\\":60"))
+                assertTrue(body.contains("\"progress\":60"))
                 DesktopProgressHttpResponse(200, """[{"id":"lesson-1","user_id":"learner-a","progress":60}]""")
             }
         }
