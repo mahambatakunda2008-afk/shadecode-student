@@ -12,6 +12,23 @@ private val Context.nativeStore by preferencesDataStore(name = "shadecode_native
 
 class NativeStore(private val context: Context) {
     companion object {
+        internal fun accountScopedPreferenceKeyMatches(keyName: String, accountId: String): Boolean {
+            require(accountId.isNotBlank()) { "A learner account is required for preference cleanup." }
+            val exactPrefixes = listOf(
+                "cached_profile_",
+                "cached_notifications_",
+                "notification_preferences_",
+                "cached_tasks_",
+                "cached_timetable_",
+                "pending_native_sync_",
+                "lab_notebook_",
+                "device_notified_ids_",
+                "learner_memory_owner_index_",
+            )
+            return exactPrefixes.any { keyName == "${it}${accountId}" } ||
+                keyName.startsWith("learner_subject_name_${accountId}_")
+        }
+
         internal fun learnerMemoryOwnerIndexKeyName(accountId: String): String {
             require(accountId.isNotBlank()) { "A learner account is required for memory ownership." }
             return "learner_memory_owner_index_$accountId"
@@ -500,6 +517,83 @@ class NativeStore(private val context: Context) {
     }
 
     /**
+     * Clears this account's exact DataStore preference keys after a caller has
+     * durably fenced new writes and stopped account-scoped workers.
+     *
+     * This is only the `shadecode_native` preference stage. It does not close
+     * or delete the account Room database, clear the separate session store,
+     * cancel WorkManager jobs, or prove server-side account deletion.
+     */
+    suspend fun clearAccountScopedPreferencesAfterFence(accountId: String): NativeAccountPreferencesCleanupResult {
+        require(accountId.isNotBlank()) { "A learner account is required for preference cleanup." }
+        var accountKeysRemoved = 0
+        var indexedMemoryKeysRemoved = 0
+        var unindexedLegacyMemoryKeysPreserved = 0
+        var activeSessionCleared = false
+        var matchingLegacyProfileRemoved = false
+        val memoryPattern = Regex("learner_memory_[a-f0-9]{64}")
+        val indexKey = stringPreferencesKey(learnerMemoryOwnerIndexKeyName(accountId))
+
+        context.nativeStore.edit { preferences ->
+            val indexedMemoryNames = runCatching {
+                val rows = JSONArray(preferences[indexKey] ?: "[]")
+                buildSet {
+                    for (index in 0 until rows.length()) {
+                        rows.optString(index).takeIf(memoryPattern::matches)?.let(::add)
+                    }
+                }
+            }.getOrDefault(emptySet())
+
+            unindexedLegacyMemoryKeysPreserved = preferences.asMap().keys.count { key ->
+                memoryPattern.matches(key.name) && key.name !in indexedMemoryNames
+            }
+
+            val exactAccountKeys = preferences.asMap().keys
+                .map { it.name }
+                .filter { accountScopedPreferenceKeyMatches(it, accountId) }
+            exactAccountKeys.forEach { name ->
+                preferences.remove(stringPreferencesKey(name))
+                accountKeysRemoved += 1
+            }
+
+            indexedMemoryNames.forEach { name ->
+                val key = stringPreferencesKey(name)
+                if (preferences.contains(key)) {
+                    preferences.remove(key)
+                    indexedMemoryKeysRemoved += 1
+                }
+            }
+
+            val legacyProfile = preferences[legacyCachedProfile]
+            if (legacyProfile != null && runCatching {
+                    JSONObject(legacyProfile).optString("id") == accountId
+                }.getOrDefault(false)
+            ) {
+                preferences.remove(legacyCachedProfile)
+                matchingLegacyProfileRemoved = true
+            }
+
+            // Credentials are global because Android currently has one active
+            // session. Never clear another account's active session.
+            if (preferences[userId] == accountId) {
+                preferences.remove(accessToken)
+                preferences.remove(refreshToken)
+                preferences.remove(userId)
+                preferences.remove(email)
+                activeSessionCleared = true
+            }
+        }
+
+        return NativeAccountPreferencesCleanupResult(
+            accountScopedKeysRemoved = accountKeysRemoved,
+            indexedMemoryKeysRemoved = indexedMemoryKeysRemoved,
+            unindexedLegacyMemoryKeysPreserved = unindexedLegacyMemoryKeysPreserved,
+            activeSessionCleared = activeSessionCleared,
+            matchingLegacyProfileRemoved = matchingLegacyProfileRemoved,
+        )
+    }
+
+    /**
      * Sign out by removing credentials only. Cached academic data and queued
      * offline operations are deliberately retained under their account IDs.
      * A separate, explicit account-data deletion flow must own destructive wipes.
@@ -553,4 +647,12 @@ data class NativeLabNotebookEntry(
 data class NativeLearnerMemoryCleanupResult(
     val indexedKeysRemoved: Int,
     val unindexedLegacyKeysPreserved: Int,
+)
+
+data class NativeAccountPreferencesCleanupResult(
+    val accountScopedKeysRemoved: Int,
+    val indexedMemoryKeysRemoved: Int,
+    val unindexedLegacyMemoryKeysPreserved: Int,
+    val activeSessionCleared: Boolean,
+    val matchingLegacyProfileRemoved: Boolean,
 )
