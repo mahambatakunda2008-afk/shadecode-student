@@ -1,0 +1,52 @@
+name: Account deletion request-intake contract
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "supabase/migrations/20261220290000_account_deletion_request_intake.sql"
+      - "supabase/tests/fixtures/account_deletion_request_intake_schema.sql"
+      - "supabase/tests/account_deletion_request_intake.test.sql"
+      - ".github/workflows/account-deletion-request-intake.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: shadecode_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d shadecode_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Locate PostgreSQL client in service container
+        run: |
+          POSTGRES_CONTAINER="$(docker ps -q --filter ancestor=postgres:17 | head -n 1)"
+          test -n "$POSTGRES_CONTAINER"
+          echo "POSTGRES_CONTAINER=$POSTGRES_CONTAINER" >> "$GITHUB_ENV"
+          docker exec "$POSTGRES_CONTAINER" psql --version
+      - name: Prepare isolated request-intake fixture
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
+            < supabase/tests/fixtures/account_deletion_request_intake_schema.sql
+      - name: Apply request-intake migration
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
+            < supabase/migrations/20261220290000_account_deletion_request_intake.sql
+      - name: Verify authentication, idempotency, cooldown and no premature freeze
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
+            < supabase/tests/account_deletion_request_intake.test.sql
