@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { clearRememberedUser, getLocalLearnerId, rememberActiveUser } from "./identity";
 
+const TEST_DEVICE_UUID = "123e4567-e89b-12d3-a456-426614174000";
+
 function installStorage(cryptoApi: Partial<Crypto> | undefined = {
-  randomUUID: () => "secure-device-id",
+  randomUUID: () => TEST_DEVICE_UUID,
 }) {
   const values = new Map<string, string>();
   vi.stubGlobal("window", cryptoApi ? { crypto: cryptoApi } : {});
@@ -20,7 +22,7 @@ describe("device-local learner identity", () => {
   it("creates and reuses a stable device workspace without signing in", () => {
     const values = installStorage();
     const first = getLocalLearnerId();
-    expect(first).toBe("device:secure-device-id");
+    expect(first).toBe(`device:${TEST_DEVICE_UUID}`);
     expect(getLocalLearnerId()).toBe(first);
     expect(values.get("shadecode:device-learner-id")).toBe(first);
   });
