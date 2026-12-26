@@ -19,6 +19,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import java.awt.Desktop
+import java.net.URI
 import com.shadecode.student.core.LearningProgress
 import com.shadecode.student.core.LocalLearningStore
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +40,35 @@ internal data class DesktopLessonBlock(
     val answer: String?,
     val explanation: String?,
 )
+
+
+internal data class DesktopLessonLink(
+    val label: String,
+    val uri: URI,
+    val kind: String,
+)
+
+internal fun desktopLessonLinks(content: String): List<DesktopLessonLink> {
+    val pattern = Regex("!?\\[([^]]*)]\\((https?://[^\\s)]+)(?:\\s+[^)]*)?\\)")
+    return pattern.findAll(content).mapNotNull { match ->
+        val uri = runCatching { URI(match.groupValues[2]) }.getOrNull() ?: return@mapNotNull null
+        if (
+            uri.scheme != "https" || uri.host.isNullOrBlank() ||
+            uri.rawUserInfo != null || uri.rawFragment != null
+        ) return@mapNotNull null
+        val path = uri.path.orEmpty().lowercase()
+        val kind = when {
+            path.endsWith(".png") || path.endsWith(".jpg") || path.endsWith(".jpeg") ||
+                path.endsWith(".webp") || path.endsWith(".gif") || path.endsWith(".svg") -> "Image"
+            path.endsWith(".mp4") || path.endsWith(".webm") || path.endsWith(".mov") -> "Video"
+            path.endsWith(".mp3") || path.endsWith(".m4a") || path.endsWith(".ogg") ||
+                path.endsWith(".wav") || path.endsWith(".flac") -> "Audio"
+            path.endsWith(".pdf") -> "PDF"
+            else -> "Resource"
+        }
+        DesktopLessonLink(match.groupValues[1].ifBlank { kind }, uri, kind)
+    }.distinctBy { it.uri.toASCIIString() }.toList()
+}
 
 internal fun parseDesktopLessonBlocks(json: String): List<DesktopLessonBlock> = runCatching {
     val array = JSONArray(json)
@@ -129,6 +160,7 @@ internal fun DesktopLessonReader(
     var selectedOption by remember(learnerId, lesson.id) { mutableStateOf<String?>(null) }
     var answerRevealed by remember(learnerId, lesson.id) { mutableStateOf(false) }
     var savedMessage by remember(learnerId, lesson.id) { mutableStateOf("Progress is saved on this device.") }
+    var resourceMessage by remember(learnerId, lesson.id) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(currentIndex) {
         selectedOption = null
@@ -224,6 +256,27 @@ internal fun DesktopLessonReader(
             }
             if (block.content.isNotBlank()) {
                 Text(block.content, style = MaterialTheme.typography.bodyLarge)
+                val links = remember(block.content) { desktopLessonLinks(block.content) }
+                if (links.isNotEmpty()) {
+                    Text("Linked lesson resources", style = MaterialTheme.typography.titleMedium)
+                    links.forEach { link ->
+                        OutlinedButton(
+                            onClick = {
+                                resourceMessage = runCatching {
+                                    check(Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
+                                        "This device cannot open external links."
+                                    }
+                                    Desktop.getDesktop().browse(link.uri)
+                                    "Opened " + link.kind.lowercase() + " resource in your default browser."
+                                }.getOrElse { "Could not open this resource: " + (it.message ?: "unsupported link") }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("Open " + link.kind.lowercase() + ": " + link.label)
+                        }
+                    }
+                    resourceMessage?.let { Text(it, style = MaterialTheme.typography.labelSmall) }
+                }
             }
             block.formula?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
             block.exampleQuestion?.let {
