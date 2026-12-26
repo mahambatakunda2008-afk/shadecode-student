@@ -14,7 +14,7 @@ Status is based on source inspection of the Windows foundation branch. "Not inte
 | Cross-device progress conflict resolution | Not implemented | No explicit conflict model or learner-facing recovery flow. |
 | Cortex chat | Not integrated | Android has local-first chat with per-turn cloud consent; desktop has no corresponding destination/runtime. |
 | Study planner | Partial | Authenticated plan, offline quick sessions, week navigation, ICS import/export, local reminders. |
-| OS notifications/background reminder delivery | Not implemented | Reminders are surfaced while the app runs or on next open; no guaranteed closed-app wake/toast. |
+| OS notifications/background reminder delivery | Partial | Packaged Windows bridge schedules/cancels native toast notifications; unpackaged builds use the experimental Task Scheduler notification-area helper. Local reminders remain authoritative and are checked while the app runs/on next open. CI validates package-identity schedule registration and cancellation, but visible toast delivery, permissions/quiet hours, sleep/wake behavior and physical Windows acceptance remain unverified. |
 | Past papers and exam simulation | Not integrated | No Windows exam workflow. |
 | Virtual Lab and practical learning tools | Not integrated | No Windows destination. |
 | Tasks and assignments | Not integrated | No Windows destination. |
@@ -52,7 +52,7 @@ Each slice must be usable end-to-end, have tests, and preserve the Android app's
 
 5. **Communication and student services**
    - Migrate notifications, announcements, school messages, finance and timetable.
-   - Add Windows OS-level notification delivery with permission/quiet-hours handling and reliable background scheduling.
+   - Complete Windows OS-notification acceptance: permission/quiet-hours behavior, visible toast delivery, cancellation, sleep/wake and overdue reconciliation on physical Windows devices.
 
 6. **Release acceptance**
    - Physical Windows install/upgrade/uninstall and learner acceptance.
