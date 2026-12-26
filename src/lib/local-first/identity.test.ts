@@ -29,10 +29,10 @@ describe("device-local learner identity", () => {
 
   it("uses secure random bytes when randomUUID is unavailable", () => {
     const values = installStorage({
-      getRandomValues: (bytes: Uint8Array) => {
+      getRandomValues: ((bytes: Uint8Array) => {
         bytes.fill(0xab);
         return bytes;
-      },
+      }) as Crypto["getRandomValues"],
     });
     const id = getLocalLearnerId();
     expect(id).toBe(`device:${"ab".repeat(16)}`);
