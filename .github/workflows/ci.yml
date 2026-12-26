@@ -344,3 +344,22 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+
+
+  local_identity_security_contract:
+    name: Secure local identity contract
+    if: github.event_name == 'pull_request' && github.head_ref == 'feat/web-owner-scoped-erasure-primitives'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Verify secure device identity behavior
+        run: npx vitest run src/lib/local-first/identity.test.ts
