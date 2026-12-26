@@ -1,0 +1,182 @@
+name: Windows Sherpa-ONNX TTS runtime spike
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/windows-sherpa-tts-runtime-spike.yml"
+      - "docs/architecture/WINDOWS_SHADECODE_AUDIO_RUNTIME_PLAN_2026-12-26.md"
+      - "platform/desktopApp/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-sherpa-tts-spike-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fetch-pinned-archive:
+    name: Fetch and verify pinned upstream archive
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Download and verify upstream release archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          name="sherpa-onnx-v2.0.4-win-x64-shared-MT-Release.tar.bz2"
+          url="https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/$name"
+          expected="111d4a471e049b65137bef589837f4fdcab4d4732cc4e4a7f2412f16063d41bc"
+          curl --location --fail --silent --show-error --retry 2 --retry-all-errors --retry-delay 5 --connect-timeout 30 --max-time 900 --speed-limit 1024 --speed-time 120 --output "$RUNNER_TEMP/$name" "$url"
+          test "$(stat -c %s "$RUNNER_TEMP/$name")" -eq 33731595
+          actual="$(sha256sum "$RUNNER_TEMP/$name" | cut -d ' ' -f 1)"
+          test "$actual" = "$expected"
+          echo "Verified $name SHA-256: $actual" >> "$GITHUB_STEP_SUMMARY"
+          stage="$RUNNER_TEMP/sherpa-stage"
+          mkdir -p "$stage/sherpa-onnx"
+          tar -xjf "$RUNNER_TEMP/$name" -C "$stage/sherpa-onnx"
+          cp "$RUNNER_TEMP/$name" "$stage/$name"
+          test -n "$(find "$stage/sherpa-onnx" -type f -name 'sherpa-onnx-c-api.dll' -print -quit)"
+          echo "Extracted upstream Windows runtime on Linux for transfer." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Transfer verified archive and extracted runtime to Windows runner
+        uses: actions/upload-artifact@v4
+        with:
+          name: sherpa-onnx-pinned-windows-x64-v2.0.4
+          path: ${{ runner.temp }}/sherpa-stage/
+          if-no-files-found: error
+          retention-days: 1
+
+  verify-upstream-runtime:
+    name: Verify pinned Windows x64 TTS runtime
+    needs: fetch-pinned-archive
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - name: Download verified upstream archive
+        uses: actions/download-artifact@v4
+        with:
+          name: sherpa-onnx-pinned-windows-x64-v2.0.4
+          path: ${{ runner.temp }}/sherpa-stage
+
+      - name: Re-verify transferred archive and extracted runtime
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $name = "sherpa-onnx-v2.0.4-win-x64-shared-MT-Release.tar.bz2"
+          $expected = "111d4a471e049b65137bef589837f4fdcab4d4732cc4e4a7f2412f16063d41bc"
+          $archive = Get-ChildItem -Path $env:RUNNER_TEMP -Filter $name -File -Recurse |
+            Select-Object -First 1
+          if (-not $archive) {
+            Get-ChildItem -Path $env:RUNNER_TEMP -Force |
+              Select-Object FullName, Length |
+              Format-Table -AutoSize | Out-String | Write-Host
+            throw "Transferred upstream archive was not found beneath RUNNER_TEMP."
+          }
+          if ($archive.Length -ne 33731595) {
+            throw "Transferred upstream archive has unexpected byte length: $($archive.Length)"
+          }
+          $actual = (Get-FileHash -LiteralPath $archive.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) { throw "Transferred archive SHA-256 mismatch: $actual" }
+          "Re-verified transferred archive SHA-256: $actual ($($archive.FullName))" |
+            Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          $dll = Get-ChildItem -Path $env:RUNNER_TEMP -Filter "sherpa-onnx-c-api.dll" -File -Recurse |
+            Select-Object -First 1
+          if (-not $dll) { throw "Extracted upstream runtime is missing sherpa-onnx-c-api.dll" }
+          "Verified extracted runtime payload: $($dll.FullName)" |
+            Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+
+      - name: Inventory native DLL import dependencies
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
+          if (-not (Test-Path -LiteralPath $vswhere)) { throw "vswhere.exe is unavailable; cannot locate dumpbin." }
+          $vs = & $vswhere -latest -products "*" -property installationPath
+          if (-not $vs) { throw "Visual Studio installation was not found." }
+          $dumpbin = Get-ChildItem -Path (Join-Path $vs "VC\Tools\MSVC") -Filter "dumpbin.exe" -File -Recurse |
+            Where-Object { $_.FullName -match "\\bin\\Hostx64\\x64\\dumpbin\.exe$" } |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $dumpbin) { throw "x64 dumpbin.exe was not found in the Visual Studio toolchain." }
+          $dlls = Get-ChildItem -Path $env:RUNNER_TEMP -Filter "*.dll" -File -Recurse
+          if (-not $dlls) { throw "No DLL files were found in the extracted Sherpa runtime." }
+          $cApi = Get-ChildItem -Path $env:RUNNER_TEMP -Filter "sherpa-onnx-c-api.dll" -File -Recurse | Select-Object -First 1
+          foreach ($requiredName in @("onnxruntime.dll", "onnxruntime_providers_shared.dll")) {
+            $requiredPath = Join-Path $cApi.Directory.FullName $requiredName
+            if (-not (Test-Path -LiteralPath $requiredPath -PathType Leaf)) {
+              throw "Required Sherpa/ONNX runtime dependency is missing beside the C API DLL: $requiredName"
+            }
+          }
+          $report = Join-Path $env:RUNNER_TEMP "sherpa-dll-dependencies.txt"
+          "Sherpa-ONNX v2.0.4 Windows x64 DLL import inventory" | Set-Content -LiteralPath $report
+          "Tool: $($dumpbin.FullName)" | Add-Content -LiteralPath $report
+          foreach ($file in $dlls) {
+            "" | Add-Content -LiteralPath $report
+            "===== $($file.FullName) =====" | Add-Content -LiteralPath $report
+            $output = & $dumpbin.FullName /nologo /dependents $file.FullName 2>&1
+            if ($LASTEXITCODE -ne 0) { throw "dumpbin failed for $($file.FullName): $output" }
+            $output | Add-Content -LiteralPath $report
+          }
+          Get-Content -LiteralPath $report | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "DLL dependency inventory generated for $($dlls.Count) files." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          Write-Host "Dependency report: $report"
+
+      - name: Upload native DLL dependency inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: sherpa-windows-dll-dependency-inventory
+          path: ${{ runner.temp }}/sherpa-dll-dependencies.txt
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Load native library and verify TTS exports
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dll = Get-ChildItem -Path $env:RUNNER_TEMP -Filter "sherpa-onnx-c-api.dll" -File -Recurse |
+            Select-Object -First 1
+          if (-not $dll) { throw "sherpa-onnx-c-api.dll was not found in the pinned archive" }
+
+          $env:PATH = "$($dll.Directory.FullName);$env:PATH"
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class NativeProbe {
+            [DllImport("kernel32", CharSet=CharSet.Unicode, SetLastError=true)]
+            public static extern bool SetDllDirectory(string path);
+            [DllImport("kernel32", CharSet=CharSet.Unicode, SetLastError=true)]
+            public static extern IntPtr LoadLibrary(string path);
+            [DllImport("kernel32", CharSet=CharSet.Ansi, SetLastError=true)]
+            public static extern IntPtr GetProcAddress(IntPtr module, string name);
+            [DllImport("kernel32", SetLastError=true)]
+            public static extern bool FreeLibrary(IntPtr module);
+          }
+          '@
+
+          if (-not [NativeProbe]::SetDllDirectory($dll.Directory.FullName)) {
+            throw "SetDllDirectory failed: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())"
+          }
+          $module = [NativeProbe]::LoadLibrary($dll.FullName)
+          if ($module -eq [IntPtr]::Zero) {
+            throw "LoadLibrary failed: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())"
+          }
+          try {
+            $required = @(
+              "SherpaOnnxCreateOfflineTts",
+              "SherpaOnnxOfflineTtsGenerateWithConfig",
+              "SherpaOnnxDestroyOfflineTts",
+              "SherpaOnnxDestroyOfflineTtsGeneratedAudio"
+            )
+            foreach ($symbol in $required) {
+              $address = [NativeProbe]::GetProcAddress($module, $symbol)
+              if ($address -eq [IntPtr]::Zero) { throw "Missing TTS export: $symbol" }
+              "Verified native export: $symbol" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+            }
+            "Loaded $($dll.FullName) successfully on Windows x64." |
+              Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          }
+          finally {
+            [void][NativeProbe]::FreeLibrary($module)
+            [void][NativeProbe]::SetDllDirectory($null)
+          }

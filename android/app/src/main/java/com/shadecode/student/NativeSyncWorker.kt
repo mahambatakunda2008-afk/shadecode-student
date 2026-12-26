@@ -73,8 +73,12 @@ class NativeSyncWorker(
             }
         }
 
-        // Room-backed offline events and lesson progress are delivered in queue order.
-        for (item in database.sync().pendingForAccount(workerAccountId)) {
+        // Re-read the durable Room queue after every acknowledgement. A lesson-progress
+        // write can replace a queued snapshot while this worker is running; iterating
+        // one stale list could upload an obsolete value and postpone the newer snapshot
+        // until another worker run.
+        while (true) {
+            val item = database.sync().pendingForAccount(workerAccountId).firstOrNull() ?: break
             try {
                 val activeSession = store.readSession() ?: return@withContext Result.success()
                 if (!isNativeSyncForActiveAccount(activeSession.userId, workerAccountId)) {
@@ -120,6 +124,19 @@ class NativeSyncWorker(
                         return@withContext Result.success()
                     }
                     deliver(session)
+                }
+                if (item.operation == "lesson_progress" && payload.has("revision")) {
+                    val acknowledgedRevision = payload.optLong("revision", -1L)
+                    if (acknowledgedRevision >= 0L) {
+                        // A stale upload may finish after a newer local write.
+                        // Clear pending only when the exact uploaded revision is current.
+                        AndroidLocalLearningStore(applicationContext, workerAccountId)
+                            .acknowledgeProgressSync(
+                                workerAccountId,
+                                payload.getString("lessonId"),
+                                acknowledgedRevision,
+                            )
+                    }
                 }
                 database.sync().delete(item)
             } catch (_: Exception) {

@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.shadecode.student.core.LocalLearningStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -65,6 +66,8 @@ fun NativePracticeScreen(
     padding: androidx.compose.foundation.layout.PaddingValues,
     subjects: List<NativeSubjectEntity>,
     database: NativeDatabase,
+    learnerId: String,
+    localLearningStore: LocalLearningStore,
     focusDuration: Int,
     focusRemaining: Int,
     focusRunning: Boolean,
@@ -98,7 +101,25 @@ fun NativePracticeScreen(
         val subjectId = selectedSubject ?: return@LaunchedEffect
         loading = true
         saveError = null
-        val cachedLessons = withContext(Dispatchers.IO) { database.lessons().forSubject(subjectId) }
+        val cachedLessons = withContext(Dispatchers.IO) {
+            localLearningStore.listCachedLessons(learnerId)
+                .filter { it.subjectId == subjectId }
+                .map { cached ->
+                    NativeLessonEntity(
+                        id = cached.lessonId,
+                        subjectId = cached.subjectId,
+                        topic = cached.title,
+                        title = cached.title,
+                        description = "",
+                        difficulty = "medium",
+                        blocksJson = cached.content,
+                        progress = 0f,
+                        updatedAt = cached.cachedAtEpochMillis,
+                        contentVersion = cached.contentVersion,
+                        cachedAtEpochMillis = cached.cachedAtEpochMillis,
+                    )
+                }
+        }
         val extracted = cachedLessons.flatMap(::extractNativePractice)
         val savedHistory = withContext(Dispatchers.IO) { database.practiceAttempts().history(subjectId) }
         lessonCount = cachedLessons.size

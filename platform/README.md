@@ -1,0 +1,73 @@
+# Shadecode Student native platform foundation
+
+See [Windows feature parity and migration register](WINDOWS_FEATURE_PARITY.md) for current capability gaps, implementation order, and release gates.
+
+This is the isolated Kotlin Multiplatform foundation for the native Windows client. It lives outside the existing Android Gradle build so the current Android app and release pipeline remain untouched.
+
+## Projects
+
+- `:shared`: Kotlin Multiplatform domain contracts compiled for JVM today, with common source sets and common tests.
+- `:desktopApp`: native Compose Desktop application. On Windows it can produce MSI and EXE distributions.
+- `FileLocalLearningStore`: Windows/JVM adapter for cached lessons and learner progress.
+- `ProtectedCredentialVault`: DPAPI-backed Windows refresh-credential storage, separate from academic files.
+
+## Windows distribution and Microsoft Store
+
+The Windows release plan is Store-first: build a dedicated MSIX package from the Compose Desktop distributable, while retaining MSI/EXE outputs as a separate direct-distribution/testing lane. MSIX is produced and validated by a separate workflow, not by the Compose packaging configuration.
+
+Microsoft Partner Center account type must match the publisher's legal status. Shadecode is not yet incorporated, so do not create an Individual account merely as a workaround if the intended publisher is Shadecode as a business. Account creation, app reservation, certification, and submission are not claimed as complete.
+
+See [Windows Store distribution](WINDOWS_STORE_DISTRIBUTION.md) and [Windows study reminders](WINDOWS_REMINDER_SERVICE.md). The Store-first package identity is also the preferred foundation for scheduled Windows notifications.
+
+## Windows local learning storage
+
+The desktop adapter stores lesson and progress records below the application data directory supplied by the desktop app. Each record filename is a SHA-256 digest of the learner and lesson identifiers, so raw identifiers are not exposed in filenames and different learners cannot overwrite one another's records.
+
+Writes are staged in the same directory and atomically replace the previous record when the filesystem supports atomic moves. Records use a small versioned binary format with length-prefixed UTF-8 strings, avoiding the 65 KB limit of Java's `writeUTF`. File operations run on the coroutine IO dispatcher. A malformed or unsupported record raises an error rather than silently being treated as absent.
+
+This is local persistence only. The desktop composition root initializes the adapter under `%LOCALAPPDATA%\\Shadecode\\Student` on Windows (falling back to the user's `AppData\\Local` directory if `LOCALAPPDATA` is absent). Other JVM platforms use `~/.local/share/Shadecode/Student`. The path resolver has tests for Windows environment, Windows fallback, and Linux fallback. The adapter is connected to the authenticated Windows lesson catalogue: downloaded lesson blocks are stored under the authenticated learner ID and lesson ID. The shared store contract includes learner-scoped cached-lesson listing, and Windows can enumerate saved lessons after a network failure while skipping corrupt records and other learners' records. The native lesson reader parses core block fields (content, formulas, worked examples, steps, options and answers), supports section navigation, and saves progress locally. Cached lessons can be opened from the offline list after a network failure. The local store itself does not encrypt academic data; authentication is enforced by the session provider and caller, and authenticated remote lesson-progress synchronization and a durable pending-operation queue are implemented, including exact-revision acknowledgement, serialized 401 refresh/retry, and queue re-reading after each acknowledgement so a newer coalesced progress snapshot can be delivered in the same sync run. Cross-device conflict resolution remains a separate acceptance item.
+
+## Learner authentication boundary
+
+The shared module defines `LearnerSessionProvider` and explicit session states (`Restoring`, `SignedOut`, `SignedIn`, and `Unavailable`). The shared contract exposes only a `LearnerIdentity`; it does not contain access tokens, refresh tokens, or passwords.
+
+The desktop module includes a Supabase auth client and session provider for password and refresh grants. The provider serializes restore, sign-in, sign-out and unauthorized-request refresh with a mutex, validates the returned learner ID against the stored account during refresh, rotates the protected refresh credential only after that check, retains credentials on network failure, and clears rejected/expired or identity-mismatched credentials. Access tokens remain platform-internal and memory-only; password and token-bearing types redact their generated string output. The endpoint must be HTTPS and the HTTP client never includes raw response bodies or credentials in exception messages. The native Windows shell exposes sign-in, restores the protected session, displays learner identity, loads the learner's profile and selected subjects, retrieves readable lessons, and caches their block payloads locally. The repository uses the current learner's access token, scopes PostgREST queries by learner ID, retries one 401 after a serialized token refresh, and relies on Supabase RLS as the final authorization boundary. It never uses a service-role key. Android retains its existing session implementation; a future adapter should bridge it to this contract without duplicating Android credential storage.
+
+See [the Windows authentication implementation plan](desktopApp/AUTHENTICATION_IMPLEMENTATION_PLAN.md) for the traced Android flow, the credential-storage security finding, the Windows implementation boundaries and required tests.
+
+## Build and public Supabase configuration
+
+Requires JDK 17 and Gradle 8.13 or compatible installed Gradle. The desktop build packages the public Supabase project URL and anon/publishable key into a generated application resource, so an installed app does not depend on the developer's shell environment. Supply them through Gradle properties or the existing `NEXT_PUBLIC_` environment variables:
+
+```powershell
+cd platform
+$env:NEXT_PUBLIC_SUPABASE_URL = "https://YOUR-PROJECT.supabase.co"
+$env:NEXT_PUBLIC_SUPABASE_ANON_KEY = "YOUR-PUBLIC-ANON-OR-PUBLISHABLE-KEY"
+gradle :shared:allTests
+gradle :desktopApp:test
+gradle :desktopApp:run
+gradle :desktopApp:packageReleaseMsi :desktopApp:packageReleaseExe
+```
+
+Alternatively, pass `-PsupabaseUrl=...` and `-PsupabaseAnonKey=...` to Gradle. Gradle properties take precedence over environment variables; at runtime, explicit environment values override packaged defaults. These values are public client configuration, not secrets. Never place the Supabase service-role key or any privileged server credential in a desktop build. If the public values are missing, authentication fails closed rather than falling back to a privileged key.
+
+## Re-running validation
+
+The repository CI, Android App, Android emulator, Windows Native Foundation, and Windows Store MSIX workflows can be inspected from the repository's Actions tab. Use the `feat/windows-kmp-foundation` branch when manually dispatching the native workflows.
+
+## Deliberate limits
+
+This remains an incremental native-client foundation, not a feature-complete Windows client. The desktop shell connects sign-in to authenticated profile, subject and lesson reads, caches lesson payloads locally, syncs lesson progress through an authenticated durable retry queue, and includes local iCalendar import/export plus local in-app reminders. It still lacks full cross-device conflict resolution, Windows OS-level notifications/background delivery, broader file integration, and several learning workflows. Lesson media rendering (images/video/audio) is not yet implemented in the Windows reader. The existing Android app remains authoritative and unchanged. Future work must migrate one complete vertical slice at a time. No learner data or production service settings are touched by this module.
+
+## Validation record
+
+Latest recorded branch head: `aad6192c95a654f3057b8861a12cd05e01aacea4`.
+
+- General CI run [#51931852909](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/51931852909): passed typecheck, lint, tests and production build on this head.
+- Windows Store MSIX validation run [#51931853586](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/51931853586): passed package build and validation using a CI test identity. Artifact SHA-256: `e748f0ddcb52bc4646bcaf826c4e77065150b2481eb2f63860bb7f610e014916`. This is not a Partner Center submission package.
+- Android App run [#51931852921](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/51931852921): Android unit tests and instrumentation-test compilation passed; emulator launch and signed release packaging were still in progress when this record was written.
+- Android emulator run [#51931852900](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/51931852900): Android unit tests passed; debug APK build and emulator smoke test were still in progress when this record was written.
+- Windows Native Foundation run [#51931853106](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/51931853106): shared Kotlin tests, Windows local-learning storage tests and desktop compilation passed; MSI/EXE packaging and subsequent MSIX smoke steps were still in progress when this record was written.
+- The Android sync worker now re-reads the learner-scoped pending queue after each acknowledgement, so a newer coalesced progress snapshot is not stranded behind a stale one-shot queue snapshot. Commit: `aad6192c95a654f3057b8861a12cd05e01aacea4`.
+
+CI results are time-specific. Re-check the linked runs before treating any in-progress job as passed. Hosted-runner package validation does not replace physical Windows or Android learner acceptance. This branch remains a draft PR and is not merged.
