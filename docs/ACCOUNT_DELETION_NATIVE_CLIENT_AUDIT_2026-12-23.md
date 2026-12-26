@@ -56,3 +56,17 @@ Neither referenced project directory or source file exists in the current `main`
 4. Add Android tests for two accounts (erase A, preserve B), in-flight sync and enqueue races, worker restart, failed deletion verification, and legacy database/key preservation.
 5. Restore or create the Windows application/core project structure before implementing equivalent Windows local-data erasure and tests.
 6. Do not claim cross-platform erasure complete until Web, Android and Windows each report verified local cleanup and the backend lifecycle independently confirms server-side cleanup.
+
+
+## 2026-12-26 Android preference-erasure primitive
+
+A non-destructive, exact-owner preference cleanup primitive has been added to `NativeStore`:
+
+- `clearAccountScopedPreferencesAfterFence(accountId)` removes only known `shadecode_native` preference keys whose names encode the exact account ID.
+- It includes cached profile, notification data/preferences, tasks, timetable, pending native sync operations, learner subject-name snapshots, lab notebook entries, delivered-notification IDs and the explicit learner-memory owner index.
+- It removes learner-memory blobs only when their exact key names are present in that account's owner index. Unindexed legacy hashed memory keys are counted and preserved.
+- The legacy unscoped profile snapshot is removed only when its embedded profile ID exactly matches the requested account.
+- Global credentials are cleared only when the stored active `user_id` matches the target account. Another account's active session is not touched.
+- Pure ownership-boundary tests cover exact account matching, account-prefix collisions and blank-owner rejection.
+
+**Critical boundary:** this is a preference-store primitive, not a complete Android erasure coordinator. Its caller must first establish a durable write/sync fence and stop in-flight account workers. It does not close or delete the account-specific Room database, cancel WorkManager jobs, clear the separate `shadecode_session` DataStore, remove unindexed legacy records, or request server deletion. It is not yet wired to a UI or called by sign-out. Instrumented DataStore verification and two-account lifecycle tests remain required.
