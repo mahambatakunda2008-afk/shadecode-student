@@ -14,8 +14,12 @@ export async function submitStudySpaceEvidence(
   work: WorkObject,
   userId: string,
 ): Promise<ReturnType<typeof evidenceFromWork>> {
-  const evidence = evidenceFromWork(work);
-  await saveWorkObject(work);
+  const owner = userId.trim();
+  if (!owner) throw new Error("StudySpace evidence requires an exact owner ID");
+  if (work.ownerId && work.ownerId !== owner) throw new Error("StudySpace evidence owner mismatch");
+  const ownedWork = { ...work, ownerId: owner };
+  const evidence = evidenceFromWork(ownedWork);
+  await saveWorkObject(owner, ownedWork);
 
   // Mastery is the source used by recommendations. Invalidate only after the
   // best-effort sync completes so a subsequent recommendation sees fresh state.

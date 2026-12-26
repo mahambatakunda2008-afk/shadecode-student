@@ -1,4 +1,5 @@
 // Account-scoped IndexedDB queue for Cortex Verify attempts.
+import { withAccountDataWriteLock } from "./accountWriteBarrier";
 // Never expose another signed-in user's offline work on a shared device.
 //
 // DB v2 intentionally keeps the legacy v1 store untouched. Older attempts did
@@ -55,14 +56,17 @@ function requireUser(userId: string) {
 }
 
 export async function enqueue(attempt: CortexAttempt): Promise<void> {
-  requireUser(attempt.userId);
+  const owner = requireUser(attempt.userId);
+  if (attempt.userId !== owner) throw new Error("Cortex attempt owner must be an exact account ID");
+  return withAccountDataWriteLock(owner, async () => {
   const db = await openDb();
-  return new Promise((resolve, reject) => {
+  return new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readwrite');
     tx.objectStore(STORE_NAME).put(attempt);
     tx.oncomplete = () => { db.close(); resolve(); };
     tx.onerror = () => { db.close(); reject(tx.error); };
     tx.onabort = () => { db.close(); reject(tx.error || new Error('Offline queue transaction aborted.')); };
+  });
   });
 }
 
@@ -81,8 +85,9 @@ export async function getAll(userId: string): Promise<CortexAttempt[]> {
 
 export async function remove(userId: string, id: string): Promise<void> {
   const owner = requireUser(userId);
+  return withAccountDataWriteLock(owner, async () => {
   const db = await openDb();
-  return new Promise((resolve, reject) => {
+  return new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readwrite');
     const store = tx.objectStore(STORE_NAME);
     const req = store.get(id);
@@ -94,9 +99,10 @@ export async function remove(userId: string, id: string): Promise<void> {
     tx.onerror = () => { db.close(); reject(tx.error); };
     tx.onabort = () => { db.close(); reject(tx.error || new Error('Offline queue transaction aborted.')); };
   });
+  });
 }
 
-export async function clearAll(userId: string): Promise<void> {
+export async function clearAll(userId: string): Promise<number> {
   const owner = requireUser(userId);
   const db = await openDb();
   return new Promise((resolve, reject) => {
@@ -104,11 +110,12 @@ export async function clearAll(userId: string): Promise<void> {
     const store = tx.objectStore(STORE_NAME);
     const index = store.index('userId');
     const req = index.openCursor(owner);
+    let deleted = 0;
     req.onsuccess = () => {
       const cursor = req.result;
-      if (cursor) { cursor.delete(); cursor.continue(); }
+      if (cursor) { cursor.delete(); deleted += 1; cursor.continue(); }
     };
-    tx.oncomplete = () => { db.close(); resolve(); };
+    tx.oncomplete = () => { db.close(); resolve(deleted); };
     tx.onerror = () => { db.close(); reject(tx.error); };
     tx.onabort = () => { db.close(); reject(tx.error || new Error('Offline queue transaction aborted.')); };
   });

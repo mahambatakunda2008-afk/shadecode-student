@@ -1,8 +1,10 @@
+import { isAccountErasurePending, withAccountDataWriteLock } from "@/lib/offline/accountWriteBarrier";
 import { CortexCacheEntry } from "@/lib/cortex/types";
 
 const CACHE_TTL_MS = 30 * 60 * 1000;
 const CLIENT_STORAGE_KEY = "shadecode:cortex:cache";
 const MAX_CLIENT_CACHE_ENTRIES = 100;
+const CACHE_REQUEST_TYPES = ["behavior.insight", "behavior.summary"] as const;
 const serverCache = new Map<string, CortexCacheEntry<unknown>>();
 
 type CacheState = Record<string, CortexCacheEntry<unknown>>;
@@ -46,7 +48,6 @@ function writeClientCache(state: CacheState) {
   try {
     window.localStorage.setItem(CLIENT_STORAGE_KEY, JSON.stringify(state));
   } catch {
-    // Quota/privacy-mode failures must not turn a successful answer into failure.
     try {
       const newest = Object.entries(state)
         .sort(([, a], [, b]) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
@@ -58,8 +59,14 @@ function writeClientCache(state: CacheState) {
   }
 }
 
-export function getCachedCortexValue<T>(cacheKey: string) {
+export function getCachedCortexValue<T>(cacheKey: string, ownerId: string) {
   if (isBrowser()) {
+    try {
+      if (isAccountErasurePending(ownerId)) return null;
+    } catch {
+      // Do not expose cached account data if erasure state cannot be verified.
+      return null;
+    }
     const entry = readClientCache()[cacheKey];
     return entry ? entry.value as T : null;
   }
@@ -71,17 +78,19 @@ export function getCachedCortexValue<T>(cacheKey: string) {
   return entry.value as T;
 }
 
-export function setCachedCortexValue<T>(cacheKey: string, value: T) {
+export async function setCachedCortexValue<T>(cacheKey: string, value: T, ownerId: string): Promise<void> {
   const entry: CortexCacheEntry<T> = { createdAt: new Date().toISOString(), value };
   if (isBrowser()) {
-    const state = readClientCache();
-    state[cacheKey] = entry;
-    const bounded = Object.fromEntries(
-      Object.entries(state)
-        .sort(([, a], [, b]) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
-        .slice(0, MAX_CLIENT_CACHE_ENTRIES),
-    );
-    writeClientCache(bounded);
+    await withAccountDataWriteLock(ownerId, async () => {
+      const state = readClientCache();
+      state[cacheKey] = entry;
+      const bounded = Object.fromEntries(
+        Object.entries(state)
+          .sort(([, a], [, b]) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+          .slice(0, MAX_CLIENT_CACHE_ENTRIES),
+      );
+      writeClientCache(bounded);
+    });
     return;
   }
   serverCache.set(cacheKey, entry);
@@ -93,12 +102,65 @@ export function setCachedCortexValue<T>(cacheKey: string, value: T) {
   }
 }
 
-export function getCachedCortexInsight(cacheKey: string) {
-  return getCachedCortexValue<string>(cacheKey);
+/**
+ * Called only after the account-erasure coordinator has acquired the account
+ * write lock. Cache scopes are created by ai-gateway from a request type and
+ * exact user ID, so remove only those exact account prefixes.
+ */
+export function clearCortexRuntimeCacheForOwner(ownerId: string): number {
+  const owner = ownerId.trim();
+  if (!owner || owner !== ownerId) throw new Error("Cortex runtime cache erasure requires an exact owner ID");
+  if (!isBrowser()) return 0;
+  if (!isAccountErasurePending(owner)) throw new Error("Cortex runtime cache cleanup requires an active account-erasure marker");
+
+  let parsed: unknown;
+  try {
+    const raw = window.localStorage.getItem(CLIENT_STORAGE_KEY);
+    parsed = raw ? JSON.parse(raw) : {};
+  } catch {
+    throw new Error("Cortex runtime cache could not be read for account erasure");
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("Cortex runtime cache has an unrecognized format and was preserved");
+  }
+
+  const state = parsed as Record<string, unknown>;
+  let removed = 0;
+  for (const requestType of CACHE_REQUEST_TYPES) {
+    const prefix = `${requestType}:${owner}:`;
+    for (const key of Object.keys(state)) {
+      if (key.startsWith(prefix)) {
+        delete state[key];
+        removed += 1;
+      }
+    }
+  }
+
+  try {
+    window.localStorage.setItem(CLIENT_STORAGE_KEY, JSON.stringify(state));
+    const rawAfterWrite = window.localStorage.getItem(CLIENT_STORAGE_KEY);
+    const verified: unknown = rawAfterWrite ? JSON.parse(rawAfterWrite) : {};
+    if (!verified || typeof verified !== "object" || Array.isArray(verified)) {
+      throw new Error("Cortex runtime cache verification returned an invalid format");
+    }
+    for (const requestType of CACHE_REQUEST_TYPES) {
+      const prefix = `${requestType}:${owner}:`;
+      if (Object.keys(verified as Record<string, unknown>).some((key) => key.startsWith(prefix))) {
+        throw new Error("Cortex runtime cache entries could not be confirmed cleared");
+      }
+    }
+  } catch (error) {
+    throw error instanceof Error ? error : new Error("Cortex runtime cache could not be verified after erasure");
+  }
+  return removed;
 }
 
-export function setCachedCortexInsight(cacheKey: string, insight: string) {
-  setCachedCortexValue(cacheKey, insight);
+export function getCachedCortexInsight(cacheKey: string, ownerId: string) {
+  return getCachedCortexValue<string>(cacheKey, ownerId);
+}
+
+export async function setCachedCortexInsight(cacheKey: string, insight: string, ownerId: string) {
+  await setCachedCortexValue(cacheKey, insight, ownerId);
 }
 
 export function createCortexCacheKey(scope: string, fingerprint: string) {

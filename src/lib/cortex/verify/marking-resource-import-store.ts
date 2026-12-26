@@ -1,4 +1,5 @@
 import type { ImportedMarkingResource } from "./marking-resource-import";
+import { isAccountErasurePending, withAccountDataWriteLock } from "@/lib/offline/accountWriteBarrier";
 
 const DB_NAME = "shadecode_marking_resource_intake";
 const STORE_NAME = "resources";
@@ -41,6 +42,7 @@ export async function saveImportedMarkingResource(
   if (!resource.fileBlob || resource.fileBlob.size !== resource.byteLength) {
     throw new Error("The original resource file is incomplete.");
   }
+  return withAccountDataWriteLock(owner, async () => {
   const db = await openDatabase();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, "readwrite");
@@ -72,10 +74,12 @@ export async function saveImportedMarkingResource(
       reject(tx.error || new Error("Resource limit reached or local save was blocked."));
     };
   });
+  });
 }
 
 export async function listImportedMarkingResources(ownerId: string): Promise<ImportedMarkingResource[]> {
   const owner = requireOwner(ownerId);
+  if (isAccountErasurePending(owner)) return [];
   const db = await openDatabase();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, "readonly");
@@ -94,6 +98,7 @@ export async function getImportedMarkingResource(
   resourceId: string,
 ): Promise<ImportedMarkingResource | null> {
   const owner = requireOwner(ownerId);
+  if (isAccountErasurePending(owner)) return null;
   const db = await openDatabase();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, "readonly");
@@ -110,6 +115,7 @@ export async function getImportedMarkingResource(
 
 export async function deleteImportedMarkingResource(ownerId: string, resourceId: string): Promise<void> {
   const owner = requireOwner(ownerId);
+  return withAccountDataWriteLock(owner, async () => {
   const db = await openDatabase();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, "readwrite");
@@ -122,5 +128,24 @@ export async function deleteImportedMarkingResource(ownerId: string, resourceId:
     tx.oncomplete = () => { db.close(); resolve(); };
     tx.onerror = () => { db.close(); reject(tx.error || new Error("Could not delete this imported resource.")); };
     tx.onabort = () => { db.close(); reject(tx.error || new Error("Could not delete this imported resource.")); };
+  });
+  });
+}
+
+export async function clearImportedMarkingResources(ownerId: string): Promise<number> {
+  const owner = requireOwner(ownerId);
+  const db = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readwrite");
+    const store = tx.objectStore(STORE_NAME);
+    const request = store.index("ownerId").getAllKeys(owner);
+    let keys: IDBValidKey[] = [];
+    request.onsuccess = () => {
+      keys = request.result;
+      for (const key of keys) store.delete(key);
+    };
+    tx.oncomplete = () => { db.close(); resolve(keys.length); };
+    tx.onerror = () => { db.close(); reject(tx.error || new Error("Could not erase imported resources.")); };
+    tx.onabort = () => { db.close(); reject(tx.error || new Error("Imported resource erasure was aborted.")); };
   });
 }

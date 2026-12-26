@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { offlineStorage } from "./storage";
 import {
   isOfflineContentOwnedBy,
   isOfflineLessonOwnedBy,
@@ -29,5 +30,30 @@ describe("offline data ownership boundaries", () => {
   it("uses distinct storage keys for different owners of the same lesson", () => {
     expect(offlineLessonKey("account-a", "lesson-1")).not.toBe(offlineLessonKey("account-b", "lesson-1"));
     expect(offlineContentKey("account-a", "lesson-1")).not.toBe(offlineContentKey("account-b", "lesson-1"));
+  });
+});
+
+
+describe("offline storage erasure guard", () => {
+  it("rejects cleanup without an exact owner before opening IndexedDB", async () => {
+    await expect(offlineStorage.clearUser("")).rejects.toThrow("Clearing offline storage requires an exact user ID");
+  });
+});
+
+
+describe("offline content erasure barrier", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("rejects lesson and task writes while the exact owner is being erased", async () => {
+    vi.stubGlobal("localStorage", { getItem: (key: string) => key === "shadecode:account-erasure-pending:account-a" ? "pending" : null });
+    vi.stubGlobal("indexedDB", undefined);
+    await expect(offlineStorage.saveLesson({ ownerUserId: "account-a", id: "lesson-1" } as never)).rejects.toThrow("Account erasure is pending");
+    await expect(offlineStorage.saveTask({ userId: "account-a", id: "task-1" } as never)).rejects.toThrow("Account erasure is pending");
+  });
+
+  it("rejects owner-scoped offline content deletion while erasure is pending", async () => {
+    vi.stubGlobal("localStorage", { getItem: (key: string) => key === "shadecode:account-erasure-pending:account-a" ? "pending" : null });
+    vi.stubGlobal("indexedDB", undefined);
+    await expect(offlineStorage.deleteTask("task-1", "account-a")).rejects.toThrow("Account erasure is pending");
   });
 });

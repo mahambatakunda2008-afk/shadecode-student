@@ -70,6 +70,8 @@ export type ProjectOutline = {
 };
 
 export type StudentProject = {
+  /** Authenticated/local device account that owns this project. Absent only on legacy unowned records. */
+  ownerId?: string;
   id: string;
   title: string;
   subject: string;

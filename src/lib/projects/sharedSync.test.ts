@@ -16,6 +16,7 @@ vi.mock("@/lib/supabase/client", () => ({
 import { queueProjectDelete, queueProjectUpsert } from "./sharedSync";
 
 const project = {
+  ownerId: "learner-1",
   id: "project-1",
   title: "Offline project",
   subject: "Biology",
@@ -45,7 +46,7 @@ describe("offline Project Studio mutation ownership", () => {
   });
 
   it("queues project and evidence using the locally persisted session without a network user lookup", async () => {
-    await queueProjectUpsert(project);
+    await queueProjectUpsert("learner-1", project);
 
     expect(getSession).toHaveBeenCalledOnce();
     expect(enqueue).toHaveBeenCalledTimes(2);
@@ -64,7 +65,7 @@ describe("offline Project Studio mutation ownership", () => {
   });
 
   it("queues deletes under the locally persisted account", async () => {
-    await queueProjectDelete("project-1");
+    await queueProjectDelete("learner-1", "project-1");
 
     expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({
       ownerId: "learner-1",
@@ -74,10 +75,16 @@ describe("offline Project Studio mutation ownership", () => {
     }));
   });
 
+  it("does not queue if the authenticated account differs from the project owner", async () => {
+    getSession.mockResolvedValue({ data: { session: { user: { id: "learner-2" } } } });
+    await queueProjectUpsert("learner-1", project);
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+
   it("does not queue under an unknown account when no local session exists", async () => {
     getSession.mockResolvedValue({ data: { session: null } });
 
-    await queueProjectUpsert(project);
+    await queueProjectUpsert("learner-1", project);
 
     expect(enqueue).not.toHaveBeenCalled();
   });

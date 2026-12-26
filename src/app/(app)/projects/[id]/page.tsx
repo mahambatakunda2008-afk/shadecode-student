@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, CheckCircle2, ClipboardList, Lightbulb, Plus, ShieldCheck, Wand2 } from "lucide-react";
 import { useParams } from "next/navigation";
+import { useUser } from "@/contexts/UserContext";
 import { buildInitialWorkPlan, loadProjectsLocalFirst, saveProjectsLocal } from "@/lib/projects/store";
 import { ProjectEvidenceType, ProjectOutline, StudentProject } from "@/lib/projects/types";
 import { inspectProjectIntegrity } from "@/lib/projects/projectIntegrity";
@@ -25,6 +26,8 @@ function newUuid(): string {
 
 export default function ProjectWorkspacePage() {
   const params = useParams<{ id: string }>();
+  const { user, profile } = useUser();
+  const ownerId = user?.id ?? profile?.id ?? null;
   const [projects, setProjects] = useState<StudentProject[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [evidenceTitle, setEvidenceTitle] = useState("");
@@ -33,11 +36,14 @@ export default function ProjectWorkspacePage() {
 
   useEffect(() => {
     let active = true;
-    void loadProjectsLocalFirst().then((items) => {
+    setProjects([]);
+    setLoaded(false);
+    if (!ownerId) { setLoaded(true); return () => { active = false; }; }
+    void loadProjectsLocalFirst(ownerId).then((items) => {
       if (active) { setProjects(items); setLoaded(true); }
     }).catch(() => { if (active) setLoaded(true); });
     return () => { active = false; };
-  }, []);
+  }, [ownerId]);
 
   const project = projects.find((item) => item.id === params.id);
   const stageIndex = useMemo(() => project ? Math.max(0, project.stages.findIndex((stage) => stage.id === project.currentStageId)) : 0, [project]);
@@ -55,7 +61,8 @@ export default function ProjectWorkspacePage() {
 
   async function persist(updated: StudentProject[]) {
     setProjects(updated);
-    try { await saveProjectsLocal(updated); } catch (error) { console.error("[Project Studio] local save failed", error); }
+    if (!ownerId) return;
+    try { await saveProjectsLocal(updated, ownerId); } catch (error) { console.error("[Project Studio] local save failed", error); }
   }
 
   function addEvidence(event: FormEvent<HTMLFormElement>) {
@@ -107,7 +114,7 @@ export default function ProjectWorkspacePage() {
       </div>
       <section className="mt-6 rounded-2xl border border-[var(--card-border)] bg-[var(--surface)] p-6"><div className="flex items-center gap-2"><ClipboardList className="h-5 w-5 text-[var(--primary)]" /><div><h2 className="font-bold text-[var(--foreground)]">Evidence notebook</h2><p className="text-xs text-[var(--muted-foreground)]">Capture what you actually did, found, measured or received.</p></div></div><form onSubmit={addEvidence} className="mt-5 grid gap-3 md:grid-cols-[1fr_180px]"><input required value={evidenceTitle} onChange={(e) => setEvidenceTitle(e.target.value)} placeholder="Evidence title" className="rounded-xl border border-[var(--card-border)] bg-[var(--surface-2)] px-3 py-3 text-sm outline-none focus:border-[var(--primary)]" /><select value={evidenceType} onChange={(e) => setEvidenceType(e.target.value as ProjectEvidenceType)} className="rounded-xl border border-[var(--card-border)] bg-[var(--surface-2)] px-3 py-3 text-sm outline-none">{evidenceTypes.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select><textarea required value={evidenceContent} onChange={(e) => setEvidenceContent(e.target.value)} rows={4} placeholder="Write your actual notes, findings, response, measurement, source details, etc." className="resize-y rounded-xl border border-[var(--card-border)] bg-[var(--surface-2)] px-3 py-3 text-sm outline-none focus:border-[var(--primary)] md:col-span-2" /><div className="md:col-span-2 flex justify-end"><button type="submit" className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-foreground)]"><Plus className="h-4 w-4" /> Save evidence</button></div></form><div className="mt-6 space-y-3">{stageEvidence.length === 0 ? <p className="rounded-xl border border-dashed border-[var(--card-border)] p-5 text-sm text-[var(--muted-foreground)]">No evidence captured for this stage yet. That's okay. Start with the first real thing you did.</p> : stageEvidence.map((item) => <article key={item.id} className="rounded-xl border border-[var(--card-border)] p-4"><div className="flex items-center justify-between gap-3"><h3 className="text-sm font-semibold text-[var(--foreground)]">{item.title}</h3><span className="rounded-md bg-[var(--primary-glow)] px-2 py-1 text-[10px] font-semibold text-[var(--primary)]">{item.type.replaceAll("_", " ")}</span></div><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[var(--muted-foreground)]">{item.content}</p></article>)}</div></section>
       <ProjectDocumentPanel project={currentProject} onSave={saveOutline} />
-      <div className="mt-6"><ProjectRecoveryPanel project={currentProject} onRestore={restoreProject} /></div>
+      <div className="mt-6"><ProjectRecoveryPanel ownerId={ownerId ?? ""} project={currentProject} onRestore={restoreProject} /></div>
     </div>
   );
 }

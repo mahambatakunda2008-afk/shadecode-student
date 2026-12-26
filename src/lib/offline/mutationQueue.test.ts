@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assertMutationOwner, isMutationReady, isSameMutationIntent, retryDelayMs, waitForMutationTransaction, type OfflineMutation } from "./mutationQueue";
+import { assertMutationOwner, isMutationReady, isSameMutationIntent, retryDelayMs, waitForMutationTransaction, mutationQueue, type OfflineMutation } from "./mutationQueue";
 
 const mutation = (overrides: Partial<OfflineMutation> = {}): OfflineMutation => ({
   id: "m1",
@@ -56,6 +56,22 @@ describe("offline mutation retry policy", () => {
   });
 });
 
+
+describe("offline mutation erasure controls", () => {
+  it("requires an exact owner before pausing or clearing queued mutations", async () => {
+    expect(() => mutationQueue.pauseOwner("")).toThrow("Pausing offline mutations requires an exact owner ID");
+    await expect(mutationQueue.clearOwner("")).rejects.toThrow("Clearing offline mutations requires an exact owner ID");
+  });
+
+  it("does not return ready work while the exact owner is paused", async () => {
+    mutationQueue.pauseOwner("erasing-account");
+    try {
+      await expect(mutationQueue.listReady("erasing-account")).resolves.toEqual([]);
+    } finally {
+      mutationQueue.resumeOwner("erasing-account");
+    }
+  });
+});
 
 describe("offline mutation ownership", () => {
   it("accepts payloads owned by the queue account or without a redundant owner field", () => {

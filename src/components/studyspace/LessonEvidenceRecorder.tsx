@@ -27,7 +27,8 @@ export default function LessonEvidenceRecorder() {
     ) => {
       if (cancelled) return;
       try {
-        await recordLessonEvidence({ lessonId, subject, topic, progress, createdAt: updatedAt });
+        if (!userId) return;
+        await recordLessonEvidence(userId, { lessonId, subject, topic, progress, createdAt: updatedAt });
         if (userId && progress >= 100) {
           emitCortexEvent({
             id: `lesson:${lessonId}:${updatedAt ?? "completed"}`,
@@ -78,12 +79,11 @@ export default function LessonEvidenceRecorder() {
 
     (async () => {
       try {
-        const existing = await getWorkObject(`lesson:${lessonId}`);
-        if (existing?.status === "submitted") return;
-
         const supabase = createClient();
         const { data: { session } } = await supabase.auth.getSession();
         if (!session || cancelled) return;
+        const existing = await getWorkObject(session.user.id, `lesson:${lessonId}`);
+        if (existing?.status === "submitted") return;
 
         const response = await fetch(`/api/learn?lessonId=${encodeURIComponent(lessonId)}`, {
           headers: { Authorization: `Bearer ${session.access_token}` },

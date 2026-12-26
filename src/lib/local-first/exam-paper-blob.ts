@@ -1,5 +1,7 @@
+import { isAccountErasurePending, withAccountDataWriteLock } from "@/lib/offline/accountWriteBarrier";
+
 const DB_NAME = "shadecode-exam-paper-blobs";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE = "papers";
 
 type PaperBlobRecord = {
@@ -26,7 +28,10 @@ function openDatabase(): Promise<IDBDatabase> {
     let settled = false;
     request.onupgradeneeded = () => {
       const db = request.result;
-      if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: "key" });
+      const store = db.objectStoreNames.contains(STORE)
+        ? request.transaction!.objectStore(STORE)
+        : db.createObjectStore(STORE, { keyPath: "key" });
+      if (!store.indexNames.contains("userId")) store.createIndex("userId", "userId", { unique: false });
     };
     request.onsuccess = () => {
       const db = request.result;
@@ -61,6 +66,7 @@ export async function saveExamPaperBlob(input: {
   blob: Blob;
 }): Promise<void> {
   if (input.blob.size > 40 * 1024 * 1024) throw new Error("Paper exceeds the 40 MB local storage limit.");
+  return withAccountDataWriteLock(input.userId, async () => {
   const db = await openDatabase();
   try {
     await new Promise<void>((resolve, reject) => {
@@ -83,9 +89,11 @@ export async function saveExamPaperBlob(input: {
   } finally {
     db.close();
   }
+  });
 }
 
 export async function getExamPaperBlob(userId: string, attemptId: string, contentHash: string): Promise<{ blob: Blob; fileName: string } | null> {
+  if (isAccountErasurePending(userId)) return null;
   const db = await openDatabase();
   try {
     return await new Promise((resolve, reject) => {
@@ -106,7 +114,30 @@ export async function getExamPaperBlob(userId: string, attemptId: string, conten
   }
 }
 
+export async function clearExamPaperBlobs(userId: string): Promise<number> {
+  if (!userId?.trim()) throw new Error("Paper erasure requires an exact owner ID");
+  const db = await openDatabase();
+  try {
+    return await new Promise((resolve, reject) => {
+      const transaction = db.transaction(STORE, "readwrite");
+      const store = transaction.objectStore(STORE);
+      const request = store.index("userId").getAllKeys(userId);
+      let keys: IDBValidKey[] = [];
+      request.onsuccess = () => {
+        keys = request.result;
+        for (const key of keys) store.delete(key);
+      };
+      transaction.oncomplete = () => resolve(keys.length);
+      transaction.onerror = () => reject(transaction.error ?? new Error("Could not erase saved paper files."));
+      transaction.onabort = () => reject(transaction.error ?? new Error("Saved paper erasure was aborted."));
+    });
+  } finally {
+    db.close();
+  }
+}
+
 export async function deleteExamPaperBlob(userId: string, attemptId: string, contentHash: string): Promise<void> {
+  return withAccountDataWriteLock(userId, async () => {
   const db = await openDatabase();
   try {
     await new Promise<void>((resolve, reject) => {
@@ -119,4 +150,5 @@ export async function deleteExamPaperBlob(userId: string, attemptId: string, con
   } finally {
     db.close();
   }
+  });
 }

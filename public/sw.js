@@ -329,6 +329,18 @@ self.addEventListener("message", (event) => {
   if (data.type === "CLEAR_APP_CACHE") {
     event.waitUntil(Promise.all([caches.delete(PAGE_CACHE), caches.delete(RSC_CACHE), caches.delete(LESSON_PAGE_CACHE)]));
   }
+  if (data.type === "CLEAR_ACCOUNT_DATA") {
+    event.waitUntil((async () => {
+      const privateCaches = [PAGE_CACHE, RSC_CACHE, LESSON_PAGE_CACHE, LESSON_ASSET_CACHE];
+      const existing = new Set(await caches.keys());
+      const results = await Promise.all(privateCaches.filter((name) => existing.has(name)).map((name) => caches.delete(name)));
+      const port = event.ports?.[0];
+      if (results.every(Boolean)) port?.postMessage({ type: "ACCOUNT_DATA_CLEARED" });
+      else port?.postMessage({ type: "ACCOUNT_DATA_CLEAR_FAILED" });
+    })().catch(() => {
+      event.ports?.[0]?.postMessage({ type: "ACCOUNT_DATA_CLEAR_FAILED" });
+    }));
+  }
   if (data.type === "WARM_LESSON" && typeof data.route === "string") {
     const route = safeRoute(data.route);
     if (route && isLessonRoute(route.split("?")[0])) event.waitUntil(warmRoutes([route]).catch(() => undefined));

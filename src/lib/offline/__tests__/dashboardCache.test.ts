@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { saveDashboardCache, loadDashboardCache, formatCacheAge } from "../dashboardCache";
+import { saveDashboardCache, loadDashboardCache, clearDashboardCache, formatCacheAge } from "../dashboardCache";
 
 // This project's vitest environment is "node" (see vitest.config.ts), with
 // no jsdom dependency installed. Rather than add one just for this module,
@@ -15,7 +15,10 @@ function installLocalStorageStub() {
     setItem: (key: string, value: string) => { store.set(key, value); },
     removeItem: (key: string) => { store.delete(key); },
     clear: () => { store.clear(); },
+    key: (index: number) => Array.from(store.keys())[index] ?? null,
+    get length() { return store.size; },
   };
+  vi.stubGlobal("localStorage", localStorageMock);
   vi.stubGlobal("window", { localStorage: localStorageMock });
   return localStorageMock;
 }
@@ -71,6 +74,29 @@ describe("dashboardCache", () => {
     stub.setItem("shadecode:dashboard-cache:v1:user-1:core", "{not json");
     expect(() => loadDashboardCache("user-1", "core")).not.toThrow();
     expect(loadDashboardCache("user-1", "core")).toBeNull();
+  });
+
+
+  it("blocks writes while the exact account erasure marker is pending", () => {
+    const stub = installLocalStorageStub();
+    stub.setItem("shadecode:account-erasure-pending:user-1", "pending");
+    saveDashboardCache("user-1", "core", { private: true });
+    expect(loadDashboardCache("user-1", "core")).toBeNull();
+  });
+
+  it("clears only the exact owner's dashboard cache entries", () => {
+    saveDashboardCache("user-1", "core", { value: 1 });
+    saveDashboardCache("user-1", "intel", { value: 2 });
+    saveDashboardCache("user-10", "core", { value: 10 });
+    expect(clearDashboardCache("user-1")).toBe(2);
+    expect(loadDashboardCache("user-1", "core")).toBeNull();
+    expect(loadDashboardCache("user-1", "intel")).toBeNull();
+    expect(loadDashboardCache("user-10", "core")?.data).toEqual({ value: 10 });
+  });
+
+  it("rejects ambiguous owner IDs during dashboard cache cleanup", () => {
+    expect(() => clearDashboardCache(" user-1 ")).toThrow("exact owner ID");
+    expect(() => clearDashboardCache("")).toThrow("exact owner ID");
   });
 
   describe("formatCacheAge", () => {

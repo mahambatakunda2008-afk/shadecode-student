@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { MAX_OFFLINE_PAPER_BYTES, hashOfflinePaperBlob, offlinePaperKey, validateOfflinePaperBlob } from "./paperStorage";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { MAX_OFFLINE_PAPER_BYTES, deleteOfflinePaper, hashOfflinePaperBlob, offlinePaperKey, saveOfflinePaper, validateOfflinePaperBlob } from "./paperStorage";
 
 describe("offline past-paper files", () => {
   it("scopes stored file keys to the learner account", () => {
@@ -28,5 +28,22 @@ describe("offline past-paper files", () => {
     const second = await hashOfflinePaperBlob(file);
     expect(first).toMatch(/^[a-f0-9]{64}$/);
     expect(first).toBe(second);
+  });
+});
+
+
+describe("offline paper erasure barrier", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("rejects a new paper write before opening IndexedDB when erasure is pending", async () => {
+    vi.stubGlobal("localStorage", { getItem: (key: string) => key === "shadecode:account-erasure-pending:learner-a" ? "pending" : null });
+    vi.stubGlobal("indexedDB", undefined);
+    await expect(saveOfflinePaper("learner-a", { id: "paper-1" } as never, new Blob(["%PDF-1.7"]))).rejects.toThrow("Account erasure is pending");
+  });
+
+  it("rejects paper deletion while the durable erasure marker is pending", async () => {
+    vi.stubGlobal("localStorage", { getItem: (key: string) => key === "shadecode:account-erasure-pending:learner-a" ? "pending" : null });
+    vi.stubGlobal("indexedDB", undefined);
+    await expect(deleteOfflinePaper("learner-a", "paper-1")).rejects.toThrow("Account erasure is pending");
   });
 });

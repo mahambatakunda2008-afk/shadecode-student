@@ -7,6 +7,7 @@ import { evidenceFromWork, mergeEvidence } from "@/lib/studyspace/evidence";
 import { buildLearnerProfile } from "@/lib/studyspace/profile";
 import { recommendFromProfile, type ProfileRecommendation } from "@/lib/studyspace/profile-adaptive";
 import { actionLink } from "@/lib/studyspace/next-action";
+import { createClient } from "@/lib/supabase/client";
 
 export default function AdaptiveNextMove({ subject }: { subject?: string }) {
   const [recommendation, setRecommendation] = useState<ProfileRecommendation | null>(null);
@@ -15,7 +16,9 @@ export default function AdaptiveNextMove({ subject }: { subject?: string }) {
   async function refresh() {
     setLoading(true);
     try {
-      const works = await listWorkObjects();
+      const { data: { session } } = await createClient().auth.getSession();
+      if (!session?.user?.id) { setRecommendation(null); return; }
+      const works = await listWorkObjects(session.user.id);
       const evidence = mergeEvidence(works.map((work) => evidenceFromWork(work)));
       const profile = buildLearnerProfile(evidence);
       setRecommendation(recommendFromProfile(profile, subject));

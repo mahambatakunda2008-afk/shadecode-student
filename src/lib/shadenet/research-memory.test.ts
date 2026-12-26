@@ -9,6 +9,11 @@ import {
 } from "./research-memory";
 import type { SourceAssessment } from "./source-assessment";
 
+vi.mock("@/lib/offline/accountWriteBarrier", () => ({
+  isAccountErasurePending: () => false,
+  withAccountDataWriteLock: (_owner: string, operation: () => Promise<unknown>) => operation(),
+}));
+
 const assessment: SourceAssessment = {
   authority: "academic-institution",
   authorityReason: "Academic-domain signal only.",
@@ -21,6 +26,8 @@ const assessment: SourceAssessment = {
   relationship: "similar-coverage",
   reviewFlags: [],
 };
+
+const OWNER_ID = "learner-test-01";
 
 async function makeRecord(): Promise<ShadeNetResearchRecord> {
   const resource = await createResource({
@@ -39,7 +46,9 @@ async function makeRecord(): Promise<ShadeNetResearchRecord> {
     },
   });
   return {
-    id: resource.contentHash,
+    id: `${OWNER_ID}:${resource.contentHash}`,
+    ownerId: OWNER_ID,
+    resourceHash: resource.contentHash,
     resource,
     assessment,
     curriculum: { subject: "Physics", qualification: "AS", syllabus: "9702", topic: "Waves" },
@@ -57,7 +66,7 @@ describe("ShadeNet research memory", () => {
   it("finds saved research by topic and subject without changing its verification status", async () => {
     const record = await makeRecord();
     vi.spyOn(shadeNetStore, "listResearch").mockResolvedValue([record]);
-    const results = await searchResearchMemory("energy transfer", "Physics");
+    const results = await searchResearchMemory(OWNER_ID, "energy transfer", "Physics");
     expect(results).toHaveLength(1);
     expect(results[0].resource.metadata.verificationStatus).toBe("unverified");
     expect(results[0].curriculum.syllabus).toBe("9702");
@@ -66,7 +75,7 @@ describe("ShadeNet research memory", () => {
   it("builds bounded Cortex context with provenance and untrusted-source warnings", async () => {
     const record = await makeRecord();
     vi.spyOn(shadeNetStore, "listResearch").mockResolvedValue([record]);
-    const context = await buildResearchMemoryContext("wave motion", "Physics");
+    const context = await buildResearchMemoryContext(OWNER_ID, "wave motion", "Physics");
     expect(context).toContain("https://physics.example.edu/waves");
     expect(context).toContain("academic-institution");
     expect(context).toContain("not automatically fact-checked");
@@ -78,7 +87,7 @@ describe("ShadeNet research memory", () => {
     const record = await makeRecord();
     vi.spyOn(shadeNetStore, "getResearch").mockResolvedValue(record);
     const save = vi.spyOn(shadeNetStore, "saveResearch").mockResolvedValue(undefined);
-    const saved = await saveResearchMemory(record.resource, assessment, {
+    const saved = await saveResearchMemory(OWNER_ID, record.resource, assessment, {
       subject: "Physics",
       qualification: "AS",
       syllabus: "9702",
@@ -86,8 +95,10 @@ describe("ShadeNet research memory", () => {
       searchQuery: "wave motion",
     });
     expect(save).toHaveBeenCalledOnce();
+    expect(save).toHaveBeenCalledWith(OWNER_ID, expect.objectContaining({ ownerId: OWNER_ID }));
     expect(saved.savedAt).toBe(record.savedAt);
-    expect(saved.id).toBe(record.resource.contentHash);
+    expect(saved.id).toBe(`${OWNER_ID}:${record.resource.contentHash}`);
+    expect(saved.resourceHash).toBe(record.resource.contentHash);
     expect(saved.resource.metadata.verificationStatus).toBe("unverified");
   });
 });

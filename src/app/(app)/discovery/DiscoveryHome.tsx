@@ -6,6 +6,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useUser } from "@/contexts/UserContext";
 import { createClient } from "@/lib/supabase/client";
 import EarlyChildhoodHome from "./EarlyChildhoodHome";
+import { flushDiscoveryProgress } from "@/lib/intelligence/emitLearningEvent";
+import { isAccountErasurePending, withAccountDataWriteLock } from "@/lib/offline/accountWriteBarrier";
 
 type Activity = { id: string; subject: string; topic: string; skill: string; title: string; content: { instructions?: string; questions?: unknown[] } | null; offline_ready: boolean; sort_order: number };
 type Progress = { activity_id: string; progress: number; completed: boolean; attempt_count: number };
@@ -21,8 +23,24 @@ function recommendationScore(activity: Activity, mastery: Mastery | undefined) {
   const improvement = clamp((Number(mastery.recent_improvement) + 1) / 2);
   return ((1 - masteryScore) * 0.5 + errorRate * 0.2 + uncertainty * 0.2 + (1 - confidence) * 0.1 + (1 - improvement) * 0.05) * 100 + activity.sort_order / 10000;
 }
-function readHomeCache(userId: string) { try { const cached = JSON.parse(localStorage.getItem(`shadecode:discovery:home:v3:${userId}`) || "null"); return cached?.activities ? cached : null; } catch { return null; } }
-function writeHomeCache(userId: string, value: { activities: Activity[]; progress: Progress[]; mastery: Mastery[] }) { try { localStorage.setItem(`shadecode:discovery:home:v3:${userId}`, JSON.stringify(value)); } catch {} }
+function readHomeCache(userId: string) {
+  try {
+    if (isAccountErasurePending(userId)) return null;
+    const cached = JSON.parse(localStorage.getItem(`shadecode:discovery:home:v3:${userId}`) || "null");
+    return cached?.activities ? cached : null;
+  } catch { return null; }
+}
+async function writeHomeCache(userId: string, value: { activities: Activity[]; progress: Progress[]; mastery: Mastery[] }) {
+  try {
+    await withAccountDataWriteLock(userId, async () => {
+      const key = `shadecode:discovery:home:v3:${userId}`;
+      const serialized = JSON.stringify(value);
+      localStorage.setItem(key, serialized);
+      if (localStorage.getItem(key) !== serialized) throw new Error("Discovery home cache write could not be verified");
+    });
+    return true;
+  } catch { return false; }
+}
 
 function DiscoveryPrimaryHome() {
   const { profile } = useUser();
@@ -38,19 +56,7 @@ function DiscoveryPrimaryHome() {
     let cancelled = false;
     async function syncQueuedProgress() {
       if (!learnerId || !navigator.onLine) return;
-      try {
-        const current = JSON.parse(localStorage.getItem("shadecode:discovery:progress-queue:v2") || "[]");
-        if (!Array.isArray(current) || !current.length) return;
-        const ownQueue = current.filter((item) => item?.userId === learnerId);
-        if (!ownQueue.length) return;
-        const remaining = current.filter((item) => item?.userId !== learnerId);
-        const failed: unknown[] = [];
-        for (const item of ownQueue) {
-          const { error } = await supabase.from("primary_activity_progress").upsert({ user_id: learnerId, activity_id: item.activityId, progress: item.progress, completed: item.completed, attempt_count: item.attempt_count, last_completed_at: item.last_completed_at, updated_at: new Date().toISOString() }, { onConflict: "user_id,activity_id" });
-          if (error) failed.push(item);
-        }
-        localStorage.setItem("shadecode:discovery:progress-queue:v2", JSON.stringify([...remaining, ...failed].slice(-100)));
-      } catch {}
+      await flushDiscoveryProgress(learnerId);
     }
     async function load() {
       if (!learnerId) return;
@@ -69,8 +75,8 @@ function DiscoveryPrimaryHome() {
           supabase.from("primary_activity_progress").select("activity_id,progress,completed,attempt_count").eq("user_id", learnerId).in("activity_id", usable.map((item) => item.id)),
           supabase.from("topic_mastery").select("subject,topic,mastery_score,confidence,error_rate,recent_improvement,uncertainty").eq("user_id", learnerId).in("topic", topics),
         ]);
-        if (!cancelled) { const nextProgress = (rows ?? []) as Progress[]; const nextMastery = (masteryRows ?? []) as Mastery[]; setProgress(nextProgress); setMastery(nextMastery); writeHomeCache(learnerId, { activities: usable, progress: nextProgress, mastery: nextMastery }); }
-      } else writeHomeCache(learnerId, { activities: usable, progress: [], mastery: [] });
+        if (!cancelled) { const nextProgress = (rows ?? []) as Progress[]; const nextMastery = (masteryRows ?? []) as Mastery[]; setProgress(nextProgress); setMastery(nextMastery); await writeHomeCache(learnerId, { activities: usable, progress: nextProgress, mastery: nextMastery }); }
+      } else await writeHomeCache(learnerId, { activities: usable, progress: [], mastery: [] });
       setOffline(false); setLoading(false);
     }
     void load();

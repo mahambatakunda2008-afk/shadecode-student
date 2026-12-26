@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowRight, Check, CloudOff, Compass, RotateCcw, Sparkles, Star, X } from "lucide-react";
 import { useUser } from "@/contexts/UserContext";
 import { createClient } from "@/lib/supabase/client";
-import { emitLearningEvent, flushDiscoveryProgress, primaryActivityCompletedEvent } from "@/lib/intelligence/emitLearningEvent";
+import { emitLearningEvent, enqueueDiscoveryProgress, flushDiscoveryProgress, primaryActivityCompletedEvent } from "@/lib/intelligence/emitLearningEvent";
+import { isAccountErasurePending, withAccountDataWriteLock } from "@/lib/offline/accountWriteBarrier";
 
 type Question = { id: string; prompt: string; choices: string[]; answer: string; hint?: string };
 type Activity = { id: string; subject: string; topic: string; skill: string; title: string; content: { instructions?: string; questions?: Question[] }; offline_ready: boolean };
@@ -12,11 +13,22 @@ type Progress = { progress: number; completed: boolean; attempt_count: number; l
 type ActivityCache = { activity: Activity; index: number; correct: number; finished: boolean; attemptId?: string };
 
 const cachePrefix = "shadecode:discovery:activity:v4:";
-const queueKey = "shadecode:discovery:progress-queue:v2";
 
-function readCache(userId: string, activityId: string): ActivityCache | null { try { return JSON.parse(localStorage.getItem(`${cachePrefix}${userId}:${activityId}`) || "null"); } catch { return null; } }
-function writeCache(userId: string, activityId: string, value: ActivityCache) { try { localStorage.setItem(`${cachePrefix}${userId}:${activityId}`, JSON.stringify(value)); } catch {} }
-function queueProgress(userId: string, activityId: string, attemptCount: number) { try { const current = JSON.parse(localStorage.getItem(queueKey) || "[]"); const queue = Array.isArray(current) ? current.filter((x) => !(x?.userId === userId && x?.activityId === activityId)) : []; queue.push({ userId, activityId, progress: 100, completed: true, attempt_count: attemptCount, last_completed_at: new Date().toISOString() }); localStorage.setItem(queueKey, JSON.stringify(queue.slice(-100))); } catch {} }
+function readCache(userId: string, activityId: string): ActivityCache | null { try { if (isAccountErasurePending(userId)) return null; return JSON.parse(localStorage.getItem(`${cachePrefix}${userId}:${activityId}`) || "null"); } catch { return null; } }
+async function writeCache(userId: string, activityId: string, value: ActivityCache) { try { await withAccountDataWriteLock(userId, async () => { localStorage.setItem(`${cachePrefix}${userId}:${activityId}`, JSON.stringify(value)); }); } catch { /* A pending erasure must win over an activity-cache write. */ } }
+async function queueProgress(userId: string, activityId: string, attemptCount: number) {
+  try {
+    await enqueueDiscoveryProgress(userId, {
+      activityId,
+      progress: 100,
+      completed: true,
+      attempt_count: attemptCount,
+      last_completed_at: new Date().toISOString(),
+    });
+  } catch {
+    // A pending erasure or an unrecognized queue must win over a new write.
+  }
+}
 function newAttemptId() { return typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`; }
 
 export default function DiscoveryActivity({ activityId }: { activityId: string }) {
@@ -49,7 +61,7 @@ export default function DiscoveryActivity({ activityId }: { activityId: string }
     if (data) {
       const next = { ...data, content: (data.content ?? {}) as Activity["content"] } as Activity;
       setActivity(next);
-      writeCache(learnerId, activityId, { activity: next, index: cached?.index ?? 0, correct: cached?.correct ?? 0, finished: Boolean(cached?.finished), attemptId: resolvedAttemptId });
+      await writeCache(learnerId, activityId, { activity: next, index: cached?.index ?? 0, correct: cached?.correct ?? 0, finished: Boolean(cached?.finished), attemptId: resolvedAttemptId });
       const { data: saved } = await supabase.from("primary_activity_progress").select("progress,completed,attempt_count,last_completed_at").eq("user_id", learnerId).eq("activity_id", activityId).maybeSingle();
       setProgress((saved as Progress | null) ?? null);
     }
@@ -68,22 +80,22 @@ export default function DiscoveryActivity({ activityId }: { activityId: string }
   const questions = activity?.content.questions ?? [];
   const question = questions[Math.min(index, Math.max(questions.length - 1, 0))];
 
-  function save(nextIndex: number, nextCorrect: number, nextFinished: boolean, nextAttemptId = attemptId) { if (learnerId && activity) writeCache(learnerId, activity.id, { activity, index: nextIndex, correct: nextCorrect, finished: nextFinished, attemptId: nextAttemptId }); }
+  async function save(nextIndex: number, nextCorrect: number, nextFinished: boolean, nextAttemptId = attemptId) { if (learnerId && activity) await writeCache(learnerId, activity.id, { activity, index: nextIndex, correct: nextCorrect, finished: nextFinished, attemptId: nextAttemptId }); }
   function choose(choice: string) { if (!question || selected || finished || !activity || !attemptId) return; const isCorrect = choice === question.answer; setSelected(choice); setCorrect((value) => value + (isCorrect ? 1 : 0)); void emitLearningEvent({ source: "discovery", sourceEventId: `primary:${activity.id}:attempt:${attemptId}:question:${question.id}`, type: "question.attempted", subjectId: activity.subject, topicId: activity.topic, entityId: question.id, attemptId, metadata: { correct: isCorrect, evidenceScore: isCorrect ? 100 : 0, offline } }); }
   async function next() {
     if (!question || !selected || !activity || !learnerId || !attemptId) return;
     const nextCorrect = correct;
     const nextIndex = index + 1;
-    if (nextIndex < questions.length) { setIndex(nextIndex); setSelected(null); save(nextIndex, nextCorrect, false); return; }
+    if (nextIndex < questions.length) { setIndex(nextIndex); setSelected(null); await save(nextIndex, nextCorrect, false); return; }
     const attemptCount = (progress?.attempt_count ?? 0) + 1;
     const score = Math.round((nextCorrect / questions.length) * 100);
     const finishedAt = new Date().toISOString();
-    setFinished(true); setIndex(questions.length); save(questions.length, nextCorrect, true);
+    setFinished(true); setIndex(questions.length); await save(questions.length, nextCorrect, true);
     void primaryActivityCompletedEvent(activity.id, activity.subject, activity.topic, activity.skill, { evidenceScore: score, percentage: score, offline, attemptId });
-    if (navigator.onLine) { const { error } = await supabase.from("primary_activity_progress").upsert({ user_id: learnerId, activity_id: activity.id, progress: 100, completed: true, attempt_count: attemptCount, last_completed_at: finishedAt, updated_at: finishedAt }, { onConflict: "user_id,activity_id" }); if (!error) { setProgress({ progress: 100, completed: true, attempt_count: attemptCount, last_completed_at: finishedAt }); return; } }
-    queueProgress(learnerId, activity.id, attemptCount);
+    if (navigator.onLine) { let saved = false; try { await withAccountDataWriteLock(learnerId, async () => { const { error } = await supabase.from("primary_activity_progress").upsert({ user_id: learnerId, activity_id: activity.id, progress: 100, completed: true, attempt_count: attemptCount, last_completed_at: finishedAt, updated_at: finishedAt }, { onConflict: "user_id,activity_id" }); if (!error) { saved = true; setProgress({ progress: 100, completed: true, attempt_count: attemptCount, last_completed_at: finishedAt }); } }); } catch { /* A pending account erasure must win over a progress write. */ } if (saved) return; }
+    await queueProgress(learnerId, activity.id, attemptCount);
   }
-  function restart() { if (!activity || !learnerId) return; const nextAttemptId = newAttemptId(); setAttemptId(nextAttemptId); setIndex(0); setCorrect(0); setSelected(null); setFinished(false); save(0, 0, false, nextAttemptId); }
+  async function restart() { if (!activity || !learnerId) return; const nextAttemptId = newAttemptId(); setAttemptId(nextAttemptId); setIndex(0); setCorrect(0); setSelected(null); setFinished(false); await save(0, 0, false, nextAttemptId); }
 
   if (loading) return <div className="mx-auto max-w-3xl px-4 py-8"><div className="h-72 animate-pulse rounded-[28px] bg-[var(--surface-2)]" /></div>;
   if (!activity || !questions.length) return <div className="mx-auto max-w-3xl px-4 py-8"><section className="rounded-[28px] border border-[var(--card-border)] bg-[var(--surface)] p-8 text-center"><Compass className="mx-auto mb-4 h-10 w-10 text-[var(--primary)]" /><h1 className="text-2xl font-bold">This adventure is not ready yet.</h1><p className="mt-2 text-sm text-[var(--muted-foreground)]">The curriculum pack has not supplied activity questions yet.</p></section></div>;

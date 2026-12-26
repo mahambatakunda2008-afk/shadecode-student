@@ -6,6 +6,7 @@
  * A response and its replay operation are committed in one IndexedDB
  * transaction before the caller attempts network synchronization.
  */
+import { withAccountDataWriteLock } from "@/lib/offline/accountWriteBarrier";
 
 export interface BaselinePublicQuestion {
   id: string;
@@ -114,6 +115,7 @@ class BaselineLocalStore {
     if (!input.attemptId || !Array.isArray(input.questions) || input.questions.length === 0) {
       throw new Error("A valid server-issued baseline attempt is required");
     }
+    return withAccountDataWriteLock(input.ownerId, async () => {
     const attempt: LocalBaselineAttempt = {
       ...input,
       id: `${input.ownerId}:${input.attemptId}`,
@@ -156,6 +158,7 @@ class BaselineLocalStore {
       transaction.onerror = () => reject(transaction.error ?? new Error("Could not save baseline attempt locally"));
       transaction.onabort = () => reject(transaction.error ?? new Error("Baseline attempt save was aborted"));
     });
+    });
   }
 
   async listAttempts(ownerId: string): Promise<LocalBaselineAttempt[]> {
@@ -191,6 +194,7 @@ class BaselineLocalStore {
       throw new Error("Invalid baseline answer checkpoint");
     }
 
+    return withAccountDataWriteLock(ownerId, async () => {
     const operation: PendingBaselineResponse = {
       operationId: createOperationId(),
       ownerId,
@@ -231,6 +235,7 @@ class BaselineLocalStore {
       transaction.onerror = () => reject(failure ?? transaction.error ?? new Error("Could not checkpoint baseline answer"));
       transaction.onabort = () => reject(failure ?? transaction.error ?? new Error("Baseline answer checkpoint was aborted"));
     });
+    });
   }
 
   async listPending(ownerId: string, attemptId?: string): Promise<PendingBaselineResponse[]> {
@@ -245,6 +250,7 @@ class BaselineLocalStore {
 
   async markSynced(ownerId: string, operationId: string): Promise<void> {
     requireOwner(ownerId);
+    return withAccountDataWriteLock(ownerId, async () => {
     const db = await this.open();
     await new Promise<void>((resolve, reject) => {
       const transaction = db.transaction(RESPONSES, "readwrite");
@@ -257,6 +263,7 @@ class BaselineLocalStore {
       transaction.oncomplete = () => resolve();
       transaction.onerror = () => reject(transaction.error ?? new Error("Could not acknowledge baseline response"));
       transaction.onabort = () => reject(transaction.error ?? new Error("Baseline response acknowledgement was aborted"));
+    });
     });
   }
 
@@ -305,6 +312,52 @@ class BaselineLocalStore {
       remaining: (await this.listPending(ownerId, attemptId)).length,
       blocked,
     };
+  }
+
+  /**
+   * Erases only records whose indexed ownerId exactly matches the supplied
+   * authenticated account. Both stores are cleared in one IndexedDB
+   * transaction so a partial owner cleanup cannot be reported as successful.
+   */
+  async clearOwner(ownerId: string): Promise<{ attempts: number; responses: number }> {
+    requireOwner(ownerId);
+    const db = await this.open();
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction([ATTEMPTS, RESPONSES], "readwrite");
+      const attempts = transaction.objectStore(ATTEMPTS);
+      const responses = transaction.objectStore(RESPONSES);
+      const attemptKeysRequest = attempts.index("ownerId").getAllKeys(ownerId);
+      const responseKeysRequest = responses.index("ownerId").getAllKeys(ownerId);
+      let attemptKeys: IDBValidKey[] = [];
+      let responseKeys: IDBValidKey[] = [];
+      let attemptsReady = false;
+      let responsesReady = false;
+      let deletionStarted = false;
+
+      const deleteOwnedRows = () => {
+        if (!attemptsReady || !responsesReady || deletionStarted) return;
+        deletionStarted = true;
+        for (const key of attemptKeys) attempts.delete(key);
+        for (const key of responseKeys) responses.delete(key);
+      };
+
+      attemptKeysRequest.onsuccess = () => {
+        attemptKeys = attemptKeysRequest.result;
+        attemptsReady = true;
+        deleteOwnedRows();
+      };
+      responseKeysRequest.onsuccess = () => {
+        responseKeys = responseKeysRequest.result;
+        responsesReady = true;
+        deleteOwnedRows();
+      };
+      transaction.oncomplete = () => resolve({
+        attempts: attemptKeys.length,
+        responses: responseKeys.length,
+      });
+      transaction.onerror = () => reject(transaction.error ?? new Error("Could not erase baseline account data"));
+      transaction.onabort = () => reject(transaction.error ?? new Error("Baseline account erasure was aborted"));
+    });
   }
 }
 

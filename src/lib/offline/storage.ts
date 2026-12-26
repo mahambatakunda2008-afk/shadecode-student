@@ -4,6 +4,7 @@
  */
 import { localFirstStore } from "@/lib/local-first/store";
 import { requestLessonWarm } from "./warmLesson";
+import { withAccountDataWriteLock } from "./accountWriteBarrier";
 
 const DB_NAME = "shadecode-offline";
 const DB_VERSION = 9;
@@ -127,9 +128,7 @@ class OfflineStorage {
   }
   async saveLesson(lesson: OfflineLesson): Promise<void> {
     if (!lesson.ownerUserId) throw new Error("Offline lessons require a local owner ID");
-    await this.init();
-    await this.put("lessonsByUser", { ...lesson, key: offlineLessonKey(lesson.ownerUserId, lesson.id) });
-    void requestLessonWarm(lesson.id);
+    return withAccountDataWriteLock(lesson.ownerUserId, async () => { await this.init(); await this.put("lessonsByUser", { ...lesson, key: offlineLessonKey(lesson.ownerUserId!, lesson.id) }); void requestLessonWarm(lesson.id); });
   }
   async getLesson(id: string, userId?: string): Promise<OfflineLesson | null> {
     if (!userId) return null;
@@ -153,11 +152,10 @@ class OfflineStorage {
     if (!userId) return [];
     return (await this.getAllLessons(userId)).filter((lesson) => lesson.syncStatus === "pending" || lesson.syncStatus === "retry-needed");
   }
-  async deleteLesson(id: string, userId: string): Promise<void> { if (!userId) throw new Error("Deleting an offline lesson requires its authenticated owner"); await this.init(); return this.delete("lessonsByUser", offlineLessonKey(userId, id)); }
+  async deleteLesson(id: string, userId: string): Promise<void> { if (!userId) throw new Error("Deleting an offline lesson requires its authenticated owner"); return withAccountDataWriteLock(userId, async () => { await this.init(); return this.delete("lessonsByUser", offlineLessonKey(userId, id)); }); }
   async saveNotes(notes: OfflineNotes): Promise<void> {
     if (!notes.userId) throw new Error("Offline notes require an authenticated user");
-    await this.init();
-    return this.put("notesByUser", { ...notes, key: offlineContentKey(notes.userId, notes.lessonId) });
+    return withAccountDataWriteLock(notes.userId, async () => { await this.init(); return this.put("notesByUser", { ...notes, key: offlineContentKey(notes.userId, notes.lessonId) }); });
   }
   async getNotes(lessonId: string, userId?: string): Promise<OfflineNotes | null> {
     if (!userId) return null;
@@ -167,8 +165,7 @@ class OfflineStorage {
   }
   async saveQuiz(quiz: OfflineQuiz): Promise<void> {
     if (!quiz.userId) throw new Error("Offline quizzes require an authenticated user");
-    await this.init();
-    return this.put("quizzesByUser", { ...quiz, key: offlineContentKey(quiz.userId, quiz.lessonId) });
+    return withAccountDataWriteLock(quiz.userId, async () => { await this.init(); return this.put("quizzesByUser", { ...quiz, key: offlineContentKey(quiz.userId, quiz.lessonId) }); });
   }
   async getQuiz(lessonId: string, userId?: string): Promise<OfflineQuiz | null> {
     if (!userId) return null;
@@ -204,21 +201,57 @@ class OfflineStorage {
     await localFirstStore.acknowledgeProgress(userId, lessonId);
   }
 
-  async saveTask(task: OfflineTask): Promise<void> { if (!task.userId) throw new Error("Offline tasks require an authenticated owner"); await this.init(); return this.put("tasksByUser", { ...task, key: offlineContentKey(task.userId, task.id) }); }
+  async saveTask(task: OfflineTask): Promise<void> { if (!task.userId) throw new Error("Offline tasks require an authenticated owner"); return withAccountDataWriteLock(task.userId, async () => { await this.init(); return this.put("tasksByUser", { ...task, key: offlineContentKey(task.userId, task.id) }); }); }
   async getTask(id: string): Promise<OfflineTask | null> { return null; }
   async getTaskForUser(id: string, userId: string): Promise<OfflineTask | null> { if (!id || !userId) return null; await this.init(); const task = await this.get<OfflineTask & { key: string }>("tasksByUser", offlineContentKey(userId, id)); return task?.userId === userId ? task : null; }
   async getAllTasks(): Promise<OfflineTask[]> { return []; }
   async getTasksForUser(userId: string): Promise<OfflineTask[]> { if (!userId) return []; await this.init(); return new Promise((resolve, reject) => { const request = this.db!.transaction(["tasksByUser"], "readonly").objectStore("tasksByUser").index("userId").getAll(userId); request.onerror = () => reject(request.error); request.onsuccess = () => resolve(request.result || []); }); }
   async getUnsyncedTasks(): Promise<OfflineTask[]> { return []; }
   async markTaskSynced(taskId: string, userId: string): Promise<void> { const task = await this.getTaskForUser(taskId, userId); if (task) { task.synced = true; task.lastSyncedAt = new Date().toISOString(); await this.saveTask(task); } }
-  async deleteTask(taskId: string, userId: string): Promise<void> { if (!userId) return; await this.init(); return this.delete("tasksByUser", offlineContentKey(userId, taskId)); }
-  async saveSubject(subject: OfflineSubject): Promise<void> { if (!subject.userId) throw new Error("Offline subjects require an authenticated owner"); await this.init(); return this.put("subjectsByUser", { ...subject, key: offlineContentKey(subject.userId, subject.id) }); }
+  async deleteTask(taskId: string, userId: string): Promise<void> { if (!userId) return; return withAccountDataWriteLock(userId, async () => { await this.init(); return this.delete("tasksByUser", offlineContentKey(userId, taskId)); }); }
+  async saveSubject(subject: OfflineSubject): Promise<void> { if (!subject.userId) throw new Error("Offline subjects require an authenticated owner"); return withAccountDataWriteLock(subject.userId, async () => { await this.init(); return this.put("subjectsByUser", { ...subject, key: offlineContentKey(subject.userId, subject.id) }); }); }
   async getSubject(id: string): Promise<OfflineSubject | null> { return null; }
   async getSubjectForUser(id: string, userId: string): Promise<OfflineSubject | null> { if (!id || !userId) return null; await this.init(); const subject = await this.get<OfflineSubject & { key: string }>("subjectsByUser", offlineContentKey(userId, id)); return subject?.userId === userId ? subject : null; }
   async getSubjectsForUser(userId: string): Promise<OfflineSubject[]> { if (!userId) return []; await this.init(); return new Promise((resolve, reject) => { const request = this.db!.transaction(["subjectsByUser"], "readonly").objectStore("subjectsByUser").index("userId").getAll(userId); request.onerror = () => reject(request.error); request.onsuccess = () => resolve(request.result || []); }); }
   async getUnsyncedSubjects(): Promise<OfflineSubject[]> { return []; }
   async markSubjectSynced(subjectId: string, userId: string): Promise<void> { const subject = await this.getSubjectForUser(subjectId, userId); if (subject) { subject.synced = true; subject.lastSyncedAt = new Date().toISOString(); await this.saveSubject(subject); } }
-  async deleteSubject(subjectId: string, userId: string): Promise<void> { if (!userId) return; await this.init(); return this.delete("subjectsByUser", offlineContentKey(userId, subjectId)); }
+  async deleteSubject(subjectId: string, userId: string): Promise<void> { if (!userId) return; return withAccountDataWriteLock(userId, async () => { await this.init(); return this.delete("subjectsByUser", offlineContentKey(userId, subjectId)); }); }
+  /**
+   * Erase only records carrying this exact owner in user-scoped stores.
+   * Legacy ownerless stores are deliberately preserved for manual review.
+   */
+  async clearUser(userId: string): Promise<{ lessons: number; notes: number; quizzes: number; progress: number; tasks: number; subjects: number }> {
+    if (!userId) throw new Error("Clearing offline storage requires an exact user ID");
+    await this.init();
+    const targets = [
+      ["lessonsByUser", "lessons"],
+      ["notesByUser", "notes"],
+      ["quizzesByUser", "quizzes"],
+      [PROGRESS_STORE, "progress"],
+      ["tasksByUser", "tasks"],
+      ["subjectsByUser", "subjects"],
+    ] as const;
+    const storeNames = targets.map(([store]) => store);
+    return new Promise((resolve, reject) => {
+      const transaction = this.db!.transaction(storeNames, "readwrite");
+      const counts = { lessons: 0, notes: 0, quizzes: 0, progress: 0, tasks: 0, subjects: 0 };
+      for (const [storeName, countName] of targets) {
+        const request = transaction.objectStore(storeName).index("userId").openCursor(userId);
+        request.onsuccess = () => {
+          const cursor = request.result;
+          if (!cursor) return;
+          cursor.delete();
+          counts[countName] += 1;
+          cursor.continue();
+        };
+        request.onerror = () => { try { transaction.abort(); } catch {} reject(request.error ?? new Error("Offline owner cleanup failed")); };
+      }
+      transaction.oncomplete = () => resolve(counts);
+      transaction.onerror = () => reject(transaction.error ?? new Error("Offline storage cleanup transaction failed"));
+      transaction.onabort = () => reject(transaction.error ?? new Error("Offline storage cleanup transaction aborted"));
+    });
+  }
+
   async getStorageSize(userId: string): Promise<number> { const lessons = await this.getAllLessons(userId); return lessons.reduce((sum, lesson) => sum + lesson.size, 0); }
   private async unsynced(store: string): Promise<any[]> { return new Promise((resolve, reject) => { const request = this.db!.transaction([store], "readonly").objectStore(store).getAll(); request.onerror = () => reject(request.error); request.onsuccess = () => resolve((request.result || []).filter((row: { synced?: boolean }) => row.synced === false)); }); }
   private async put(storeName: string, value: unknown): Promise<void> {

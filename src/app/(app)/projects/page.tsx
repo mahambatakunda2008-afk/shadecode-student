@@ -1,10 +1,10 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, FolderKanban, Plus, ShieldCheck, Sparkles, Wand2 } from "lucide-react";
 import { useUser } from "@/contexts/UserContext";
-import { buildInitialWorkPlan, createProject, loadProjects, saveProjects } from "@/lib/projects/store";
+import { buildInitialWorkPlan, createProject, hasLegacyUnownedProjects, loadProjects, loadProjectsLocalFirst, saveProjects } from "@/lib/projects/store";
 import { ProjectRequirements, StudentProject } from "@/lib/projects/types";
 
 const stageCopy: Record<StudentProject["academicStage"], string> = {
@@ -27,9 +27,20 @@ const initialRequirements: ProjectRequirements = {
 };
 
 export default function ProjectsPage() {
-  const { profile } = useUser();
+  const { user, profile } = useUser();
+  const ownerId = user?.id ?? profile?.id ?? null;
   const defaultStage = inferStage(profile?.study_level);
-  const [projects, setProjects] = useState<StudentProject[]>(() => loadProjects());
+  const [projects, setProjects] = useState<StudentProject[]>(() => ownerId ? loadProjects(ownerId) : []);
+  const [legacyProjectsFound, setLegacyProjectsFound] = useState(false);
+
+  useEffect(() => {
+    if (!ownerId) { setProjects([]); return; }
+    let active = true;
+    setProjects(loadProjects(ownerId));
+    void loadProjectsLocalFirst(ownerId).then((items) => { if (active) setProjects(items); }).catch(() => {});
+    return () => { active = false; };
+  }, [ownerId]);
+  useEffect(() => { setLegacyProjectsFound(hasLegacyUnownedProjects()); }, []);
   const [creating, setCreating] = useState(false);
   const [title, setTitle] = useState("");
   const [subject, setSubject] = useState("");
@@ -43,12 +54,12 @@ export default function ProjectsPage() {
 
   function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!title.trim()) return;
-    const project = createProject({ title, subject, board, academicStage: defaultStage, gradeOrForm: grade, brief, requirements });
+    if (!title.trim() || !ownerId) return;
+    const project = createProject({ ownerId, title, subject, board, academicStage: defaultStage, gradeOrForm: grade, brief, requirements });
     project.workPlan = buildInitialWorkPlan(project);
     const next = [project, ...projects];
     setProjects(next);
-    saveProjects(next);
+    void saveProjects(next, ownerId).catch((error) => console.error("[Project Studio] local save failed", error));
     setTitle(""); setSubject(""); setBoard(""); setGrade(""); setBrief(""); setRequirements(initialRequirements); setCreating(false);
   }
 
@@ -65,6 +76,8 @@ export default function ProjectsPage() {
           <button type="button" onClick={() => setCreating(true)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-5 text-sm font-semibold text-[var(--primary-foreground)] shadow-sm transition hover:opacity-90"><Plus className="h-4 w-4" /> Start a project</button>
         </div>
       </section>
+
+      {legacyProjectsFound && <section role="status" className="mt-6 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm leading-6 text-[var(--foreground)]"><strong>Older project data preserved.</strong> We found a previous Project Studio workspace without account ownership information. It has not been deleted or automatically assigned to this account. It is being kept separate until a safe review and import step is available.</section>}
 
       <section className="mt-6 grid gap-4 md:grid-cols-3">
         {[{ icon: Sparkles, title: "Work-ready intake", text: "Capture the brief, rubric, deliverable, materials and constraints once." }, { icon: Wand2, title: "Build the digital side", text: "Shadecode can prepare plans, drafts, code, diagrams and document structure where the task allows it." }, { icon: ShieldCheck, title: "Evidence stays real", text: "AI work is labelled as scaffolding. Real-world observations, measurements and practical work remain yours." }].map(({ icon: Icon, title: cardTitle, text }) => <article key={cardTitle} className="rounded-2xl border border-[var(--card-border)] bg-[var(--surface)] p-5"><Icon className="h-5 w-5 text-[var(--primary)]" /><h2 className="mt-3 text-sm font-bold text-[var(--foreground)]">{cardTitle}</h2><p className="mt-1 text-sm leading-5 text-[var(--muted-foreground)]">{text}</p></article>)}

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { StudySpaceMode, WorkObject } from "@/lib/studyspace/types";
 import { saveWorkObject } from "@/lib/studyspace/store";
+import { useUser } from "@/contexts/UserContext";
 import AdaptiveNextMove from "@/components/studyspace/AdaptiveNextMove";
 import StudyCanvasViewport from "@/components/studyspace/StudyCanvasViewport";
 import { Calculator } from "@/components/tools/Calculator";
@@ -18,6 +19,7 @@ const modes: { id: StudySpaceMode; label: string; description: string }[] = [
 ];
 
 export default function StudySpacePageClient() {
+  const { user } = useUser();
   const router = useRouter();
   const params = useSearchParams();
   const initialMode = params.get("mode") as StudySpaceMode | null;
@@ -40,7 +42,12 @@ export default function StudySpacePageClient() {
   async function save() {
     const now = new Date().toISOString();
     const work: WorkObject = { id: crypto.randomUUID(), mode, lessonId: mode === "lesson" ? lessonId : undefined, subject: subject.trim() || undefined, prompt: prompt.trim() || undefined, response: response.trim() || undefined, attachments: canvasData ? [canvasData] : undefined, createdAt: now, updatedAt: now };
-    try { await saveWorkObject(work); setSaved(true); window.setTimeout(() => setSaved(false), 1800); } catch { setSaved(false); }
+    try {
+      if (!user?.id) throw new Error("A local learner identity is required to save StudySpace work.");
+      await saveWorkObject(user.id, work);
+      setSaved(true);
+      window.setTimeout(() => setSaved(false), 1800);
+    } catch { setSaved(false); }
   }
 
   return (
@@ -59,7 +66,7 @@ export default function StudySpacePageClient() {
           {mode === "lesson" && lessonId && <p className="text-xs text-[var(--muted-foreground)]">Linked lesson: {lessonId}</p>}
           <label className="mt-4 block text-sm font-bold">Subject <span className="font-normal text-[var(--muted-foreground)]">(optional)</span><input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Any subject, or leave blank" className="mt-2 w-full rounded-xl border border-[var(--card-border)] bg-[var(--muted)] p-3 text-sm text-[var(--foreground)] outline-none" /></label>
           {mode !== "canvas" && <><label className="mt-4 block text-sm font-bold">Question / task<textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="Paste a question, assignment, essay prompt, code problem, diagram task, or anything you are working on..." rows={6} className="mt-2 w-full resize-y rounded-xl border border-[var(--card-border)] bg-[var(--muted)] p-3 text-sm text-[var(--foreground)] outline-none" /></label><label className="mt-4 block text-sm font-bold">Your work / answer<textarea value={response} onChange={(e) => setResponse(e.target.value)} placeholder="Write your answer, reasoning, working or notes here..." rows={7} className="mt-2 w-full resize-y rounded-xl border border-[var(--card-border)] bg-[var(--muted)] p-3 text-sm text-[var(--foreground)] outline-none" /></label></>}
-          <div className="mt-4 flex flex-wrap gap-2"><button onClick={() => void save()} className="rounded-xl bg-[var(--primary)] px-4 py-2.5 text-sm font-bold text-white">Save work</button>{mode !== "canvas" && <button type="button" onClick={() => setShowCanvas((v) => !v)} className="rounded-xl border border-[var(--card-border)] bg-[var(--muted)] px-3 py-2.5 text-sm">{showCanvas ? "Hide Canvas" : "Open Canvas"}</button>}<button type="button" onClick={() => setShowCalculator((v) => !v)} aria-expanded={showCalculator} className="rounded-xl border border-[var(--card-border)] bg-[var(--muted)] px-3 py-2.5 text-sm">{showCalculator ? "Hide Calculator" : "Open Calculator"}</button><button onClick={() => router.push(`/workmate?mode=${mode}`)} className="rounded-xl border border-[var(--card-border)] bg-[var(--muted)] px-3 py-2.5 text-sm">Open Workmate</button></div>
+          <div className="mt-4 flex flex-wrap gap-2"><button onClick={() => void save()} disabled={!user?.id} title={!user?.id ? "A learner identity is required to save work." : undefined} className="rounded-xl bg-[var(--primary)] px-4 py-2.5 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">Save work</button>{mode !== "canvas" && <button type="button" onClick={() => setShowCanvas((v) => !v)} className="rounded-xl border border-[var(--card-border)] bg-[var(--muted)] px-3 py-2.5 text-sm">{showCanvas ? "Hide Canvas" : "Open Canvas"}</button>}<button type="button" onClick={() => setShowCalculator((v) => !v)} aria-expanded={showCalculator} className="rounded-xl border border-[var(--card-border)] bg-[var(--muted)] px-3 py-2.5 text-sm">{showCalculator ? "Hide Calculator" : "Open Calculator"}</button><button onClick={() => router.push(`/workmate?mode=${mode}`)} className="rounded-xl border border-[var(--card-border)] bg-[var(--muted)] px-3 py-2.5 text-sm">Open Workmate</button></div>
           {showCalculator && <div className="mt-4"><Calculator /></div>}
           {showCanvas && <div className="mt-4 min-w-0"><StudyCanvasViewport storageKey={`shadecode-canvas:${mode}:${subject.trim().toLowerCase() || "general"}`} onChange={setCanvasData} /></div>}
         </section>

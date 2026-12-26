@@ -21,6 +21,7 @@ import { shouldUseFastVerifiedCurriculumRecovery } from "@/lib/cortex/lessonGene
 import { buildPresentationGuidance } from "@/lib/learn/presentationGuidance";
 import { getLearningMode } from "@/lib/learningMode";
 import { buildResearchMemoryContext } from "@/lib/shadenet/research-memory";
+import { createClient } from "@/lib/supabase/client";
 import { matchesCachedClassicLesson } from "@/lib/cortex/classicLessonCache";
 import { getLocalLearnerId } from "@/lib/local-first/identity";
 
@@ -215,13 +216,22 @@ function resolvedRequest(job: GenerationJob<LessonGenerationInput>) {
   if (request.broadTopic) request.depth = "deep";
   return request;
 }
+async function researchContext(topic: string, subject: string): Promise<string> {
+  if (!isBrowser()) return "";
+  try {
+    const { data: { session } } = await createClient().auth.getSession();
+    if (!session?.user?.id) return "";
+    return await buildResearchMemoryContext(session.user.id, topic, subject, 4);
+  } catch { return ""; }
+}
+
 async function localContext(job: GenerationJob<LessonGenerationInput>): Promise<string> {
   const request = resolvedRequest(job);
   const pack = readOfflineCurriculumPack(job.request.subject, job.request.examBoard, job.request.level);
   const cachedGrounding = readLocalCurriculumGrounding(job.request.subject, request.topic) || readLocalCurriculumGrounding(job.request.subject, resolveLessonRequest({ prompt: job.request.prompt, subject: job.request.subject }).topic);
   const curriculum = buildOfflineCurriculumScope(pack, request.topic);
   const learnerMemory = buildLocalLearnerContext(readLocalLearnerMemory());
-  const researchMemory = await buildResearchMemoryContext(request.topic, job.request.subject, 4).catch(() => "");
+  const researchMemory = await researchContext(request.topic, job.request.subject);
   return `${cachedGrounding ? `\n\n${cachedGrounding}` : ""}${curriculum ? `\n\n${curriculum}` : ""}\n\n${learnerMemory}${researchMemory ? `\n\n${researchMemory.slice(0, 6000)}` : ""}`;
 }
 
@@ -714,7 +724,7 @@ async function tryCloudLesson(job: GenerationJob<LessonGenerationInput>, token: 
     let data: any = null;
     let lastError: unknown = null;
     const request = resolvedRequest(job);
-    const researchMemoryContext = await buildResearchMemoryContext(request.topic, job.request.subject, 4).catch(() => "");
+    const researchMemoryContext = await researchContext(request.topic, job.request.subject);
     const sectionCount = request.broadTopic ? 6 : 4;
     const persistedPartial = job.partial && typeof job.partial === "object" ? job.partial : null;
     let assembledBlocks: Array<Record<string, unknown>> = persistedPartial && Array.isArray((persistedPartial as Record<string, unknown>).blocks)

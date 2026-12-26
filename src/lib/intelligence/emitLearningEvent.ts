@@ -8,6 +8,7 @@ import {
   toPrivateCrossProductSignal,
 } from "./crossProductEvidence";
 import { recordVerifyLearningSignal } from "@/lib/cortex/verify/learner-model-store";
+import { isAccountErasurePending, withAccountDataWriteLock } from "@/lib/offline/accountWriteBarrier";
 
 type LearningMetadata = Record<string, string | number | boolean | null>;
 export type LearningEventInput = {
@@ -34,6 +35,9 @@ type QueuedDiscoveryProgress = {
 
 const QUEUE_KEY = "shadecode:cortex:event-queue:v2";
 const DISCOVERY_QUEUE_KEY = "shadecode:discovery:progress-queue:v2";
+// Both outboxes share one localStorage key across accounts, so mutations need
+// a queue-wide lock in addition to the per-owner lifecycle lock.
+const QUEUE_LOCK_OWNER = "shadecode-shared-learning-queue";
 const MAX_QUEUE = 200;
 const MAX_DISCOVERY_QUEUE = 100;
 const POST_TIMEOUT_MS = 7_000;
@@ -42,37 +46,158 @@ let flushingDiscovery = false;
 
 function readQueue(): QueuedLearningEvent[] {
   if (typeof window === "undefined") return [];
-  try {
-    const parsed = JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]");
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((item): item is QueuedLearningEvent => Boolean(item?.ownerId && item?.input?.sourceEventId));
-  } catch { return []; }
+  const raw = localStorage.getItem(QUEUE_KEY);
+  if (!raw) return [];
+  const parsed: unknown = JSON.parse(raw);
+  if (!Array.isArray(parsed)) throw new Error("Learning-event queue is not a valid array");
+  for (const item of parsed) {
+    if (
+      !item ||
+      typeof item.ownerId !== "string" ||
+      !item.ownerId ||
+      item.ownerId.trim() !== item.ownerId ||
+      !item.input ||
+      typeof item.input !== "object" ||
+      typeof item.input.source !== "string" ||
+      typeof item.input.sourceEventId !== "string" ||
+      !item.input.sourceEventId
+    ) {
+      throw new Error("Learning-event queue contains an unrecognized record");
+    }
+  }
+  return parsed as QueuedLearningEvent[];
 }
 
 function writeQueue(queue: QueuedLearningEvent[]) {
   if (typeof window === "undefined") return;
-  try { localStorage.setItem(QUEUE_KEY, JSON.stringify(queue.slice(-MAX_QUEUE))); } catch {}
+  const serialized = JSON.stringify(queue.slice(-MAX_QUEUE));
+  localStorage.setItem(QUEUE_KEY, serialized);
+  if (localStorage.getItem(QUEUE_KEY) !== serialized) {
+    throw new Error("Learning-event queue write could not be verified");
+  }
 }
 
-function enqueue(input: LearningEventInput, ownerId: string) {
-  const queue = readQueue();
-  if (queue.some(item => item.ownerId === ownerId && item.input.source === input.source && item.input.sourceEventId === input.sourceEventId)) return;
-  queue.push({ ownerId, input });
-  writeQueue(queue);
+async function enqueue(input: LearningEventInput, ownerId: string) {
+  await withAccountDataWriteLock(ownerId, async () => {
+    await withAccountDataWriteLock(QUEUE_LOCK_OWNER, async () => {
+      const queue = readQueue();
+      if (queue.some(item => item.ownerId === ownerId && item.input.source === input.source && item.input.sourceEventId === input.sourceEventId)) return;
+      queue.push({ ownerId, input });
+      writeQueue(queue);
+    });
+  });
 }
 
 function readDiscoveryQueue(): QueuedDiscoveryProgress[] {
   if (typeof window === "undefined") return [];
-  try {
-    const parsed = JSON.parse(localStorage.getItem(DISCOVERY_QUEUE_KEY) || "[]");
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((item): item is QueuedDiscoveryProgress => Boolean(item?.userId && item?.activityId));
-  } catch { return []; }
+  const raw = localStorage.getItem(DISCOVERY_QUEUE_KEY);
+  if (!raw) return [];
+  const parsed: unknown = JSON.parse(raw);
+  if (!Array.isArray(parsed)) throw new Error("Discovery progress queue is not a valid array");
+  for (const item of parsed) {
+    if (
+      !item ||
+      typeof item.userId !== "string" ||
+      !item.userId ||
+      item.userId.trim() !== item.userId ||
+      typeof item.activityId !== "string" ||
+      !item.activityId
+    ) {
+      throw new Error("Discovery progress queue contains an unrecognized record");
+    }
+  }
+  return parsed as QueuedDiscoveryProgress[];
 }
 
 function writeDiscoveryQueue(queue: QueuedDiscoveryProgress[]) {
   if (typeof window === "undefined") return;
-  try { localStorage.setItem(DISCOVERY_QUEUE_KEY, JSON.stringify(queue.slice(-MAX_DISCOVERY_QUEUE))); } catch {}
+  const serialized = JSON.stringify(queue.slice(-MAX_DISCOVERY_QUEUE));
+  localStorage.setItem(DISCOVERY_QUEUE_KEY, serialized);
+  if (localStorage.getItem(DISCOVERY_QUEUE_KEY) !== serialized) {
+    throw new Error("Discovery progress queue write could not be verified");
+  }
+}
+
+export async function enqueueDiscoveryProgress(
+  ownerId: string,
+  progress: Omit<QueuedDiscoveryProgress, "userId">,
+): Promise<void> {
+  if (!ownerId || ownerId.trim() !== ownerId || getRememberedUserId() !== ownerId) {
+    throw new Error("Discovery progress enqueue requires the exact active owner ID");
+  }
+  await withAccountDataWriteLock(ownerId, async () => {
+    await withAccountDataWriteLock(QUEUE_LOCK_OWNER, async () => {
+      const queue = readDiscoveryQueue();
+      const next = queue.filter((item) => !(item.userId === ownerId && item.activityId === progress.activityId));
+      next.push({ ...progress, userId: ownerId });
+      writeDiscoveryQueue(next);
+    });
+  });
+}
+
+
+/**
+ * Clears only this owner's local learning queues and Discovery snapshots.
+ * Call while the account-erasure Web Lock is held; this intentionally does
+ * not acquire that lock recursively. Invalid queue JSON fails closed.
+ */
+export async function clearLearningEventLocalDataForOwner(ownerId: string): Promise<{
+  learningEvents: number;
+  discoveryProgress: number;
+  discoveryActivityCaches: number;
+  discoveryHomeCacheCleared: boolean;
+  crossProductEvidence: boolean;
+}> {
+  if (!ownerId || ownerId.trim() !== ownerId) throw new Error("Learning-event erasure requires an exact owner ID");
+  if (!isAccountErasurePending(ownerId)) {
+    throw new Error("Learning-event erasure requires the active account-erasure barrier");
+  }
+  if (typeof window === "undefined" || typeof localStorage === "undefined") {
+    throw new Error("Browser storage is unavailable for learning-event erasure");
+  }
+
+  return withAccountDataWriteLock(QUEUE_LOCK_OWNER, async () => {
+  const learningRaw = localStorage.getItem(QUEUE_KEY);
+  const learningQueue = learningRaw ? JSON.parse(learningRaw) : [];
+  if (!Array.isArray(learningQueue)) throw new Error("Learning-event queue is not a valid array");
+  const keptLearning = learningQueue.filter((item) => item?.ownerId !== ownerId);
+  const learningEvents = learningQueue.length - keptLearning.length;
+  if (learningEvents > 0) {
+    localStorage.setItem(QUEUE_KEY, JSON.stringify(keptLearning));
+    if (localStorage.getItem(QUEUE_KEY) !== JSON.stringify(keptLearning)) throw new Error("Learning-event queue cleanup could not be verified");
+  }
+
+  const discoveryRaw = localStorage.getItem(DISCOVERY_QUEUE_KEY);
+  const discoveryQueue = discoveryRaw ? JSON.parse(discoveryRaw) : [];
+  if (!Array.isArray(discoveryQueue)) throw new Error("Discovery progress queue is not a valid array");
+  const keptDiscovery = discoveryQueue.filter((item) => item?.userId !== ownerId);
+  const discoveryProgress = discoveryQueue.length - keptDiscovery.length;
+  if (discoveryProgress > 0) {
+    localStorage.setItem(DISCOVERY_QUEUE_KEY, JSON.stringify(keptDiscovery));
+    if (localStorage.getItem(DISCOVERY_QUEUE_KEY) !== JSON.stringify(keptDiscovery)) throw new Error("Discovery progress cleanup could not be verified");
+  }
+
+  const cachePrefix = `shadecode:discovery:activity:v4:${ownerId}:`;
+  let discoveryActivityCaches = 0;
+  for (let index = localStorage.length - 1; index >= 0; index -= 1) {
+    const key = localStorage.key(index);
+    if (key?.startsWith(cachePrefix)) {
+      localStorage.removeItem(key);
+      if (localStorage.getItem(key) !== null) throw new Error("Discovery activity cache cleanup could not be verified");
+      discoveryActivityCaches += 1;
+    }
+  }
+
+  const homeCacheKey = `shadecode:discovery:home:v3:${ownerId}`;
+  localStorage.removeItem(homeCacheKey);
+  if (localStorage.getItem(homeCacheKey) !== null) throw new Error("Discovery home cache cleanup could not be verified");
+
+  const evidenceKey = crossProductEvidenceStorageKey(ownerId);
+  const crossProductEvidence = localStorage.getItem(evidenceKey) !== null;
+  localStorage.removeItem(evidenceKey);
+  if (localStorage.getItem(evidenceKey) !== null) throw new Error("Cross-product evidence cleanup could not be verified");
+  return { learningEvents, discoveryProgress, discoveryActivityCaches, discoveryHomeCacheCleared: true, crossProductEvidence };
+  });
 }
 
 async function post(input: LearningEventInput): Promise<boolean> {
@@ -107,26 +232,32 @@ async function post(input: LearningEventInput): Promise<boolean> {
   } catch { return false; }
 }
 
-export async function flushDiscoveryProgress(): Promise<void> {
+export async function flushDiscoveryProgress(expectedUserId?: string): Promise<void> {
   if (typeof window === "undefined" || flushingDiscovery || !navigator.onLine) return;
   const activeUserId = getRememberedUserId();
-  if (!activeUserId) return;
+  if (!activeUserId || (expectedUserId && activeUserId !== expectedUserId)) return;
   flushingDiscovery = true;
   try {
-    const queue = readDiscoveryQueue();
-    const remaining: QueuedDiscoveryProgress[] = [];
+    await withAccountDataWriteLock(activeUserId, async () => {
+    const queue = await withAccountDataWriteLock(QUEUE_LOCK_OWNER, async () => readDiscoveryQueue());
+    const delivered = new Set<string>();
     const { createClient } = await import("@/lib/supabase/client");
     const supabase = createClient();
     for (const queued of queue) {
-      if (queued.userId !== activeUserId) {
-        remaining.push(queued);
-        continue;
-      }
+      if (queued.userId !== activeUserId) continue;
       const { error } = await supabase.from("primary_activity_progress").upsert(queued, { onConflict: "user_id,activity_id" });
-      if (error) remaining.push(queued);
+      if (!error) delivered.add(`${queued.activityId}:${queued.last_completed_at}:${queued.attempt_count}`);
     }
-    writeDiscoveryQueue(remaining);
-  } finally { flushingDiscovery = false; }
+    await withAccountDataWriteLock(QUEUE_LOCK_OWNER, async () => {
+      const latest = readDiscoveryQueue();
+      writeDiscoveryQueue(latest.filter((item) =>
+        item.userId !== activeUserId ||
+        !delivered.has(`${item.activityId}:${item.last_completed_at}:${item.attempt_count}`),
+      ));
+    });
+    });
+  } catch { /* A pending account erasure blocks queue replay. */ }
+  finally { flushingDiscovery = false; }
 }
 
 export async function flushLearningEvents(): Promise<void> {
@@ -135,17 +266,23 @@ export async function flushLearningEvents(): Promise<void> {
   if (!activeUserId) return;
   flushing = true;
   try {
-    const queue = readQueue();
-    const remaining: QueuedLearningEvent[] = [];
+    await withAccountDataWriteLock(activeUserId, async () => {
+    const queue = await withAccountDataWriteLock(QUEUE_LOCK_OWNER, async () => readQueue());
+    const delivered = new Set<string>();
     for (const queued of queue) {
-      if (queued.ownerId !== activeUserId) {
-        remaining.push(queued);
-        continue;
-      }
-      if (!(await post(queued.input))) remaining.push(queued);
+      if (queued.ownerId !== activeUserId) continue;
+      if (await post(queued.input)) delivered.add(`${queued.input.source}:${queued.input.sourceEventId}`);
     }
-    writeQueue(remaining);
-  } finally { flushing = false; }
+    await withAccountDataWriteLock(QUEUE_LOCK_OWNER, async () => {
+      const latest = readQueue();
+      writeQueue(latest.filter((item) =>
+        item.ownerId !== activeUserId ||
+        !delivered.has(`${item.input.source}:${item.input.sourceEventId}`),
+      ));
+    });
+    });
+  } catch { /* A pending account erasure blocks queue replay. */ }
+  finally { flushing = false; }
 }
 
 export async function emitLearningEvent(input: LearningEventInput): Promise<boolean> {
@@ -156,6 +293,7 @@ export async function emitLearningEvent(input: LearningEventInput): Promise<bool
     if (signal) {
       const dedupeKey = crossProductEvidenceStorageKey(ownerId);
       try {
+        await withAccountDataWriteLock(ownerId, async () => {
         const ids = JSON.parse(localStorage.getItem(dedupeKey) || "[]") as unknown;
         const seen = Array.isArray(ids) ? ids.filter((value): value is string => typeof value === "string").slice(-499) : [];
         const eventKey = crossProductEvidenceEventKey(input);
@@ -163,18 +301,19 @@ export async function emitLearningEvent(input: LearningEventInput): Promise<bool
           recordVerifyLearningSignal(ownerId, signal);
           localStorage.setItem(dedupeKey, JSON.stringify([...seen, eventKey].slice(-500)));
         }
+        });
       } catch {
         // Local personalization is best-effort and must never block canonical event delivery.
       }
     }
   }
   if (!navigator.onLine) {
-    if (ownerId) enqueue(input, ownerId);
+    if (ownerId) { try { await enqueue(input, ownerId); } catch { /* Erasure marker blocks late local enqueue. */ } }
     return false;
   }
   const sent = await post(input);
   if (!sent && ownerId) {
-    enqueue(input, ownerId);
+    try { await enqueue(input, ownerId); } catch { /* Erasure marker blocks late local enqueue. */ }
     // A 202 projection-pending response is already persisted server-side, but
     // the mastery read model still needs another idempotent projection pass.
     // Retry once after a short delay; if it is still unavailable, keep the
