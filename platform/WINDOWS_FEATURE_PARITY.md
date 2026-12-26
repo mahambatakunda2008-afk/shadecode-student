@@ -22,7 +22,7 @@ Status is based on source inspection of the Windows foundation branch. "Not inte
 | School messages and announcements | Not integrated | No Windows destination. |
 | Notification centre | Not integrated | No Windows destination. |
 | School finance | Not integrated | No Windows destination. |
-| Speech and accessibility workflows | Not integrated | No Windows speech destination/runtime. A separate architecture plan defines a provider-neutral, app-managed offline TTS path. A pinned Sherpa-ONNX Windows x64 runtime-load/export smoke workflow is now in place; native synthesis, playback, clean-machine packaging, binary licence inventory and voice-pack verification remain incomplete. |
+| Speech and accessibility workflows | Not integrated | No Windows speech destination/runtime. A provider-neutral request/capability/bounded-PCM stream contract and unit tests now exist, but no provider, voice-pack lifecycle, synthesis, playback or lesson UI is connected. A separate architecture plan defines the app-managed offline TTS path. A pinned Sherpa-ONNX Windows x64 runtime-load/export smoke workflow is now in place; native synthesis, playback, clean-machine packaging, binary licence inventory and voice-pack verification remain incomplete. |
 | File integration | Not implemented | No complete learner-facing file workflow. |
 
 ## Migration order
