@@ -33,7 +33,10 @@ export function getLocalLearnerId(): string | null {
     // still must not rely on predictable pseudo-random values. If secure
     // randomness is unavailable, do not create or persist a new identity.
     const webCrypto = globalThis.crypto;
-    if (!webCrypto || typeof webCrypto.getRandomValues !== "function") return null;
+    if (
+      !webCrypto ||
+      (typeof webCrypto.randomUUID !== "function" && typeof webCrypto.getRandomValues !== "function")
+    ) return null;
 
     let id: string;
     if (typeof webCrypto.randomUUID === "function") {
