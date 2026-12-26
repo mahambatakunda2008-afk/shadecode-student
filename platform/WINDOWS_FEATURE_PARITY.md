@@ -8,7 +8,7 @@ Status is based on source inspection of the Windows foundation branch. "Not inte
 |---|---|---|
 | Learner sign-in and session restore | Implemented | Supabase auth provider; Windows DPAPI protects refresh credentials. |
 | Learner profile and selected subjects | Implemented | Authenticated learner-scoped workspace reads. |
-| Lesson catalogue and text reader | Partial | Reads and caches lesson blocks; renders explanations, worked examples, formulas and steps; interactive multiple-choice checks support text or option-letter answer keys, feedback and answer reveal. Lesson media rendering and a full assessment workflow are not implemented. |
+| Lesson catalogue and text reader | Partial | Reads and caches lesson blocks; renders explanations, worked examples, formulas and steps; interactive multiple-choice checks support text or option-letter answer keys, feedback and answer reveal. Markdown HTTPS links to images, audio, video, PDFs and other resources are classified and can be opened with the device's default handler. Resources are not downloaded or rendered inline; a full assessment workflow is not implemented. |
 | Offline lesson access | Implemented for cached text lessons | Learner-scoped local files; offline discovery and resume. |
 | Lesson progress synchronization | Implemented | Durable queue, monotonic progress, exact-revision acknowledgement, authenticated retry. |
 | Cross-device progress conflict resolution | Not implemented | No explicit conflict model or learner-facing recovery flow. |
@@ -36,7 +36,7 @@ Each slice must be usable end-to-end, have tests, and preserve the Android app's
    - Keep access/refresh tokens and platform credential handling outside shared domain contracts.
 
 2. **Windows learning completion**
-   - Finish lesson media rendering and file handling.
+   - Add inline media rendering, controlled downloads and offline resource caching; current support only opens safe HTTPS Markdown links with the system handler.
    - Add explicit cross-device progress conflict detection and a recoverable learner-facing resolution path.
    - Verify offline-first behavior through restart, account switch, and network interruption tests.
 
