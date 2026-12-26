@@ -134,3 +134,40 @@ Issue [#685](https://github.com/mahambatakunda2008-afk/shadecode-student/issues/
 - No beta recruitment or public release is authorised by this audit.
 
 **Audit status:** repository and connected-project inspection complete for this pass. Code-level repair and real-device acceptance remain separate work items.
+
+
+---
+
+## 26 December 2026 evidence update
+
+This addendum supersedes time-sensitive statements above where newer evidence is available. The 25 December findings remain a historical snapshot, not a live status report.
+
+**Current main baseline:** `0ad2c310a68987b02a0fe184eb84b8cfb572a106` (PR #741 merge).
+
+### Exam-completion outbox: authentication and scheduled invocation recovered, event processing not yet demonstrated
+
+- PR #741 was merged normally as `0ad2c310a68987b02a0fe184eb84b8cfb572a106`; the schedule is now `7,22,37,52 * * * *`.
+- Scheduled GitHub Actions run #46 (`51888277506`) completed successfully on 26 Dec at 03:08:28Z.
+- Its job log shows the deployed `process-exam-outbox` endpoint returned HTTP 200 with `{"claimed":0,"completed":0,"failed":0}`. Supabase function logs independently show the matching HTTP 200.
+- This verifies the scheduled invocation and authentication path. It does **not** verify processing of a pending event: zero jobs were claimed. The original diagnosis that the GitHub and Supabase secrets probably differed is no longer an appropriate current conclusion; the precise cause of the earlier 401s remains unknown.
+
+**Remaining exit condition:** safely arrange a known, non-production test event or otherwise observe a genuine pending event, then verify it is claimed and completed exactly once. Do not create or alter production learner records merely to manufacture this evidence.
+
+### Offline acceptance: hosted browser evidence improved; native acceptance remains open
+
+- PR #737 adds the timetable offline-save/reload/reconnect scenario and makes skipped authenticated checks explicitly report `NOT VERIFIED`.
+- Its hosted Chromium run #1010 (`51922030773`) passed all 11 offline browser tests. Timetable evidence included offline save, offline reload recovery, successful `replace_own_timetable` RPC after reconnect (HTTP 204), exactly one POST, and visibility after a further reload.
+- PR #737 compares 17 commits ahead / 0 behind current main; its three-file merge diff does not include the exam-outbox workflow.
+- This is web browser evidence only. Physical Android process-death/restart, physical Windows acceptance, and cross-device sync remain unverified.
+
+### Windows native foundation: fresh hosted validation passed, release gates remain
+
+PR #717's integrated head `9f6c6eb7762e1ca0ad361e8a6fa57151667a0a51` has five successful hosted workflows on 26 Dec: general CI, Windows Native Foundation, Windows Store MSIX validation, Android App build, and Android emulator smoke. Seven database-contract jobs in general CI were skipped and are not passes. The MSIX uses a CI-only placeholder publisher identity. Physical Windows acceptance, production Partner Center identity/signing, Store certification/submission, and complete feature parity remain open. PR #717 remains draft and unmerged.
+
+### QA credentials: authenticated offline test remains blocked
+
+PR #743's latest recorded Offline navigation workflow failed at the dedicated QA sign-in preflight with an invalid email/password response. The actual offline suite was skipped and is **not verified** by that run. No secret values were read, changed, or exposed. The owner must restore the dedicated QA account's valid credentials in repository secrets before rerunning the suite; do not weaken the preflight or create accounts against the production Supabase project.
+
+### Current release decision
+
+**External beta remains blocked.** The outbox authentication/scheduling issue has improved but pending-event processing is unproven; native offline acceptance, account deletion/privacy release path, accurate privacy disclosures, and the other previously listed release gates remain open. No PR merge, deployment, production data change, secret rotation, or account operation was performed as part of this update.
