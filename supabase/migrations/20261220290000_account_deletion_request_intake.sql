@@ -37,7 +37,7 @@ set search_path = pg_catalog, public, auth
 as $fn$
 declare
   v_user_id uuid := auth.uid();
-  v_role text := coalesce(current_setting('request.jwt.claim.role', true), '');
+  v_role text := coalesce(auth.jwt()->>'role', '');
   v_claims jsonb := auth.jwt();
   v_auth_time_text text;
   v_auth_time bigint;
