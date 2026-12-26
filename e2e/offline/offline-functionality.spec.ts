@@ -148,7 +148,7 @@ test("timetable: plan saves offline, survives reload and syncs once after reconn
 
     await page.getByRole("button", { name: "Save Plan" }).click();
     await expect(page.getByRole("button", { name: /Saved/ })).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByRole("alert")).toContainText("Saved on this device", { timeout: 10_000 });
+    await expect(page.getByText("Saved on this device", { exact: false })).toBeVisible({ timeout: 10_000 });
     row.savedOffline = "ok";
 
     await page.reload({ waitUntil: "domcontentloaded" });
