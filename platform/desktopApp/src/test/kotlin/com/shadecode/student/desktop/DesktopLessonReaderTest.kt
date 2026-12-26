@@ -2,6 +2,7 @@ package com.shadecode.student.desktop
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class DesktopLessonReaderTest {
@@ -26,7 +27,8 @@ class DesktopLessonReaderTest {
                 "title": "Check your understanding",
                 "text": "Which value is correct?",
                 "options": ["2", "3", "4"],
-                "correctAnswer": "3"
+                "correctAnswer": "3",
+                "feedback": "Subtract four, then divide by two."
               },
               {
                 "type": "future-block-type",
@@ -45,8 +47,22 @@ class DesktopLessonReaderTest {
         assertEquals(listOf("Subtract four", "Divide by two"), blocks[0].steps)
         assertEquals(listOf("2", "3", "4"), blocks[1].options)
         assertEquals("3", blocks[1].answer)
+        assertEquals("Subtract four, then divide by two.", blocks[1].explanation)
         assertEquals("future-block-type", blocks[2].type)
         assertEquals("Keep this content available.", blocks[2].content)
+    }
+
+    @Test
+    fun acceptsCorrectMultipleChoiceAnswersAsTextOrOptionLabel() {
+        val options = listOf("2", "3", "4")
+        assertTrue(desktopLessonAnswerIsCorrect("3", "3", options))
+        assertTrue(desktopLessonAnswerIsCorrect("3", "B", options))
+        assertTrue(desktopLessonAnswerIsCorrect("3", "B. 3", options))
+        assertTrue(desktopLessonAnswerIsCorrect("3", "b) 3", options))
+        assertFalse(desktopLessonAnswerIsCorrect("2", "3", options))
+        assertFalse(desktopLessonAnswerIsCorrect("4", "B", options))
+        assertFalse(desktopLessonAnswerIsCorrect("", "B", options))
+        assertFalse(desktopLessonAnswerIsCorrect("3", "", options))
     }
 
     @Test
