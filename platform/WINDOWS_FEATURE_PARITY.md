@@ -8,7 +8,7 @@ Status is based on source inspection of the Windows foundation branch. "Not inte
 |---|---|---|
 | Learner sign-in and session restore | Implemented | Supabase auth provider; Windows DPAPI protects refresh credentials. |
 | Learner profile and selected subjects | Implemented | Authenticated learner-scoped workspace reads. |
-| Lesson catalogue and text reader | Partial | Reads and caches lesson blocks; media rendering is not implemented. |
+| Lesson catalogue and text reader | Partial | Reads and caches lesson blocks; renders explanations, worked examples, formulas and steps; interactive multiple-choice checks support text or option-letter answer keys, feedback and answer reveal. Lesson media rendering and a full assessment workflow are not implemented. |
 | Offline lesson access | Implemented for cached text lessons | Learner-scoped local files; offline discovery and resume. |
 | Lesson progress synchronization | Implemented | Durable queue, monotonic progress, exact-revision acknowledgement, authenticated retry. |
 | Cross-device progress conflict resolution | Not implemented | No explicit conflict model or learner-facing recovery flow. |
