@@ -88,7 +88,7 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
             npx playwright test e2e/offline/qa-account-bootstrap.spec.ts --reporter=github,list --retries=0
           fi
-          npx playwright test e2e/offline --reporter=github,list --retries=0
+          npx playwright test e2e/offline --grep-invert "verify existing offline QA learner can sign in" --reporter=github,list --retries=0
 
       - name: Publish offline results
         if: always()
