@@ -63,8 +63,7 @@ export default function InAppSurvey() {
     } catch { setBusy(false); }
   }
 
-  return (
-    { !expanded ? (
+  return !expanded ? (
       <div className="fixed right-3 top-20 z-40 flex items-center gap-2 rounded-full border border-white/10 bg-zinc-950/95 px-3 py-2 text-white shadow-lg">
         <button type="button" onClick={() => setExpanded(true)} className="text-xs font-semibold text-cyan-300">Quick feedback</button>
         <button type="button" aria-label="Dismiss survey" onClick={dismiss} className="text-zinc-400 hover:text-white">×</button>
@@ -77,6 +76,5 @@ export default function InAppSurvey() {
         </div>
         <div className="mt-4 flex items-center justify-between gap-3"><button type="button" onClick={dismiss} className="text-xs text-zinc-500 hover:text-zinc-300">Maybe later</button><button disabled={busy || Object.keys(answers).length === 0} onClick={submit} className="rounded-xl bg-cyan-400 px-4 py-3 font-semibold text-zinc-950 disabled:cursor-not-allowed disabled:opacity-40">{busy ? "Saving…" : "Send feedback"}</button></div>
       </section>
-    ) }
-  );
+    );
 }
