@@ -1,7 +1,7 @@
 # Windows Shadecode Audio Runtime Plan
 
 **Decision record:** 2026-12-26  
-**Status:** A TTS-enabled Windows x64 upstream artifact is pinned. Direct downloads from hosted Windows runners were cancelled at both 30- and 60-minute job limits before checksum verification. The smoke workflow now downloads and verifies the archive on a Linux runner, transfers it as a short-lived CI artifact, and independently re-verifies it on Windows before native loading/export checks. Dependency packaging and voice-pack selection remain under investigation. No Windows speech implementation is integrated.  
+**Status:** A TTS-enabled Windows x64 upstream artifact is pinned. Direct downloads from hosted Windows runners were cancelled at both 30- and 60-minute job limits before checksum verification. The smoke workflow now downloads, verifies, and extracts the archive on a Linux runner, transfers both the original archive and extracted runtime as a short-lived CI artifact, then independently re-verifies the archive and extracted DLL presence on Windows before native loading/export checks. This avoids spending the Windows runner's time on the slow archive decompression step. Dependency packaging and voice-pack selection remain under investigation. No Windows speech implementation is integrated.  
 **Scope:** Native Windows client in this repository. The dedicated Shadecode Audio SDK remains the long-term product boundary.
 
 ## 1. Decision
@@ -90,7 +90,7 @@ A successful JVM unit test or CI package build alone is not evidence that native
 
 ## 6. Sequencing
 
-1. Build a minimal Windows x64 runtime spike against the official TTS-enabled Sherpa-ONNX distribution; verify the pinned archive checksum, native DLL loading, ABI compatibility and required TTS exports. Direct downloads from hosted Windows runners were cancelled at the 30- and 60-minute job limits. The workflow now fetches the official asset on a Linux runner with a bounded transfer, checks the exact byte length and SHA-256, transfers it through a one-day CI artifact, then rechecks the same length and SHA-256 on Windows before extraction. This initial spike does not verify model loading, synthesis, playback, full dependency closure or clean-machine packaging.
+1. Build a minimal Windows x64 runtime spike against the official TTS-enabled Sherpa-ONNX distribution; verify the pinned archive checksum, native DLL loading, ABI compatibility and required TTS exports. Direct downloads from hosted Windows runners were cancelled at the 30- and 60-minute job limits. The workflow now fetches the official asset on a Linux runner with a bounded transfer, checks the exact byte length and SHA-256, transfers it through a one-day CI artifact, then transfers both the original archive and extracted Windows runtime. Windows rechecks the archive length and SHA-256 and confirms the extracted DLL is present before native loading; extraction itself is performed on Linux to avoid the slow Windows decompression step. This initial spike does not verify model loading, synthesis, playback, full dependency closure or clean-machine packaging.
 2. Define and test the provider-neutral desktop narration request, capability and bounded PCM stream contract. **Implemented as a contract and unit tests only; no provider or UI is connected.**
 3. Complete the binary dependency/licence inventory for the exact runtime archive and select a voice pack only after its weights, lexicon, tokens, source checkpoint and redistribution terms are independently verified. Do not select a language model based only on its marketing label.
 4. Integrate native runtime loading and bounded PCM synthesis.
@@ -133,7 +133,7 @@ A dedicated GitHub Actions workflow now verifies the official upstream Windows x
 - Upstream release asset SHA-256: `111d4a471e049b65137bef589837f4fdcab4d4732cc4e4a7f2412f16063d41bc`
 - Workflow: [Windows Sherpa-ONNX TTS runtime spike](../../.github/workflows/windows-sherpa-tts-runtime-spike.yml)
 
-The workflow downloads the pinned archive on a Linux runner, verifies its exact byte length and SHA-256, transfers the verified bytes through a short-lived CI artifact, then re-verifies the archive on a Windows 2022 x64 runner before extraction. Windows then loads the C API DLL and checks for the offline TTS create/generate/destroy exports. It does not download a model, synthesize speech, validate audio playback, or prove clean consumer-machine packaging. Those remain subsequent gates.
+The workflow downloads the pinned archive on a Linux runner, verifies its exact byte length and SHA-256, transfers the verified bytes through a short-lived CI artifact, then re-verifies the archive and confirms the extracted DLL on a Windows 2022 x64 runner. Extraction is done on Linux to avoid slow Windows decompression. Windows then loads the C API DLL and checks for the offline TTS create/generate/destroy exports. It does not download a model, synthesize speech, validate audio playback, or prove clean consumer-machine packaging. Those remain subsequent gates.
 
 
 ## 10. Windows runtime packaging trade-off
