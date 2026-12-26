@@ -221,3 +221,5 @@ The scheduled exam-outbox path was rechecked on 2026-12-26. The current workflow
 ## Stacked validation note (2026-12-27)
 
 The Vercel analytics dependency cleanup is validated on top of the survey-interruption correction in PR #744. The survey fix suppresses optional feedback UI on active learning routes and keeps the prompt collapsed elsewhere. This is a validation dependency only; it does not change the Cloudflare-first hosting target or represent a hosting cutover.
+
+The survey-fix base branch now explicitly allows pull requests targeting it to run the repository CI and offline-browser workflows. This makes the stacked dependency-cleanup PR independently verifiable before either branch is merged.
