@@ -19,8 +19,14 @@ jobs:
   verify-upstream-runtime:
     name: Verify pinned Windows x64 TTS runtime
     runs-on: windows-2022
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
+      - name: Restore pinned upstream archive cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/sherpa-onnx-v2.0.4-win-x64-shared-MT-Release.tar.bz2
+          key: sherpa-onnx-win-x64-v2.0.4-shared-mt-111d4a471e049b65137bef589837f4fdcab4d4732cc4e4a7f2412f16063d41bc
+
       - name: Download and verify upstream release archive
         shell: pwsh
         run: |
@@ -30,10 +36,22 @@ jobs:
           $url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/$name"
           $expected = "111d4a471e049b65137bef589837f4fdcab4d4732cc4e4a7f2412f16063d41bc"
           $archive = Join-Path $env:RUNNER_TEMP $name
-          # curl avoids PowerShell progress-rendering overhead on larger release assets.
-          # Retries and a hard timeout prevent a stalled upstream transfer from occupying a runner indefinitely.
-          & curl.exe --location --fail --silent --show-error --retry 4 --retry-all-errors --retry-delay 3 --connect-timeout 30 --max-time 300 --output $archive $url
-          if ($LASTEXITCODE -ne 0) { throw "Upstream release archive download failed (curl exit $LASTEXITCODE)." }
+          # Reuse only a byte-for-byte verified cache entry; otherwise fetch the pinned upstream asset.
+          $validCachedArchive = $false
+          if (Test-Path -LiteralPath $archive) {
+            $cachedLength = (Get-Item -LiteralPath $archive).Length
+            if ($cachedLength -eq 33731595) {
+              $cachedHash = (Get-FileHash -Path $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+              $validCachedArchive = ($cachedHash -eq $expected)
+            }
+            if (-not $validCachedArchive) { Remove-Item -LiteralPath $archive -Force }
+          }
+          if (-not $validCachedArchive) {
+            # The upstream 33.7 MB release asset can be slow from hosted Windows runners.
+            # The job has a bounded 30-minute budget and curl aborts persistently slow transfers.
+            & curl.exe --location --fail --silent --show-error --retry 1 --retry-all-errors --retry-delay 5 --connect-timeout 30 --max-time 1200 --speed-limit 1024 --speed-time 120 --output $archive $url
+            if ($LASTEXITCODE -ne 0) { throw "Upstream release archive download failed (curl exit $LASTEXITCODE)." }
+          }
           if (-not (Test-Path -LiteralPath $archive) -or (Get-Item -LiteralPath $archive).Length -ne 33731595) {
             throw "Upstream archive is missing or its byte length does not match the pinned release asset."
           }
