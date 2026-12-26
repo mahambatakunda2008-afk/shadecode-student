@@ -1,31 +1,70 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 
 type Question = { id: string; type: "single" | "scale" | "text"; label: string; options?: string[]; min?: number; max?: number };
 type Survey = { id: string; title: string; prompt: string; questions: Question[] };
 const DISMISS_DAYS = 7;
+const SURVEY_DELAY_MS = 20_000;
+
+// Never interrupt a learner while they are reading, practising, planning or
+// sitting an exam. The survey is optional feedback, not part of the learning flow.
+const ACTIVE_LEARNING_ROUTES = [
+  "/learn",
+  "/study",
+  "/study-plan",
+  "/timetable",
+  "/tasks",
+  "/focus",
+  "/exam-sim",
+  "/exams",
+  "/past-papers",
+  "/studyspace",
+  "/virtual-lab",
+  "/comp-lab",
+];
+
+function isActiveLearningRoute(pathname: string): boolean {
+  return ACTIVE_LEARNING_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`));
+}
 
 export default function InAppSurvey() {
+  const pathname = usePathname() ?? "";
+  const activeLearningRoute = isActiveLearningRoute(pathname);
   const [survey, setSurvey] = useState<Survey | null>(null);
   const [answers, setAnswers] = useState<Record<string, string | number>>({});
   const [busy, setBusy] = useState(false);
   const [closed, setClosed] = useState(false);
 
   useEffect(() => {
-    fetch("/api/surveys", { cache: "no-store" })
-      .then((r) => r.ok ? r.json() : null)
-      .then((data) => {
-        const next = data?.survey as Survey | null;
-        if (!next) return;
-        const dismissedAt = Number(window.localStorage.getItem(`shadecode_survey_dismissed_${next.id}`) ?? 0);
-        if (dismissedAt && Date.now() - dismissedAt < DISMISS_DAYS * 24 * 60 * 60 * 1000) return;
-        setSurvey(next);
-      })
-      .catch(() => undefined);
-  }, []);
+    if (activeLearningRoute) {
+      setSurvey(null);
+      return;
+    }
 
-  if (!survey || closed) return null;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      fetch("/api/surveys", { cache: "no-store" })
+        .then((r) => r.ok ? r.json() : null)
+        .then((data) => {
+          if (cancelled) return;
+          const next = data?.survey as Survey | null;
+          if (!next) return;
+          const dismissedAt = Number(window.localStorage.getItem(`shadecode_survey_dismissed_${next.id}`) ?? 0);
+          if (dismissedAt && Date.now() - dismissedAt < DISMISS_DAYS * 24 * 60 * 60 * 1000) return;
+          setSurvey(next);
+        })
+        .catch(() => undefined);
+    }, SURVEY_DELAY_MS);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [activeLearningRoute, pathname]);
+
+  if (!survey || closed || activeLearningRoute) return null;
   const currentSurvey = survey;
 
   function dismiss() {
