@@ -22,6 +22,15 @@ class NativeLessonReaderTest {
         assertTrue(first != nativeLearnerMemoryEventId("account-a", "lesson-1", "lesson_opened"))
     }
 
+    @Test fun resumesTheExactLastVisitedSectionBeforeUsingCompletionPercentage() {
+        assertEquals(2, nativeLessonResumeIndex(0.8f, 10, "block:2"))
+        assertEquals(8, nativeLessonResumeIndex(0.8f, 10, "block:8"))
+        assertEquals(8, nativeLessonResumeIndex(0.8f, 10, null))
+        assertEquals(8, nativeLessonResumeIndex(0.8f, 10, "block:99"))
+        assertEquals(8, nativeLessonResumeIndex(0.8f, 10, "block:not-a-number"))
+        assertEquals(0, nativeLessonResumeIndex(0.8f, 0, "block:2"))
+    }
+
     @Test fun parsesWorkedExamplesStepsFormulasAndPracticeAnswers() {
         val blocks = parseNativeLessonBlocks(
             """[

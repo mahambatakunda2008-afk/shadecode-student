@@ -10,6 +10,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import java.util.UUID
+import org.json.JSONObject
 
 @Entity(tableName = "subjects")
 data class NativeSubjectEntity(
@@ -30,6 +31,8 @@ data class NativeLessonEntity(
     val blocksJson: String,
     val progress: Float,
     val updatedAt: Long = System.currentTimeMillis(),
+    @androidx.room.ColumnInfo(defaultValue = "''") val contentVersion: String = "",
+    @androidx.room.ColumnInfo(defaultValue = "0") val cachedAtEpochMillis: Long = updatedAt,
 )
 
 @Entity(tableName = "lesson_progress", primaryKeys = ["accountId", "lessonId"])
@@ -40,6 +43,9 @@ data class NativeLessonProgressEntity(
     val progress: Float,
     val completed: Boolean,
     val updatedAt: Long = System.currentTimeMillis(),
+    val lastSectionId: String? = null,
+    @androidx.room.ColumnInfo(defaultValue = "0") val revision: Long = 0,
+    @androidx.room.ColumnInfo(defaultValue = "0") val syncPending: Boolean = false,
 )
 
 @Entity(tableName = "exam_attempts")
@@ -135,6 +141,10 @@ interface NativeProgressDao {
     suspend fun get(accountId: String, lessonId: String): NativeLessonProgressEntity?
     @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
     suspend fun save(progress: NativeLessonProgressEntity)
+
+    /** Clear only the exact progress revision that the server has acknowledged. */
+    @androidx.room.Query("UPDATE lesson_progress SET syncPending = 0 WHERE accountId = :accountId AND lessonId = :lessonId AND revision = :revision AND syncPending = 1")
+    suspend fun acknowledgeSync(accountId: String, lessonId: String, revision: Long): Int
     @androidx.room.Query("SELECT * FROM lesson_progress WHERE accountId = :accountId ORDER BY updatedAt DESC")
     suspend fun allForAccount(accountId: String): List<NativeLessonProgressEntity>
 }
@@ -154,6 +164,26 @@ interface NativeSyncDao {
         val account = item.accountId ?: return
         if (!containsOperation(account, item.operationId)) enqueue(item)
     }
+
+    /** Keep only the newest queued snapshot for one learner/lesson pair. */
+    @androidx.room.Transaction
+    suspend fun enqueueLatestLessonProgress(item: NativePendingSyncEntity) {
+        val account = item.accountId ?: return
+        val lessonId = JSONObject(item.payload).getString("lessonId")
+        pendingForAccount(account)
+            .filter { queued ->
+                queued.operation == "lesson_progress" &&
+                    runCatching { JSONObject(queued.payload).optString("lessonId") == lessonId }
+                        .getOrDefault(false)
+            }
+            .forEach { delete(it) }
+        enqueue(item)
+    }
+
+    @androidx.room.Query(
+        "DELETE FROM pending_sync WHERE accountId = :accountId AND operation = 'lesson_progress' AND operationId = :operationId",
+    )
+    suspend fun deleteLessonProgressRevision(accountId: String, operationId: String)
 
     @androidx.room.Delete
     suspend fun delete(item: NativePendingSyncEntity)
@@ -224,7 +254,7 @@ interface NativePracticeAttemptDao {
 
 @Database(
     entities = [NativeSubjectEntity::class, NativeLessonEntity::class, NativeLessonProgressEntity::class, NativePendingSyncEntity::class, NativeExamAttemptEntity::class, NativeExamHistoryEntity::class, NativePracticeAttemptEntity::class],
-    version = 10,
+    version = 11,
     exportSchema = false,
 )
 abstract class NativeDatabase : RoomDatabase() {
@@ -351,6 +381,17 @@ abstract class NativeDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE lessons ADD COLUMN contentVersion TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE lessons ADD COLUMN cachedAtEpochMillis INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE lesson_progress ADD COLUMN lastSectionId TEXT")
+                db.execSQL("ALTER TABLE lesson_progress ADD COLUMN revision INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE lesson_progress ADD COLUMN syncPending INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("UPDATE lessons SET cachedAtEpochMillis = updatedAt WHERE cachedAtEpochMillis = 0")
+            }
+        }
+
         internal val MIGRATION_9_10 = object : Migration(9, 10) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("""
@@ -400,7 +441,7 @@ abstract class NativeDatabase : RoomDatabase() {
                 Room.databaseBuilder(app, NativeDatabase::class.java, name)
                     // Version 1 already contains subjects, lesson_progress and pending_sync.
                     // Add the lesson cache without wiping offline progress or queued work.
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
                     .build()
             }
         }

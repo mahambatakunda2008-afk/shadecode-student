@@ -1,0 +1,71 @@
+# Native Windows Feature Parity Register
+
+Status is based on source inspection of the Windows foundation branch. "Not integrated" means the Windows desktop shell does not currently expose the corresponding Android destination or workflow; it does not mean the capability is absent from the web product.
+
+## Current Windows baseline
+
+| Capability | Windows status | Evidence / boundary |
+|---|---|---|
+| Learner sign-in and session restore | Implemented | Supabase auth provider; Windows DPAPI protects refresh credentials. |
+| Learner profile and selected subjects | Implemented | Authenticated learner-scoped workspace reads. |
+| Lesson catalogue and text reader | Partial | Reads and caches lesson blocks; media rendering is not implemented. |
+| Offline lesson access | Implemented for cached text lessons | Learner-scoped local files; offline discovery and resume. |
+| Lesson progress synchronization | Implemented | Durable queue, monotonic progress, exact-revision acknowledgement, authenticated retry. |
+| Cross-device progress conflict resolution | Not implemented | No explicit conflict model or learner-facing recovery flow. |
+| Cortex chat | Not integrated | Android has local-first chat with per-turn cloud consent; desktop has no corresponding destination/runtime. |
+| Study planner | Partial | Authenticated plan, offline quick sessions, week navigation, ICS import/export, local reminders. |
+| OS notifications/background reminder delivery | Not implemented | Reminders are surfaced while the app runs or on next open; no guaranteed closed-app wake/toast. |
+| Past papers and exam simulation | Not integrated | No Windows exam workflow. |
+| Virtual Lab and practical learning tools | Not integrated | No Windows destination. |
+| Tasks and assignments | Not integrated | No Windows destination. |
+| Timetable | Partial | Planner and calendar groundwork exist; full timetable workflow is not migrated. |
+| School messages and announcements | Not integrated | No Windows destination. |
+| Notification centre | Not integrated | No Windows destination. |
+| School finance | Not integrated | No Windows destination. |
+| Speech and accessibility workflows | Not integrated | No Windows speech destination/runtime. |
+| File integration | Not implemented | No complete learner-facing file workflow. |
+
+## Migration order
+
+Each slice must be usable end-to-end, have tests, and preserve the Android app's existing storage and authentication behavior.
+
+1. **Shared-contract bridge**
+   - Keep Android's existing Room and DataStore stores authoritative.
+   - Add adapters over existing account-scoped tables and session state; do not create a second Android database or copy credentials into shared models.
+   - Validate learner ownership at every adapter boundary.
+   - Keep access/refresh tokens and platform credential handling outside shared domain contracts.
+
+2. **Windows learning completion**
+   - Finish lesson media rendering and file handling.
+   - Add explicit cross-device progress conflict detection and a recoverable learner-facing resolution path.
+   - Verify offline-first behavior through restart, account switch, and network interruption tests.
+
+3. **Cortex desktop vertical slice**
+   - Reuse the versioned Cortex request/response contract and canonical backend route.
+   - Attempt supported local inference first where a desktop runtime is available.
+   - Cloud inference must be opt-in for each turn; show execution provenance and never silently upload conversation context.
+   - Keep the desktop feature disabled or clearly unavailable when the canonical backend is not deployed/configured.
+
+4. **Learning and assessment**
+   - Migrate tasks, practice, past papers, exam simulation and Virtual Lab in complete vertical slices.
+   - Reuse existing server contracts and offline stores where appropriate; do not fork business rules between platforms.
+
+5. **Communication and student services**
+   - Migrate notifications, announcements, school messages, finance and timetable.
+   - Add Windows OS-level notification delivery with permission/quiet-hours handling and reliable background scheduling.
+
+6. **Release acceptance**
+   - Physical Windows install/upgrade/uninstall and learner acceptance.
+   - MSIX package identity and publisher must match the verified Microsoft Partner Center account; CI test identity is not publishable identity.
+   - Signed Store submission package, certification, listing, and update validation.
+   - Android physical-device acceptance and a fresh signed release build.
+   - Web remains a full first-class experience, not a prerequisite or reduced companion.
+
+## Non-negotiable verification gates
+
+- No production Supabase or Cloudflare deployment without separate approval.
+- No PR merge without explicit authorization.
+- No secrets or service-role keys in native clients.
+- No silent cloud AI fallback, device enrollment, or model-training participation.
+- Every platform-specific implementation must have automated tests plus physical-device acceptance before release claims.
+- A successful package build is not equivalent to a signed Store submission or published release.

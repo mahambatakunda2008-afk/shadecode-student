@@ -1,0 +1,95 @@
+name: Windows Store MSIX package
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/windows-store-msix.yml"
+      - "platform/windows-store/**"
+      - "platform/desktopApp/**"
+      - "platform/shared/**"
+      - "platform/windows-notifications/**"
+  workflow_dispatch:
+    inputs:
+      identity_name:
+        description: Exact package identity name reserved in Partner Center
+        required: true
+        type: string
+      publisher:
+        description: Exact Publisher distinguished name from Partner Center (CN=...)
+        required: true
+        type: string
+      publisher_display_name:
+        description: Publisher display name shown to customers
+        required: true
+        type: string
+      version:
+        description: Four-part MSIX version, for example 0.2.0.0
+        required: true
+        default: 0.2.0.0
+        type: string
+      architecture:
+        description: Architecture built and validated by this workflow
+        required: true
+        default: x64
+        type: choice
+        options:
+          - x64
+
+permissions:
+  contents: read
+
+jobs:
+  build-store-msix:
+    name: Build and validate Windows Store MSIX
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+          validate-wrappers: false
+      - name: Run Kotlin tests and create Compose distributable
+        working-directory: platform
+        run: gradle :shared:allTests :desktopApp:test :desktopApp:createDistributable --no-daemon
+      - name: Set up .NET SDK for Windows notification bridge
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Build Windows scheduled notification bridge
+        run: dotnet publish platform/windows-notifications/WindowsNotifications.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishDir="$env:GITHUB_WORKSPACE/platform/windows-notifications/publish/win-x64/"
+      - name: Smoke-test Windows notification content builder
+        shell: pwsh
+        run: |
+          & "platform/windows-notifications/publish/win-x64/Shadecode.WindowsNotifications.exe" self-test
+          if ($LASTEXITCODE -ne 0) { throw "Windows notification content self-test failed." }
+      - name: Build and validate unsigned MSIX
+        shell: pwsh
+        env:
+          STORE_IDENTITY_NAME: ${{ inputs.identity_name || 'ShadecodeStudentCITest' }}
+          STORE_PUBLISHER: ${{ inputs.publisher || 'CN=Shadecode Student CI Test Publisher' }}
+          STORE_PUBLISHER_DISPLAY_NAME: ${{ inputs.publisher_display_name || 'Shadecode Student CI' }}
+          STORE_VERSION: ${{ inputs.version || '0.0.0.1' }}
+          STORE_ARCHITECTURE: ${{ inputs.architecture || 'x64' }}
+        run: |
+          ./platform/windows-store/Build-StorePackage.ps1 `
+            -IdentityName "$env:STORE_IDENTITY_NAME" `
+            -Publisher "$env:STORE_PUBLISHER" `
+            -PublisherDisplayName "$env:STORE_PUBLISHER_DISPLAY_NAME" `
+            -Version "$env:STORE_VERSION" `
+            -Architecture "$env:STORE_ARCHITECTURE"
+      - name: Upload unsigned Store package
+        uses: actions/upload-artifact@v4
+        with:
+          name: shadecode-student-store-msix-${{ inputs.version || '0.0.0.1' }}-${{ inputs.architecture || 'x64' }}
+          path: |
+            platform/desktopApp/build/store/*.msix
+            platform/desktopApp/build/store/*.msixupload
+          if-no-files-found: error
+          retention-days: 14

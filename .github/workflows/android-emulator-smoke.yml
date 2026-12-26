@@ -17,8 +17,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-emulator-smoke-${{ github.ref }}
-  cancel-in-progress: true
+  # Keep each commit's emulator evidence; newer pushes must not cancel an in-flight validation.
+  group: android-emulator-smoke-${{ github.ref }}-${{ github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   launch:
@@ -108,3 +109,14 @@ jobs:
             adb shell pm path com.shadecode.student.debug
             adb shell dumpsys activity activities | grep -E "mResumedActivity.*com\\.shadecode\\.student\\.debug|ResumedActivity.*com\\.shadecode\\.student\\.debug"
             gradle :app:connectedDebugAndroidTest --stacktrace --no-daemon
+
+      - name: Upload Android instrumentation reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-instrumentation-results-${{ github.run_number }}
+          path: |
+            android/app/build/reports/androidTests/connected/debug/**
+            android/app/build/outputs/androidTest-results/connected/debug/**
+          if-no-files-found: ignore
+          retention-days: 7
