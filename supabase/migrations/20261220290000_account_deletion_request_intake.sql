@@ -37,12 +37,13 @@ set search_path = pg_catalog, public, auth
 as $fn$
 declare
   v_user_id uuid := auth.uid();
-  v_role text := coalesce(auth.role(), '');
+  v_role text := coalesce(current_setting('request.jwt.claim.role', true), '');
   v_claims jsonb := auth.jwt();
   v_auth_time_text text;
   v_auth_time bigint;
   v_now bigint := floor(extract(epoch from clock_timestamp()))::bigint;
   v_request public.account_deletion_requests%rowtype;
+  v_last_request_at timestamptz;
 begin
   if v_role <> 'authenticated' or v_user_id is null then
     raise exception using errcode='42501', message='An authenticated account is required';
@@ -76,6 +77,16 @@ begin
     ) then
       raise exception using errcode='P0001',
         message='Account is already frozen; deletion requires operator recovery';
+    end if;
+
+    select max(r.requested_at) into v_last_request_at
+    from public.account_deletion_requests r
+    where r.user_id = v_user_id;
+
+    if v_last_request_at is not null
+       and v_last_request_at > clock_timestamp() - interval '1 hour' then
+      raise exception using errcode='PZ001',
+        message='A deletion request was submitted recently; wait before retrying';
     end if;
 
     insert into public.account_deletion_requests(user_id)
