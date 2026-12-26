@@ -33,12 +33,18 @@ jobs:
           actual="$(sha256sum "$RUNNER_TEMP/$name" | cut -d ' ' -f 1)"
           test "$actual" = "$expected"
           echo "Verified $name SHA-256: $actual" >> "$GITHUB_STEP_SUMMARY"
+          stage="$RUNNER_TEMP/sherpa-stage"
+          mkdir -p "$stage/sherpa-onnx"
+          tar -xjf "$RUNNER_TEMP/$name" -C "$stage/sherpa-onnx"
+          cp "$RUNNER_TEMP/$name" "$stage/$name"
+          test -n "$(find "$stage/sherpa-onnx" -type f -name 'sherpa-onnx-c-api.dll' -print -quit)"
+          echo "Extracted upstream Windows runtime on Linux for transfer." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Transfer verified archive to Windows runner
+      - name: Transfer verified archive and extracted runtime to Windows runner
         uses: actions/upload-artifact@v4
         with:
           name: sherpa-onnx-pinned-windows-x64-v2.0.4
-          path: ${{ runner.temp }}/sherpa-onnx-v2.0.4-win-x64-shared-MT-Release.tar.bz2
+          path: ${{ runner.temp }}/sherpa-stage/
           if-no-files-found: error
           retention-days: 1
 
@@ -54,12 +60,13 @@ jobs:
           name: sherpa-onnx-pinned-windows-x64-v2.0.4
           path: ${{ runner.temp }}
 
-      - name: Re-verify archive and extract
+      - name: Re-verify transferred archive and extracted runtime
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
           $name = "sherpa-onnx-v2.0.4-win-x64-shared-MT-Release.tar.bz2"
-          $archive = Join-Path $env:RUNNER_TEMP $name
+          $stage = Join-Path $env:RUNNER_TEMP "sherpa-stage"
+          $archive = Join-Path $stage $name
           $expected = "111d4a471e049b65137bef589837f4fdcab4d4732cc4e4a7f2412f16063d41bc"
           if (-not (Test-Path -LiteralPath $archive) -or (Get-Item -LiteralPath $archive).Length -ne 33731595) {
             throw "Transferred upstream archive is missing or has an unexpected byte length."
@@ -67,16 +74,16 @@ jobs:
           $actual = (Get-FileHash -Path $archive -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($actual -ne $expected) { throw "Transferred archive SHA-256 mismatch: $actual" }
           "Re-verified transferred archive SHA-256: $actual" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
-          $destination = Join-Path $env:RUNNER_TEMP "sherpa-onnx"
-          New-Item -ItemType Directory -Path $destination | Out-Null
-          tar -xjf $archive -C $destination
-          if ($LASTEXITCODE -ne 0) { throw "Failed to extract upstream archive" }
+          $root = Join-Path $stage "sherpa-onnx"
+          $dll = Get-ChildItem -Path $root -Filter "sherpa-onnx-c-api.dll" -Recurse | Select-Object -First 1
+          if (-not $dll) { throw "Extracted upstream runtime is missing sherpa-onnx-c-api.dll" }
+          "Verified extracted runtime payload: $($dll.FullName)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
 
       - name: Load native library and verify TTS exports
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $root = Join-Path $env:RUNNER_TEMP "sherpa-onnx"
+          $root = Join-Path $env:RUNNER_TEMP "sherpa-stage\sherpa-onnx"
           $dll = Get-ChildItem -Path $root -Filter "sherpa-onnx-c-api.dll" -Recurse |
             Select-Object -First 1
           if (-not $dll) { throw "sherpa-onnx-c-api.dll was not found in the pinned archive" }
