@@ -1,9 +1,9 @@
 # Windows scheduled notification bridge
 
-This Windows-only helper implements the documented Store-packaged scheduling route and is called by the Kotlin reminder scheduler when it is included in the MSIX app image.
+This Windows-only helper implements the Store-packaged scheduling route and is called by the Kotlin reminder scheduler when it is included in the MSIX app image.
 
-- Builds notification content with Windows App SDK `AppNotificationBuilder`.
-- Schedules it through Windows' documented `ScheduledToastNotification` API.
+- Builds toast XML with the Windows Runtime `Windows.Data.Xml.Dom.XmlDocument` API.
+- Schedules and manages notifications with `Windows.UI.Notifications.ToastNotificationManager`, `ToastNotifier`, and `ScheduledToastNotification`. It does not currently use the Windows App SDK `AppNotificationBuilder` API.
 - Uses an opaque 1–16 character tag and a fixed group. No learner or session identifiers enter Windows notification metadata.
 - Replaces an existing schedule with the same tag and supports cancellation/listing.
 - Has no network, push, cloud, or account dependency.
