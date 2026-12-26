@@ -19,7 +19,7 @@ jobs:
   verify-upstream-runtime:
     name: Verify pinned Windows x64 TTS runtime
     runs-on: windows-2022
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - name: Restore pinned upstream archive cache
         uses: actions/cache@v4
@@ -48,8 +48,8 @@ jobs:
           }
           if (-not $validCachedArchive) {
             # The upstream 33.7 MB release asset can be slow from hosted Windows runners.
-            # The job has a bounded 30-minute budget and curl aborts persistently slow transfers.
-            & curl.exe --location --fail --silent --show-error --retry 1 --retry-all-errors --retry-delay 5 --connect-timeout 30 --max-time 1200 --speed-limit 1024 --speed-time 120 --output $archive $url
+            # The job has a bounded 60-minute budget; curl retries remain bounded and abort persistently slow transfers.
+            & curl.exe --location --fail --silent --show-error --retry 1 --retry-all-errors --retry-delay 5 --connect-timeout 30 --max-time 2400 --speed-limit 1024 --speed-time 120 --output $archive $url
             if ($LASTEXITCODE -ne 0) { throw "Upstream release archive download failed (curl exit $LASTEXITCODE)." }
           }
           if (-not (Test-Path -LiteralPath $archive) -or (Get-Item -LiteralPath $archive).Length -ne 33731595) {
