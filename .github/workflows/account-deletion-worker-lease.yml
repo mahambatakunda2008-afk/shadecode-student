@@ -16,7 +16,10 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - "supabase/migrations/20261220290000_account_deletion_request_intake.sql"
       - "supabase/migrations/20261220300000_account_deletion_worker_leases.sql"
+      - "supabase/tests/fixtures/account_deletion_request_intake_schema.sql"
+      - "supabase/tests/account_deletion_request_intake.test.sql"
       - "supabase/tests/fixtures/account_deletion_worker_lease_schema.sql"
       - "supabase/tests/account_deletion_worker_lease.test.sql"
       - "supabase/functions/process-account-deletion-queue/index.ts"
