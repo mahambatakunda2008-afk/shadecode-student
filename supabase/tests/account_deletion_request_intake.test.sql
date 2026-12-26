@@ -31,6 +31,24 @@ do $$ begin
   end if;
 end $$;
 
+-- Cancelling a request does not bypass the one-hour request-intake cooldown.
+reset role;
+update public.account_deletion_requests
+set status='cancelled', updated_at=clock_timestamp()
+where user_id='10000000-0000-0000-0000-000000000001';
+set role authenticated;
+select set_config('request.jwt.claims',
+  jsonb_build_object('sub','10000000-0000-0000-0000-000000000001','role','authenticated',
+    'auth_time',floor(extract(epoch from now()))::bigint)::text,false);
+do $ begin
+  begin
+    perform * from public.request_account_deletion();
+    raise exception 'recent repeated request unexpectedly accepted';
+  exception when sqlstate 'PZ001' then
+    null;
+  end;
+end $;
+
 -- The request-intake path must not freeze the account. Check as the fixture owner
 -- because lifecycle state is intentionally not readable by authenticated users.
 reset role;
