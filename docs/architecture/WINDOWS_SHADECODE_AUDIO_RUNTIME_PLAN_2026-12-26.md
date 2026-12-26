@@ -134,3 +134,22 @@ A dedicated GitHub Actions workflow now verifies the official upstream Windows x
 - Workflow: [Windows Sherpa-ONNX TTS runtime spike](../../.github/workflows/windows-sherpa-tts-runtime-spike.yml)
 
 The workflow downloads the pinned archive, verifies its SHA-256 before extraction, loads the C API DLL on a Windows 2022 x64 runner, and checks for the offline TTS create/generate/destroy exports. It does not download a model, synthesize speech, validate audio playback, or prove clean consumer-machine packaging. Those remain subsequent gates.
+
+
+## 9. Windows runtime packaging trade-off
+
+The exact v2.0.4 asset selected by the runtime smoke workflow is the **shared MT Release TTS-enabled** archive:
+
+- Archive: `sherpa-onnx-v2.0.4-win-x64-shared-MT-Release.tar.bz2`
+- Size: 33,731,595 bytes.
+- Upstream GitHub release asset SHA-256: `111d4a471e049b65137bef589837f4fdcab4d4732cc4e4a7f2412f16063d41bc`.
+- The companion shared-library archive is 8,720,908 bytes with SHA-256 `895a0160132486804490370626028fc97eac9c2fa3fcf6284b838ebbe4d15050`.
+
+The upstream Windows build documentation distinguishes static/shared libraries and MT/MD runtime choices. It specifically notes that shared MT builds require `onnxruntime.dll` at runtime, while static MT avoids that separate DLL dependency. The upstream v2.0.4 GitHub release asset pages queried for this investigation expose the selected shared MT TTS archive and its companion library archive; a corresponding static MT TTS asset was not found in those queried release assets. A static build remains a possible self-build route, not an approved prebuilt dependency.
+
+**Packaging consequence:** passing the current DLL-load smoke test will not prove that the desktop app can ship self-contained. Before selecting the production packaging route, inventory the exact runtime DLL dependency closure and redistribution notices, test clean-machine loading, and compare the footprint and build reproducibility of a static-MT self-build. Do not pull a similarly named archive from a third-party mirror as a substitute for an upstream-pinned asset.
+
+Sources:
+- Upstream Windows x64 prebuilt library matrix: https://k2-fsa.github.io/sherpa/onnx/install/windows/generated/download/windows_x64.html
+- Upstream Windows build configuration and dependency notes: https://github.com/k2-fsa/sherpa/blob/master/docs/source/onnx/install/windows/tpl/build-cpu.rst
+- Upstream v2.0.4 release: https://github.com/k2-fsa/sherpa-onnx/releases/tag/v2.0.4
