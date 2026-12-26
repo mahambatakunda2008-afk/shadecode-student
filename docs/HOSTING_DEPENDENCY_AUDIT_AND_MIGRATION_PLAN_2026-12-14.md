@@ -54,8 +54,8 @@ This inventory means native Vercel dependence is broader than the two AI adapter
 
 ### 4. Scheduled and automated work
 
-- `.github/workflows/process-exam-outbox.yml` runs every 15 minutes and calls `https://shadecodestudent.vercel.app/api/internal/process-exam-outbox`.
-- That route validates `CRON_SECRET`, claims durable jobs through Supabase RPC, updates Cortex exam memory, projects topic mastery, records analytics, invalidates recommendations and completes or releases the job lease.
+- The current `.github/workflows/process-exam-outbox-supabase.yml` runs every 15 minutes and calls the Supabase Edge Function `process-exam-outbox` directly at the project's Supabase Functions endpoint, using the `CRON_SECRET` header. It does not call a Vercel-hosted Next.js route.
+- The Edge Function owns the durable outbox processing path; the current scheduled workflow no longer depends on the old `shadecodestudent.vercel.app/api/internal/process-exam-outbox` endpoint.
 - Other GitHub Actions workflows run CI, Android builds, curriculum checks and Cortex automation. GitHub Actions is a CI/automation runner, not a replacement web host, and should remain where useful.
 - `.github/workflows/publish-portable-image.yml` is a manual OCI image publishing workflow to GHCR. GHCR is an artifact registry, not a required application host.
 
@@ -154,7 +154,7 @@ The current audit does not authorize choosing B automatically. Native parity is 
 | Confirm native Android is not a WebView wrapper | Verified |
 | Identify direct Supabase native data path | Verified in source |
 | Identify native Vercel API dependencies | Seven route families confirmed; three now call Supabase directly and the two AI adapters no longer hardcode Vercel |
-| Identify scheduled Vercel-dependent job | Verified |
+| Recheck scheduled exam-outbox job (2026-12-26) | Current workflow calls the Supabase Edge Function directly; the old Vercel route is no longer used by this schedule |
 | Recheck Vercel analytics and canonical metadata (2026-12-26) | Root layout has no analytics imports and canonical metadata is relative; unused package dependencies are proposed for removal in PR #746; full reference audit remains open |
 | Identify all external consumers and all provider references | Not yet exhaustive |
 | Select final Edge Function/Worker split | Pending implementation design |
@@ -213,3 +213,6 @@ The December 14 audit above is historical evidence and some statements have sinc
 - `@vercel/analytics` and `@vercel/speed-insights` remain in the root dependency manifest and lockfile on `main), despite no imports in the inspected root, authenticated-app or public layouts. PR #746 removes these two unused direct dependencies; its CI validation is pending.
 - The repository still contains `public/vercel.svg`; it has been retained pending a complete reference check.
 - This source recheck does not establish that Vercel is retired. Native/API route origins, scheduled jobs, environment variables, external consumers, the Vercel project and GitHub App integration still require a complete migration audit and verified cutover.
+
+
+The scheduled exam-outbox path was rechecked on 2026-12-26. The current workflow is `.github/workflows/process-exam-outbox-supabase.yml` and invokes the Supabase Edge Function directly. This removes that particular scheduled-job dependency on Vercel; it does not establish that all runtime routes or external consumers have been migrated.
