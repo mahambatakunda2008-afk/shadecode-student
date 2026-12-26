@@ -123,6 +123,33 @@ class SupabaseDesktopLearningRepositoryTest {
     }
 
     @Test
+    fun newerProgressArrivingDuringUploadIsDrainedInTheSameSyncRun() = withStore { store ->
+        val calls = java.util.concurrent.atomic.AtomicInteger()
+        val transport = RecordingTransport { _, _, _, body ->
+            if (calls.incrementAndGet() == 1) {
+                runBlocking {
+                    store.saveProgress(
+                        LearningProgress("learner-a", "lesson-1", false, "section-2", 200, 2, 0.6f),
+                    )
+                }
+                assertTrue(body.contains("\\"progress\\":40"))
+                DesktopProgressHttpResponse(200, """[{"id":"lesson-1","user_id":"learner-a","progress":40}]""")
+            } else {
+                assertTrue(body.contains("\\"progress\\":60"))
+                DesktopProgressHttpResponse(200, """[{"id":"lesson-1","user_id":"learner-a","progress":60}]""")
+            }
+        }
+        val repository = repository(store, FakeSession(), transport)
+
+        seedPending(store, 0.4f)
+        val acknowledged = runBlocking { repository.syncPendingProgress("learner-a") }
+
+        assertEquals(1, acknowledged)
+        assertEquals(2, transport.calls)
+        assertTrue(runBlocking { store.listPendingProgress("learner-a") }.isEmpty())
+    }
+
+    @Test
     fun transportFailureLeavesTheSnapshotPending() = withStore { store ->
         val transport = RecordingTransport { _, _, _, _ -> throw java.io.IOException("offline") }
         val repository = repository(store, FakeSession(), transport)
