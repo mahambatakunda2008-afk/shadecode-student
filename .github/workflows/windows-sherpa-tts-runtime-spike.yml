@@ -87,6 +87,34 @@ jobs:
           "Verified extracted runtime payload: $($dll.FullName)" |
             Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
 
+      - name: Inventory native DLL import dependencies
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
+          if (-not (Test-Path -LiteralPath $vswhere)) { throw "vswhere.exe is unavailable; cannot locate dumpbin." }
+          $vs = & $vswhere -latest -products "*" -property installationPath
+          if (-not $vs) { throw "Visual Studio installation was not found." }
+          $dumpbin = Get-ChildItem -Path (Join-Path $vs "VC\Tools\MSVC") -Filter "dumpbin.exe" -File -Recurse |
+            Where-Object { $_.FullName -match "\\bin\\Hostx64\\x64\\dumpbin\.exe$" } |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $dumpbin) { throw "x64 dumpbin.exe was not found in the Visual Studio toolchain." }
+          $dlls = Get-ChildItem -Path $env:RUNNER_TEMP -Filter "*.dll" -File -Recurse
+          if (-not $dlls) { throw "No DLL files were found in the extracted Sherpa runtime." }
+          $report = Join-Path $env:RUNNER_TEMP "sherpa-dll-dependencies.txt"
+          "Sherpa-ONNX v2.0.4 Windows x64 DLL import inventory" | Set-Content -LiteralPath $report
+          "Tool: $($dumpbin.FullName)" | Add-Content -LiteralPath $report
+          foreach ($file in $dlls) {
+            "" | Add-Content -LiteralPath $report
+            "===== $($file.FullName) =====" | Add-Content -LiteralPath $report
+            $output = & $dumpbin.FullName /nologo /dependents $file.FullName 2>&1
+            if ($LASTEXITCODE -ne 0) { throw "dumpbin failed for $($file.FullName): $output" }
+            $output | Add-Content -LiteralPath $report
+          }
+          Get-Content -LiteralPath $report | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "DLL dependency inventory generated for $($dlls.Count) files." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          Write-Host "Dependency report: $report"
+
       - name: Load native library and verify TTS exports
         shell: pwsh
         run: |
