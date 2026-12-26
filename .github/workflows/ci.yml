@@ -344,3 +344,67 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+
+
+  account_deletion_request_and_worker_contract:
+    name: Account deletion request and worker database contracts
+    if: github.event_name == 'pull_request' && github.head_ref == 'integration/account-erasure-clean-main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: shadecode_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d shadecode_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check deletion Edge Functions
+        run: |
+          deno check --no-lock supabase/functions/request-account-deletion/index.ts
+          deno check --no-lock supabase/functions/process-account-deletion-queue/index.ts
+      - name: Locate PostgreSQL client in service container
+        run: |
+          POSTGRES_CONTAINER="$(docker ps -q --filter ancestor=postgres:17 | head -n 1)"
+          test -n "$POSTGRES_CONTAINER"
+          echo "POSTGRES_CONTAINER=$POSTGRES_CONTAINER" >> "$GITHUB_ENV"
+          docker exec "$POSTGRES_CONTAINER" psql --version
+      - name: Prepare isolated deletion fixture
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
+            < supabase/tests/fixtures/account_deletion_worker_lease_schema.sql
+      - name: Apply authenticated request-intake migration
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
+            < supabase/migrations/20261220290000_account_deletion_request_intake.sql
+      - name: Verify recent authentication, idempotency, cooldown and owner isolation
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
+            < supabase/tests/account_deletion_request_intake.test.sql
+      - name: Apply worker lease migration
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
+            < supabase/migrations/20261220300000_account_deletion_worker_leases.sql
+      - name: Verify service-role leases, fencing, retries and safe review hold
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
+            < supabase/tests/account_deletion_worker_lease.test.sql
