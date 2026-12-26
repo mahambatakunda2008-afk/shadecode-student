@@ -216,3 +216,8 @@ The December 14 audit above is historical evidence and some statements have sinc
 
 
 The scheduled exam-outbox path was rechecked on 2026-12-26. The current workflow is `.github/workflows/process-exam-outbox-supabase.yml` and invokes the Supabase Edge Function directly. This removes that particular scheduled-job dependency on Vercel; it does not establish that all runtime routes or external consumers have been migrated.
+
+
+## Stacked validation note (2026-12-27)
+
+The Vercel analytics dependency cleanup is validated on top of the survey-interruption correction in PR #744. The survey fix suppresses optional feedback UI on active learning routes and keeps the prompt collapsed elsewhere. This is a validation dependency only; it does not change the Cloudflare-first hosting target or represent a hosting cutover.
