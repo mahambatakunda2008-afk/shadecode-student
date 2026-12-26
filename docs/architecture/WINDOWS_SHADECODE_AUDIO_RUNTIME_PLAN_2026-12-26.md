@@ -90,7 +90,7 @@ A successful JVM unit test or CI package build alone is not evidence that native
 
 ## 6. Sequencing
 
-1. Build a minimal Windows x64 runtime spike against the official TTS-enabled Sherpa-ONNX distribution; verify the pinned archive checksum, native DLL loading, ABI compatibility and required TTS exports. This initial spike does not verify model loading, synthesis, playback, full dependency closure or clean-machine packaging.
+1. Build a minimal Windows x64 runtime spike against the official TTS-enabled Sherpa-ONNX distribution; verify the pinned archive checksum, native DLL loading, ABI compatibility and required TTS exports. The workflow gives the first upstream download a bounded 30-minute job budget and caches the archive only after the job succeeds; any restored archive is rechecked against the pinned byte length and SHA-256. This initial spike does not verify model loading, synthesis, playback, full dependency closure or clean-machine packaging.
 2. Define and test the provider-neutral desktop narration request, capability and bounded PCM stream contract. **Implemented as a contract and unit tests only; no provider or UI is connected.**
 3. Complete the binary dependency/licence inventory for the exact runtime archive and select a voice pack only after its weights, lexicon, tokens, source checkpoint and redistribution terms are independently verified. Do not select a language model based only on its marketing label.
 4. Integrate native runtime loading and bounded PCM synthesis.
