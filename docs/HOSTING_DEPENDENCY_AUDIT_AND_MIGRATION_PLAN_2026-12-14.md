@@ -33,8 +33,8 @@ The web application is a dynamic Next.js application with a substantial App Rout
 - The repository contains a large `src/app/api/**` route surface.
 - `/api/learn/generate` uses Node crypto, Next request/cookie APIs, Supabase SSR/service clients, Cortex runtime execution, curriculum grounding, learner evidence, quality checks and rate limiting.
 - `/api/cortex/verify` uses Supabase authentication/context, shared Cortex provider routing, Gemini/OpenAI fallback, image processing and structured output validation.
-- The README currently describes Vercel as the deployment platform.
-- `src/app/layout.tsx` imports Vercel Analytics and Speed Insights, and its canonical metadata URLs point at `shadecodestudent.vercel.app`.
+- The README now describes Cloudflare-first hosting as the target, while explicitly stating that production cutover is not verified.
+- A source recheck on 2026-12-26 found that `src/app/layout.tsx` no longer imports Vercel Analytics or Speed Insights and its canonical metadata is a relative `/` URL. The two analytics packages remain unused direct dependencies in `package.json`; PR #746 proposes removing them and is awaiting CI. The broader source/reference audit is not exhaustive.
 
 ### 3. Native API endpoint inventory
 
@@ -155,7 +155,7 @@ The current audit does not authorize choosing B automatically. Native parity is 
 | Identify direct Supabase native data path | Verified in source |
 | Identify native Vercel API dependencies | Seven route families confirmed; three now call Supabase directly and the two AI adapters no longer hardcode Vercel |
 | Identify scheduled Vercel-dependent job | Verified |
-| Identify Vercel analytics and canonical metadata | Verified |
+| Recheck Vercel analytics and canonical metadata (2026-12-26) | Root layout has no analytics imports and canonical metadata is relative; unused package dependencies are proposed for removal in PR #746; full reference audit remains open |
 | Identify all external consumers and all provider references | Not yet exhaustive |
 | Select final Edge Function/Worker split | Pending implementation design |
 | Remove hardcoded Vercel origin from native generation and Verify adapters | Committed; adapters now use `BuildConfig.APP_BASE_URL` |
@@ -202,3 +202,14 @@ The connected Supabase management tools currently expose Edge Function deploymen
 - Provider readiness covers Gemini (including numbered key slots), Groq, OpenRouter, Cloudflare Workers AI, Caimex, and optional paid OpenAI. Vercel AI Gateway is deliberately excluded from the portable runtime.
 - This is a readiness probe only. It does not generate content, change native routing, or claim that provider secrets are configured. It explicitly reports that portable circuit breakers, curriculum grounding and AI usage telemetry are not yet migrated.
 - The portable AI migration still needs a shared Deno-compatible provider runtime, curriculum grounding/data-access adapter, telemetry adapter, and route-specific migrations for Learn, Verify, Exam Sim generation and marking. Existing Vercel routes remain unchanged until those replacements pass authenticated tests.
+
+
+## 2026-12-26 source recheck
+
+The December 14 audit above is historical evidence and some statements have since changed:
+
+- The current README describes Cloudflare-first web delivery as the target and explicitly says the production cutover is not verified.
+- The current root layout does not import or render Vercel Analytics or Speed Insights. The canonical metadata uses a relative `/` URL, not the old Vercel hostname.
+- `@vercel/analytics` and `@vercel/speed-insights` remain in the root dependency manifest and lockfile on `main), despite no imports in the inspected root, authenticated-app or public layouts. PR #746 removes these two unused direct dependencies; its CI validation is pending.
+- The repository still contains `public/vercel.svg`; it has been retained pending a complete reference check.
+- This source recheck does not establish that Vercel is retired. Native/API route origins, scheduled jobs, environment variables, external consumers, the Vercel project and GitHub App integration still require a complete migration audit and verified cutover.
