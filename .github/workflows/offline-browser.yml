@@ -24,8 +24,14 @@ on:
         description: "Explicit web app URL to check (legacy web client only)"
         required: true
 
+concurrency:
+  group: offline-navigation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   offline-navigation:
+    env:
+      HAS_E2E_QA: ${{ secrets.E2E_QA_EMAIL != '' && secrets.E2E_QA_PASSWORD != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -60,11 +66,16 @@ jobs:
           cat /tmp/shadecode-next.log
           exit 1
 
+      - name: Skip authenticated checks until dedicated QA credentials are configured
+        if: env.HAS_E2E_QA != 'true'
+        run: echo "::warning::Authenticated browser checks skipped. Configure E2E_QA_EMAIL and E2E_QA_PASSWORD for a dedicated QA account."
+
       - name: Run offline navigation checks
+        if: env.HAS_E2E_QA == 'true'
         env:
           BASE_URL: ${{ github.event_name == 'pull_request' && 'http://127.0.0.1:3000' || inputs.base_url }}
-          E2E_EMAIL: ${{ secrets.E2E_EMAIL }}
-          E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+          E2E_EMAIL: ${{ secrets.E2E_QA_EMAIL }}
+          E2E_PASSWORD: ${{ secrets.E2E_QA_PASSWORD }}
         run: npx playwright test e2e/offline --reporter=github,list --retries=0
 
       - name: Publish offline results
