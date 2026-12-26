@@ -9,8 +9,9 @@ import java.security.MessageDigest
 
 /**
  * Prefers the Store-packaged Windows App SDK scheduled-notification bridge.
- * Unpackaged builds, or builds where the bridge cannot schedule, fall back to
- * the experimental Task Scheduler notification-area helper.
+ * Unpackaged builds without the bridge use the experimental Task Scheduler
+ * notification-area helper. If the packaged bridge fails, the reminder stays
+ * local and is checked while the app is running; it does not fall back.
  *
  * Native scheduled notifications can be dropped when Windows is unavailable
  * beyond its documented delivery window. Local reminders remain authoritative.
