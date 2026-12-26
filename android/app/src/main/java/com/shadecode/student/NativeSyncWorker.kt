@@ -73,8 +73,12 @@ class NativeSyncWorker(
             }
         }
 
-        // Room-backed offline events and lesson progress are delivered in queue order.
-        for (item in database.sync().pendingForAccount(workerAccountId)) {
+        // Re-read the durable Room queue after every acknowledgement. A lesson-progress
+        // write can replace a queued snapshot while this worker is running; iterating
+        // one stale list could upload an obsolete value and postpone the newer snapshot
+        // until another worker run.
+        while (true) {
+            val item = database.sync().pendingForAccount(workerAccountId).firstOrNull() ?: break
             try {
                 val activeSession = store.readSession() ?: return@withContext Result.success()
                 if (!isNativeSyncForActiveAccount(activeSession.userId, workerAccountId)) {
