@@ -16,50 +16,57 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  fetch-pinned-archive:
+    name: Fetch and verify pinned upstream archive
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Download and verify upstream release archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          name="sherpa-onnx-v2.0.4-win-x64-shared-MT-Release.tar.bz2"
+          url="https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/$name"
+          expected="111d4a471e049b65137bef589837f4fdcab4d4732cc4e4a7f2412f16063d41bc"
+          curl --location --fail --silent --show-error --retry 2 --retry-all-errors --retry-delay 5 --connect-timeout 30 --max-time 900 --speed-limit 1024 --speed-time 120 --output "$RUNNER_TEMP/$name" "$url"
+          test "$(stat -c %s "$RUNNER_TEMP/$name")" -eq 33731595
+          actual="$(sha256sum "$RUNNER_TEMP/$name" | cut -d ' ' -f 1)"
+          test "$actual" = "$expected"
+          echo "Verified $name SHA-256: $actual" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Transfer verified archive to Windows runner
+        uses: actions/upload-artifact@v4
+        with:
+          name: sherpa-onnx-pinned-windows-x64-v2.0.4
+          path: ${{ runner.temp }}/sherpa-onnx-v2.0.4-win-x64-shared-MT-Release.tar.bz2
+          if-no-files-found: error
+          retention-days: 1
+
   verify-upstream-runtime:
     name: Verify pinned Windows x64 TTS runtime
+    needs: fetch-pinned-archive
     runs-on: windows-2022
-    timeout-minutes: 60
+    timeout-minutes: 20
     steps:
-      - name: Restore pinned upstream archive cache
-        uses: actions/cache@v4
+      - name: Download verified upstream archive
+        uses: actions/download-artifact@v4
         with:
-          path: ${{ runner.temp }}/sherpa-onnx-v2.0.4-win-x64-shared-MT-Release.tar.bz2
-          key: sherpa-onnx-win-x64-v2.0.4-shared-mt-111d4a471e049b65137bef589837f4fdcab4d4732cc4e4a7f2412f16063d41bc
+          name: sherpa-onnx-pinned-windows-x64-v2.0.4
+          path: ${{ runner.temp }}
 
-      - name: Download and verify upstream release archive
+      - name: Re-verify archive and extract
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $ProgressPreference = "SilentlyContinue"
           $name = "sherpa-onnx-v2.0.4-win-x64-shared-MT-Release.tar.bz2"
-          $url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/$name"
-          $expected = "111d4a471e049b65137bef589837f4fdcab4d4732cc4e4a7f2412f16063d41bc"
           $archive = Join-Path $env:RUNNER_TEMP $name
-          # Reuse only a byte-for-byte verified cache entry; otherwise fetch the pinned upstream asset.
-          $validCachedArchive = $false
-          if (Test-Path -LiteralPath $archive) {
-            $cachedLength = (Get-Item -LiteralPath $archive).Length
-            if ($cachedLength -eq 33731595) {
-              $cachedHash = (Get-FileHash -Path $archive -Algorithm SHA256).Hash.ToLowerInvariant()
-              $validCachedArchive = ($cachedHash -eq $expected)
-            }
-            if (-not $validCachedArchive) { Remove-Item -LiteralPath $archive -Force }
-          }
-          if (-not $validCachedArchive) {
-            # The upstream 33.7 MB release asset can be slow from hosted Windows runners.
-            # The job has a bounded 60-minute budget; curl retries remain bounded and abort persistently slow transfers.
-            & curl.exe --location --fail --silent --show-error --retry 1 --retry-all-errors --retry-delay 5 --connect-timeout 30 --max-time 2400 --speed-limit 1024 --speed-time 120 --output $archive $url
-            if ($LASTEXITCODE -ne 0) { throw "Upstream release archive download failed (curl exit $LASTEXITCODE)." }
-          }
+          $expected = "111d4a471e049b65137bef589837f4fdcab4d4732cc4e4a7f2412f16063d41bc"
           if (-not (Test-Path -LiteralPath $archive) -or (Get-Item -LiteralPath $archive).Length -ne 33731595) {
-            throw "Upstream archive is missing or its byte length does not match the pinned release asset."
+            throw "Transferred upstream archive is missing or has an unexpected byte length."
           }
           $actual = (Get-FileHash -Path $archive -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($actual -ne $expected) {
-            throw "Upstream archive SHA-256 mismatch. Expected $expected, got $actual"
-          }
-          "Verified $name SHA-256: $actual" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          if ($actual -ne $expected) { throw "Transferred archive SHA-256 mismatch: $actual" }
+          "Re-verified transferred archive SHA-256: $actual" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
           $destination = Join-Path $env:RUNNER_TEMP "sherpa-onnx"
           New-Item -ItemType Directory -Path $destination | Out-Null
           tar -xjf $archive -C $destination
