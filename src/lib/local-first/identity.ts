@@ -28,7 +28,23 @@ export function getLocalLearnerId(): string | null {
   try {
     const existing = localStorage.getItem(DEVICE_LEARNER_KEY);
     if (existing) return existing;
-    const id = `device:${typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`}`;
+
+    // Device-scoped identifiers are not authentication credentials, but they
+    // still must not rely on predictable pseudo-random values. If secure
+    // randomness is unavailable, do not create or persist a new identity.
+    const webCrypto = window.crypto;
+    if (!webCrypto || typeof webCrypto.getRandomValues !== "function") return null;
+
+    let id: string;
+    if (typeof webCrypto.randomUUID === "function") {
+      id = `device:${webCrypto.randomUUID()}`;
+    } else {
+      const bytes = new Uint8Array(16);
+      webCrypto.getRandomValues(bytes);
+      const randomHex = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+      id = `device:${randomHex}`;
+    }
+
     localStorage.setItem(DEVICE_LEARNER_KEY, id);
     return id;
   } catch {
