@@ -1,7 +1,7 @@
 # Windows Shadecode Audio Runtime Plan
 
 **Decision record:** 2026-12-26  
-**Status:** Runtime feasibility confirmed for Windows x64; dependency packaging and voice-pack selection remain under investigation. No Windows speech implementation is integrated.  
+**Status:** A TTS-enabled Windows x64 upstream artifact is pinned; CI verification of its checksum, native loading, and TTS exports is pending. Dependency packaging and voice-pack selection remain under investigation. No Windows speech implementation is integrated.  
 **Scope:** Native Windows client in this repository. The dedicated Shadecode Audio SDK remains the long-term product boundary.
 
 ## 1. Decision
@@ -10,7 +10,7 @@ Do not implement Windows narration by wrapping Windows SAPI, PowerShell speech, 
 
 Do not port the Android Flite proof-of-integration as the target voice. The existing Flite path is explicitly a temporary English-only engineering baseline, not a natural Zimbabwean voice.
 
-The preferred investigation path is a provider-neutral desktop audio adapter backed by a pinned, redistributable native runtime and explicitly installed voice packs. Sherpa-ONNX is the leading runtime candidate: the Android client already has a VITS synthesis adapter, and upstream publishes Windows x64 builds with TTS enabled. The upstream runtime is Apache-2.0, but every model, voice, lexicon, token file, and transitive binary still needs its own provenance/licence review. Runtime feasibility is established; production dependency approval and voice-pack selection are not.
+The preferred investigation path is a provider-neutral desktop audio adapter backed by a pinned, redistributable native runtime and explicitly installed voice packs. Sherpa-ONNX is the leading runtime candidate: the Android client already has a VITS synthesis adapter, and upstream publishes Windows x64 builds with TTS enabled. The upstream runtime is Apache-2.0, but every model, voice, lexicon, token file, and transitive binary still needs its own provenance/licence review. Windows x64 artifact availability is established; native runtime loading is being verified; production dependency approval and voice-pack selection are not.
 
 ## 2. Existing evidence
 
@@ -90,7 +90,7 @@ A successful JVM unit test or CI package build alone is not evidence that native
 
 ## 6. Sequencing
 
-1. Build a minimal Windows x64 runtime spike against the official TTS-enabled Sherpa-ONNX distribution; verify native loading, ABI, DLL dependencies, clean-machine behaviour and upstream checksums. The pinned archive download/checksum step is currently slow in CI and has not completed.
+1. Build a minimal Windows x64 runtime spike against the official TTS-enabled Sherpa-ONNX distribution; verify the pinned archive checksum, native DLL loading, ABI compatibility and required TTS exports. This initial spike does not verify model loading, synthesis, playback, full dependency closure or clean-machine packaging.
 2. Define and test the provider-neutral desktop narration request, capability and bounded PCM stream contract. **Implemented as a contract and unit tests only; no provider or UI is connected.**
 3. Complete the binary dependency/licence inventory for the exact runtime archive and select a voice pack only after its weights, lexicon, tokens, source checkpoint and redistribution terms are independently verified. Do not select a language model based only on its marketing label.
 4. Integrate native runtime loading and bounded PCM synthesis.
@@ -136,7 +136,7 @@ A dedicated GitHub Actions workflow now verifies the official upstream Windows x
 The workflow downloads the pinned archive, verifies its SHA-256 before extraction, loads the C API DLL on a Windows 2022 x64 runner, and checks for the offline TTS create/generate/destroy exports. It does not download a model, synthesize speech, validate audio playback, or prove clean consumer-machine packaging. Those remain subsequent gates.
 
 
-## 9. Windows runtime packaging trade-off
+## 10. Windows runtime packaging trade-off
 
 The exact v2.0.4 asset selected by the runtime smoke workflow is the **shared MT Release TTS-enabled** archive:
 
