@@ -3,7 +3,6 @@ import { test, expect } from "@playwright/test";
 test("survey stays compact until requested, can close, and submits feedback", async ({ page }) => {
   test.setTimeout(60_000);
 
-  let submitted: Record<string, unknown> | null = null;
   await page.route("**/api/surveys", async (route) => {
     await route.fulfill({
       status: 200,
@@ -23,7 +22,6 @@ test("survey stays compact until requested, can close, and submits feedback", as
     });
   });
   await page.route("**/api/surveys/respond", async (route) => {
-    submitted = route.request().postDataJSON() as Record<string, unknown>;
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true }) });
   });
 
@@ -44,10 +42,14 @@ test("survey stays compact until requested, can close, and submits feedback", as
   await expanded.getByRole("button", { name: "Lessons" }).click();
   await expanded.getByRole("button", { name: "5", exact: true }).click();
   await expanded.locator("textarea").fill("The offline study flow is useful.");
+  const submitResponse = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/surveys/respond" &&
+    response.request().method() === "POST",
+  );
   await expanded.getByRole("button", { name: "Send feedback" }).click();
-
-  await expect.poll(() => submitted).not.toBeNull();
-  expect(submitted).toEqual({
+  const response = await submitResponse;
+  expect(response.ok()).toBe(true);
+  expect(response.request().postDataJSON()).toEqual({
     surveyId: "e2e-survey",
     answers: {
       choice: "Lessons",
