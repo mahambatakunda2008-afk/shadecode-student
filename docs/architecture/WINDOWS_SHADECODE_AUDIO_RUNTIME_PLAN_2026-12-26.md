@@ -1,7 +1,7 @@
 # Windows Shadecode Audio Runtime Plan
 
 **Decision record:** 2026-12-26  
-**Status:** Architecture investigation complete; implementation not yet approved by evidence.  
+**Status:** Runtime feasibility confirmed for Windows x64; dependency packaging and voice-pack selection remain under investigation. No Windows speech implementation is integrated.  
 **Scope:** Native Windows client in this repository. The dedicated Shadecode Audio SDK remains the long-term product boundary.
 
 ## 1. Decision
@@ -10,7 +10,7 @@ Do not implement Windows narration by wrapping Windows SAPI, PowerShell speech, 
 
 Do not port the Android Flite proof-of-integration as the target voice. The existing Flite path is explicitly a temporary English-only engineering baseline, not a natural Zimbabwean voice.
 
-The preferred investigation path is a provider-neutral desktop audio adapter backed by a pinned, redistributable native runtime and explicitly installed voice packs. Sherpa-ONNX is the first runtime candidate because Android already has a VITS adapter and model-pack lifecycle, but Windows support is conditional on a verified Windows x64 artifact, compatible licence chain, native dependency packaging, and an approved voice pack. This is a candidate, not a selected production dependency.
+The preferred investigation path is a provider-neutral desktop audio adapter backed by a pinned, redistributable native runtime and explicitly installed voice packs. Sherpa-ONNX is the leading runtime candidate: the Android client already has a VITS synthesis adapter, and upstream publishes Windows x64 builds with TTS enabled. The upstream runtime is Apache-2.0, but every model, voice, lexicon, token file, and transitive binary still needs its own provenance/licence review. Runtime feasibility is established; production dependency approval and voice-pack selection are not.
 
 ## 2. Existing evidence
 
@@ -21,7 +21,7 @@ Android currently contains:
 - PCM validation and an app-owned native playback path.
 - A Flite JNI baseline retained as temporary integration evidence.
 
-The desktop client currently has no speech destination, synthesis runtime, voice-pack manager, or inline audio playback. Its Gradle module targets JVM 17 and currently packages Compose Desktop with MSI/EXE. No speech-native dependency is presently declared in the desktop module.
+The desktop client currently has no speech destination, synthesis runtime, voice-pack manager, or inline audio playback. Its Gradle module targets JVM 17 and currently packages Compose Desktop with MSI/EXE. No speech-native dependency is presently declared in the desktop module. The Android VITS adapter is real source code, but it is not evidence of an approved Shona model pack or Windows integration.
 
 The Windows feature-parity register must therefore continue to say speech is not integrated until a complete vertical slice exists.
 
@@ -45,8 +45,8 @@ Proposed layers:
    - Model packs are optional downloads, not part of the base MSI/EXE/MSIX payload.
 
 3. **Native runtime adapter**
-   - First candidate: Sherpa-ONNX offline TTS with a verified Windows x64 runtime.
-   - Pin exact runtime release and checksums; audit transitive native libraries and licences.
+   - Leading candidate: Sherpa-ONNX offline TTS. Upstream documents Windows x64 CPU builds with TTS enabled and publishes precompiled Windows x64 artifacts. The v2.0.4 release includes a Windows x64 native-library package; do not assume a similarly named `no-tts` package is suitable.
+   - Pin an exact upstream release asset and verify its SHA-256 against the upstream checksum manifest before use. Audit the native DLL set, ONNX Runtime dependency, CRT choice, transitive notices and licences. Prefer a package configuration that avoids requiring learners to install a separate speech runtime.
    - Keep model loading and inference off the Compose UI thread.
    - Bound text length, thread count, PCM duration and memory; handle cancellation and release native resources deterministically.
    - If the Windows runtime or model licence cannot be verified, stop and evaluate another redistributable runtime. Do not substitute OS speech.
@@ -90,8 +90,8 @@ A successful JVM unit test or CI package build alone is not evidence that native
 
 ## 6. Sequencing
 
-1. Verify the Windows x64 Sherpa-ONNX runtime distribution, licence and ABI compatibility.
-2. Verify at least one lawful, suitable voice pack. Do not select a language model based only on its marketing label.
+1. Build a minimal Windows x64 runtime spike against the official TTS-enabled Sherpa-ONNX distribution; verify native loading, ABI, DLL dependencies, clean-machine behaviour and upstream checksums.
+2. Complete the binary dependency/licence inventory for the exact runtime archive and select a voice pack only after its weights, lexicon, tokens, source checkpoint and redistribution terms are independently verified. Do not select a language model based only on its marketing label.
 3. Define and test the desktop narration contract without coupling the UI to a specific provider.
 4. Integrate native runtime loading and bounded PCM synthesis.
 5. Add app-owned playback and cancellation.
@@ -108,3 +108,18 @@ A successful JVM unit test or CI package build alone is not evidence that native
 - OS-installed SAPI or cloud TTS fallback.
 - Building the standalone Shadecode Audio SDK inside the Student client.
 
+
+
+## 8. Upstream Windows feasibility evidence (2026-12-26)
+
+The initial candidate check found authoritative upstream support, so the next step is now a small runtime spike rather than a broad runtime survey:
+
+- The sherpa-onnx upstream README lists local TTS and Windows x64 support: https://github.com/k2-fsa/sherpa-onnx
+- The upstream Windows x64 documentation describes CPU builds with `SHERPA_ONNX_ENABLE_TTS=ON`, Visual Studio 2022+, CMake 3.20+, and x64 architecture: https://k2-fsa.github.io/sherpa/onnx/install/windows/generated/build_cpu/windows_x64_cpu_build.html
+- The upstream v2.0.4 release (published 2026-12-09) includes Windows x64 native-library artifacts. Its asset list includes `sherpa-onnx-native-lib-win-x64-2.0.4.jar` (8,784,831 bytes; SHA-256 `016f0c7b3412e7d0e701b96bf5cad6ceb01192759ef0e56ad03e872959a1e804`). This is a JVM native-library artifact, not yet proven to be the best distribution form for Compose Desktop. The release also includes a checksum manifest: https://github.com/k2-fsa/sherpa-onnx/releases/tag/v2.0.4
+- Upstream identifies the runtime project as Apache-2.0. That does not grant rights to model weights or voice data. Model-card, training-data, lexicon, tokenizer and speaker-recording terms must be reviewed separately.
+- Windows build docs distinguish MD and MT CRT configurations and note that shared builds require `onnxruntime.dll`; this dependency must be resolved and packaged/tested explicitly.
+
+### Current conclusion
+
+Sherpa-ONNX is technically credible for a Windows x64 TTS spike. Do not yet add it as a production dependency, ship its DLLs, or download a voice model. The next implementation step is a disposable/CI-verifiable native-load and synthesis spike using a known redistributable test voice whose complete licence chain is confirmed. The Shona candidate review remains a separate gate.
