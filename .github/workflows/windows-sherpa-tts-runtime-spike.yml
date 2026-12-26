@@ -65,26 +65,33 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $name = "sherpa-onnx-v2.0.4-win-x64-shared-MT-Release.tar.bz2"
-          $stage = Join-Path $env:RUNNER_TEMP "sherpa-stage"
-          $archive = Join-Path $stage $name
           $expected = "111d4a471e049b65137bef589837f4fdcab4d4732cc4e4a7f2412f16063d41bc"
-          if (-not (Test-Path -LiteralPath $archive) -or (Get-Item -LiteralPath $archive).Length -ne 33731595) {
-            throw "Transferred upstream archive is missing or has an unexpected byte length."
+          $archive = Get-ChildItem -Path $env:RUNNER_TEMP -Filter $name -File -Recurse |
+            Select-Object -First 1
+          if (-not $archive) {
+            Get-ChildItem -Path $env:RUNNER_TEMP -Force |
+              Select-Object FullName, Length |
+              Format-Table -AutoSize | Out-String | Write-Host
+            throw "Transferred upstream archive was not found beneath RUNNER_TEMP."
           }
-          $actual = (Get-FileHash -Path $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($archive.Length -ne 33731595) {
+            throw "Transferred upstream archive has unexpected byte length: $($archive.Length)"
+          }
+          $actual = (Get-FileHash -LiteralPath $archive.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($actual -ne $expected) { throw "Transferred archive SHA-256 mismatch: $actual" }
-          "Re-verified transferred archive SHA-256: $actual" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
-          $root = Join-Path $stage "sherpa-onnx"
-          $dll = Get-ChildItem -Path $root -Filter "sherpa-onnx-c-api.dll" -Recurse | Select-Object -First 1
+          "Re-verified transferred archive SHA-256: $actual ($($archive.FullName))" |
+            Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          $dll = Get-ChildItem -Path $env:RUNNER_TEMP -Filter "sherpa-onnx-c-api.dll" -File -Recurse |
+            Select-Object -First 1
           if (-not $dll) { throw "Extracted upstream runtime is missing sherpa-onnx-c-api.dll" }
-          "Verified extracted runtime payload: $($dll.FullName)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "Verified extracted runtime payload: $($dll.FullName)" |
+            Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
 
       - name: Load native library and verify TTS exports
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $root = Join-Path $env:RUNNER_TEMP "sherpa-stage\sherpa-onnx"
-          $dll = Get-ChildItem -Path $root -Filter "sherpa-onnx-c-api.dll" -Recurse |
+          $dll = Get-ChildItem -Path $env:RUNNER_TEMP -Filter "sherpa-onnx-c-api.dll" -File -Recurse |
             Select-Object -First 1
           if (-not $dll) { throw "sherpa-onnx-c-api.dll was not found in the pinned archive" }
 
