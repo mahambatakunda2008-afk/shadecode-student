@@ -32,7 +32,7 @@ export function getLocalLearnerId(): string | null {
     // Device-scoped identifiers are not authentication credentials, but they
     // still must not rely on predictable pseudo-random values. If secure
     // randomness is unavailable, do not create or persist a new identity.
-    const webCrypto = globalThis.crypto;
+    const webCrypto = window.crypto;
     if (
       !webCrypto ||
       (typeof webCrypto.randomUUID !== "function" && typeof webCrypto.getRandomValues !== "function")
