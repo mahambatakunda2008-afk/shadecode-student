@@ -10,6 +10,7 @@ on:
     branches: [main]
     paths:
       - "e2e/offline/**"
+      - "e2e/survey.spec.ts"
       - "src/**"
       - "public/**"
       - "supabase/**"
@@ -65,6 +66,12 @@ jobs:
           done
           cat /tmp/shadecode-next.log
           exit 1
+
+      - name: Test survey interactions with mocked API
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_URL: http://127.0.0.1:3000
+        run: npx playwright test e2e/survey.spec.ts --reporter=github,list --retries=0
 
       - name: Skip authenticated checks until dedicated QA credentials are configured
         if: env.HAS_E2E_QA != 'true'
