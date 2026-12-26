@@ -65,7 +65,7 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $name = "sherpa-onnx-v2.0.4-win-x64-shared-MT-Release.tar.bz2"
-          $stage = $env:RUNNER_TEMP
+          $stage = Join-Path $env:RUNNER_TEMP "sherpa-stage"
           $archive = Join-Path $stage $name
           $expected = "111d4a471e049b65137bef589837f4fdcab4d4732cc4e4a7f2412f16063d41bc"
           if (-not (Test-Path -LiteralPath $archive) -or (Get-Item -LiteralPath $archive).Length -ne 33731595) {
