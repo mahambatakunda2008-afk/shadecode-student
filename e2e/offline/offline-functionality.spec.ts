@@ -44,6 +44,25 @@ test.beforeAll(() => fs.mkdirSync(OUT, { recursive: true }));
 test.afterAll(() => fs.writeFileSync(`${OUT}/functionality.json`, JSON.stringify(results, null, 2)));
 test.beforeEach(async ({ page }) => { page.on("dialog", (d) => void d.accept()); });
 
+async function dismissSurveyIfPresent(page: Page) {
+  // The in-app feedback survey can appear asynchronously and cover controls
+  // near the bottom of the mobile viewport. "Maybe later" is rendered as
+  // clickable text rather than an accessible button in the current UI.
+  const maybeLater = page.getByText("Maybe later", { exact: true });
+  const close = page.getByRole("button", { name: "Dismiss survey" });
+  await Promise.race([
+    maybeLater.waitFor({ state: "visible", timeout: 5000 }),
+    close.waitFor({ state: "visible", timeout: 5000 }),
+  ]).catch(() => undefined);
+  if (await maybeLater.isVisible().catch(() => false)) {
+    await maybeLater.click({ timeout: 5000 });
+    await expect(maybeLater).toBeHidden({ timeout: 5000 });
+  } else if (await close.isVisible().catch(() => false)) {
+    await close.click({ timeout: 5000 });
+    await expect(close).toBeHidden({ timeout: 5000 });
+  }
+}
+
 test("cold restart: remembered learner can reopen the app with the network disabled", async ({ page, context }) => {
   test.setTimeout(180_000);
   await signIn(page);
@@ -103,6 +122,65 @@ test("tasks: add subject, add task and complete it offline; survives reload; syn
     results.push(row);
     await context.setOffline(false);
     await page.getByRole("button", { name: `Delete ${subject}` }).click({ timeout: 4000 }).catch(() => undefined);
+  }
+});
+
+test("timetable: plan saves offline, survives reload and syncs once after reconnect", async ({ page, context }) => {
+  test.setTimeout(180_000);
+  await signIn(page);
+  const stamp = clock();
+  const subject = `Offline timetable ${stamp}`;
+  const row: Record<string, unknown> = { page: "timetable offline save and reconnect" };
+  try {
+    await visitThenGoOffline(page, context, "/timetable");
+    const subjectInput = page.getByLabel("Add a custom subject");
+    await expect(subjectInput).toBeVisible({ timeout: 10_000 });
+    await subjectInput.fill(subject);
+    await subjectInput.press("Enter");
+    const generateButton = page.getByRole("button", { name: /^Generate Schedule/ });
+    await expect(generateButton).toBeEnabled({ timeout: 10_000 });
+    await expect(page.getByText(subject, { exact: true }).first()).toBeVisible({ timeout: 10_000 });
+    await dismissSurveyIfPresent(page);
+    await generateButton.evaluate(element => element.scrollIntoView({ block: "center" }));
+    await generateButton.click();
+    await expect(page.getByText("Today's Plan")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(subject, { exact: true }).last()).toBeVisible();
+
+    await page.getByRole("button", { name: "Save Plan" }).click();
+    await expect(page.getByRole("button", { name: /Saved/ })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText("Saved on this device", { exact: false })).toBeVisible({ timeout: 10_000 });
+    row.savedOffline = "ok";
+
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(page.getByText("Today's Plan")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(subject, { exact: true }).last()).toBeVisible({ timeout: 10_000 });
+    row.recoveredAfterOfflineReload = "ok";
+
+    let syncRequestCount = 0;
+    page.on("request", request => {
+      if (new URL(request.url()).pathname.endsWith("/rest/v1/rpc/replace_own_timetable") &&
+          request.method() === "POST") syncRequestCount += 1;
+    });
+    const syncResponse = page.waitForResponse(response => {
+      const request = response.request();
+      return new URL(response.url()).pathname.endsWith("/rest/v1/rpc/replace_own_timetable") &&
+        request.method() === "POST";
+    }, { timeout: 30_000 });
+    await context.setOffline(false);
+    const response = await syncResponse;
+    row.reconnectSyncStatus = response.status();
+    expect(response.ok(), "the deferred timetable RPC must succeed after reconnect").toBe(true);
+    await page.waitForTimeout(1500);
+    row.reconnectSyncRequests = syncRequestCount;
+    expect(syncRequestCount, "one saved timetable should be submitted exactly once").toBe(1);
+
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(page.getByText("Today's Plan")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(subject, { exact: true }).last()).toBeVisible({ timeout: 10_000 });
+    row.afterReconnect = "ok";
+  } finally {
+    results.push(row);
+    await context.setOffline(false).catch(() => undefined);
   }
 });
 
@@ -216,6 +294,7 @@ test("lesson quiz: answers survive offline reload and verify after reconnect", a
       await page.getByRole("button", { name: "Retake" }).click();
     }
     await expect(answerGroup).toBeVisible({ timeout: 30_000 });
+    await dismissSurveyIfPresent(page);
     const questionCount = await page.getByRole("radio").count();
     if (questionCount !== 4) throw new Error(`Expected four answer options, found ${questionCount}`);
     row.quizLoadedOnline = "ok";
@@ -368,6 +447,7 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
           // click bypasses Playwright's actionability checks and can silently
           // do nothing while the option is temporarily disabled during a save.
           await expect(firstOption).toBeEnabled({ timeout: 15_000 });
+          await dismissSurveyIfPresent(page);
           await firstOption.click({ timeout: 15_000 });
         }
         // Answer selection is persisted asynchronously to IndexedDB. Do not
@@ -387,6 +467,8 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
       await expect(progression).toBeVisible({ timeout: 15_000 });
       await expect(progression).toBeEnabled({ timeout: 15_000 });
       const progressionLabel = (await progression.innerText()).trim();
+      await dismissSurveyIfPresent(page);
+      await progression.evaluate(element => element.scrollIntoView({ block: "center" }));
       if (progressionLabel.includes("Verify & See Results")) {
         await progression.click({ timeout: 10_000 });
         verifySubmitted = true;
