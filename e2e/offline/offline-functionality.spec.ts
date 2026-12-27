@@ -472,8 +472,17 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
       await retakeFinalProgression.click();
       break;
     }
-    const previousProgress = await retakeFinalProgress.getAttribute("aria-valuenow");
-    await retakeFinalProgression.click();
+    // The fixed mobile navigation can overlap the quiz footer while Playwright
+    // scrolls the long results/quiz surface. Activate the focused control with
+    // the keyboard, then assert the visible question counter and semantic bar
+    // both advance. This exercises the same button handler without a pointer
+    // landing on the navigation overlay.
+    const questionCounter = page.getByText(/^\\d+\\s*\\/\\s*\\d+$/).first();
+    const previousQuestionCounter = (await questionCounter.innerText()).trim();
+    await retakeFinalProgression.focus();
+    await retakeFinalProgression.press("Enter");
+    await expect.poll(async () => (await questionCounter.innerText()).trim(), { timeout: 15_000 })
+      .not.toBe(previousQuestionCounter);
     await expect.poll(() => retakeFinalProgress.getAttribute("aria-valuenow"), { timeout: 15_000 })
       .not.toBe(previousProgress);
     await expect.poll(async () => ({
