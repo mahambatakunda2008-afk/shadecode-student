@@ -71,7 +71,7 @@ internal class DesktopNarrationVoicePackConsentLedger(
         release: DesktopNarrationVoicePackRelease,
         consent: DesktopNarrationVoicePackConsent,
     ) {
-        val root = safeRoot(create = true)
+        val root = safeRoot(create = true) ?: error("Consent storage unavailable")
         val properties = Properties().apply {
             setProperty("schemaVersion", "1")
             setProperty("accepted", "true")
