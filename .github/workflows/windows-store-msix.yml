@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - main
+      - feat/windows-kmp-foundation
     paths:
       - ".github/workflows/windows-store-msix.yml"
       - "platform/windows-store/**"
