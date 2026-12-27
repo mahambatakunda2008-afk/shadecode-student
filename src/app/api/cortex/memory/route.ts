@@ -27,9 +27,11 @@ export async function GET() {
     const recommendationInsight = memory.recommendationInsight || await generateRecommendation(user.id);
 
     return NextResponse.json({
-      ownerId: user.id,
-      updatedAt: Number.isFinite(updatedAt) ? updatedAt : null,
-      memory,
+      memorySnapshot: {
+        ownerId: user.id,
+        updatedAt: Number.isFinite(updatedAt) ? updatedAt : null,
+        memory,
+      },
       insights: {
         learning: learningInsight,
         recommendation: recommendationInsight,
