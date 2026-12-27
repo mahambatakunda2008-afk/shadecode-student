@@ -458,7 +458,7 @@ const DEFAULT_USER_MEMORY: CortexUserMemory = {
   totalLessonsCompleted: 0, totalStudyTimeMinutes: 0,
 };
 
-function mapDatabaseMemory(data: Record<string, any>): CortexUserMemory {
+export function mapCortexMemoryRow(data: Record<string, any>): CortexUserMemory {
   return {
     level: data.level ?? DEFAULT_USER_MEMORY.level,
     streak: data.current_streak ?? DEFAULT_USER_MEMORY.streak,
@@ -516,7 +516,7 @@ export async function getMemory(userId: string): Promise<CortexUserMemory> {
     const supabase = createClient();
     const { data, error } = await supabase.from("cortex_memory").select("*").eq("user_id", userId).single();
     if (!error && data) {
-      const memory = mapDatabaseMemory(data as Record<string, any>);
+      const memory = mapCortexMemoryRow(data as Record<string, any>);
       if (canUseDeviceMemory()) {
         try { await hydrateLocalCortexMemory(userId, memory, Date.parse(data.updated_at ?? "") || Date.now()); }
         catch (error) { console.error("[cortex memory] failed to hydrate local learner memory:", error); }
