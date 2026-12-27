@@ -3,6 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertCircle, BookOpen, ExternalLink, Loader2, Sparkles, WifiOff } from "lucide-react";
 import { generateTutoringResponse } from "@/lib/cortex/tools/tutor";
+import { createClient } from "@/lib/supabase/client";
+import { hydrateLocalCortexMemory } from "@/lib/local-first/cortex-memory";
+import type { CortexUserMemory } from "@/lib/cortex/memory";
 
 type ResearchStatus = "not_requested" | "not_configured" | "unavailable" | "available" | "ai_unavailable";
 type PanelStatus = ResearchStatus | "offline" | "local_fallback" | null;
@@ -20,6 +23,7 @@ type CortexResponse = {
   researchStatus?: ResearchStatus;
   sources?: Citation[];
   error?: string;
+  memorySnapshot?: { ownerId: string; updatedAt: number; memory: CortexUserMemory };
 };
 
 function statusMessage(status: PanelStatus) {
@@ -161,6 +165,22 @@ export default function CortexResearchPanel({
       if (!response.ok) throw new Error(data.error || "Cortex could not respond (" + response.status + ").");
       if (typeof data.response !== "string" || !data.response.trim()) {
         throw new Error("Cortex returned no tutoring answer. Your topic has not been changed.");
+      }
+
+      // CortexCore runs server-side. Persist its committed memory snapshot on
+      // this device only after rechecking the currently authenticated owner.
+      const snapshot = data.memorySnapshot;
+      if (snapshot && snapshot.ownerId === userId && Number.isFinite(snapshot.updatedAt)) {
+        try {
+          const supabase = createClient();
+          const { data: { user } } = await supabase.auth.getUser();
+          if (user?.id === userId && currentTopicRef.current === submittedTopic && currentSubjectRef.current === submittedSubject) {
+            await hydrateLocalCortexMemory(userId, snapshot.memory, snapshot.updatedAt);
+          }
+        } catch (memoryError) {
+          // A local cache failure must never hide a valid tutoring answer.
+          console.error("[Cortex] could not persist returned learner memory:", memoryError);
+        }
       }
       setAnswer(data.response);
       setSources(Array.isArray(data.sources) ? data.sources.filter((item) =>
