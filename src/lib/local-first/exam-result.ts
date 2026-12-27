@@ -22,6 +22,17 @@ export interface LocalExamResult extends ExamResults {
 
 const resultId = (userId: string, attemptId: string) => `exam_result:${userId}:${attemptId}`;
 
+function mergeExamResult(existing: LocalExamResult | null, incoming: LocalExamResult): LocalExamResult {
+  if (!existing) return incoming;
+  if (existing.attemptId !== incoming.attemptId) {
+    throw new Error("Refusing to merge different exam attempts into one result");
+  }
+  // Server marking is the higher-authority result for a given attempt. This
+  // guard belongs on every write path, including local deterministic marking.
+  if (existing.source === "server" && incoming.source !== "server") return existing;
+  return incoming;
+}
+
 export async function submitExamLocally(input: { userId: string; attemptId: string; subject: string; topic?: string; level: string; questions: ExamQuestion[]; answers: ExamAnswer[]; timeTaken: number; submittedAt?: string; paperMode?: LocalExamAttempt["paperMode"]; paperSource?: ExamPaperSource; paperAnnotations?: ExamPaperPageAnnotations[]; answerBooklet?: ExamAnswerBookletPage[] }): Promise<LocalRecord<LocalExamResult>> {
   if (!input.userId) throw new Error("Exam result requires an authenticated user");
   if (!input.attemptId) throw new Error("Exam result requires an attempt ID");
@@ -30,7 +41,13 @@ export async function submitExamLocally(input: { userId: string; attemptId: stri
   if (!Number.isFinite(Date.parse(submittedAt))) throw new Error("Exam result has an invalid submission time");
   const marked = markExamLocally(input.questions, input.answers, input.timeTaken);
   const result: LocalExamResult = { ...marked, attemptId: input.attemptId, subject: input.subject, topic: input.topic, level: input.level, questions: input.questions, answers: input.answers, source: "local-deterministic", pendingServerMark: input.questions.some((q) => q.type !== "multiple_choice"), submittedAt, paperMode: input.paperMode, paperSource: input.paperSource, paperAnnotations: input.paperAnnotations, answerBooklet: input.answerBooklet };
-  return localFirstStore.upsert({ id: resultId(input.userId, input.attemptId), entity: "exam_result", userId: input.userId, payload: result });
+  return localFirstStore.upsert({
+    id: resultId(input.userId, input.attemptId),
+    entity: "exam_result",
+    userId: input.userId,
+    payload: result,
+    mergePayload: (existingPayload) => mergeExamResult(existingPayload, result),
+  });
 }
 
 export async function saveExamResult(record: LocalRecord<LocalExamResult>) {
@@ -47,16 +64,7 @@ export async function saveExamResult(record: LocalRecord<LocalExamResult>) {
     // never overwrite a server-marked result for the same owner and attempt.
     // Merge inside the IndexedDB transaction so concurrent foreground/retry
     // finalization cannot race through a separate read-then-write.
-    mergePayload: (existingPayload) => {
-      if (!existingPayload) return record.payload;
-      if (existingPayload.attemptId !== record.payload.attemptId) {
-        throw new Error("Refusing to merge different exam attempts into one result");
-      }
-      if (existingPayload.source === "server" && record.payload.source !== "server") {
-        return existingPayload;
-      }
-      return record.payload;
-    },
+    mergePayload: (existingPayload) => mergeExamResult(existingPayload, record.payload),
   });
 }
 
