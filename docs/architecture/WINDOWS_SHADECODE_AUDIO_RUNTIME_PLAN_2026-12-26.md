@@ -1,7 +1,7 @@
 # Windows Shadecode Audio Runtime Plan
 
 **Decision record:** 2026-12-26  
-**Status:** A TTS-enabled Windows x64 upstream artifact is pinned. Direct downloads from hosted Windows runners were cancelled at both 30- and 60-minute job limits before checksum verification. The smoke workflow now downloads, verifies, and extracts the archive on a Linux runner, transfers both the original archive and extracted runtime as a short-lived CI artifact, then independently re-verifies the archive and extracted DLL presence on Windows before native loading/export checks. This avoids spending the Windows runner's time on the slow archive decompression step. Runtime DLL loading and dependency inventory now pass on Windows x64. A CI-only LJSpeech model and lexicon have been pinned, and actual offline synthesis passed on a hosted Windows x64 runner on 2026-12-27. This remains a test-only voice fixture; no production voice pack or app playback integration is approved. No Windows speech implementation is integrated, and no production voice pack is approved.  
+**Status:** The TTS-enabled Windows x64 v2.0.4 runtime, model fixture and lexicon are pinned. Linux-side archive verification, Windows dependency inventory, native DLL loading/export checks and actual offline CLI synthesis pass. Direct C API and C++ API model creation both crashed with Windows access violation 0xC0000005 on this pinned package, so the desktop integration route is a local Sherpa CLI subprocess, not the C API DLL. Draft PR #750 adds the provider-neutral desktop engine core, cancellable process runner and strict PCM16 WAV chunk reader; it is not yet merged or wired to lesson UI. No production voice pack, voice-pack installer, or app-owned playback is approved.  
 **Scope:** Native Windows client in this repository. The dedicated Shadecode Audio SDK remains the long-term product boundary.
 
 ## 1. Decision
@@ -21,7 +21,7 @@ Android currently contains:
 - PCM validation and an app-owned native playback path.
 - A Flite JNI baseline retained as temporary integration evidence.
 
-The desktop client currently has no speech destination, synthesis runtime, voice-pack manager, or inline audio playback. A provider-neutral request/capability/PCM-stream contract and unit tests now exist in `DesktopNarrationContract.kt`; this is a domain boundary only, not a synthesis implementation. Its Gradle module targets JVM 17 and currently packages Compose Desktop with MSI/EXE. No speech-native dependency is presently declared in the desktop module. The Android VITS adapter is real source code, but it is not evidence of an approved Shona model pack or Windows integration.
+The desktop client has a provider-neutral request/capability/PCM-stream contract. Draft PR #750 adds a Windows Sherpa CLI engine core that launches the local executable through `ProcessBuilder`, validates the generated WAV, emits bounded PCM16 chunks and cleans temporary files. It does not yet add a voice-pack installer, lesson-screen controls or playback UI. Its Gradle module targets JVM 17 and packages Compose Desktop with MSI/EXE. The Android VITS adapter is not evidence of an approved Shona model pack or Windows integration.
 
 The Windows feature-parity register must therefore continue to say speech is not integrated until a complete vertical slice exists.
 
@@ -45,11 +45,11 @@ Proposed layers:
    - Model packs are optional downloads, not part of the base MSI/EXE/MSIX payload.
 
 3. **Native runtime adapter**
-   - Leading candidate: Sherpa-ONNX offline TTS. Upstream documents Windows x64 CPU builds with TTS enabled and publishes precompiled Windows x64 artifacts. The v2.0.4 release includes a Windows x64 native-library package; do not assume a similarly named `no-tts` package is suitable.
-   - Pin an exact upstream release asset and verify its SHA-256 against the upstream checksum manifest before use. Audit the native DLL set, ONNX Runtime dependency, CRT choice, transitive notices and licences. Prefer a package configuration that avoids requiring learners to install a separate speech runtime.
-   - Keep model loading and inference off the Compose UI thread.
-   - Bound text length, thread count, PCM duration and memory; handle cancellation and release native resources deterministically.
-   - If the Windows runtime or model licence cannot be verified, stop and evaluate another redistributable runtime. Do not substitute OS speech.
+   - The pinned Sherpa-ONNX v2.0.4 Windows x64 TTS package has a working offline CLI path. The CLI executable and its adjacent ONNX Runtime DLLs are the verified integration surface for now.
+   - Direct calls to `SherpaOnnxCreateOfflineTts` and the Sherpa C++ `OfflineTts::Create` wrapper both crashed during model creation with Windows access violation 0xC0000005, even though the same model synthesizes through the CLI. Do not load the C API/C++ API DLLs in the desktop app until the cause is resolved and a real model-initialization test passes.
+   - Invoke the CLI with `ProcessBuilder` and a fixed argument list, never through a shell. Keep runtime and voice-pack paths local; do not log lesson text; enforce process timeout and coroutine cancellation.
+   - Audit and package only the exact CLI dependency closure after clean-machine verification. The native API DLLs are not required for the CLI fallback.
+   - Keep model inference off the Compose UI thread. Do not substitute OS speech or cloud TTS.
 
 4. **Playback**
    - App-owned playback with pause, resume, stop and immediate cancellation.
@@ -90,12 +90,12 @@ A successful JVM unit test or CI package build alone is not evidence that native
 
 ## 6. Sequencing
 
-1. Build a minimal Windows x64 runtime spike against the official TTS-enabled Sherpa-ONNX distribution; verify the pinned archive checksum, native DLL loading, ABI compatibility and required TTS exports. Direct downloads from hosted Windows runners were cancelled at the 30- and 60-minute job limits. The workflow now fetches the official asset on a Linux runner with a bounded transfer, checks the exact byte length and SHA-256, transfers it through a one-day CI artifact, then transfers both the original archive and extracted Windows runtime. Windows rechecks the archive length and SHA-256 and confirms the extracted DLL is present before native loading; extraction itself is performed on Linux to avoid the slow Windows decompression step. This initial spike does not verify model loading, synthesis, playback, full dependency closure or clean-machine packaging.
-2. Define and test the provider-neutral desktop narration request, capability and bounded PCM stream contract. **Implemented as a contract and unit tests only; no provider or UI is connected.**
-3. Complete the binary dependency/licence inventory for the exact runtime archive and screen model provenance/licences. A CI-only LJSpeech test voice is pinned for synthesis validation; the Lessac/Blizzard model is excluded from commercial use without separate permission. This does not approve any production or Shona/Ndebele voice pack.
-4. Integrate native runtime loading and bounded PCM synthesis.
-5. Add app-owned playback and cancellation.
-6. Add lesson-level controls and accessibility feedback.
+1. **Completed in CI:** pin and verify the TTS-enabled Windows x64 archive; inventory DLL dependencies; load the native library and check exports; run actual offline CLI synthesis with a pinned CI-only LJSpeech fixture; verify the resulting mono PCM16 WAV. The direct C API and C++ API creation attempts failed with access violation 0xC0000005 and are not used by the app path.
+2. **Implemented in draft PR #750:** apply the sample-rate-aware five-second narration contract and add a CLI-backed engine core with cancellable process execution, voice-pack path validation, strict WAV validation and bounded PCM chunk emission.
+3. Build a trusted local voice-pack manifest/repository and installer. Verify source, checksum, model/runtime compatibility, language/variety declaration, licence terms and explicit user acceptance before a pack is exposed.
+4. Integrate the engine into desktop app services and add app-owned playback with pause, resume, stop and immediate cancellation.
+5. Add lesson-level narration controls, selected-voice/language status and accessibility feedback.
+6. Package the CLI runtime's verified dependency closure as an optional local capability; keep large voice models out of the base installer.
 7. Run clean-machine, offline, performance and physical-device acceptance.
 
 ## 7. Explicit non-goals for the first slice
@@ -133,7 +133,7 @@ A dedicated GitHub Actions workflow now verifies the official upstream Windows x
 - Upstream release asset SHA-256: `111d4a471e049b65137bef589837f4fdcab4d4732cc4e4a7f2412f16063d41bc`
 - Workflow: [Windows Sherpa-ONNX TTS runtime spike](../../.github/workflows/windows-sherpa-tts-runtime-spike.yml)
 
-The workflow downloads the pinned runtime archive on Linux, verifies its exact byte length and SHA-256, extracts it, and transfers it through a short-lived CI artifact. It also downloads and verifies a CI-only LJSpeech voice archive and English lexicon. On Windows 2022 x64 it re-verifies the runtime/model/lexicon hashes, audits DLL dependencies, loads the C API DLL and checks required exports, then invokes the upstream offline TTS executable to generate a WAV and checks its PCM format and non-silent samples. This still does not validate app-owned playback, the desktop adapter, a production voice pack, or clean consumer-machine packaging.
+The workflow downloads the pinned runtime archive on Linux, verifies its exact byte length and SHA-256, extracts it, and transfers it through a short-lived CI artifact. It also downloads and verifies a CI-only LJSpeech voice archive and English lexicon. On Windows 2022 x64 it re-verifies the runtime/model/lexicon hashes, audits DLL dependencies, loads the C API DLL and checks required exports, then invokes the upstream offline TTS executable to generate a WAV and checks its PCM format and non-silent samples. Separate direct C API and C++ API model-creation probes crashed on this package; the app integration therefore uses the CLI process route. This still does not validate the desktop process adapter, app-owned playback, a production voice pack, or clean consumer-machine packaging.
 
 
 ## 10. Windows runtime packaging trade-off
@@ -147,7 +147,7 @@ The exact v2.0.4 asset selected by the runtime smoke workflow is the **shared MT
 
 The upstream Windows build documentation distinguishes static/shared libraries and MT/MD runtime choices. It specifically notes that shared MT builds require `onnxruntime.dll` at runtime, while static MT avoids that separate DLL dependency. The upstream v2.0.4 GitHub release asset pages queried for this investigation expose the selected shared MT TTS archive and its companion library archive; a corresponding static MT TTS asset was not found in those queried release assets. A static build remains a possible self-build route, not an approved prebuilt dependency.
 
-**Packaging consequence:** passing the current DLL-load smoke test will not prove that the desktop app can ship self-contained. Before selecting the production packaging route, inventory the exact runtime DLL dependency closure and redistribution notices, test clean-machine loading, and compare the footprint and build reproducibility of a static-MT self-build. Do not pull a similarly named archive from a third-party mirror as a substitute for an upstream-pinned asset.
+**Packaging consequence:** the verified CLI runs from the archive's `bin` directory and uses the adjacent ONNX Runtime DLLs. The app should stage only the CLI executable and its verified dependency closure under the per-user runtime directory; do not bundle the unused C API/C++ API DLLs. This subset still needs clean-machine dependency verification and redistribution review before release. Do not pull a similarly named archive from a third-party mirror as a substitute for an upstream-pinned asset.
 
 Sources:
 - Upstream Windows x64 prebuilt library matrix: https://k2-fsa.github.io/sherpa/onnx/install/windows/generated/download/windows_x64.html
@@ -175,7 +175,7 @@ On Windows, the workflow is designed to:
 
 The voice is a single-speaker US English engineering fixture. Its model repository declares MIT and its per-voice model card identifies LJ Speech as public domain; the LJ Speech dataset source itself states that the audio, text and annotations are public domain. The fixture is not a Zimbabwean English, Shona or isiNdebele voice. It is not included in any Student installer or product manifest.
 
-Synthesis smoke passed on 2026-12-27 in Windows workflow run #52093147164 at commit 07096f3fb44ee0552d28bd23446ea9786a279eb0. Sherpa-ONNX generated a 129,068-byte WAV with mono PCM16, 22,050 Hz, 64,512 frames and 2.9257 seconds duration; peak amplitude was 15,264 and RMS was 1,896.15. The workflow verified non-zero samples and uploaded artifact 17969930472 (sherpa-windows-offline-tts-smoke-wav). This proves command-line model initialization and waveform generation on the hosted Windows runner only. It does not prove the app's native adapter, app-owned playback, performance on learner hardware, offline pack installation UX, or production voice-pack rights.
+Synthesis smoke passed on 2026-12-27 in Windows workflow run #52096185248 on the current runtime branch, and passed again in stacked PR #750's Windows workflow run #52097028796. The earlier inspected WAV was 129,068 bytes, mono PCM16 at 22,050 Hz, 64,512 frames and 2.9257 seconds; peak amplitude was 15,264 and RMS was 1,896.15. The output was non-silent and uploaded as artifact 17969930472. This proves command-line model initialization and waveform generation on hosted Windows runners only. It does not prove the desktop process adapter, app-owned playback, performance on learner hardware, offline pack installation UX, or production voice-pack rights.
 
 Sources:
 - https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/medium
