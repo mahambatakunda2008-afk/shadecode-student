@@ -41,6 +41,25 @@ internal class DesktopNarrationSessionControllerTest {
     }
 
     @Test
+    fun `pause and resume update the active session state`() = runBlocking {
+        val output = RecordingOutput()
+        val controller = DesktopNarrationSessionController(
+            engine = FakeEngine(installed = true, holdOpen = true),
+            playback = DesktopNarrationPcmPlayback(DesktopPcm16AudioOutputFactory { output }),
+            scope = this,
+        )
+
+        assertTrue(controller.start(request()))
+        controller.state.first { it == DesktopNarrationSessionState.Playing }
+        assertTrue(controller.pause())
+        assertEquals(DesktopNarrationSessionState.Paused, controller.state.value)
+        assertTrue(controller.resume())
+        assertEquals(DesktopNarrationSessionState.Playing, controller.state.value)
+        controller.stop()
+        assertEquals(DesktopNarrationSessionState.Stopped, controller.state.value)
+    }
+
+    @Test
     fun `stop cancels the active stream and closes audio output`() = runBlocking {
         val output = RecordingOutput()
         val engine = FakeEngine(installed = true, holdOpen = true)
