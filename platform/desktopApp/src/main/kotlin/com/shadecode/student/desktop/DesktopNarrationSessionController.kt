@@ -83,11 +83,7 @@ internal class DesktopNarrationSessionController(
     }
 
     suspend fun stop() {
-        val job = lock.withLock {
-            val current = activeJob
-            activeJob = null
-            current
-        }
+        val job = lock.withLock { activeJob }
         job?.cancel()
         job?.join()
         if (mutableState.value != DesktopNarrationSessionState.Unavailable) {
