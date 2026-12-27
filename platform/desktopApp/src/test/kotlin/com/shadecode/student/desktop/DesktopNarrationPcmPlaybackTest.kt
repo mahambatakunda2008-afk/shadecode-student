@@ -1,6 +1,7 @@
 package com.shadecode.student.desktop
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
@@ -115,6 +116,33 @@ internal class DesktopNarrationPcmPlaybackTest {
     }
 
     @Test
+    fun `pause and resume control the active output and stop releases the session`() = runBlocking {
+        val output = RecordingOutput()
+        val session = DesktopNarrationPcmPlayback(
+            DesktopPcm16AudioOutputFactory { output },
+        ).newSession()
+        val job = launch {
+            session.play(flow {
+                emit(DesktopNarrationPcmChunk(0, 16_000, shortArrayOf(1), false))
+                awaitCancellation()
+            })
+        }
+
+        val entered = withContext(Dispatchers.IO) {
+            output.writeEntered.await(5, TimeUnit.SECONDS)
+            true
+        }
+        assertTrue(entered)
+        session.pause()
+        assertEquals(1, output.pauseCount)
+        session.resume()
+        assertEquals(1, output.resumeCount)
+        session.stop()
+        job.cancelAndJoin()
+        assertEquals(1, output.closeCount)
+    }
+
+    @Test
     fun `closes output when the audio device fails`() = runBlocking {
         val output = RecordingOutput(failOnWrite = true)
         val playback = DesktopNarrationPcmPlayback(DesktopPcm16AudioOutputFactory { output })
@@ -155,6 +183,9 @@ internal class DesktopNarrationPcmPlaybackTest {
         val writes = mutableListOf<ByteArray>()
         var finishCount = 0
         var closeCount = 0
+        var pauseCount = 0
+        var resumeCount = 0
+        val writeEntered = CountDownLatch(1)
 
         override fun start(sampleRateHz: Int) {
             startedAt += sampleRateHz
@@ -163,10 +194,11 @@ internal class DesktopNarrationPcmPlaybackTest {
         override fun write(pcm16LittleEndian: ByteArray) {
             check(!failOnWrite) { "Simulated audio device failure." }
             writes += pcm16LittleEndian
+            writeEntered.countDown()
         }
 
-        override fun pause() = Unit
-        override fun resume() = Unit
+        override fun pause() { pauseCount++ }
+        override fun resume() { resumeCount++ }
         override fun finish() { finishCount++ }
         override fun close() { closeCount++ }
     }
