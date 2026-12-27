@@ -26,6 +26,19 @@ The upstream archive contains the following relevant runtime files:
 
 The remaining operating-system imports are Windows components, not bundled third-party DLLs. The archive is the shared-MT build, so the upstream build choice is intended to avoid a separate dynamically linked MSVC runtime deployment. This does not replace clean-machine validation.
 
+## Pinned Windows x64 library-directory manifest
+
+The four DLLs in the upstream `lib/` directory were independently hashed from the CI artifact produced on PR head `83fb142d51d0987ba932bb9161bf5c6748f8d84e`. The workflow now checks the exact DLL filename set, byte lengths and SHA-256 values before loading the C API. It emits a machine-readable JSON manifest as a CI artifact.
+
+| DLL | Bytes | SHA-256 |
+|---|---:|---|
+| `sherpa-onnx-c-api.dll` | 5,864,960 | `31e8f5556639c8688dee865499f7684f40751bf4b7ffbc506bfdd5d1181991e4` |
+| `sherpa-onnx-cxx-api.dll` | 846,848 | `2d5fe0c4ce08d9ef5d605580fa59d0a0bc0cb1b504ab1b65d50b2ab3efe98cee` |
+| `onnxruntime.dll` | 17,799,168 | `7f66f939a881baf4f46a2216496798edf4a1429878b646d12674aa62f27d8a25` |
+| `onnxruntime_providers_shared.dll` | 104,960 | `551d0e1fe4c227d8542314ba718d52f4379e0c7bfe729a37c59833a884e27b4d` |
+
+These hashes pin the observed upstream v2.0.4 shared-MT payload, not an independently signed vendor attestation. Any upstream version or binary change must deliberately update the pinned manifest and review the dependency/license evidence. The C++ API DLL is included in the inventory for deterministic accounting; its presence does not mean the planned C API integration needs to ship or load it.
+
 ## What the CI load test establishes
 
 On the Windows runner, the workflow:
