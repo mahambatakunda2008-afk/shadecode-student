@@ -5,8 +5,6 @@ import { Brain, TrendingUp, Clock, Target, Flame } from "lucide-react";
 import CortexResponse from "@/components/cortex/CortexResponse";
 import { persistCortexMemorySnapshot, type CortexMemorySnapshot } from "@/lib/cortex/persist-memory-snapshot";
 
-type CortexMemory = CortexMemorySnapshot["memory"];
-
 interface CortexInsights {
   learning: string;
   recommendation: string;
@@ -37,10 +35,7 @@ export default function CortexMemoryInsights() {
         } catch (memoryError) {
           console.error("Failed to cache Cortex memory snapshot:", memoryError);
         }
-        if (active) setData({
-          memory: json.memorySnapshot.memory,
-          insights: json.insights,
-        } as MemoryResponse);
+        if (active) setData(json);
       } catch (err) {
         console.error("Failed to load Cortex memory:", err);
       } finally {
@@ -61,7 +56,7 @@ export default function CortexMemoryInsights() {
 
   if (!data) return null;
 
-  const { memory, insights } = data;
+  const { memory, insights } = { ...data, memory: data.memorySnapshot.memory };
   const studyHours = Math.round(memory.totalStudyTimeMinutes / 60);
 
   return (
