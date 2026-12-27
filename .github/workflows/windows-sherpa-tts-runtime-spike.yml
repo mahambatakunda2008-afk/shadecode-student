@@ -466,7 +466,23 @@ jobs:
           if (-not (Test-Path -LiteralPath $tokens -PathType Leaf)) { throw "Standard VITS tokens.txt is missing." }
           if (-not (Test-Path -LiteralPath $lexicon -PathType Leaf)) { throw "Standard VITS lexicon.txt is missing." }
 
-          $env:PATH = "$libDir;$env:PATH"
+          $cli = Get-ChildItem -Path $env:RUNNER_TEMP -Filter "sherpa-onnx-offline-tts.exe" -File -Recurse |
+            Select-Object -First 1
+          if (-not $cli) { throw "Sherpa offline TTS executable was not found for the standard VITS cross-check." }
+          $env:PATH = "$($cli.Directory.FullName);$libDir;$env:PATH"
+          $cliOutput = Join-Path $env:RUNNER_TEMP "shadecode-vits-ljs-cli-smoke.wav"
+          $cliArgs = @(
+            "--vits-model=$($model.FullName)",
+            "--vits-tokens=$tokens",
+            "--vits-lexicon=$lexicon",
+            "--num-threads=1",
+            "--output-filename=$cliOutput",
+            "Shadecode Student standard VITS compatibility check."
+          )
+          & $cli.FullName @cliArgs
+          if ($LASTEXITCODE -ne 0) { throw "Sherpa CLI failed to load the standard VITS LJSpeech fixture." }
+          if (-not (Test-Path -LiteralPath $cliOutput -PathType Leaf)) { throw "Standard VITS CLI cross-check did not create a WAV." }
+
           $output = Join-Path $env:RUNNER_TEMP "shadecode-offline-tts-c-api-smoke.wav"
           $nativeArgs = @($model.FullName, $tokens, $lexicon, $output)
           Write-Host ("C API native arguments: " + ($nativeArgs -join " | "))
