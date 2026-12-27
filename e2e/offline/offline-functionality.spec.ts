@@ -477,13 +477,16 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
     // the keyboard, then assert the visible question counter and semantic bar
     // both advance. This exercises the same button handler without a pointer
     // landing on the navigation overlay.
-    const questionCounter = page.getByText(/^\d+\s*\/\s*\d+$/).first();
-    const previousQuestionCounter = (await questionCounter.innerText()).trim();
+    // Assert the actual question heading, not a generic numeric fraction:
+    // the results/history UI also contains ratios (for example 0/100), which
+    // can be selected first and remain unchanged while the quiz advances.
+    const questionHeading = page.getByText(/^Question \\d+$/).first();
+    const previousQuestionHeading = (await questionHeading.innerText()).trim();
     const previousProgress = await retakeFinalProgress.getAttribute("aria-valuenow");
     await retakeFinalProgression.focus();
     await retakeFinalProgression.press("Enter");
-    await expect.poll(async () => (await questionCounter.innerText()).trim(), { timeout: 15_000 })
-      .not.toBe(previousQuestionCounter);
+    await expect.poll(async () => (await questionHeading.innerText()).trim(), { timeout: 15_000 })
+      .not.toBe(previousQuestionHeading);
     await expect.poll(() => retakeFinalProgress.getAttribute("aria-valuenow"), { timeout: 15_000 })
       .not.toBe(previousProgress);
     await expect.poll(async () => ({
