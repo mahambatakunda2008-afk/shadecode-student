@@ -7,6 +7,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -35,7 +38,7 @@ internal class DesktopNarrationSessionController(
     private val lock = Mutex()
     private var activeJob: Job? = null
     private val mutableState = MutableStateFlow<DesktopNarrationSessionState>(
-        if (engine.capabilities().offline && engine.capabilities().installedVoicePackIds.isNotEmpty()) {
+        if (engine.capabilities().let { it.offline && it.installedVoicePackIds.isNotEmpty() }) {
             DesktopNarrationSessionState.Idle
         } else {
             DesktopNarrationSessionState.Unavailable
@@ -68,9 +71,10 @@ internal class DesktopNarrationSessionController(
                         ?: "Narration could not be played.",
                 )
             } finally {
-                lock.withLock {
-                    if (activeJob === kotlinx.coroutines.currentCoroutineContext()[Job]) {
-                        activeJob = null
+                withContext(NonCancellable) {
+                    val completedJob = currentCoroutineContext()[Job]
+                    lock.withLock {
+                        if (activeJob === completedJob) activeJob = null
                     }
                 }
             }
