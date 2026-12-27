@@ -21,11 +21,8 @@ int main(int argc, char **argv) {
   config.model.num_threads = 1;
   config.model.debug = 0;
   config.model.provider = "cpu";
-  config.model.vits.noise_scale = 0.667f;
-  config.model.vits.noise_scale_w = 0.8f;
-  config.model.vits.length_scale = 1.0f;
-  config.max_num_sentences = 1;
-  config.silence_scale = 0.2f;
+  /* Keep optional model and outer config fields zeroed, matching the
+   * upstream v2.0.4 offline-tts-c-api.c example. */
 
   const char *library_version = SherpaOnnxGetVersionStr();
   fprintf(stderr, "C API smoke: loaded Sherpa version %s.\\n",
