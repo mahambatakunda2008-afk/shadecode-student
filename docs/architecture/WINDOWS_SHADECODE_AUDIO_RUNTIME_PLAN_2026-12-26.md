@@ -343,3 +343,28 @@ The follow-on runtime registry in draft PR #755 closes the gap between a success
 - Tests cover empty catalogue, manually copied folders, missing roots and the unavailable-engine factory path.
 
 The production catalogue remains empty, so the factory cannot activate a production voice. The app's current lesson-reader wiring intentionally remains on the unavailable engine until a real release has cleared rights, consent, native-speaker review, quality evaluation and physical Windows audio acceptance.
+
+## 19. Durable local licence-consent ledger (2026-12-27)
+
+The next stacked slice, draft PR #756, makes the licence decision durable and checks it again at installation time:
+
+- An explicit acceptance action is persisted locally as a versioned Properties record. The UI must call the ledger only from the direct handler for a user's affirmative acceptance after displaying the exact licence.
+- Each record is bound to the pack ID/version, licence ID and URL, pinned archive SHA-256, pinned LICENSE-file SHA-256, and acceptance timestamp. A consent record for one release cannot authorize another version or changed licence/archive.
+- The installer now requires the matching on-device record, not merely a caller-supplied in-memory boolean.
+- Acceptance can be revoked. Missing, malformed, modified, mismatched or revoked records fail closed.
+- Tests cover persistence across ledger recreation, release/licence mismatch, revocation and record tampering.
+
+The production voice catalogue remains empty. This is consent-record infrastructure, not a voice release or an enabled installation UI. No voice can be installed through the production path until a real release is added to the compiled trusted catalogue and passes the independent rights, consent, language-quality and Windows acceptance gates.
+
+## 20. Verified inventory and safe removal (2026-12-27)
+
+The consent-ledger stack now includes a storage-management boundary:
+
+- Inventory lists only packs that are present in the compiled trusted catalogue and whose complete pinned file set passes runtime hash verification.
+- Unrecognised copied folders are counted as untrusted storage, never shown as installed/available voices.
+- Removal accepts a release object only when it is the exact approved catalogue entry. Caller-constructed identities cannot delete arbitrary folders.
+- Removal rejects symlinked roots and pack directories, confines deletion to the selected pack's direct child directory, and does not follow symbolic links encountered inside it.
+- Install and removal share a storage mutex to prevent concurrent mutations of the same voice directory.
+- Tests cover inventory filtering and rejection of caller-constructed removal requests.
+
+This is a storage API, not a finished user-facing manager screen. The compiled production catalogue remains empty, so there are currently zero installable, selectable or removable approved voices. Manual folders remain untrusted and cannot activate narration.

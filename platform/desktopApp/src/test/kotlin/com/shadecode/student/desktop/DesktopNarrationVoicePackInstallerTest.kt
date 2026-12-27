@@ -10,6 +10,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 internal class DesktopNarrationVoicePackInstallerTest {
     @Test
@@ -25,7 +26,7 @@ internal class DesktopNarrationVoicePackInstallerTest {
     @Test
     fun `verified local archive installs only after matching licence consent`() = runBlocking {
         val fixture = fixture()
-        val installer = DesktopNarrationVoicePackInstaller(fixture.root, listOf(fixture.release))
+        val installer = DesktopNarrationVoicePackInstaller(fixture.root, listOf(fixture.release), fixture.ledger)
         val result = installer.install(fixture.release, fixture.archive, fixture.consent)
 
         val installed = assertIs<DesktopNarrationVoicePackInstallResult.Installed>(result)
@@ -91,11 +92,39 @@ internal class DesktopNarrationVoicePackInstallerTest {
         assertFalse(Files.exists(fixture.root.resolve(unreviewed.voice.id)))
     }
 
+    @Test
+    fun `licence acceptance survives ledger recreation and remains bound to release hashes`() {
+        val fixture = fixture()
+        val reloaded = DesktopNarrationVoicePackConsentLedger(fixture.root.resolve(".consent"))
+        assertTrue(reloaded.hasMatchingAcceptance(fixture.release, fixture.consent))
+        assertFalse(reloaded.hasMatchingAcceptance(
+            fixture.release.copy(licenseUrl = "https://example.org/changed-license"),
+            fixture.consent,
+        ))
+    }
+
+    @Test
+    fun `revoked licence acceptance cannot authorize installation`() {
+        val fixture = fixture()
+        assertTrue(fixture.ledger.revoke(fixture.release.voice.id, fixture.release.version))
+        assertFalse(fixture.ledger.hasMatchingAcceptance(fixture.release, fixture.consent))
+    }
+
+    @Test
+    fun `tampered consent record cannot authorize installation`() {
+        val fixture = fixture()
+        val record = fixture.root.resolve(".consent/test-voice-1.0.0.properties")
+        Files.writeString(record, "accepted=true\\npackId=test-voice\\n")
+        val reloaded = DesktopNarrationVoicePackConsentLedger(fixture.root.resolve(".consent"))
+        assertFalse(reloaded.hasMatchingAcceptance(fixture.release, fixture.consent))
+    }
+
     private data class Fixture(
         val root: Path,
         val archive: Path,
         val release: DesktopNarrationVoicePackRelease,
         val consent: DesktopNarrationVoicePackConsent,
+        val ledger: DesktopNarrationVoicePackConsentLedger,
     )
 
     private fun fixture(
@@ -143,14 +172,9 @@ internal class DesktopNarrationVoicePackInstallerTest {
             archiveBytes = Files.size(archive),
             fileSha256 = hashes,
         )
-        val consent = DesktopNarrationVoicePackConsent(
-            packId = voice.id,
-            version = release.version,
-            licenseId = release.licenseId,
-            accepted = true,
-            acceptedAtEpochMillis = 1L,
-        )
-        return Fixture(root, archive, release, consent)
+        val ledger = DesktopNarrationVoicePackConsentLedger(root.resolve(".consent"))
+        val consent = ledger.recordAcceptance(release, acceptedAtEpochMillis = 1L)
+        return Fixture(root, archive, release, consent, ledger)
     }
 
     private fun sha256(bytes: ByteArray): String =

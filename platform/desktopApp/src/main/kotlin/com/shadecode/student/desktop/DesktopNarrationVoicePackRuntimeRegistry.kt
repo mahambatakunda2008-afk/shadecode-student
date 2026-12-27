@@ -5,6 +5,8 @@ import java.io.FileInputStream
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
+import java.util.Comparator
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -68,6 +70,75 @@ internal class DesktopNarrationVoicePackRuntimeRegistry(
             .toList()
     }
 
+
+    /**
+     * Inventory reports only packs admitted by the compiled trusted catalogue.
+     * Unrecognised directories are counted, never exposed as usable voices.
+     */
+    suspend fun inventory(): DesktopNarrationVoicePackInventory = withContext(Dispatchers.IO) {
+        DesktopNarrationVoicePackStorageLock.mutex.withLock {
+            val approved = DesktopNarrationVoicePackCatalog.allApproved()
+            if (Files.isSymbolicLink(voiceRoot) || !Files.exists(voiceRoot)) {
+                return@withLock DesktopNarrationVoicePackInventory(emptyList(), 0)
+            }
+            val root = runCatching { voiceRoot.toRealPath() }.getOrNull()
+                ?.takeIf { Files.isDirectory(it) }
+                ?: return@withLock DesktopNarrationVoicePackInventory(emptyList(), 0)
+
+            val verified = loadVerifiedVoicePacks().map { it.id }.toSet()
+            val items = approved.filter { it.voice.id in verified }.map { release ->
+                val directory = root.resolve(release.voice.id)
+                val bytes = release.fileSha256.keys.sumOf { Files.size(directory.resolve(it)) }
+                DesktopNarrationVoicePackInventoryItem(
+                    voice = release.voice,
+                    version = release.version,
+                    directory = directory,
+                    bytesInstalled = bytes,
+                )
+            }
+            val approvedIds = approved.map { it.voice.id }.toSet()
+            val ignored = Files.list(root).use { entries ->
+                entries.filter { path ->
+                    !path.fileName.toString().startsWith(".") &&
+                        Files.isDirectory(path) &&
+                        path.fileName.toString() !in approvedIds
+                }.count().toInt()
+            }
+            DesktopNarrationVoicePackInventory(items, ignored)
+        }
+    }
+
+    /**
+     * Removes only a pack identity from the compiled trusted catalogue.
+     * It refuses arbitrary IDs and symlinked roots/pack directories.
+     */
+    suspend fun removeApprovedVoicePack(release: DesktopNarrationVoicePackRelease): Boolean =
+        withContext(Dispatchers.IO) {
+            DesktopNarrationVoicePackStorageLock.mutex.withLock {
+                if (!DesktopNarrationVoicePackCatalog.isApproved(release)) return@withLock false
+                if (Files.isSymbolicLink(voiceRoot) || !Files.exists(voiceRoot)) return@withLock false
+                val root = runCatching { voiceRoot.toRealPath() }.getOrNull()
+                    ?.takeIf { Files.isDirectory(it) } ?: return@withLock false
+                val target = root.resolve(release.voice.id).normalize()
+                if (target.parent != root || target == root ||
+                    Files.isSymbolicLink(target) || !Files.isDirectory(target)
+                ) return@withLock false
+                val realTarget = runCatching { target.toRealPath() }.getOrNull()
+                    ?: return@withLock false
+                if (realTarget.parent != root) return@withLock false
+
+                Files.walk(realTarget).use { paths ->
+                    paths.sorted(Comparator.reverseOrder()).forEach { entry ->
+                        if (entry != realTarget && !entry.normalize().startsWith(realTarget)) {
+                            error("Voice removal encountered a path outside its pack directory.")
+                        }
+                        Files.deleteIfExists(entry)
+                    }
+                }
+                true
+            }
+        }
+
     private fun sha256(path: Path): String {
         val digest = MessageDigest.getInstance("SHA-256")
         BufferedInputStream(FileInputStream(path.toFile())).use { input ->
@@ -81,3 +152,17 @@ internal class DesktopNarrationVoicePackRuntimeRegistry(
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 }
+
+/** One verified voice shown in the local voice-pack inventory. */
+internal data class DesktopNarrationVoicePackInventoryItem(
+    val voice: DesktopNarrationVoicePack,
+    val version: String,
+    val directory: Path,
+    val bytesInstalled: Long,
+)
+
+/** Unrecognised folders are counted but never presented as available voices. */
+internal data class DesktopNarrationVoicePackInventory(
+    val installed: List<DesktopNarrationVoicePackInventoryItem>,
+    val ignoredUntrustedDirectoryCount: Int,
+)
