@@ -121,6 +121,6 @@ internal class DesktopNarrationPcmPlayback(
     private fun toPcm16LittleEndian(samples: ShortArray): ByteArray =
         ByteBuffer.allocate(samples.size * Short.SIZE_BYTES)
             .order(ByteOrder.LITTLE_ENDIAN)
-            .apply { samples.forEach(::putShort) }
+            .apply { samples.forEach { putShort(it) } }
             .array()
 }
