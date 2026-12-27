@@ -116,27 +116,35 @@ export async function getExamAttempt(userId: string, attemptId: string): Promise
 export async function saveExamAttempt(userId: string, attempt: LocalExamAttempt): Promise<LocalRecord<LocalExamAttempt>> {
   requireUser(userId);
   if (!attempt.attemptId || !attempt.questions.length) throw new Error("Exam attempt is incomplete");
+  if (attempt.userId && attempt.userId !== userId) throw new Error("Exam attempt owner does not match the active account");
   if (!Number.isFinite(attempt.startedAt) || attempt.startedAt <= 0) throw new Error("Exam attempt has an invalid start time");
   const seconds = Math.max(0, Math.floor(attempt.seconds));
   const totalSeconds = Math.max(seconds, Math.floor(attempt.totalSeconds));
   const current = Math.max(0, Math.min(attempt.questions.length - 1, Math.floor(attempt.current)));
-  const recordId = key(userId, attempt.attemptId);
-  const existing = await localFirstStore.get<LocalExamAttempt>(recordId);
-  if (existing && existing.userId !== userId) throw new Error("Refusing to overwrite another user's exam attempt");
-  await localFirstStore.acknowledgeEntityOperations(userId, "exam_attempt", recordId);
-  const record: LocalRecord<LocalExamAttempt> = {
-    id: recordId,
-    entity: "exam_attempt",
-    entityId: recordId,
+  const payload: LocalExamAttempt = {
+    ...attempt,
     userId,
-    payload: { ...attempt, userId, seconds, totalSeconds, current, updatedAt: new Date().toISOString() },
-    updatedAt: Date.now(),
-    deviceId: existing?.deviceId ?? await localFirstStore.deviceId(),
-    version: (existing?.version ?? 0) + 1,
-    syncVersion: existing?.syncVersion ?? 0,
+    seconds,
+    totalSeconds,
+    current,
+    updatedAt: new Date().toISOString(),
   };
-  await localFirstStore.hydrate(record);
-  return (await localFirstStore.get<LocalExamAttempt>(recordId)) ?? record;
+  return localFirstStore.upsert<LocalExamAttempt>({
+    id: key(userId, attempt.attemptId),
+    entity: "exam_attempt",
+    userId,
+    payload,
+    // The IndexedDB read/merge/write is one transaction. In particular, an old
+    // active snapshot must never reopen an attempt that has already been submitted.
+    mergePayload: (existing) => {
+      if (!existing) return payload;
+      if (existing.attemptId !== attempt.attemptId || (existing.userId && existing.userId !== userId)) {
+        throw new Error("Exam attempt identity does not match its owner and attempt");
+      }
+      if (existing.status === "submitted" && payload.status !== "submitted") return existing;
+      return payload;
+    },
+  });
 }
 
 export async function deleteExamAttempt(userId: string, attemptId: string): Promise<void> {
