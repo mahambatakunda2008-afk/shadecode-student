@@ -57,6 +57,7 @@ internal class DesktopNarrationSessionController(
 
         mutableState.value = DesktopNarrationSessionState.Preparing
         activeJob = scope.launch {
+            val sessionJob = currentCoroutineContext()[Job]
             try {
                 val stream = engine.synthesize(request)
                 mutableState.value = DesktopNarrationSessionState.Playing
@@ -72,9 +73,8 @@ internal class DesktopNarrationSessionController(
                 )
             } finally {
                 withContext(NonCancellable) {
-                    val completedJob = currentCoroutineContext()[Job]
                     lock.withLock {
-                        if (activeJob === completedJob) activeJob = null
+                        if (activeJob === sessionJob) activeJob = null
                     }
                 }
             }
