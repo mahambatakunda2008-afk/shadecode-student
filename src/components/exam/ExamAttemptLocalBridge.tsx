@@ -132,8 +132,19 @@ export default function ExamAttemptLocalBridge({ children, subject = "", topic =
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => {
     let alive = true;
-    void createClient().auth.getSession().then(({ data }) => { if (alive) setUserId(data.session?.user?.id ?? null); }).finally(() => { if (alive) setAuthReady(true); });
-    return () => { alive = false; };
+    const supabase = createClient();
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!alive) return;
+      setUserId(session?.user?.id ?? null);
+      setAuthReady(true);
+    });
+    void supabase.auth.getSession()
+      .then(({ data }) => { if (alive) setUserId(data.session?.user?.id ?? null); })
+      .finally(() => { if (alive) setAuthReady(true); });
+    return () => {
+      alive = false;
+      authListener.subscription.unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
@@ -181,7 +192,11 @@ export default function ExamAttemptLocalBridge({ children, subject = "", topic =
       try {
         const { data } = await createClient().auth.getSession();
         if (!active || data.session?.user?.id !== userId || !data.session.access_token) return;
-        await syncQueuedExamSubmissions(userId, data.session.access_token);
+        await syncQueuedExamSubmissions(userId, data.session.access_token, async () => {
+          if (!active) return false;
+          const { data: current } = await createClient().auth.getSession();
+          return active && current.session?.user?.id === userId;
+        });
       } catch { /* Keep the durable queue for the next reconnect attempt. */ }
       finally { syncing = false; }
     };
