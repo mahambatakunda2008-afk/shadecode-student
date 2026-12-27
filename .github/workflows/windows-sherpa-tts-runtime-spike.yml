@@ -71,22 +71,7 @@ jobs:
           test -s "$stage/test-voice/$lexicon_name"
           echo "Extracted the pinned CI-only LJSpeech model and verified its required files." >> "$GITHUB_STEP_SUMMARY"
 
-          capi_model_name="vits-ljs.tar.bz2"
-          capi_model_url="https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/$capi_model_name"
-          curl --location --fail --silent --show-error --retry 2 --retry-all-errors --retry-delay 5 --connect-timeout 30 --max-time 900 --speed-limit 1024 --speed-time 120 --output "$RUNNER_TEMP/$capi_model_name" "$capi_model_url"
-          test "$(stat -c %s "$RUNNER_TEMP/$capi_model_name")" -eq 109037061
-          capi_model_actual="$(sha256sum "$RUNNER_TEMP/$capi_model_name" | cut -d ' ' -f 1)"
-          echo "$capi_model_actual" > "$stage/vits-ljs.sha256"
-          echo "C API VITS LJSpeech archive SHA-256: $capi_model_actual"
-          echo "Downloaded standard VITS C API fixture; archive SHA-256: $capi_model_actual" >> "$GITHUB_STEP_SUMMARY"
-          mkdir -p "$stage/c-api-test-voice"
-          tar -xjf "$RUNNER_TEMP/$capi_model_name" -C "$stage/c-api-test-voice"
-          cp "$RUNNER_TEMP/$capi_model_name" "$stage/$capi_model_name"
-          capi_model_root="$stage/c-api-test-voice/vits-ljs"
-          test -s "$capi_model_root/vits-ljs.onnx"
-          test -s "$capi_model_root/tokens.txt"
-          test -s "$capi_model_root/lexicon.txt"
-          echo "Extracted the official VITS LJSpeech C API example model." >> "$GITHUB_STEP_SUMMARY"
+
 
       - name: Transfer verified archive and extracted runtime to Windows runner
         uses: actions/upload-artifact@v4
@@ -163,26 +148,7 @@ jobs:
           "Verified test voice archive, extracted ONNX model, tokens and lexicon." |
             Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
 
-          $cApiModelArchive = Get-ChildItem -Path $env:RUNNER_TEMP -Filter "vits-ljs.tar.bz2" -File -Recurse |
-            Select-Object -First 1
-          if (-not $cApiModelArchive) { throw "Standard VITS LJSpeech C API model archive was not found." }
-          if ($cApiModelArchive.Length -ne 109037061) { throw "Standard VITS model archive has unexpected byte length: $($cApiModelArchive.Length)" }
-          $cApiModelHashFile = Get-ChildItem -Path $env:RUNNER_TEMP -Filter "vits-ljs.sha256" -File -Recurse |
-            Select-Object -First 1
-          if (-not $cApiModelHashFile) { throw "Standard VITS model hash manifest is missing." }
-          $cApiModelExpected = (Get-Content -LiteralPath $cApiModelHashFile.FullName -Raw).Trim().ToLowerInvariant()
-          $cApiModelActual = (Get-FileHash -LiteralPath $cApiModelArchive.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($cApiModelActual -ne $cApiModelExpected) { throw "Standard VITS model archive changed during artifact transfer." }
-          $cApiModel = Get-ChildItem -Path $env:RUNNER_TEMP -Filter "vits-ljs.onnx" -File -Recurse |
-            Select-Object -First 1
-          if (-not $cApiModel -or $cApiModel.Length -lt 1000000) { throw "Extracted standard VITS LJSpeech model is missing or unexpectedly small." }
-          foreach ($requiredFile in @("tokens.txt", "lexicon.txt")) {
-            if (-not (Test-Path -LiteralPath (Join-Path $cApiModel.Directory.FullName $requiredFile) -PathType Leaf)) {
-              throw "Standard VITS model is missing $requiredFile."
-            }
-          }
-          "Verified standard VITS model archive hash and extracted C API model files." |
-            Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+
 
       - name: Inventory native DLL import dependencies
         shell: pwsh
@@ -418,99 +384,83 @@ jobs:
           "WAV: $($bytes.Length) bytes; mono PCM16; $sampleRate Hz; $duration seconds; peak amplitude $maxAmplitude." |
             Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
 
-      - name: Compile and run native Sherpa C API synthesis smoke
+      - name: Compile and run native Sherpa C++ API synthesis smoke
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $cApiDll = Get-ChildItem -Path $env:RUNNER_TEMP -Filter "sherpa-onnx-c-api.dll" -File -Recurse |
+          $cxxApiDll = Get-ChildItem -Path $env:RUNNER_TEMP -Filter "sherpa-onnx-cxx-api.dll" -File -Recurse |
             Select-Object -First 1
           $includeRoot = Get-ChildItem -Path $env:RUNNER_TEMP -Directory -Recurse -Filter "include" |
-            Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName "sherpa-onnx\c-api\c-api.h") } |
+            Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName "sherpa-onnx\c-api\cxx-api.h") } |
             Select-Object -First 1
-          if (-not $cApiDll -or -not $includeRoot) {
-            throw "Sherpa C API DLL or matching v2.0.4 headers were not found."
+          if (-not $cxxApiDll -or -not $includeRoot) {
+            throw "Sherpa C++ API DLL or matching v2.0.4 headers were not found."
           }
-          $libDir = $cApiDll.Directory.FullName
-          $importLibrary = Join-Path $libDir "sherpa-onnx-c-api.lib"
+          $libDir = $cxxApiDll.Directory.FullName
+          $importLibrary = Join-Path $libDir "sherpa-onnx-cxx-api.lib"
           if (-not (Test-Path -LiteralPath $importLibrary -PathType Leaf)) {
-            throw "Sherpa C API import library was not found beside the runtime DLL."
+            throw "Sherpa C++ API import library was not found beside the runtime DLL."
           }
 
           $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
           if (-not (Test-Path -LiteralPath $vswhere)) { throw "vswhere.exe is unavailable." }
           $vs = & $vswhere -latest -products "*" -property installationPath
-          if (-not $vs) { throw "Visual Studio was not found for the x64 C compiler." }
+          if (-not $vs) { throw "Visual Studio was not found for the x64 C++ compiler." }
           $vcvars = Join-Path $vs "VC\Auxiliary\Build\vcvars64.bat"
           if (-not (Test-Path -LiteralPath $vcvars)) { throw "vcvars64.bat is missing." }
 
-          $source = Join-Path $env:GITHUB_WORKSPACE "scripts/windows/sherpa_tts_c_api_smoke.c"
-          if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "C API smoke source is missing." }
-          $exe = Join-Path $env:RUNNER_TEMP "sherpa-tts-c-api-smoke.exe"
-          $compileScriptPath = Join-Path $env:RUNNER_TEMP "compile-sherpa-c-api-smoke.cmd"
+          $source = Join-Path $env:GITHUB_WORKSPACE "scripts/windows/sherpa_tts_cxx_api_smoke.cpp"
+          if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "C++ API smoke source is missing." }
+          $exe = Join-Path $env:RUNNER_TEMP "sherpa-tts-cxx-api-smoke.exe"
+          $compileScriptPath = Join-Path $env:RUNNER_TEMP "compile-sherpa-cxx-api-smoke.cmd"
           $compileScript = @"
           @echo off
           call "$vcvars" >nul
           if errorlevel 1 exit /b %errorlevel%
-          cl /nologo /W4 /I"$($includeRoot.FullName)" "$source" /Fe"$exe" /link /LIBPATH:"$libDir" sherpa-onnx-c-api.lib
+          cl /nologo /W4 /std:c++17 /EHsc /MT /I"$($includeRoot.FullName)" "$source" /Fe"$exe" /link /LIBPATH:"$libDir" sherpa-onnx-cxx-api.lib
           exit /b %errorlevel%
           "@
           Set-Content -LiteralPath $compileScriptPath -Value $compileScript -Encoding ascii
           & $env:ComSpec /d /c "`"$compileScriptPath`""
-          if ($LASTEXITCODE -ne 0) { throw "MSVC failed to compile the Sherpa C API smoke program." }
+          if ($LASTEXITCODE -ne 0) { throw "MSVC failed to compile the Sherpa C++ API smoke program." }
 
-          $model = Get-ChildItem -Path $env:RUNNER_TEMP -Filter "vits-ljs.onnx" -File -Recurse |
+          $model = Get-ChildItem -Path $env:RUNNER_TEMP -Filter "en_US-ljspeech-medium.onnx" -File -Recurse |
             Select-Object -First 1
-          if (-not $model) { throw "Standard VITS LJSpeech model is missing." }
+          $lexicon = Get-ChildItem -Path $env:RUNNER_TEMP -Filter "lexicon-en-us.txt" -File -Recurse |
+            Select-Object -First 1
+          if (-not $model -or -not $lexicon) { throw "Pinned Piper LJSpeech model or lexicon is missing." }
           $tokens = Join-Path $model.Directory.FullName "tokens.txt"
-          $lexicon = Join-Path $model.Directory.FullName "lexicon.txt"
-          if (-not (Test-Path -LiteralPath $tokens -PathType Leaf)) { throw "Standard VITS tokens.txt is missing." }
-          if (-not (Test-Path -LiteralPath $lexicon -PathType Leaf)) { throw "Standard VITS lexicon.txt is missing." }
+          if (-not (Test-Path -LiteralPath $tokens -PathType Leaf)) { throw "Pinned Piper LJSpeech tokens.txt is missing." }
 
-          $cli = Get-ChildItem -Path $env:RUNNER_TEMP -Filter "sherpa-onnx-offline-tts.exe" -File -Recurse |
-            Select-Object -First 1
-          if (-not $cli) { throw "Sherpa offline TTS executable was not found for the standard VITS cross-check." }
-          $env:PATH = "$($cli.Directory.FullName);$libDir;$env:PATH"
-          $cliOutput = Join-Path $env:RUNNER_TEMP "shadecode-vits-ljs-cli-smoke.wav"
-          $cliArgs = @(
-            "--vits-model=$($model.FullName)",
-            "--vits-tokens=$tokens",
-            "--vits-lexicon=$lexicon",
-            "--num-threads=1",
-            "--output-filename=$cliOutput",
-            "Shadecode Student standard VITS compatibility check."
-          )
-          & $cli.FullName @cliArgs
-          if ($LASTEXITCODE -ne 0) { throw "Sherpa CLI failed to load the standard VITS LJSpeech fixture." }
-          if (-not (Test-Path -LiteralPath $cliOutput -PathType Leaf)) { throw "Standard VITS CLI cross-check did not create a WAV." }
-
-          $output = Join-Path $env:RUNNER_TEMP "shadecode-offline-tts-c-api-smoke.wav"
-          $nativeArgs = @($model.FullName, $tokens, $lexicon, $output)
-          Write-Host ("C API native arguments: " + ($nativeArgs -join " | "))
+          $env:PATH = "$libDir;$env:PATH"
+          $output = Join-Path $env:RUNNER_TEMP "shadecode-offline-tts-cxx-api-smoke.wav"
+          $nativeArgs = @($model.FullName, $tokens, $lexicon.FullName, $output)
+          Write-Host ("C++ API native arguments: " + ($nativeArgs -join " | "))
           & $exe @nativeArgs
-          if ($LASTEXITCODE -ne 0) { throw "Native Sherpa C API synthesis failed with exit code $LASTEXITCODE." }
-          if (-not (Test-Path -LiteralPath $output -PathType Leaf)) { throw "Native Sherpa C API did not create a WAV." }
+          if ($LASTEXITCODE -ne 0) { throw "Native Sherpa C++ API synthesis failed with exit code $LASTEXITCODE." }
+          if (-not (Test-Path -LiteralPath $output -PathType Leaf)) { throw "Native Sherpa C++ API did not create a WAV." }
           $bytes = [System.IO.File]::ReadAllBytes($output)
-          if ($bytes.Length -lt 1024) { throw "C API WAV output is unexpectedly small." }
+          if ($bytes.Length -lt 1024) { throw "C++ API WAV output is unexpectedly small." }
           $ascii = [System.Text.Encoding]::ASCII
           if ($ascii.GetString($bytes, 0, 4) -ne "RIFF" -or $ascii.GetString($bytes, 8, 4) -ne "WAVE") {
-            throw "C API output is not a RIFF/WAVE file."
+            throw "C++ API output is not a RIFF/WAVE file."
           }
           $channels = [BitConverter]::ToUInt16($bytes, 22)
           $sampleRate = [BitConverter]::ToUInt32($bytes, 24)
           $bitsPerSample = [BitConverter]::ToUInt16($bytes, 34)
           if ($channels -ne 1 -or $sampleRate -ne 22050 -or $bitsPerSample -ne 16) {
-            throw "C API WAV format mismatch: channels=$channels rate=$sampleRate bits=$bitsPerSample."
+            throw "C++ API WAV format mismatch: channels=$channels rate=$sampleRate bits=$bitsPerSample."
           }
-          "Native Sherpa C API model initialization and synthesis passed." |
+          "Native Sherpa C++ API model initialization and synthesis passed." |
             Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
-          "C API WAV: $($bytes.Length) bytes; mono PCM16; $sampleRate Hz." |
+          "C++ API WAV: $($bytes.Length) bytes; mono PCM16; $sampleRate Hz." |
             Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
 
-      - name: Upload C API generated TTS smoke WAV
+      - name: Upload C++ API generated TTS smoke WAV
         uses: actions/upload-artifact@v4
         with:
-          name: sherpa-windows-c-api-tts-smoke-wav
-          path: ${{ runner.temp }}/shadecode-offline-tts-c-api-smoke.wav
+          name: sherpa-windows-cxx-api-tts-smoke-wav
+          path: ${{ runner.temp }}/shadecode-offline-tts-cxx-api-smoke.wav
           if-no-files-found: error
           retention-days: 14
 
