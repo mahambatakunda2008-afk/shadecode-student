@@ -100,7 +100,7 @@ The first model candidate must be a test fixture only; it must not be bundled in
   - 67,169,893 bytes
   - SHA-256: 3dfb4b759d8be032a4903a9538d128b0fda2a06ab1de6cbc2d93a97e2dd83dba
 - The model is a single-speaker US English test fixture. It is not a Zimbabwean English, Shona or isiNdebele voice and must not be presented as one.
-- Planned use is limited to a CI smoke test that initializes the pinned Windows runtime and generates a short WAV file. The model and lexicon remain test-only and are not added to the application package.
+- Used only in CI run #52093147164 on 2026-12-27. The pinned Windows x64 runtime initialized this model and generated a non-silent 2.9257-second WAV (mono PCM16, 22,050 Hz). The generated audio artifact is retained for 14 days (artifact ID 17969930472). The model and lexicon remain test-only and are not added to the application package.
 - Sources:
   - https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/medium
   - https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/ljspeech/medium/MODEL_CARD
