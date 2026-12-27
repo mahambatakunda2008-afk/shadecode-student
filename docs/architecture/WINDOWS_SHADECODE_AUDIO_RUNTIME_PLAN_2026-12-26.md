@@ -1,7 +1,7 @@
 # Windows Shadecode Audio Runtime Plan
 
 **Decision record:** 2026-12-26  
-**Status:** The TTS-enabled Windows x64 v2.0.4 runtime, model fixture and lexicon are pinned. Linux-side archive verification, Windows dependency inventory, native DLL loading/export checks and actual offline CLI synthesis pass. Direct C API and C++ API model creation both crashed with Windows access violation 0xC0000005 on this pinned package, so the desktop integration route is a local Sherpa CLI subprocess, not the C API DLL. Draft PR #750 adds the provider-neutral desktop engine core, cancellable process runner and strict PCM16 WAV chunk reader; it is not yet merged or wired to lesson UI. No production voice pack, voice-pack installer, or app-owned playback is approved.  
+**Status:** The TTS-enabled Windows x64 v2.0.4 runtime, model fixture and lexicon are pinned. Linux-side archive verification, Windows dependency inventory, native DLL loading/export checks and actual offline CLI synthesis pass. Direct C API and C++ API model creation both crashed with Windows access violation 0xC0000005 on this pinned package, so the desktop integration route is a local Sherpa CLI subprocess, not the C API DLL. Draft PRs #750, #753 and #754 now provide the desktop engine core, bounded PCM playback, a session controller and an honest unavailable-state lesson-reader integration. Windows CI has passed native compilation, MSI/EXE packaging and CI-only MSIX install/launch/uninstall on the latest controller code. No production voice pack or voice-pack installer is approved; narration controls remain unavailable pending production voice approval and physical-device acceptance.  
 **Scope:** Native Windows client in this repository. The dedicated Shadecode Audio SDK remains the long-term product boundary.
 
 ## 1. Decision
@@ -21,7 +21,7 @@ Android currently contains:
 - PCM validation and an app-owned native playback path.
 - A Flite JNI baseline retained as temporary integration evidence.
 
-The desktop client has a provider-neutral request/capability/PCM-stream contract. Draft PR #750 adds a Windows Sherpa CLI engine core that launches the local executable through `ProcessBuilder`, validates the generated WAV, emits bounded PCM16 chunks and cleans temporary files. It does not yet add a voice-pack installer, lesson-screen controls or playback UI. Its Gradle module targets JVM 17 and packages Compose Desktop with MSI/EXE. The Android VITS adapter is not evidence of an approved Shona model pack or Windows integration.
+The desktop client has a provider-neutral request/capability/PCM-stream contract. Draft PR #750 adds a Windows Sherpa CLI engine core that launches the local executable through `ProcessBuilder`, validates the generated WAV, emits bounded PCM16 chunks and cleans temporary files. Stacked PRs #753 and #754 add app-owned Java Sound PCM playback, pause/resume/stop session lifecycle, cancellation and lesson-reader status integration. The reader intentionally has no enabled Listen or transport controls because the app injects a no-approved-voice engine. Its Gradle module targets JVM 17 and packages Compose Desktop with MSI/EXE. The Android VITS adapter is not evidence of an approved Shona model pack or Windows integration.
 
 The Windows feature-parity register must therefore continue to say speech is not integrated until a complete vertical slice exists.
 
@@ -93,8 +93,8 @@ A successful JVM unit test or CI package build alone is not evidence that native
 1. **Completed in CI:** pin and verify the TTS-enabled Windows x64 archive; inventory DLL dependencies; load the native library and check exports; run actual offline CLI synthesis with a pinned CI-only LJSpeech fixture; verify the resulting mono PCM16 WAV. The direct C API and C++ API creation attempts failed with access violation 0xC0000005 and are not used by the app path.
 2. **Implemented in draft PR #750:** apply the sample-rate-aware five-second narration contract and add a CLI-backed engine core with cancellable process execution, voice-pack path validation, strict WAV validation and bounded PCM chunk emission.
 3. Build a trusted local voice-pack manifest/repository and installer. Verify source, checksum, model/runtime compatibility, language/variety declaration, licence terms and explicit user acceptance before a pack is exposed.
-4. Integrate the engine into desktop app services and add app-owned playback with pause, resume, stop and immediate cancellation.
-5. Add lesson-level narration controls, selected-voice/language status and accessibility feedback.
+4. **Implemented in draft PRs #753/#754:** add app-owned playback with pause, resume, stop and immediate cancellation; inject a single-session controller into the desktop lesson reader.
+5. Add a trusted voice-pack catalogue/installer and, only after approval, lesson-level narration controls, selected-voice/language status and accessibility feedback.
 6. Package the CLI runtime's verified dependency closure as an optional local capability; keep large voice models out of the base installer.
 7. Run clean-machine, offline, performance and physical-device acceptance.
 
@@ -265,7 +265,7 @@ The next integration target has been inspected on `feat/windows-narration-cli-en
 
 ### Tracked implementation
 
-Issue [#753](https://github.com/mahambatakunda2008-afk/shadecode-student/issues/753) tracks the end-to-end slice: service injection, app-owned PCM playback, play/pause/resume/stop, cancellation, bounded buffering, lesson-block scoping, UI states, and deterministic lifecycle tests.
+Draft PR [#753](https://github.com/mahambatakunda2008-afk/shadecode-student/pull/753) implements app-owned PCM playback; stacked draft PR [#754](https://github.com/mahambatakunda2008-afk/shadecode-student/pull/754) adds service injection, pause/resume/stop, cancellation, lesson-reader availability status and deterministic lifecycle tests.
 
 **Safety rule:** do not expose an enabled Listen action until a trusted local manifest/installer has verified the voice-pack provenance, hashes, compatibility, language claims, redistribution rights and user acceptance. When no approved pack exists, the lesson reader must clearly report narration as unavailable; it must never fall back silently to cloud or operating-system speech.
 
