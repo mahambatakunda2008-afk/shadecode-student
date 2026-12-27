@@ -35,7 +35,29 @@ export async function submitExamLocally(input: { userId: string; attemptId: stri
 
 export async function saveExamResult(record: LocalRecord<LocalExamResult>) {
   if (!record.userId || !record.id) throw new Error("Exam result record requires identity");
-  return localFirstStore.upsert({ id: record.id, entity: "exam_result", userId: record.userId, payload: record.payload });
+  if (!record.payload?.attemptId || record.id !== resultId(record.userId, record.payload.attemptId)) {
+    throw new Error("Exam result identity does not match its owner and attempt");
+  }
+  return localFirstStore.upsert({
+    id: record.id,
+    entity: "exam_result",
+    userId: record.userId,
+    payload: record.payload,
+    // Result authority is monotonic: a later local deterministic recovery must
+    // never overwrite a server-marked result for the same owner and attempt.
+    // Merge inside the IndexedDB transaction so concurrent foreground/retry
+    // finalization cannot race through a separate read-then-write.
+    mergePayload: (existingPayload) => {
+      if (!existingPayload) return record.payload;
+      if (existingPayload.attemptId !== record.payload.attemptId) {
+        throw new Error("Refusing to merge different exam attempts into one result");
+      }
+      if (existingPayload.source === "server" && record.payload.source !== "server") {
+        return existingPayload;
+      }
+      return record.payload;
+    },
+  });
 }
 
 export async function getLocalExamResult(userId: string, attemptId: string) {
