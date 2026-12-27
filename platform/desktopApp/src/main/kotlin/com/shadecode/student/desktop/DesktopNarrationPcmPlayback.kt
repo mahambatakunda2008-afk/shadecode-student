@@ -1,6 +1,7 @@
 package com.shadecode.student.desktop
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -93,14 +94,45 @@ internal class DesktopNarrationPcmPlayback(
         private val outputLock = Any()
         private var activeOutput: DesktopPcm16AudioOutput? = null
         private var stopped = false
+        private var paused = false
+        private var resumeSignal = CompletableDeferred<Unit>().also { it.complete(Unit) }
+
+        fun pause() {
+            synchronized(outputLock) {
+                if (stopped || paused) return
+                paused = true
+                resumeSignal = CompletableDeferred()
+                activeOutput?.pause()
+            }
+        }
+
+        fun resume() {
+            synchronized(outputLock) {
+                if (stopped || !paused) return
+                paused = false
+                activeOutput?.resume()
+                resumeSignal.complete(Unit)
+            }
+        }
 
         fun stop() {
             synchronized(outputLock) {
                 stopped = true
+                paused = false
+                resumeSignal.complete(Unit)
                 val output = activeOutput
                 activeOutput = null
                 runCatching { output?.close() }
             }
+        }
+
+        private suspend fun awaitPlaybackPermission() {
+            val gate = synchronized(outputLock) {
+                if (stopped) throw CancellationException("Narration session was stopped.")
+                resumeSignal
+            }
+            gate.await()
+            currentCoroutineContext().ensureActive()
         }
 
         suspend fun play(chunks: Flow<DesktopNarrationPcmChunk>) = withContext(Dispatchers.IO) {
@@ -119,6 +151,7 @@ internal class DesktopNarrationPcmPlayback(
             try {
                 chunks.collect { chunk ->
                     currentCoroutineContext().ensureActive()
+                    awaitPlaybackPermission()
                     check(!sawLastChunk) { "Narration emitted data after its final chunk." }
                     check(chunk.sequenceNumber == expectedSequence) {
                         "Narration chunks arrived out of sequence."
@@ -127,11 +160,21 @@ internal class DesktopNarrationPcmPlayback(
                     if (expectedRate == null) {
                         sampleRateHz = chunk.sampleRateHz
                         output.start(chunk.sampleRateHz)
+                        synchronized(outputLock) {
+                            if (stopped) {
+                                output.close()
+                                throw CancellationException("Narration session was stopped.")
+                            }
+                            if (paused) output.pause()
+                        }
                         started = true
                     } else {
                         check(chunk.sampleRateHz == expectedRate) {
                             "Narration sample rate changed during playback."
                         }
+                    }
+                    synchronized(outputLock) {
+                        if (stopped) throw CancellationException("Narration session was stopped.")
                     }
                     output.write(toPcm16LittleEndian(chunk.samples))
                     expectedSequence++
