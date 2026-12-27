@@ -75,3 +75,36 @@ This runtime licence review is separate from the voice-pack rights review. Model
 - Complete native Windows physical-device acceptance.
 
 **Conclusion:** the pinned Sherpa-ONNX v2.0.4 Windows x64 shared-MT runtime is loadable in CI and its immediate static DLL dependencies are identified. It is not yet an integrated, self-contained, model-backed or release-approved Shadecode narration feature.
+
+## CI-only model candidate licensing screen (2026-12-27)
+
+The first model candidate must be a test fixture only; it must not be bundled into the Student installer or treated as a production voice pack.
+
+### Rejected for commercial testing without separate permission: Piper Lessac medium
+
+- The Hugging Face repository labels the voice repository MIT, but its per-voice model card identifies the lessac_blizzard2013 dataset.
+- The dataset's authoritative licence page grants a non-transferable research-only licence and explicitly excludes commercial development, marketing, commercialisation, sale or licensing of speech products/services.
+- Therefore the repository-level MIT label is not sufficient to approve this model for Shadecode's commercial product. Do not ship or use it for commercial evaluation without written permission from the dataset rights holders.
+- Sources:
+  - https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/lessac/medium
+  - https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/lessac/medium/MODEL_CARD
+  - https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html
+
+### Candidate for an isolated Windows synthesis smoke test: Piper LJSpeech medium
+
+- Model: vits-piper-en_US-ljspeech-medium.
+- Upstream model repository labels the voice repository MIT; the per-voice model card identifies the LJ Speech dataset as public domain.
+- The LJ Speech dataset's own site describes its text, recordings and annotations as public domain and says there are no restrictions on use.
+- Pinned Sherpa-ONNX model archive:
+  - vits-piper-en_US-ljspeech-medium.tar.bz2
+  - 67,169,893 bytes
+  - SHA-256: 3dfb4b759d8be032a4903a9538d128b0fda2a06ab1de6cbc2d93a97e2dd83dba
+- The model is a single-speaker US English test fixture. It is not a Zimbabwean English, Shona or isiNdebele voice and must not be presented as one.
+- Planned use is limited to a CI smoke test that initializes the pinned Windows runtime and generates a short WAV file. The model and lexicon remain test-only and are not added to the application package.
+- Sources:
+  - https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/medium
+  - https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/ljspeech/medium/MODEL_CARD
+  - https://keithito.com/LJ-Speech-Dataset/
+  - https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models
+
+This screen is not a legal opinion and does not approve any Shona/Ndebele model. Before a voice pack is distributed to learners, review the exact model, source recordings, text, phonemizer/lexicon, tokenizer, runtime and notices as a complete redistribution chain.
