@@ -479,6 +479,7 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
     // landing on the navigation overlay.
     const questionCounter = page.getByText(/^\\d+\\s*\\/\\s*\\d+$/).first();
     const previousQuestionCounter = (await questionCounter.innerText()).trim();
+    const previousProgress = await retakeFinalProgress.getAttribute("aria-valuenow");
     await retakeFinalProgression.focus();
     await retakeFinalProgression.press("Enter");
     await expect.poll(async () => (await questionCounter.innerText()).trim(), { timeout: 15_000 })
