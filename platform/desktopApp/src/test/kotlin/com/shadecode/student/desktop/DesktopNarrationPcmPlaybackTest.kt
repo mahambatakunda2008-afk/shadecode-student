@@ -1,6 +1,8 @@
 package com.shadecode.student.desktop
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.flow
@@ -139,6 +141,37 @@ internal class DesktopNarrationPcmPlaybackTest {
         assertEquals(1, output.resumeCount)
         session.stop()
         job.cancelAndJoin()
+        assertEquals(1, output.closeCount)
+    }
+
+    @Test
+    fun `stop while paused releases the gate without writing later chunks`() = runBlocking {
+        val output = RecordingOutput()
+        val session = DesktopNarrationPcmPlayback(
+            DesktopPcm16AudioOutputFactory { output },
+        ).newSession()
+        val releaseSecondChunk = CompletableDeferred<Unit>()
+        val job = launch {
+            session.play(flow {
+                emit(DesktopNarrationPcmChunk(0, 16_000, shortArrayOf(1), false))
+                releaseSecondChunk.await()
+                emit(DesktopNarrationPcmChunk(1, 16_000, shortArrayOf(2), true))
+            })
+        }
+
+        val entered = withContext(Dispatchers.IO) {
+            output.writeEntered.await(5, TimeUnit.SECONDS)
+            true
+        }
+        assertTrue(entered)
+        session.pause()
+        releaseSecondChunk.complete(Unit)
+        delay(50)
+        assertEquals(1, output.writes.size)
+
+        session.stop()
+        job.join()
+        assertEquals(1, output.writes.size)
         assertEquals(1, output.closeCount)
     }
 
