@@ -76,7 +76,8 @@ internal object Pcm16WavReader {
             require(input.readFourCc() == "RIFF") { "Narration file is not a RIFF container." }
             val riffSize = input.readUInt32()
             require(input.readFourCc() == "WAVE") { "Narration RIFF container is not WAVE audio." }
-            require(riffSize + 8L <= input.length()) { "Narration WAV RIFF length exceeds the file." }
+            val riffEnd = riffSize + 8L
+            require(riffEnd in 12L..input.length()) { "Narration WAV RIFF length is invalid." }
 
             var audioFormat: Int? = null
             var channels: Int? = null
@@ -87,12 +88,12 @@ internal object Pcm16WavReader {
             var dataOffset: Long? = null
             var dataSizeBytes: Long? = null
 
-            while (input.filePointer + 8L <= input.length()) {
+            while (input.filePointer + 8L <= riffEnd) {
                 val chunkId = input.readFourCc()
                 val chunkSize = input.readUInt32()
                 val chunkStart = input.filePointer
-                require(chunkSize <= input.length() - chunkStart) {
-                    "Narration WAV contains a truncated $chunkId chunk."
+                require(chunkSize <= riffEnd - chunkStart) {
+                    "Narration WAV contains a truncated or out-of-bounds $chunkId chunk."
                 }
 
                 when (chunkId) {
@@ -116,7 +117,7 @@ internal object Pcm16WavReader {
                 }
 
                 val nextChunk = chunkStart + chunkSize + (chunkSize % 2L)
-                require(nextChunk <= input.length()) { "Narration WAV chunk padding exceeds the file." }
+                require(nextChunk <= riffEnd) { "Narration WAV chunk padding exceeds the RIFF boundary." }
                 input.seek(nextChunk)
                 if (audioFormat != null && dataOffset != null) break
             }
