@@ -71,6 +71,22 @@ jobs:
           test -s "$stage/test-voice/$lexicon_name"
           echo "Extracted the pinned CI-only LJSpeech model and verified its required files." >> "$GITHUB_STEP_SUMMARY"
 
+          capi_model_name="vits-ljs.tar.bz2"
+          capi_model_url="https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/$capi_model_name"
+          curl --location --fail --silent --show-error --retry 2 --retry-all-errors --retry-delay 5 --connect-timeout 30 --max-time 900 --speed-limit 1024 --speed-time 120 --output "$RUNNER_TEMP/$capi_model_name" "$capi_model_url"
+          test "$(stat -c %s "$RUNNER_TEMP/$capi_model_name")" -eq 109037061
+          capi_model_actual="$(sha256sum "$RUNNER_TEMP/$capi_model_name" | cut -d ' ' -f 1)"
+          echo "$capi_model_actual" > "$stage/vits-ljs.sha256"
+          echo "Downloaded standard VITS C API fixture; archive SHA-256: $capi_model_actual" >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p "$stage/c-api-test-voice"
+          tar -xjf "$RUNNER_TEMP/$capi_model_name" -C "$stage/c-api-test-voice"
+          cp "$RUNNER_TEMP/$capi_model_name" "$stage/$capi_model_name"
+          capi_model_root="$stage/c-api-test-voice/vits-ljs"
+          test -s "$capi_model_root/vits-ljs.onnx"
+          test -s "$capi_model_root/tokens.txt"
+          test -s "$capi_model_root/lexicon.txt"
+          echo "Extracted the official VITS LJSpeech C API example model." >> "$GITHUB_STEP_SUMMARY"
+
       - name: Transfer verified archive and extracted runtime to Windows runner
         uses: actions/upload-artifact@v4
         with:
@@ -144,6 +160,27 @@ jobs:
           $tokens = Join-Path $model.Directory.FullName "tokens.txt"
           if (-not (Test-Path -LiteralPath $tokens -PathType Leaf)) { throw "Extracted LJSpeech tokens.txt is missing." }
           "Verified test voice archive, extracted ONNX model, tokens and lexicon." |
+            Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+
+          $cApiModelArchive = Get-ChildItem -Path $env:RUNNER_TEMP -Filter "vits-ljs.tar.bz2" -File -Recurse |
+            Select-Object -First 1
+          if (-not $cApiModelArchive) { throw "Standard VITS LJSpeech C API model archive was not found." }
+          if ($cApiModelArchive.Length -ne 109037061) { throw "Standard VITS model archive has unexpected byte length: $($cApiModelArchive.Length)" }
+          $cApiModelHashFile = Get-ChildItem -Path $env:RUNNER_TEMP -Filter "vits-ljs.sha256" -File -Recurse |
+            Select-Object -First 1
+          if (-not $cApiModelHashFile) { throw "Standard VITS model hash manifest is missing." }
+          $cApiModelExpected = (Get-Content -LiteralPath $cApiModelHashFile.FullName -Raw).Trim().ToLowerInvariant()
+          $cApiModelActual = (Get-FileHash -LiteralPath $cApiModelArchive.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($cApiModelActual -ne $cApiModelExpected) { throw "Standard VITS model archive changed during artifact transfer." }
+          $cApiModel = Get-ChildItem -Path $env:RUNNER_TEMP -Filter "vits-ljs.onnx" -File -Recurse |
+            Select-Object -First 1
+          if (-not $cApiModel -or $cApiModel.Length -lt 1000000) { throw "Extracted standard VITS LJSpeech model is missing or unexpectedly small." }
+          foreach ($requiredFile in @("tokens.txt", "lexicon.txt")) {
+            if (-not (Test-Path -LiteralPath (Join-Path $cApiModel.Directory.FullName $requiredFile) -PathType Leaf)) {
+              throw "Standard VITS model is missing $requiredFile."
+            }
+          }
+          "Verified standard VITS model archive hash and extracted C API model files." |
             Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
 
       - name: Inventory native DLL import dependencies
@@ -420,13 +457,13 @@ jobs:
           & $env:ComSpec /d /c "`"$compileScriptPath`""
           if ($LASTEXITCODE -ne 0) { throw "MSVC failed to compile the Sherpa C API smoke program." }
 
-          $model = Get-ChildItem -Path $env:RUNNER_TEMP -Filter "en_US-ljspeech-medium.onnx" -File -Recurse |
+          $model = Get-ChildItem -Path $env:RUNNER_TEMP -Filter "vits-ljs.onnx" -File -Recurse |
             Select-Object -First 1
-          $lexicon = Get-ChildItem -Path $env:RUNNER_TEMP -Filter "lexicon-en-us.txt" -File -Recurse |
-            Select-Object -First 1
-          if (-not $model -or -not $lexicon) { throw "Pinned LJSpeech model or lexicon is missing." }
+          if (-not $model) { throw "Standard VITS LJSpeech model is missing." }
           $tokens = Join-Path $model.Directory.FullName "tokens.txt"
-          if (-not (Test-Path -LiteralPath $tokens -PathType Leaf)) { throw "Pinned LJSpeech tokens.txt is missing." }
+          $lexicon = Join-Path $model.Directory.FullName "lexicon.txt"
+          if (-not (Test-Path -LiteralPath $tokens -PathType Leaf)) { throw "Standard VITS tokens.txt is missing." }
+          if (-not (Test-Path -LiteralPath $lexicon -PathType Leaf)) { throw "Standard VITS lexicon.txt is missing." }
 
           $env:PATH = "$libDir;$env:PATH"
           $output = Join-Path $env:RUNNER_TEMP "shadecode-offline-tts-c-api-smoke.wav"
