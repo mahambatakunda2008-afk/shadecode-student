@@ -251,6 +251,7 @@ internal fun DesktopLessonReader(
                 DesktopNarrationSessionState.Idle -> "Offline narration ready."
                 DesktopNarrationSessionState.Preparing -> "Preparing narration…"
                 DesktopNarrationSessionState.Playing -> "Narration playing."
+                DesktopNarrationSessionState.Paused -> "Narration paused."
                 DesktopNarrationSessionState.Stopped -> "Narration stopped."
                 is DesktopNarrationSessionState.Failed -> "Narration failed: ${(narrationState as DesktopNarrationSessionState.Failed).message}"
             },
