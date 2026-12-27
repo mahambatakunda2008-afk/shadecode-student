@@ -16,6 +16,26 @@ import kotlinx.coroutines.withContext
 internal class DesktopNarrationVoicePackRuntimeRegistry(
     private val voiceRoot: Path,
 ) {
+    suspend fun createEngine(
+        runtimeDirectory: Path,
+        temporaryDirectory: Path,
+        defaultVoicePackIdsByLanguage: Map<String, String> = emptyMap(),
+        processRunner: DesktopNarrationProcessRunner = WindowsSherpaCliProcessRunner(),
+        isWindows: Boolean = System.getProperty("os.name").startsWith("Windows", ignoreCase = true),
+    ): DesktopNarrationEngine {
+        val verifiedPacks = loadVerifiedVoicePacks()
+        if (verifiedPacks.isEmpty()) return DesktopNarrationUnavailableEngine
+        return WindowsSherpaCliNarrationEngine(
+            runtimeDirectory = runtimeDirectory,
+            voicePacksDirectory = voiceRoot,
+            temporaryDirectory = temporaryDirectory,
+            voicePacks = verifiedPacks,
+            defaultVoicePackIdsByLanguage = defaultVoicePackIdsByLanguage,
+            processRunner = processRunner,
+            isWindows = isWindows,
+        )
+    }
+
     suspend fun loadVerifiedVoicePacks(): List<DesktopNarrationVoicePack> = withContext(Dispatchers.IO) {
         if (Files.isSymbolicLink(voiceRoot) || !Files.exists(voiceRoot)) {
             return@withContext emptyList()
