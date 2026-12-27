@@ -64,6 +64,6 @@ Do not enable production sync until the authenticated route, IndexedDB operation
 
 ## Current local-write safeguard
 
-The web local attempt writer now uses the IndexedDB store's atomic payload-merge transaction. It rejects an explicitly mismatched account owner and refuses to replace an already-submitted attempt with a stale active snapshot. Regression tests cover both behaviors.
+The web local attempt writer now uses the IndexedDB store's atomic payload-merge transaction. It rejects an explicitly mismatched account owner and treats an already-submitted attempt as immutable, including duplicate submitted writes. Regression tests cover both behaviors.
 
 This is a local terminal-state safeguard only. It does not implement the server-revision compare-and-swap protocol, durable per-snapshot operation IDs, cloud conflict snapshots, or conflict recovery UI. Cross-device attempt sync remains disabled/unreleased until the full client and database release gates above are met.
