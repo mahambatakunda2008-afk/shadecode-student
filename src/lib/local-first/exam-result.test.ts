@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { saveExamResult, type LocalExamResult } from "./exam-result";
+import { saveExamResult, submitExamLocally, type LocalExamResult } from "./exam-result";
 import type { LocalRecord } from "./types";
 
 const mocks = vi.hoisted(() => ({ upsert: vi.fn() }));
@@ -61,6 +61,29 @@ describe("exam result authority and identity", () => {
     }));
 
     const saved = await saveExamResult(server);
+    expect(saved.payload.source).toBe("server");
+    expect(saved.payload.pendingServerMark).toBe(false);
+  });
+
+  it("prevents fresh local deterministic marking from downgrading a server result", async () => {
+    const server = record("server");
+    mocks.upsert.mockImplementation(async (input: { mergePayload: (existing: LocalExamResult | null) => LocalExamResult }) => ({
+      ...server,
+      payload: input.mergePayload(server.payload),
+    }));
+    const saved = await submitExamLocally({
+      userId: "user-1",
+      attemptId: "attempt-1",
+      subject: "Physics",
+      level: "A-Level",
+      questions: [{
+        id: 1, type: "multiple_choice", question: "What is a wave?", options: ["A", "B"],
+        marks: 1, topic: "Waves", modelAnswer: "A",
+      }] as never,
+      answers: [{ questionId: 1, answer: "A", timeSpent: 5 }],
+      timeTaken: 5,
+      submittedAt: "2026-12-27T10:05:00.000Z",
+    });
     expect(saved.payload.source).toBe("server");
     expect(saved.payload.pendingServerMark).toBe(false);
   });
