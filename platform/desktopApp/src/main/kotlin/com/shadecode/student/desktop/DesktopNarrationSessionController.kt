@@ -87,24 +87,20 @@ internal class DesktopNarrationSessionController(
         true
     }
 
-    suspend fun pause(): Boolean {
-        val session = lock.withLock {
-            if (mutableState.value != DesktopNarrationSessionState.Playing) return@withLock null
-            activePlayback
-        } ?: return false
+    suspend fun pause(): Boolean = lock.withLock {
+        if (mutableState.value != DesktopNarrationSessionState.Playing) return@withLock false
+        val session = activePlayback ?: return@withLock false
         session.pause()
         mutableState.value = DesktopNarrationSessionState.Paused
-        return true
+        true
     }
 
-    suspend fun resume(): Boolean {
-        val session = lock.withLock {
-            if (mutableState.value != DesktopNarrationSessionState.Paused) return@withLock null
-            activePlayback
-        } ?: return false
+    suspend fun resume(): Boolean = lock.withLock {
+        if (mutableState.value != DesktopNarrationSessionState.Paused) return@withLock false
+        val session = activePlayback ?: return@withLock false
         session.resume()
         mutableState.value = DesktopNarrationSessionState.Playing
-        return true
+        true
     }
 
     suspend fun stop() {
