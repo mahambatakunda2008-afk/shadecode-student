@@ -20,18 +20,29 @@ int main(int argc, char **argv) {
   config.model.num_threads = 1;
   config.model.debug = 0;
   config.model.provider = "cpu";
+  config.model.vits.noise_scale = 0.667f;
+  config.model.vits.noise_scale_w = 0.8f;
+  config.model.vits.length_scale = 1.0f;
   config.max_num_sentences = 1;
   config.silence_scale = 0.2f;
 
+  fprintf(stderr, "C API smoke: creating TTS engine (config size=%zu).\\n", sizeof(config));
+  fflush(stderr);
   const SherpaOnnxOfflineTts *tts = SherpaOnnxCreateOfflineTts(&config);
+  fprintf(stderr, "C API smoke: create returned %p.\\n", (const void *)tts);
+  fflush(stderr);
   if (tts == NULL) {
     fprintf(stderr, "SherpaOnnxCreateOfflineTts returned NULL.\n");
     return 3;
   }
 
   int exit_code = 0;
+  fprintf(stderr, "C API smoke: reading model metadata.\\n");
+  fflush(stderr);
   const int32_t sample_rate = SherpaOnnxOfflineTtsSampleRate(tts);
   const int32_t speakers = SherpaOnnxOfflineTtsNumSpeakers(tts);
+  fprintf(stderr, "C API smoke: sample_rate=%d speakers=%d.\\n", sample_rate, speakers);
+  fflush(stderr);
   if (sample_rate != 22050 || speakers < 1) {
     fprintf(stderr, "Unexpected model metadata: sample_rate=%d speakers=%d\n",
             sample_rate, speakers);
@@ -45,6 +56,8 @@ int main(int argc, char **argv) {
   generation.speed = 1.0f;
   generation.silence_scale = 0.2f;
 
+  fprintf(stderr, "C API smoke: generating speech.\\n");
+  fflush(stderr);
   const SherpaOnnxGeneratedAudio *audio =
       SherpaOnnxOfflineTtsGenerateWithConfig(
           tts, "Shadecode Student offline narration verification.",
@@ -59,6 +72,8 @@ int main(int argc, char **argv) {
     goto cleanup;
   }
 
+  fprintf(stderr, "C API smoke: generation returned %d samples at %d Hz.\\n", audio->n, audio->sample_rate);
+  fflush(stderr);
   float peak = 0.0f;
   for (int32_t i = 0; i < audio->n; ++i) {
     const float sample = audio->samples[i];
