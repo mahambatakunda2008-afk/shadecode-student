@@ -70,6 +70,19 @@ describe("local exam attempt contract", () => {
     expect(saved.payload.answers).toEqual(submitted.answers);
   });
 
+  it("keeps an already-submitted attempt immutable on duplicate writes", async () => {
+    const submitted = { ...validAttempt(), status: "submitted" as const, submittedAt: "2026-12-27T10:00:00.000Z" };
+    mocks.upsert.mockImplementation(async (input: { mergePayload: (existing: LocalExamAttempt | null) => LocalExamAttempt }) => ({
+      id: "exam_attempt:user-1:exam:test-1",
+      userId: "user-1",
+      payload: input.mergePayload(submitted),
+    }));
+    const duplicate = { ...submitted, answers: [{ questionId: 1, answer: "changed", timeSpent: 9 }] };
+    const saved = await saveExamAttempt("user-1", duplicate);
+    expect(saved.payload.answers).toEqual(submitted.answers);
+    expect(saved.payload.submittedAt).toBe(submitted.submittedAt);
+  });
+
   it("rejects an attempt explicitly owned by another account", async () => {
     await expect(saveExamAttempt("user-1", { ...validAttempt(), userId: "user-2" })).rejects.toThrow("owner does not match");
     expect(mocks.upsert).not.toHaveBeenCalled();
