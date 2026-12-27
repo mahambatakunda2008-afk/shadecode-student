@@ -95,7 +95,7 @@ internal class DesktopNarrationPcmPlayback(
                 stopped = true
                 val output = activeOutput
                 activeOutput = null
-                output?.close()
+                runCatching { output?.close() }
             }
         }
 
