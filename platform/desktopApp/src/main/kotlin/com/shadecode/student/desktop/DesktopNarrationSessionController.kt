@@ -19,16 +19,15 @@ internal sealed interface DesktopNarrationSessionState {
     data object Idle : DesktopNarrationSessionState
     data object Preparing : DesktopNarrationSessionState
     data object Playing : DesktopNarrationSessionState
+    data object Paused : DesktopNarrationSessionState
     data object Stopped : DesktopNarrationSessionState
     data class Failed(val message: String) : DesktopNarrationSessionState
 }
 
 /**
  * Coordinates capability checks, synthesis and app-owned PCM playback.
- *
- * Pause/resume are intentionally not advertised yet: the current playback
- * adapter does not expose a race-safe live device handle. Stop cancels the
- * collecting job; the playback adapter closes its output in its finally block.
+ * Pause gates future chunks and pauses the active output; Stop always releases
+ * a paused gate before cancelling and closing the output.
  */
 internal class DesktopNarrationSessionController(
     private val engine: DesktopNarrationEngine,
@@ -86,6 +85,26 @@ internal class DesktopNarrationSessionController(
             }
         }
         true
+    }
+
+    suspend fun pause(): Boolean {
+        val session = lock.withLock {
+            if (mutableState.value != DesktopNarrationSessionState.Playing) return@withLock null
+            activePlayback
+        } ?: return false
+        session.pause()
+        mutableState.value = DesktopNarrationSessionState.Paused
+        return true
+    }
+
+    suspend fun resume(): Boolean {
+        val session = lock.withLock {
+            if (mutableState.value != DesktopNarrationSessionState.Paused) return@withLock null
+            activePlayback
+        } ?: return false
+        session.resume()
+        mutableState.value = DesktopNarrationSessionState.Playing
+        return true
     }
 
     suspend fun stop() {
