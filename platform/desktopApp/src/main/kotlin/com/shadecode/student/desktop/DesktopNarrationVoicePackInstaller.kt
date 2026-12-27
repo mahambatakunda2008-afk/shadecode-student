@@ -107,6 +107,8 @@ internal class DesktopNarrationVoicePackInstaller(
     private val voiceRoot: Path,
     private val approvedReleases: List<DesktopNarrationVoicePackRelease> =
         DesktopNarrationVoicePackCatalog.allApproved(),
+    private val consentLedger: DesktopNarrationVoicePackConsentLedger =
+        DesktopNarrationVoicePackConsentLedger(voiceRoot.resolve(".consent")),
 ) {
     private companion object { val installMutex = Mutex() }
 
@@ -119,12 +121,7 @@ internal class DesktopNarrationVoicePackInstaller(
         if (approvedReleases.none { it === release && it.releaseEligible }) {
             return@withLock DesktopNarrationVoicePackInstallResult.Failed("This voice pack is not in the trusted release catalogue.")
         }
-        if (!consent.accepted ||
-            consent.packId != release.voice.id ||
-            consent.version != release.version ||
-            consent.licenseId != release.licenseId ||
-            consent.acceptedAtEpochMillis <= 0L
-        ) {
+        if (!consentLedger.hasMatchingAcceptance(release, consent)) {
             return@withLock DesktopNarrationVoicePackInstallResult.Failed("Accept this voice pack's licence before installing it.")
         }
 
