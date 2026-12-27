@@ -6,7 +6,7 @@ import type { CortexUserMemory } from "@/lib/cortex/memory";
 
 export interface CortexMemorySnapshot {
   ownerId: string;
-  updatedAt: number;
+  updatedAt: number | null;
   memory: CortexUserMemory;
 }
 
