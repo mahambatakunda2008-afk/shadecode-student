@@ -141,7 +141,7 @@ export async function saveExamAttempt(userId: string, attempt: LocalExamAttempt)
       if (existing.attemptId !== attempt.attemptId || (existing.userId && existing.userId !== userId)) {
         throw new Error("Exam attempt identity does not match its owner and attempt");
       }
-      if (existing.status === "submitted" && payload.status !== "submitted") return existing;
+      if (existing.status === "submitted") return existing;
       return payload;
     },
   });
