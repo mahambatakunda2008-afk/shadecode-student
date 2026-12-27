@@ -168,6 +168,25 @@ describe("queued offline exam marking", () => {
     expect(mocks.remove).toHaveBeenCalledTimes(1);
   });
 
+  it("does not start queued submissions after the active account changes", async () => {
+    const result = await syncQueuedExamSubmissions("user-1", "access-token", async () => false);
+    expect(result).toEqual({ synced: 0, pending: 1 });
+    expect(mocks.fetchWithTimeout).not.toHaveBeenCalled();
+    expect(mocks.remove).not.toHaveBeenCalled();
+  });
+
+  it("keeps a completed network response queued if the account changes before local finalization", async () => {
+    let checks = 0;
+    const result = await syncQueuedExamSubmissions("user-1", "access-token", async () => {
+      checks += 1;
+      return checks === 1;
+    });
+    expect(result).toEqual({ synced: 0, pending: 1 });
+    expect(mocks.fetchWithTimeout).toHaveBeenCalledTimes(1);
+    expect(mocks.saveExamResult).not.toHaveBeenCalled();
+    expect(mocks.remove).not.toHaveBeenCalled();
+  });
+
   it("does not process records owned by another account", async () => {
     mocks.list.mockResolvedValue([{ ...queued, userId: "user-2", payload: { ...queued.payload, userId: "user-2" } }]);
     const result = await syncQueuedExamSubmissions("user-1", "access-token");
