@@ -54,12 +54,19 @@ export async function getXp(userId: string): Promise<LocalXpState | null> {
  */
 export async function awardXp(userId: string, amount: number, idempotencyKey?: string): Promise<LocalRecord<LocalXpState>> {
   if (!userId) throw new Error("XP requires an authenticated user");
-  const current = await getXp(userId);
-  const next = applyXpReward(current, amount, idempotencyKey);
-  if (current && next === current) {
-    return (await localFirstStore.get<LocalXpState>(xpId(userId)))!;
-  }
-  return localFirstStore.upsert({ id: xpId(userId), entity: "xp", userId, payload: next });
+  // Calculate against the record read inside IndexedDB's readwrite
+  // transaction. Concurrent reward calls therefore build on one another
+  // instead of racing through a separate get-then-upsert sequence.
+  return localFirstStore.upsert({
+    id: xpId(userId),
+    entity: "xp",
+    userId,
+    payload: applyXpReward(null, amount, idempotencyKey),
+    mergePayload: (existing) => {
+      const current = existing as LocalXpState | null;
+      return applyXpReward(current, amount, idempotencyKey);
+    },
+  });
 }
 
 export async function getStreak(userId: string): Promise<LocalStreakState | null> {
