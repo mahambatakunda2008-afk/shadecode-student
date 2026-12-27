@@ -165,7 +165,6 @@ internal class DesktopNarrationPcmPlayback(
                         output.start(chunk.sampleRateHz)
                         synchronized(outputLock) {
                             if (stopped) {
-                                output.close()
                                 throw CancellationException("Narration session was stopped.")
                             }
                             if (paused) output.pause()
