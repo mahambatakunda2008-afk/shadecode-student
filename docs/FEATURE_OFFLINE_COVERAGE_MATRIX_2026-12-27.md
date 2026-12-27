@@ -26,12 +26,12 @@ Status: source inspection of the web client and API routes; no runtime or physic
 
 ## Next bounded implementation gate
 
-The source inspection identifies two high-value gaps to verify before code changes:
+The source audit identified and addressed one concrete gap, and exposed a separate Cortex integration boundary:
 
-- **Study-plan progress call-site audit:** prove local persistence happens before each POST and that failed requests leave a retryable local record. The API already validates plan ownership and merges progress server-side.
-- **Cortex memory call-site audit:** trace every mutation and hydration path through the local helper; add a focused contract test for stale server snapshots and owner isolation if missing.
+- **Study-plan progress reconnect retry:** completion is persisted to IndexedDB before the POST, and failed requests retain the device copy. Previously, the component only retried during initial load or another completion. The reconnect listener now retries the pending snapshot when connectivity returns, verifies the active account still owns the plan, and refreshes the visible completion state. This change is in `ExperienceStudyPlan.tsx`; automated CI has not yet run for this commit.
+- **Cortex memory execution boundary:** `CortexCore` calls `updateMemory` from the server-side Cortex flow. The current `memory.ts` local persistence helpers intentionally require `window`, so those server-side updates cannot write to browser IndexedDB. Existing unit tests cover browser-side local fallback and local-before-network writes, but they do not prove that server-originated memory updates reach the device. This needs an explicit client acknowledgement/snapshot handoff or a separate authenticated client persistence step. Do not pretend the existing helper makes all Cortex memory mutations offline-first.
 
-Do not implement a new generic sync lane until these call-site checks establish the missing behavior and the server contract is explicit.
+Do not add a generic sync lane until the client/server memory contract and conflict semantics are explicit.
 
 ## Evidence reviewed
 
