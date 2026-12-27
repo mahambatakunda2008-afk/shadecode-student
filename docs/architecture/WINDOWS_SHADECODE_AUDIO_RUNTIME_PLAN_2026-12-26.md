@@ -1,7 +1,7 @@
 # Windows Shadecode Audio Runtime Plan
 
 **Decision record:** 2026-12-26  
-**Status:** The TTS-enabled Windows x64 v2.0.4 runtime, model fixture and lexicon are pinned. Linux-side archive verification, Windows dependency inventory, native DLL loading/export checks and actual offline CLI synthesis pass. Direct C API and C++ API model creation both crashed with Windows access violation 0xC0000005 on this pinned package, so the desktop integration route is a local Sherpa CLI subprocess, not the C API DLL. Draft PR #750 adds the provider-neutral desktop engine core, cancellable process runner and strict PCM16 WAV chunk reader; it is not yet merged or wired to lesson UI. No production voice pack, voice-pack installer, or app-owned playback is approved.  
+**Status:** The TTS-enabled Windows x64 v2.0.4 runtime, model fixture and lexicon are pinned. Linux-side archive verification, Windows dependency inventory, native DLL loading/export checks and actual offline CLI synthesis pass. Direct C API and C++ API model creation both crashed with Windows access violation 0xC0000005 on this pinned package, so the desktop integration route is a local Sherpa CLI subprocess, not the C API DLL. Draft PRs #750, #753 and #754 now provide the desktop engine core, bounded PCM playback, a session controller and an honest unavailable-state lesson-reader integration. Windows CI has passed native compilation, MSI/EXE packaging and CI-only MSIX install/launch/uninstall on the latest controller code. No production voice pack or voice-pack installer is approved; narration controls remain unavailable pending production voice approval and physical-device acceptance.  
 **Scope:** Native Windows client in this repository. The dedicated Shadecode Audio SDK remains the long-term product boundary.
 
 ## 1. Decision
@@ -21,7 +21,7 @@ Android currently contains:
 - PCM validation and an app-owned native playback path.
 - A Flite JNI baseline retained as temporary integration evidence.
 
-The desktop client has a provider-neutral request/capability/PCM-stream contract. Draft PR #750 adds a Windows Sherpa CLI engine core that launches the local executable through `ProcessBuilder`, validates the generated WAV, emits bounded PCM16 chunks and cleans temporary files. It does not yet add a voice-pack installer, lesson-screen controls or playback UI. Its Gradle module targets JVM 17 and packages Compose Desktop with MSI/EXE. The Android VITS adapter is not evidence of an approved Shona model pack or Windows integration.
+The desktop client has a provider-neutral request/capability/PCM-stream contract. Draft PR #750 adds a Windows Sherpa CLI engine core that launches the local executable through `ProcessBuilder`, validates the generated WAV, emits bounded PCM16 chunks and cleans temporary files. Stacked PRs #753 and #754 add app-owned Java Sound PCM playback, pause/resume/stop session lifecycle, cancellation and lesson-reader status integration. The reader intentionally has no enabled Listen or transport controls because the app injects a no-approved-voice engine. Its Gradle module targets JVM 17 and packages Compose Desktop with MSI/EXE. The Android VITS adapter is not evidence of an approved Shona model pack or Windows integration.
 
 The Windows feature-parity register must therefore continue to say speech is not integrated until a complete vertical slice exists.
 
@@ -93,8 +93,8 @@ A successful JVM unit test or CI package build alone is not evidence that native
 1. **Completed in CI:** pin and verify the TTS-enabled Windows x64 archive; inventory DLL dependencies; load the native library and check exports; run actual offline CLI synthesis with a pinned CI-only LJSpeech fixture; verify the resulting mono PCM16 WAV. The direct C API and C++ API creation attempts failed with access violation 0xC0000005 and are not used by the app path.
 2. **Implemented in draft PR #750:** apply the sample-rate-aware five-second narration contract and add a CLI-backed engine core with cancellable process execution, voice-pack path validation, strict WAV validation and bounded PCM chunk emission.
 3. Build a trusted local voice-pack manifest/repository and installer. Verify source, checksum, model/runtime compatibility, language/variety declaration, licence terms and explicit user acceptance before a pack is exposed.
-4. Integrate the engine into desktop app services and add app-owned playback with pause, resume, stop and immediate cancellation.
-5. Add lesson-level narration controls, selected-voice/language status and accessibility feedback.
+4. **Implemented in draft PRs #753/#754:** add app-owned playback with pause, resume, stop and immediate cancellation; inject a single-session controller into the desktop lesson reader.
+5. Add a trusted voice-pack catalogue/installer and, only after approval, lesson-level narration controls, selected-voice/language status and accessibility feedback.
 6. Package the CLI runtime's verified dependency closure as an optional local capability; keep large voice models out of the base installer.
 7. Run clean-machine, offline, performance and physical-device acceptance.
 
@@ -265,7 +265,49 @@ The next integration target has been inspected on `feat/windows-narration-cli-en
 
 ### Tracked implementation
 
-Issue [#753](https://github.com/mahambatakunda2008-afk/shadecode-student/issues/753) tracks the end-to-end slice: service injection, app-owned PCM playback, play/pause/resume/stop, cancellation, bounded buffering, lesson-block scoping, UI states, and deterministic lifecycle tests.
+Draft PR [#753](https://github.com/mahambatakunda2008-afk/shadecode-student/pull/753) implements app-owned PCM playback; stacked draft PR [#754](https://github.com/mahambatakunda2008-afk/shadecode-student/pull/754) adds service injection, pause/resume/stop, cancellation, lesson-reader availability status and deterministic lifecycle tests.
 
 **Safety rule:** do not expose an enabled Listen action until a trusted local manifest/installer has verified the voice-pack provenance, hashes, compatibility, language claims, redistribution rights and user acceptance. When no approved pack exists, the lesson reader must clearly report narration as unavailable; it must never fall back silently to cloud or operating-system speech.
 
+
+
+## 15. Windows narration playback and lesson-reader checkpoint (2026-12-27)
+
+Draft PR [#753](https://github.com/mahambatakunda2008-afk/shadecode-student/pull/753) adds the app-owned PCM16 playback adapter:
+- Java Sound output for mono signed PCM16 little-endian audio.
+- Ordered chunk and stable sample-rate validation, exactly-one-final-chunk enforcement, and guaranteed output cleanup.
+- Deterministic tests for byte order, malformed stream ordering, sample-rate changes, missing final chunks and output failures.
+- The pinned Sherpa runtime CI smoke test performs actual synthesis with a CI-only fixture. It does not approve that fixture for product distribution.
+
+Draft PR [#754](https://github.com/mahambatakunda2008-afk/shadecode-student/pull/754), stacked on #753, adds:
+- A single-session controller with observable Unavailable, Idle, Preparing, Playing, Stopped and Failed states.
+- Capability and installed-voice checks before synthesis, with no online or OS speech fallback.
+- Stop cancellation and an explicit active-output close path so a blocked Java Sound write can be released from the caller thread.
+- A regression test that blocks an audio write and verifies that Stop closes the output and releases the session.
+- Injection into the desktop lesson reader. The reader currently reports narration as unavailable because the app injects an explicit no-approved-voice engine.
+
+### Current boundaries and verification
+
+- No Listen button is enabled and no production voice pack is installed.
+- Pause/resume lifecycle and buffering semantics now have deterministic automated coverage; the controls remain unexposed pending physical Windows audio-device acceptance.
+- The latest controller and lesson-reader integration passed Windows CI, including native compilation, MSI/EXE packaging, notification bridge checks, CI-only MSIX validation, and MSIX install/launch/uninstall.
+- Latest Windows Native Foundation run [#52107711698](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/52107711698) passed all steps on head commit `7ed720283a46786618ed5b1aba34c2272d549727`, including shared Kotlin tests, local-storage tests, desktop compilation, MSI/EXE packaging, notification bridge checks, CI-only MSIX validation, MSIX install/launch/uninstall, and artifact uploads.
+- Physical Windows audio-device acceptance, clean-machine runtime redistribution review, and production voice-pack rights/consent checks remain release gates.
+
+**Status:** PCM playback foundation, session lifecycle and honest unavailable-state UI are implemented in draft PRs. Safe pause/resume, approved voice distribution and physical acceptance remain incomplete.
+
+## 16. Narration pause/resume lifecycle and latest verification (2026-12-27)
+
+Draft PR #754 now adds session-level pause/resume:
+- Pausing stops the active Java Sound output and gates subsequent PCM chunks until resumed.
+- Resume restarts the output and releases the chunk gate.
+- Stop releases a paused gate, closes the active output and cancels collection.
+- Controller state now includes Paused, and pause/resume transitions are serialized with Stop under the session lock.
+- Tests cover output pause/resume, stop after pause/resume, and controller state transitions.
+- Audio-device open and close are synchronized to prevent Stop missing a device handle that is still opening.
+
+Verification for head commit `7ed720283a46786618ed5b1aba34c2272d549727`:
+- Windows Native Foundation run [#52107711698](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/52107711698) passed shared Kotlin tests, local-learning storage tests, native desktop compilation, MSI/EXE packaging, notification bridge build and smoke test, CI-only MSIX validation, MSIX install/launch/uninstall, and artifact uploads.
+- Sherpa runtime run [#52107711686](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/52107711686) passed pinned archive/hash/dependency verification, native library load/export checks, and actual synthesis using a CI-only test voice. The test voice is not approved for product distribution.
+
+Automated Windows CI now verifies the controller and packaging path. This is not physical-device acceptance: no pause/resume controls are exposed in the lesson reader, and narration remains unavailable until a production voice pack is approved. Physical Windows audio testing, clean-machine runtime redistribution review, and voice-pack rights/consent approval remain required.

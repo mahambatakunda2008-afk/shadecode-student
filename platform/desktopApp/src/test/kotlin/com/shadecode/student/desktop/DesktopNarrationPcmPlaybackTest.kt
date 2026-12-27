@@ -1,7 +1,16 @@
 package com.shadecode.student.desktop
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -84,6 +93,89 @@ internal class DesktopNarrationPcmPlaybackTest {
     }
 
     @Test
+    fun `stop closes an output blocked in write so the session can finish cancellation`() = runBlocking {
+        val writeEntered = CountDownLatch(1)
+        val writeReleased = CountDownLatch(1)
+        val output = BlockingOutput(writeEntered, writeReleased)
+        val session = DesktopNarrationPcmPlayback(
+            DesktopPcm16AudioOutputFactory { output },
+        ).newSession()
+
+        val job = launch {
+            session.play(flow {
+                emit(DesktopNarrationPcmChunk(0, 16_000, shortArrayOf(1), true))
+            })
+        }
+
+        val entered = withContext(Dispatchers.IO) {
+            writeEntered.await(5, TimeUnit.SECONDS)
+        }
+        assertTrue(entered)
+        session.stop()
+        job.cancelAndJoin()
+
+        assertEquals(1, output.closeCount)
+    }
+
+    @Test
+    fun `pause and resume control the active output and stop releases the session`() = runBlocking {
+        val output = RecordingOutput()
+        val session = DesktopNarrationPcmPlayback(
+            DesktopPcm16AudioOutputFactory { output },
+        ).newSession()
+        val job = launch {
+            session.play(flow {
+                emit(DesktopNarrationPcmChunk(0, 16_000, shortArrayOf(1), false))
+                awaitCancellation()
+            })
+        }
+
+        val entered = withContext(Dispatchers.IO) {
+            output.writeEntered.await(5, TimeUnit.SECONDS)
+            true
+        }
+        assertTrue(entered)
+        session.pause()
+        assertEquals(1, output.pauseCount)
+        session.resume()
+        assertEquals(1, output.resumeCount)
+        session.stop()
+        job.cancelAndJoin()
+        assertEquals(1, output.closeCount)
+    }
+
+    @Test
+    fun `stop while paused releases the gate without writing later chunks`() = runBlocking {
+        val output = RecordingOutput()
+        val session = DesktopNarrationPcmPlayback(
+            DesktopPcm16AudioOutputFactory { output },
+        ).newSession()
+        val releaseSecondChunk = CompletableDeferred<Unit>()
+        val job = launch {
+            session.play(flow {
+                emit(DesktopNarrationPcmChunk(0, 16_000, shortArrayOf(1), false))
+                releaseSecondChunk.await()
+                emit(DesktopNarrationPcmChunk(1, 16_000, shortArrayOf(2), true))
+            })
+        }
+
+        val entered = withContext(Dispatchers.IO) {
+            output.writeEntered.await(5, TimeUnit.SECONDS)
+            true
+        }
+        assertTrue(entered)
+        session.pause()
+        releaseSecondChunk.complete(Unit)
+        delay(50)
+        assertEquals(1, output.writes.size)
+
+        session.stop()
+        job.join()
+        assertEquals(1, output.writes.size)
+        assertEquals(1, output.closeCount)
+    }
+
+    @Test
     fun `closes output when the audio device fails`() = runBlocking {
         val output = RecordingOutput(failOnWrite = true)
         val playback = DesktopNarrationPcmPlayback(DesktopPcm16AudioOutputFactory { output })
@@ -98,6 +190,25 @@ internal class DesktopNarrationPcmPlaybackTest {
         assertEquals(1, output.closeCount)
     }
 
+    private class BlockingOutput(
+        private val writeEntered: CountDownLatch,
+        private val writeReleased: CountDownLatch,
+    ) : DesktopPcm16AudioOutput {
+        var closeCount = 0
+        override fun start(sampleRateHz: Int) = Unit
+        override fun write(pcm16LittleEndian: ByteArray) {
+            writeEntered.countDown()
+            check(writeReleased.await(5, TimeUnit.SECONDS)) { "Timed out waiting for output close." }
+        }
+        override fun pause() = Unit
+        override fun resume() = Unit
+        override fun finish() = Unit
+        override fun close() {
+            closeCount++
+            writeReleased.countDown()
+        }
+    }
+
     private class RecordingOutput(
         private val failOnWrite: Boolean = false,
     ) : DesktopPcm16AudioOutput {
@@ -105,6 +216,9 @@ internal class DesktopNarrationPcmPlaybackTest {
         val writes = mutableListOf<ByteArray>()
         var finishCount = 0
         var closeCount = 0
+        var pauseCount = 0
+        var resumeCount = 0
+        val writeEntered = CountDownLatch(1)
 
         override fun start(sampleRateHz: Int) {
             startedAt += sampleRateHz
@@ -113,10 +227,11 @@ internal class DesktopNarrationPcmPlaybackTest {
         override fun write(pcm16LittleEndian: ByteArray) {
             check(!failOnWrite) { "Simulated audio device failure." }
             writes += pcm16LittleEndian
+            writeEntered.countDown()
         }
 
-        override fun pause() = Unit
-        override fun resume() = Unit
+        override fun pause() { pauseCount++ }
+        override fun resume() { resumeCount++ }
         override fun finish() { finishCount++ }
         override fun close() { closeCount++ }
     }

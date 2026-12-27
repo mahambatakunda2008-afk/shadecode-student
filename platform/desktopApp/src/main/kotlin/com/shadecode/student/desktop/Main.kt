@@ -17,6 +17,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -137,6 +138,13 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
     val progressSyncMutex = remember { Mutex() }
     var networkAdapterAvailable by remember { mutableStateOf<Boolean?>(null) }
     val scope = rememberCoroutineScope()
+    val narrationController = remember(services) {
+        DesktopNarrationSessionController(
+            engine = DesktopNarrationUnavailableEngine,
+            playback = DesktopNarrationPcmPlayback(),
+            scope = scope,
+        )
+    }
     val learnerId = (sessionState as? LearnerSessionState.SignedIn)?.learner?.id
 
     LaunchedEffect(provider) {
@@ -361,6 +369,7 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
                             learnerId = state.learner.id,
                             lesson = selectedLesson!!,
                             localStore = services.localLearningStore,
+                            narrationController = narrationController,
                             onBack = { selectedLesson = null },
                             onProgressChanged = { updatedProgress ->
                                 selectedLesson = selectedLesson?.copy(progress = updatedProgress)

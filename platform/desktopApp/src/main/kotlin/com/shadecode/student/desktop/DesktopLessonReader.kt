@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -148,11 +149,13 @@ internal fun DesktopLessonReader(
     learnerId: String,
     lesson: DesktopLesson,
     localStore: LocalLearningStore,
+    narrationController: DesktopNarrationSessionController,
     onBack: () -> Unit,
     onProgressChanged: (Float) -> Unit,
     onProgressSaved: suspend (LearningProgress) -> Int = { 0 },
 ) {
     val blocks = remember(lesson.blocksJson) { parseDesktopLessonBlocks(lesson.blocksJson) }
+    val narrationState by narrationController.state.collectAsState()
     var currentIndex by remember(learnerId, lesson.id) { mutableIntStateOf(0) }
     var progress by remember(learnerId, lesson.id) { mutableStateOf(lesson.progress.coerceIn(0f, 1f)) }
     var restored by remember(learnerId, lesson.id) { mutableStateOf(false) }
@@ -241,6 +244,19 @@ internal fun DesktopLessonReader(
         Text(
             "Lesson progress: ${(progress * 100).toInt()}% · Section ${if (blocks.isEmpty()) 0 else currentIndex + 1} of ${blocks.size}",
             style = MaterialTheme.typography.labelMedium,
+        )
+        Text(
+            when (narrationState) {
+                DesktopNarrationSessionState.Unavailable -> "Offline narration unavailable: no approved voice pack is installed."
+                DesktopNarrationSessionState.Idle -> "Offline narration ready."
+                DesktopNarrationSessionState.Preparing -> "Preparing narration…"
+                DesktopNarrationSessionState.Playing -> "Narration playing."
+                DesktopNarrationSessionState.Paused -> "Narration paused."
+                DesktopNarrationSessionState.Stopped -> "Narration stopped."
+                is DesktopNarrationSessionState.Failed -> "Narration failed: ${(narrationState as DesktopNarrationSessionState.Failed).message}"
+            },
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.secondary,
         )
         if (blocks.isEmpty()) {
             Text("This lesson has no supported teaching blocks yet.")
