@@ -377,6 +377,84 @@ jobs:
           "WAV: $($bytes.Length) bytes; mono PCM16; $sampleRate Hz; $duration seconds; peak amplitude $maxAmplitude." |
             Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
 
+      - name: Compile and run native Sherpa C API synthesis smoke
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $cApiDll = Get-ChildItem -Path $env:RUNNER_TEMP -Filter "sherpa-onnx-c-api.dll" -File -Recurse |
+            Select-Object -First 1
+          $includeRoot = Get-ChildItem -Path $env:RUNNER_TEMP -Directory -Recurse -Filter "include" |
+            Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName "sherpa-onnx\c-api\c-api.h") } |
+            Select-Object -First 1
+          if (-not $cApiDll -or -not $includeRoot) {
+            throw "Sherpa C API DLL or matching v2.0.4 headers were not found."
+          }
+          $libDir = $cApiDll.Directory.FullName
+          $importLibrary = Join-Path $libDir "sherpa-onnx-c-api.lib"
+          if (-not (Test-Path -LiteralPath $importLibrary -PathType Leaf)) {
+            throw "Sherpa C API import library was not found beside the runtime DLL."
+          }
+
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
+          if (-not (Test-Path -LiteralPath $vswhere)) { throw "vswhere.exe is unavailable." }
+          $vs = & $vswhere -latest -products "*" -property installationPath
+          if (-not $vs) { throw "Visual Studio was not found for the x64 C compiler." }
+          $vcvars = Join-Path $vs "VC\Auxiliary\Build\vcvars64.bat"
+          if (-not (Test-Path -LiteralPath $vcvars)) { throw "vcvars64.bat is missing." }
+
+          $source = Join-Path $env:GITHUB_WORKSPACE "scripts/windows/sherpa_tts_c_api_smoke.c"
+          if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "C API smoke source is missing." }
+          $exe = Join-Path $env:RUNNER_TEMP "sherpa-tts-c-api-smoke.exe"
+          $compileScriptPath = Join-Path $env:RUNNER_TEMP "compile-sherpa-c-api-smoke.cmd"
+          $compileScript = @"
+          @echo off
+          call "$vcvars" >nul
+          if errorlevel 1 exit /b %errorlevel%
+          cl /nologo /W4 /I"$($includeRoot.FullName)" "$source" /Fe"$exe" /link /LIBPATH:"$libDir" sherpa-onnx-c-api.lib
+          exit /b %errorlevel%
+          "@
+          Set-Content -LiteralPath $compileScriptPath -Value $compileScript -Encoding ascii
+          & $env:ComSpec /d /c "`"$compileScriptPath`""
+          if ($LASTEXITCODE -ne 0) { throw "MSVC failed to compile the Sherpa C API smoke program." }
+
+          $model = Get-ChildItem -Path $env:RUNNER_TEMP -Filter "en_US-ljspeech-medium.onnx" -File -Recurse |
+            Select-Object -First 1
+          $lexicon = Get-ChildItem -Path $env:RUNNER_TEMP -Filter "lexicon-en-us.txt" -File -Recurse |
+            Select-Object -First 1
+          if (-not $model -or -not $lexicon) { throw "Pinned LJSpeech model or lexicon is missing." }
+          $tokens = Join-Path $model.Directory.FullName "tokens.txt"
+          if (-not (Test-Path -LiteralPath $tokens -PathType Leaf)) { throw "Pinned LJSpeech tokens.txt is missing." }
+
+          $env:PATH = "$libDir;$env:PATH"
+          $output = Join-Path $env:RUNNER_TEMP "shadecode-offline-tts-c-api-smoke.wav"
+          & $exe $model.FullName $tokens $lexicon.FullName $output
+          if ($LASTEXITCODE -ne 0) { throw "Native Sherpa C API synthesis failed with exit code $LASTEXITCODE." }
+          if (-not (Test-Path -LiteralPath $output -PathType Leaf)) { throw "Native Sherpa C API did not create a WAV." }
+          $bytes = [System.IO.File]::ReadAllBytes($output)
+          if ($bytes.Length -lt 1024) { throw "C API WAV output is unexpectedly small." }
+          $ascii = [System.Text.Encoding]::ASCII
+          if ($ascii.GetString($bytes, 0, 4) -ne "RIFF" -or $ascii.GetString($bytes, 8, 4) -ne "WAVE") {
+            throw "C API output is not a RIFF/WAVE file."
+          }
+          $channels = [BitConverter]::ToUInt16($bytes, 22)
+          $sampleRate = [BitConverter]::ToUInt32($bytes, 24)
+          $bitsPerSample = [BitConverter]::ToUInt16($bytes, 34)
+          if ($channels -ne 1 -or $sampleRate -ne 22050 -or $bitsPerSample -ne 16) {
+            throw "C API WAV format mismatch: channels=$channels rate=$sampleRate bits=$bitsPerSample."
+          }
+          "Native Sherpa C API model initialization and synthesis passed." |
+            Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "C API WAV: $($bytes.Length) bytes; mono PCM16; $sampleRate Hz." |
+            Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+
+      - name: Upload C API generated TTS smoke WAV
+        uses: actions/upload-artifact@v4
+        with:
+          name: sherpa-windows-c-api-tts-smoke-wav
+          path: ${{ runner.temp }}/shadecode-offline-tts-c-api-smoke.wav
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Upload generated TTS smoke WAV
         uses: actions/upload-artifact@v4
         with:
