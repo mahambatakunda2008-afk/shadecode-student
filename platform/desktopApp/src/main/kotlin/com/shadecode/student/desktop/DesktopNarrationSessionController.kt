@@ -37,6 +37,7 @@ internal class DesktopNarrationSessionController(
 ) {
     private val lock = Mutex()
     private var activeJob: Job? = null
+    private var activePlayback: DesktopNarrationPcmPlayback.Session? = null
     private val mutableState = MutableStateFlow<DesktopNarrationSessionState>(
         if (engine.capabilities().let { it.offline && it.installedVoicePackIds.isNotEmpty() }) {
             DesktopNarrationSessionState.Idle
@@ -56,12 +57,14 @@ internal class DesktopNarrationSessionController(
         }
 
         mutableState.value = DesktopNarrationSessionState.Preparing
+        val playbackSession = playback.newSession()
+        activePlayback = playbackSession
         activeJob = scope.launch {
             val sessionJob = currentCoroutineContext()[Job]
             try {
                 val stream = engine.synthesize(request)
                 mutableState.value = DesktopNarrationSessionState.Playing
-                playback.play(stream)
+                playbackSession.play(stream)
                 mutableState.value = DesktopNarrationSessionState.Stopped
             } catch (cancelled: CancellationException) {
                 mutableState.value = DesktopNarrationSessionState.Stopped
@@ -74,7 +77,10 @@ internal class DesktopNarrationSessionController(
             } finally {
                 withContext(NonCancellable) {
                     lock.withLock {
-                        if (activeJob === sessionJob) activeJob = null
+                        if (activeJob === sessionJob) {
+                            activeJob = null
+                            activePlayback = null
+                        }
                     }
                 }
             }
@@ -83,9 +89,10 @@ internal class DesktopNarrationSessionController(
     }
 
     suspend fun stop() {
-        val job = lock.withLock { activeJob }
-        job?.cancel()
-        job?.join()
+        val pair = lock.withLock { activeJob to activePlayback }
+        pair.second?.stop()
+        pair.first?.cancel()
+        pair.first?.join()
         if (mutableState.value != DesktopNarrationSessionState.Unavailable) {
             mutableState.value = DesktopNarrationSessionState.Stopped
         }
