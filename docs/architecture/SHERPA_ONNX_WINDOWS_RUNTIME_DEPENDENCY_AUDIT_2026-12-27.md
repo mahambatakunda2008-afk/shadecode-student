@@ -8,9 +8,9 @@
 
 ## Result
 
-The current CI spike proves that the pinned `sherpa-onnx-c-api.dll` loads on the GitHub Windows 2022 x64 runner and exposes the four required offline-TTS C API symbols. The downloaded CI artifact was also inspected locally at the PE import-table level.
+The current CI spike proves that the pinned `sherpa-onnx-c-api.dll` loads on the GitHub Windows 2022 x64 runner and exposes the required offline-TTS C API symbols. The upstream offline CLI also initializes the pinned LJSpeech test model and generates a valid non-silent WAV on Windows.
 
-This is a static import-table inventory, not a complete runtime trace. It does not prove that every optional provider/plugin is loaded, that a voice model initializes, or that synthesis/playback succeeds.
+Separate direct C API and Sherpa C++ API wrapper model-creation attempts crashed with Windows access violation 0xC0000005, even though the version/export checks and CLI synthesis pass. The C API/C++ API path is therefore not accepted for application integration with this pinned package. The verified desktop fallback is a local CLI subprocess. The PE import-table inventory remains static, not a complete runtime trace.
 
 ## DLL and executable inventory
 
@@ -55,9 +55,9 @@ The test passed on PR head `b7d05a7287d250329a7347467f656ec66f4bcadc` in run [#5
 
 - The C API DLL requires `onnxruntime.dll` in its load path. The pinned archive supplies it.
 - Keep `onnxruntime_providers_shared.dll` with the ONNX Runtime distribution unless a later model-initialization test proves it is unnecessary for the selected execution provider.
-- The current probe sets the DLL search directory to the C API DLL's directory. A future packaged application must stage the complete required runtime set in a controlled application-owned directory and test the exact packaged launch path.
-- Do not copy only `sherpa-onnx-c-api.dll` into the application.
-- The archive also contains command-line tools and C++ API files that are not automatically required by the planned C API integration. Do not ship them by default without a product need.
+- The verified CLI runs from `bin/sherpa-onnx-offline-tts.exe` and imports `onnxruntime.dll`; keep `onnxruntime_providers_shared.dll` alongside the executable pending clean-machine dynamic-load validation.
+- A future packaged application should stage the CLI executable and its verified dependency closure in `%LOCALAPPDATA%/Shadecode/Student/speech-engine/windows-x64`, then test the exact packaged launch path.
+- Do not copy only one runtime DLL into the application. Do not ship the C API or C++ API DLLs for the CLI fallback; direct model creation through those APIs is not verified.
 
 ## Licence and provenance boundary
 
@@ -68,13 +68,13 @@ This runtime licence review is separate from the voice-pack rights review. Model
 ## Remaining release gates
 
 - Add a deterministic Windows check for the expected DLL set and hashes, not just the C API DLL.
-- Exercise actual model initialization and one short synthesis using a test voice whose complete redistribution chain is verified.
-- Observe dynamically loaded dependencies during initialization/inference.
+- The actual CLI model initialization and synthesis smoke now passes with the CI-only LJSpeech fixture; direct C API/C++ API model creation is a known failure on this pinned package and must not be used without a fix.
+- Observe dynamically loaded CLI dependencies during model inference.
 - Test the exact MSI/EXE/MSIX staging layout on a clean Windows machine without developer tools or separately installed speech packages.
-- Verify offline synthesis, cancellation, resource release, audio playback, cold-start latency, peak memory and package footprint.
+- Integrate and verify the app's CLI process lifecycle, cancellation, temporary-file cleanup, PCM streaming, playback, cold-start latency, peak memory and package footprint.
 - Complete native Windows physical-device acceptance.
 
-**Conclusion:** the pinned Sherpa-ONNX v2.0.4 Windows x64 shared-MT runtime is loadable in CI and its immediate static DLL dependencies are identified. It is not yet an integrated, self-contained, model-backed or release-approved Shadecode narration feature.
+**Conclusion:** the pinned Sherpa-ONNX v2.0.4 Windows x64 shared-MT package is usable for CI-verified offline CLI synthesis, and its immediate static DLL dependencies are identified. The direct C API/C++ API creation path crashes on this package. Draft PR #750 adds a CLI-backed desktop engine core, but the voice-pack installer, lesson UI, app-owned playback, clean-machine packaging and production voice rights remain unverified.
 
 ## CI-only model candidate licensing screen (2026-12-27)
 
@@ -100,7 +100,7 @@ The first model candidate must be a test fixture only; it must not be bundled in
   - 67,169,893 bytes
   - SHA-256: 3dfb4b759d8be032a4903a9538d128b0fda2a06ab1de6cbc2d93a97e2dd83dba
 - The model is a single-speaker US English test fixture. It is not a Zimbabwean English, Shona or isiNdebele voice and must not be presented as one.
-- Used only in CI run #52093147164 on 2026-12-27. The pinned Windows x64 runtime initialized this model and generated a non-silent 2.9257-second WAV (mono PCM16, 22,050 Hz). The generated audio artifact is retained for 14 days (artifact ID 17969930472). The model and lexicon remain test-only and are not added to the application package.
+- Used only in CI runs #52093147164 and #52096185248, and again in stacked PR #750 run #52097028796. The pinned Windows x64 runtime initialized this model and generated non-silent WAV output (mono PCM16, 22,050 Hz). The inspected sample was 2.9257 seconds; artifact 17969930472 retains the original output for 14 days. The model and lexicon remain test-only and are not added to the application package.
 - Sources:
   - https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/medium
   - https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/ljspeech/medium/MODEL_CARD
