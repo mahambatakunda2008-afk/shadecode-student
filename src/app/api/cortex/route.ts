@@ -1,4 +1,5 @@
 import { CortexCore } from "@/lib/cortex/core";
+import { mapCortexMemoryRow } from "@/lib/cortex/memory";
 import { resolveUserSystemCurriculum } from "@/lib/curriculum/user-resolution";
 import fs from 'fs';
 import path from 'path';
@@ -179,13 +180,45 @@ export async function POST(req: Request) {
     );
     const authorization = req.headers.get("authorization") ?? "";
     const accessToken = authorization.match(/^Bearer\s+(.+)$/i)?.[1];
-    return Response.json(await CortexCore({
+    const result = await CortexCore({
       userId: validatedUserId,
       accessToken,
       type: validatedType as any,
       payload: validatedPayload,
       curriculum: curriculum.context ?? null,
-    }));
+    });
+
+    // The core runs on the server, so its browser IndexedDB writes are
+    // intentionally unavailable. Return the committed owner-scoped database
+    // snapshot for the authenticated client to persist on this device.
+    try {
+      const admin = getSupabaseAdmin();
+      const { data: memoryRow, error: memoryError } = await admin
+        .from("cortex_memory")
+        .select("*")
+        .eq("user_id", validatedUserId)
+        .maybeSingle();
+      if (memoryError) throw memoryError;
+      if (memoryRow?.updated_at) {
+        return Response.json({
+          ...result,
+          memorySnapshot: {
+            ownerId: validatedUserId,
+            updatedAt: Date.parse(memoryRow.updated_at),
+            memory: mapCortexMemoryRow(memoryRow as Record<string, any>),
+          },
+        });
+      }
+    } catch (memoryError) {
+      // Memory hydration is enrichment. Never discard a valid learning answer
+      // because the optional device snapshot could not be assembled.
+      log.cortexFailure({
+        stage: "memory_snapshot_response",
+        error: memoryError instanceof Error ? memoryError.message : "memory_snapshot_unavailable",
+        userId: validatedUserId,
+      });
+    }
+    return Response.json(result);
   } catch (err: any) {
     log.cortexFailure({ stage: "CortexCore", error: err.message || "Cortex failure", userId: body?.userId });
     return Response.json({ error: err.message || "Cortex failure" }, { status: 500 });
