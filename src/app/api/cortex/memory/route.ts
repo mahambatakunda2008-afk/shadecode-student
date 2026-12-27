@@ -5,33 +5,31 @@ import { generateLearningInsight, generateRecommendation } from "@/lib/cortex/me
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: Request) {
+export async function GET() {
   try {
     const supabase = await createSupabaseServerClient();
     const { data: { user }, error: authError } = await supabase.auth.getUser();
     if (authError || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const memory = await getMemory(user.id);
-    
-    // Generate insights if not already cached
+    const [memory, versionResult] = await Promise.all([
+      getMemory(user.id),
+      supabase.from("cortex_memory").select("updated_at").eq("user_id", user.id).maybeSingle(),
+    ]);
+    if (versionResult.error) {
+      console.error("[api/cortex/memory] unable to read snapshot version:", versionResult.error);
+      return NextResponse.json({ error: "Memory version unavailable" }, { status: 503 });
+    }
+    const updatedAt = versionResult.data?.updated_at
+      ? Date.parse(versionResult.data.updated_at)
+      : null;
+
     const learningInsight = memory.learningInsight || await generateLearningInsight(user.id);
     const recommendationInsight = memory.recommendationInsight || await generateRecommendation(user.id);
 
     return NextResponse.json({
-      memory: {
-        streak: memory.streak,
-        longestStreak: memory.longestStreak,
-        totalStudySessions: memory.totalStudySessions,
-        totalStudyTimeMinutes: memory.totalStudyTimeMinutes,
-        averageSessionDuration: memory.averageSessionDuration,
-        totalLessonsCompleted: memory.totalLessonsCompleted,
-        frequentlyStudiedSubjects: memory.frequentlyStudiedSubjects,
-        strongSubjects: memory.strongSubjects,
-        weakSubjects: memory.weakSubjects,
-        preferredStudyHours: memory.preferredStudyHours,
-        averageExamScore: memory.averageExamScore,
-        lastStudyDate: memory.lastStudyDate,
-      },
+      ownerId: user.id,
+      updatedAt: Number.isFinite(updatedAt) ? updatedAt : null,
+      memory,
       insights: {
         learning: learningInsight,
         recommendation: recommendationInsight,
