@@ -14,6 +14,24 @@ import kotlin.test.assertTrue
 
 internal class WindowsSherpaCliNarrationEngineTest {
     @Test
+    fun `wav chunks cannot extend beyond the declared riff boundary`() {
+        val workspace = TestWorkspace()
+        try {
+            val wav = workspace.root.resolve("out-of-bounds.wav")
+            writePcm16Wav(wav, sampleRateHz = 8_000, durationSeconds = 1)
+            val bytes = Files.readAllBytes(wav)
+            ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).putInt(4, 36)
+            Files.write(wav, bytes)
+
+            assertFailsWith<IllegalArgumentException> {
+                Pcm16WavReader.chunks(wav, expectedSampleRateHz = 8_000).toList()
+            }
+        } finally {
+            workspace.close()
+        }
+    }
+
+    @Test
     fun `synthesis emits ordered five second bounded chunks and deletes temporary wav`() = runBlocking {
         val workspace = TestWorkspace()
         try {
