@@ -221,3 +221,35 @@ No Shona voice pack is approved for Shadecode Student yet. The following public 
 - Do not use the sna-f5-tts non-commercial model in a commercial Shadecode product.
 - Prefer a small, locally runnable Shona model trained or licensed from explicitly consented Zimbabwean speech, with dialect labels and code-switch evaluation. A Karanga-capable voice is especially relevant for the Masvingo pilot, but must not be presented as representative of all Shona speakers.
 - No Shona voice model, training data, contributor recording or external API is included in the current desktop engine PR.
+
+
+## 13. Desktop engine implementation and validation checkpoint (2026-12-27)
+
+Draft PR #750 now contains the first Windows desktop engine implementation:
+- Provider-neutral request, capability and bounded PCM16 stream contracts.
+- A Windows x64 Sherpa CLI adapter that invokes the local executable through `ProcessBuilder`, without a shell or cloud/OS speech fallback.
+- Voice-pack eligibility based on the presence of the declared model, token and lexicon files beneath the configured local voice-pack directory.
+- Bounded process execution with coroutine cancellation and timeout handling.
+- Strict mono PCM16 WAV parsing, sample-rate checks, silent-output rejection, ordered chunks of at most five seconds, and temporary-file cleanup.
+- A regression test rejecting WAV chunks whose payload or padding extends beyond the RIFF-declared container boundary.
+
+### Verified hosted CI on implementation commit
+
+Implementation commit `358f109f547b27e6f2421b97da2376191d6e8b99` passed:
+- Windows Native Foundation run [#52097556185](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/52097556185): shared Kotlin tests, Windows local-learning storage tests, desktop compilation, MSI/EXE packaging, notification bridge build and smoke test, unsigned MSIX validation, and MSIX install/launch/uninstall.
+- General CI run [#52097556180](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/52097556180): typecheck, lint, tests and production build. Seven database-contract jobs were skipped by branch/event conditions and were not executed on this feature PR.
+- Windows Store MSIX run [#52097556173](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/52097556173): completed successfully.
+- Sherpa runtime run [#52097556179](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/52097556179): pinned archive/hash verification, dependency inventory, DLL load/export checks, CI-only CLI model synthesis and WAV artifact upload.
+
+The subsequent documentation-only commit `4117d3115365d0fb3ea998086346755ca7008ee7` caused the repository workflows to run again against the updated PR head. The MSIX and Sherpa workflows have passed; General CI and Windows Native Foundation are being revalidated on that documentation commit.
+
+### Remaining engineering gates
+
+- The engine is not yet instantiated by the desktop app services.
+- The lesson reader has no Listen, pause, resume or stop controls and no app-owned PCM playback path.
+- No production voice pack or voice-pack installer is approved. LJSpeech remains a CI-only English fixture.
+- No Shona/isiNdebele language-quality or rights approval exists.
+- The runtime dependency closure still needs clean-machine redistribution review.
+- Physical Windows acceptance remains outstanding.
+
+**Status:** engine-core implementation and hosted packaging/synthesis checks are complete for this slice. Lesson integration, app-owned playback, approved voice-pack distribution and physical acceptance remain separate release gates.
