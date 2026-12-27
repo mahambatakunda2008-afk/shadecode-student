@@ -85,6 +85,9 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 20
     steps:
+      - name: Checkout repository for native C API smoke source
+        uses: actions/checkout@v4
+
       - name: Download verified upstream archive
         uses: actions/download-artifact@v4
         with:
