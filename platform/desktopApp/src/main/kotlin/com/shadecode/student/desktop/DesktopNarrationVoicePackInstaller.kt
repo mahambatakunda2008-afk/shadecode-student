@@ -103,6 +103,8 @@ internal sealed interface DesktopNarrationVoicePackInstallResult {
  * Installs only a user-selected local ZIP matching a trusted, pinned release.
  * This class intentionally has no network client or URL downloader.
  */
+internal object DesktopNarrationVoicePackStorageLock { val mutex = Mutex() }
+
 internal class DesktopNarrationVoicePackInstaller(
     private val voiceRoot: Path,
     private val approvedReleases: List<DesktopNarrationVoicePackRelease> =
@@ -110,14 +112,12 @@ internal class DesktopNarrationVoicePackInstaller(
     private val consentLedger: DesktopNarrationVoicePackConsentLedger =
         DesktopNarrationVoicePackConsentLedger(voiceRoot.resolve(".consent")),
 ) {
-    private companion object { val installMutex = Mutex() }
-
     suspend fun install(
         release: DesktopNarrationVoicePackRelease,
         selectedArchive: Path,
         consent: DesktopNarrationVoicePackConsent,
     ): DesktopNarrationVoicePackInstallResult = withContext(Dispatchers.IO) {
-        installMutex.withLock {
+        DesktopNarrationVoicePackStorageLock.mutex.withLock {
         if (approvedReleases.none { it === release && it.releaseEligible }) {
             return@withLock DesktopNarrationVoicePackInstallResult.Failed("This voice pack is not in the trusted release catalogue.")
         }
