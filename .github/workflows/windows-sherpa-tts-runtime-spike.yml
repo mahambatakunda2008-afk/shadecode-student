@@ -1,6 +1,9 @@
 name: Windows Sherpa-ONNX TTS runtime spike
 
 on:
+  push:
+    branches:
+      - feat/windows-tts-synthesis-smoke
   pull_request:
     paths:
       - ".github/workflows/windows-sherpa-tts-runtime-spike.yml"
