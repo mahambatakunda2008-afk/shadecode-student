@@ -77,6 +77,7 @@ jobs:
           test "$(stat -c %s "$RUNNER_TEMP/$capi_model_name")" -eq 109037061
           capi_model_actual="$(sha256sum "$RUNNER_TEMP/$capi_model_name" | cut -d ' ' -f 1)"
           echo "$capi_model_actual" > "$stage/vits-ljs.sha256"
+          echo "C API VITS LJSpeech archive SHA-256: $capi_model_actual"
           echo "Downloaded standard VITS C API fixture; archive SHA-256: $capi_model_actual" >> "$GITHUB_STEP_SUMMARY"
           mkdir -p "$stage/c-api-test-voice"
           tar -xjf "$RUNNER_TEMP/$capi_model_name" -C "$stage/c-api-test-voice"
@@ -467,7 +468,9 @@ jobs:
 
           $env:PATH = "$libDir;$env:PATH"
           $output = Join-Path $env:RUNNER_TEMP "shadecode-offline-tts-c-api-smoke.wav"
-          & $exe $model.FullName $tokens $lexicon.FullName $output
+          $nativeArgs = @($model.FullName, $tokens, $lexicon, $output)
+          Write-Host ("C API native arguments: " + ($nativeArgs -join " | "))
+          & $exe @nativeArgs
           if ($LASTEXITCODE -ne 0) { throw "Native Sherpa C API synthesis failed with exit code $LASTEXITCODE." }
           if (-not (Test-Path -LiteralPath $output -PathType Leaf)) { throw "Native Sherpa C API did not create a WAV." }
           $bytes = [System.IO.File]::ReadAllBytes($output)
