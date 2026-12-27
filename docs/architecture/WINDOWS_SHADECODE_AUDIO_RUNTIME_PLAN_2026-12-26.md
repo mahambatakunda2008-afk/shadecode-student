@@ -1,7 +1,7 @@
 # Windows Shadecode Audio Runtime Plan
 
 **Decision record:** 2026-12-26  
-**Status:** A TTS-enabled Windows x64 upstream artifact is pinned. Direct downloads from hosted Windows runners were cancelled at both 30- and 60-minute job limits before checksum verification. The smoke workflow now downloads, verifies, and extracts the archive on a Linux runner, transfers both the original archive and extracted runtime as a short-lived CI artifact, then independently re-verifies the archive and extracted DLL presence on Windows before native loading/export checks. This avoids spending the Windows runner's time on the slow archive decompression step. Dependency packaging and voice-pack selection remain under investigation. No Windows speech implementation is integrated.  
+**Status:** A TTS-enabled Windows x64 upstream artifact is pinned. Direct downloads from hosted Windows runners were cancelled at both 30- and 60-minute job limits before checksum verification. The smoke workflow now downloads, verifies, and extracts the archive on a Linux runner, transfers both the original archive and extracted runtime as a short-lived CI artifact, then independently re-verifies the archive and extracted DLL presence on Windows before native loading/export checks. This avoids spending the Windows runner's time on the slow archive decompression step. Runtime DLL loading and dependency inventory now pass on Windows x64. A separate CI-only LJSpeech model and lexicon have been pinned for an actual synthesis smoke test; that test is pending current-head workflow validation. No Windows speech implementation is integrated, and no production voice pack is approved.  
 **Scope:** Native Windows client in this repository. The dedicated Shadecode Audio SDK remains the long-term product boundary.
 
 ## 1. Decision
@@ -92,7 +92,7 @@ A successful JVM unit test or CI package build alone is not evidence that native
 
 1. Build a minimal Windows x64 runtime spike against the official TTS-enabled Sherpa-ONNX distribution; verify the pinned archive checksum, native DLL loading, ABI compatibility and required TTS exports. Direct downloads from hosted Windows runners were cancelled at the 30- and 60-minute job limits. The workflow now fetches the official asset on a Linux runner with a bounded transfer, checks the exact byte length and SHA-256, transfers it through a one-day CI artifact, then transfers both the original archive and extracted Windows runtime. Windows rechecks the archive length and SHA-256 and confirms the extracted DLL is present before native loading; extraction itself is performed on Linux to avoid the slow Windows decompression step. This initial spike does not verify model loading, synthesis, playback, full dependency closure or clean-machine packaging.
 2. Define and test the provider-neutral desktop narration request, capability and bounded PCM stream contract. **Implemented as a contract and unit tests only; no provider or UI is connected.**
-3. Complete the binary dependency/licence inventory for the exact runtime archive and select a voice pack only after its weights, lexicon, tokens, source checkpoint and redistribution terms are independently verified. Do not select a language model based only on its marketing label.
+3. Complete the binary dependency/licence inventory for the exact runtime archive and screen model provenance/licences. A CI-only LJSpeech test voice is pinned for synthesis validation; the Lessac/Blizzard model is excluded from commercial use without separate permission. This does not approve any production or Shona/Ndebele voice pack.
 4. Integrate native runtime loading and bounded PCM synthesis.
 5. Add app-owned playback and cancellation.
 6. Add lesson-level controls and accessibility feedback.
@@ -133,7 +133,7 @@ A dedicated GitHub Actions workflow now verifies the official upstream Windows x
 - Upstream release asset SHA-256: `111d4a471e049b65137bef589837f4fdcab4d4732cc4e4a7f2412f16063d41bc`
 - Workflow: [Windows Sherpa-ONNX TTS runtime spike](../../.github/workflows/windows-sherpa-tts-runtime-spike.yml)
 
-The workflow downloads the pinned archive on a Linux runner, verifies its exact byte length and SHA-256, transfers the verified bytes through a short-lived CI artifact, then re-verifies the archive and confirms the extracted DLL on a Windows 2022 x64 runner. Extraction is done on Linux to avoid slow Windows decompression. Windows then loads the C API DLL and checks for the offline TTS create/generate/destroy exports. It does not download a model, synthesize speech, validate audio playback, or prove clean consumer-machine packaging. Those remain subsequent gates.
+The workflow downloads the pinned runtime archive on Linux, verifies its exact byte length and SHA-256, extracts it, and transfers it through a short-lived CI artifact. It also downloads and verifies a CI-only LJSpeech voice archive and English lexicon. On Windows 2022 x64 it re-verifies the runtime/model/lexicon hashes, audits DLL dependencies, loads the C API DLL and checks required exports, then invokes the upstream offline TTS executable to generate a WAV and checks its PCM format and non-silent samples. This still does not validate app-owned playback, the desktop adapter, a production voice pack, or clean consumer-machine packaging.
 
 
 ## 10. Windows runtime packaging trade-off
@@ -153,3 +153,32 @@ Sources:
 - Upstream Windows x64 prebuilt library matrix: https://k2-fsa.github.io/sherpa/onnx/install/windows/generated/download/windows_x64.html
 - Upstream Windows build configuration and dependency notes: https://github.com/k2-fsa/sherpa/blob/master/docs/source/onnx/install/windows/tpl/build-cpu.rst
 - Upstream v2.0.4 release: https://github.com/k2-fsa/sherpa-onnx/releases/tag/v2.0.4
+
+## 11. CI-only actual synthesis smoke test (2026-12-27)
+
+The Windows runtime workflow now has a second stage beyond DLL loading: it downloads a pinned English test voice and lexicon on the Linux fetch runner, verifies their exact sizes and SHA-256 digests, extracts the model, and transfers the test payload to Windows through a short-lived Actions artifact.
+
+Pinned test inputs:
+- Model archive: vits-piper-en_US-ljspeech-medium.tar.bz2
+- Model archive size: 67,169,893 bytes
+- Model archive SHA-256: 3dfb4b759d8be032a4903a9538d128b0fda2a06ab1de6cbc2d93a97e2dd83dba
+- Lexicon: lexicon-en-us.txt
+- Lexicon size: 6,305,773 bytes
+- Lexicon SHA-256: 8b67ae549a465eee78f92ecb74644ad90c3c58ce65f19c68baf85878a10ef73a
+
+On Windows, the workflow is designed to:
+1. Re-verify the model archive and lexicon hashes.
+2. Locate the extracted ONNX model, token file and TTS executable.
+3. Run Sherpa-ONNX offline synthesis with one CPU thread and an explicit English lexicon.
+4. Parse the generated WAV header and PCM data, requiring mono 16-bit PCM at 22,050 Hz, a bounded non-empty duration and non-zero audio samples.
+5. Upload the generated WAV as a short-lived CI artifact for inspection.
+
+The voice is a single-speaker US English engineering fixture. Its model repository declares MIT and its per-voice model card identifies LJ Speech as public domain; the LJ Speech dataset source itself states that the audio, text and annotations are public domain. The fixture is not a Zimbabwean English, Shona or isiNdebele voice. It is not included in any Student installer or product manifest.
+
+The model/lexicon workflow is committed, but no synthesis pass is claimed until the current-head Windows workflow completes. A successful CLI synthesis run proves model initialization and waveform generation on the hosted Windows runner only. It does not prove the app's native adapter, playback, performance on learner hardware, offline pack installation UX, or production voice-pack rights.
+
+Sources:
+- https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/medium
+- https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/ljspeech/medium/MODEL_CARD
+- https://keithito.com/LJ-Speech-Dataset/
+- https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models
