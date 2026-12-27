@@ -91,6 +91,33 @@ internal class DesktopNarrationVoicePackInstallerTest {
         assertFalse(Files.exists(fixture.root.resolve(unreviewed.voice.id)))
     }
 
+    @Test
+    fun `licence acceptance survives ledger recreation and remains bound to release hashes`() {
+        val fixture = fixture()
+        val reloaded = DesktopNarrationVoicePackConsentLedger(fixture.root.resolve(".consent"))
+        assertTrue(reloaded.hasMatchingAcceptance(fixture.release, fixture.consent))
+        assertFalse(reloaded.hasMatchingAcceptance(
+            fixture.release.copy(licenseUrl = "https://example.org/changed-license"),
+            fixture.consent,
+        ))
+    }
+
+    @Test
+    fun `revoked licence acceptance cannot authorize installation`() {
+        val fixture = fixture()
+        assertTrue(fixture.ledger.revoke(fixture.release.voice.id, fixture.release.version))
+        assertFalse(fixture.ledger.hasMatchingAcceptance(fixture.release, fixture.consent))
+    }
+
+    @Test
+    fun `tampered consent record cannot authorize installation`() {
+        val fixture = fixture()
+        val record = fixture.root.resolve(".consent/test-voice-1.0.0.properties")
+        Files.writeString(record, "accepted=true\\npackId=test-voice\\n")
+        val reloaded = DesktopNarrationVoicePackConsentLedger(fixture.root.resolve(".consent"))
+        assertFalse(reloaded.hasMatchingAcceptance(fixture.release, fixture.consent))
+    }
+
     private data class Fixture(
         val root: Path,
         val archive: Path,
