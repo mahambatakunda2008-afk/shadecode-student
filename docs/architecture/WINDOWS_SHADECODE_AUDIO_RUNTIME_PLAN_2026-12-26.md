@@ -253,3 +253,19 @@ The subsequent documentation-only commit `4117d3115365d0fb3ea998086346755ca7008e
 - Physical Windows acceptance remains outstanding.
 
 **Status:** engine-core implementation and hosted packaging/synthesis checks are complete for this slice. Lesson integration, app-owned playback, approved voice-pack distribution and physical acceptance remain separate release gates.
+
+## 14. Lesson-reader integration boundary (2026-12-27)
+
+The next integration target has been inspected on `feat/windows-narration-cli-engine`:
+
+- `DesktopLessonReader.kt` renders the active teaching block's title, body, formula, worked example, steps and question feedback. The current block is therefore the safe initial narration scope; hidden/revealed answers and adjacent blocks must not be included implicitly.
+- `Main.kt` constructs `DesktopAppServices` once at application startup and routes the selected lesson into the reader. This is the correct injection seam for a single-window narration coordinator.
+- `desktopApp` targets JVM 17 and currently has no additional audio playback dependency. Java Sound is available in the JDK, but playback must still be tested on Windows devices and with unavailable/contended output devices.
+- The current engine is intentionally provider-neutral and has no production voice-pack registry/installer. Its CI-only LJSpeech fixture must not be surfaced as an installed product voice.
+
+### Tracked implementation
+
+Issue [#753](https://github.com/mahambatakunda2008-afk/shadecode-student/issues/753) tracks the end-to-end slice: service injection, app-owned PCM playback, play/pause/resume/stop, cancellation, bounded buffering, lesson-block scoping, UI states, and deterministic lifecycle tests.
+
+**Safety rule:** do not expose an enabled Listen action until a trusted local manifest/installer has verified the voice-pack provenance, hashes, compatibility, language claims, redistribution rights and user acceptance. When no approved pack exists, the lesson reader must clearly report narration as unavailable; it must never fall back silently to cloud or operating-system speech.
+
