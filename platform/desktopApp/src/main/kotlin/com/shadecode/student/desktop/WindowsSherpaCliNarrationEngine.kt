@@ -1,0 +1,171 @@
+package com.shadecode.student.desktop
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import java.nio.file.Files
+import java.nio.file.Path
+
+/**
+ * Windows x64 offline narration engine backed by Sherpa's self-contained CLI.
+ *
+ * The CLI is launched as a local process. No shell, cloud speech provider or
+ * operating-system TTS fallback is used. Voice packs are supplied by a
+ * repository that has already verified provenance, checksums and licence
+ * acceptance.
+ */
+internal class WindowsSherpaCliNarrationEngine(
+    runtimeDirectory: Path,
+    voicePacksDirectory: Path,
+    temporaryDirectory: Path,
+    voicePacks: Collection<DesktopNarrationVoicePack>,
+    defaultVoicePackIdsByLanguage: Map<String, String> = emptyMap(),
+    private val processRunner: DesktopNarrationProcessRunner = WindowsSherpaCliProcessRunner(),
+    isWindows: Boolean = System.getProperty("os.name").startsWith("Windows", ignoreCase = true),
+) : DesktopNarrationEngine {
+    private val runtimeRoot = runtimeDirectory.toAbsolutePath().normalize()
+    private val voicePacksRoot = voicePacksDirectory.toAbsolutePath().normalize()
+    private val tempRoot = temporaryDirectory.toAbsolutePath().normalize()
+    private val executable = runtimeRoot.resolve(EXECUTABLE_NAME)
+
+    private val declaredVoicePacks = voicePacks.associateBy { it.id }.also {
+        require(it.size == voicePacks.size) { "Voice-pack IDs must be unique." }
+    }
+
+    private val runtimeAvailable = isWindows &&
+        Files.isRegularFile(executable) &&
+        REQUIRED_RUNTIME_FILES.all { Files.isRegularFile(runtimeRoot.resolve(it)) }
+
+    private val installedVoicePacks: Map<String, ResolvedVoicePack> =
+        if (runtimeAvailable) {
+            declaredVoicePacks.mapNotNull { (id, voicePack) ->
+                resolveInstalledVoicePack(voicePack)?.let { id to it }
+            }.toMap()
+        } else {
+            emptyMap()
+        }
+
+    private val capabilitiesSnapshot: DesktopNarrationCapabilities
+
+    init {
+        require(defaultVoicePackIdsByLanguage.all { (languageTag, voicePackId) ->
+            declaredVoicePacks[voicePackId]?.languageTag == languageTag
+        }) {
+            "Every default voice pack must be declared for its own language."
+        }
+
+        val supportedLanguages = installedVoicePacks.values
+            .map { it.metadata.languageTag }
+            .toSet()
+        val installedIds = installedVoicePacks.keys
+        val installedDefaults = defaultVoicePackIdsByLanguage.filter { (languageTag, voicePackId) ->
+            languageTag in supportedLanguages && voicePackId in installedIds
+        }
+
+        capabilitiesSnapshot = DesktopNarrationCapabilities(
+            runtimeId = RUNTIME_ID,
+            offline = runtimeAvailable,
+            supportedLanguageTags = supportedLanguages,
+            installedVoicePackIds = installedIds,
+            defaultVoicePackIdsByLanguage = installedDefaults,
+        )
+    }
+
+    override fun capabilities(): DesktopNarrationCapabilities = capabilitiesSnapshot
+
+    override suspend fun synthesize(
+        request: DesktopNarrationRequest,
+    ): Flow<DesktopNarrationPcmChunk> {
+        require(capabilitiesSnapshot.offline) {
+            "The Windows offline narration runtime is not installed."
+        }
+        require(capabilitiesSnapshot.supports(request)) {
+            "No installed offline voice pack supports the requested language and voice."
+        }
+
+        val voicePackId = request.voicePackId
+            ?: capabilitiesSnapshot.defaultVoicePackIdsByLanguage[request.languageTag]
+            ?: error("No explicit default voice pack is installed for this language.")
+        val voicePack = installedVoicePacks[voicePackId]
+            ?: error("The requested offline voice pack is not installed.")
+        require(voicePack.metadata.languageTag == request.languageTag) {
+            "The requested voice pack does not match the narration language."
+        }
+
+        return flow {
+            Files.createDirectories(tempRoot)
+            val outputWav = Files.createTempFile(tempRoot, "shadecode-narration-", ".wav")
+            Files.deleteIfExists(outputWav)
+            try {
+                processRunner.synthesize(
+                    DesktopNarrationProcessRequest(
+                        executable = executable,
+                        runtimeDirectory = runtimeRoot,
+                        modelPath = voicePack.modelPath,
+                        tokensPath = voicePack.tokensPath,
+                        lexiconPath = voicePack.lexiconPath,
+                        outputWavPath = outputWav,
+                        text = request.text,
+                        speakerId = voicePack.metadata.speakerId,
+                    ),
+                )
+
+                require(Files.isRegularFile(outputWav)) {
+                    "The offline narration process did not create its WAV output."
+                }
+                for (chunk in Pcm16WavReader.chunks(outputWav, voicePack.metadata.sampleRateHz)) {
+                    emit(chunk)
+                }
+            } finally {
+                Files.deleteIfExists(outputWav)
+            }
+        }.flowOn(Dispatchers.IO)
+    }
+
+    private fun resolveInstalledVoicePack(
+        voicePack: DesktopNarrationVoicePack,
+    ): ResolvedVoicePack? {
+        val directory = voicePacksRoot.resolve(voicePack.id).normalize()
+        if (!directory.startsWith(voicePacksRoot) || !Files.isDirectory(directory)) return null
+
+        val model = directory.resolve(voicePack.modelFileName).normalize()
+        val tokens = directory.resolve(voicePack.tokensFileName).normalize()
+        val lexicon = directory.resolve(voicePack.lexiconFileName).normalize()
+        if (!model.startsWith(directory) ||
+            !tokens.startsWith(directory) ||
+            !lexicon.startsWith(directory)
+        ) {
+            return null
+        }
+        if (!Files.isRegularFile(model) ||
+            !Files.isRegularFile(tokens) ||
+            !Files.isRegularFile(lexicon)
+        ) {
+            return null
+        }
+
+        return ResolvedVoicePack(
+            metadata = voicePack,
+            modelPath = model,
+            tokensPath = tokens,
+            lexiconPath = lexicon,
+        )
+    }
+
+    private data class ResolvedVoicePack(
+        val metadata: DesktopNarrationVoicePack,
+        val modelPath: Path,
+        val tokensPath: Path,
+        val lexiconPath: Path,
+    )
+
+    private companion object {
+        const val RUNTIME_ID = "sherpa-onnx-cli-windows-x64"
+        const val EXECUTABLE_NAME = "sherpa-onnx-offline-tts.exe"
+        val REQUIRED_RUNTIME_FILES = listOf(
+            "onnxruntime.dll",
+            "onnxruntime_providers_shared.dll",
+        )
+    }
+}
