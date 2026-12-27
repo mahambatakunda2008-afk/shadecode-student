@@ -26,6 +26,15 @@ int main(int argc, char **argv) {
   config.max_num_sentences = 1;
   config.silence_scale = 0.2f;
 
+  const char *library_version = SherpaOnnxGetVersionStr();
+  fprintf(stderr, "C API smoke: loaded Sherpa version %s.\\n",
+          library_version != NULL ? library_version : "(null)");
+  fflush(stderr);
+  if (library_version == NULL) {
+    fprintf(stderr, "SherpaOnnxGetVersionStr returned NULL.\\n");
+    return 9;
+  }
+
   fprintf(stderr, "C API smoke: creating TTS engine (config size=%zu).\\n", sizeof(config));
   fflush(stderr);
   const SherpaOnnxOfflineTts *tts = SherpaOnnxCreateOfflineTts(&config);
