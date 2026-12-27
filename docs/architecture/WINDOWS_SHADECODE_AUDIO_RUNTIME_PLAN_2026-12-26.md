@@ -329,3 +329,17 @@ Stacked draft PR #755, based on #754, introduces a Windows-local installation bo
 The test catalogue is injected only by unit tests. It does not add any entry to the production catalogue or make the CI-only LJSpeech fixture distributable. No production voice, Shona voice or isiNdebele voice is approved by this PR.
 
 **Verification status:** implementation and tests are committed in draft PR #755. Hosted Windows CI has not yet been observed for this new branch. Do not treat this slice as complete until its Windows test/compile/packaging workflows pass. Physical Windows acceptance and independent review of any future voice's source, licence, consent, dialect and language quality remain required.
+
+
+## 18. Runtime admission verification (2026-12-27)
+
+The follow-on runtime registry in draft PR #755 closes the gap between a successful installer run and the engine's view of installed voices:
+
+- The registry reads only the compiled production catalogue; it has no injectable production allowlist.
+- A directory copied manually into the voice-pack folder is not sufficient for admission.
+- Before exposing a pack to the engine, the registry resolves the voice directory beneath the configured root, rejects symbolic links and verifies SHA-256 for every pinned file, including the licence.
+- A missing or invalid voice root produces an empty installed-pack list without creating directories.
+- The engine factory returns the explicit unavailable engine when no approved installed pack survives verification. It creates the Sherpa CLI engine only from verified catalogue metadata.
+- Tests cover empty catalogue, manually copied folders, missing roots and the unavailable-engine factory path.
+
+The production catalogue remains empty, so the factory cannot activate a production voice. The app's current lesson-reader wiring intentionally remains on the unavailable engine until a real release has cleared rights, consent, native-speaker review, quality evaluation and physical Windows audio acceptance.
