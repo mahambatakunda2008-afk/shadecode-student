@@ -110,6 +110,12 @@ class LocalFirstDB {
           ready += 1; if (ready !== 2) return; lamport += 1; sequence += 1; const now = Date.now();
           const baseVersion = existing?.syncVersion ?? 0;
           const payload = input.mergePayload ? input.mergePayload((existing?.payload as T | undefined) ?? null) : input.payload;
+          // A merge callback may return the exact existing payload to signal an
+          // idempotent no-op. Avoid emitting a new operation or advancing clocks.
+          if (input.mergePayload && existing && !existing.deletedAt && payload === existing.payload) {
+            result = existing as LocalRecord<T>;
+            return;
+          }
           result = { id: input.id, entity: input.entity, entityId: input.entityId ?? input.id, userId: input.userId, payload, updatedAt: now, deviceId: input.deviceId, version: lamport, syncVersion: baseVersion, ...(input.deletedAt === undefined ? {} : { deletedAt: input.deletedAt }) };
           const operation: LocalOperation<T> = { id: createOperationId(input.deviceId, sequence), recordId: input.id, entity: input.entity, entityId: input.entityId ?? input.id, userId: input.userId, deviceId: input.deviceId, kind: input.deletedAt === undefined ? (existing && !existing.deletedAt ? "update" : "create") : "delete", ...(input.deletedAt === undefined ? { payload } : {}), timestamp: new Date(now).toISOString(), sequence, lamport, baseVersion };
           records.put(result); operations.put(operation); meta.put({ key: LAMPORT_KEY, value: lamport }); meta.put({ key: sequenceKey, value: sequence });
