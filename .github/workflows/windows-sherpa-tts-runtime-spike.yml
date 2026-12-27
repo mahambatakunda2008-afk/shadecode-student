@@ -130,6 +130,62 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Verify deterministic Sherpa runtime DLL set and hashes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $cApi = Get-ChildItem -Path $env:RUNNER_TEMP -Filter "sherpa-onnx-c-api.dll" -File -Recurse |
+            Select-Object -First 1
+          if (-not $cApi) { throw "sherpa-onnx-c-api.dll was not found in the pinned archive." }
+          $runtimeDir = $cApi.Directory.FullName
+          $expected = [ordered]@{
+            "sherpa-onnx-c-api.dll" = @{ Bytes = 5864960; Sha256 = "31e8f5556639c8688dee865499f7684f40751bf4b7ffbc506bfdd5d1181991e4" }
+            "sherpa-onnx-cxx-api.dll" = @{ Bytes = 846848; Sha256 = "2d5fe0c4ce08d9ef5d605580fa59d0a0bc0cb1b504ab1b65d50b2ab3efe98cee" }
+            "onnxruntime.dll" = @{ Bytes = 17799168; Sha256 = "7f66f939a881baf4f46a2216496798edf4a1429878b646d12674aa62f27d8a25" }
+            "onnxruntime_providers_shared.dll" = @{ Bytes = 104960; Sha256 = "551d0e1fe4c227d8542314ba718d52f4379e0c7bfe729a37c59833a884e27b4d" }
+          }
+          $actualFiles = @(Get-ChildItem -LiteralPath $runtimeDir -Filter "*.dll" -File | ForEach-Object Name | Sort-Object)
+          $expectedNames = @($expected.Keys | Sort-Object)
+          if (Compare-Object -ReferenceObject $expectedNames -DifferenceObject $actualFiles) {
+            throw "Unexpected Sherpa lib DLL inventory. Expected: $($expectedNames -join ', '); actual: $($actualFiles -join ', ')"
+          }
+          $manifestEntries = @()
+          foreach ($name in $expected.Keys) {
+            $file = Join-Path $runtimeDir $name
+            $info = Get-Item -LiteralPath $file
+            $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+            $spec = $expected[$name]
+            if ($info.Length -ne $spec.Bytes) { throw "$name byte length mismatch: $($info.Length)" }
+            if ($hash -ne $spec.Sha256) { throw "$name SHA-256 mismatch: $hash" }
+            $manifestEntries += [ordered]@{
+              file = $name
+              bytes = $info.Length
+              sha256 = $hash
+            }
+          }
+          $manifest = [ordered]@{
+            runtime = "sherpa-onnx"
+            version = "2.0.4"
+            platform = "windows-x64"
+            build = "shared-MT"
+            upstreamArchive = "sherpa-onnx-v2.0.4-win-x64-shared-MT-Release.tar.bz2"
+            upstreamArchiveSha256 = "111d4a471e049b65137bef589837f4fdcab4d4732cc4e4a7f2412f16063d41bc"
+            dlls = $manifestEntries
+          }
+          $manifestPath = Join-Path $env:RUNNER_TEMP "sherpa-runtime-dll-manifest.json"
+          $manifest | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $manifestPath -Encoding utf8
+          "Verified exact Sherpa lib DLL inventory and SHA-256 for $($manifestEntries.Count) files." |
+            Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          Get-Content -LiteralPath $manifestPath | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+
+      - name: Upload deterministic Sherpa runtime manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: sherpa-windows-runtime-dll-manifest
+          path: ${{ runner.temp }}/sherpa-runtime-dll-manifest.json
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Load native library and verify TTS exports
         shell: pwsh
         run: |
