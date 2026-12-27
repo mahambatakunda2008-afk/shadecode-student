@@ -311,3 +311,35 @@ Verification for head commit `7ed720283a46786618ed5b1aba34c2272d549727`:
 - Sherpa runtime run [#52107711686](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/52107711686) passed pinned archive/hash/dependency verification, native library load/export checks, and actual synthesis using a CI-only test voice. The test voice is not approved for product distribution.
 
 Automated Windows CI now verifies the controller and packaging path. This is not physical-device acceptance: no pause/resume controls are exposed in the lesson reader, and narration remains unavailable until a production voice pack is approved. Physical Windows audio testing, clean-machine runtime redistribution review, and voice-pack rights/consent approval remain required.
+
+
+## 17. Windows trusted local voice-pack installation boundary (2026-12-27)
+
+Stacked draft PR #755, based on #754, introduces a Windows-local installation boundary without making any voice available to the product:
+
+- A typed release record pins the exact voice identity, language tag, version, source/revision, source URL, licence identity/URL, archive SHA-256 and byte length, plus SHA-256 for model, tokens, lexicon and licence files.
+- Release eligibility requires explicit commercial-use permission, cleared source rights, verified speaker consent, at least two native-speaker reviewers and a passed language/domain evaluation.
+- The production release catalogue is deliberately empty. A caller-created metadata object cannot self-approve; installation requires the exact object identity from the trusted catalogue.
+- Installation accepts only a user-selected local ZIP. There is no network downloader, automatic discovery, cloud fallback or OS speech fallback in this slice.
+- The installer requires a matching affirmative licence-acceptance record before touching the selected archive.
+- Archive validation rejects path traversal, directory entries, unexpected or duplicate files, missing required files, empty files and excessive entry/expanded-size counts. Archive and every extracted file are SHA-256 verified.
+- Files are staged beneath the private voice root and activated by same-volume move, preserving/restoring the previous installation on activation failure.
+- Tests cover the empty production catalogue, explicit licence acceptance, successful install from an injected test-only trusted catalogue, archive tampering, traversal rejection and ineligible rights/consent metadata.
+
+The test catalogue is injected only by unit tests. It does not add any entry to the production catalogue or make the CI-only LJSpeech fixture distributable. No production voice, Shona voice or isiNdebele voice is approved by this PR.
+
+**Verification status:** implementation and tests are committed in draft PR #755. Hosted Windows CI has not yet been observed for this new branch. Do not treat this slice as complete until its Windows test/compile/packaging workflows pass. Physical Windows acceptance and independent review of any future voice's source, licence, consent, dialect and language quality remain required.
+
+
+## 18. Runtime admission verification (2026-12-27)
+
+The follow-on runtime registry in draft PR #755 closes the gap between a successful installer run and the engine's view of installed voices:
+
+- The registry reads only the compiled production catalogue; it has no injectable production allowlist.
+- A directory copied manually into the voice-pack folder is not sufficient for admission.
+- Before exposing a pack to the engine, the registry resolves the voice directory beneath the configured root, rejects symbolic links and verifies SHA-256 for every pinned file, including the licence.
+- A missing or invalid voice root produces an empty installed-pack list without creating directories.
+- The engine factory returns the explicit unavailable engine when no approved installed pack survives verification. It creates the Sherpa CLI engine only from verified catalogue metadata.
+- Tests cover empty catalogue, manually copied folders, missing roots and the unavailable-engine factory path.
+
+The production catalogue remains empty, so the factory cannot activate a production voice. The app's current lesson-reader wiring intentionally remains on the unavailable engine until a real release has cleared rights, consent, native-speaker review, quality evaluation and physical Windows audio acceptance.
