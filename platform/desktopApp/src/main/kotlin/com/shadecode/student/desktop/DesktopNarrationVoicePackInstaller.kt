@@ -9,6 +9,13 @@ import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.util.UUID
 import java.util.zip.ZipFile
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * A release candidate is trusted only when compiled into the application catalogue.
@@ -101,13 +108,16 @@ internal class DesktopNarrationVoicePackInstaller(
     private val approvedReleases: List<DesktopNarrationVoicePackRelease> =
         DesktopNarrationVoicePackCatalog.allApproved(),
 ) {
+    private companion object { val installMutex = Mutex() }
+
     suspend fun install(
         release: DesktopNarrationVoicePackRelease,
         selectedArchive: Path,
         consent: DesktopNarrationVoicePackConsent,
-    ): DesktopNarrationVoicePackInstallResult {
+    ): DesktopNarrationVoicePackInstallResult = withContext(Dispatchers.IO) {
+        installMutex.withLock {
         if (approvedReleases.none { it === release && it.releaseEligible }) {
-            return DesktopNarrationVoicePackInstallResult.Failed("This voice pack is not in the trusted release catalogue.")
+            return@withLock DesktopNarrationVoicePackInstallResult.Failed("This voice pack is not in the trusted release catalogue.")
         }
         if (!consent.accepted ||
             consent.packId != release.voice.id ||
@@ -115,7 +125,7 @@ internal class DesktopNarrationVoicePackInstaller(
             consent.licenseId != release.licenseId ||
             consent.acceptedAtEpochMillis <= 0L
         ) {
-            return DesktopNarrationVoicePackInstallResult.Failed("Accept this voice pack's licence before installing it.")
+            return@withLock DesktopNarrationVoicePackInstallResult.Failed("Accept this voice pack's licence before installing it.")
         }
 
         val suffix = UUID.randomUUID().toString()
@@ -161,6 +171,8 @@ internal class DesktopNarrationVoicePackInstaller(
             if (Files.exists(backup)) runCatching { deleteTree(backup) }
             val installedBytes = release.fileSha256.keys.sumOf { Files.size(target.resolve(it)) }
             DesktopNarrationVoicePackInstallResult.Installed(target, installedBytes)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             DesktopNarrationVoicePackInstallResult.Failed(
                 "Voice pack installation failed. The previous installation was preserved.",
@@ -174,9 +186,10 @@ internal class DesktopNarrationVoicePackInstaller(
                 runCatching { deleteTree(backup) }
             }
         }
+        }
     }
 
-    private fun extractAndVerify(
+    private suspend fun extractAndVerify(
         release: DesktopNarrationVoicePackRelease,
         archive: Path,
         destination: Path,
@@ -188,6 +201,7 @@ internal class DesktopNarrationVoicePackInstaller(
             val entries = zip.entries()
             var entryCount = 0
             while (entries.hasMoreElements()) {
+                currentCoroutineContext().ensureActive()
                 val entry = entries.nextElement()
                 entryCount += 1
                 require(entryCount <= DesktopNarrationVoicePackRelease.MAX_ARCHIVE_ENTRIES) {
@@ -208,6 +222,7 @@ internal class DesktopNarrationVoicePackInstaller(
                     Files.newOutputStream(output).use { out ->
                         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                         while (true) {
+                            currentCoroutineContext().ensureActive()
                             val count = input.read(buffer)
                             if (count < 0) break
                             fileBytes += count
@@ -230,11 +245,12 @@ internal class DesktopNarrationVoicePackInstaller(
         require(found == expected.keys) { "Voice archive is missing one or more required files." }
     }
 
-    private fun sha256(path: Path): String {
+    private suspend fun sha256(path: Path): String {
         val digest = MessageDigest.getInstance("SHA-256")
         BufferedInputStream(FileInputStream(path.toFile())).use { input ->
             val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
             while (true) {
+                currentCoroutineContext().ensureActive()
                 val count = input.read(buffer)
                 if (count < 0) break
                 digest.update(buffer, 0, count)
