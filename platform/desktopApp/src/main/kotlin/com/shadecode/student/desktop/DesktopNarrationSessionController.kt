@@ -1,0 +1,93 @@
+package com.shadecode.student.desktop
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/** Observable, single-session owner for desktop lesson narration. */
+internal sealed interface DesktopNarrationSessionState {
+    data object Unavailable : DesktopNarrationSessionState
+    data object Idle : DesktopNarrationSessionState
+    data object Preparing : DesktopNarrationSessionState
+    data object Playing : DesktopNarrationSessionState
+    data object Stopped : DesktopNarrationSessionState
+    data class Failed(val message: String) : DesktopNarrationSessionState
+}
+
+/**
+ * Coordinates capability checks, synthesis and app-owned PCM playback.
+ *
+ * Pause/resume are intentionally not advertised yet: the current playback
+ * adapter does not expose a race-safe live device handle. Stop cancels the
+ * collecting job; the playback adapter closes its output in its finally block.
+ */
+internal class DesktopNarrationSessionController(
+    private val engine: DesktopNarrationEngine,
+    private val playback: DesktopNarrationPcmPlayback,
+    private val scope: CoroutineScope,
+) {
+    private val lock = Mutex()
+    private var activeJob: Job? = null
+    private val mutableState = MutableStateFlow<DesktopNarrationSessionState>(
+        if (engine.capabilities().offline && engine.capabilities().installedVoicePackIds.isNotEmpty()) {
+            DesktopNarrationSessionState.Idle
+        } else {
+            DesktopNarrationSessionState.Unavailable
+        },
+    )
+    val state: StateFlow<DesktopNarrationSessionState> = mutableState.asStateFlow()
+
+    /** Returns false when a session is already active or no approved voice is installed. */
+    suspend fun start(request: DesktopNarrationRequest): Boolean = lock.withLock {
+        if (activeJob?.isActive == true) return@withLock false
+        val capabilities = engine.capabilities()
+        if (!capabilities.offline || !capabilities.supports(request)) {
+            mutableState.value = DesktopNarrationSessionState.Unavailable
+            return@withLock false
+        }
+
+        mutableState.value = DesktopNarrationSessionState.Preparing
+        activeJob = scope.launch {
+            try {
+                val stream = engine.synthesize(request)
+                mutableState.value = DesktopNarrationSessionState.Playing
+                playback.play(stream)
+                mutableState.value = DesktopNarrationSessionState.Stopped
+            } catch (cancelled: CancellationException) {
+                mutableState.value = DesktopNarrationSessionState.Stopped
+                throw cancelled
+            } catch (failure: Exception) {
+                mutableState.value = DesktopNarrationSessionState.Failed(
+                    failure.message?.take(240)?.ifBlank { null }
+                        ?: "Narration could not be played.",
+                )
+            } finally {
+                lock.withLock {
+                    if (activeJob === kotlinx.coroutines.currentCoroutineContext()[Job]) {
+                        activeJob = null
+                    }
+                }
+            }
+        }
+        true
+    }
+
+    suspend fun stop() {
+        val job = lock.withLock {
+            val current = activeJob
+            activeJob = null
+            current
+        }
+        job?.cancel()
+        job?.join()
+        if (mutableState.value != DesktopNarrationSessionState.Unavailable) {
+            mutableState.value = DesktopNarrationSessionState.Stopped
+        }
+    }
+}
