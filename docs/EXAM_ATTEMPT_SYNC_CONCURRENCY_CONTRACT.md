@@ -61,3 +61,9 @@ The compare-and-swap must be enforced in SQL, not implemented as a client-side r
 ## Release gate
 
 Do not enable production sync until the authenticated route, IndexedDB operation persistence, exact-operation acknowledgement, conflict recovery UI, and the tests above agree on this contract. Validate the migration and RPC against a disposable/preview database first. The migration is committed but has not been applied to any database.
+
+## Current local-write safeguard
+
+The web local attempt writer now uses the IndexedDB store's atomic payload-merge transaction. It rejects an explicitly mismatched account owner and refuses to replace an already-submitted attempt with a stale active snapshot. Regression tests cover both behaviors.
+
+This is a local terminal-state safeguard only. It does not implement the server-revision compare-and-swap protocol, durable per-snapshot operation IDs, cloud conflict snapshots, or conflict recovery UI. Cross-device attempt sync remains disabled/unreleased until the full client and database release gates above are met.
