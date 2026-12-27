@@ -15,8 +15,6 @@ import kotlinx.coroutines.withContext
  */
 internal class DesktopNarrationVoicePackRuntimeRegistry(
     private val voiceRoot: Path,
-    private val approvedReleases: List<DesktopNarrationVoicePackRelease> =
-        DesktopNarrationVoicePackCatalog.allApproved(),
 ) {
     suspend fun loadVerifiedVoicePacks(): List<DesktopNarrationVoicePack> = withContext(Dispatchers.IO) {
         val root = runCatching {
@@ -25,7 +23,7 @@ internal class DesktopNarrationVoicePackRuntimeRegistry(
             voiceRoot.toRealPath().also { require(Files.isDirectory(it)) }
         }.getOrElse { return@withContext emptyList() }
 
-        approvedReleases.asSequence()
+        DesktopNarrationVoicePackCatalog.allApproved().asSequence()
             .filter { it.releaseEligible && DesktopNarrationVoicePackCatalog.isApproved(it) }
             .mapNotNull { release ->
                 val directory = root.resolve(release.voice.id).normalize()
