@@ -60,7 +60,11 @@ The `@vitest/mocker` issues are fixed in Vitest 4.1.12. See [GHSA-qxg6-89mg-rqv8
 
 ## Current remediation experiment
 
-A CI-only trial has been added to run `npm audit fix --package-lock-only --ignore-scripts`, reinstall from the resulting lockfile, and report the post-fix audit. The job also emits a compressed copy of the generated lockfile for review. This trial does not modify the repository's committed lockfile by itself. No dependency upgrade is considered complete until the generated lockfile is reviewed, committed, and all relevant CI checks pass.
+A CI-only trial has been added to run `npm audit fix --package-lock-only --ignore-scripts`, reinstall from the resulting lockfile, and report the post-fix audit. The job also emits a compressed copy of the generated lockfile for review. This trial does not modify the repository's committed lockfile by itself.
+
+The completed trial in CI run `52144052368` audited 947 packages after the semver-compatible update attempt and reduced the generated-lockfile findings from 29 to **8: 0 critical, 0 high, 7 moderate, and 1 low**. The remaining package findings were `@ducanh2912/next-pwa`, `@sentry/bundler-plugins`, `@sentry/nextjs`, `@sentry/webpack-plugin`, `glob`, `katex`, `minimatch`, and `semver`. The trial therefore eliminated all critical and high findings in its temporary lockfile, but did not establish a clean audit.
+
+No dependency upgrade is considered complete until the generated lockfile is reviewed, committed, and all relevant CI checks pass. In particular, do not accept the major-version PWA downgrade or KaTeX major upgrade merely to reduce the audit count.
 
 ## Boundaries
 
