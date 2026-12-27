@@ -477,7 +477,7 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
     // the keyboard, then assert the visible question counter and semantic bar
     // both advance. This exercises the same button handler without a pointer
     // landing on the navigation overlay.
-    const questionCounter = page.getByText(/^\\d+\\s*\\/\\s*\\d+$/).first();
+    const questionCounter = page.getByText(/^\d+\s*\/\s*\d+$/).first();
     const previousQuestionCounter = (await questionCounter.innerText()).trim();
     const previousProgress = await retakeFinalProgress.getAttribute("aria-valuenow");
     await retakeFinalProgression.focus();
