@@ -29,8 +29,11 @@ internal fun interface DesktopPcm16AudioOutputFactory {
 
 /** Java Sound implementation. No OS speech API or cloud service is involved. */
 internal class JavaSoundPcm16AudioOutput : DesktopPcm16AudioOutput {
+    @Volatile
     private var line: SourceDataLine? = null
 
+    // Serialize open and close: Stop must not miss a line that is still opening.
+    @Synchronized
     override fun start(sampleRateHz: Int) {
         check(line == null) { "Audio output is already open." }
         require(sampleRateHz in 8_000..48_000) { "Unsupported PCM sample rate." }
@@ -63,6 +66,7 @@ internal class JavaSoundPcm16AudioOutput : DesktopPcm16AudioOutput {
         line?.drain()
     }
 
+    @Synchronized
     override fun close() {
         val active = line ?: return
         line = null
