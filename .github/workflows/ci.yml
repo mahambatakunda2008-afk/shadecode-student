@@ -325,6 +325,28 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Report dependency audit findings
+        if: always()
+        run: |
+          npm audit --json > "$RUNNER_TEMP/npm-audit.json" || true
+          node -e '
+            const fs = require("node:fs");
+            const report = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/npm-audit.json", "utf8"));
+            const meta = report.metadata?.vulnerabilities ?? {};
+            console.log("Dependency audit totals:", JSON.stringify(meta));
+            for (const [name, item] of Object.entries(report.vulnerabilities ?? {})) {
+              const via = (item.via ?? []).map(entry => typeof entry === "string" ? entry : entry.name + ": " + entry.title);
+              console.log(JSON.stringify({
+                package: name,
+                severity: item.severity,
+                direct: item.isDirect,
+                range: item.range,
+                via,
+                fixAvailable: item.fixAvailable ?? false
+              }));
+            }
+          '
+
       - name: Generate brand raster assets
         run: npm run generate:brand
 
