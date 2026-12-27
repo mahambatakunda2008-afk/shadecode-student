@@ -474,7 +474,7 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
     }
     // The fixed mobile navigation can overlap the quiz footer while Playwright
     // scrolls the long results/quiz surface. Activate the focused control with
-    // the keyboard, then assert the visible question counter and semantic bar
+    // the keyboard, then assert the actual question heading and semantic bar
     // both advance. This exercises the same button handler without a pointer
     // landing on the navigation overlay.
     // Assert the actual question heading, not a generic numeric fraction:
