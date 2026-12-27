@@ -25,7 +25,7 @@ internal class DesktopNarrationVoicePackInstallerTest {
     @Test
     fun `verified local archive installs only after matching licence consent`() = runBlocking {
         val fixture = fixture()
-        val installer = DesktopNarrationVoicePackInstaller(fixture.root, listOf(fixture.release))
+        val installer = DesktopNarrationVoicePackInstaller(fixture.root, listOf(fixture.release), fixture.ledger)
         val result = installer.install(fixture.release, fixture.archive, fixture.consent)
 
         val installed = assertIs<DesktopNarrationVoicePackInstallResult.Installed>(result)
@@ -96,6 +96,7 @@ internal class DesktopNarrationVoicePackInstallerTest {
         val archive: Path,
         val release: DesktopNarrationVoicePackRelease,
         val consent: DesktopNarrationVoicePackConsent,
+        val ledger: DesktopNarrationVoicePackConsentLedger,
     )
 
     private fun fixture(
@@ -143,14 +144,9 @@ internal class DesktopNarrationVoicePackInstallerTest {
             archiveBytes = Files.size(archive),
             fileSha256 = hashes,
         )
-        val consent = DesktopNarrationVoicePackConsent(
-            packId = voice.id,
-            version = release.version,
-            licenseId = release.licenseId,
-            accepted = true,
-            acceptedAtEpochMillis = 1L,
-        )
-        return Fixture(root, archive, release, consent)
+        val ledger = DesktopNarrationVoicePackConsentLedger(root.resolve(".consent"))
+        val consent = ledger.recordAcceptance(release, acceptedAtEpochMillis = 1L)
+        return Fixture(root, archive, release, consent, ledger)
     }
 
     private fun sha256(bytes: ByteArray): String =
