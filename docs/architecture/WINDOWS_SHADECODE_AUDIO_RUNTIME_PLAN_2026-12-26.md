@@ -295,3 +295,19 @@ Draft PR [#754](https://github.com/mahambatakunda2008-afk/shadecode-student/pull
 - Physical Windows audio-device acceptance, clean-machine runtime redistribution review, and production voice-pack rights/consent checks remain release gates.
 
 **Status:** PCM playback foundation, session lifecycle and honest unavailable-state UI are implemented in draft PRs. Safe pause/resume, approved voice distribution and physical acceptance remain incomplete.
+
+## 16. Narration pause/resume lifecycle and latest verification (2026-12-27)
+
+Draft PR #754 now adds session-level pause/resume:
+- Pausing stops the active Java Sound output and gates subsequent PCM chunks until resumed.
+- Resume restarts the output and releases the chunk gate.
+- Stop releases a paused gate, closes the active output and cancels collection.
+- Controller state now includes Paused, and pause/resume transitions are serialized with Stop under the session lock.
+- Tests cover output pause/resume, stop after pause/resume, and controller state transitions.
+- Audio-device open and close are synchronized to prevent Stop missing a device handle that is still opening.
+
+Verification for head commit `bf004f7817609afc100f4c3b26b4853d23e5a37d`:
+- Sherpa runtime CI successfully verified the pinned DLL set, native library load/exports, and actual synthesis with a CI-only test voice.
+- Windows Native Foundation CI was still running shared Kotlin tests at the last poll; desktop compilation, MSI/EXE packaging and CI-only MSIX install/launch/uninstall had not yet completed.
+
+The pause/resume implementation is not yet considered verified until the latest commit's Windows CI passes. No pause/resume controls are exposed in the lesson reader, and narration remains unavailable until a production voice pack is approved. Physical Windows audio-device testing and runtime redistribution review remain required.
