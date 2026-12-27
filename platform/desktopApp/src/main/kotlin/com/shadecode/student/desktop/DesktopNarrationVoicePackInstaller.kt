@@ -1,7 +1,6 @@
 package com.shadecode.student.desktop
 
 import java.io.BufferedInputStream
-import java.io.File
 import java.io.FileInputStream
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
@@ -50,7 +49,7 @@ internal data class DesktopNarrationVoicePackRelease(
             voice.lexiconFileName,
             "LICENSE",
         )
-        require(fileSha256.keys == required) { "Voice release must pin model, tokens, lexicon and licence files." }
+        require(required.size == 4 && fileSha256.keys == required) { "Voice release must pin distinct model, tokens, lexicon and licence files." }
         require(fileSha256.values.all { it.matches(Regex("^[a-fA-F0-9]{64}$")) })
     }
 
@@ -159,7 +158,7 @@ internal class DesktopNarrationVoicePackInstaller(
                 if (movedOld && Files.exists(backup)) move(backup, target)
                 throw failure
             }
-            if (Files.exists(backup)) deleteTree(backup)
+            if (Files.exists(backup)) runCatching { deleteTree(backup) }
             val installedBytes = release.fileSha256.keys.sumOf { Files.size(target.resolve(it)) }
             DesktopNarrationVoicePackInstallResult.Installed(target, installedBytes)
         } catch (_: Exception) {
