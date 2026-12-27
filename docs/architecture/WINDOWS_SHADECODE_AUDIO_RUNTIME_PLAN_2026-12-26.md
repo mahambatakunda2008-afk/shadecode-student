@@ -182,3 +182,42 @@ Sources:
 - https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/ljspeech/medium/MODEL_CARD
 - https://keithito.com/LJ-Speech-Dataset/
 - https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models
+
+
+## 12. Shona voice-pack screening (2026-12-27)
+
+No Shona voice pack is approved for Shadecode Student yet. The following public candidates were screened for licence, domain fit, size and compatibility.
+
+### OpenBible VITS Shona: research candidate, not selected
+
+- Repository: https://huggingface.co/multilingual-tts/VITS-OpenBible-Shona
+- The model card declares CC BY-SA 4.0 and describes a multispeaker Coqui VITS model trained on approximately 27,333 Open Bible Shona utterances at 22,050 Hz.
+- The checkpoint is approximately 998 MB and requires Coqui TTS/PyTorch plus a speaker embedding file. It is not a ready-to-run Sherpa-ONNX VITS voice pack.
+- Its read-speech/Bible domain is a poor match for conversational modern Shona and English code-switching. The size is also unsuitable for the target low-data, low-storage learner install.
+- Do not bundle or convert it without a separate technical and licence review. CC BY-SA obligations must be preserved if it is used.
+
+### sna-dataset: licensing clarification required
+
+- Repository: https://huggingface.co/datasets/manassehzw/sna-dataset
+- Its card claims CC BY 4.0 and describes 16,980 clips, 86.222 hours, 133 speakers and 24 kHz mono audio/text pairs.
+- It is derived from the Shona ASR subset of Google WaxalNLP, not a ready-made TTS model.
+- The Google WaxalNLP source card lists the Digital Umuganda Shona ASR data under CC BY-SA 4.0. That differs from the derivative card's CC BY 4.0 declaration. Do not train or distribute a commercial model from this derivative until the curator and source provider resolve the licence chain in writing.
+- The dataset is useful research material only after rights, speaker-consent scope, transcript quality and training suitability are established.
+
+### Inzwi: strongest local partnership lead, not an approved dependency
+
+- Website: https://inzwi.app/
+- Terms: https://inzwi.app/terms
+- Privacy policy: https://inzwi.app/privacy
+- Inzwi describes Shona and isiNdebele speech recognition/synthesis with eight labelled varieties, including Karanga around Masvingo, and Shona/English code-switching. Its API is in private beta.
+- Its October 2026 terms explicitly permit commercial use of the corpus and models trained from contributions. Contributors grant a broad licence for TTS training and derived datasets/models, while retaining ownership of their contributions.
+- The privacy policy says voice is personal data, recordings are reviewed by other contributors, copies are held in a private Hugging Face dataset and European-region cloud infrastructure, and datasets/models already published or trained cannot be recalled after withdrawal. The public homepage's data-location wording and the privacy policy should be reconciled. The terms also say rewards are not guaranteed, so compensation claims need clarification.
+- Before any integration or data use, obtain written answers on offline model-weight licensing/redistribution, commercial sublicensing, dialect/speaker coverage, compensation, data location, retention, consent withdrawal, and whether the model can run locally without an API.
+- Treat Inzwi as a potential collaboration, not a runtime dependency. No recordings or datasets have been collected or used by Shadecode.
+
+### Decision
+
+- Keep the current LJSpeech model strictly as a CI-only English test fixture.
+- Do not use the sna-f5-tts non-commercial model in a commercial Shadecode product.
+- Prefer a small, locally runnable Shona model trained or licensed from explicitly consented Zimbabwean speech, with dialect labels and code-switch evaluation. A Karanga-capable voice is especially relevant for the Masvingo pilot, but must not be presented as representative of all Shona speakers.
+- No Shona voice model, training data, contributor recording or external API is included in the current desktop engine PR.
