@@ -269,3 +269,29 @@ Issue [#753](https://github.com/mahambatakunda2008-afk/shadecode-student/issues/
 
 **Safety rule:** do not expose an enabled Listen action until a trusted local manifest/installer has verified the voice-pack provenance, hashes, compatibility, language claims, redistribution rights and user acceptance. When no approved pack exists, the lesson reader must clearly report narration as unavailable; it must never fall back silently to cloud or operating-system speech.
 
+
+
+## 15. Windows narration playback and lesson-reader checkpoint (2026-12-27)
+
+Draft PR [#753](https://github.com/mahambatakunda2008-afk/shadecode-student/pull/753) adds the app-owned PCM16 playback adapter:
+- Java Sound output for mono signed PCM16 little-endian audio.
+- Ordered chunk and stable sample-rate validation, exactly-one-final-chunk enforcement, and guaranteed output cleanup.
+- Deterministic tests for byte order, malformed stream ordering, sample-rate changes, missing final chunks and output failures.
+- The pinned Sherpa runtime CI smoke test performs actual synthesis with a CI-only fixture. It does not approve that fixture for product distribution.
+
+Draft PR [#754](https://github.com/mahambatakunda2008-afk/shadecode-student/pull/754), stacked on #753, adds:
+- A single-session controller with observable Unavailable, Idle, Preparing, Playing, Stopped and Failed states.
+- Capability and installed-voice checks before synthesis, with no online or OS speech fallback.
+- Stop cancellation and an explicit active-output close path so a blocked Java Sound write can be released from the caller thread.
+- A regression test that blocks an audio write and verifies that Stop closes the output and releases the session.
+- Injection into the desktop lesson reader. The reader currently reports narration as unavailable because the app injects an explicit no-approved-voice engine.
+
+### Current boundaries and verification
+
+- No Listen button is enabled and no production voice pack is installed.
+- Pause/resume remain intentionally unexposed until their buffering and device-control semantics can be tested reliably.
+- The controller and lesson-reader integration are undergoing Windows CI validation on the latest PR head.
+- The earlier controller-only commit passed Windows shared Kotlin tests, local-storage tests, desktop compilation, MSI/EXE packaging, notification bridge checks, and CI-only MSIX install/launch/uninstall. Later playback-stop changes require a fresh passing run.
+- Physical Windows audio-device acceptance, clean-machine runtime redistribution review, and production voice-pack rights/consent checks remain release gates.
+
+**Status:** PCM playback foundation, session lifecycle and honest unavailable-state UI are implemented in draft PRs. Safe pause/resume, approved voice distribution and physical acceptance remain incomplete.
