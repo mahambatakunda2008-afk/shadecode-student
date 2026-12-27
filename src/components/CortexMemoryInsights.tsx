@@ -3,11 +3,9 @@
 import { useEffect, useState } from "react";
 import { Brain, TrendingUp, Clock, Target, Flame } from "lucide-react";
 import CortexResponse from "@/components/cortex/CortexResponse";
-import { createClient } from "@/lib/supabase/client";
-import { hydrateLocalCortexMemory } from "@/lib/local-first/cortex-memory";
-import type { CortexUserMemory } from "@/lib/cortex/memory";
+import { persistCortexMemorySnapshot, type CortexMemorySnapshot } from "@/lib/cortex/persist-memory-snapshot";
 
-interface CortexMemory extends CortexUserMemory {}
+type CortexMemory = CortexMemorySnapshot["memory"];
 
 interface CortexInsights {
   learning: string;
@@ -15,9 +13,7 @@ interface CortexInsights {
 }
 
 interface MemoryResponse {
-  ownerId: string;
-  updatedAt: number | null;
-  memory: CortexMemory;
+  memorySnapshot: CortexMemorySnapshot;
   insights: CortexInsights;
 }
 
@@ -27,24 +23,24 @@ export default function CortexMemoryInsights() {
 
   useEffect(() => {
     let active = true;
-    const supabase = createClient();
-
     async function load() {
       try {
         const res = await fetch("/api/cortex/memory", { cache: "no-store" });
         if (!res.ok) return;
         const json = await res.json() as MemoryResponse;
-        const { data: { user } } = await supabase.auth.getUser();
+        if (!active) return;
 
-        // The API response is useful only to the account that owns the snapshot.
-        if (!active || !user || user.id !== json.ownerId) return;
-
-        // A server timestamp is required: never hydrate a versionless snapshot,
-        // and let the local-first store reject snapshots older than device state.
-        if (json.updatedAt !== null && Number.isFinite(json.updatedAt)) {
-          await hydrateLocalCortexMemory(user.id, json.memory, json.updatedAt);
+        // The shared helper rechecks the current account and delegates conflict
+        // handling to the local-first store. Insights still render if caching fails.
+        try {
+          await persistCortexMemorySnapshot(json.memorySnapshot.ownerId, json.memorySnapshot);
+        } catch (memoryError) {
+          console.error("Failed to cache Cortex memory snapshot:", memoryError);
         }
-        if (active) setData(json);
+        if (active) setData({
+          memory: json.memorySnapshot.memory,
+          insights: json.insights,
+        } as MemoryResponse);
       } catch (err) {
         console.error("Failed to load Cortex memory:", err);
       } finally {
