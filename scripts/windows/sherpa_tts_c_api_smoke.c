@@ -6,9 +6,10 @@
 
 int main(int argc, char **argv) {
   if (argc != 5) {
-    fprintf(stderr,
-            "usage: sherpa_tts_c_api_smoke.exe <model.onnx> <tokens.txt> "
-            "<lexicon.txt> <output.wav>\n");
+    fprintf(stderr, "C API smoke: received argc=%d (expected 5).\\n", argc);
+    for (int i = 0; i < argc; ++i) {
+      fprintf(stderr, "argv[%d]=%s\\n", i, argv[i]);
+    }
     return 2;
   }
 
