@@ -127,12 +127,15 @@ internal class DesktopNarrationPcmPlayback(
         }
 
         private suspend fun awaitPlaybackPermission() {
-            val gate = synchronized(outputLock) {
-                if (stopped) throw CancellationException("Narration session was stopped.")
-                resumeSignal
+            while (true) {
+                val gate = synchronized(outputLock) {
+                    if (stopped) throw CancellationException("Narration session was stopped.")
+                    if (!paused) return
+                    resumeSignal
+                }
+                gate.await()
+                currentCoroutineContext().ensureActive()
             }
-            gate.await()
-            currentCoroutineContext().ensureActive()
         }
 
         suspend fun play(chunks: Flow<DesktopNarrationPcmChunk>) = withContext(Dispatchers.IO) {
