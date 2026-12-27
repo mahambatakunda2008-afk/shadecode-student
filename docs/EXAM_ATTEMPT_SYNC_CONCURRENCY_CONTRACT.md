@@ -44,7 +44,7 @@ The compare-and-swap must be enforced in SQL, not implemented as a client-side r
 - Reuse the exact operation ID and base server revision on retries.
 - On acceptance, persist the returned server revision as the new base revision, but only acknowledge the exact operation/snapshot that was sent. A newer local edit made during the request remains pending.
 - On conflict, preserve the local snapshot and pending operation. Store the cloud snapshot separately and present an explicit recovery choice. Never silently replace either copy.
-- On account switching, never send, restore, or display another account's attempt. Clear or isolate account-scoped sync state only after local ownership checks.
+- On account switching, never send, restore, or display another account's attempt. The web bridge subscribes to auth changes and cancels the current queue loop; the queue rechecks the active session before each item, after the marking response, and before removing the durable queue entry. Clear or isolate account-scoped sync state only after local ownership checks.
 - Cloud restore may fill a missing local slot, but must never overwrite existing local work.
 
 ## Required acceptance tests
