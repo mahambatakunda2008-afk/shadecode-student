@@ -28,7 +28,22 @@ const syncInFlightByUser = new Map<string, Promise<{ synced: number; pending: nu
 export async function queueExamSubmission(input: PendingExamSubmission) {
   if (!input.userId || !input.attemptId) throw new Error("Queued exam submission requires identity");
   if (!Number.isFinite(Date.parse(input.submittedAt))) throw new Error("Queued exam submission has an invalid timestamp");
-  return localFirstStore.upsert({ id: idFor(input.userId, input.attemptId), entity: "exam_submission", userId: input.userId, payload: input });
+  return localFirstStore.upsert({
+    id: idFor(input.userId, input.attemptId),
+    entity: "exam_submission",
+    userId: input.userId,
+    payload: input,
+    // An attempt ID is the idempotency key. Once a submission is durably
+    // queued, a second tab/device retry must not replace its original answers,
+    // timestamp, or paper evidence with a later payload.
+    mergePayload: (existingPayload) => {
+      if (!existingPayload) return input;
+      if (existingPayload.userId !== input.userId || existingPayload.attemptId !== input.attemptId) {
+        throw new Error("Queued exam submission identity does not match its owner and attempt");
+      }
+      return existingPayload;
+    },
+  });
 }
 
 export async function getQueuedExamSubmission(userId: string, attemptId: string) {
