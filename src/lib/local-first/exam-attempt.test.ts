@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
-import type { LocalExamAttempt } from "./exam-attempt";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { saveExamAttempt, type LocalExamAttempt } from "./exam-attempt";
+
+const mocks = vi.hoisted(() => ({ upsert: vi.fn() }));
+vi.mock("./store", () => ({ localFirstStore: { upsert: mocks.upsert } }));
 
 function validAttempt(): LocalExamAttempt {
   return {
@@ -27,6 +30,8 @@ function validAttempt(): LocalExamAttempt {
 }
 
 describe("local exam attempt contract", () => {
+  beforeEach(() => vi.clearAllMocks());
+
   it("keeps attempts user-addressable and resumable", () => {
     const attempt = validAttempt();
     expect(attempt.attemptId).toBeTruthy();
@@ -49,5 +54,24 @@ describe("local exam attempt contract", () => {
     expect(attempt.questions[1].markingCriteria).toContain("method marks");
     expect(attempt.paperProof).toBe("paper-proof-1");
     expect(attempt.canvas).toBe("working sketch");
+  });
+
+  it("does not let a stale active snapshot reopen a submitted attempt", async () => {
+    const submitted = { ...validAttempt(), status: "submitted" as const, submittedAt: "2026-12-27T10:00:00.000Z" };
+    mocks.upsert.mockImplementation(async (input: { mergePayload: (existing: LocalExamAttempt | null) => LocalExamAttempt }) => ({
+      id: "exam_attempt:user-1:exam:test-1",
+      userId: "user-1",
+      payload: input.mergePayload(submitted),
+    }));
+    const stale = { ...validAttempt(), answers: [{ questionId: 1, answer: "1", timeSpent: 3 }] };
+    const saved = await saveExamAttempt("user-1", stale);
+    expect(saved.payload.status).toBe("submitted");
+    expect(saved.payload.submittedAt).toBe(submitted.submittedAt);
+    expect(saved.payload.answers).toEqual(submitted.answers);
+  });
+
+  it("rejects an attempt explicitly owned by another account", async () => {
+    await expect(saveExamAttempt("user-1", { ...validAttempt(), userId: "user-2" })).rejects.toThrow("owner does not match");
+    expect(mocks.upsert).not.toHaveBeenCalled();
   });
 });
