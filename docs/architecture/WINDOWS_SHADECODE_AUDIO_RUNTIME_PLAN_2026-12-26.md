@@ -289,9 +289,9 @@ Draft PR [#754](https://github.com/mahambatakunda2008-afk/shadecode-student/pull
 ### Current boundaries and verification
 
 - No Listen button is enabled and no production voice pack is installed.
-- Pause/resume remain intentionally unexposed until their buffering and device-control semantics can be tested reliably.
-- The controller and lesson-reader integration are undergoing Windows CI validation on the latest PR head.
-- The earlier controller-only commit passed Windows shared Kotlin tests, local-storage tests, desktop compilation, MSI/EXE packaging, notification bridge checks, and CI-only MSIX install/launch/uninstall. Later playback-stop changes require a fresh passing run.
+- Pause/resume lifecycle and buffering semantics now have deterministic automated coverage; the controls remain unexposed pending physical Windows audio-device acceptance.
+- The latest controller and lesson-reader integration passed Windows CI, including native compilation, MSI/EXE packaging, notification bridge checks, CI-only MSIX validation, and MSIX install/launch/uninstall.
+- Latest Windows Native Foundation run [#52107711698](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/52107711698) passed all steps on head commit `7ed720283a46786618ed5b1aba34c2272d549727`, including shared Kotlin tests, local-storage tests, desktop compilation, MSI/EXE packaging, notification bridge checks, CI-only MSIX validation, MSIX install/launch/uninstall, and artifact uploads.
 - Physical Windows audio-device acceptance, clean-machine runtime redistribution review, and production voice-pack rights/consent checks remain release gates.
 
 **Status:** PCM playback foundation, session lifecycle and honest unavailable-state UI are implemented in draft PRs. Safe pause/resume, approved voice distribution and physical acceptance remain incomplete.
@@ -306,8 +306,8 @@ Draft PR #754 now adds session-level pause/resume:
 - Tests cover output pause/resume, stop after pause/resume, and controller state transitions.
 - Audio-device open and close are synchronized to prevent Stop missing a device handle that is still opening.
 
-Verification for head commit `bf004f7817609afc100f4c3b26b4853d23e5a37d`:
-- Sherpa runtime CI successfully verified the pinned DLL set, native library load/exports, and actual synthesis with a CI-only test voice.
-- Windows Native Foundation CI was still running shared Kotlin tests at the last poll; desktop compilation, MSI/EXE packaging and CI-only MSIX install/launch/uninstall had not yet completed.
+Verification for head commit `7ed720283a46786618ed5b1aba34c2272d549727`:
+- Windows Native Foundation run [#52107711698](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/52107711698) passed shared Kotlin tests, local-learning storage tests, native desktop compilation, MSI/EXE packaging, notification bridge build and smoke test, CI-only MSIX validation, MSIX install/launch/uninstall, and artifact uploads.
+- Sherpa runtime run [#52107711686](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/52107711686) passed pinned archive/hash/dependency verification, native library load/export checks, and actual synthesis using a CI-only test voice. The test voice is not approved for product distribution.
 
-The pause/resume implementation is not yet considered verified until the latest commit's Windows CI passes. No pause/resume controls are exposed in the lesson reader, and narration remains unavailable until a production voice pack is approved. Physical Windows audio-device testing and runtime redistribution review remain required.
+Automated Windows CI now verifies the controller and packaging path. This is not physical-device acceptance: no pause/resume controls are exposed in the lesson reader, and narration remains unavailable until a production voice pack is approved. Physical Windows audio testing, clean-machine runtime redistribution review, and voice-pack rights/consent approval remain required.
