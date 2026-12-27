@@ -3,21 +3,11 @@
 import { useEffect, useState } from "react";
 import { Brain, TrendingUp, Clock, Target, Flame } from "lucide-react";
 import CortexResponse from "@/components/cortex/CortexResponse";
+import { createClient } from "@/lib/supabase/client";
+import { hydrateLocalCortexMemory } from "@/lib/local-first/cortex-memory";
+import type { CortexUserMemory } from "@/lib/cortex/memory";
 
-interface CortexMemory {
-  streak: number;
-  longestStreak: number;
-  totalStudySessions: number;
-  totalStudyTimeMinutes: number;
-  averageSessionDuration: number;
-  totalLessonsCompleted: number;
-  frequentlyStudiedSubjects: string[];
-  strongSubjects: string[];
-  weakSubjects: string[];
-  preferredStudyHours: number[];
-  averageExamScore: number;
-  lastStudyDate: string | null;
-}
+interface CortexMemory extends CortexUserMemory {}
 
 interface CortexInsights {
   learning: string;
@@ -25,6 +15,8 @@ interface CortexInsights {
 }
 
 interface MemoryResponse {
+  ownerId: string;
+  updatedAt: number | null;
   memory: CortexMemory;
   insights: CortexInsights;
 }
@@ -34,18 +26,33 @@ export default function CortexMemoryInsights() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let active = true;
+    const supabase = createClient();
+
     async function load() {
       try {
-        const res = await fetch("/api/cortex/memory");
-        const json = await res.json();
-        if (res.ok) setData(json);
+        const res = await fetch("/api/cortex/memory", { cache: "no-store" });
+        if (!res.ok) return;
+        const json = await res.json() as MemoryResponse;
+        const { data: { user } } = await supabase.auth.getUser();
+
+        // The API response is useful only to the account that owns the snapshot.
+        if (!active || !user || user.id !== json.ownerId) return;
+
+        // A server timestamp is required: never hydrate a versionless snapshot,
+        // and let the local-first store reject snapshots older than device state.
+        if (json.updatedAt !== null && Number.isFinite(json.updatedAt)) {
+          await hydrateLocalCortexMemory(user.id, json.memory, json.updatedAt);
+        }
+        if (active) setData(json);
       } catch (err) {
         console.error("Failed to load Cortex memory:", err);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
-    load();
+    void load();
+    return () => { active = false; };
   }, []);
 
   if (loading) {
@@ -56,9 +63,7 @@ export default function CortexMemoryInsights() {
     );
   }
 
-  if (!data) {
-    return null;
-  }
+  if (!data) return null;
 
   const { memory, insights } = data;
   const studyHours = Math.round(memory.totalStudyTimeMinutes / 60);
@@ -79,7 +84,6 @@ export default function CortexMemoryInsights() {
         </div>
       </div>
 
-      {/* Stats Grid */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 12, marginBottom: 16 }}>
         <StatCard icon={<Flame size={14} color="#f97316" />} label="Current Streak" value={String(memory.streak)} />
         <StatCard icon={<TrendingUp size={14} color="#10b981" />} label="Best Streak" value={String(memory.longestStreak)} />
@@ -87,7 +91,6 @@ export default function CortexMemoryInsights() {
         <StatCard icon={<Target size={14} color="#8b5cf6" />} label="Sessions" value={String(memory.totalStudySessions)} />
       </div>
 
-      {/* Subject Mastery */}
       {(memory.strongSubjects?.length > 0 || memory.weakSubjects?.length > 0) && (
         <div style={{ marginBottom: 16 }}>
           <p style={{ fontSize: "11px", fontWeight: 600, color: "var(--muted-foreground)", marginBottom: 8 }}>Subject Mastery</p>
@@ -108,7 +111,6 @@ export default function CortexMemoryInsights() {
         </div>
       )}
 
-      {/* AI Insights */}
       <div style={{ background: "rgba(99,102,241,0.05)", border: "1px solid rgba(99,102,241,0.1)", borderRadius: 8, padding: 12 }}>
         <p style={{ fontSize: "11px", fontWeight: 600, color: "#6366f1", marginBottom: 6 }}>Learning Insight</p>
         <CortexResponse text={insights.learning} className="text-xs leading-relaxed text-[var(--muted-foreground)]" />
