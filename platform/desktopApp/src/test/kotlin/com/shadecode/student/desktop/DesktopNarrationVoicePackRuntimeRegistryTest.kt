@@ -40,6 +40,26 @@ internal class DesktopNarrationVoicePackRuntimeRegistryTest {
     }
 
     @Test
+    fun `engine factory keeps narration unavailable while production catalogue is empty`() = runBlocking {
+        val root = Files.createTempDirectory("shadecode-runtime-voice-root")
+        try {
+            val registry = DesktopNarrationVoicePackRuntimeRegistry(root)
+            val engine = registry.createEngine(
+                runtimeDirectory = root.resolve("runtime"),
+                temporaryDirectory = root.resolve("temporary"),
+                isWindows = true,
+            )
+            assertTrue(engine === DesktopNarrationUnavailableEngine)
+            assertTrue(!engine.capabilities().offline)
+            assertTrue(engine.capabilities().installedVoicePackIds.isEmpty())
+        } finally {
+            Files.walk(root).use { paths ->
+                paths.sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) }
+            }
+        }
+    }
+
+    @Test
     fun `missing voice root returns empty catalogue without creating directories`() = runBlocking {
         val parent = Files.createTempDirectory("shadecode-runtime-voice-parent")
         try {
