@@ -480,7 +480,7 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
     // Assert the actual question heading, not a generic numeric fraction:
     // the results/history UI also contains ratios (for example 0/100), which
     // can be selected first and remain unchanged while the quiz advances.
-    const questionHeading = page.getByText(/^Question \\d+$/).first();
+    const questionHeading = page.getByText(/^Question \d+$/).first();
     const previousQuestionHeading = (await questionHeading.innerText()).trim();
     const previousProgress = await retakeFinalProgress.getAttribute("aria-valuenow");
     await retakeFinalProgression.focus();
