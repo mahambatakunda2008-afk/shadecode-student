@@ -1,7 +1,13 @@
 package com.shadecode.student.desktop
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -84,6 +90,31 @@ internal class DesktopNarrationPcmPlaybackTest {
     }
 
     @Test
+    fun `stop closes an output blocked in write so the session can finish cancellation`() = runBlocking {
+        val writeEntered = CountDownLatch(1)
+        val writeReleased = CountDownLatch(1)
+        val output = BlockingOutput(writeEntered, writeReleased)
+        val session = DesktopNarrationPcmPlayback(
+            DesktopPcm16AudioOutputFactory { output },
+        ).newSession()
+
+        val job = launch {
+            session.play(flow {
+                emit(DesktopNarrationPcmChunk(0, 16_000, shortArrayOf(1), true))
+            })
+        }
+
+        val entered = withContext(Dispatchers.IO) {
+            writeEntered.await(5, TimeUnit.SECONDS)
+        }
+        assertTrue(entered)
+        session.stop()
+        job.cancelAndJoin()
+
+        assertEquals(1, output.closeCount)
+    }
+
+    @Test
     fun `closes output when the audio device fails`() = runBlocking {
         val output = RecordingOutput(failOnWrite = true)
         val playback = DesktopNarrationPcmPlayback(DesktopPcm16AudioOutputFactory { output })
@@ -96,6 +127,25 @@ internal class DesktopNarrationPcmPlaybackTest {
 
         assertTrue(output.startedAt.isNotEmpty())
         assertEquals(1, output.closeCount)
+    }
+
+    private class BlockingOutput(
+        private val writeEntered: CountDownLatch,
+        private val writeReleased: CountDownLatch,
+    ) : DesktopPcm16AudioOutput {
+        var closeCount = 0
+        override fun start(sampleRateHz: Int) = Unit
+        override fun write(pcm16LittleEndian: ByteArray) {
+            writeEntered.countDown()
+            check(writeReleased.await(5, TimeUnit.SECONDS)) { "Timed out waiting for output close." }
+        }
+        override fun pause() = Unit
+        override fun resume() = Unit
+        override fun finish() = Unit
+        override fun close() {
+            closeCount++
+            writeReleased.countDown()
+        }
     }
 
     private class RecordingOutput(
