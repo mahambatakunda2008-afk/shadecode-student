@@ -17,11 +17,13 @@ internal class DesktopNarrationVoicePackRuntimeRegistry(
     private val voiceRoot: Path,
 ) {
     suspend fun loadVerifiedVoicePacks(): List<DesktopNarrationVoicePack> = withContext(Dispatchers.IO) {
-        val root = runCatching {
-            require(!Files.isSymbolicLink(voiceRoot))
-            if (!Files.exists(voiceRoot)) return@withContext emptyList()
-            voiceRoot.toRealPath().also { require(Files.isDirectory(it)) }
-        }.getOrElse { return@withContext emptyList() }
+        if (Files.isSymbolicLink(voiceRoot) || !Files.exists(voiceRoot)) {
+            return@withContext emptyList()
+        }
+        val root = runCatching { voiceRoot.toRealPath() }
+            .getOrNull()
+            ?.takeIf { Files.isDirectory(it) }
+            ?: return@withContext emptyList()
 
         DesktopNarrationVoicePackCatalog.allApproved().asSequence()
             .filter { it.releaseEligible && DesktopNarrationVoicePackCatalog.isApproved(it) }
