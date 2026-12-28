@@ -54,9 +54,9 @@ async function requestJson<T>(url: string, token: string, init?: RequestInit): P
   return response.json() as Promise<T>;
 }
 
-async function restoreMissingCloudAttempts(userId: string, token: string): Promise<void> {
+async function restoreMissingCloudAttempts(userId: string, token: string): Promise<CloudRow[]> {
   const response = await requestJson<{ attempts: CloudRow[] }>("/api/exam-attempt-sync", token);
-  if (!Array.isArray(response.attempts)) return;
+  if (!Array.isArray(response.attempts)) return [];
   for (const row of response.attempts) {
     if (!row || typeof row.attempt_id !== "string" || !isCloudAttempt(row.payload, userId, row.attempt_id)) continue;
     const serverRevision = Number(row.server_revision);
@@ -79,6 +79,7 @@ async function restoreMissingCloudAttempts(userId: string, token: string): Promi
       syncVersion: serverRevision,
     });
   }
+  return response.attempts;
 }
 
 async function acknowledgeAttemptOperation(
@@ -123,6 +124,33 @@ async function acknowledgeAttemptOperation(
             operationId: newOperationId(),
             baseServerRevision: acceptedRevision,
           },
+        },
+      };
+    },
+  });
+}
+
+async function ensurePendingAttemptOperation(userId: string, attemptId: string): Promise<void> {
+  const id = `exam_attempt:${userId}:${attemptId}`;
+  const current = await getExamAttempt(userId, attemptId);
+  if (!current || current.sync?.pendingOperation || current.sync?.conflict) return;
+  await localFirstStore.upsert<LocalExamAttempt>({
+    id,
+    entity: "exam_attempt",
+    entityId: attemptId,
+    userId,
+    payload: current,
+    mergePayload: (latest) => {
+      if (!latest || latest.userId !== userId || latest.attemptId !== attemptId) {
+        throw new Error("Exam attempt ownership changed while preparing cloud sync");
+      }
+      if (latest.sync?.pendingOperation || latest.sync?.conflict || (latest.sync?.serverRevision ?? 0) > 0) return latest;
+      const baseServerRevision = Math.max(0, Math.floor(latest.sync?.serverRevision ?? 0));
+      return {
+        ...latest,
+        sync: {
+          serverRevision: baseServerRevision,
+          pendingOperation: { operationId: newOperationId(), baseServerRevision },
         },
       };
     },
@@ -180,7 +208,9 @@ export async function syncExamAttempts(
     try { return await shouldContinue(); } catch { return false; }
   };
   if (!(await mayContinue())) return { synced: 0, pending: 0, conflicts: 0 };
-  try { await restoreMissingCloudAttempts(userId, accessToken); } catch { /* Keep local pending writes retryable if cloud restore is temporarily unavailable. */ }
+  let cloudRows: CloudRow[] = [];
+  try { cloudRows = await restoreMissingCloudAttempts(userId, accessToken); } catch { /* Keep local pending writes retryable if cloud restore is temporarily unavailable. */ }
+  const cloudByAttempt = new Map(cloudRows.map((row) => [row.attempt_id, row]));
   const records = await localFirstStore.list<LocalExamAttempt>("exam_attempt", userId);
   let synced = 0;
   let pending = 0;
@@ -188,7 +218,27 @@ export async function syncExamAttempts(
   for (const record of records) {
     if (!(await mayContinue())) break;
     if (record.userId !== userId || record.deletedAt || record.payload?.userId !== userId) continue;
-    const attempt = record.payload;
+    let attempt = record.payload;
+    if (!attempt.sync?.pendingOperation && !attempt.sync?.conflict && (attempt.sync?.serverRevision ?? 0) === 0) {
+      const cloud = cloudByAttempt.get(attempt.attemptId);
+      if (cloud && isCloudAttempt(cloud.payload, userId, attempt.attemptId)) {
+        await recordAttemptConflict(userId, attempt.attemptId, {
+          status: "conflict",
+          serverRevision: Number(cloud.server_revision),
+          cloudSnapshot: {
+            attemptId: cloud.attempt_id,
+            deviceId: cloud.last_device_id,
+            status: cloud.status,
+            payload: cloud.payload,
+            updatedAt: cloud.updated_at,
+          },
+        });
+        conflicts += 1;
+        continue;
+      }
+      await ensurePendingAttemptOperation(userId, attempt.attemptId);
+      attempt = (await getExamAttempt(userId, attempt.attemptId)) ?? attempt;
+    }
     const operation = attempt.sync?.pendingOperation;
     if (!operation || attempt.sync?.conflict) continue;
     if (operation.baseServerRevision !== (attempt.sync.serverRevision ?? 0)) {
