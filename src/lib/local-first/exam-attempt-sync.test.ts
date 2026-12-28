@@ -58,10 +58,10 @@ describe("server-authoritative exam attempt sync", () => {
 
   it("sends the exact stored base revision and acknowledges only that operation", async () => {
     const local = attempt();
-    mocks.list.mockResolvedValue([{ id: "exam_attempt:user-3:attempt-1", userId: "user-3", deviceId: "device-a", payload: local }]);
+    mocks.list.mockResolvedValue([{ id: "exam_attempt:user-1:attempt-1", userId: "user-1", deviceId: "device-a", payload: local }]);
     mocks.get.mockResolvedValue(local);
 
-    const result = await syncExamAttempts("user-3", "token", () => true);
+    const result = await syncExamAttempts("user-1", "token", () => true);
     expect(result).toEqual({ synced: 1, pending: 0, conflicts: 0 });
     const fetchMock = vi.mocked(fetch);
     const sent = JSON.parse(String(fetchMock.mock.calls[1][1]?.body));
@@ -105,10 +105,10 @@ describe("server-authoritative exam attempt sync", () => {
         serverRevision: 5,
         cloudSnapshot: { attemptId: "attempt-1", deviceId: "device-b", status: "active", payload: cloud, updatedAt: new Date().toISOString() },
       }));
-    mocks.list.mockResolvedValue([{ id: "exam_attempt:user-1:attempt-1", userId: "user-1", deviceId: "device-a", payload: local }]);
+    mocks.list.mockResolvedValue([{ id: "exam_attempt:user-3:attempt-1", userId: "user-3", deviceId: "device-a", payload: local }]);
     mocks.get.mockResolvedValue(local);
 
-    const result = await syncExamAttempts("user-1", "token", () => true);
+    const result = await syncExamAttempts("user-3", "token", () => true);
     expect(result).toEqual({ synced: 0, pending: 0, conflicts: 1 });
     const input = mocks.upsert.mock.calls[0][0];
     const preserved = input.mergePayload(local);
