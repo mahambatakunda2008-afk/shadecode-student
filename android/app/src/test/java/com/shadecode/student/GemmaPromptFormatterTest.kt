@@ -33,8 +33,7 @@ class GemmaPromptFormatterTest {
         val oversizedPrompt = "x".repeat(12_500)
         val actual = formatGemmaPrompt(oversizedPrompt, maxPromptChars = 12_000)
 
-        assertEquals(12_000, actual.substringAfter("<start_of_turn>user\\n").substringBefore("<end_of_turn>").length)
-
-        assertTrue(actual.endsWith("<end_of_turn>\\n<start_of_turn>model\\n"))
+        assertEquals(12_000, actual.substringAfter("<start_of_turn>user\n").substringBefore("<end_of_turn>").length)
+        assertTrue(actual.endsWith("<end_of_turn>\n<start_of_turn>model\n"))
     }
 }
