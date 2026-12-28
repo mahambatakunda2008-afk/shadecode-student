@@ -963,7 +963,7 @@ class NativeApi {
         }
         require(attemptId.isNotBlank() && attemptId.length <= 200)
         require(baseServerRevision >= 0)
-        require(Regex("^[0-9a-fA-F-]{36}$").matches(operationId)) {
+        require(runCatching { java.util.UUID.fromString(operationId).toString().equals(operationId, ignoreCase = true) }.getOrDefault(false)) {
             "A durable UUID operation ID is required."
         }
         require(deviceId.isNotBlank() && deviceId.length <= 200)
