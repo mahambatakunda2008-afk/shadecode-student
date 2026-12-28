@@ -394,4 +394,55 @@ class NativeExamAttemptCasPersistenceTest {
         }
     }
 
+
+    @Test
+    fun recoveryCopyIsStoredSeparatelyWithoutReplacingActiveCloudAttempt() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val account = "recovery-copy-${UUID.randomUUID()}"
+        val name = NativeDatabase.databaseName(account)
+        val active = NativeExamAttemptEntity(
+            accountId = account,
+            attemptId = "cloud-active-${UUID.randomUUID()}",
+            subject = "Mathematics",
+            paperJson = """{"title":"Current cloud paper"}""",
+            questionsJson = """[{"id":"cloud-q1"}]""",
+            answersJson = """{"cloud-q1":"cloud answer"}""",
+            secondsLeft = 300,
+            taking = true,
+            savedAt = 5000,
+            deadlineMillis = 6000,
+        )
+        val recovery = NativeExamAttemptRecoveryCopyEntity(
+            recoveryId = UUID.randomUUID().toString(),
+            accountId = account,
+            sourceArchiveId = UUID.randomUUID().toString(),
+            originalAttemptId = "displaced-local-attempt",
+            recoveredAttemptId = UUID.randomUUID().toString(),
+            payloadJson = """{"userId":"$account","attemptId":"recovered-copy","subject":"Mathematics","answersJson":"{\"q1\":\"local answer\"}"}""",
+            recoveredAt = 7000,
+        )
+        try {
+            val db = Room.databaseBuilder(context, NativeDatabase::class.java, name).build()
+            try {
+                db.examAttempts().save(active)
+                db.examAttemptRecoveryCopies().insert(recovery)
+
+                val stillActive = db.examAttempts().get(account)
+                assertNotNull(stillActive)
+                assertEquals(active.attemptId, stillActive?.attemptId)
+                assertEquals(active.answersJson, stillActive?.answersJson)
+
+                val copies = db.examAttemptRecoveryCopies().forAccount(account)
+                assertEquals(1, copies.size)
+                assertEquals(recovery.recoveryId, copies.single().recoveryId)
+                assertEquals(recovery.recoveredAttemptId, copies.single().recoveredAttemptId)
+                assertTrue(copies.single().payloadJson.contains("local answer"))
+            } finally {
+                db.close()
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
+
 }
