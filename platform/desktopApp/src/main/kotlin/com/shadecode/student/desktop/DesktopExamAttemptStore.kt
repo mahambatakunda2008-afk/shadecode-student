@@ -184,7 +184,7 @@ class DesktopExamAttemptStore internal constructor(
     }
 
     /** Persist an immutable CAS request before network I/O. Retries reuse the exact operation. */
-    suspend fun stageSync(
+    internal suspend fun stageSync(
         learnerId: String,
         attemptId: String,
         status: String,
@@ -280,7 +280,7 @@ class DesktopExamAttemptStore internal constructor(
     }
 
     /** Explicit keep-local choice: stage a new UUID at the observed cloud revision. */
-    suspend fun rebaseLocalAfterConflict(
+    internal suspend fun rebaseLocalAfterConflict(
         learnerId: String,
         attemptId: String,
         status: String,
