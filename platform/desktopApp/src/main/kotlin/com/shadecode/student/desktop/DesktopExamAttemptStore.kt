@@ -83,7 +83,7 @@ data class DesktopExamAttempt(
         require(!taking || (deadlineEpochMillis > 0L && remainingSeconds > 0)) {
             "A running attempt requires a future deadline and remaining time."
         }
-        require(serializedSize() <= MAX_DESKTOP_EXAM_ATTEMPT_FILE_BYTES) { "Exam attempt exceeds the 900 KB local snapshot limit." }
+        require(serializedSize() <= MAX_DESKTOP_EXAM_ATTEMPT_FILE_BYTES) { "Exam attempt file exceeds the 2 MB local limit." }
     }
 
     fun serializedSize(): Int = listOf(
