@@ -1,6 +1,7 @@
 package com.shadecode.student
 
 import android.content.Context
+import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
@@ -27,7 +28,10 @@ class LlamaCppRuntime(context: Context) : NativeLocalModelRuntime {
         if (!modelManager.gemmaDeviceReadiness().supported) return@withContext false
         val modelPath = modelManager.modelFile(model).absolutePath
         synchronized(nativeLock) {
-            nativeIsLoaded() || nativeLoad(modelPath)
+            guardNativeRuntimeCall(
+                fallback = false,
+                onFailure = { Log.w(TAG, "Native model readiness check failed", it) },
+            ) { nativeIsLoaded() || nativeLoad(modelPath) }
         }
     }
 
@@ -38,17 +42,28 @@ class LlamaCppRuntime(context: Context) : NativeLocalModelRuntime {
         if (!modelManager.gemmaDeviceReadiness().supported) return@withContext null
         val modelPath = modelManager.modelFile(model).absolutePath
         synchronized(nativeLock) {
-            if (!nativeIsLoaded() && !nativeLoad(modelPath)) return@synchronized null
-            nativeGenerate(formatGemmaPrompt(prompt).take(MAX_PROMPT_CHARS), maxTokens.coerceIn(16, 512))
-                ?.trim()
-                ?.takeIf { it.isNotBlank() }
+            guardNativeRuntimeCall(
+                fallback = null,
+                onFailure = { Log.w(TAG, "Native response generation failed", it) },
+            ) {
+                if (!nativeIsLoaded() && !nativeLoad(modelPath)) return@guardNativeRuntimeCall null
+                nativeGenerate(formatGemmaPrompt(prompt).take(MAX_PROMPT_CHARS), maxTokens.coerceIn(16, 512))
+                    ?.trim()
+                    ?.takeIf { it.isNotBlank() }
+            }
         }
     }
 
-    override suspend fun unload(modelId: String) = withContext(Dispatchers.IO) {
+    override suspend fun unload(modelId: String): Unit = withContext(Dispatchers.IO) {
         if (closed.get()) return@withContext
         synchronized(nativeLock) {
-            if (nativeIsLoaded()) nativeUnload()
+            guardNativeRuntimeCall(
+                fallback = Unit,
+                onFailure = { Log.w(TAG, "Native model unload failed", it) },
+            ) {
+                if (nativeIsLoaded()) nativeUnload()
+                Unit
+            }
         }
     }
 
@@ -61,7 +76,15 @@ class LlamaCppRuntime(context: Context) : NativeLocalModelRuntime {
                 activeRuntimes = (activeRuntimes - 1).coerceAtLeast(0)
                 // A new Verify screen may have opened before this cleanup ran.
                 // Keep the shared process runtime alive while any wrapper is active.
-                if (activeRuntimes == 0 && nativeIsLoaded()) nativeUnload()
+                if (activeRuntimes == 0) {
+                    guardNativeRuntimeCall(
+                        fallback = Unit,
+                        onFailure = { Log.w(TAG, "Native runtime cleanup failed", it) },
+                    ) {
+                        if (nativeIsLoaded()) nativeUnload()
+                        Unit
+                    }
+                }
             }
         }, "cortex-native-unload").start()
     }
@@ -71,9 +94,11 @@ class LlamaCppRuntime(context: Context) : NativeLocalModelRuntime {
     private external fun nativeGenerate(prompt: String, maxTokens: Int): String?
     private external fun nativeUnload()
 
-    private fun formatGemmaPrompt(prompt: String): String = "<start_of_turn>user\\n$prompt<end_of_turn>\\n<start_of_turn>model\\n"
+    private fun formatGemmaPrompt(prompt: String): String = "<start_of_turn>user\n$prompt<end_of_turn>\n<start_of_turn>model\n"
 
     companion object {
+        private const val TAG = "LlamaCppRuntime"
+
         // JNI owns one process-wide llama.cpp model/context, even if the UI creates
         // multiple runtime wrappers. The lock must therefore be process-wide too.
         private val nativeLock = Any()
