@@ -12,6 +12,7 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.security.MessageDigest
+import java.util.UUID
 
 private const val MAX_DESKTOP_EXAM_ATTEMPT_BYTES = 900_000
 
@@ -38,6 +39,13 @@ data class DesktopExamAttempt(
     val reportJson: String? = null,
     val updatedAtEpochMillis: Long = System.currentTimeMillis(),
     val revision: Long = 0L,
+    val serverRevision: Long = 0L,
+    val pendingOperationId: String? = null,
+    val pendingBaseServerRevision: Long? = null,
+    val pendingStatus: String? = null,
+    val pendingPayloadJson: String? = null,
+    val localConflictJson: String? = null,
+    val cloudConflictJson: String? = null,
 ) {
     enum class Status { ACTIVE, SUBMITTED }
 
@@ -48,7 +56,21 @@ data class DesktopExamAttempt(
         require(startedAtEpochMillis >= 0 && deadlineEpochMillis >= 0 && updatedAtEpochMillis >= 0) {
             "Attempt timestamps cannot be negative."
         }
-        require(revision >= 0) { "Attempt revision cannot be negative." }
+        require(revision >= 0 && serverRevision >= 0) { "Attempt revisions cannot be negative." }
+        val pendingFields = listOf(pendingOperationId, pendingBaseServerRevision?.toString(), pendingStatus, pendingPayloadJson)
+        require(pendingFields.all { it == null } || pendingFields.all { it != null }) {
+            "Pending sync operation metadata must be complete."
+        }
+        if (pendingOperationId != null) {
+            require(runCatching { UUID.fromString(pendingOperationId).toString().equals(pendingOperationId, true) }.getOrDefault(false))
+            require(pendingBaseServerRevision!! in 0..serverRevision)
+            require(pendingStatus in setOf("active", "submitted"))
+            val pending = JSONObject(pendingPayloadJson!!)
+            require(pending.optString("attemptId") == attemptId && pending.optString("userId") == learnerId)
+            require(pending.optString("status") == pendingStatus)
+        }
+        require(localConflictJson == null || runCatching { JSONObject(localConflictJson) }.isSuccess)
+        require(cloudConflictJson == null || runCatching { JSONObject(cloudConflictJson) }.isSuccess)
         require(runCatching { JSONObject(paperJson) }.isSuccess) { "Paper snapshot must be a JSON object." }
         require(runCatching { JSONArray(questionsJson) }.isSuccess) { "Question snapshot must be a JSON array." }
         require(runCatching { JSONObject(answersJson) }.isSuccess) { "Answer snapshot must be a JSON object." }
@@ -66,6 +88,14 @@ data class DesktopExamAttempt(
     fun serializedSize(): Int = listOf(paperJson, questionsJson, answersJson, reportJson.orEmpty())
         .sumOf { it.toByteArray(Charsets.UTF_8).size }
 }
+
+internal data class DesktopExamAttemptPendingSync(
+    val attemptId: String,
+    val operationId: String,
+    val baseServerRevision: Long,
+    val status: String,
+    val payload: JSONObject,
+)
 
 class DesktopExamAttemptStore internal constructor(
     private val root: Path,
@@ -122,6 +152,134 @@ class DesktopExamAttemptStore internal constructor(
         attempts.sortedByDescending { it.updatedAtEpochMillis }
     }
 
+    /** Persist an immutable CAS request before network I/O. Retries reuse the exact operation. */
+    suspend fun stageSync(
+        learnerId: String,
+        attemptId: String,
+        status: String,
+        payload: JSONObject,
+    ): DesktopExamAttemptPendingSync = withContext(Dispatchers.IO) {
+        require(status == "active" || status == "submitted")
+        require(payload.optString("userId") == learnerId)
+        require(payload.optString("attemptId") == attemptId && payload.optString("status") == status)
+        require(payload.toString().toByteArray(Charsets.UTF_8).size <= MAX_DESKTOP_EXAM_ATTEMPT_BYTES)
+        val path = pathFor(learnerId, attemptId)
+        lockFor(path).withLock {
+            val current = readRecord(path)
+            require(current.learnerId == learnerId && current.attemptId == attemptId)
+            if (current.pendingOperationId != null) {
+                return@withLock DesktopExamAttemptPendingSync(
+                    attemptId, current.pendingOperationId, current.pendingBaseServerRevision!!,
+                    current.pendingStatus!!, JSONObject(current.pendingPayloadJson!!),
+                )
+            }
+            require(current.localConflictJson == null && current.cloudConflictJson == null) {
+                "Resolve the saved exam conflict before starting another sync operation."
+            }
+            val operationId = UUID.randomUUID().toString()
+            val staged = current.copy(
+                pendingOperationId = operationId,
+                pendingBaseServerRevision = current.serverRevision,
+                pendingStatus = status,
+                pendingPayloadJson = payload.toString(),
+                updatedAtEpochMillis = System.currentTimeMillis(),
+            )
+            writeRecord(path, encode(staged))
+            DesktopExamAttemptPendingSync(attemptId, operationId, current.serverRevision, status, JSONObject(payload.toString()))
+        }
+    }
+
+    /** Only the exact operation sent may be acknowledged. */
+    suspend fun acknowledgeSync(
+        learnerId: String,
+        attemptId: String,
+        operationId: String,
+        acceptedServerRevision: Long,
+    ): Boolean = withContext(Dispatchers.IO) {
+        val path = pathFor(learnerId, attemptId)
+        lockFor(path).withLock {
+            if (!Files.isRegularFile(path)) return@withLock false
+            val current = readRecord(path)
+            if (current.pendingOperationId != operationId) return@withLock false
+            val base = current.pendingBaseServerRevision ?: return@withLock false
+            require(acceptedServerRevision > base)
+            val acknowledged = current.copy(
+                serverRevision = acceptedServerRevision,
+                pendingOperationId = null,
+                pendingBaseServerRevision = null,
+                pendingStatus = null,
+                pendingPayloadJson = null,
+                localConflictJson = null,
+                cloudConflictJson = null,
+                updatedAtEpochMillis = System.currentTimeMillis(),
+            )
+            writeRecord(path, encode(acknowledged))
+            true
+        }
+    }
+
+    /** Preserve both sides of a CAS conflict without replacing the learner's working attempt. */
+    suspend fun recordSyncConflict(
+        learnerId: String,
+        attemptId: String,
+        cloudSnapshot: JSONObject?,
+        serverRevision: Long,
+    ) = withContext(Dispatchers.IO) {
+        require(serverRevision >= 0)
+        val path = pathFor(learnerId, attemptId)
+        lockFor(path).withLock {
+            val current = readRecord(path)
+            val localSnapshot = encode(current.copy(
+                pendingOperationId = null,
+                pendingBaseServerRevision = null,
+                pendingStatus = null,
+                pendingPayloadJson = null,
+                localConflictJson = null,
+                cloudConflictJson = null,
+            ))
+            val conflicted = current.copy(
+                serverRevision = serverRevision,
+                localConflictJson = localSnapshot,
+                cloudConflictJson = cloudSnapshot?.toString(),
+                updatedAtEpochMillis = System.currentTimeMillis(),
+            )
+            writeRecord(path, encode(conflicted))
+        }
+    }
+
+    /** Explicit keep-local choice: stage a new UUID at the observed cloud revision. */
+    suspend fun rebaseLocalAfterConflict(
+        learnerId: String,
+        attemptId: String,
+        status: String,
+        latestLocalPayload: JSONObject,
+    ): DesktopExamAttemptPendingSync = withContext(Dispatchers.IO) {
+        require(status == "active" || status == "submitted")
+        require(latestLocalPayload.optString("userId") == learnerId)
+        require(latestLocalPayload.optString("attemptId") == attemptId)
+        require(latestLocalPayload.optString("status") == status)
+        val path = pathFor(learnerId, attemptId)
+        lockFor(path).withLock {
+            val current = readRecord(path)
+            require(current.localConflictJson != null) { "There is no saved local conflict to resolve." }
+            val cloudStatus = current.cloudConflictJson?.let { JSONObject(it).optString("status") }
+            require(cloudStatus != "submitted" || status == "submitted") {
+                "A submitted cloud attempt cannot be replaced by an active local attempt."
+            }
+            require(latestLocalPayload.toString().toByteArray(Charsets.UTF_8).size <= MAX_DESKTOP_EXAM_ATTEMPT_BYTES)
+            val operationId = UUID.randomUUID().toString()
+            val rebased = current.copy(
+                pendingOperationId = operationId,
+                pendingBaseServerRevision = current.serverRevision,
+                pendingStatus = status,
+                pendingPayloadJson = latestLocalPayload.toString(),
+                updatedAtEpochMillis = System.currentTimeMillis(),
+            )
+            writeRecord(path, encode(rebased))
+            DesktopExamAttemptPendingSync(attemptId, operationId, current.serverRevision, status, JSONObject(latestLocalPayload.toString()))
+        }
+    }
+
     suspend fun deleteUnsubmitted(learnerId: String, attemptId: String): Boolean = withContext(Dispatchers.IO) {
         require(learnerId.isNotBlank() && attemptId.isNotBlank())
         val path = pathFor(learnerId, attemptId)
@@ -158,6 +316,13 @@ class DesktopExamAttemptStore internal constructor(
         .put("reportJson", attempt.reportJson)
         .put("updatedAtEpochMillis", attempt.updatedAtEpochMillis)
         .put("revision", attempt.revision)
+        .put("serverRevision", attempt.serverRevision)
+        .put("pendingOperationId", attempt.pendingOperationId)
+        .put("pendingBaseServerRevision", attempt.pendingBaseServerRevision)
+        .put("pendingStatus", attempt.pendingStatus)
+        .put("pendingPayloadJson", attempt.pendingPayloadJson)
+        .put("localConflictJson", attempt.localConflictJson)
+        .put("cloudConflictJson", attempt.cloudConflictJson)
         .toString()
 
     private fun readRecord(path: Path): DesktopExamAttempt {
@@ -193,6 +358,13 @@ class DesktopExamAttemptStore internal constructor(
             reportJson = if (json.isNull("reportJson")) null else json.getString("reportJson"),
             updatedAtEpochMillis = json.getLong("updatedAtEpochMillis"),
             revision = json.getLong("revision"),
+            serverRevision = json.optLong("serverRevision", 0L),
+            pendingOperationId = if (json.isNull("pendingOperationId")) null else json.optString("pendingOperationId"),
+            pendingBaseServerRevision = if (json.isNull("pendingBaseServerRevision")) null else json.optLong("pendingBaseServerRevision"),
+            pendingStatus = if (json.isNull("pendingStatus")) null else json.optString("pendingStatus"),
+            pendingPayloadJson = if (json.isNull("pendingPayloadJson")) null else json.optString("pendingPayloadJson"),
+            localConflictJson = if (json.isNull("localConflictJson")) null else json.optString("localConflictJson"),
+            cloudConflictJson = if (json.isNull("cloudConflictJson")) null else json.optString("cloudConflictJson"),
         )
     }
 
