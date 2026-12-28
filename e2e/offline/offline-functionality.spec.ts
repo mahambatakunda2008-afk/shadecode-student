@@ -349,10 +349,20 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
   // transition. Close it defensively; the product-level suppression is covered
   // separately by the active-learning survey tests.
   const maybeLater = page.getByRole("button", { name: "Maybe later", exact: true });
-  if (await maybeLater.isVisible().catch(() => false)) {
-    await maybeLater.click({ timeout: 5_000 });
-    await expect(maybeLater).toBeHidden({ timeout: 5_000 });
-  }
+  const dismissSurveyIfPresent = async () => {
+    // The optional survey can be scheduled after the quiz route loads, so a
+    // one-time dismissal at navigation is insufficient for a long quiz.
+    if (await maybeLater.isVisible().catch(() => false)) {
+      await maybeLater.click({ timeout: 5_000 });
+      await expect(maybeLater).toBeHidden({ timeout: 5_000 });
+    }
+    const closeSurvey = page.getByRole("button", { name: "Dismiss survey" });
+    if (await closeSurvey.isVisible().catch(() => false)) {
+      await closeSurvey.click({ timeout: 5_000 });
+      await expect(closeSurvey).toBeHidden({ timeout: 5_000 });
+    }
+  };
+  await dismissSurveyIfPresent();
 
   const answerGroup = page.getByRole("radiogroup", { name: "Answer options" });
   const completed = page.getByText("Quiz Complete");
@@ -376,6 +386,7 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
           // Wait until the newly rendered question is interactive. A DOM-level
           // click bypasses Playwright's actionability checks and can silently
           // do nothing while the option is temporarily disabled during a save.
+          await dismissSurveyIfPresent();
           await expect(firstOption).toBeEnabled({ timeout: 15_000 });
           await firstOption.click({ timeout: 15_000 });
         }
