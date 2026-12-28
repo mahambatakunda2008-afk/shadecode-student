@@ -4,11 +4,13 @@ begin;
 insert into auth.users(id) values
   ('10000000-0000-4000-8000-000000000001'),
   ('10000000-0000-4000-8000-000000000002'),
-  ('10000000-0000-4000-8000-000000000003');
+  ('10000000-0000-4000-8000-000000000003'),
+  ('10000000-0000-4000-8000-000000000004');
 insert into public.profiles(id,display_name,username) values
   ('10000000-0000-4000-8000-000000000001','Admin','admin'),
   ('10000000-0000-4000-8000-000000000002','Learner A','learner-a'),
-  ('10000000-0000-4000-8000-000000000003','Learner B','learner-b');
+  ('10000000-0000-4000-8000-000000000003','Learner B','learner-b'),
+  ('10000000-0000-4000-8000-000000000004','Staff Member','staff-member');
 
 insert into public.platform_institutions(id,name,institution_type,country_code) values
   ('20000000-0000-4000-8000-000000000001','Alpha School','school','ZW'),
@@ -18,7 +20,8 @@ insert into public.platform_institution_members(institution_id,user_id,membershi
   ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','administrator','active'),
   ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002','student','active'),
   ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000003','student','active'),
-  ('20000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000002','student','inactive');
+  ('20000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000002','student','inactive'),
+  ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000004','staff','active');
 
 insert into public.school_fee_ledger_entries(
   id,institution_id,learner_id,entry_type,amount_minor,currency_code,description,payment_status,created_by
@@ -63,6 +66,7 @@ declare
   v_student uuid := '10000000-0000-4000-8000-000000000002';
   v_admin uuid := '10000000-0000-4000-8000-000000000001';
   v_other uuid := '10000000-0000-4000-8000-000000000003';
+  v_staff uuid := '10000000-0000-4000-8000-000000000004';
   v_institution uuid := '20000000-0000-4000-8000-000000000001';
   v_inactive_institution uuid := '20000000-0000-4000-8000-000000000002';
   v_count integer;
@@ -141,6 +145,25 @@ begin
   if not public.test_school_fee_payment_review(
     v_rejected_payment,v_admin,'rejected','rejected_payment'
   ) then raise exception 'Rejected payment state, confirmation metadata, or audit event is incorrect'; end if;
+
+
+  -- Staff is tested independently from administrator: same institution-level
+  -- finance permissions, but staff is not a student discovery result.
+  perform set_config('request.jwt.claim.sub', v_staff::text, true);
+  select count(*) into v_count from public.list_my_school_student_institutions();
+  if v_count <> 0 then raise exception 'Staff must not be returned as a student membership'; end if;
+  select count(*) into v_count from public.get_school_fee_ledger(v_institution, null);
+  if v_count <> 2 then raise exception 'Staff should see both institution ledger rows, got %', v_count; end if;
+  v_id := public.create_school_fee_charge(v_institution,v_student,1750,'USD','Staff-created test charge',null,now());
+  if v_id is null then raise exception 'Authorized staff charge creation failed'; end if;
+
+  v_confirmed_payment := public.report_school_fee_payment(
+    v_institution,v_student,650,'USD','Staff confirm-path test payment',null,now()
+  );
+  perform public.review_school_fee_payment(v_institution,v_confirmed_payment,'confirm');
+  if not public.test_school_fee_payment_review(
+    v_confirmed_payment,v_staff,'confirmed','confirmed_payment'
+  ) then raise exception 'Staff payment review state, reviewer metadata, or audit event is incorrect'; end if;
 
   perform set_config('request.jwt.claim.sub', v_other::text, true);
   select count(*) into v_count from public.list_my_school_student_institutions();
