@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ProgressService, aggregateLessonMetrics } from "./progress";
 import type { LessonProgress } from "../types";
 
@@ -80,5 +80,30 @@ describe("ProgressService persisted lesson metrics", () => {
       [],
     );
     expect(metrics.get("lesson-a")?.timeSpent).toBe(0);
+  });
+});
+
+describe("ProgressService database read reuse", () => {
+  it("reuses one lesson snapshot for curriculum and subject summaries", async () => {
+    const instance = new ProgressService();
+    const rows = [lesson(50)];
+    const lessons = vi.spyOn(instance, "getLessonProgress").mockResolvedValue(rows);
+    const curriculum = vi.spyOn(instance, "getCurriculumProgress").mockResolvedValue({
+      totalLessons: 1,
+      completedLessons: 0,
+      inProgressLessons: 1,
+      lockedLessons: 0,
+      completionPercentage: 50,
+      weightedCompletion: 50,
+      currentLesson: null,
+      recommendedNextLesson: null,
+    });
+    vi.spyOn(instance, "getSubjectProgress").mockResolvedValue([]);
+
+    const result = await instance.getProgress("test-user");
+
+    expect(result.success).toBe(true);
+    expect(lessons).toHaveBeenCalledTimes(1);
+    expect(curriculum).toHaveBeenCalledWith("test-user", rows);
   });
 });
