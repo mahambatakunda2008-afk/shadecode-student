@@ -253,7 +253,7 @@ export async function syncExamAttempts(
     }
     const operation = attempt.sync?.pendingOperation;
     if (!operation || attempt.sync?.conflict) continue;
-    if (operation.baseServerRevision !== (attempt.sync.serverRevision ?? 0)) {
+    if (operation.baseServerRevision !== (attempt.sync?.serverRevision ?? 0)) {
       pending += 1;
       continue;
     }
