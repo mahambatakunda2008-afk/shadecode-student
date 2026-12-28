@@ -181,8 +181,10 @@ internal fun DesktopExamSimulation(
                                         refreshAttempts()
                                         notice = "Exam attempt synced at cloud revision ${outcome.serverRevision}."
                                     }
-                                    is DesktopExamAttemptCasCoordinator.Outcome.Conflict ->
+                                    is DesktopExamAttemptCasCoordinator.Outcome.Conflict -> {
+                                        selected = store.get(learnerId, selected!!.attemptId)
                                         notice = "A newer cloud copy exists. Review the conflict before choosing which copy to keep."
+                                    }
                                     is DesktopExamAttemptCasCoordinator.Outcome.QueuedForRetry ->
                                         notice = "Sync is queued. Your local answers remain safe."
                                     DesktopExamAttemptCasCoordinator.Outcome.AlreadyInConflict ->
