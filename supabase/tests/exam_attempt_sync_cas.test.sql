@@ -16,6 +16,13 @@ declare
   v_cloud public.exam_attempt_sync%rowtype;
 begin
   insert into auth.users(id) values (v_user), (v_other);
+  -- Seed another learner's row as the database owner before switching to the client role.
+  insert into public.exam_attempt_sync (
+    user_id, attempt_id, server_revision, last_device_id, status, payload
+  ) values (
+    v_other, 'other-account-' || v_attempt, 1, 'other-device', 'active',
+    jsonb_build_object('attemptId', 'other-account-' || v_attempt, 'userId', v_other, 'status', 'active')
+  );
   perform set_config('request.jwt.claim.sub', v_user::text, true);
   execute 'set local role authenticated';
 
@@ -23,6 +30,10 @@ begin
   v_result := public.sync_exam_attempt_cas(v_attempt, 0, v_op_one, 'device-a', 'active', v_payload_one);
   if v_result->>'status' <> 'accepted' or (v_result->>'serverRevision')::bigint <> 1 then
     raise exception 'First snapshot should be accepted at revision 1: %', v_result;
+  end if;
+
+  if (select count(*) from public.get_my_exam_attempts()) <> 1 then
+    raise exception 'Authenticated restore must expose only the current learner''s rows';
   end if;
 
   -- Exact retry is idempotent and must not increment the server revision.
