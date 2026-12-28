@@ -27,7 +27,7 @@ class LlamaCppRuntime(context: Context) : NativeLocalModelRuntime {
         if (!modelManager.gemmaDeviceReadiness().supported) return@withContext false
         val modelPath = modelManager.modelFile(model).absolutePath
         synchronized(nativeLock) {
-            nativeIsLoaded() || nativeLoad(modelPath)
+            !closed.get() && (nativeIsLoaded() || nativeLoad(modelPath))
         }
     }
 
@@ -38,6 +38,7 @@ class LlamaCppRuntime(context: Context) : NativeLocalModelRuntime {
         if (!modelManager.gemmaDeviceReadiness().supported) return@withContext null
         val modelPath = modelManager.modelFile(model).absolutePath
         synchronized(nativeLock) {
+            if (closed.get()) return@synchronized null
             if (!nativeIsLoaded() && !nativeLoad(modelPath)) return@synchronized null
             nativeGenerate(formatGemmaPrompt(prompt, MAX_PROMPT_CHARS), maxTokens.coerceIn(16, 512))
                 ?.trim()
@@ -48,6 +49,7 @@ class LlamaCppRuntime(context: Context) : NativeLocalModelRuntime {
     override suspend fun unload(modelId: String) = withContext(Dispatchers.IO) {
         if (closed.get()) return@withContext
         synchronized(nativeLock) {
+            if (closed.get()) return@withContext
             // JNI owns one process-wide model/context. A wrapper may release it
             // only when it is the final live wrapper; otherwise another screen
             // could lose its model between isReady() and generate().
