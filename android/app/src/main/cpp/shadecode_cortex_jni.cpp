@@ -293,5 +293,13 @@ Java_com_shadecode_student_LlamaCppRuntime_nativeUnload(JNIEnv * env, jobject) {
     cleanup();
     llama_backend_free();
 
-    } catch (const std::exception &) { throw_java_runtime_exception(env, "The local AI runtime failed while unloading"); } catch (...) { throw_java_runtime_exception(env, "Unexpected native error while unloading the AI runtime"); }
+    } catch (const std::exception &) {
+        cleanup_noexcept();
+        backend_free_noexcept();
+        throw_java_runtime_exception(env, "The local AI runtime failed while unloading");
+    } catch (...) {
+        cleanup_noexcept();
+        backend_free_noexcept();
+        throw_java_runtime_exception(env, "Unexpected native error while unloading the AI runtime");
+    }
 }
