@@ -44,6 +44,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import com.shadecode.student.core.LearningProgress
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -119,9 +120,23 @@ internal fun parseNativeLessonBlocks(json: String): List<NativeLessonBlock> = ru
 internal fun nativeLessonProgressForCurrentBlock(currentIndex: Int, blockCount: Int): Float =
     if (blockCount <= 0) 0f else currentIndex.coerceIn(0, blockCount).toFloat() / blockCount
 
-internal fun nativeLessonResumeIndex(progress: Float, blockCount: Int): Int =
-    if (blockCount <= 0) 0 else
-        (progress.coerceIn(0f, 1f) * blockCount).toInt().coerceIn(0, blockCount - 1)
+internal fun nativeLessonResumeIndex(
+    progress: Float,
+    blockCount: Int,
+    lastSectionId: String? = null,
+): Int {
+    if (blockCount <= 0) return 0
+    // Prefer the exact section the learner last opened. The percentage is a
+    // completion measure and can be ahead of the last visited section because
+    // progress is intentionally monotonic when learners navigate backwards.
+    val savedSectionIndex = lastSectionId
+        ?.takeIf { it.startsWith("block:") }
+        ?.removePrefix("block:")
+        ?.toIntOrNull()
+        ?.takeIf { it in 0 until blockCount }
+    return savedSectionIndex
+        ?: (progress.coerceIn(0f, 1f) * blockCount).toInt().coerceIn(0, blockCount - 1)
+}
 
 internal fun nativeLessonRestoredProgress(cachedProgress: Float?, lessonProgress: Float): Float =
     maxOf(cachedProgress ?: 0f, lessonProgress).coerceIn(0f, 1f)
@@ -143,6 +158,9 @@ fun NativeLessonReader(
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val progressWriteMutex = remember(session.userId, lesson.id) { Mutex() }
+    val localLearningStore = remember(context, session.userId) {
+        AndroidLocalLearningStore(context.applicationContext, session.userId)
+    }
     val speechPlayer = remember { NativeFliteSpeechPlayer() }
     var speechJob by remember { mutableStateOf<Job?>(null) }
     var speechPlaying by remember { mutableStateOf(false) }
@@ -288,11 +306,11 @@ fun NativeLessonReader(
         progress = lesson.progress.coerceIn(0f, 1f)
         listState.scrollToItem(0)
         val cached = withContext(Dispatchers.IO) {
-            database.progress().get(session.userId, lesson.id)
+            localLearningStore.getProgress(session.userId, lesson.id)
         }
         val restored = nativeLessonRestoredProgress(cached?.progress, lesson.progress)
         progress = restored
-        current = nativeLessonResumeIndex(restored, blocks.size)
+        current = nativeLessonResumeIndex(restored, blocks.size, cached?.lastSectionId)
         // A reader can be reused while the signed-in learner or lesson changes.
         // Never carry the previous reader's scroll position into the new lesson.
         listState.scrollToItem(0)
@@ -335,34 +353,25 @@ fun NativeLessonReader(
         // Reading an earlier section is revision, not lost learning. Keep the
         // furthest completed point while still allowing the learner to navigate back.
         progress = nativeLessonNextProgress(progress, requested)
+        val requestedSectionId = "block:$current"
         saved = false
         scope.launch {
             progressWriteMutex.withLock {
                 var durableProgress = requested
                 withContext(Dispatchers.IO) {
-                    val previous = database.progress().get(session.userId, lesson.id)
+                    val previous = localLearningStore.getProgress(session.userId, lesson.id)
                     durableProgress = nativeLessonNextProgress(previous?.progress ?: 0f, requested)
-                    database.progress().save(
-                        NativeLessonProgressEntity(
-                            accountId = session.userId,
+                    localLearningStore.saveProgress(
+                        LearningProgress(
+                            learnerId = session.userId,
                             lessonId = lesson.id,
-                            subjectId = lesson.subjectId,
-                            progress = durableProgress,
                             completed = durableProgress >= 1f,
+                            lastSectionId = requestedSectionId,
+                            updatedAtEpochMillis = System.currentTimeMillis(),
+                            revision = previous?.revision ?: 0L,
+                            progress = durableProgress,
                         ),
                     )
-                    database.sync().enqueue(
-                        NativePendingSyncEntity(
-                            operation = "lesson_progress",
-                            accountId = session.userId,
-                            payload = JSONObject()
-                                .put("lessonId", lesson.id)
-                                .put("progress", durableProgress)
-                                .toString(),
-                        ),
-                    )
-                    // The durable account-scoped queue is the single write path.
-                    NativeSyncWorker.schedule(context)
                 }
                 progress = nativeLessonNextProgress(progress, durableProgress)
                 saved = true

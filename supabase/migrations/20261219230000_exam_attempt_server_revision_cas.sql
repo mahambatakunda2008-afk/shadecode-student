@@ -27,17 +27,15 @@ create table if not exists public.exam_attempt_sync_operations (
 
 alter table public.exam_attempt_sync enable row level security;
 alter table public.exam_attempt_sync_operations enable row level security;
+-- Clients may read their own cloud snapshot, but all writes must pass through
+-- the CAS RPC. Direct table writes would let a client bypass server revisions.
 drop policy if exists exam_attempt_sync_owner_all on public.exam_attempt_sync;
-create policy exam_attempt_sync_owner_all on public.exam_attempt_sync
-  for all to authenticated using ((select auth.uid()) = user_id)
-  with check ((select auth.uid()) = user_id);
 drop policy if exists exam_attempt_sync_operations_owner_all on public.exam_attempt_sync_operations;
-create policy exam_attempt_sync_operations_owner_all on public.exam_attempt_sync_operations
-  for all to authenticated using ((select auth.uid()) = user_id)
-  with check ((select auth.uid()) = user_id);
-revoke all on public.exam_attempt_sync, public.exam_attempt_sync_operations from public, anon;
-grant select, insert, update, delete on public.exam_attempt_sync to authenticated;
-grant select, insert, update, delete on public.exam_attempt_sync_operations to authenticated;
+drop policy if exists exam_attempt_sync_owner_read on public.exam_attempt_sync;
+create policy exam_attempt_sync_owner_read on public.exam_attempt_sync
+  for select to authenticated using ((select auth.uid()) = user_id);
+revoke all on public.exam_attempt_sync, public.exam_attempt_sync_operations from public, anon, authenticated;
+grant select on public.exam_attempt_sync to authenticated;
 
 create or replace function public.sync_exam_attempt_cas(
   p_attempt_id text,
@@ -48,8 +46,8 @@ create or replace function public.sync_exam_attempt_cas(
   p_payload jsonb
 ) returns jsonb
 language plpgsql
-security invoker
-set search_path = public, auth, pg_catalog
+security definer
+set search_path = pg_catalog, public, auth
 as $$
 declare
   v_user_id uuid := auth.uid();

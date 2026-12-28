@@ -1,0 +1,105 @@
+name: Windows Native Foundation
+
+on:
+  pull_request:
+    paths: ["platform/**", "src/lib/ai-core/**", ".github/workflows/windows-native.yml"]
+  push:
+    branches: [main]
+    paths: ["platform/**", ".github/workflows/windows-native.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: windows-native-${{ github.workflow }}-${{ github.ref }}-${{ github.run_id }}
+  # Each hosted-runner validation is isolated; a stalled older run must not block a newer commit.
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  windows-build:
+    name: Build and test native Windows foundation
+    runs-on: windows-latest
+    # Windows AppX deployment can be slow on hosted runners; preserve time for install/launch/uninstall acceptance.
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+          validate-wrappers: false
+      - name: Run shared Kotlin tests
+        working-directory: platform
+        run: gradle :shared:allTests --no-daemon
+      - name: Test Windows local learning storage
+        working-directory: platform
+        run: gradle :desktopApp:test --no-daemon
+      - name: Upload Windows local learning test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-local-learning-test-reports-${{ github.run_number }}
+          path: |
+            platform/desktopApp/build/reports/tests/test/**
+            platform/desktopApp/build/test-results/test/**
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Compile native Windows desktop app
+        working-directory: platform
+        run: gradle :desktopApp:compileKotlin --no-daemon
+      - name: Package Windows MSI and EXE
+        working-directory: platform
+        run: gradle :desktopApp:packageReleaseMsi :desktopApp:packageReleaseExe --no-daemon
+      - name: Create Compose app image for Store packaging
+        working-directory: platform
+        run: gradle :desktopApp:createDistributable --no-daemon
+      - name: Set up .NET SDK for Windows notification bridge
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Build Windows scheduled notification bridge
+        run: dotnet publish platform/windows-notifications/WindowsNotifications.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishDir="$env:GITHUB_WORKSPACE/platform/windows-notifications/publish/win-x64/"
+      - name: Smoke-test Windows notification content builder
+        shell: pwsh
+        run: |
+          & "platform/windows-notifications/publish/win-x64/Shadecode.WindowsNotifications.exe" self-test
+          if ($LASTEXITCODE -ne 0) { throw "Windows notification content self-test failed." }
+      - name: Build and validate CI-only MSIX package
+        shell: pwsh
+        run: |
+          ./platform/windows-store/Build-StorePackage.ps1 `
+            -IdentityName "ShadecodeStudentCI" `
+            -Publisher "CN=Shadecode Student CI" `
+            -PublisherDisplayName "Shadecode Student CI" `
+            -Version "0.0.0.0" `
+            -Architecture "x64"
+      - name: Install, launch, and uninstall CI-only MSIX
+        timeout-minutes: 15
+        shell: pwsh
+        run: |
+          ./platform/windows-store/Test-StorePackageInstall.ps1 `
+            -PackagePath "platform/desktopApp/build/store/ShadecodeStudent-0.0.0.0-x64.msix" `
+            -IdentityName "ShadecodeStudentCI" `
+            -Publisher "CN=Shadecode Student CI"
+      - name: Upload CI-only MSIX validation package
+        uses: actions/upload-artifact@v4
+        with:
+          name: shadecode-student-msix-validation-${{ github.run_number }}
+          path: |
+            platform/desktopApp/build/store/*.msix
+            platform/desktopApp/build/store/*.msixupload
+          if-no-files-found: error
+          retention-days: 3
+      - name: Upload Windows installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: shadecode-student-windows-foundation-${{ github.run_number }}
+          path: |
+            platform/desktopApp/build/compose/binaries/main-release/msi/*.msi
+            platform/desktopApp/build/compose/binaries/main-release/exe/*.exe
+          if-no-files-found: error
+          retention-days: 14

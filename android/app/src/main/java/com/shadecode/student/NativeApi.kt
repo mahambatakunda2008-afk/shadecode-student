@@ -928,6 +928,69 @@ class NativeApi {
         return result
     }
 
+
+    /**
+     * Fetch the signed-in learner's cloud attempt snapshots through the
+     * authenticated Supabase RPC. Local attempts must never be overwritten
+     * automatically by this response.
+     */
+    fun loadMyExamAttemptSnapshots(session: NativeSession): JSONArray {
+        require(session.userId.isNotBlank() && session.accessToken.isNotBlank()) {
+            "Sign in before restoring exam attempts."
+        }
+        return JSONArray(request(
+            "POST",
+            "/rest/v1/rpc/get_my_exam_attempts",
+            "{}",
+            accessToken = session.accessToken,
+            connectTimeoutMs = 8_000,
+            readTimeoutMs = 12_000,
+        ))
+    }
+
+    /** Submit one immutable operation to the server-authoritative CAS contract. */
+    fun syncExamAttemptCas(
+        session: NativeSession,
+        attemptId: String,
+        baseServerRevision: Long,
+        operationId: String,
+        deviceId: String,
+        status: String,
+        payload: JSONObject,
+    ): JSONObject {
+        require(session.userId.isNotBlank() && session.accessToken.isNotBlank()) {
+            "Sign in before synchronising exam attempts."
+        }
+        require(attemptId.isNotBlank() && attemptId.length <= 200)
+        require(baseServerRevision >= 0)
+        require(runCatching { java.util.UUID.fromString(operationId).toString().equals(operationId, ignoreCase = true) }.getOrDefault(false)) {
+            "A durable UUID operation ID is required."
+        }
+        require(deviceId.isNotBlank() && deviceId.length <= 200)
+        require(status == "active" || status == "submitted")
+        require(payload.optString("attemptId") == attemptId)
+        require(payload.optString("userId") == session.userId)
+        require(payload.optString("status") == status)
+        require(payload.toString().toByteArray(Charsets.UTF_8).size <= 900_000) {
+            "Exam attempt snapshot exceeds the 900 KB sync limit."
+        }
+        val body = JSONObject()
+            .put("p_attempt_id", attemptId)
+            .put("p_base_server_revision", baseServerRevision)
+            .put("p_operation_id", operationId)
+            .put("p_device_id", deviceId)
+            .put("p_status", status)
+            .put("p_payload", payload)
+        return JSONObject(request(
+            "POST",
+            "/rest/v1/rpc/sync_exam_attempt_cas",
+            body.toString(),
+            accessToken = session.accessToken,
+            connectTimeoutMs = 10_000,
+            readTimeoutMs = 20_000,
+        ))
+    }
+
     private fun request(method: String, path: String, body: String? = null, accessToken: String? = null, prefer: String? = null, urlBase: String = baseUrl, connectTimeoutMs: Int = 10_000, readTimeoutMs: Int = 10_000): String {
         val connection = (URL(urlBase + path).openConnection() as HttpURLConnection).apply {
             requestMethod = method; connectTimeout = connectTimeoutMs; readTimeout = readTimeoutMs

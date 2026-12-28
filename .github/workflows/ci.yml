@@ -1,10 +1,11 @@
 name: CI
 
 on:
+  workflow_dispatch:
   push:
     branches: [main, fix/exam-hub-subject-access, fix/library-subject-access-followup]
   pull_request:
-    branches: [main, fix/exam-hub-subject-access]
+    branches: [main, fix/exam-hub-subject-access, feat/windows-kmp-foundation]
 
 jobs:
   profile_privacy_contract:

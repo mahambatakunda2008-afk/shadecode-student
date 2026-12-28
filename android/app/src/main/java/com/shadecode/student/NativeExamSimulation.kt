@@ -1,5 +1,8 @@
 package com.shadecode.student
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -75,6 +78,95 @@ fun NativeExamSimulationScreen(
     var currentQuestionIndex by remember(session.userId) { mutableIntStateOf(0) }
     var examHistory by remember(session.userId) { mutableStateOf<List<NativeExamHistoryEntity>>(emptyList()) }
 
+    var casSyncing by remember(session.userId) { mutableStateOf(false) }
+    var casSyncStatus by remember(session.userId) { mutableStateOf<String?>(null) }
+    var casConflictPending by remember(session.userId) { mutableStateOf(false) }
+    var casConflictResolving by remember(session.userId) { mutableStateOf(false) }
+
+    var cloudAttempts by remember(session.userId) { mutableStateOf<List<NativeExamAttemptCasCoordinator.CloudAttemptPreview>>(emptyList()) }
+    var cloudRestoreBusy by remember(session.userId) { mutableStateOf(false) }
+    var cloudRestoreStatus by remember(session.userId) { mutableStateOf<String?>(null) }
+
+    fun applyCloudPayload(payload: JSONObject) {
+        runCatching {
+            val exam = JSONObject(payload.getString("paperJson"))
+            val rawArray = JSONArray(payload.getString("questionsJson"))
+            val parsed = mutableListOf<NativeSimQuestion>()
+            for (i in 0 until rawArray.length()) {
+                val q = rawArray.optJSONObject(i) ?: continue
+                val id = q.optString("id")
+                val prompt = q.optString("question")
+                val marks = q.optInt("marks", 0)
+                if (id.isBlank() || prompt.isBlank() || marks <= 0) continue
+                val options = mutableListOf<String>()
+                q.optJSONArray("options")?.let { array -> for (j in 0 until array.length()) options += array.optString(j) }
+                parsed += NativeSimQuestion(id, q.optString("type", "short_answer"), prompt, options, marks, q.optString("topic"), q)
+            }
+            require(parsed.isNotEmpty()) { "The saved cloud paper contains no readable questions." }
+            val answersObject = JSONObject(payload.optString("answersJson", "{}"))
+            paper = exam
+            questions = parsed
+            questionsJson = rawArray
+            answers = buildMap {
+                val keys = answersObject.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    put(key, answersObject.optString(key))
+                }
+            }
+            report = if (payload.isNull("reportJson")) null else runCatching { JSONObject(payload.getString("reportJson")) }.getOrNull()
+            attemptId = payload.getString("attemptId")
+            selectedSubject = payload.optString("subject")
+            secondsLeft = payload.optInt("secondsLeft", 0).coerceAtLeast(0)
+            taking = payload.optBoolean("taking", false) && secondsLeft > 0
+            deadlineMillis = if (taking) payload.optLong("deadlineMillis", 0L).takeIf { it > System.currentTimeMillis() }
+                ?: (System.currentTimeMillis() + secondsLeft * 1_000L) else 0L
+            submissionPending = payload.optBoolean("submissionPending", false)
+            currentQuestionIndex = payload.optInt("currentQuestionIndex", 0).coerceIn(0, parsed.lastIndex)
+            status = "Cloud attempt restored to this device. Your answers are available offline."
+        }.onFailure {
+            cloudRestoreStatus = it.message ?: "Could not open the restored cloud attempt."
+        }
+    }
+
+    fun syncExamAttemptNow() {
+        if (casSyncing) return
+        casSyncing = true
+        scope.launch {
+            try {
+                val outcome = NativeExamAttemptCasCoordinator.syncCurrent(context, session, api)
+                casSyncStatus = when (outcome) {
+                    is NativeExamAttemptCasCoordinator.Outcome.Synced -> {
+                        casConflictPending = false
+                        if (outcome.followUpPending) "Your latest edits are saved locally. Another sync pass is needed."
+                        else "Exam attempt synced securely (revision ${outcome.serverRevision})."
+                    }
+                    is NativeExamAttemptCasCoordinator.Outcome.Conflict -> {
+                        casConflictPending = true
+                        "This attempt changed on another device. Both versions are preserved until you resolve the conflict."
+                    }
+                    is NativeExamAttemptCasCoordinator.Outcome.QueuedForRetry -> {
+                        casConflictPending = false
+                        "Your choice is saved locally. The rebased operation will retry when connected."
+                    }
+                    is NativeExamAttemptCasCoordinator.Outcome.CloudOnly ->
+                        "There are ${outcome.attemptIds.size} cloud attempt(s) available to restore from another device."
+                    NativeExamAttemptCasCoordinator.Outcome.NoLocalAttempt ->
+                        "No local exam attempt is waiting to sync."
+                    NativeExamAttemptCasCoordinator.Outcome.AlreadyInConflict -> {
+                        casConflictPending = true
+                        "A saved sync conflict needs your review before another write can be sent."
+                    }
+                }
+            } catch (e: Exception) {
+                casSyncStatus = e.message?.let { "Sync is waiting for a connection: $it" }
+                    ?: "Sync is waiting for a connection. Your local attempt is safe."
+            } finally {
+                casSyncing = false
+            }
+        }
+    }
+
     // Restore an unfinished attempt before enabling autosave, so initial empty Compose state
     // cannot overwrite a saved attempt when Android recreates the activity.
     LaunchedEffect(session.userId) {
@@ -129,6 +221,30 @@ fun NativeExamSimulationScreen(
         }
         examHistory = withContext(Dispatchers.IO) { NativeDatabase.get(context, session.userId).examHistory().recent() }
         attemptRestored = true
+        if (saved != null) {
+            syncExamAttemptNow()
+        } else {
+            runCatching {
+                cloudAttempts = NativeExamAttemptCasCoordinator.listCloudSnapshots(session, api)
+            }.onFailure {
+                cloudRestoreStatus = "Cloud restore is unavailable until exam sync is configured."
+            }
+        }
+    }
+
+    // Retry the durable CAS operation when Android reports a network return.
+    DisposableEffect(session.userId) {
+        val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                scope.launch {
+                    delay(750L)
+                    if (attemptRestored) syncExamAttemptNow()
+                }
+            }
+        }
+        runCatching { connectivity.registerDefaultNetworkCallback(callback) }
+        onDispose { runCatching { connectivity.unregisterNetworkCallback(callback) } }
     }
 
     LaunchedEffect(session.userId, report) {
@@ -303,6 +419,88 @@ fun NativeExamSimulationScreen(
             }
             TextButton(onClick = onBack) { Text("Back") }
         }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            OutlinedButton(onClick = { syncExamAttemptNow() }, enabled = !casSyncing) {
+                Text(if (casSyncing) "Syncing…" else "Sync attempt")
+            }
+            casSyncStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f)) }
+        }
+
+        if (casConflictPending) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Exam sync conflict", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("Your local answers and the other device's cloud snapshot are both saved. Keeping this device's version creates a new revisioned operation. A submitted cloud attempt cannot be reopened.", style = MaterialTheme.typography.bodySmall)
+                    Button(
+                        onClick = {
+                            casConflictResolving = true
+                            scope.launch {
+                                try {
+                                    val outcome = NativeExamAttemptCasCoordinator.keepLocalAfterConflict(context, session, api)
+                                    casConflictPending = outcome is NativeExamAttemptCasCoordinator.Outcome.Conflict ||
+                                        outcome is NativeExamAttemptCasCoordinator.Outcome.AlreadyInConflict
+                                    casSyncStatus = when (outcome) {
+                                        is NativeExamAttemptCasCoordinator.Outcome.Synced -> "Local version rebased and synced at revision ${outcome.serverRevision}."
+                                        is NativeExamAttemptCasCoordinator.Outcome.Conflict -> "A newer cloud change arrived. The new conflict is preserved for review."
+                                        is NativeExamAttemptCasCoordinator.Outcome.QueuedForRetry -> "Your local version is safely rebased and queued. Sync will retry when connected."
+                                        else -> "The local version could not be synced yet."
+                                    }
+                                } catch (e: Exception) {
+                                    // A thrown error means rebase did not complete; keep the conflict visible.
+                                    casConflictPending = true
+                                    casSyncStatus = e.message ?: "Could not resolve the conflict yet."
+                                } finally {
+                                    casConflictResolving = false
+                                }
+                            }
+                        },
+                        enabled = !casConflictResolving && !casSyncing,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(if (casConflictResolving) "Resolving…" else "Keep this device's version") }
+                    OutlinedButton(
+                        onClick = {
+                            casConflictResolving = true
+                            scope.launch {
+                                try {
+                                    val kept = NativeExamAttemptCasCoordinator.keepCloudAfterConflict(context, session, attemptId)
+                                    if (kept) {
+                                        val active = NativeDatabase.get(context, session.userId).examAttempts().get(session.userId)
+                                        if (active != null) {
+                                            applyCloudPayload(
+                                                JSONObject()
+                                                    .put("attemptId", active.attemptId)
+                                                    .put("subject", active.subject)
+                                                    .put("paperJson", active.paperJson)
+                                                    .put("questionsJson", active.questionsJson)
+                                                    .put("answersJson", active.answersJson)
+                                                    .put("secondsLeft", active.secondsLeft)
+                                                    .put("taking", active.taking)
+                                                    .put("deadlineMillis", active.deadlineMillis)
+                                                    .put("submissionPending", active.submissionPending)
+                                                    .put("currentQuestionIndex", active.currentQuestionIndex)
+                                                    .put("reportJson", active.reportJson ?: JSONObject.NULL),
+                                            )
+                                        }
+                                        casConflictPending = false
+                                        casSyncStatus = "Cloud version is now active. This device's previous answers are safely archived on this device."
+                                    } else {
+                                        casConflictPending = true
+                                        casSyncStatus = "The conflict changed or its cloud snapshot is incomplete. Both versions remain untouched."
+                                    }
+                                } catch (e: Exception) {
+                                    casConflictPending = true
+                                    casSyncStatus = e.message ?: "Could not keep the cloud version. Your local attempt remains safe."
+                                } finally {
+                                    casConflictResolving = false
+                                }
+                            }
+                        },
+                        enabled = !casConflictResolving && !casSyncing,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(if (casConflictResolving) "Resolving…" else "Keep cloud version (archive local answers)") }
+                }
+            }
+        }
 
         if (paper == null) {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
@@ -337,6 +535,47 @@ fun NativeExamSimulationScreen(
                     }
                 }
             }
+            if (cloudAttempts.isNotEmpty()) {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Attempts from your other devices", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text("Choose an attempt to restore. Shadecode will not replace an existing local attempt.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        cloudAttempts.forEach { cloud ->
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(cloud.subject.ifBlank { "Exam attempt" }, fontWeight = FontWeight.Medium)
+                                    Text("${cloud.status} · cloud revision ${cloud.serverRevision}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                TextButton(
+                                    enabled = !cloudRestoreBusy,
+                                    onClick = {
+                                        cloudRestoreBusy = true
+                                        cloudRestoreStatus = null
+                                        scope.launch {
+                                            try {
+                                                val rows = withContext(Dispatchers.IO) { api.loadMyExamAttemptSnapshots(session) }
+                                                val row = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+                                                    .firstOrNull { it.optString("attempt_id") == cloud.attemptId }
+                                                    ?: error("That cloud attempt is no longer available.")
+                                                val inserted = NativeExamAttemptCasCoordinator.restoreCloudSnapshot(context, session, row)
+                                                if (!inserted) error("A local attempt already exists. It was left unchanged.")
+                                                applyCloudPayload(row.getJSONObject("payload"))
+                                                cloudAttempts = cloudAttempts.filterNot { it.attemptId == cloud.attemptId }
+                                                cloudRestoreStatus = "Restored successfully. Your attempt is now saved on this device."
+                                            } catch (e: Exception) {
+                                                cloudRestoreStatus = e.message ?: "Cloud restore failed."
+                                            } finally {
+                                                cloudRestoreBusy = false
+                                            }
+                                        }
+                                    },
+                                ) { Text("Restore") }
+                            }
+                        }
+                    }
+                }
+            }
+            cloudRestoreStatus?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
         } else {
             val currentReport = report
             if (currentReport == null) {

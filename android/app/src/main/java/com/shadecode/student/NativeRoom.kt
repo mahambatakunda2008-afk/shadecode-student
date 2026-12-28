@@ -10,6 +10,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import java.util.UUID
+import org.json.JSONObject
 
 @Entity(tableName = "subjects")
 data class NativeSubjectEntity(
@@ -30,6 +31,8 @@ data class NativeLessonEntity(
     val blocksJson: String,
     val progress: Float,
     val updatedAt: Long = System.currentTimeMillis(),
+    @androidx.room.ColumnInfo(defaultValue = "''") val contentVersion: String = "",
+    @androidx.room.ColumnInfo(defaultValue = "0") val cachedAtEpochMillis: Long = updatedAt,
 )
 
 @Entity(tableName = "lesson_progress", primaryKeys = ["accountId", "lessonId"])
@@ -40,6 +43,9 @@ data class NativeLessonProgressEntity(
     val progress: Float,
     val completed: Boolean,
     val updatedAt: Long = System.currentTimeMillis(),
+    val lastSectionId: String? = null,
+    @androidx.room.ColumnInfo(defaultValue = "0") val revision: Long = 0,
+    @androidx.room.ColumnInfo(defaultValue = "0") val syncPending: Boolean = false,
 )
 
 @Entity(tableName = "exam_attempts")
@@ -57,6 +63,40 @@ data class NativeExamAttemptEntity(
     @androidx.room.ColumnInfo(defaultValue = "0") val submissionPending: Boolean = false,
     @androidx.room.ColumnInfo(defaultValue = "0") val currentQuestionIndex: Int = 0,
     val reportJson: String? = null,
+)
+
+
+/**
+ * Immutable recovery copy of a local attempt displaced by an explicit Keep cloud choice.
+ * The full CAS payload preserves answers, timing, question position and submission data.
+ */
+@Entity(tableName = "exam_attempt_conflict_archive", indices = [Index(value = ["accountId", "attemptId", "archivedAt"])])
+data class NativeExamAttemptConflictArchiveEntity(
+    @PrimaryKey val archiveId: String,
+    val accountId: String,
+    val attemptId: String,
+    val localAttemptJson: String,
+    val cloudServerRevision: Long,
+    val archivedAt: Long,
+    val resolution: String,
+)
+
+/**
+ * Durable CAS metadata for one learner's exam attempt. Kept separate from the
+ * active-attempt row so existing recovery/history semantics remain unchanged.
+ */
+@Entity(tableName = "exam_attempt_sync_state", primaryKeys = ["accountId", "attemptId"], indices = [Index(value = ["updatedAt"])])
+data class NativeExamAttemptSyncStateEntity(
+    val accountId: String,
+    val attemptId: String,
+    @androidx.room.ColumnInfo(defaultValue = "0") val serverRevision: Long = 0,
+    val operationId: String? = null,
+    val baseServerRevision: Long? = null,
+    val pendingStatus: String? = null,
+    val pendingPayloadJson: String? = null,
+    val localConflictJson: String? = null,
+    val cloudConflictJson: String? = null,
+    val updatedAt: Long = System.currentTimeMillis(),
 )
 
 @Entity(tableName = "exam_attempt_history", indices = [Index(value = ["completedAt"])])
@@ -135,6 +175,10 @@ interface NativeProgressDao {
     suspend fun get(accountId: String, lessonId: String): NativeLessonProgressEntity?
     @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
     suspend fun save(progress: NativeLessonProgressEntity)
+
+    /** Clear only the exact progress revision that the server has acknowledged. */
+    @androidx.room.Query("UPDATE lesson_progress SET syncPending = 0 WHERE accountId = :accountId AND lessonId = :lessonId AND revision = :revision AND syncPending = 1")
+    suspend fun acknowledgeSync(accountId: String, lessonId: String, revision: Long): Int
     @androidx.room.Query("SELECT * FROM lesson_progress WHERE accountId = :accountId ORDER BY updatedAt DESC")
     suspend fun allForAccount(accountId: String): List<NativeLessonProgressEntity>
 }
@@ -155,6 +199,26 @@ interface NativeSyncDao {
         if (!containsOperation(account, item.operationId)) enqueue(item)
     }
 
+    /** Keep only the newest queued snapshot for one learner/lesson pair. */
+    @androidx.room.Transaction
+    suspend fun enqueueLatestLessonProgress(item: NativePendingSyncEntity) {
+        val account = item.accountId ?: return
+        val lessonId = JSONObject(item.payload).getString("lessonId")
+        pendingForAccount(account)
+            .filter { queued ->
+                queued.operation == "lesson_progress" &&
+                    runCatching { JSONObject(queued.payload).optString("lessonId") == lessonId }
+                        .getOrDefault(false)
+            }
+            .forEach { delete(it) }
+        enqueue(item)
+    }
+
+    @androidx.room.Query(
+        "DELETE FROM pending_sync WHERE accountId = :accountId AND operation = 'lesson_progress' AND operationId = :operationId",
+    )
+    suspend fun deleteLessonProgressRevision(accountId: String, operationId: String)
+
     @androidx.room.Delete
     suspend fun delete(item: NativePendingSyncEntity)
 }
@@ -165,6 +229,14 @@ interface NativeExamAttemptDao {
     suspend fun get(accountId: String): NativeExamAttemptEntity?
     @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
     suspend fun save(attempt: NativeExamAttemptEntity)
+
+    /** Restore a cloud attempt only when no local active attempt exists. */
+    @androidx.room.Transaction
+    suspend fun restoreIfAbsent(attempt: NativeExamAttemptEntity): Boolean {
+        if (get(attempt.accountId) != null) return false
+        save(attempt)
+        return true
+    }
     @androidx.room.Query("DELETE FROM exam_attempts WHERE accountId = :accountId AND reportJson IS NULL")
     suspend fun clearUnfinished(accountId: String)
 
@@ -204,6 +276,140 @@ interface NativeExamAttemptDao {
     suspend fun archive(attempt: NativeExamHistoryEntity)
 }
 
+
+@androidx.room.Dao
+interface NativeExamAttemptSyncDao {
+    @androidx.room.Query("SELECT * FROM exam_attempt_sync_state WHERE accountId = :accountId AND attemptId = :attemptId LIMIT 1")
+    suspend fun get(accountId: String, attemptId: String): NativeExamAttemptSyncStateEntity?
+
+    @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun save(state: NativeExamAttemptSyncStateEntity)
+
+    /** Acknowledge only the exact durable operation that was sent. */
+    @androidx.room.Query("""
+        UPDATE exam_attempt_sync_state
+        SET serverRevision = :acceptedRevision,
+            operationId = NULL,
+            baseServerRevision = NULL,
+            pendingStatus = NULL,
+            pendingPayloadJson = NULL,
+            updatedAt = :updatedAt
+        WHERE accountId = :accountId AND attemptId = :attemptId AND operationId = :operationId
+    """)
+    suspend fun acknowledge(accountId: String, attemptId: String, operationId: String, acceptedRevision: Long, updatedAt: Long): Int
+
+    @androidx.room.Query("""
+        UPDATE exam_attempt_sync_state
+        SET localConflictJson = :localSnapshot,
+            cloudConflictJson = :cloudSnapshot,
+            updatedAt = :updatedAt
+        WHERE accountId = :accountId AND attemptId = :attemptId
+    """)
+    suspend fun saveConflict(accountId: String, attemptId: String, localSnapshot: String, cloudSnapshot: String?, updatedAt: Long): Int
+
+    @androidx.room.Query("DELETE FROM exam_attempt_sync_state WHERE accountId = :accountId AND attemptId = :attemptId")
+    suspend fun delete(accountId: String, attemptId: String)
+}
+
+@androidx.room.Dao
+interface NativeExamAttemptResolutionDao {
+    @androidx.room.Query("SELECT * FROM exam_attempts WHERE accountId = :accountId LIMIT 1")
+    suspend fun activeAttempt(accountId: String): NativeExamAttemptEntity?
+
+    @androidx.room.Query("SELECT * FROM exam_attempt_sync_state WHERE accountId = :accountId AND attemptId = :attemptId LIMIT 1")
+    suspend fun syncState(accountId: String, attemptId: String): NativeExamAttemptSyncStateEntity?
+
+    @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.ABORT)
+    suspend fun archiveLocalAttempt(archive: NativeExamAttemptConflictArchiveEntity)
+
+    @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun activateCloudAttempt(attempt: NativeExamAttemptEntity)
+
+    @androidx.room.Query("""
+        UPDATE exam_attempt_sync_state
+        SET serverRevision = :cloudRevision,
+            operationId = NULL,
+            baseServerRevision = NULL,
+            pendingStatus = NULL,
+            pendingPayloadJson = NULL,
+            localConflictJson = NULL,
+            cloudConflictJson = NULL,
+            updatedAt = :updatedAt
+        WHERE accountId = :accountId AND attemptId = :attemptId
+          AND serverRevision = :cloudRevision
+          AND localConflictJson = :expectedLocalConflict
+          AND cloudConflictJson = :expectedCloudConflict
+    """)
+    suspend fun clearResolvedConflict(
+        accountId: String,
+        attemptId: String,
+        cloudRevision: Long,
+        expectedLocalConflict: String,
+        expectedCloudConflict: String,
+        updatedAt: Long,
+    ): Int
+
+    /** Archive the displaced local work, activate the validated cloud snapshot, and clear CAS conflict state atomically. */
+    @androidx.room.Transaction
+    suspend fun keepCloud(
+        accountId: String,
+        attemptId: String,
+        cloudRevision: Long,
+        expectedLocalConflict: String,
+        expectedCloudConflict: String,
+        archive: NativeExamAttemptConflictArchiveEntity,
+        cloudAttempt: NativeExamAttemptEntity,
+        updatedAt: Long,
+    ): Boolean {
+        require(archive.accountId == accountId && archive.attemptId == attemptId)
+        require(cloudAttempt.accountId == accountId && cloudAttempt.attemptId == attemptId)
+        require(archive.cloudServerRevision == cloudRevision)
+        val local = activeAttempt(accountId) ?: return false
+        if (local.attemptId != attemptId) return false
+        // The coordinator captured the archive before entering this transaction.
+        // Compare every persisted attempt field here so a concurrent answer/timer
+        // save cannot be silently overwritten by the older archive snapshot.
+        val archivedLocal = org.json.JSONObject(archive.localAttemptJson)
+        if (archivedLocal.optString("userId") != accountId ||
+            archivedLocal.optString("attemptId") != attemptId ||
+            archivedLocal.optString("subject") != local.subject ||
+            archivedLocal.optString("paperJson") != local.paperJson ||
+            archivedLocal.optString("questionsJson") != local.questionsJson ||
+            archivedLocal.optString("answersJson") != local.answersJson ||
+            archivedLocal.optInt("secondsLeft") != local.secondsLeft ||
+            archivedLocal.optBoolean("taking") != local.taking ||
+            archivedLocal.optLong("savedAt") != local.savedAt ||
+            archivedLocal.optLong("deadlineMillis") != local.deadlineMillis ||
+            archivedLocal.optBoolean("submissionPending") != local.submissionPending ||
+            archivedLocal.optInt("currentQuestionIndex") != local.currentQuestionIndex ||
+            (if (archivedLocal.isNull("reportJson")) null else archivedLocal.optString("reportJson")) != local.reportJson
+        ) return false
+        val state = syncState(accountId, attemptId) ?: return false
+        if (state.serverRevision != cloudRevision ||
+            state.localConflictJson != expectedLocalConflict ||
+            state.cloudConflictJson != expectedCloudConflict
+        ) return false
+        archiveLocalAttempt(archive)
+        activateCloudAttempt(cloudAttempt)
+        check(clearResolvedConflict(accountId, attemptId, cloudRevision, expectedLocalConflict, expectedCloudConflict, updatedAt) == 1) {
+            "The exam conflict changed during resolution; no local work was discarded."
+        }
+        return true
+    }
+}
+
+@androidx.room.Dao
+interface NativeExamAttemptConflictArchiveDao {
+    @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.ABORT)
+    suspend fun insert(archive: NativeExamAttemptConflictArchiveEntity)
+
+    @androidx.room.Query("SELECT * FROM exam_attempt_conflict_archive WHERE accountId = :accountId ORDER BY archivedAt DESC")
+    suspend fun forAccount(accountId: String): List<NativeExamAttemptConflictArchiveEntity>
+
+    @androidx.room.Query("SELECT * FROM exam_attempt_conflict_archive WHERE archiveId = :archiveId AND accountId = :accountId LIMIT 1")
+    suspend fun get(accountId: String, archiveId: String): NativeExamAttemptConflictArchiveEntity?
+}
+
 @androidx.room.Dao
 interface NativeExamHistoryDao {
     @androidx.room.Query("SELECT * FROM exam_attempt_history ORDER BY completedAt DESC LIMIT 30")
@@ -223,8 +429,8 @@ interface NativePracticeAttemptDao {
 }
 
 @Database(
-    entities = [NativeSubjectEntity::class, NativeLessonEntity::class, NativeLessonProgressEntity::class, NativePendingSyncEntity::class, NativeExamAttemptEntity::class, NativeExamHistoryEntity::class, NativePracticeAttemptEntity::class],
-    version = 10,
+    entities = [NativeSubjectEntity::class, NativeLessonEntity::class, NativeLessonProgressEntity::class, NativePendingSyncEntity::class, NativeExamAttemptEntity::class, NativeExamAttemptSyncStateEntity::class, NativeExamAttemptConflictArchiveEntity::class, NativeExamHistoryEntity::class, NativePracticeAttemptEntity::class],
+    version = 13,
     exportSchema = false,
 )
 abstract class NativeDatabase : RoomDatabase() {
@@ -233,6 +439,9 @@ abstract class NativeDatabase : RoomDatabase() {
     abstract fun progress(): NativeProgressDao
     abstract fun sync(): NativeSyncDao
     abstract fun examAttempts(): NativeExamAttemptDao
+    abstract fun examAttemptSync(): NativeExamAttemptSyncDao
+    abstract fun examAttemptConflictArchive(): NativeExamAttemptConflictArchiveDao
+    abstract fun examAttemptResolution(): NativeExamAttemptResolutionDao
     abstract fun examHistory(): NativeExamHistoryDao
     abstract fun practiceAttempts(): NativePracticeAttemptDao
 
@@ -351,6 +560,17 @@ abstract class NativeDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE lessons ADD COLUMN contentVersion TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE lessons ADD COLUMN cachedAtEpochMillis INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE lesson_progress ADD COLUMN lastSectionId TEXT")
+                db.execSQL("ALTER TABLE lesson_progress ADD COLUMN revision INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE lesson_progress ADD COLUMN syncPending INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("UPDATE lessons SET cachedAtEpochMillis = updatedAt WHERE cachedAtEpochMillis = 0")
+            }
+        }
+
         internal val MIGRATION_9_10 = object : Migration(9, 10) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("""
@@ -366,6 +586,46 @@ abstract class NativeDatabase : RoomDatabase() {
                     )
                 """.trimIndent())
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_exam_attempt_history_completedAt ON exam_attempt_history(completedAt)")
+            }
+        }
+
+
+        internal val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS exam_attempt_sync_state (
+                        accountId TEXT NOT NULL,
+                        attemptId TEXT NOT NULL,
+                        serverRevision INTEGER NOT NULL DEFAULT 0,
+                        operationId TEXT,
+                        baseServerRevision INTEGER,
+                        pendingStatus TEXT,
+                        pendingPayloadJson TEXT,
+                        localConflictJson TEXT,
+                        cloudConflictJson TEXT,
+                        updatedAt INTEGER NOT NULL,
+                        PRIMARY KEY(accountId, attemptId)
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_exam_attempt_sync_state_updatedAt ON exam_attempt_sync_state(updatedAt)")
+            }
+        }
+
+        internal val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS exam_attempt_conflict_archive (
+                        archiveId TEXT NOT NULL,
+                        accountId TEXT NOT NULL,
+                        attemptId TEXT NOT NULL,
+                        localAttemptJson TEXT NOT NULL,
+                        cloudServerRevision INTEGER NOT NULL,
+                        archivedAt INTEGER NOT NULL,
+                        resolution TEXT NOT NULL,
+                        PRIMARY KEY(archiveId)
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_exam_attempt_conflict_archive_accountId_attemptId_archivedAt ON exam_attempt_conflict_archive(accountId, attemptId, archivedAt)")
             }
         }
 
@@ -400,7 +660,7 @@ abstract class NativeDatabase : RoomDatabase() {
                 Room.databaseBuilder(app, NativeDatabase::class.java, name)
                     // Version 1 already contains subjects, lesson_progress and pending_sync.
                     // Add the lesson cache without wiping offline progress or queued work.
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
                     .build()
             }
         }
