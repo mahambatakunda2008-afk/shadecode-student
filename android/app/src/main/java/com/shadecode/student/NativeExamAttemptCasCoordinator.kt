@@ -133,6 +133,28 @@ object NativeExamAttemptCasCoordinator {
         }
     }
 
+    /** Explicitly keep this device's latest working copy and retry from the observed cloud revision. */
+    suspend fun keepLocalAfterConflict(
+        context: Context,
+        session: NativeSession,
+        api: NativeApi,
+    ): Outcome {
+        val db = NativeDatabase.get(context.applicationContext, session.userId)
+        val local = withContext(Dispatchers.IO) { db.examAttempts().get(session.userId) }
+            ?: return Outcome.NoLocalAttempt
+        val payload = local.toCasPayload(session.userId)
+        withContext(Dispatchers.IO) {
+            NativeExamAttemptSyncStore.rebaseLocalAfterConflict(
+                context.applicationContext,
+                session.userId,
+                local.attemptId,
+                payload.getString("status"),
+                payload,
+            )
+        }
+        return syncCurrent(context, session, api)
+    }
+
     /** Read cloud snapshots for an explicit restore picker. This method never writes local data. */
     suspend fun listCloudSnapshots(session: NativeSession, api: NativeApi): List<CloudAttemptPreview> {
         val rows = withContext(Dispatchers.IO) { api.loadMyExamAttemptSnapshots(session) }
