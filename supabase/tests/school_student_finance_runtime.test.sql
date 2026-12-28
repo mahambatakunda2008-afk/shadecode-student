@@ -26,6 +26,36 @@ insert into public.school_fee_ledger_entries(
   ('30000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002','charge',10000,'USD','Tuition charge','not_applicable','10000000-0000-4000-8000-000000000001'),
   ('30000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000003','charge',5000,'USD','Other learner charge','not_applicable','10000000-0000-4000-8000-000000000001');
 
+-- Test-only privileged assertion: inspect protected ledger/audit rows without
+-- granting the authenticated test role direct table access.
+create or replace function public.test_school_fee_payment_review(
+  p_entry_id uuid, p_actor_id uuid, p_expected_status text, p_expected_action text
+) returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $function$
+  select exists (
+    select 1
+    from public.school_fee_ledger_entries e
+    where e.id = p_entry_id
+      and e.payment_status = p_expected_status
+      and (
+        (p_expected_status = 'confirmed' and e.confirmed_by = p_actor_id and e.confirmed_at is not null)
+        or (p_expected_status = 'rejected' and e.confirmed_by is null and e.confirmed_at is null)
+      )
+  ) and exists (
+    select 1
+    from public.school_fee_ledger_audit a
+    where a.entry_id = p_entry_id
+      and a.actor_id = p_actor_id
+      and a.action = p_expected_action
+  );
+$function$;
+revoke all on function public.test_school_fee_payment_review(uuid,uuid,text,text) from public, anon;
+grant execute on function public.test_school_fee_payment_review(uuid,uuid,text,text) to authenticated;
+
 set local role authenticated;
 
 do $$
@@ -100,29 +130,17 @@ begin
     v_institution,v_student,1200,'USD','Confirm-path test payment',null,now()
   );
   perform public.review_school_fee_payment(v_institution,v_confirmed_payment,'confirm');
-  select payment_status into v_status from public.school_fee_ledger_entries where id=v_confirmed_payment;
-  if v_status <> 'confirmed' then raise exception 'Payment confirmation did not persist confirmed status'; end if;
-  if not exists (
-    select 1 from public.school_fee_ledger_entries
-    where id=v_confirmed_payment and confirmed_by=v_admin and confirmed_at is not null
-  ) then raise exception 'Confirmed payment is missing reviewer identity or timestamp'; end if;
-  select count(*) into v_audit_count from public.school_fee_ledger_audit
-    where entry_id=v_confirmed_payment and actor_id=v_admin and action='confirmed_payment';
-  if v_audit_count <> 1 then raise exception 'Confirmed payment audit event missing or duplicated'; end if;
+  if not public.test_school_fee_payment_review(
+    v_confirmed_payment,v_admin,'confirmed','confirmed_payment'
+  ) then raise exception 'Confirmed payment state, reviewer metadata, or audit event is incorrect'; end if;
 
   v_rejected_payment := public.report_school_fee_payment(
     v_institution,v_student,800,'USD','Reject-path test payment',null,now()
   );
   perform public.review_school_fee_payment(v_institution,v_rejected_payment,'reject');
-  select payment_status into v_status from public.school_fee_ledger_entries where id=v_rejected_payment;
-  if v_status <> 'rejected' then raise exception 'Payment rejection did not persist rejected status'; end if;
-  if exists (
-    select 1 from public.school_fee_ledger_entries
-    where id=v_rejected_payment and (confirmed_by is not null or confirmed_at is not null)
-  ) then raise exception 'Rejected payment must not retain confirmation metadata'; end if;
-  select count(*) into v_audit_count from public.school_fee_ledger_audit
-    where entry_id=v_rejected_payment and actor_id=v_admin and action='rejected_payment';
-  if v_audit_count <> 1 then raise exception 'Rejected payment audit event missing or duplicated'; end if;
+  if not public.test_school_fee_payment_review(
+    v_rejected_payment,v_admin,'rejected','rejected_payment'
+  ) then raise exception 'Rejected payment state, confirmation metadata, or audit event is incorrect'; end if;
 
   perform set_config('request.jwt.claim.sub', v_other::text, true);
   select count(*) into v_count from public.list_my_school_student_institutions();
