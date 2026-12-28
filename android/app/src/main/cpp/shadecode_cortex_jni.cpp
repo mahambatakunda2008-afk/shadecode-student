@@ -8,6 +8,7 @@
 
 #include "llama.h"
 #include "common.h"
+#include "utf8_codec.h"
 
 namespace {
 constexpr int kContext = 2048;
@@ -78,11 +79,24 @@ bool runtime_ready() {
 
 bool jstring_to_string(JNIEnv * env, jstring value, std::string & result) {
     if (!value) return false;
-    const char * raw = env->GetStringUTFChars(value, nullptr);
-    if (!raw) return false; // JNI has raised (normally OutOfMemoryError); do not release null.
-    result.assign(raw);
-    env->ReleaseStringUTFChars(value, raw);
-    return true;
+    const jsize length = env->GetStringLength(value);
+    const jchar * chars = env->GetStringChars(value, nullptr);
+    if (!chars) return false;
+    try {
+        std::vector<shadecode::unicode::Utf16Unit> units;
+        units.reserve(static_cast<size_t>(length));
+        for (jsize i = 0; i < length; ++i) units.push_back(static_cast<uint16_t>(chars[i]));
+        std::string utf8;
+        shadecode::unicode::utf16_to_utf8(units, utf8);
+        env->ReleaseStringChars(value, chars);
+        result.swap(utf8);
+        return true;
+    } catch (const std::bad_alloc &) {
+        env->ReleaseStringChars(value, chars);
+        jclass errorClass = env->FindClass("java/lang/OutOfMemoryError");
+        if (errorClass) env->ThrowNew(errorClass, "Unable to convert prompt to UTF-8");
+        return false;
+    }
 }
 
 bool decode(const std::vector<llama_token> & tokens) {
@@ -96,6 +110,24 @@ bool decode(const std::vector<llama_token> & tokens) {
         if (llama_decode(g_context, g_batch) != 0) return false;
     }
     return true;
+}
+
+jstring new_java_string_from_utf8(JNIEnv * env, const std::string & utf8) {
+    try {
+        std::vector<shadecode::unicode::Utf16Unit> units;
+        shadecode::unicode::utf8_to_utf16(utf8, units);
+        if (units.size() > static_cast<size_t>(std::numeric_limits<jsize>::max())) {
+            jclass errorClass = env->FindClass("java/lang/OutOfMemoryError");
+            if (errorClass) env->ThrowNew(errorClass, "Generated text exceeds Java string limits");
+            return nullptr;
+        }
+        const jchar * chars = units.empty() ? nullptr : reinterpret_cast<const jchar *>(units.data());
+        return env->NewString(chars, static_cast<jsize>(units.size()));
+    } catch (const std::bad_alloc &) {
+        jclass errorClass = env->FindClass("java/lang/OutOfMemoryError");
+        if (errorClass) env->ThrowNew(errorClass, "Unable to allocate generated text");
+        return nullptr;
+    }
 }
 
 llama_sampler * create_sampler() {
@@ -224,7 +256,7 @@ Java_com_shadecode_student_LlamaCppRuntime_nativeGenerate(JNIEnv * env, jobject,
         if (llama_decode(g_context, g_batch) != 0) break;
     }
 
-    return env->NewStringUTF(output.c_str());
+    return new_java_string_from_utf8(env, output);
 }
 
 extern "C" JNIEXPORT void JNICALL
