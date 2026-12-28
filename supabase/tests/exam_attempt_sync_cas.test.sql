@@ -39,6 +39,18 @@ begin
   exception when sqlstate '22023' then null;
   end;
 
+  -- Authenticated clients must not be able to bypass the CAS function with direct writes.
+  begin
+    insert into public.exam_attempt_sync (
+      user_id, attempt_id, server_revision, last_device_id, status, payload
+    ) values (
+      v_user, 'direct-write-' || v_attempt, 99, 'device-x', 'active',
+      jsonb_build_object('attemptId', 'direct-write-' || v_attempt, 'userId', v_user, 'status', 'active')
+    );
+    raise exception 'Authenticated client bypassed the CAS RPC with a direct table write';
+  exception when insufficient_privilege then null;
+  end;
+
   v_payload_two := jsonb_build_object('attemptId', v_attempt, 'userId', v_user, 'status', 'active', 'answers', jsonb_build_array('C'));
   -- A stale device's arbitrarily large local counter is irrelevant: base 0 conflicts.
   v_result := public.sync_exam_attempt_cas(v_attempt, 0, v_op_two, 'device-b', 'active', v_payload_two);
