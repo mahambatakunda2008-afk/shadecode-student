@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
-import { applyRateLimit, generalApiLimiter } from "@/lib/rate-limit/limiter";
+import { applyRateLimit, RateLimiter } from "@/lib/rate-limit/limiter";
 import { getBearerToken, getVerifiedUser } from "@/lib/supabase/auth-helpers";
 
 export const dynamic = "force-dynamic";
+
+const examAttemptSyncLimiter = new RateLimiter({ windowMs: 60_000, maxRequests: 120 });
 
 function userClient(token: string) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -28,7 +30,7 @@ function validAttemptPayload(value: unknown, userId: string, attemptId: string, 
 /** Return the signed-in learner's cloud attempts for missing-slot restoration only. */
 export async function GET(req: Request) {
   try {
-    const limited = await applyRateLimit(req, generalApiLimiter);
+    const limited = await applyRateLimit(req, examAttemptSyncLimiter);
     if (limited) return limited;
     const token = getBearerToken(req);
     const { user, error } = await getVerifiedUser(req);
@@ -50,7 +52,7 @@ export async function GET(req: Request) {
 /** Compare-and-swap one durable local snapshot against the server-owned revision. */
 export async function POST(req: Request) {
   try {
-    const limited = await applyRateLimit(req, generalApiLimiter);
+    const limited = await applyRateLimit(req, examAttemptSyncLimiter);
     if (limited) return limited;
     const token = getBearerToken(req);
     const { user, error } = await getVerifiedUser(req);
