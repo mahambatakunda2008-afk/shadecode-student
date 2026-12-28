@@ -411,6 +411,9 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
       }
       const progress = page.getByRole("progressbar", { name: "Quiz progress" });
       const previousProgress = await progress.getAttribute("aria-valuenow");
+      // The optional survey can appear after answer confirmation and cover
+      // the progression control. Dismiss it at the final interaction boundary.
+      await dismissOptionalSurvey(page);
       await progression.click({ timeout: 10_000 });
       // Wait for the actual question transition, not merely the persistent
       // radiogroup container, before selecting the next answer.
