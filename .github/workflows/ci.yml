@@ -139,7 +139,7 @@ jobs:
 
   atomic_focus_session_contract:
     name: Atomic focus session XP database contract
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && github.head_ref == 'fix/legacy-xp-grant-hardening')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -168,10 +168,18 @@ jobs:
         run: |
           docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
             < supabase/tests/fixtures/atomic_focus_session_xp_schema.sql
+      - name: Apply legacy client-callable XP migration
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
+            < supabase/migrations/20261214165701_secure_increment_profile_xp.sql
       - name: Apply atomic focus completion migration
         run: |
           docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
             < supabase/migrations/20261217160000_atomic_focus_session_xp.sql
+      - name: Revoke legacy arbitrary XP RPC access
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
+            < supabase/migrations/20261228180000_revoke_legacy_increment_profile_xp.sql
       - name: Verify atomic focus completion and reward contract
         run: |
           docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -d shadecode_test --set ON_ERROR_STOP=1 \
