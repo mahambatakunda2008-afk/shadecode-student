@@ -75,6 +75,37 @@ fun NativeExamSimulationScreen(
     var currentQuestionIndex by remember(session.userId) { mutableIntStateOf(0) }
     var examHistory by remember(session.userId) { mutableStateOf<List<NativeExamHistoryEntity>>(emptyList()) }
 
+    var casSyncing by remember(session.userId) { mutableStateOf(false) }
+    var casSyncStatus by remember(session.userId) { mutableStateOf<String?>(null) }
+
+    fun syncExamAttemptNow() {
+        if (casSyncing) return
+        casSyncing = true
+        scope.launch {
+            try {
+                val outcome = NativeExamAttemptCasCoordinator.syncCurrent(context, session, api)
+                casSyncStatus = when (outcome) {
+                    is NativeExamAttemptCasCoordinator.Outcome.Synced ->
+                        if (outcome.followUpPending) "Your latest edits are saved locally. Another sync pass is needed."
+                        else "Exam attempt synced securely (revision ${outcome.serverRevision})."
+                    is NativeExamAttemptCasCoordinator.Outcome.Conflict ->
+                        "This attempt changed on another device. Both versions are preserved until you resolve the conflict."
+                    is NativeExamAttemptCasCoordinator.Outcome.CloudOnly ->
+                        "There are ${outcome.attemptIds.size} cloud attempt(s) available to restore from another device."
+                    NativeExamAttemptCasCoordinator.Outcome.NoLocalAttempt ->
+                        "No local exam attempt is waiting to sync."
+                    NativeExamAttemptCasCoordinator.Outcome.AlreadyInConflict ->
+                        "A saved sync conflict needs your review before another write can be sent."
+                }
+            } catch (e: Exception) {
+                casSyncStatus = e.message?.let { "Sync is waiting for a connection: $it" }
+                    ?: "Sync is waiting for a connection. Your local attempt is safe."
+            } finally {
+                casSyncing = false
+            }
+        }
+    }
+
     // Restore an unfinished attempt before enabling autosave, so initial empty Compose state
     // cannot overwrite a saved attempt when Android recreates the activity.
     LaunchedEffect(session.userId) {
@@ -129,6 +160,7 @@ fun NativeExamSimulationScreen(
         }
         examHistory = withContext(Dispatchers.IO) { NativeDatabase.get(context, session.userId).examHistory().recent() }
         attemptRestored = true
+        if (saved != null) syncExamAttemptNow()
     }
 
     LaunchedEffect(session.userId, report) {
@@ -302,6 +334,12 @@ fun NativeExamSimulationScreen(
                 Text("Native timed exam workspace", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             TextButton(onClick = onBack) { Text("Back") }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            OutlinedButton(onClick = { syncExamAttemptNow() }, enabled = !casSyncing) {
+                Text(if (casSyncing) "Syncing…" else "Sync attempt")
+            }
+            casSyncStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f)) }
         }
 
         if (paper == null) {
