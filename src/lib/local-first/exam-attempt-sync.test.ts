@@ -39,6 +39,10 @@ function attempt(overrides: Partial<LocalExamAttempt> = {}): LocalExamAttempt {
   };
 }
 
+function storedRecord(payload: LocalExamAttempt) {
+  return { id: `exam_attempt:${payload.userId}:${payload.attemptId}`, userId: payload.userId, payload };
+}
+
 function response(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
 }
@@ -59,7 +63,7 @@ describe("server-authoritative exam attempt sync", () => {
   it("sends the exact stored base revision and acknowledges only that operation", async () => {
     const local = attempt();
     mocks.list.mockResolvedValue([{ id: "exam_attempt:user-1:attempt-1", userId: "user-1", deviceId: "device-a", payload: local }]);
-    mocks.get.mockResolvedValue(local);
+    mocks.get.mockResolvedValue(storedRecord(local));
 
     const result = await syncExamAttempts("user-1", "token", () => true);
     expect(result).toEqual({ synced: 1, pending: 0, conflicts: 0 });
