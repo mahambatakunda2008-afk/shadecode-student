@@ -31,11 +31,10 @@ internal class JdkDesktopNativeExamTransport : DesktopNativeExamTransport {
             .header("Content-Type", "application/json")
             .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
             .build()
-        val response = client.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
-        require(response.body().toByteArray(StandardCharsets.UTF_8).size <= MAX_RESPONSE_BYTES) {
-            "Exam service response exceeded its size limit."
-        }
-        return DesktopNativeExamHttpResponse(response.statusCode(), response.body())
+        val response = client.send(request, HttpResponse.BodyHandlers.ofInputStream())
+        val bytes = response.body().use { input -> input.readNBytes(MAX_RESPONSE_BYTES + 1) }
+        require(bytes.size <= MAX_RESPONSE_BYTES) { "Exam service response exceeded its size limit." }
+        return DesktopNativeExamHttpResponse(response.statusCode(), bytes.toString(StandardCharsets.UTF_8))
     }
 
     private companion object { const val MAX_RESPONSE_BYTES = 1_000_000 }
@@ -165,18 +164,30 @@ internal class DesktopNativeExamApi(
         val results = report.optJSONArray("results")
             ?: throw IllegalStateException("The marking report is incomplete.")
         require(results.length() in 1..20)
-        require(report.optDouble("totalMaxMarks", 0.0) > 0.0)
-        require(report.optDouble("totalScore", -1.0) >= 0.0)
-        require(report.optDouble("percentage", -1.0) in 0.0..100.0)
+        val totalMax = report.optDouble("totalMaxMarks", 0.0)
+        val totalScore = report.optDouble("totalScore", -1.0)
+        val percentage = report.optDouble("percentage", -1.0)
+        require(totalMax > 0.0 && totalScore in 0.0..totalMax)
+        require(percentage in 0.0..100.0)
         require(report.optString("overallFeedback").length >= 20)
+        val seen = mutableSetOf<String>()
+        var summedScore = 0.0
+        var summedMax = 0.0
         for (index in 0 until results.length()) {
             val result = results.optJSONObject(index)
                 ?: throw IllegalStateException("The marking report contains an invalid result.")
-            require(result.optString("questionId").isNotBlank())
-            require(result.optDouble("score", -1.0) >= 0.0)
-            require(result.optDouble("maxMarks", 0.0) > 0.0)
+            val questionId = result.optString("questionId")
+            val score = result.optDouble("score", -1.0)
+            val maxMarks = result.optDouble("maxMarks", 0.0)
+            require(questionId.isNotBlank() && seen.add(questionId))
+            require(maxMarks > 0.0 && score in 0.0..maxMarks)
             require(result.optString("feedback").length >= 10)
+            summedScore += score
+            summedMax += maxMarks
         }
+        require(kotlin.math.abs(summedScore - totalScore) < 0.01)
+        require(kotlin.math.abs(summedMax - totalMax) < 0.01)
+        require(kotlin.math.abs(kotlin.math.round(summedScore / summedMax * 100.0) - percentage) < 0.01)
     }
 
     private companion object {
