@@ -35,7 +35,7 @@ internal class DesktopExamAttemptCasCoordinator(
                 if (id.isBlank() || id in localIds || revision <= 0L ||
                     status !in setOf("active", "submitted") ||
                     row.optString("user_id") != learnerId ||
-                    payload?.optString("attemptId") != id ||
+                    payload == null || payload.optString("attemptId") != id ||
                     payload.optString("userId") != learnerId ||
                     payload.optString("status") != status
                 ) continue
