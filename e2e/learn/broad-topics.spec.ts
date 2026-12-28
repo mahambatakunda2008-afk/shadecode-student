@@ -172,6 +172,10 @@ test.describe("Learn deep-generation browser contract", () => {
           break;
         }
 
+        // The current answer is already confirmed. Advance first, then answer
+        // and checkpoint the next question before the loop continues.
+        await nextAction.click();
+        await expect(answerGroup).toBeVisible();
         await answerGroup.getByRole("radio").first().click();
         await page.getByRole("button", { name: "Confirm Answer" }).click();
         await expect(page.getByRole("button", { name: /Next Question|Verify & See Results/ })).toBeVisible();
