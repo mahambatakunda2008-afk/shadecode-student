@@ -34,7 +34,7 @@ inline bool utf8_to_utf16(const std::string & input, std::vector<Utf16Unit> & ou
 }
 
 inline bool utf16_to_utf8(const std::vector<Utf16Unit> & input, std::string & output) {
-    output.clear(); output.reserve(input.size() * 3);
+    output.clear(); output.reserve(input.size());
     for (std::size_t i = 0; i < input.size(); ++i) {
         std::uint32_t cp = input[i];
         if (cp >= 0xD800 && cp <= 0xDBFF) {
