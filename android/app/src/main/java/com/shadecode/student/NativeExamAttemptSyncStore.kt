@@ -91,6 +91,7 @@ object NativeExamAttemptSyncStore {
             attemptId = operation.attemptId,
             operationId = operation.operationId,
             acceptedRevision = acceptedServerRevision,
+            updatedAt = System.currentTimeMillis(),
         ) == 1
     }
 
