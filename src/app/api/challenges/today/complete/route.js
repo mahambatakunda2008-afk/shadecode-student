@@ -23,14 +23,15 @@ export async function POST(req) {
     const supabase = createServerClient();
 
     // Check ownership before invoking the service-role-only atomic function.
-    const { data: ownedChallenge, error: ownershipError } = await supabase
+    const { data: ownedRows, error: ownershipError } = await supabase
       .from("daily_challenges")
       .select("id")
       .eq("id", challengeId)
       .eq("user_id", userId)
-      .maybeSingle();
+      .limit(1);
 
     if (ownershipError) throw ownershipError;
+    const ownedChallenge = ownedRows?.[0] ?? null;
     if (!ownedChallenge) {
       return Response.json({ error: "Challenge not found" }, { status: 404 });
     }
