@@ -197,6 +197,15 @@ test("lesson quiz: answers survive offline reload and verify after reconnect", a
     }
 
     await page.goto(`${href}/quiz`, { waitUntil: "domcontentloaded" });
+
+    // The optional study-feedback prompt is mounted asynchronously after quiz
+    // navigation. Dismiss it before interacting with the answer controls so it
+    // cannot intercept clicks in this recovery test.
+    const feedbackDismiss = page.getByRole("button", { name: "Maybe later" });
+    await feedbackDismiss.waitFor({ state: "visible", timeout: 8_000 }).then(
+      () => feedbackDismiss.click({ timeout: 5_000 }),
+      () => undefined,
+    );
     // The shared E2E learner may already have a completed attempt for this
     // lesson (another run can finish it between discovery and this navigation).
     // Start a fresh server-verified attempt instead of mistaking valid results
