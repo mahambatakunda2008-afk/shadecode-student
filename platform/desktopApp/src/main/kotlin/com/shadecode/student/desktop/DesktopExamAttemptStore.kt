@@ -121,12 +121,12 @@ class DesktopExamAttemptStore internal constructor(
             val saved = attempt.copy(
                 revision = maxOf(attempt.revision, (previous?.revision ?: 0L) + 1L),
                 serverRevision = previous?.serverRevision ?: attempt.serverRevision,
-                pendingOperationId = previous?.pendingOperationId ?: attempt.pendingOperationId,
-                pendingBaseServerRevision = previous?.pendingBaseServerRevision ?: attempt.pendingBaseServerRevision,
-                pendingStatus = previous?.pendingStatus ?: attempt.pendingStatus,
-                pendingPayloadJson = previous?.pendingPayloadJson ?: attempt.pendingPayloadJson,
-                localConflictJson = previous?.localConflictJson ?: attempt.localConflictJson,
-                cloudConflictJson = previous?.cloudConflictJson ?: attempt.cloudConflictJson,
+                pendingOperationId = if (previous == null) attempt.pendingOperationId else previous.pendingOperationId,
+                pendingBaseServerRevision = if (previous == null) attempt.pendingBaseServerRevision else previous.pendingBaseServerRevision,
+                pendingStatus = if (previous == null) attempt.pendingStatus else previous.pendingStatus,
+                pendingPayloadJson = if (previous == null) attempt.pendingPayloadJson else previous.pendingPayloadJson,
+                localConflictJson = if (previous == null) attempt.localConflictJson else previous.localConflictJson,
+                cloudConflictJson = if (previous == null) attempt.cloudConflictJson else previous.cloudConflictJson,
             )
             writeRecord(path, encode(saved))
             saved
