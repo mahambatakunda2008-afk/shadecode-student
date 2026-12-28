@@ -18,6 +18,14 @@ import org.json.JSONObject
  * complete, versioned payload decoder.
  */
 object NativeExamAttemptCasCoordinator {
+    data class CloudAttemptPreview(
+        val attemptId: String,
+        val serverRevision: Long,
+        val status: String,
+        val subject: String,
+        val updatedAt: String,
+    )
+
     sealed interface Outcome {
         data class Synced(val serverRevision: Long, val followUpPending: Boolean) : Outcome
         data class Conflict(val serverRevision: Long) : Outcome
@@ -123,6 +131,88 @@ object NativeExamAttemptCasCoordinator {
             }
             Outcome.Synced(revision, followUpPending = true)
         }
+    }
+
+    /** Read cloud snapshots for an explicit restore picker. This method never writes local data. */
+    suspend fun listCloudSnapshots(session: NativeSession, api: NativeApi): List<CloudAttemptPreview> {
+        val rows = withContext(Dispatchers.IO) { api.loadMyExamAttemptSnapshots(session) }
+        return buildList {
+            for (index in 0 until rows.length()) {
+                val row = rows.optJSONObject(index) ?: continue
+                if (row.optString("user_id") != session.userId) continue
+                val id = row.optString("attempt_id")
+                val revision = row.optLong("server_revision", 0L)
+                val status = row.optString("status")
+                val payload = row.optJSONObject("payload")
+                if (id.isBlank() || revision <= 0L || status !in setOf("active", "submitted") ||
+                    payload == null || payload.optString("attemptId") != id
+                ) continue
+                add(
+                    CloudAttemptPreview(
+                        attemptId = id,
+                        serverRevision = revision,
+                        status = status,
+                        subject = payload.optString("subject", "Exam attempt"),
+                        updatedAt = row.optString("updated_at"),
+                    ),
+                )
+            }
+        }
+    }
+
+    /**
+     * Explicit learner-requested restore. It refuses to replace any local
+     * active attempt and records the cloud revision as the new CAS base.
+     */
+    suspend fun restoreCloudSnapshot(
+        context: Context,
+        session: NativeSession,
+        cloudRow: JSONObject,
+    ): Boolean = withContext(Dispatchers.IO) {
+        require(cloudRow.optString("user_id") == session.userId) {
+            "This cloud attempt belongs to a different learner."
+        }
+        val attemptId = cloudRow.optString("attempt_id")
+        val revision = cloudRow.optLong("server_revision", 0L)
+        val status = cloudRow.optString("status")
+        val payload = cloudRow.optJSONObject("payload")
+            ?: throw IllegalArgumentException("The cloud attempt has no valid snapshot.")
+        require(attemptId.isNotBlank() && revision > 0L)
+        require(status == "active" || status == "submitted")
+        require(payload.optString("userId") == session.userId)
+        require(payload.optString("attemptId") == attemptId && payload.optString("status") == status)
+        require(payload.toString().toByteArray(Charsets.UTF_8).size <= 900_000) {
+            "The cloud attempt exceeds the native restore size limit."
+        }
+
+        val attempt = NativeExamAttemptEntity(
+            accountId = session.userId,
+            attemptId = attemptId,
+            subject = payload.optString("subject"),
+            paperJson = payload.optString("paperJson"),
+            questionsJson = payload.optString("questionsJson"),
+            answersJson = payload.optString("answersJson", "{}"),
+            secondsLeft = payload.optInt("secondsLeft", 0).coerceAtLeast(0),
+            taking = payload.optBoolean("taking", status == "active"),
+            savedAt = payload.optLong("savedAt", System.currentTimeMillis()),
+            deadlineMillis = payload.optLong("deadlineMillis", 0L).coerceAtLeast(0L),
+            submissionPending = payload.optBoolean("submissionPending", false),
+            currentQuestionIndex = payload.optInt("currentQuestionIndex", 0).coerceAtLeast(0),
+            reportJson = if (payload.isNull("reportJson")) null else payload.optString("reportJson"),
+        )
+        val db = NativeDatabase.get(context.applicationContext, session.userId)
+        val inserted = db.examAttempts().restoreIfAbsent(attempt)
+        if (inserted) {
+            db.examAttemptSync().save(
+                NativeExamAttemptSyncStateEntity(
+                    accountId = session.userId,
+                    attemptId = attemptId,
+                    serverRevision = revision,
+                    updatedAt = System.currentTimeMillis(),
+                ),
+            )
+        }
+        inserted
     }
 
     private suspend fun cloudOnlyOrEmpty(session: NativeSession, api: NativeApi): Outcome {
