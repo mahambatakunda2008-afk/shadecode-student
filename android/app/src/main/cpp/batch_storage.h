@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <type_traits>
+#include <type_traits>
 
 namespace shadecode::native {
 
@@ -40,7 +41,7 @@ bool allocate_batch_storage(
     // The outer array is zeroed, so seq_id[token_capacity] remains a null
     // sentinel even when an inner allocation fails. This matches llama_batch_free.
     for (int32_t i = 0; i < token_capacity; ++i) {
-        batch.seq_id[i] = static_cast<decltype(batch.seq_id[i])>(
+        batch.seq_id[i] = static_cast<std::remove_reference_t<decltype(batch.seq_id[i])>>(
             allocate_zeroed(static_cast<size_t>(sequence_capacity), sizeof(*batch.seq_id[i])));
         if (!batch.seq_id[i]) {
             release_partial(batch);
