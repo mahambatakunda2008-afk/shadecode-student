@@ -39,6 +39,14 @@ class GemmaPromptFormatterTest {
     }
 
     @Test
+    fun reusesOnlyTheSameKnownLoadedModelPath() {
+        assertTrue(shouldReuseLoadedNativeModel(true, "/models/gemma.gguf", "/models/gemma.gguf"))
+        assertFalse(shouldReuseLoadedNativeModel(true, "/models/gemma.gguf", "/models/other.gguf"))
+        assertFalse(shouldReuseLoadedNativeModel(true, null, "/models/gemma.gguf"))
+        assertFalse(shouldReuseLoadedNativeModel(false, "/models/gemma.gguf", "/models/gemma.gguf"))
+    }
+
+    @Test
     fun sharedNativeModelIsNotUnloadedWhileAnotherRuntimeIsActive() {
         assertFalse(shouldUnloadSharedNativeRuntime(2))
         assertTrue(shouldUnloadSharedNativeRuntime(1))
