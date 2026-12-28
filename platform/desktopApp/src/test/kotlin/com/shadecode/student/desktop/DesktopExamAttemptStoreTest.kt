@@ -145,8 +145,10 @@ class DesktopExamAttemptStoreTest {
             store.recordSyncConflict("learner-a", "attempt-1", cloud, 4)
             val conflicted = store.get("learner-a", "attempt-1")!!
             assertNotNull(conflicted.localConflictJson)
-            assertEquals("cloud", org.json.JSONObject(conflicted.cloudConflictJson!!).getJSONObject("payload")
-                .getString("answersJson"))
+            assertEquals("cloud", org.json.JSONObject(
+                org.json.JSONObject(conflicted.cloudConflictJson!!).getJSONObject("payload")
+                    .getString("answersJson"),
+            ).getString("q1"))
 
             val rebased = store.rebaseLocalAfterConflict("learner-a", "attempt-1", "active", payload)
             assertTrue(rebased.operationId != original.operationId)
