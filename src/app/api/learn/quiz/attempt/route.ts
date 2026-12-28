@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { applyRateLimit, aiEndpointLimiter } from "@/lib/rate-limit/limiter";
+import { isUuid } from "@/lib/validation/uuid";
 
 export const dynamic = "force-dynamic";
 
@@ -37,7 +38,7 @@ export async function GET(req: Request) {
     if (authError || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const lessonId = new URL(req.url).searchParams.get("lessonId");
-    if (!lessonId || lessonId.length > 128) {
+    if (!isUuid(lessonId)) {
       return NextResponse.json({ error: "A valid lessonId is required." }, { status: 400 });
     }
 
@@ -49,10 +50,14 @@ export async function GET(req: Request) {
       .eq("user_id", user.id)
       .eq("status", status)
       .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    let { data: attempt, error } = await lookup("processing");
-    if (!error && !attempt) ({ data: attempt, error } = await lookup("issued"));
+      .limit(1);
+    let { data: processingRows, error } = await lookup("processing");
+    let attempt = processingRows?.[0] ?? null;
+    if (!error && !attempt) {
+      const { data: issuedRows, error: issuedError } = await lookup("issued");
+      error = issuedError;
+      attempt = issuedRows?.[0] ?? null;
+    }
 
     if (error) {
       console.error("Unfinished quiz lookup failed:", error);
