@@ -64,7 +64,7 @@ data class DesktopExamAttempt(
         if (pendingOperationId != null) {
             require(runCatching { UUID.fromString(pendingOperationId).toString().equals(pendingOperationId, true) }.getOrDefault(false))
             require(pendingBaseServerRevision!! in 0..serverRevision)
-            require(pendingStatus in setOf("active", "submitted"))
+            require(pendingStatus == "active" || pendingStatus == "submitted")
             val pending = JSONObject(pendingPayloadJson!!)
             require(pending.optString("attemptId") == attemptId && pending.optString("userId") == learnerId)
             require(pending.optString("status") == pendingStatus)
@@ -85,8 +85,10 @@ data class DesktopExamAttempt(
         require(serializedSize() <= MAX_DESKTOP_EXAM_ATTEMPT_BYTES) { "Exam attempt exceeds the 900 KB local snapshot limit." }
     }
 
-    fun serializedSize(): Int = listOf(paperJson, questionsJson, answersJson, reportJson.orEmpty())
-        .sumOf { it.toByteArray(Charsets.UTF_8).size }
+    fun serializedSize(): Int = listOf(
+        paperJson, questionsJson, answersJson, reportJson.orEmpty(),
+        pendingPayloadJson.orEmpty(), localConflictJson.orEmpty(), cloudConflictJson.orEmpty(),
+    ).sumOf { it.toByteArray(Charsets.UTF_8).size }
 }
 
 internal data class DesktopExamAttemptPendingSync(
