@@ -70,7 +70,7 @@ data class NativeExamAttemptEntity(
  * Durable CAS metadata for one learner's exam attempt. Kept separate from the
  * active-attempt row so existing recovery/history semantics remain unchanged.
  */
-@Entity(tableName = "exam_attempt_sync_state", primaryKeys = ["accountId", "attemptId"])
+@Entity(tableName = "exam_attempt_sync_state", primaryKeys = ["accountId", "attemptId"], indices = [Index(value = ["updatedAt"])])
 data class NativeExamAttemptSyncStateEntity(
     val accountId: String,
     val attemptId: String,
@@ -273,7 +273,7 @@ interface NativeExamAttemptSyncDao {
             updatedAt = :updatedAt
         WHERE accountId = :accountId AND attemptId = :attemptId AND operationId = :operationId
     """)
-    suspend fun acknowledge(accountId: String, attemptId: String, operationId: String, acceptedRevision: Long, updatedAt: Long = System.currentTimeMillis()): Int
+    suspend fun acknowledge(accountId: String, attemptId: String, operationId: String, acceptedRevision: Long, updatedAt: Long): Int
 
     @androidx.room.Query("""
         UPDATE exam_attempt_sync_state
@@ -282,7 +282,7 @@ interface NativeExamAttemptSyncDao {
             updatedAt = :updatedAt
         WHERE accountId = :accountId AND attemptId = :attemptId
     """)
-    suspend fun saveConflict(accountId: String, attemptId: String, localSnapshot: String, cloudSnapshot: String?, updatedAt: Long = System.currentTimeMillis()): Int
+    suspend fun saveConflict(accountId: String, attemptId: String, localSnapshot: String, cloudSnapshot: String?, updatedAt: Long): Int
 
     @androidx.room.Query("DELETE FROM exam_attempt_sync_state WHERE accountId = :accountId AND attemptId = :attemptId")
     suspend fun delete(accountId: String, attemptId: String)
