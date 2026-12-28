@@ -1,6 +1,7 @@
 package com.shadecode.student
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GemmaPromptFormatterTest {
@@ -25,5 +26,13 @@ class GemmaPromptFormatterTest {
             "<start_of_turn>user\nLine one\nLine two<end_of_turn>\n<start_of_turn>model\n",
             actual,
         )
+    }
+
+    @Test
+    fun boundedPromptStillIncludesClosingAndAssistantTurnMarkers() {
+        val boundedPrompt = "x".repeat(12_000)
+        val actual = formatGemmaPrompt(boundedPrompt)
+
+        assertTrue(actual.endsWith("<end_of_turn>\\n<start_of_turn>model\\n"))
     }
 }
