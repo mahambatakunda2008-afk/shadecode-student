@@ -135,7 +135,7 @@ class NativeExamAttemptCasPersistenceTest {
             NativeDatabase.MIGRATION_12_13.migrate(db)
             NativeDatabase.MIGRATION_13_14.migrate(db)
 
-            db.query("
+            db.query(
                 "SELECT attemptId, subject, paperJson, questionsJson, answersJson, secondsLeft, taking, savedAt, deadlineMillis, submissionPending, currentQuestionIndex, reportJson FROM exam_attempts WHERE accountId = ?",
                 arrayOf(legacyAccount),
             ).use { cursor ->
