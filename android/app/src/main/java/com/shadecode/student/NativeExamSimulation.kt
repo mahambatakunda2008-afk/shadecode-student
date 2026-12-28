@@ -445,7 +445,8 @@ fun NativeExamSimulationScreen(
                                         else -> "The local version could not be synced yet."
                                     }
                                 } catch (e: Exception) {
-                                    casConflictPending = e.message?.contains("submitted cloud attempt", ignoreCase = true) == true
+                                    // A thrown error means rebase did not complete; keep the conflict visible.
+                                    casConflictPending = true
                                     casSyncStatus = e.message ?: "Could not resolve the conflict yet."
                                 } finally {
                                     casConflictResolving = false
