@@ -1,0 +1,110 @@
+package com.shadecode.student.desktop
+
+import kotlinx.coroutines.runBlocking
+import java.nio.file.Files
+import java.util.Comparator
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.test.assertFailsWith
+
+class DesktopExamAttemptStoreTest {
+    @Test
+    fun attemptAndAnswersSurviveStoreRecreation() = withTempDirectory { root ->
+        val original = activeAttempt()
+        runBlocking { DesktopExamAttemptStore(root).save(original) }
+        val restored = runBlocking { DesktopExamAttemptStore(root).get("learner-a", "attempt-1") }
+        assertNotNull(restored)
+        assertEquals(original.copy(revision = 0), restored.copy(revision = 0))
+        assertEquals(1L, restored.revision)
+    }
+
+    @Test
+    fun attemptsAreIsolatedByLearner() = withTempDirectory { root ->
+        runBlocking {
+            val store = DesktopExamAttemptStore(root)
+            store.save(activeAttempt(learner = "learner-a"))
+            store.save(activeAttempt(learner = "learner-b"))
+            assertEquals(1, store.list("learner-a").size)
+            assertEquals(1, store.list("learner-b").size)
+            assertNull(store.get("learner-c", "attempt-1"))
+        }
+    }
+
+    @Test
+    fun submittedAttemptCannotBeReopenedOrDeletedFromActiveStore() = withTempDirectory { root ->
+        val store = DesktopExamAttemptStore(root)
+        runBlocking {
+            store.save(activeAttempt())
+            val submitted = activeAttempt(
+                taking = false,
+                seconds = 0,
+                status = DesktopExamAttempt.Status.SUBMITTED,
+                report = """{"score":8,"maxScore":10}""",
+            )
+            store.save(submitted)
+            assertFailsWith<IllegalArgumentException> {
+                runBlocking { store.save(activeAttempt()) }
+            }
+            assertFailsWith<IllegalArgumentException> {
+                runBlocking { store.deleteUnsubmitted("learner-a", "attempt-1") }
+            }
+            assertEquals(DesktopExamAttempt.Status.SUBMITTED, store.get("learner-a", "attempt-1")?.status)
+        }
+    }
+
+    @Test
+    fun onlyUnsubmittedAttemptCanBeDeleted() = withTempDirectory { root ->
+        val store = DesktopExamAttemptStore(root)
+        runBlocking {
+            store.save(activeAttempt())
+            assertTrue(store.deleteUnsubmitted("learner-a", "attempt-1"))
+            assertFalse(store.deleteUnsubmitted("learner-a", "attempt-1"))
+        }
+    }
+
+    @Test
+    fun runningAttemptRequiresDeadlineAndSnapshotMustBeValidJson() {
+        assertFailsWith<IllegalArgumentException> {
+            activeAttempt().copy(deadlineEpochMillis = 0L)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            activeAttempt().copy(answersJson = "not-json")
+        }
+    }
+
+    private fun activeAttempt(
+        learner: String = "learner-a",
+        taking: Boolean = true,
+        seconds: Int = 900,
+        status: DesktopExamAttempt.Status = DesktopExamAttempt.Status.ACTIVE,
+        report: String? = null,
+    ) = DesktopExamAttempt(
+        learnerId = learner,
+        attemptId = "attempt-1",
+        subject = "Mathematics",
+        paperJson = """{"title":"Algebra practice"}""",
+        questionsJson = """[{"id":"q1","question":"Solve 2x=8","marks":2}]""",
+        answersJson = """{"q1":"x=4"}""",
+        remainingSeconds = seconds,
+        taking = taking,
+        startedAtEpochMillis = 1_000L,
+        deadlineEpochMillis = if (taking) 901_000L else 0L,
+        currentQuestionIndex = 0,
+        status = status,
+        reportJson = report,
+        updatedAtEpochMillis = 2_000L,
+    )
+
+    private inline fun withTempDirectory(block: (java.nio.file.Path) -> Unit) {
+        val root = Files.createTempDirectory("shadecode-exam-attempt-test")
+        try { block(root) } finally {
+            Files.walk(root).use { paths ->
+                paths.sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists)
+            }
+        }
+    }
+}
