@@ -104,6 +104,8 @@ class NativeExamAttemptCasPersistenceTest {
         val attemptId = "attempt-${UUID.randomUUID()}"
         val operationId = UUID.randomUUID().toString()
         val payload = """{"userId":"$account","attemptId":"$attemptId","status":"active","answersJson":"{}"}"""
+        val localConflict = """{"attemptId":"$attemptId","answersJson":"{\"q1\":\"local\"}"}"""
+        val cloudConflict = """{"attemptId":"$attemptId","answersJson":"{\"q1\":\"cloud\"}"}"""
         try {
             val first = Room.databaseBuilder(context, NativeDatabase::class.java, name).build()
             first.examAttemptSync().save(
@@ -115,6 +117,8 @@ class NativeExamAttemptCasPersistenceTest {
                     baseServerRevision = 7,
                     pendingStatus = "active",
                     pendingPayloadJson = payload,
+                    localConflictJson = localConflict,
+                    cloudConflictJson = cloudConflict,
                 ),
             )
             first.close()
@@ -127,6 +131,8 @@ class NativeExamAttemptCasPersistenceTest {
                 assertEquals(operationId, saved?.operationId)
                 assertEquals(7L, saved?.baseServerRevision)
                 assertEquals(payload, saved?.pendingPayloadJson)
+                assertEquals(localConflict, saved?.localConflictJson)
+                assertEquals(cloudConflict, saved?.cloudConflictJson)
             } finally {
                 reopened.close()
             }
