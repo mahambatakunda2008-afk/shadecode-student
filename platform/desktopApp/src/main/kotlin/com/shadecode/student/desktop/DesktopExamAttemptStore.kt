@@ -24,6 +24,23 @@ private const val MAX_DESKTOP_EXAM_CAS_PAYLOAD_BYTES = 900_000
  * transition can be considered saved. It is local persistence, not cloud sync.
  * The caller must supply a private per-user application-data directory.
  */
+data class DesktopExamAttemptArchive(
+    val archiveId: String,
+    val learnerId: String,
+    val attemptId: String,
+    val localAttemptJson: String,
+    val cloudServerRevision: Long,
+    val archivedAtEpochMillis: Long,
+    val reason: String,
+) {
+    init {
+        require(archiveId.isNotBlank() && learnerId.isNotBlank() && attemptId.isNotBlank())
+        require(cloudServerRevision > 0L && archivedAtEpochMillis >= 0L)
+        require(reason == "keep-cloud")
+        require(runCatching { JSONObject(localAttemptJson) }.isSuccess)
+    }
+}
+
 data class DesktopExamAttempt(
     val learnerId: String,
     val attemptId: String,
@@ -47,6 +64,7 @@ data class DesktopExamAttempt(
     val pendingPayloadJson: String? = null,
     val localConflictJson: String? = null,
     val cloudConflictJson: String? = null,
+    val conflictArchives: List<DesktopExamAttemptArchive> = emptyList(),
 ) {
     enum class Status { ACTIVE, SUBMITTED }
 
@@ -127,6 +145,7 @@ class DesktopExamAttemptStore internal constructor(
                 pendingPayloadJson = if (previous == null) attempt.pendingPayloadJson else previous.pendingPayloadJson,
                 localConflictJson = if (previous == null) attempt.localConflictJson else previous.localConflictJson,
                 cloudConflictJson = if (previous == null) attempt.cloudConflictJson else previous.cloudConflictJson,
+                conflictArchives = previous?.conflictArchives ?: attempt.conflictArchives,
             )
             writeRecord(path, encode(saved))
             saved
@@ -276,6 +295,58 @@ class DesktopExamAttemptStore internal constructor(
         }
     }
 
+    /**
+     * Atomically archive the unchanged local attempt and activate the validated cloud
+     * snapshot. Both changes live in one encrypted, atomically replaced record.
+     */
+    suspend fun keepCloudAfterConflict(
+        learnerId: String,
+        attemptId: String,
+        expectedLocal: DesktopExamAttempt,
+        expectedCloudSnapshotJson: String,
+        cloudServerRevision: Long,
+        cloudAttempt: DesktopExamAttempt,
+    ): Boolean = withContext(Dispatchers.IO) {
+        val path = pathFor(learnerId, attemptId)
+        lockFor(path).withLock {
+            if (!Files.isRegularFile(path)) return@withLock false
+            val current = readRecord(path)
+            if (current.learnerId != learnerId || current.attemptId != attemptId ||
+                current != expectedLocal ||
+                current.localConflictJson == null ||
+                current.cloudConflictJson != expectedCloudSnapshotJson ||
+                current.serverRevision != cloudServerRevision ||
+                cloudAttempt.learnerId != learnerId || cloudAttempt.attemptId != attemptId ||
+                cloudAttempt.serverRevision != cloudServerRevision
+            ) return@withLock false
+            val archive = DesktopExamAttemptArchive(
+                archiveId = UUID.randomUUID().toString(),
+                learnerId = learnerId,
+                attemptId = attemptId,
+                localAttemptJson = encode(current.copy(conflictArchives = emptyList())),
+                cloudServerRevision = cloudServerRevision,
+                archivedAtEpochMillis = System.currentTimeMillis(),
+                reason = "keep-cloud",
+            )
+            val activated = cloudAttempt.copy(
+                revision = current.revision + 1L,
+                serverRevision = cloudServerRevision,
+                pendingOperationId = null,
+                pendingBaseServerRevision = null,
+                pendingStatus = null,
+                pendingPayloadJson = null,
+                localConflictJson = null,
+                cloudConflictJson = null,
+                conflictArchives = current.conflictArchives + archive,
+            )
+            writeRecord(path, encode(activated))
+            true
+        }
+    }
+
+    suspend fun listConflictArchives(learnerId: String, attemptId: String): List<DesktopExamAttemptArchive> =
+        get(learnerId, attemptId)?.conflictArchives.orEmpty()
+
     /** Explicit keep-local choice: stage a new UUID at the observed cloud revision. */
     internal suspend fun rebaseLocalAfterConflict(
         learnerId: String,
@@ -351,6 +422,18 @@ class DesktopExamAttemptStore internal constructor(
         .put("pendingPayloadJson", attempt.pendingPayloadJson)
         .put("localConflictJson", attempt.localConflictJson)
         .put("cloudConflictJson", attempt.cloudConflictJson)
+        .put("conflictArchives", JSONArray().apply {
+            attempt.conflictArchives.forEach { archive ->
+                put(JSONObject()
+                    .put("archiveId", archive.archiveId)
+                    .put("learnerId", archive.learnerId)
+                    .put("attemptId", archive.attemptId)
+                    .put("localAttemptJson", archive.localAttemptJson)
+                    .put("cloudServerRevision", archive.cloudServerRevision)
+                    .put("archivedAtEpochMillis", archive.archivedAtEpochMillis)
+                    .put("reason", archive.reason))
+            }
+        })
         .toString()
 
     private fun readRecord(path: Path): DesktopExamAttempt {
@@ -393,6 +476,21 @@ class DesktopExamAttemptStore internal constructor(
             pendingPayloadJson = if (json.isNull("pendingPayloadJson")) null else json.optString("pendingPayloadJson"),
             localConflictJson = if (json.isNull("localConflictJson")) null else json.optString("localConflictJson"),
             cloudConflictJson = if (json.isNull("cloudConflictJson")) null else json.optString("cloudConflictJson"),
+            conflictArchives = json.optJSONArray("conflictArchives")?.let { rows ->
+                (0 until rows.length()).mapNotNull { index ->
+                    rows.optJSONObject(index)?.let { row ->
+                        DesktopExamAttemptArchive(
+                            archiveId = row.getString("archiveId"),
+                            learnerId = row.getString("learnerId"),
+                            attemptId = row.getString("attemptId"),
+                            localAttemptJson = row.getString("localAttemptJson"),
+                            cloudServerRevision = row.getLong("cloudServerRevision"),
+                            archivedAtEpochMillis = row.getLong("archivedAtEpochMillis"),
+                            reason = row.getString("reason"),
+                        )
+                    }
+                }
+            }.orEmpty(),
         )
     }
 
