@@ -65,6 +65,25 @@ data class NativeExamAttemptEntity(
     val reportJson: String? = null,
 )
 
+
+/**
+ * Durable CAS metadata for one learner's exam attempt. Kept separate from the
+ * active-attempt row so existing recovery/history semantics remain unchanged.
+ */
+@Entity(tableName = "exam_attempt_sync_state", primaryKeys = ["accountId", "attemptId"])
+data class NativeExamAttemptSyncStateEntity(
+    val accountId: String,
+    val attemptId: String,
+    val serverRevision: Long = 0,
+    val operationId: String? = null,
+    val baseServerRevision: Long? = null,
+    val pendingStatus: String? = null,
+    val pendingPayloadJson: String? = null,
+    val localConflictJson: String? = null,
+    val cloudConflictJson: String? = null,
+    val updatedAt: Long = System.currentTimeMillis(),
+)
+
 @Entity(tableName = "exam_attempt_history", indices = [Index(value = ["completedAt"])])
 data class NativeExamHistoryEntity(
     @PrimaryKey val attemptId: String,
@@ -234,6 +253,41 @@ interface NativeExamAttemptDao {
     suspend fun archive(attempt: NativeExamHistoryEntity)
 }
 
+
+@androidx.room.Dao
+interface NativeExamAttemptSyncDao {
+    @androidx.room.Query("SELECT * FROM exam_attempt_sync_state WHERE accountId = :accountId AND attemptId = :attemptId LIMIT 1")
+    suspend fun get(accountId: String, attemptId: String): NativeExamAttemptSyncStateEntity?
+
+    @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun save(state: NativeExamAttemptSyncStateEntity)
+
+    /** Acknowledge only the exact durable operation that was sent. */
+    @androidx.room.Query("""
+        UPDATE exam_attempt_sync_state
+        SET serverRevision = :acceptedRevision,
+            operationId = NULL,
+            baseServerRevision = NULL,
+            pendingStatus = NULL,
+            pendingPayloadJson = NULL,
+            updatedAt = :updatedAt
+        WHERE accountId = :accountId AND attemptId = :attemptId AND operationId = :operationId
+    """)
+    suspend fun acknowledge(accountId: String, attemptId: String, operationId: String, acceptedRevision: Long, updatedAt: Long = System.currentTimeMillis()): Int
+
+    @androidx.room.Query("""
+        UPDATE exam_attempt_sync_state
+        SET localConflictJson = :localSnapshot,
+            cloudConflictJson = :cloudSnapshot,
+            updatedAt = :updatedAt
+        WHERE accountId = :accountId AND attemptId = :attemptId
+    """)
+    suspend fun saveConflict(accountId: String, attemptId: String, localSnapshot: String, cloudSnapshot: String?, updatedAt: Long = System.currentTimeMillis()): Int
+
+    @androidx.room.Query("DELETE FROM exam_attempt_sync_state WHERE accountId = :accountId AND attemptId = :attemptId")
+    suspend fun delete(accountId: String, attemptId: String)
+}
+
 @androidx.room.Dao
 interface NativeExamHistoryDao {
     @androidx.room.Query("SELECT * FROM exam_attempt_history ORDER BY completedAt DESC LIMIT 30")
@@ -253,8 +307,8 @@ interface NativePracticeAttemptDao {
 }
 
 @Database(
-    entities = [NativeSubjectEntity::class, NativeLessonEntity::class, NativeLessonProgressEntity::class, NativePendingSyncEntity::class, NativeExamAttemptEntity::class, NativeExamHistoryEntity::class, NativePracticeAttemptEntity::class],
-    version = 11,
+    entities = [NativeSubjectEntity::class, NativeLessonEntity::class, NativeLessonProgressEntity::class, NativePendingSyncEntity::class, NativeExamAttemptEntity::class, NativeExamAttemptSyncStateEntity::class, NativeExamHistoryEntity::class, NativePracticeAttemptEntity::class],
+    version = 12,
     exportSchema = false,
 )
 abstract class NativeDatabase : RoomDatabase() {
@@ -263,6 +317,7 @@ abstract class NativeDatabase : RoomDatabase() {
     abstract fun progress(): NativeProgressDao
     abstract fun sync(): NativeSyncDao
     abstract fun examAttempts(): NativeExamAttemptDao
+    abstract fun examAttemptSync(): NativeExamAttemptSyncDao
     abstract fun examHistory(): NativeExamHistoryDao
     abstract fun practiceAttempts(): NativePracticeAttemptDao
 
@@ -410,6 +465,28 @@ abstract class NativeDatabase : RoomDatabase() {
             }
         }
 
+
+        internal val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS exam_attempt_sync_state (
+                        accountId TEXT NOT NULL,
+                        attemptId TEXT NOT NULL,
+                        serverRevision INTEGER NOT NULL DEFAULT 0,
+                        operationId TEXT,
+                        baseServerRevision INTEGER,
+                        pendingStatus TEXT,
+                        pendingPayloadJson TEXT,
+                        localConflictJson TEXT,
+                        cloudConflictJson TEXT,
+                        updatedAt INTEGER NOT NULL,
+                        PRIMARY KEY(accountId, attemptId)
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_exam_attempt_sync_state_updatedAt ON exam_attempt_sync_state(updatedAt)")
+            }
+        }
+
         private val instances = java.util.concurrent.ConcurrentHashMap<String, NativeDatabase>()
         @Volatile private var applicationContext: Context? = null
 
@@ -441,7 +518,7 @@ abstract class NativeDatabase : RoomDatabase() {
                 Room.databaseBuilder(app, NativeDatabase::class.java, name)
                     // Version 1 already contains subjects, lesson_progress and pending_sync.
                     // Add the lesson cache without wiping offline progress or queued work.
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
                     .build()
             }
         }
