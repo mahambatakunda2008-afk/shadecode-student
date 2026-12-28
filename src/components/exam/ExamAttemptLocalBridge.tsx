@@ -6,6 +6,7 @@ import { getExamAttempt, saveExamAttempt, type ExamAnswerBookletPage, type ExamP
 import { localFirstStore } from "@/lib/local-first/store";
 import { buildGuaranteedExam } from "@/lib/exam/guaranteedExam";
 import { syncQueuedExamSubmissions } from "@/lib/local-first/exam-submission-queue";
+import { resolveExamAttemptConflict, syncExamAttempts } from "@/lib/local-first/exam-attempt-sync";
 
 const LEGACY_KEY = "shadecode-exam-workspace";
 
@@ -130,6 +131,8 @@ export default function ExamAttemptLocalBridge({ children, subject = "", topic =
   const [userId, setUserId] = useState<string | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [hydrated, setHydrated] = useState(false);
+  const [syncConflicts, setSyncConflicts] = useState<LocalExamAttempt[]>([]);
+  const [resolvingConflict, setResolvingConflict] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
     const supabase = createClient();
@@ -183,7 +186,7 @@ export default function ExamAttemptLocalBridge({ children, subject = "", topic =
   }, [authReady, count, level, subject, topic, userId]);
 
   useEffect(() => {
-    if (!authReady || !userId || typeof window === "undefined") return;
+    if (!authReady || !hydrated || !userId || typeof window === "undefined") return;
     let active = true;
     let syncing = false;
     const sync = async () => {
@@ -192,11 +195,17 @@ export default function ExamAttemptLocalBridge({ children, subject = "", topic =
       try {
         const { data } = await createClient().auth.getSession();
         if (!active || data.session?.user?.id !== userId || !data.session.access_token) return;
-        await syncQueuedExamSubmissions(userId, data.session.access_token, async () => {
+        const stillThisAccount = async () => {
           if (!active) return false;
           const { data: current } = await createClient().auth.getSession();
           return active && current.session?.user?.id === userId;
-        });
+        };
+        await syncQueuedExamSubmissions(userId, data.session.access_token, stillThisAccount);
+        await syncExamAttempts(userId, data.session.access_token, stillThisAccount);
+        if (active) {
+          const attempts = await localFirstStore.list<LocalExamAttempt>("exam_attempt", userId);
+          setSyncConflicts(attempts.filter((record) => record.userId === userId && !record.deletedAt && record.payload?.sync?.conflict).map((record) => record.payload));
+        }
       } catch { /* Keep the durable queue for the next reconnect attempt. */ }
       finally { syncing = false; }
     };
@@ -205,8 +214,62 @@ export default function ExamAttemptLocalBridge({ children, subject = "", topic =
     const retryInterval = window.setInterval(() => { void sync(); }, 30000);
     void sync();
     return () => { active = false; window.removeEventListener("online", onOnline); window.clearInterval(retryInterval); };
-  }, [authReady, userId]);
+  }, [authReady, hydrated, userId]);
+
+  const resolveConflict = async (attemptId: string, choice: "keep-local" | "use-cloud") => {
+    if (!userId || resolvingConflict) return;
+    setResolvingConflict(attemptId);
+    try {
+      await resolveExamAttemptConflict(userId, attemptId, choice);
+      const attempts = await localFirstStore.list<LocalExamAttempt>("exam_attempt", userId);
+      setSyncConflicts(attempts.filter((record) => record.userId === userId && !record.deletedAt && record.payload?.sync?.conflict).map((record) => record.payload));
+      if (choice === "keep-local" && navigator.onLine) {
+        const { data } = await createClient().auth.getSession();
+        if (data.session?.user?.id === userId && data.session.access_token) {
+          await syncExamAttempts(userId, data.session.access_token, async () => {
+            const { data: current } = await createClient().auth.getSession();
+            return current.session?.user?.id === userId;
+          });
+          const refreshed = await localFirstStore.list<LocalExamAttempt>("exam_attempt", userId);
+          setSyncConflicts(refreshed.filter((record) => record.userId === userId && !record.deletedAt && record.payload?.sync?.conflict).map((record) => record.payload));
+        }
+      }
+    } catch (error) {
+      console.error("[exam-attempt-sync] Conflict resolution failed:", error);
+    } finally { setResolvingConflict(null); }
+  };
 
   if (!hydrated) return null;
-  return <>{children}</>;
+  return <>
+    {syncConflicts.length > 0 && (
+      <section aria-label="Exam attempt sync conflicts" className="mx-auto mb-4 w-full max-w-5xl space-y-3 px-3 sm:px-4">
+        {syncConflicts.map((attempt) => {
+          const conflict = attempt.sync?.conflict;
+          if (!conflict) return null;
+          const cloudSubmitted = conflict.cloudSnapshot?.status === "submitted";
+          return (
+            <div key={attempt.attemptId} role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-current">
+              <p className="font-semibold">This exam attempt has changes on another device.</p>
+              <p className="mt-1 opacity-80">{attempt.subject} · {attempt.topic || "Exam Sim"} · Cloud revision {conflict.serverRevision}{conflict.cloudSnapshot ? ` · ${cloudSubmitted ? "Cloud copy submitted" : "Cloud copy active"}` : " · Cloud copy unavailable"}.</p>
+              <p className="mt-1 opacity-80">Your local answers are safe. Choose which version should remain. Nothing has been overwritten automatically.</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {conflict.cloudSnapshot && (
+                  <button type="button" disabled={resolvingConflict === attempt.attemptId} onClick={() => void resolveConflict(attempt.attemptId, "use-cloud")} className="rounded-lg border border-current/20 px-3 py-2 font-medium disabled:opacity-50">
+                    Restore cloud version
+                  </button>
+                )}
+                {!cloudSubmitted && (
+                  <button type="button" disabled={resolvingConflict === attempt.attemptId} onClick={() => void resolveConflict(attempt.attemptId, "keep-local")} className="rounded-lg bg-current px-3 py-2 font-medium text-background disabled:opacity-50">
+                    Keep this device's work
+                  </button>
+                )}
+              </div>
+              {cloudSubmitted && <p className="mt-2 text-xs opacity-75">The cloud attempt has already been submitted and cannot be replaced by an active copy.</p>}
+            </div>
+          );
+        })}
+      </section>
+    )}
+    {children}
+  </>;
 }
