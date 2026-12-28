@@ -70,6 +70,38 @@ export type ExamAnswerBookletPage = {
   canvas?: string;
 };
 
+export type ExamAttemptCloudSnapshot = {
+  attemptId: string;
+  userId: string;
+  subject: string;
+  topic: string;
+  level: number;
+  count: number;
+  questions: LocalExamQuestion[];
+  answers: LocalExamAnswer[];
+  current: number;
+  seconds: number;
+  totalSeconds: number;
+  startedAt: number;
+  flags: number[];
+  canvas?: string;
+  paperMode?: "question" | "original-paper" | "reconstructed-paper";
+  paperSource?: ExamPaperSource;
+  paperAnnotations?: ExamPaperPageAnnotations[];
+  answerBooklet?: ExamAnswerBookletPage[];
+  paperProof?: string | null;
+  paperSubjectId?: string | null;
+  status: "active" | "submitted";
+  updatedAt: string;
+  submittedAt?: string;
+};
+
+export type ExamAttemptSyncState = {
+  serverRevision: number;
+  pendingOperation?: { operationId: string; baseServerRevision: number };
+  conflict?: { serverRevision: number; cloudSnapshot: ExamAttemptCloudSnapshot; updatedAt: string; deviceId: string };
+};
+
 export type LocalExamAttempt = {
   attemptId: string;
   userId?: string;
@@ -98,6 +130,8 @@ export type LocalExamAttempt = {
   status: "active" | "submitted";
   updatedAt: string;
   submittedAt?: string;
+  /** Server sync metadata is local-only and never sent as part of the cloud payload. */
+  sync?: ExamAttemptSyncState;
 };
 
 const key = (userId: string, attemptId: string) => `exam_attempt:${userId}:${attemptId}`;
@@ -142,7 +176,18 @@ export async function saveExamAttempt(userId: string, attempt: LocalExamAttempt)
         throw new Error("Exam attempt identity does not match its owner and attempt");
       }
       if (existing.status === "submitted") return existing;
-      return payload;
+      const serverRevision = Math.max(0, Math.floor(existing.sync?.serverRevision ?? 0));
+      const operationId = typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      return {
+        ...payload,
+        sync: {
+          serverRevision,
+          pendingOperation: { operationId, baseServerRevision: serverRevision },
+          ...(existing.sync?.conflict ? { conflict: existing.sync.conflict } : {}),
+        },
+      };
     },
   });
 }
