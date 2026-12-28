@@ -52,6 +52,7 @@ private data class DesktopAppServices(
     val sessionProvider: SupabaseDesktopSessionProvider?,
     val learningRepository: SupabaseDesktopLearningRepository?,
     val studyPlanRepository: DesktopStudyPlanRepository?,
+    val nativeExamApi: DesktopNativeExamApi?,
     val examAttemptStore: DesktopExamAttemptStore,
 )
 
@@ -88,6 +89,11 @@ fun main() = application {
     val reminderStore = FileStudyReminderStore(dataDirectory.resolve("study-reminders"))
     val windowsReminderScheduler = if (isWindows) WindowsScheduledReminderScheduler(dataDirectory) else null
     val reminderPreferenceStore = WindowsReminderPreferenceStore(dataDirectory.resolve("reminder-preferences"))
+    val nativeExamApi = sessionProvider?.let { activeSession ->
+        runCatching {
+            DesktopNativeExamApi(supabaseConfig.url, supabaseConfig.anonKey, activeSession)
+        }.getOrNull()
+    }
     val examAttemptStore = DesktopExamAttemptStore(
         dataDirectory.resolve("exam-attempts"),
         protector = if (isWindows) WindowsDpapiCredentialProtector() else null,
@@ -108,6 +114,7 @@ fun main() = application {
         sessionProvider = sessionProvider,
         learningRepository = learningRepository,
         studyPlanRepository = studyPlanRepository,
+        nativeExamApi = nativeExamApi,
         examAttemptStore = examAttemptStore,
     )
     Window(onCloseRequest = ::exitApplication, title = "Shadecode Student") {
@@ -346,6 +353,14 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
                             }
                         }
                     }
+                }
+                item {
+                    DesktopExamSimulation(
+                        learnerId = state.learner.id,
+                        subjects = workspace?.profile?.subjects.orEmpty(),
+                        api = services.nativeExamApi,
+                        store = services.examAttemptStore,
+                    )
                 }
                 item {
                     DesktopLocalExamAttempts(
