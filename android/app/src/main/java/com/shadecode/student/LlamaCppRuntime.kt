@@ -71,8 +71,6 @@ class LlamaCppRuntime(context: Context) : NativeLocalModelRuntime {
     private external fun nativeGenerate(prompt: String, maxTokens: Int): String?
     private external fun nativeUnload()
 
-    private fun formatGemmaPrompt(prompt: String): String = "<start_of_turn>user\\n$prompt<end_of_turn>\\n<start_of_turn>model\\n"
-
     companion object {
         // JNI owns one process-wide llama.cpp model/context, even if the UI creates
         // multiple runtime wrappers. The lock must therefore be process-wide too.
