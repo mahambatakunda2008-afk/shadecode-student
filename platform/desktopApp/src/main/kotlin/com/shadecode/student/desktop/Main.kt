@@ -50,6 +50,7 @@ private data class DesktopAppServices(
     val sessionProvider: SupabaseDesktopSessionProvider?,
     val learningRepository: SupabaseDesktopLearningRepository?,
     val studyPlanRepository: DesktopStudyPlanRepository?,
+    val examAttemptStore: DesktopExamAttemptStore,
 )
 
 fun main() = application {
@@ -85,6 +86,7 @@ fun main() = application {
     val reminderStore = FileStudyReminderStore(dataDirectory.resolve("study-reminders"))
     val windowsReminderScheduler = if (isWindows) WindowsScheduledReminderScheduler(dataDirectory) else null
     val reminderPreferenceStore = WindowsReminderPreferenceStore(dataDirectory.resolve("reminder-preferences"))
+    val examAttemptStore = DesktopExamAttemptStore(dataDirectory.resolve("exam-attempts"))
     val studyPlanRepository = sessionProvider?.let {
         runCatching {
             DesktopStudyPlanRepository(supabaseConfig.url, supabaseConfig.anonKey, it, studyPlanStore)
@@ -101,6 +103,7 @@ fun main() = application {
         sessionProvider = sessionProvider,
         learningRepository = learningRepository,
         studyPlanRepository = studyPlanRepository,
+        examAttemptStore = examAttemptStore,
     )
     Window(onCloseRequest = ::exitApplication, title = "Shadecode Student") {
         MaterialTheme {
@@ -338,6 +341,12 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
                             }
                         }
                     }
+                }
+                item {
+                    DesktopLocalExamAttempts(
+                        learnerId = state.learner.id,
+                        store = services.examAttemptStore,
+                    )
                 }
                 item {
                     DesktopStudyPlanner(
