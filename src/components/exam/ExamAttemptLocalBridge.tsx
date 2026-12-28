@@ -250,13 +250,14 @@ export default function ExamAttemptLocalBridge({ children, subject = "", topic =
           const conflict = attempt.sync?.conflict;
           if (!conflict) return null;
           const cloudSubmitted = conflict.cloudSnapshot?.status === "submitted";
+          const localSubmitted = attempt.status === "submitted";
           return (
             <div key={attempt.attemptId} role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-current">
               <p className="font-semibold">This exam attempt has changes on another device.</p>
               <p className="mt-1 opacity-80">{attempt.subject} · {attempt.topic || "Exam Sim"} · Cloud revision {conflict.serverRevision}{conflict.cloudSnapshot ? ` · ${cloudSubmitted ? "Cloud copy submitted" : "Cloud copy active"}` : " · Cloud copy unavailable"}.</p>
               <p className="mt-1 opacity-80">Your local answers are safe. Choose which version should remain. Nothing has been overwritten automatically.</p>
               <div className="mt-3 flex flex-wrap gap-2">
-                {conflict.cloudSnapshot && (
+                {conflict.cloudSnapshot && !(localSubmitted && !cloudSubmitted) && (
                   <button type="button" disabled={resolvingConflict === attempt.attemptId} onClick={() => void resolveConflict(attempt.attemptId, "use-cloud")} className="rounded-lg border border-current/20 px-3 py-2 font-medium disabled:opacity-50">
                     Restore cloud version
                   </button>
@@ -267,7 +268,7 @@ export default function ExamAttemptLocalBridge({ children, subject = "", topic =
                   </button>
                 )}
               </div>
-              {cloudSubmitted && <p className="mt-2 text-xs opacity-75">The cloud attempt has already been submitted and cannot be replaced by an active copy.</p>}
+              {(cloudSubmitted || localSubmitted) && <p className="mt-2 text-xs opacity-75">{cloudSubmitted ? "The cloud attempt has already been submitted and cannot be replaced by an active copy." : "This device has already submitted the attempt. Keep the submitted local version rather than reopening it."}</p>}
             </div>
           );
         })}
