@@ -317,6 +317,9 @@ export async function resolveExamAttemptConflict(
   }
   const cloud = conflict.cloudSnapshot;
   if (!cloud) throw new Error("There is no cloud snapshot to restore for this conflict.");
+  if (current.status === "submitted" && cloud.status === "active") {
+    throw new Error("This device has already submitted the attempt. Keep the submitted local version.");
+  }
   await localFirstStore.upsert<LocalExamAttempt>({
     id,
     entity: "exam_attempt",
