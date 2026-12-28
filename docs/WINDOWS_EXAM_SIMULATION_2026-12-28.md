@@ -30,7 +30,7 @@ The Windows desktop client now has an initial timed Exam Simulation workflow wir
 - Access tokens are not passed to Compose UI.
 - DPAPI protects local attempt snapshots for the current Windows account. There is no plaintext fallback when DPAPI fails.
 - Request size is limited to 900 KB and response size is bounded by the transport.
-- The local exam store is not a cloud-sync implementation.
+- The local encrypted store remains the source of truth while an attempt is in progress. A separate, migration-gated CAS layer now supports explicit cloud discovery, restore, manual sync and keep-local conflict resolution.
 
 ## Tests added
 
@@ -59,7 +59,7 @@ No production database migration was applied, no Edge Function was deployed, and
 - This is the first Windows exam-taking path, not yet full parity with Android's exam experience.
 - The initial UI starts five-question practice papers; paper catalogue selection, syllabus/topic selection, difficulty controls and full-screen exam presentation remain to be built.
 - It currently renders the questions in one scrollable workspace rather than a paginated exam-paper desk.
-- Local attempt persistence is implemented. The CAS RPC adapter exists, but Windows CAS cloud synchronization is not connected until durable pending-operation staging, conflict retention/resolution, cloud restore and UI integration are implemented.
+- Windows CAS sync groundwork and UI integration are implemented behind `cloudSyncReady = false`. Durable pending-operation staging, exact-operation acknowledgement, conflict snapshot retention, validated cloud restore and explicit keep-local rebase are present. Live sync remains intentionally disabled until the hardened CAS migration is approved and applied to the intended Supabase project.
 - There is no background timer guarantee after the app is closed. Resume recalculates remaining time from the saved deadline.
 - Real Windows-device acceptance, real learner account testing and a two-device cross-platform sync test remain release gates.
 - Keep PR #717 draft and unmerged. Do not deploy the Edge Function, apply pending database migrations or merge without explicit approval.
