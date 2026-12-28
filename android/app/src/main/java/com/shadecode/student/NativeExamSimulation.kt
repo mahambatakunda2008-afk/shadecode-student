@@ -144,6 +144,10 @@ fun NativeExamSimulationScreen(
                         casConflictPending = true
                         "This attempt changed on another device. Both versions are preserved until you resolve the conflict."
                     }
+                    is NativeExamAttemptCasCoordinator.Outcome.QueuedForRetry -> {
+                        casConflictPending = false
+                        "Your choice is saved locally. The rebased operation will retry when connected."
+                    }
                     is NativeExamAttemptCasCoordinator.Outcome.CloudOnly ->
                         "There are ${outcome.attemptIds.size} cloud attempt(s) available to restore from another device."
                     NativeExamAttemptCasCoordinator.Outcome.NoLocalAttempt ->
@@ -437,9 +441,11 @@ fun NativeExamSimulationScreen(
                                     casSyncStatus = when (outcome) {
                                         is NativeExamAttemptCasCoordinator.Outcome.Synced -> "Local version rebased and synced at revision ${outcome.serverRevision}."
                                         is NativeExamAttemptCasCoordinator.Outcome.Conflict -> "A newer cloud change arrived. The new conflict is preserved for review."
+                                        is NativeExamAttemptCasCoordinator.Outcome.QueuedForRetry -> "Your local version is safely rebased and queued. Sync will retry when connected."
                                         else -> "The local version could not be synced yet."
                                     }
                                 } catch (e: Exception) {
+                                    casConflictPending = e.message?.contains("submitted cloud attempt", ignoreCase = true) == true
                                     casSyncStatus = e.message ?: "Could not resolve the conflict yet."
                                 } finally {
                                     casConflictResolving = false
