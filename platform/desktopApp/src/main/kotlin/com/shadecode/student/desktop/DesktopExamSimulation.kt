@@ -172,18 +172,21 @@ internal fun DesktopExamSimulation(
                 }) { Text("Find cloud attempts") }
                 if (selected != null) {
                     Button(enabled = !busy, onClick = {
+                        val attemptId = selected?.attemptId ?: return@Button
                         busy = true
                         error = null
                         scope.launch {
                             try {
-                                when (val outcome = casCoordinator.syncCurrent(learnerId, selected!!.attemptId)) {
+                                // Flush the debounced Compose answer state before staging an immutable cloud operation.
+                                persistCurrent()
+                                when (val outcome = casCoordinator.syncCurrent(learnerId, attemptId)) {
                                     is DesktopExamAttemptCasCoordinator.Outcome.Synced -> {
-                                        selected = store.get(learnerId, selected!!.attemptId)
+                                        selected = store.get(learnerId, attemptId)
                                         refreshAttempts()
                                         notice = "Exam attempt synced at cloud revision ${outcome.serverRevision}."
                                     }
                                     is DesktopExamAttemptCasCoordinator.Outcome.Conflict -> {
-                                        selected = store.get(learnerId, selected!!.attemptId)
+                                        selected = store.get(learnerId, attemptId)
                                         notice = "A newer cloud copy exists. Review the conflict before choosing which copy to keep."
                                     }
                                     is DesktopExamAttemptCasCoordinator.Outcome.QueuedForRetry ->
@@ -211,6 +214,8 @@ internal fun DesktopExamSimulation(
                     error = null
                     scope.launch {
                         try {
+                            // Include any answer typed just before the learner chose conflict resolution.
+                            persistCurrent()
                             when (val outcome = casCoordinator.keepLocalAfterConflict(learnerId, conflicted.attemptId)) {
                                 is DesktopExamAttemptCasCoordinator.Outcome.Synced -> {
                                     selected = store.get(learnerId, conflicted.attemptId)
