@@ -6,8 +6,7 @@ returns table (
   institution_id uuid,
   institution_name text,
   institution_type text,
-  country_code text,
-  membership_role text
+  country_code text
 )
 language sql
 stable
@@ -18,8 +17,7 @@ as $function$
     i.id,
     i.name::text,
     i.institution_type::text,
-    i.country_code::text,
-    im.membership_role
+    i.country_code::text
   from public.platform_institution_members im
   join public.platform_institutions i
     on i.id = im.institution_id
