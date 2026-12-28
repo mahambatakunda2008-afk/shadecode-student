@@ -87,7 +87,7 @@ describe("server-authoritative exam attempt sync", () => {
       sync: { serverRevision: 4, pendingOperation: { operationId: "5f7d6e20-11b2-4f1a-9c2d-123456789abc", baseServerRevision: 4 } },
     });
     mocks.list.mockResolvedValue([{ id: "exam_attempt:user-2:attempt-1", userId: "user-2", deviceId: "device-a", payload: sent }]);
-    mocks.get.mockResolvedValue(newer);
+    mocks.get.mockResolvedValue(storedRecord(newer));
 
     const result = await syncExamAttempts("user-2", "token", () => true);
     expect(result.synced).toBe(1);
@@ -110,7 +110,7 @@ describe("server-authoritative exam attempt sync", () => {
         cloudSnapshot: { attemptId: "attempt-1", deviceId: "device-b", status: "active", payload: cloud, updatedAt: new Date().toISOString() },
       }));
     mocks.list.mockResolvedValue([{ id: "exam_attempt:user-3:attempt-1", userId: "user-3", deviceId: "device-a", payload: local }]);
-    mocks.get.mockResolvedValue(local);
+    mocks.get.mockResolvedValue(storedRecord(local));
 
     const result = await syncExamAttempts("user-3", "token", () => true);
     expect(result).toEqual({ synced: 0, pending: 0, conflicts: 1 });
