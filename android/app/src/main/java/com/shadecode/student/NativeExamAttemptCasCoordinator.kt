@@ -13,9 +13,8 @@ import org.json.JSONObject
  * Orchestrates one learner's native CAS sync without changing the exam UI's
  * recovery model. Local Room remains authoritative while an attempt is open.
  *
- * Cloud-only attempts are deliberately reported, not imported: importing into
- * the one-active-attempt Room table requires an explicit learner choice and a
- * complete, versioned payload decoder.
+ * Cloud-only attempts are exposed through an explicit restore picker. Restore
+ * validates the snapshot and inserts it only when no local attempt exists.
  */
 object NativeExamAttemptCasCoordinator {
     data class CloudAttemptPreview(
