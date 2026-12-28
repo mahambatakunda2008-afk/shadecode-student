@@ -4,6 +4,8 @@
 #include <vector>
 #include <utility>
 #include <cstdlib>
+#include <limits>
+#include <new>
 #include <unistd.h>
 
 #include "llama.h"
@@ -121,8 +123,12 @@ jstring new_java_string_from_utf8(JNIEnv * env, const std::string & utf8) {
             if (errorClass) env->ThrowNew(errorClass, "Generated text exceeds Java string limits");
             return nullptr;
         }
-        const jchar * chars = units.empty() ? nullptr : reinterpret_cast<const jchar *>(units.data());
-        return env->NewString(chars, static_cast<jsize>(units.size()));
+        // Copy into actual jchar objects instead of reinterpreting uint16_t
+        // storage, avoiding assumptions about typedef aliasing.
+        std::vector<jchar> chars;
+        chars.reserve(units.size());
+        for (const auto unit : units) chars.push_back(static_cast<jchar>(unit));
+        return env->NewString(chars.empty() ? nullptr : chars.data(), static_cast<jsize>(chars.size()));
     } catch (const std::bad_alloc &) {
         jclass errorClass = env->FindClass("java/lang/OutOfMemoryError");
         if (errorClass) env->ThrowNew(errorClass, "Unable to allocate generated text");
