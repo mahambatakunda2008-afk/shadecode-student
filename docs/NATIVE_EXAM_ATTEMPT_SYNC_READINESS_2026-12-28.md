@@ -46,7 +46,7 @@ The C# `windows/ShadecodeStudent.sln` on the offline-inventory branch is therefo
 
 ## Remaining release gates
 
-- CAS SQL migration not applied or executed against a disposable database.
+- CAS migration passed the disposable PostgreSQL 17 migration and SQL contract workflow. Production application remains intentionally pending.
 - Android native CAS adapter and Room migration not implemented.
 - Windows native CAS adapter not implemented on the Kotlin/Compose Desktop foundation.
 - The orphan C# solution references missing project files on the offline-inventory branch; it is not the selected Windows application architecture.
@@ -56,3 +56,12 @@ The C# `windows/ShadecodeStudent.sln` on the offline-inventory branch is therefo
 ## Verification notes
 
 This is a source-tree and branch-architecture audit. It confirms that the native Windows foundation exists on a separate branch and that the offline-inventory branch contains an orphan C# solution reference. It does not claim that a new native CAS adapter was built, that the SQL migration was executed, or that either app passed physical-device acceptance.
+
+
+### Disposable database validation (2026-12-28)
+- Added `.github/workflows/exam-attempt-sync-cas.yml`, triggered by pushes to this feature branch and manual dispatch.
+- Added `supabase/tests/fixtures/exam_attempt_sync_cas_schema.sql`, a minimal disposable authentication fixture. It does not load production data or credentials.
+- The workflow applies `20261228020000_exam_attempt_server_revision_cas.sql` to PostgreSQL 17, then runs `supabase/tests/exam_attempt_sync_cas.test.sql`.
+- SQL contract coverage includes revision-1 first write, exact retry idempotency, changed-payload idempotency-key rejection, stale-base conflict without overwrite, submitted terminal state, owner identity validation, account-scoped restore, and denial of direct authenticated table writes.
+- GitHub Actions run `52211511881` passed the initial migration/test execution. Run `52211527967`, which includes the account-scoped restore assertion, also completed all contract steps successfully.
+- This validates the SQL migration and contract in a disposable PostgreSQL environment. It does not replace a full Supabase preview environment, Supabase security/performance advisor review, production migration, native client integration, or authenticated two-device acceptance.
