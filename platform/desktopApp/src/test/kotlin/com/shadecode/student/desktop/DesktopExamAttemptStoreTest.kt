@@ -91,6 +91,26 @@ class DesktopExamAttemptStoreTest {
     }
 
     @Test
+    fun newerLocalAnswerSaveDoesNotEraseInflightCasOperation() = withTempDirectory { root ->
+        val store = DesktopExamAttemptStore(root)
+        runBlocking {
+            store.save(activeAttempt())
+            val payload = org.json.JSONObject()
+                .put("userId", "learner-a")
+                .put("attemptId", "attempt-1")
+                .put("status", "active")
+                .put("answersJson", """{"q1":"in-flight"}""")
+            val staged = store.stageSync("learner-a", "attempt-1", "active", payload)
+            store.save(activeAttempt().copy(answersJson = """{"q1":"new local edit"}"""))
+            val latest = store.get("learner-a", "attempt-1")!!
+            assertEquals(staged.operationId, latest.pendingOperationId)
+            assertEquals("""{"q1":"in-flight"}""", org.json.JSONObject(latest.pendingPayloadJson!!)
+                .getString("answersJson"))
+            assertEquals("""{"q1":"new local edit"}""", latest.answersJson)
+        }
+    }
+
+    @Test
     fun conflictKeepsBothSnapshotsAndExplicitRebaseUsesFreshOperation() = withTempDirectory { root ->
         val store = DesktopExamAttemptStore(root)
         runBlocking {
