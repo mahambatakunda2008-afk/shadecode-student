@@ -144,7 +144,7 @@ create or replace function public.get_my_exam_attempts()
 returns setof public.exam_attempt_sync
 language sql
 security invoker
-set search_path = public, auth, pg_catalog
+set search_path = pg_catalog, public, auth
 as $$
   select * from public.exam_attempt_sync
   where user_id = auth.uid()
