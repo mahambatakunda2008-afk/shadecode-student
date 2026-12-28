@@ -90,6 +90,7 @@ fun NativeExamSimulationScreen(
     var recoveryCopies by remember(session.userId) { mutableStateOf<List<NativeExamAttemptRecoveryCopyEntity>>(emptyList()) }
     var recoveringArchiveId by remember(session.userId) { mutableStateOf<String?>(null) }
     var recoveryCopyStatus by remember(session.userId) { mutableStateOf<String?>(null) }
+    var expandedRecoveryCopyId by remember(session.userId) { mutableStateOf<String?>(null) }
 
     fun applyCloudPayload(payload: JSONObject) {
         runCatching {
@@ -474,8 +475,47 @@ fun NativeExamSimulationScreen(
                     if (recoveryCopies.isNotEmpty()) {
                         Text("Saved recovery copies: " + recoveryCopies.size, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                         recoveryCopies.take(5).forEach { copy ->
-                            val recoveredSubject = runCatching { JSONObject(copy.payloadJson).optString("subject", "Exam") }.getOrDefault("Exam")
-                            Text("$recoveredSubject · local copy " + copy.recoveredAttemptId.take(8), style = MaterialTheme.typography.bodySmall)
+                            val recoveredPayload = runCatching { JSONObject(copy.payloadJson) }.getOrNull()
+                            val recoveredSubject = recoveredPayload?.optString("subject", "Exam") ?: "Exam"
+                            val expanded = expandedRecoveryCopyId == copy.recoveryId
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("$recoveredSubject · local copy " + copy.recoveredAttemptId.take(8), style = MaterialTheme.typography.bodySmall)
+                                    if (expanded && recoveredPayload != null) {
+                                        val recoveredQuestions = runCatching { JSONArray(recoveredPayload.optString("questionsJson", "[]")).length() }.getOrDefault(0)
+                                        val recoveredAnswers = runCatching {
+                                            val answerObject = JSONObject(recoveredPayload.optString("answersJson", "{}"))
+                                            var countAnswered = 0
+                                            val answerKeys = answerObject.keys()
+                                            while (answerKeys.hasNext()) {
+                                                if (answerObject.optString(answerKeys.next()).isNotBlank()) countAnswered++
+                                            }
+                                            countAnswered
+                                        }.getOrDefault(0)
+                                        Text(
+                                            "$recoveredAnswers of $recoveredQuestions questions answered · " +
+                                                (if (recoveredPayload.optString("status") == "submitted") "Submitted snapshot" else "Saved working copy"),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        Text(
+                                            "Saved " + java.text.DateFormat.getDateTimeInstance().format(java.util.Date(copy.recoveredAt)) +
+                                                " · " + recoveredPayload.optInt("secondsLeft", 0).coerceAtLeast(0) / 60 + " min remaining",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    } else if (expanded) {
+                                        Text("This saved copy could not be read.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                                    }
+                                }
+                                TextButton(onClick = {
+                                    expandedRecoveryCopyId = if (expanded) null else copy.recoveryId
+                                }) { Text(if (expanded) "Hide details" else "Review") }
+                            }
                         }
                     }
                     recoveryCopyStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
