@@ -69,7 +69,7 @@ The new current-head test adds a 12→13 archive migration check and a transacti
 ## Remaining gaps
 
 - **Current-head verification is pending.** The latest Android transaction guard, Windows atomic active+archive record, coordinator/UI and regression tests must pass the Android instrumentation and Windows Native Foundation workflows before being treated as verified.
-- **Archive recovery UI is not implemented.** Android archive rows can be listed from Room and Windows exposes a local archive-list API, but a user-facing surface to inspect and safely restore a displaced local attempt remains open.
+- **Android recovery is a preserved local copy, not yet a live exam restore.** The version-14 Room table and Exam Simulation panel can create/list a fresh-ID recovery copy without touching the active cloud attempt. The current single-active-attempt exam engine does not yet open that copy as a live attempt; a multi-attempt selection/activation flow remains open. Windows has a separate recovered-attempt UI.
 - Windows archive storage is an additive optional field in the existing record format. A crash/restart regression test covers persistence after a successful Keep-cloud operation; broader failure-injection around atomic replacement remains desirable.
 - The coordinator targets the one active `exam_attempts` Room row. It does not synchronise the completed history table as a separate archive feed.
 - The cloud restore picker currently loads the RPC's first page (maximum 100 rows); pagination is not exposed by the server contract.
