@@ -20,6 +20,94 @@ internal class DesktopExamAttemptCasCoordinator(
         data object AlreadyInConflict : Outcome
     }
 
+    /** Cloud catalogue is owner-scoped by the RPC; local copies are omitted from the restore picker. */
+    suspend fun listCloudAttempts(learnerId: String): List<CloudAttemptPreview> {
+        require(learnerId.isNotBlank())
+        val rows = api.loadMyExamAttemptSnapshots(learnerId)
+        val localIds = store.list(learnerId).map { it.attemptId }.toSet()
+        return buildList {
+            for (index in 0 until rows.length()) {
+                val row = rows.optJSONObject(index) ?: continue
+                val id = row.optString("attempt_id")
+                val revision = row.optLong("server_revision", 0L)
+                val status = row.optString("status")
+                val payload = row.optJSONObject("payload")
+                if (id.isBlank() || id in localIds || revision <= 0L ||
+                    status !in setOf("active", "submitted") ||
+                    row.optString("user_id") != learnerId ||
+                    payload?.optString("attemptId") != id ||
+                    payload.optString("userId") != learnerId ||
+                    payload.optString("status") != status
+                ) continue
+                val subject = payload.optString("subject")
+                if (subject.isBlank()) continue
+                add(CloudAttemptPreview(
+                    attemptId = id,
+                    serverRevision = revision,
+                    status = status,
+                    subject = subject,
+                    updatedAt = row.optString("updated_at"),
+                ))
+            }
+        }
+    }
+
+    /** Restore one selected cloud snapshot after strict validation; existing local work is never overwritten. */
+    suspend fun restoreCloudAttempt(learnerId: String, attemptId: String): Boolean {
+        require(learnerId.isNotBlank() && attemptId.isNotBlank())
+        if (store.get(learnerId, attemptId) != null) return false
+        val rows = api.loadMyExamAttemptSnapshots(learnerId)
+        val row = (0 until rows.length()).asSequence()
+            .mapNotNull { rows.optJSONObject(it) }
+            .firstOrNull { it.optString("attempt_id") == attemptId }
+            ?: return false
+        require(row.optString("user_id") == learnerId) { "This cloud attempt belongs to a different learner." }
+        val revision = row.optLong("server_revision", 0L)
+        val status = row.optString("status")
+        val payload = row.optJSONObject("payload")
+            ?: throw IllegalArgumentException("The cloud attempt has no valid snapshot.")
+        require(revision > 0L && status in setOf("active", "submitted"))
+        require(payload.optString("userId") == learnerId &&
+            payload.optString("attemptId") == attemptId &&
+            payload.optString("status") == status)
+        require(payload.optString("subject").isNotBlank())
+        val paperJson = payload.optString("paperJson")
+        val questionsJson = payload.optString("questionsJson")
+        val answersJson = payload.optString("answersJson", "{}")
+        val reportJson = if (payload.isNull("reportJson")) null else payload.optString("reportJson")
+        require(runCatching { JSONObject(paperJson) }.isSuccess)
+        require(runCatching { org.json.JSONArray(questionsJson) }.isSuccess)
+        require(runCatching { JSONObject(answersJson) }.isSuccess)
+        require(status != "submitted" || reportJson?.let { runCatching { JSONObject(it) }.isSuccess } == true) {
+            "The submitted cloud attempt is missing its valid final report."
+        }
+        require(payload.toString().toByteArray(Charsets.UTF_8).size <= 900_000) {
+            "The cloud attempt exceeds the Windows restore size limit."
+        }
+        val savedAt = payload.optLong("savedAt", System.currentTimeMillis()).coerceAtLeast(0L)
+        val deadline = payload.optLong("deadlineMillis", 0L).coerceAtLeast(0L)
+        val secondsLeft = payload.optInt("secondsLeft", 0).coerceAtLeast(0)
+        val taking = status == "active" && payload.optBoolean("taking", false) && secondsLeft > 0 && deadline > 0L
+        val attempt = DesktopExamAttempt(
+            learnerId = learnerId,
+            attemptId = attemptId,
+            subject = payload.optString("subject"),
+            paperJson = paperJson,
+            questionsJson = questionsJson,
+            answersJson = answersJson,
+            remainingSeconds = if (taking) secondsLeft else 0,
+            taking = taking,
+            startedAtEpochMillis = savedAt,
+            deadlineEpochMillis = if (taking) deadline else 0L,
+            currentQuestionIndex = payload.optInt("currentQuestionIndex", 0).coerceAtLeast(0),
+            status = if (status == "submitted") DesktopExamAttempt.Status.SUBMITTED else DesktopExamAttempt.Status.ACTIVE,
+            reportJson = reportJson,
+            updatedAtEpochMillis = savedAt,
+            serverRevision = revision,
+        )
+        return store.restoreIfAbsent(attempt)
+    }
+
     suspend fun syncCurrent(learnerId: String, attemptId: String): Outcome {
         require(learnerId.isNotBlank() && attemptId.isNotBlank())
         val key = "$learnerId:$attemptId"
