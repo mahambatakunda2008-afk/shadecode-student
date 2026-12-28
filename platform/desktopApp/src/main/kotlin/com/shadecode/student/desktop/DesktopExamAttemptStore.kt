@@ -384,6 +384,9 @@ class DesktopExamAttemptStore internal constructor(
     private fun writeRecord(target: Path, value: String) {
         Files.createDirectories(target.parent)
         val plaintext = value.toByteArray(Charsets.UTF_8)
+        require(plaintext.size <= MAX_DESKTOP_EXAM_ATTEMPT_FILE_BYTES) {
+            "Exam attempt file exceeds the 2 MB local limit."
+        }
         val stored = try {
             protector?.protect(plaintext) ?: plaintext.copyOf()
         } finally {
