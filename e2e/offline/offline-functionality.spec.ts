@@ -15,6 +15,18 @@ import { installOfflineLessonFixture } from "./lesson-fixture";
  * entry can be a degraded or half-generated lesson. Walk the history (newest first) and use the first lesson that
  * actually renders what the test needs, and report which ones were skipped so a real regression is still visible.
  */
+async function dismissOptionalSurvey(page: Page) {
+  // Depending on when the optional survey mounts, it can be collapsed or
+  // expanded. Close either presentation before interacting with the quiz.
+  for (const name of ["Close survey", "Maybe later", "Dismiss survey"]) {
+    const control = page.getByRole("button", { name, exact: true });
+    if (await control.isVisible().catch(() => false)) {
+      await control.click({ timeout: 5_000 });
+      await expect(control).toBeHidden({ timeout: 5_000 });
+    }
+  }
+}
+
 async function findUsableLesson(page: Page, suffix: string, probe: (p: Page) => Locator) {
   await page.goto("/learn/history", { waitUntil: "domcontentloaded" });
   await page.locator('a[href^="/learn/"]:not([href^="/learn/history"]):not([href^="/learn/paper"]):not([href^="/learn/subjects"]):not([href^="/learn/tutorials"])').first().waitFor({ timeout: 12_000 }).catch(() => undefined);
@@ -226,6 +238,7 @@ test("lesson quiz: answers survive offline reload and verify after reconnect", a
     await expect(firstOption).toHaveAttribute("aria-checked", "true", { timeout: 10_000 });
     const firstConfirm = page.getByRole("button", { name: "Confirm Answer" });
     await expect(firstConfirm).toBeEnabled({ timeout: 10_000 });
+    await dismissOptionalSurvey(page);
     await firstConfirm.click();
     // Wait for confirm() to finish its IndexedDB commit before reloading.
     const firstProgression = page.getByRole("button", { name: /^(Next Question|Verify & See Results)$/ }).first();
@@ -260,6 +273,7 @@ test("lesson quiz: answers survive offline reload and verify after reconnect", a
       await expect(firstOption).toHaveAttribute("aria-checked", "true", { timeout: 10_000 });
       const confirm = page.getByRole("button", { name: "Confirm Answer" });
       await expect(confirm).toBeEnabled({ timeout: 10_000 });
+      await dismissOptionalSurvey(page);
       // Confirmation swaps the control for the progression button in the same render.
       // Dispatch once so Playwright does not retry against a detached control.
       await confirm.evaluate((element) => (element as HTMLButtonElement).click());
@@ -395,6 +409,7 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
         // the selected answer is durably checkpointed.
         await expect(firstOption).toHaveAttribute("aria-checked", "true", { timeout: 15_000 });
         await expect(confirm).toBeEnabled({ timeout: 10_000 });
+        await dismissOptionalSurvey(page);
         await confirm.click();
 // confirm() resolves only after the IndexedDB checkpoint commit; reload below verifies recovery.
       }
