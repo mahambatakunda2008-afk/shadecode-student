@@ -165,6 +165,93 @@ object NativeExamAttemptCasCoordinator {
         }
     }
 
+    /**
+     * Explicitly keep the latest cloud version after a conflict. The displaced
+     * local attempt is archived before the active row changes, in one Room
+     * transaction. A stale or incomplete conflict snapshot is rejected.
+     */
+    suspend fun keepCloudAfterConflict(
+        context: Context,
+        session: NativeSession,
+        attemptId: String,
+    ): Boolean {
+        require(session.userId.isNotBlank() && attemptId.isNotBlank())
+        val app = context.applicationContext
+        val db = NativeDatabase.get(app, session.userId)
+        return locks.computeIfAbsent(lockKey(session.userId, attemptId)) { Mutex() }.withLock {
+            val local = withContext(Dispatchers.IO) { db.examAttempts().get(session.userId) }
+                ?: return@withLock false
+            if (local.attemptId != attemptId) return@withLock false
+            val state = withContext(Dispatchers.IO) {
+                NativeExamAttemptSyncStore.state(app, session.userId, attemptId)
+            } ?: return@withLock false
+            val expectedLocal = state.localConflictJson?.takeIf { it.isNotBlank() }
+                ?: return@withLock false
+            val expectedCloud = state.cloudConflictJson?.takeIf { it.isNotBlank() }
+                ?: return@withLock false
+            val revision = state.serverRevision
+            require(revision > 0L) { "The cloud conflict has no valid server revision." }
+
+            val cloud = JSONObject(expectedCloud)
+            val cloudAttemptId = cloud.optString("attemptId")
+            val cloudUserId = cloud.optString("userId")
+            val status = cloud.optString("status")
+            require(cloudUserId == session.userId && cloudAttemptId == attemptId) {
+                "The saved cloud conflict does not belong to this learner and attempt."
+            }
+            require(status == "active" || status == "submitted") {
+                "The saved cloud attempt has an unsupported status."
+            }
+            require(cloud.optString("subject").isNotBlank() &&
+                cloud.optString("paperJson").isNotBlank() && cloud.optString("questionsJson").isNotBlank()
+            ) { "The cloud attempt is missing required exam content." }
+            require(status != "submitted" || !cloud.isNull("reportJson")) {
+                "The submitted cloud attempt is missing its final report."
+            }
+            require(cloud.toString().toByteArray(Charsets.UTF_8).size <= 900_000) {
+                "The cloud attempt exceeds the native restore size limit."
+            }
+
+            val now = System.currentTimeMillis()
+            val cloudAttempt = NativeExamAttemptEntity(
+                accountId = session.userId,
+                attemptId = attemptId,
+                subject = cloud.optString("subject"),
+                paperJson = cloud.optString("paperJson"),
+                questionsJson = cloud.optString("questionsJson"),
+                answersJson = cloud.optString("answersJson", "{}"),
+                secondsLeft = cloud.optInt("secondsLeft", 0).coerceAtLeast(0),
+                taking = cloud.optBoolean("taking", status == "active"),
+                savedAt = cloud.optLong("savedAt", now),
+                deadlineMillis = cloud.optLong("deadlineMillis", 0L).coerceAtLeast(0L),
+                submissionPending = cloud.optBoolean("submissionPending", false),
+                currentQuestionIndex = cloud.optInt("currentQuestionIndex", 0).coerceAtLeast(0),
+                reportJson = if (cloud.isNull("reportJson")) null else cloud.optString("reportJson"),
+            )
+            val archive = NativeExamAttemptConflictArchiveEntity(
+                archiveId = java.util.UUID.randomUUID().toString(),
+                accountId = session.userId,
+                attemptId = attemptId,
+                localAttemptJson = local.toCasPayload(session.userId).toString(),
+                cloudServerRevision = revision,
+                archivedAt = now,
+                resolution = "keep-cloud",
+            )
+            withContext(Dispatchers.IO) {
+                db.examAttemptResolution().keepCloud(
+                    accountId = session.userId,
+                    attemptId = attemptId,
+                    cloudRevision = revision,
+                    expectedLocalConflict = expectedLocal,
+                    expectedCloudConflict = expectedCloud,
+                    archive = archive,
+                    cloudAttempt = cloudAttempt,
+                    updatedAt = now,
+                )
+            }
+        }
+    }
+
     /** Read cloud snapshots for an explicit restore picker. This method never writes local data. */
     suspend fun listCloudSnapshots(session: NativeSession, api: NativeApi): List<CloudAttemptPreview> {
         val rows = withContext(Dispatchers.IO) { api.loadMyExamAttemptSnapshots(session) }
