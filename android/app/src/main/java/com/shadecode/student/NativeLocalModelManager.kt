@@ -3,6 +3,8 @@ package com.shadecode.student
 import android.app.ActivityManager
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
@@ -135,6 +137,9 @@ class NativeLocalModelManager(private val context: Context) {
                     while (true) {
                         val count = input.read(buffer)
                         if (count < 0) break
+                        // HttpURLConnection reads are blocking, so cancellation is observed
+                        // at each chunk boundary before more bytes are written.
+                        currentCoroutineContext().ensureActive()
                         check(downloaded + count <= GEMMA_MAX_BYTES) {
                             "GGUF asset exceeded the safe download limit"
                         }
