@@ -116,6 +116,49 @@ internal class DesktopNativeExamApi(
         response
     }
 
+    /**
+     * Submit one immutable, durably staged attempt snapshot through the server CAS RPC.
+     * Callers must persist operationId, baseServerRevision and payload before invoking this method.
+     */
+    suspend fun syncAttemptCas(
+        learnerId: String,
+        attemptId: String,
+        baseServerRevision: Long,
+        operationId: String,
+        deviceId: String,
+        status: String,
+        payload: JSONObject,
+    ): JSONObject = withContext(Dispatchers.IO) {
+        require(learnerId.isNotBlank() && attemptId.isNotBlank() && attemptId.length <= 200)
+        require(baseServerRevision >= 0L)
+        require(runCatching { java.util.UUID.fromString(operationId).toString().equals(operationId, ignoreCase = true) }.getOrDefault(false)) {
+            "A durable UUID operation ID is required."
+        }
+        require(deviceId.isNotBlank() && deviceId.length <= 200)
+        require(status == "active" || status == "submitted")
+        require(payload.optString("attemptId") == attemptId)
+        require(payload.optString("userId") == learnerId)
+        require(payload.optString("status") == status)
+        val body = JSONObject()
+            .put("p_attempt_id", attemptId)
+            .put("p_base_server_revision", baseServerRevision)
+            .put("p_operation_id", operationId)
+            .put("p_device_id", deviceId)
+            .put("p_status", status)
+            .put("p_payload", payload)
+        val response = post("/rest/v1/rpc/sync_exam_attempt_cas", learnerId, body)
+        when (response.optString("status")) {
+            "accepted", "already-applied" -> require(response.optLong("serverRevision", -1L) > baseServerRevision) {
+                "The sync service returned an invalid accepted revision."
+            }
+            "conflict" -> require(response.optLong("serverRevision", -1L) >= 0L) {
+                "The sync service returned an invalid conflict revision."
+            }
+            else -> throw IllegalStateException("The sync service returned an unrecognised response.")
+        }
+        response
+    }
+
     private suspend fun post(path: String, learnerId: String, body: JSONObject): JSONObject {
         val encoded = body.toString()
         require(encoded.toByteArray(StandardCharsets.UTF_8).size <= MAX_REQUEST_BYTES) {
