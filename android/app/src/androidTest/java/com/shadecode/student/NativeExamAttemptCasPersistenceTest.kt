@@ -359,7 +359,7 @@ class NativeExamAttemptCasPersistenceTest {
                 assertEquals(revision, archived.single().cloudServerRevision)
                 assertEquals(
                     "local answer",
-                    JSONObject(archived.single().localAttemptJson).getJSONObject("answersJson").getString("q1"),
+                    JSONObject(JSONObject(archived.single().localAttemptJson).getString("answersJson")).getString("q1"),
                 )
                 val resolved = db.examAttemptSync().get(account, attemptId)
                 assertNotNull(resolved)
