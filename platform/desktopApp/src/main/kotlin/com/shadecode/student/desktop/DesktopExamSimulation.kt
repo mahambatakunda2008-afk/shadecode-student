@@ -208,14 +208,13 @@ internal fun DesktopExamSimulation(
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall,
                 )
-                Button(enabled = !busy, onClick = {
+                Button(enabled = !busy && casCoordinator != null, onClick = {
                     busy = true
                     error = null
                     scope.launch {
                         try {
-                            // Include any answer typed just before the learner chose conflict resolution.
                             persistCurrent()
-                            when (val outcome = casCoordinator.keepLocalAfterConflict(learnerId, conflicted.attemptId)) {
+                            when (val outcome = casCoordinator?.keepLocalAfterConflict(learnerId, conflicted.attemptId)) {
                                 is DesktopExamAttemptCasCoordinator.Outcome.Synced -> {
                                     selected = store.get(learnerId, conflicted.attemptId)
                                     refreshAttempts()
@@ -232,15 +231,13 @@ internal fun DesktopExamSimulation(
                         } finally { busy = false }
                     }
                 }) { Text("Keep this device's copy") }
-            }
-                Button(enabled = !busy, onClick = {
+                Button(enabled = !busy && casCoordinator != null, onClick = {
                     busy = true
                     error = null
                     scope.launch {
                         try {
-                            // Persist the latest typed answer before taking the atomic archive snapshot.
                             persistCurrent()
-                            val kept = casCoordinator.keepCloudAfterConflict(learnerId, conflicted.attemptId)
+                            val kept = casCoordinator?.keepCloudAfterConflict(learnerId, conflicted.attemptId) == true
                             if (!kept) {
                                 notice = "The local attempt changed or the conflict is stale. Nothing was replaced."
                             } else {
