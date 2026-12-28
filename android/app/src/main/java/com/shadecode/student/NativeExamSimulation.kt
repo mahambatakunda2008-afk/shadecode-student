@@ -91,6 +91,7 @@ fun NativeExamSimulationScreen(
     var recoveringArchiveId by remember(session.userId) { mutableStateOf<String?>(null) }
     var recoveryCopyStatus by remember(session.userId) { mutableStateOf<String?>(null) }
     var expandedRecoveryCopyId by remember(session.userId) { mutableStateOf<String?>(null) }
+    var activatingRecoveryCopyId by remember(session.userId) { mutableStateOf<String?>(null) }
 
     fun applyCloudPayload(payload: JSONObject) {
         runCatching {
@@ -512,9 +513,46 @@ fun NativeExamSimulationScreen(
                                         Text("This saved copy could not be read.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                                     }
                                 }
-                                TextButton(onClick = {
-                                    expandedRecoveryCopyId = if (expanded) null else copy.recoveryId
-                                }) { Text(if (expanded) "Hide details" else "Review") }
+                                Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
+                                    TextButton(onClick = {
+                                        expandedRecoveryCopyId = if (expanded) null else copy.recoveryId
+                                    }) { Text(if (expanded) "Hide details" else "Review") }
+                                    TextButton(
+                                        onClick = {
+                                            activatingRecoveryCopyId = copy.recoveryId
+                                            scope.launch {
+                                                try {
+                                                    val activated = NativeExamAttemptCasCoordinator.activateRecoveryCopyIfAbsent(
+                                                        context,
+                                                        session,
+                                                        copy.recoveryId,
+                                                    )
+                                                    if (activated) {
+                                                        applyCloudPayload(recoveredPayload ?: JSONObject())
+                                                        attemptRestored = true
+                                                        status = "Recovered exam copy opened locally. The original active cloud attempt was not overwritten, and this copy has not been synced."
+                                                        recoveryCopyStatus = "Recovery copy opened. Sync it only when you choose to."
+                                                    } else {
+                                                        recoveryCopyStatus = "An exam attempt is already active. Finish or submit it before opening a recovery copy."
+                                                    }
+                                                } catch (e: Exception) {
+                                                    recoveryCopyStatus = e.message ?: "Could not open the recovery copy."
+                                                } finally {
+                                                    activatingRecoveryCopyId = null
+                                                }
+                                            }
+                                        },
+                                        enabled = attemptId.isBlank() && activatingRecoveryCopyId == null && recoveredPayload != null,
+                                    ) {
+                                        Text(
+                                            when {
+                                                activatingRecoveryCopyId == copy.recoveryId -> "Opening…"
+                                                attemptId.isNotBlank() -> "Finish current exam first"
+                                                else -> "Open copy"
+                                            },
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
