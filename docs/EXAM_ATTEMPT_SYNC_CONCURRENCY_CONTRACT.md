@@ -82,7 +82,7 @@ The local terminal-state safeguard is now paired with the client CAS adapter des
 
 ## Remaining verification gates (2026-12-28)
 
-- The connected `shadecode-student` Supabase project is active, but its migration history currently does not contain `20261219230000_exam_attempt_server_revision_cas`. The migration is not applied. No production schema changes were made.
+- The connected `shadecode-student` Supabase project is active, but its migration history currently does not contain `20261228020000_exam_attempt_server_revision_cas`. The migration is not applied. No production schema changes were made.
 - There is no disposable Supabase branch available in the connected project. Do not apply the migration to production as a substitute for a preview database test.
 - Run the SQL regression file against a disposable database after applying the migration, then run Supabase security/performance advisors.
 - Run the web integration path with two authenticated test accounts/devices: first insert, idempotent retry, stale-base conflict, explicit local/cloud recovery, account switch during request, and submitted terminal-state behavior.
