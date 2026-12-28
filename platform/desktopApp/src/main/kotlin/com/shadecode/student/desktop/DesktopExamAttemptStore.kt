@@ -164,6 +164,25 @@ class DesktopExamAttemptStore internal constructor(
         attempts.sortedByDescending { it.updatedAtEpochMillis }
     }
 
+    /** Atomically restore a validated cloud snapshot only when this learner has no local copy. */
+    suspend fun restoreIfAbsent(attempt: DesktopExamAttempt): Boolean = withContext(Dispatchers.IO) {
+        val path = pathFor(attempt.learnerId, attempt.attemptId)
+        lockFor(path).withLock {
+            if (Files.exists(path)) return@withLock false
+            writeRecord(path, encode(attempt.copy(
+                revision = 1L,
+                serverRevision = attempt.serverRevision,
+                pendingOperationId = null,
+                pendingBaseServerRevision = null,
+                pendingStatus = null,
+                pendingPayloadJson = null,
+                localConflictJson = null,
+                cloudConflictJson = null,
+            )))
+            true
+        }
+    }
+
     /** Persist an immutable CAS request before network I/O. Retries reuse the exact operation. */
     suspend fun stageSync(
         learnerId: String,
