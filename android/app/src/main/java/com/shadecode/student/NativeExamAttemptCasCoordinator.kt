@@ -254,6 +254,52 @@ object NativeExamAttemptCasCoordinator {
         }
     }
 
+    /**
+     * Preserve an archived local snapshot as a distinct recovery copy.
+     *
+     * Android currently has one active exam slot per learner, so this copy is
+     * stored in its own table. It never replaces the active cloud attempt and
+     * is not automatically sent to the server.
+     */
+    suspend fun recoverArchiveAsCopy(
+        context: Context,
+        session: NativeSession,
+        archiveId: String,
+    ): NativeExamAttemptRecoveryCopyEntity? {
+        require(session.userId.isNotBlank() && archiveId.isNotBlank())
+        val db = NativeDatabase.get(context.applicationContext, session.userId)
+        val archive = withContext(Dispatchers.IO) {
+            db.examAttemptConflictArchive().get(session.userId, archiveId)
+        } ?: return null
+        val payload = JSONObject(archive.localAttemptJson)
+        require(payload.optString("userId") == session.userId &&
+            payload.optString("attemptId") == archive.attemptId
+        ) { "The archived attempt does not belong to this learner." }
+        require(payload.optString("subject").isNotBlank() &&
+            payload.optString("paperJson").isNotBlank() &&
+            payload.optString("questionsJson").isNotBlank()
+        ) { "The archived attempt is missing required exam content." }
+        require(payload.toString().toByteArray(Charsets.UTF_8).size <= 900_000) {
+            "The archived attempt exceeds the local recovery size limit."
+        }
+        val now = System.currentTimeMillis()
+        val recoveredAttemptId = java.util.UUID.randomUUID().toString()
+        payload.put("attemptId", recoveredAttemptId)
+        payload.put("userId", session.userId)
+        payload.put("savedAt", now)
+        val copy = NativeExamAttemptRecoveryCopyEntity(
+            recoveryId = java.util.UUID.randomUUID().toString(),
+            accountId = session.userId,
+            sourceArchiveId = archive.archiveId,
+            originalAttemptId = archive.attemptId,
+            recoveredAttemptId = recoveredAttemptId,
+            payloadJson = payload.toString(),
+            recoveredAt = now,
+        )
+        withContext(Dispatchers.IO) { db.examAttemptRecoveryCopies().insert(copy) }
+        return copy
+    }
+
     /** Read cloud snapshots for an explicit restore picker. This method never writes local data. */
     suspend fun listCloudSnapshots(session: NativeSession, api: NativeApi): List<CloudAttemptPreview> {
         val rows = withContext(Dispatchers.IO) { api.loadMyExamAttemptSnapshots(session) }
