@@ -1,0 +1,54 @@
+# Windows Exam Simulation implementation checkpoint (2026-12-28)
+
+## Scope implemented in this checkpoint
+
+The Windows desktop client now has an initial timed Exam Simulation workflow wired to the canonical Supabase Edge Function used by the native Android client.
+
+- `DesktopNativeExamApi` calls:
+  - `POST /functions/v1/native-exam-sim/generate`
+  - `POST /functions/v1/native-exam-sim/mark`
+- It uses the existing signed-in learner's in-memory access token and the public Supabase anon key. It never uses a service-role key.
+- It retries once after HTTP 401 through `DesktopProgressSession.refreshAfterUnauthorized`.
+- It validates the secured paper ID, question count, required question fields, MCQ structure, final report and `evidenceRecorded` before returning a completed result.
+- The UI generates a five-question medium-difficulty practice paper for a configured learner subject, starts a deadline-based timer, supports text and multiple-choice answers, and checkpoints the local attempt.
+- The UI can recover a previously saved attempt, continue answering while time remains, submit saved answers for canonical marking, and display the final report.
+- The existing `DesktopExamAttemptStore` protects Windows snapshots with current-user DPAPI and prevents a submitted attempt from being reopened as active.
+
+## Persistence and timing behavior
+
+- Attempt identity is a UUID generated once when the paper is started.
+- The complete secured paper response, question array, answers, deadline and report are stored in the per-user application data directory.
+- Answer changes are debounced before local persistence; the UI also exposes an explicit Save action.
+- The deadline is authoritative. Remaining time is recomputed from the deadline after resume instead of trusting a decrement-only counter.
+- A periodic local checkpoint records the current answers and remaining time while the app is open.
+- A marking failure leaves the active attempt and answers saved locally so the learner can retry.
+
+## Security boundaries
+
+- Exam generation and marking remain server-authoritative. The Windows client does not implement its own question generator, answer key, scoring or marking model.
+- The server validates learner ownership and configured subjects, stores generated papers, marks against the secured paper and records completion evidence.
+- Access tokens are not passed to Compose UI.
+- DPAPI protects local attempt snapshots for the current Windows account. There is no plaintext fallback when DPAPI fails.
+- Request size is limited to 900 KB and response size is bounded by the transport.
+- The local exam store is not a cloud-sync implementation.
+
+## Tests added
+
+- `DesktopNativeExamApiTest` checks authenticated generation, canonical endpoint selection, request content, 401 refresh and successful evidence-recorded marking.
+- Existing `DesktopExamAttemptStoreTest` checks local recovery, learner isolation, terminal submission, local protection behavior and a Windows-only real DPAPI round trip.
+
+## Verification status
+
+The commits introducing this work have been pushed to draft PR #717. GitHub Actions runs for the current branch head are queued or pending at the time of this checkpoint. Do not treat this implementation as CI-verified until the Windows Native Foundation and general CI jobs pass on the latest PR head. The Windows Store MSIX workflow must also pass on the latest head.
+
+No production database migration was applied, no Edge Function was deployed, and PR #717 remains unmerged.
+
+## Remaining work and limitations
+
+- This is the first Windows exam-taking path, not yet full parity with Android's exam experience.
+- The initial UI starts five-question practice papers; paper catalogue selection, syllabus/topic selection, difficulty controls and full-screen exam presentation remain to be built.
+- It currently renders the questions in one scrollable workspace rather than a paginated exam-paper desk.
+- Local attempt persistence is implemented, but Windows CAS cloud synchronization, cloud-only restore and conflict resolution are not yet connected.
+- There is no background timer guarantee after the app is closed. Resume recalculates remaining time from the saved deadline.
+- Real Windows-device acceptance, real learner account testing and a two-device cross-platform sync test remain release gates.
+- Keep PR #717 draft and unmerged. Do not deploy the Edge Function, apply pending database migrations or merge without explicit approval.
