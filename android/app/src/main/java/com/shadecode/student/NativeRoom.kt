@@ -214,6 +214,14 @@ interface NativeExamAttemptDao {
     suspend fun get(accountId: String): NativeExamAttemptEntity?
     @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
     suspend fun save(attempt: NativeExamAttemptEntity)
+
+    /** Restore a cloud attempt only when no local active attempt exists. */
+    @androidx.room.Transaction
+    suspend fun restoreIfAbsent(attempt: NativeExamAttemptEntity): Boolean {
+        if (get(attempt.accountId) != null) return false
+        save(attempt)
+        return true
+    }
     @androidx.room.Query("DELETE FROM exam_attempts WHERE accountId = :accountId AND reportJson IS NULL")
     suspend fun clearUnfinished(accountId: String)
 
