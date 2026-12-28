@@ -56,6 +56,38 @@ class DesktopNativeExamApiTest {
         assertEquals(answers.toString(), JSONObject(transport.bodies.last()).getJSONObject("answers").toString())
     }
 
+    @Test
+    fun casSyncUsesStableOperationAndServerRevisionContract() = runBlocking {
+        val session = FakeSession()
+        val transport = FakeTransport(
+            DesktopNativeExamHttpResponse(200, """{"status":"accepted","serverRevision":4}"""),
+        )
+        val api = DesktopNativeExamApi("https://example.supabase.co", "public-anon-key", session, transport)
+        val payload = JSONObject()
+            .put("userId", "learner-1")
+            .put("attemptId", "22222222-2222-4222-8222-222222222222")
+            .put("status", "active")
+            .put("answersJson", """{"q1":"answer"}""")
+
+        val response = api.syncAttemptCas(
+            learnerId = "learner-1",
+            attemptId = "22222222-2222-4222-8222-222222222222",
+            baseServerRevision = 3,
+            operationId = "33333333-3333-4333-8333-333333333333",
+            deviceId = "windows-install-1",
+            status = "active",
+            payload = payload,
+        )
+
+        assertEquals("accepted", response.getString("status"))
+        assertEquals(4L, response.getLong("serverRevision"))
+        assertTrue(transport.uri.single().path.endsWith("/rest/v1/rpc/sync_exam_attempt_cas"))
+        val body = JSONObject(transport.bodies.single())
+        assertEquals(3L, body.getLong("p_base_server_revision"))
+        assertEquals("33333333-3333-4333-8333-333333333333", body.getString("p_operation_id"))
+        assertEquals(payload.toString(), body.getJSONObject("p_payload").toString())
+    }
+
     private fun paperResponse(): String {
         val questions = JSONArray()
         repeat(5) { index ->
