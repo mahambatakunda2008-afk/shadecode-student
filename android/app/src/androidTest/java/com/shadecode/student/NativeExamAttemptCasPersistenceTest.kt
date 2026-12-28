@@ -300,4 +300,79 @@ class NativeExamAttemptCasPersistenceTest {
             context.deleteDatabase(name)
         }
     }
+    @Test
+    fun keepCloudArchivesLocalWorkAndReplacesAttemptAtomically() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val account = "keep-cloud-${UUID.randomUUID()}"
+        val attemptId = "attempt-${UUID.randomUUID()}"
+        val name = NativeDatabase.databaseName(account)
+        val localPayload = """{"userId":"$account","attemptId":"$attemptId","status":"active","subject":"Mathematics","paperJson":"paper","questionsJson":"questions","answersJson":"{\\"q1\\":\\"local answer\\"}","secondsLeft":420,"taking":true,"savedAt":1000,"deadlineMillis":2000,"submissionPending":false,"currentQuestionIndex":1,"reportJson":null}"""
+        val cloudPayload = """{"userId":"$account","attemptId":"$attemptId","status":"active","subject":"Mathematics","paperJson":"paper","questionsJson":"questions","answersJson":"{\\"q1\\":\\"cloud answer\\"}","secondsLeft":600,"taking":true,"savedAt":1100,"deadlineMillis":2100,"submissionPending":false,"currentQuestionIndex":0,"reportJson":null}"""
+        val local = NativeExamAttemptEntity(account, attemptId, "Mathematics", "paper", "questions", """{"q1":"local answer"}""", 420, true, 1000, 2000, false, 1, null)
+        val cloud = NativeExamAttemptEntity(account, attemptId, "Mathematics", "paper", "questions", """{"q1":"cloud answer"}""", 600, true, 1100, 2100, false, 0, null)
+        val revision = 12L
+        try {
+            val db = Room.databaseBuilder(context, NativeDatabase::class.java, name).build()
+            try {
+                db.examAttempts().save(local)
+                db.examAttemptSync().save(
+                    NativeExamAttemptSyncStateEntity(
+                        accountId = account,
+                        attemptId = attemptId,
+                        serverRevision = revision,
+                        localConflictJson = localPayload,
+                        cloudConflictJson = cloudPayload,
+                    ),
+                )
+                fun archive() = NativeExamAttemptConflictArchiveEntity(
+                    archiveId = UUID.randomUUID().toString(),
+                    accountId = account,
+                    attemptId = attemptId,
+                    localAttemptJson = localPayload,
+                    cloudServerRevision = revision,
+                    archivedAt = 3000,
+                    resolution = "keep-cloud",
+                )
+
+                // A stale cloud snapshot must not archive or replace anything.
+                assertFalse(
+                    db.examAttemptResolution().keepCloud(
+                        account, attemptId, revision, localPayload, """{"stale":true}""",
+                        archive(), cloud, 3000,
+                    ),
+                )
+                assertEquals("local answer", JSONObject(db.examAttempts().get(account)!!.answersJson).getString("q1"))
+                assertTrue(db.examAttemptConflictArchive().forAccount(account).isEmpty())
+
+                assertTrue(
+                    db.examAttemptResolution().keepCloud(
+                        account, attemptId, revision, localPayload, cloudPayload,
+                        archive(), cloud, 4000,
+                    ),
+                )
+                val active = db.examAttempts().get(account)
+                assertNotNull(active)
+                assertEquals("cloud answer", JSONObject(active!!.answersJson).getString("q1"))
+                val archived = db.examAttemptConflictArchive().forAccount(account)
+                assertEquals(1, archived.size)
+                assertEquals("keep-cloud", archived.single().resolution)
+                assertEquals(revision, archived.single().cloudServerRevision)
+                assertEquals(
+                    "local answer",
+                    JSONObject(archived.single().localAttemptJson).getJSONObject("answersJson").getString("q1"),
+                )
+                val resolved = db.examAttemptSync().get(account, attemptId)
+                assertNotNull(resolved)
+                assertEquals(revision, resolved!!.serverRevision)
+                assertEquals(null, resolved.localConflictJson)
+                assertEquals(null, resolved.cloudConflictJson)
+                assertEquals(null, resolved.operationId)
+            } finally {
+                db.close()
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
+
 }
