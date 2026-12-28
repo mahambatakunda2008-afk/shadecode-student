@@ -162,6 +162,94 @@ class DesktopExamAttemptStoreTest {
     }
 
     @Test
+    fun keepCloudArchivesLocalSnapshotAtomicallyAndSurvivesStoreReopen() = withTempDirectory { root ->
+        val store = DesktopExamAttemptStore(root)
+        runBlocking {
+            val local = activeAttempt()
+            store.save(local)
+            val cloud = org.json.JSONObject()
+                .put("userId", "learner-a")
+                .put("attemptId", "attempt-1")
+                .put("status", "active")
+                .put("subject", "Mathematics")
+                .put("paperJson", local.paperJson)
+                .put("questionsJson", local.questionsJson)
+                .put("answersJson", """{"q1":"cloud answer"}""")
+                .put("secondsLeft", 700)
+                .put("taking", true)
+                .put("savedAt", 3_000L)
+                .put("deadlineMillis", 703_000L)
+                .put("currentQuestionIndex", 0)
+                .put("reportJson", org.json.JSONObject.NULL)
+            store.recordSyncConflict("learner-a", "attempt-1", cloud, 9L)
+            val conflicted = store.get("learner-a", "attempt-1")!!
+            val cloudAttempt = activeAttempt().copy(
+                answersJson = """{"q1":"cloud answer"}""",
+                remainingSeconds = 700,
+                startedAtEpochMillis = 3_000L,
+                deadlineEpochMillis = 703_000L,
+                updatedAtEpochMillis = 3_000L,
+                serverRevision = 9L,
+            )
+            assertTrue(store.keepCloudAfterConflict(
+                "learner-a", "attempt-1", conflicted, cloud.toString(), 9L, cloudAttempt,
+            ))
+            val reopened = DesktopExamAttemptStore(root)
+            val active = reopened.get("learner-a", "attempt-1")!!
+            assertEquals("cloud answer", org.json.JSONObject(active.answersJson).getString("q1"))
+            assertNull(active.localConflictJson)
+            val archives = reopened.listConflictArchives("learner-a", "attempt-1")
+            assertEquals(1, archives.size)
+            assertEquals("keep-cloud", archives.single().reason)
+            val archived = org.json.JSONObject(archives.single().localAttemptJson)
+            assertEquals("x=4", org.json.JSONObject(archived.getString("answersJson")).getString("q1"))
+            assertEquals(9L, archives.single().cloudServerRevision)
+        }
+    }
+
+    @Test
+    fun keepCloudRefusesToArchiveAChangedLocalAttempt() = withTempDirectory { root ->
+        val store = DesktopExamAttemptStore(root)
+        runBlocking {
+            store.save(activeAttempt())
+            val cloud = org.json.JSONObject()
+                .put("userId", "learner-a")
+                .put("attemptId", "attempt-1")
+                .put("status", "active")
+                .put("subject", "Mathematics")
+                .put("paperJson", activeAttempt().paperJson)
+                .put("questionsJson", activeAttempt().questionsJson)
+                .put("answersJson", """{"q1":"cloud answer"}""")
+                .put("secondsLeft", 700)
+                .put("taking", true)
+                .put("savedAt", 3_000L)
+                .put("deadlineMillis", 703_000L)
+                .put("currentQuestionIndex", 0)
+                .put("reportJson", org.json.JSONObject.NULL)
+            store.recordSyncConflict("learner-a", "attempt-1", cloud, 9L)
+            val captured = store.get("learner-a", "attempt-1")!!
+            store.save(activeAttempt().copy(answersJson = """{"q1":"newer local answer"}"""))
+            val current = store.get("learner-a", "attempt-1")!!
+            val cloudAttempt = activeAttempt().copy(
+                answersJson = """{"q1":"cloud answer"}""",
+                remainingSeconds = 700,
+                startedAtEpochMillis = 3_000L,
+                deadlineEpochMillis = 703_000L,
+                updatedAtEpochMillis = 3_000L,
+                serverRevision = 9L,
+            )
+            assertFalse(store.keepCloudAfterConflict(
+                "learner-a", "attempt-1", captured, cloud.toString(), 9L, cloudAttempt,
+            ))
+            assertEquals("newer local answer", org.json.JSONObject(
+                store.get("learner-a", "attempt-1")!!.answersJson,
+            ).getString("q1"))
+            assertTrue(store.listConflictArchives("learner-a", "attempt-1").isEmpty())
+            assertEquals(current.answersJson, store.get("learner-a", "attempt-1")!!.answersJson)
+        }
+    }
+
+    @Test
     fun attemptsAreIsolatedByLearner() = withTempDirectory { root ->
         runBlocking {
             val store = DesktopExamAttemptStore(root)
