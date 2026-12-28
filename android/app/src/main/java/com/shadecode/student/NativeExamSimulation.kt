@@ -80,6 +80,52 @@ fun NativeExamSimulationScreen(
     var casSyncing by remember(session.userId) { mutableStateOf(false) }
     var casSyncStatus by remember(session.userId) { mutableStateOf<String?>(null) }
 
+    var cloudAttempts by remember(session.userId) { mutableStateOf<List<NativeExamAttemptCasCoordinator.CloudAttemptPreview>>(emptyList()) }
+    var cloudRestoreBusy by remember(session.userId) { mutableStateOf(false) }
+    var cloudRestoreStatus by remember(session.userId) { mutableStateOf<String?>(null) }
+
+    fun applyCloudPayload(payload: JSONObject) {
+        runCatching {
+            val exam = JSONObject(payload.getString("paperJson"))
+            val rawArray = JSONArray(payload.getString("questionsJson"))
+            val parsed = mutableListOf<NativeSimQuestion>()
+            for (i in 0 until rawArray.length()) {
+                val q = rawArray.optJSONObject(i) ?: continue
+                val id = q.optString("id")
+                val prompt = q.optString("question")
+                val marks = q.optInt("marks", 0)
+                if (id.isBlank() || prompt.isBlank() || marks <= 0) continue
+                val options = mutableListOf<String>()
+                q.optJSONArray("options")?.let { array -> for (j in 0 until array.length()) options += array.optString(j) }
+                parsed += NativeSimQuestion(id, q.optString("type", "short_answer"), prompt, options, marks, q.optString("topic"), q)
+            }
+            require(parsed.isNotEmpty()) { "The saved cloud paper contains no readable questions." }
+            val answersObject = JSONObject(payload.optString("answersJson", "{}"))
+            paper = exam
+            questions = parsed
+            questionsJson = rawArray
+            answers = buildMap {
+                val keys = answersObject.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    put(key, answersObject.optString(key))
+                }
+            }
+            report = if (payload.isNull("reportJson")) null else runCatching { JSONObject(payload.getString("reportJson")) }.getOrNull()
+            attemptId = payload.getString("attemptId")
+            selectedSubject = payload.optString("subject")
+            secondsLeft = payload.optInt("secondsLeft", 0).coerceAtLeast(0)
+            taking = payload.optBoolean("taking", false) && secondsLeft > 0
+            deadlineMillis = if (taking) payload.optLong("deadlineMillis", 0L).takeIf { it > System.currentTimeMillis() }
+                ?: (System.currentTimeMillis() + secondsLeft * 1_000L) else 0L
+            submissionPending = payload.optBoolean("submissionPending", false)
+            currentQuestionIndex = payload.optInt("currentQuestionIndex", 0).coerceIn(0, parsed.lastIndex)
+            status = "Cloud attempt restored to this device. Your answers are available offline."
+        }.onFailure {
+            cloudRestoreStatus = it.message ?: "Could not open the restored cloud attempt."
+        }
+    }
+
     fun syncExamAttemptNow() {
         if (casSyncing) return
         casSyncing = true
@@ -162,7 +208,15 @@ fun NativeExamSimulationScreen(
         }
         examHistory = withContext(Dispatchers.IO) { NativeDatabase.get(context, session.userId).examHistory().recent() }
         attemptRestored = true
-        if (saved != null) syncExamAttemptNow()
+        if (saved != null) {
+            syncExamAttemptNow()
+        } else {
+            runCatching {
+                cloudAttempts = NativeExamAttemptCasCoordinator.listCloudSnapshots(session, api)
+            }.onFailure {
+                cloudRestoreStatus = "Cloud restore is unavailable until exam sync is configured."
+            }
+        }
     }
 
     // Retry the durable CAS operation when Android reports a network return.
@@ -392,6 +446,47 @@ fun NativeExamSimulationScreen(
                     }
                 }
             }
+            if (cloudAttempts.isNotEmpty()) {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Attempts from your other devices", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text("Choose an attempt to restore. Shadecode will not replace an existing local attempt.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        cloudAttempts.forEach { cloud ->
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(cloud.subject.ifBlank { "Exam attempt" }, fontWeight = FontWeight.Medium)
+                                    Text("${cloud.status} · cloud revision ${cloud.serverRevision}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                TextButton(
+                                    enabled = !cloudRestoreBusy,
+                                    onClick = {
+                                        cloudRestoreBusy = true
+                                        cloudRestoreStatus = null
+                                        scope.launch {
+                                            try {
+                                                val rows = withContext(Dispatchers.IO) { api.loadMyExamAttemptSnapshots(session) }
+                                                val row = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+                                                    .firstOrNull { it.optString("attempt_id") == cloud.attemptId }
+                                                    ?: error("That cloud attempt is no longer available.")
+                                                val inserted = NativeExamAttemptCasCoordinator.restoreCloudSnapshot(context, session, row)
+                                                if (!inserted) error("A local attempt already exists. It was left unchanged.")
+                                                applyCloudPayload(row.getJSONObject("payload"))
+                                                cloudAttempts = cloudAttempts.filterNot { it.attemptId == cloud.attemptId }
+                                                cloudRestoreStatus = "Restored successfully. Your attempt is now saved on this device."
+                                            } catch (e: Exception) {
+                                                cloudRestoreStatus = e.message ?: "Cloud restore failed."
+                                            } finally {
+                                                cloudRestoreBusy = false
+                                            }
+                                        }
+                                    },
+                                ) { Text("Restore") }
+                            }
+                        }
+                    }
+                }
+            }
+            cloudRestoreStatus?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
         } else {
             val currentReport = report
             if (currentReport == null) {
