@@ -366,6 +366,24 @@ interface NativeExamAttemptResolutionDao {
         require(archive.cloudServerRevision == cloudRevision)
         val local = activeAttempt(accountId) ?: return false
         if (local.attemptId != attemptId) return false
+        // The coordinator captured the archive before entering this transaction.
+        // Compare every persisted attempt field here so a concurrent answer/timer
+        // save cannot be silently overwritten by the older archive snapshot.
+        val archivedLocal = org.json.JSONObject(archive.localAttemptJson)
+        if (archivedLocal.optString("userId") != accountId ||
+            archivedLocal.optString("attemptId") != attemptId ||
+            archivedLocal.optString("subject") != local.subject ||
+            archivedLocal.optString("paperJson") != local.paperJson ||
+            archivedLocal.optString("questionsJson") != local.questionsJson ||
+            archivedLocal.optString("answersJson") != local.answersJson ||
+            archivedLocal.optInt("secondsLeft") != local.secondsLeft ||
+            archivedLocal.optBoolean("taking") != local.taking ||
+            archivedLocal.optLong("savedAt") != local.savedAt ||
+            archivedLocal.optLong("deadlineMillis") != local.deadlineMillis ||
+            archivedLocal.optBoolean("submissionPending") != local.submissionPending ||
+            archivedLocal.optInt("currentQuestionIndex") != local.currentQuestionIndex ||
+            (if (archivedLocal.isNull("reportJson")) null else archivedLocal.optString("reportJson")) != local.reportJson
+        ) return false
         val state = syncState(accountId, attemptId) ?: return false
         if (state.serverRevision != cloudRevision ||
             state.localConflictJson != expectedLocalConflict ||
