@@ -18,7 +18,7 @@ PowerShell:
 ```powershell
 $env:E2E_EMAIL="test-account@example.com"
 $env:E2E_PASSWORD="your-test-password"
-$env:BASE_URL="https://shadecodestudent.vercel.app"
+$env:BASE_URL="https://<active-staging-or-production-host>"
 ```
 
 Optional controls:
@@ -53,4 +53,4 @@ The test is intentionally stronger than a page-load smoke test. It verifies that
 
 The test is not a replacement for curriculum or factual evaluation. It is the browser-level contract proving that the deep lesson pipeline survives from request to rendered student experience.
 
-Use a dedicated test account and real production/staging environment only when generation costs and data mutation are acceptable.
+Use a dedicated QA account and the currently active staging/production host only when generation costs and data mutation are acceptable. Do not rely on historical Vercel deployments as the current application host.
