@@ -1,5 +1,6 @@
 package com.shadecode.student
 
+import android.content.Intent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -26,6 +27,13 @@ private data class NativeSimQuestion(
     val topic: String,
     val raw: JSONObject,
 )
+
+private const val APK_DOWNLOAD_URL =
+    "https://github.com/mahambatakunda2008-afk/shadecode-student/releases/latest/download/ShadecodeStudent-Android.apk"
+
+internal fun examShareText(subject: String, percentage: Int, questionCount: Int): String =
+    "I scored $percentage% on a $questionCount-question $subject exam in Shadecode Student. " +
+        "Can you beat it?\n$APK_DOWNLOAD_URL"
 
 @Composable
 fun NativeExamSimulationEntryCard(subjects: List<NativeSubjectEntity>, onClick: () -> Unit) {
@@ -413,16 +421,42 @@ fun NativeExamSimulationScreen(
                         Text("${currentReport.optDouble("totalScore", 0.0)} / ${currentReport.optDouble("totalMaxMarks", 0.0)} marks")
                         Text(currentReport.optString("overallFeedback", "Review your answers and recommendations."))
                         val weak = currentReport.optJSONArray("weakTopics")
-                        if (weak != null && weak.length() > 0) Text("Review next: " + (0 until weak.length()).joinToString(", ") { weak.optString(it) })
+                        if (weak != null && weak.length() > 0) {
+                            Text("Review next", fontWeight = FontWeight.SemiBold)
+                            for (w in 0 until minOf(weak.length(), 3)) Text("• ${weak.optString(w)}")
+                        }
+                        Button(
+                            onClick = {
+                                val send = Intent(Intent.ACTION_SEND)
+                                    .setType("text/plain")
+                                    .putExtra(Intent.EXTRA_TEXT, examShareText(selectedSubject, percentage, questions.size))
+                                // The system chooser lists WhatsApp and works when it is not installed.
+                                context.startActivity(Intent.createChooser(send, "Share your score"))
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("Challenge a friend") }
                     }
                 }
                 val results = currentReport.optJSONArray("results")
                 if (results != null) for (i in 0 until results.length()) {
                     val item = results.optJSONObject(i) ?: continue
+                    val question = questions.firstOrNull { it.id == item.optString("questionId") }
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("Question ${i + 1}: ${item.optDouble("score", 0.0)} / ${item.optDouble("maxMarks", 0.0)}", fontWeight = FontWeight.SemiBold)
+                            if (question != null) {
+                                Text(question.prompt)
+                                Text(
+                                    "Your answer: " + answers[question.id].orEmpty().ifBlank { "Not answered" },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
                             Text(item.optString("feedback"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            val improvements = item.optJSONArray("improvements")
+                            if (improvements != null) for (n in 0 until improvements.length()) {
+                                Text("• ${improvements.optString(n)}", style = MaterialTheme.typography.bodySmall)
+                            }
                         }
                     }
                 }
