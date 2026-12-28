@@ -17,6 +17,36 @@ import {
 
 const CACHE_TTL = 300; // 5 minutes
 
+type LessonActivityRow = { lesson_id: string; event_type: string; duration_seconds: number | null };
+type CompletedQuizAttemptRow = { lesson_id: string };
+
+/** Aggregate only persisted learner activity. timeSpent is measured in minutes. */
+export function aggregateLessonMetrics(
+  lessonIds: readonly string[],
+  activityEvents: readonly LessonActivityRow[],
+  completedAttempts: readonly CompletedQuizAttemptRow[],
+): Map<string, { timeSpent: number; attempts: number }> {
+  const secondsByLesson = new Map<string, number>();
+  const attemptsByLesson = new Map<string, number>();
+
+  for (const event of activityEvents) {
+    if (event.event_type !== "reading_time" || !Number.isInteger(event.duration_seconds) ||
+        (event.duration_seconds ?? 0) < 1) continue;
+    secondsByLesson.set(event.lesson_id, (secondsByLesson.get(event.lesson_id) ?? 0) + event.duration_seconds!);
+  }
+  for (const attempt of completedAttempts) {
+    attemptsByLesson.set(attempt.lesson_id, (attemptsByLesson.get(attempt.lesson_id) ?? 0) + 1);
+  }
+
+  return new Map(lessonIds.map((lessonId) => [
+    lessonId,
+    {
+      timeSpent: Math.round(((secondsByLesson.get(lessonId) ?? 0) / 60) * 10) / 10,
+      attempts: attemptsByLesson.get(lessonId) ?? 0,
+    },
+  ]));
+}
+
 export class ProgressService {
   private cache: Map<string, { data: StudentProgress; expiresAt: number }> = new Map();
 
@@ -107,36 +137,68 @@ export class ProgressService {
   async getLessonProgress(userId: string, lessonId?: string): Promise<LessonProgress[]> {
     try {
       const supabase = createClient();
-
       let query = supabase
         .from("learn_lessons")
         .select("id, title, subject_id, progress, updated_at")
         .eq("user_id", userId);
-
-      if (lessonId) {
-        query = query.eq("id", lessonId);
-      }
+      if (lessonId) query = query.eq("id", lessonId);
 
       const { data: lessons, error } = await query;
-
       if (error) {
         console.error("[ProgressService] Error getting lessons:", error);
         return [];
       }
+      const rows = lessons ?? [];
+      if (!rows.length) return [];
 
-      return (lessons || []).map((lesson) => ({
-        lessonId: lesson.id,
-        lessonTitle: lesson.title,
-        subject: lesson.subject_id,
-        progress: lesson.progress || 0,
-        completed: (lesson.progress || 0) >= 100,
-        lastAttempted: lesson.updated_at || new Date().toISOString(),
-        // learn_lessons has no time_spent/attempts columns (live schema, 2026-11-18). Selecting them made
-        // every call fail with HTTP 400 and silently return no lessons. Report "not tracked" as 0
-        // rather than inventing values; real time/attempt data lives in learning events and quiz attempts.
-        timeSpent: 0,
-        attempts: 0,
-      }));
+      const lessonIds = rows.map((lesson) => lesson.id);
+      const subjectIds = [...new Set(rows.map((lesson) => lesson.subject_id).filter((id): id is string => typeof id === "string"))];
+      const [activityResult, attemptResult, subjectResult] = await Promise.all([
+        supabase.from("lesson_activity_events")
+          .select("lesson_id,event_type,duration_seconds")
+          .eq("user_id", userId)
+          .in("lesson_id", lessonIds),
+        supabase.from("lesson_quiz_attempts")
+          .select("lesson_id")
+          .eq("user_id", userId)
+          .eq("status", "completed")
+          .in("lesson_id", lessonIds),
+        subjectIds.length
+          ? supabase.from("subjects").select("id,name").eq("user_id", userId).in("id", subjectIds)
+          : Promise.resolve({ data: [], error: null }),
+      ]);
+
+      const timeTrackingAvailable = !activityResult.error;
+      const attemptTrackingAvailable = !attemptResult.error;
+      if (activityResult.error) console.error("[ProgressService] Lesson time tracking unavailable:", activityResult.error);
+      if (attemptResult.error) console.error("[ProgressService] Quiz attempt tracking unavailable:", attemptResult.error);
+      if (subjectResult.error) console.error("[ProgressService] Subject-name lookup unavailable:", subjectResult.error);
+
+      const metrics = aggregateLessonMetrics(
+        lessonIds,
+        activityResult.data ?? [],
+        attemptResult.data ?? [],
+      );
+      const subjectNames = new Map((subjectResult.data ?? []).map((subject) => [subject.id, subject.name]));
+
+      return rows.map((lesson) => {
+        const metric = metrics.get(lesson.id) ?? { timeSpent: 0, attempts: 0 };
+        return {
+          lessonId: lesson.id,
+          lessonTitle: lesson.title,
+          subject: subjectNames.get(lesson.subject_id) ?? "Unknown subject",
+          progress: lesson.progress || 0,
+          completed: (lesson.progress || 0) >= 100,
+          lastAttempted: lesson.updated_at || new Date().toISOString(),
+          // These values come from their own durable event/attempt tables, not
+          // invented columns on learn_lessons. A failed metrics query is
+          // explicitly marked unavailable rather than presented as measured zero.
+          timeSpent: timeTrackingAvailable ? metric.timeSpent : 0,
+          attempts: attemptTrackingAvailable ? metric.attempts : 0,
+          timeTrackingAvailable,
+          attemptTrackingAvailable,
+        };
+      });
     } catch (error) {
       console.error("[ProgressService] Error getting lesson progress:", error);
       return [];
