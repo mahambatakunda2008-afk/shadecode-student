@@ -1,6 +1,6 @@
 # Exam Attempt CAS: Safe “Keep Cloud” Resolution Design
 
-**Status:** Design checkpoint only. No runtime behavior or database schema changed.
+**Status:** Android Room v13 archive schema, transactional Keep-cloud DAO, coordinator validation, UI choice and instrumentation test are implemented in code. CI/emulator verification is pending. Windows parity remains a design requirement.
 **Date:** 2026-12-28
 **Scope:** Android Room and Windows desktop file-store parity for exam-attempt compare-and-swap (CAS) conflicts.
 
@@ -25,9 +25,9 @@ When a conflict is detected:
 
 ## Android implementation boundary
 
-Android uses Room database version 12. The current active attempt is in `exam_attempts`; conflict metadata is in `exam_attempt_sync_state`. The existing `restoreIfAbsent` method is intentionally non-destructive and must not be weakened.
+Android uses Room database version 13. The current active attempt is in `exam_attempts`; conflict metadata is in `exam_attempt_sync_state`. The existing `restoreIfAbsent` method is intentionally non-destructive and must not be weakened.
 
-A future implementation should add a dedicated archive entity/table, for example `exam_attempt_conflict_archive`, with:
+The Android implementation adds the `exam_attempt_conflict_archive` table with:
 
 - A stable archive identifier (UUID primary key).
 - Learner/account ID and attempt ID.
@@ -47,7 +47,7 @@ The Keep cloud operation must execute in one Room transaction:
 
 Any failed step must roll back the transaction. The archive should be immutable from the normal exam-editing path. A separate explicit restore action should be required to bring an archived local copy back into the active slot.
 
-The database change requires a Room migration from version 12 to 13 and a migration test proving existing active attempts, completed history, and CAS state survive unchanged.
+The database change includes Room migration 12→13 and a migration test proving existing active attempts, completed history, and CAS state survive unchanged. An instrumentation test also exercises stale-snapshot rejection and successful archive/activation/conflict clearing. These tests still require a passing emulator run.
 
 ## Windows implementation boundary
 
@@ -84,13 +84,12 @@ The Windows implementation must validate the cloud payload with the same rules a
 
 ## Rollout order
 
-1. Add and test Android archive schema/migration and transactional DAO operation.
-2. Add coordinator validation and Keep cloud outcome; add UI only after persistence tests pass.
-3. Add Android instrumentation tests and run them on an emulator.
-4. Refactor the Windows attempt record into a backward-compatible atomic envelope and add crash/restart tests.
-5. Add Windows Keep cloud coordinator/UI parity.
-6. Run the full Android, Windows, offline, and general CI suites.
-7. Keep server migration/deployment and physical two-device acceptance as separate gates.
+1. Verify the Android archive migration and transactional Keep-cloud instrumentation tests on an emulator.
+2. Refactor the Windows attempt record into a backward-compatible atomic envelope and add crash/restart tests.
+3. Add Windows Keep-cloud coordinator/UI parity.
+4. Add archive listing and explicit local-copy recovery surfaces on both platforms.
+5. Run the full Android, Windows, offline, and general CI suites.
+6. Keep server migration/deployment and physical two-device acceptance as separate gates.
 
 ## Explicit non-goals for this checkpoint
 
