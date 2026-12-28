@@ -46,6 +46,22 @@ void cleanup() {
     }
 }
 
+bool cleanup_noexcept() noexcept {
+    try { cleanup(); return true; }
+    catch (...) { return false; }
+}
+
+bool backend_free_noexcept() noexcept {
+    try { llama_backend_free(); return true; }
+    catch (...) { return false; }
+}
+
+void throw_java_runtime_exception(JNIEnv * env, const char * message) noexcept {
+    if (!env || env->ExceptionCheck()) return;
+    jclass errorClass = env->FindClass("java/lang/RuntimeException");
+    if (errorClass) env->ThrowNew(errorClass, message);
+}
+
 bool init_batch(int32_t token_capacity, int32_t sequence_capacity) {
     // llama_batch_init() allocates several buffers without checking each
     // allocation. Under memory pressure it can dereference a null seq_id
@@ -168,6 +184,7 @@ llama_sampler * create_sampler() {
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_shadecode_student_LlamaCppRuntime_nativeLoad(JNIEnv * env, jobject, jstring path) {
+    try {
     cleanup();
     llama_backend_init();
 
@@ -212,6 +229,8 @@ Java_com_shadecode_student_LlamaCppRuntime_nativeLoad(JNIEnv * env, jobject, jst
         return JNI_FALSE;
     }
     return runtime_ready() ? JNI_TRUE : JNI_FALSE;
+
+    } catch (const std::bad_alloc &) { cleanup_noexcept(); backend_free_noexcept(); throw_java_runtime_exception(env, "Not enough memory to initialise the local AI runtime"); return JNI_FALSE; } catch (const std::exception &) { cleanup_noexcept(); backend_free_noexcept(); throw_java_runtime_exception(env, "The local AI runtime failed during initialisation"); return JNI_FALSE; } catch (...) { cleanup_noexcept(); backend_free_noexcept(); throw_java_runtime_exception(env, "Unexpected native error during AI runtime initialisation"); return JNI_FALSE; }
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
@@ -221,6 +240,7 @@ Java_com_shadecode_student_LlamaCppRuntime_nativeIsLoaded(JNIEnv *, jobject) {
 
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_shadecode_student_LlamaCppRuntime_nativeGenerate(JNIEnv * env, jobject, jstring prompt, jint maxTokens) {
+    try {
     if (!runtime_ready()) return nullptr;
 
     std::string text;
@@ -263,10 +283,15 @@ Java_com_shadecode_student_LlamaCppRuntime_nativeGenerate(JNIEnv * env, jobject,
     }
 
     return new_java_string_from_utf8(env, output);
+
+    } catch (const std::bad_alloc &) { throw_java_runtime_exception(env, "Not enough memory to generate a response"); return nullptr; } catch (const std::exception &) { throw_java_runtime_exception(env, "The local AI runtime failed while generating a response"); return nullptr; } catch (...) { throw_java_runtime_exception(env, "Unexpected native error while generating a response"); return nullptr; }
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_shadecode_student_LlamaCppRuntime_nativeUnload(JNIEnv *, jobject) {
+Java_com_shadecode_student_LlamaCppRuntime_nativeUnload(JNIEnv * env, jobject) {
+    try {
     cleanup();
     llama_backend_free();
+
+    } catch (const std::exception &) { throw_java_runtime_exception(env, "The local AI runtime failed while unloading"); } catch (...) { throw_java_runtime_exception(env, "Unexpected native error while unloading the AI runtime"); }
 }
