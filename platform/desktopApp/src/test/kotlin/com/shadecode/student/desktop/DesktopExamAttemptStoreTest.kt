@@ -9,6 +9,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import kotlin.test.assertFailsWith
 
 class DesktopExamAttemptStoreTest {
@@ -41,6 +42,26 @@ class DesktopExamAttemptStoreTest {
         }
         val restored = runBlocking { DesktopExamAttemptStore(root, protector).get("learner-a", "attempt-1") }
         assertEquals("x=4", org.json.JSONObject(restored!!.answersJson).getString("q1"))
+    }
+
+    @Test
+    fun windowsDpapiProtectsAndRestoresExamSnapshotBytes() {
+        assumeTrue(System.getProperty("os.name").startsWith("Windows", ignoreCase = true))
+        val protector = WindowsDpapiCredentialProtector()
+        val original = """{"answers":{"q1":"private answer"}}""".toByteArray(Charsets.UTF_8)
+        val protected = protector.protect(original)
+        try {
+            assertFalse(protected.contentEquals(original))
+            val restored = protector.unprotect(protected)
+            try {
+                assertTrue(restored.contentEquals(original))
+            } finally {
+                restored.fill(0)
+            }
+        } finally {
+            original.fill(0)
+            protected.fill(0)
+        }
     }
 
     @Test
