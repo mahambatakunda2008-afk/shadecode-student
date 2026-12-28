@@ -92,7 +92,7 @@ class LlamaCppRuntime(context: Context) : NativeLocalModelRuntime {
     private external fun nativeGenerate(prompt: String, maxTokens: Int): String?
     private external fun nativeUnload()
 
-    private fun formatGemmaPrompt(prompt: String): String = "<start_of_turn>user\\n$prompt<end_of_turn>\\n<start_of_turn>model\\n"
+    private fun formatGemmaPrompt(prompt: String): String = "<start_of_turn>user\n$prompt<end_of_turn>\n<start_of_turn>model\n"
 
     companion object {
         private const val TAG = "LlamaCppRuntime"
