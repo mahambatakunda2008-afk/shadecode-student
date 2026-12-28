@@ -34,7 +34,8 @@ The Windows desktop client now has an initial timed Exam Simulation workflow wir
 
 ## Tests added
 
-- `DesktopNativeExamApiTest` checks authenticated generation, canonical endpoint selection, request content, 401 refresh and successful evidence-recorded marking.
+- `DesktopNativeExamApiTest` checks authenticated generation, canonical endpoint selection, request content, 401 refresh, evidence-recorded marking, and the Windows CAS RPC request/revision contract.
+- The Windows exam API now has an authenticated `sync_exam_attempt_cas` RPC adapter with strict operation UUID, learner, status, and server-revision validation. This is API groundwork only: durable pending-operation staging, conflict retention/resolution, cloud restore and UI integration are still pending.
 - Existing `DesktopExamAttemptStoreTest` checks local recovery, learner isolation, terminal submission, local protection behavior and a Windows-only real DPAPI round trip.
 
 ## Verification status
@@ -48,7 +49,7 @@ No production database migration was applied, no Edge Function was deployed, and
 - This is the first Windows exam-taking path, not yet full parity with Android's exam experience.
 - The initial UI starts five-question practice papers; paper catalogue selection, syllabus/topic selection, difficulty controls and full-screen exam presentation remain to be built.
 - It currently renders the questions in one scrollable workspace rather than a paginated exam-paper desk.
-- Local attempt persistence is implemented, but Windows CAS cloud synchronization, cloud-only restore and conflict resolution are not yet connected.
+- Local attempt persistence is implemented. The CAS RPC adapter exists, but Windows CAS cloud synchronization is not connected until durable pending-operation staging, conflict retention/resolution, cloud restore and UI integration are implemented.
 - There is no background timer guarantee after the app is closed. Resume recalculates remaining time from the saved deadline.
 - Real Windows-device acceptance, real learner account testing and a two-device cross-platform sync test remain release gates.
 - Keep PR #717 draft and unmerged. Do not deploy the Edge Function, apply pending database migrations or merge without explicit approval.
