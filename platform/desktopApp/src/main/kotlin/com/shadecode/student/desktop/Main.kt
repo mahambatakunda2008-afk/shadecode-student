@@ -590,6 +590,7 @@ private fun DesktopLocalExamAttempts(
     learnerId: String,
     store: DesktopExamAttemptStore,
 ) {
+    val scope = rememberCoroutineScope()
     var attempts by remember(learnerId, store) { mutableStateOf<List<DesktopExamAttempt>>(emptyList()) }
     var selected by remember(learnerId, store) { mutableStateOf<DesktopExamAttempt?>(null) }
     var loading by remember(learnerId, store) { mutableStateOf(false) }
@@ -668,7 +669,7 @@ private fun DesktopLocalExamAttempts(
             }
             Button(onClick = { selected = null }) { Text("Close snapshot") }
         }
-        Button(onClick = { kotlinx.coroutines.runBlocking { refresh() } }, enabled = !loading) {
+        Button(onClick = { scope.launch { refresh() } }, enabled = !loading) {
             Text("Refresh saved attempts")
         }
     }
