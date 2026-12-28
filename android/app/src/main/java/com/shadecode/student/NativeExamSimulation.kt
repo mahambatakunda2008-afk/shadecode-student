@@ -79,6 +79,8 @@ fun NativeExamSimulationScreen(
 
     var casSyncing by remember(session.userId) { mutableStateOf(false) }
     var casSyncStatus by remember(session.userId) { mutableStateOf<String?>(null) }
+    var casConflictPending by remember(session.userId) { mutableStateOf(false) }
+    var casConflictResolving by remember(session.userId) { mutableStateOf(false) }
 
     var cloudAttempts by remember(session.userId) { mutableStateOf<List<NativeExamAttemptCasCoordinator.CloudAttemptPreview>>(emptyList()) }
     var cloudRestoreBusy by remember(session.userId) { mutableStateOf(false) }
@@ -133,17 +135,23 @@ fun NativeExamSimulationScreen(
             try {
                 val outcome = NativeExamAttemptCasCoordinator.syncCurrent(context, session, api)
                 casSyncStatus = when (outcome) {
-                    is NativeExamAttemptCasCoordinator.Outcome.Synced ->
+                    is NativeExamAttemptCasCoordinator.Outcome.Synced -> {
+                        casConflictPending = false
                         if (outcome.followUpPending) "Your latest edits are saved locally. Another sync pass is needed."
                         else "Exam attempt synced securely (revision ${outcome.serverRevision})."
-                    is NativeExamAttemptCasCoordinator.Outcome.Conflict ->
+                    }
+                    is NativeExamAttemptCasCoordinator.Outcome.Conflict -> {
+                        casConflictPending = true
                         "This attempt changed on another device. Both versions are preserved until you resolve the conflict."
+                    }
                     is NativeExamAttemptCasCoordinator.Outcome.CloudOnly ->
                         "There are ${outcome.attemptIds.size} cloud attempt(s) available to restore from another device."
                     NativeExamAttemptCasCoordinator.Outcome.NoLocalAttempt ->
                         "No local exam attempt is waiting to sync."
-                    NativeExamAttemptCasCoordinator.Outcome.AlreadyInConflict ->
+                    NativeExamAttemptCasCoordinator.Outcome.AlreadyInConflict -> {
+                        casConflictPending = true
                         "A saved sync conflict needs your review before another write can be sent."
+                    }
                 }
             } catch (e: Exception) {
                 casSyncStatus = e.message?.let { "Sync is waiting for a connection: $it" }
@@ -411,6 +419,38 @@ fun NativeExamSimulationScreen(
                 Text(if (casSyncing) "Syncing…" else "Sync attempt")
             }
             casSyncStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f)) }
+        }
+
+        if (casConflictPending) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Exam sync conflict", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("Your local answers and the other device's cloud snapshot are both saved. Keeping this device's version creates a new revisioned operation. A submitted cloud attempt cannot be reopened.", style = MaterialTheme.typography.bodySmall)
+                    Button(
+                        onClick = {
+                            casConflictResolving = true
+                            scope.launch {
+                                try {
+                                    val outcome = NativeExamAttemptCasCoordinator.keepLocalAfterConflict(context, session, api)
+                                    casConflictPending = outcome is NativeExamAttemptCasCoordinator.Outcome.Conflict ||
+                                        outcome is NativeExamAttemptCasCoordinator.Outcome.AlreadyInConflict
+                                    casSyncStatus = when (outcome) {
+                                        is NativeExamAttemptCasCoordinator.Outcome.Synced -> "Local version rebased and synced at revision ${outcome.serverRevision}."
+                                        is NativeExamAttemptCasCoordinator.Outcome.Conflict -> "A newer cloud change arrived. The new conflict is preserved for review."
+                                        else -> "The local version could not be synced yet."
+                                    }
+                                } catch (e: Exception) {
+                                    casSyncStatus = e.message ?: "Could not resolve the conflict yet."
+                                } finally {
+                                    casConflictResolving = false
+                                }
+                            }
+                        },
+                        enabled = !casConflictResolving && !casSyncing,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(if (casConflictResolving) "Resolving…" else "Keep this device's version") }
+                }
+            }
         }
 
         if (paper == null) {
