@@ -32,7 +32,79 @@ class NativeExamAttemptCasPersistenceTest {
         val helper = FrameworkSQLiteOpenHelperFactory().create(configuration)
         try {
             val db = helper.writableDatabase
+            // Recreate the version-11 active-attempt table as it existed after
+            // migrations 4->5, 5->6, 7->8 and 8->9. Seed a learner's in-progress
+            // work so this migration proves it adds CAS metadata without
+            // disturbing the existing attempt row.
+            db.execSQL(
+                """
+                CREATE TABLE exam_attempts (
+                    accountId TEXT NOT NULL,
+                    attemptId TEXT NOT NULL,
+                    subject TEXT NOT NULL,
+                    paperJson TEXT NOT NULL,
+                    questionsJson TEXT NOT NULL,
+                    answersJson TEXT NOT NULL,
+                    secondsLeft INTEGER NOT NULL,
+                    taking INTEGER NOT NULL,
+                    savedAt INTEGER NOT NULL,
+                    deadlineMillis INTEGER NOT NULL,
+                    submissionPending INTEGER NOT NULL DEFAULT 0,
+                    currentQuestionIndex INTEGER NOT NULL DEFAULT 0,
+                    reportJson TEXT,
+                    PRIMARY KEY(accountId)
+                )
+                """.trimIndent(),
+            )
+            val legacyAccount = "legacy-learner"
+            val legacyAttempt = "legacy-attempt-11"
+            val legacyAnswers = """{"q1":"student's saved answer","q2":"B"}"""
+            val legacySavedAt = 1_798_477_200_000L
+            db.execSQL(
+                """
+                INSERT INTO exam_attempts (
+                    accountId, attemptId, subject, paperJson, questionsJson,
+                    answersJson, secondsLeft, taking, savedAt, deadlineMillis,
+                    submissionPending, currentQuestionIndex, reportJson
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """.trimIndent(),
+                arrayOf(
+                    legacyAccount,
+                    legacyAttempt,
+                    "Mathematics",
+                    """{"title":"Paper 1"}""",
+                    """[{"id":"q1"},{"id":"q2"}]""",
+                    legacyAnswers,
+                    845,
+                    1,
+                    legacySavedAt,
+                    legacySavedAt + 900_000L,
+                    1,
+                    1,
+                    null,
+                ),
+            )
+
             NativeDatabase.MIGRATION_11_12.migrate(db)
+
+            db.query(
+                "SELECT attemptId, subject, paperJson, questionsJson, answersJson, secondsLeft, taking, savedAt, deadlineMillis, submissionPending, currentQuestionIndex, reportJson FROM exam_attempts WHERE accountId = ?",
+                arrayOf(legacyAccount),
+            ).use { cursor ->
+                assertTrue("The pre-migration active attempt must remain present.", cursor.moveToFirst())
+                assertEquals(legacyAttempt, cursor.getString(cursor.getColumnIndexOrThrow("attemptId")))
+                assertEquals("Mathematics", cursor.getString(cursor.getColumnIndexOrThrow("subject")))
+                assertEquals("""{"title":"Paper 1"}""", cursor.getString(cursor.getColumnIndexOrThrow("paperJson")))
+                assertEquals("""[{"id":"q1"},{"id":"q2"}]""", cursor.getString(cursor.getColumnIndexOrThrow("questionsJson")))
+                assertEquals(legacyAnswers, cursor.getString(cursor.getColumnIndexOrThrow("answersJson")))
+                assertEquals(845, cursor.getInt(cursor.getColumnIndexOrThrow("secondsLeft")))
+                assertEquals(1, cursor.getInt(cursor.getColumnIndexOrThrow("taking")))
+                assertEquals(legacySavedAt, cursor.getLong(cursor.getColumnIndexOrThrow("savedAt")))
+                assertEquals(legacySavedAt + 900_000L, cursor.getLong(cursor.getColumnIndexOrThrow("deadlineMillis")))
+                assertEquals(1, cursor.getInt(cursor.getColumnIndexOrThrow("submissionPending")))
+                assertEquals(1, cursor.getInt(cursor.getColumnIndexOrThrow("currentQuestionIndex")))
+                assertTrue(cursor.isNull(cursor.getColumnIndexOrThrow("reportJson")))
+            }
             db.query("PRAGMA table_info(exam_attempt_sync_state)").use { cursor ->
                 val columns = buildList {
                     val index = cursor.getColumnIndex("name")
