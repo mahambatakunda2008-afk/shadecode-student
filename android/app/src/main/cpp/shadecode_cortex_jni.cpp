@@ -79,13 +79,56 @@ bool runtime_ready() {
            g_batch.n_seq_id && g_batch.seq_id && g_batch.logits;
 }
 
+void append_codepoint_as_utf8(uint32_t codepoint, std::string & output) {
+    if (codepoint <= 0x7F) {
+        output.push_back(static_cast<char>(codepoint));
+    } else if (codepoint <= 0x7FF) {
+        output.push_back(static_cast<char>(0xC0 | (codepoint >> 6)));
+        output.push_back(static_cast<char>(0x80 | (codepoint & 0x3F)));
+    } else if (codepoint <= 0xFFFF) {
+        output.push_back(static_cast<char>(0xE0 | (codepoint >> 12)));
+        output.push_back(static_cast<char>(0x80 | ((codepoint >> 6) & 0x3F)));
+        output.push_back(static_cast<char>(0x80 | (codepoint & 0x3F)));
+    } else {
+        output.push_back(static_cast<char>(0xF0 | (codepoint >> 18)));
+        output.push_back(static_cast<char>(0x80 | ((codepoint >> 12) & 0x3F)));
+        output.push_back(static_cast<char>(0x80 | ((codepoint >> 6) & 0x3F)));
+        output.push_back(static_cast<char>(0x80 | (codepoint & 0x3F)));
+    }
+}
+
 bool jstring_to_string(JNIEnv * env, jstring value, std::string & result) {
     if (!value) return false;
-    const char * raw = env->GetStringUTFChars(value, nullptr);
-    if (!raw) return false; // JNI has raised (normally OutOfMemoryError); do not release null.
-    result.assign(raw);
-    env->ReleaseStringUTFChars(value, raw);
-    return true;
+    const jsize length = env->GetStringLength(value);
+    const jchar * chars = env->GetStringChars(value, nullptr);
+    if (!chars) return false; // JNI has raised (normally OutOfMemoryError).
+
+    try {
+        std::string utf8;
+        utf8.reserve(static_cast<size_t>(length));
+        for (jsize i = 0; i < length; ++i) {
+            uint32_t codepoint = chars[i];
+            if (codepoint >= 0xD800 && codepoint <= 0xDBFF) {
+                if (i + 1 < length && chars[i + 1] >= 0xDC00 && chars[i + 1] <= 0xDFFF) {
+                    codepoint = 0x10000 + ((codepoint - 0xD800) << 10) +
+                                (static_cast<uint32_t>(chars[++i]) - 0xDC00);
+                } else {
+                    codepoint = 0xFFFD;
+                }
+            } else if (codepoint >= 0xDC00 && codepoint <= 0xDFFF) {
+                codepoint = 0xFFFD;
+            }
+            append_codepoint_as_utf8(codepoint, utf8);
+        }
+        env->ReleaseStringChars(value, chars);
+        result.swap(utf8);
+        return true;
+    } catch (const std::bad_alloc &) {
+        env->ReleaseStringChars(value, chars);
+        jclass errorClass = env->FindClass("java/lang/OutOfMemoryError");
+        if (errorClass) env->ThrowNew(errorClass, "Unable to convert prompt to UTF-8");
+        return false;
+    }
 }
 
 bool decode(const std::vector<llama_token> & tokens) {
