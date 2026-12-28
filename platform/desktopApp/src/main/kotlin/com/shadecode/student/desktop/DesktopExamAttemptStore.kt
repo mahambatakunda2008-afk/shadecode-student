@@ -118,7 +118,16 @@ class DesktopExamAttemptStore internal constructor(
                 attempt.status == DesktopExamAttempt.Status.SUBMITTED) {
                 "A submitted attempt is terminal and cannot be reopened."
             }
-            val saved = attempt.copy(revision = maxOf(attempt.revision, (previous?.revision ?: 0L) + 1L))
+            val saved = attempt.copy(
+                revision = maxOf(attempt.revision, (previous?.revision ?: 0L) + 1L),
+                serverRevision = previous?.serverRevision ?: attempt.serverRevision,
+                pendingOperationId = previous?.pendingOperationId ?: attempt.pendingOperationId,
+                pendingBaseServerRevision = previous?.pendingBaseServerRevision ?: attempt.pendingBaseServerRevision,
+                pendingStatus = previous?.pendingStatus ?: attempt.pendingStatus,
+                pendingPayloadJson = previous?.pendingPayloadJson ?: attempt.pendingPayloadJson,
+                localConflictJson = previous?.localConflictJson ?: attempt.localConflictJson,
+                cloudConflictJson = previous?.cloudConflictJson ?: attempt.cloudConflictJson,
+            )
             writeRecord(path, encode(saved))
             saved
         }
