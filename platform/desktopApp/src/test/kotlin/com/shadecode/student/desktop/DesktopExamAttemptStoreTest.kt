@@ -208,6 +208,31 @@ class DesktopExamAttemptStoreTest {
     }
 
     @Test
+    fun archivedAttemptCanBeRecoveredAsSeparateCopyWithoutChangingCloudAttempt() = withTempDirectory { root ->
+        val store = DesktopExamAttemptStore(root)
+        runBlocking {
+            val local = activeAttempt(); store.save(local)
+            val cloud = org.json.JSONObject().put("userId", "learner-a").put("attemptId", "attempt-1").put("status", "active")
+                .put("subject", "Mathematics").put("paperJson", local.paperJson).put("questionsJson", local.questionsJson)
+                .put("answersJson", """{"q1":"cloud answer"}""").put("secondsLeft", 700).put("taking", true)
+                .put("savedAt", 3_000L).put("deadlineMillis", 703_000L).put("currentQuestionIndex", 0)
+                .put("reportJson", org.json.JSONObject.NULL)
+            store.recordSyncConflict("learner-a", "attempt-1", cloud, 9L)
+            val conflicted = store.get("learner-a", "attempt-1")!!
+            val cloudAttempt = local.copy(answersJson = """{"q1":"cloud answer"}""", remainingSeconds = 700, startedAtEpochMillis = 3_000L, deadlineEpochMillis = 703_000L, updatedAtEpochMillis = 3_000L, serverRevision = 9L)
+            assertTrue(store.keepCloudAfterConflict("learner-a", "attempt-1", conflicted, cloud.toString(), 9L, cloudAttempt))
+            val archive = store.listConflictArchives("learner-a", "attempt-1").single()
+            val recovered = store.restoreArchiveAsCopy("learner-a", "attempt-1", archive.archiveId)
+            assertNotNull(recovered); assertTrue(recovered.attemptId != "attempt-1")
+            assertEquals("x=4", org.json.JSONObject(recovered.answersJson).getString("q1"))
+            assertEquals(0L, recovered.serverRevision); assertNull(recovered.pendingOperationId)
+            assertNull(recovered.localConflictJson); assertTrue(recovered.conflictArchives.isEmpty())
+            assertEquals("cloud answer", org.json.JSONObject(store.get("learner-a", "attempt-1")!!.answersJson).getString("q1"))
+            assertEquals(1, store.listConflictArchives("learner-a", "attempt-1").size)
+            assertNull(store.restoreArchiveAsCopy("learner-a", "attempt-1", "not-an-archive"))
+        }
+    }
+    @Test
     fun keepCloudRefusesToArchiveAChangedLocalAttempt() = withTempDirectory { root ->
         val store = DesktopExamAttemptStore(root)
         runBlocking {
