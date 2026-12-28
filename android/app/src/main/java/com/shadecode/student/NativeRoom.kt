@@ -312,6 +312,75 @@ interface NativeExamAttemptSyncDao {
 }
 
 @androidx.room.Dao
+interface NativeExamAttemptResolutionDao {
+    @androidx.room.Query("SELECT * FROM exam_attempts WHERE accountId = :accountId LIMIT 1")
+    suspend fun activeAttempt(accountId: String): NativeExamAttemptEntity?
+
+    @androidx.room.Query("SELECT * FROM exam_attempt_sync_state WHERE accountId = :accountId AND attemptId = :attemptId LIMIT 1")
+    suspend fun syncState(accountId: String, attemptId: String): NativeExamAttemptSyncStateEntity?
+
+    @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.ABORT)
+    suspend fun archiveLocalAttempt(archive: NativeExamAttemptConflictArchiveEntity)
+
+    @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun activateCloudAttempt(attempt: NativeExamAttemptEntity)
+
+    @androidx.room.Query("""
+        UPDATE exam_attempt_sync_state
+        SET serverRevision = :cloudRevision,
+            operationId = NULL,
+            baseServerRevision = NULL,
+            pendingStatus = NULL,
+            pendingPayloadJson = NULL,
+            localConflictJson = NULL,
+            cloudConflictJson = NULL,
+            updatedAt = :updatedAt
+        WHERE accountId = :accountId AND attemptId = :attemptId
+          AND serverRevision = :cloudRevision
+          AND localConflictJson = :expectedLocalConflict
+          AND cloudConflictJson = :expectedCloudConflict
+    """)
+    suspend fun clearResolvedConflict(
+        accountId: String,
+        attemptId: String,
+        cloudRevision: Long,
+        expectedLocalConflict: String,
+        expectedCloudConflict: String,
+        updatedAt: Long,
+    ): Int
+
+    /** Archive the displaced local work, activate the validated cloud snapshot, and clear CAS conflict state atomically. */
+    @androidx.room.Transaction
+    suspend fun keepCloud(
+        accountId: String,
+        attemptId: String,
+        cloudRevision: Long,
+        expectedLocalConflict: String,
+        expectedCloudConflict: String,
+        archive: NativeExamAttemptConflictArchiveEntity,
+        cloudAttempt: NativeExamAttemptEntity,
+        updatedAt: Long,
+    ): Boolean {
+        require(archive.accountId == accountId && archive.attemptId == attemptId)
+        require(cloudAttempt.accountId == accountId && cloudAttempt.attemptId == attemptId)
+        require(archive.cloudServerRevision == cloudRevision)
+        val local = activeAttempt(accountId) ?: return false
+        if (local.attemptId != attemptId) return false
+        val state = syncState(accountId, attemptId) ?: return false
+        if (state.serverRevision != cloudRevision ||
+            state.localConflictJson != expectedLocalConflict ||
+            state.cloudConflictJson != expectedCloudConflict
+        ) return false
+        archiveLocalAttempt(archive)
+        activateCloudAttempt(cloudAttempt)
+        check(clearResolvedConflict(accountId, attemptId, cloudRevision, expectedLocalConflict, expectedCloudConflict, updatedAt) == 1) {
+            "The exam conflict changed during resolution; no local work was discarded."
+        }
+        return true
+    }
+}
+
+@androidx.room.Dao
 interface NativeExamAttemptConflictArchiveDao {
     @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.ABORT)
     suspend fun insert(archive: NativeExamAttemptConflictArchiveEntity)
@@ -354,6 +423,7 @@ abstract class NativeDatabase : RoomDatabase() {
     abstract fun examAttempts(): NativeExamAttemptDao
     abstract fun examAttemptSync(): NativeExamAttemptSyncDao
     abstract fun examAttemptConflictArchive(): NativeExamAttemptConflictArchiveDao
+    abstract fun examAttemptResolution(): NativeExamAttemptResolutionDao
     abstract fun examHistory(): NativeExamHistoryDao
     abstract fun practiceAttempts(): NativePracticeAttemptDao
 
