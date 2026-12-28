@@ -1,0 +1,56 @@
+name: Exam Attempt CAS database contract
+
+on:
+  push:
+    branches:
+      - feat/offline-integration-inventory
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  exam_attempt_sync_cas:
+    name: Disposable PostgreSQL CAS contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: shadecode_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d shadecode_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Check out feature branch
+        uses: actions/checkout@v5
+
+      - name: Prepare disposable Supabase auth fixture
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql "postgresql://postgres@127.0.0.1:5432/shadecode_test" \
+            --set ON_ERROR_STOP=1 \
+            --file supabase/tests/fixtures/exam_attempt_sync_cas_schema.sql
+
+      - name: Apply Exam Attempt CAS migration
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql "postgresql://postgres@127.0.0.1:5432/shadecode_test" \
+            --set ON_ERROR_STOP=1 \
+            --file supabase/migrations/20261228020000_exam_attempt_server_revision_cas.sql
+
+      - name: Verify CAS, idempotency, terminal submission and write permissions
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql "postgresql://postgres@127.0.0.1:5432/shadecode_test" \
+            --set ON_ERROR_STOP=1 \
+            --file supabase/tests/exam_attempt_sync_cas.test.sql
