@@ -13,6 +13,8 @@ import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.security.MessageDigest
 
+private const val MAX_DESKTOP_EXAM_ATTEMPT_BYTES = 900_000
+
 /**
  * Durable, learner-scoped Windows recovery for an in-progress exam.
  *
@@ -58,7 +60,7 @@ data class DesktopExamAttempt(
         require(!taking || (deadlineEpochMillis > 0L && remainingSeconds > 0)) {
             "A running attempt requires a future deadline and remaining time."
         }
-        require(serializedSize() <= MAX_ATTEMPT_BYTES) { "Exam attempt exceeds the 900 KB local snapshot limit." }
+        require(serializedSize() <= MAX_DESKTOP_EXAM_ATTEMPT_BYTES) { "Exam attempt exceeds the 900 KB local snapshot limit." }
     }
 
     fun serializedSize(): Int = listOf(paperJson, questionsJson, answersJson, reportJson.orEmpty())
@@ -198,7 +200,6 @@ class DesktopExamAttemptStore(private val root: Path) {
 
     companion object {
         private const val FORMAT_VERSION = 1
-        private const val MAX_ATTEMPT_BYTES = 900_000
         private val locks = Array(64) { Mutex() }
         private fun lockFor(path: Path): Mutex {
             val index = (path.toAbsolutePath().normalize().hashCode() and Int.MAX_VALUE) % locks.size
