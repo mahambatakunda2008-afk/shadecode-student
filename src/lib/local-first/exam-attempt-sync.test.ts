@@ -75,6 +75,25 @@ describe("server-authoritative exam attempt sync", () => {
     expect(acknowledged.sync?.pendingOperation).toBeUndefined();
   });
 
+  it("rebases a newer local edit instead of acknowledging it with the older response", async () => {
+    const sent = attempt();
+    const newer = attempt({
+      answers: [{ questionId: 1, answer: "changed while request was in flight", timeSpent: 8 }],
+      sync: { serverRevision: 4, pendingOperation: { operationId: "5f7d6e20-11b2-4f1a-9c2d-123456789abc", baseServerRevision: 4 } },
+    });
+    mocks.list.mockResolvedValue([{ id: "exam_attempt:user-1:attempt-1", userId: "user-1", deviceId: "device-a", payload: sent }]);
+    mocks.get.mockResolvedValue(newer);
+
+    const result = await syncExamAttempts("user-1", "token", () => true);
+    expect(result.synced).toBe(1);
+    const input = mocks.upsert.mock.calls[0][0];
+    const rebased = input.mergePayload(newer);
+    expect(rebased.answers).toEqual(newer.answers);
+    expect(rebased.sync?.serverRevision).toBe(5);
+    expect(rebased.sync?.pendingOperation?.baseServerRevision).toBe(5);
+    expect(rebased.sync?.pendingOperation?.operationId).not.toBe(newer.sync?.pendingOperation?.operationId);
+  });
+
   it("preserves local answers and stores a conflicting cloud snapshot separately", async () => {
     const local = attempt();
     const cloud = attempt({ answers: [{ questionId: 1, answer: "1", timeSpent: 9 }], sync: undefined });
