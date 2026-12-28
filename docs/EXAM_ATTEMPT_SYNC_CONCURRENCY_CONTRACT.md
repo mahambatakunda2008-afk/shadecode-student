@@ -70,6 +70,7 @@ Do not enable production sync until the authenticated route, IndexedDB operation
 - Accepted/already-applied responses advance the server revision. The client acknowledges only the operation sent. If a newer local edit exists while the request is in flight, it stays pending with a fresh operation ID rebased onto the accepted server revision.
 - Conflicts store the cloud snapshot beside the local attempt and surface an explicit recovery prompt. The learner can restore the cloud copy or keep local work when the cloud attempt is still active. A submitted cloud attempt is terminal and cannot be overwritten by an active local copy.
 - Account checks run before restore and before/after each sync request. The existing exam bridge runs sync on reconnect and its periodic retry loop.
+- Full cloud-list restoration is throttled to once every five minutes per account in the active page session to avoid repeatedly downloading every saved paper on the 30-second retry loop. Pending local snapshots still retry on the normal sync cadence.
 - The CAS migration now revokes direct authenticated table writes. The write RPC is `SECURITY DEFINER` with an explicit `auth.uid()` ownership guard; clients can only read their own main snapshot table through RLS. The operation ledger is not directly exposed.
 - Focused client tests cover revision-zero operation creation, accepted revision acknowledgement, conflict preservation, and cancellation before restore. SQL regression tests also assert that direct table writes are denied.
 
