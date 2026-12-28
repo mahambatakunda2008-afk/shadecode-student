@@ -99,22 +99,25 @@ export async function GET() {
 
     const today = new Date().toISOString().split("T")[0];
 
-    const { data: existing, error: existingError } = await supabase
+    // These rows are optional for a new learner. Array mode keeps an empty
+    // result as HTTP 200 [] instead of producing a routine PostgREST 406.
+    const { data: existingRows, error: existingError } = await supabase
       .from("daily_challenges")
       .select("id, challenge, completed, streak")
       .eq("user_id", userId)
       .eq("date", today)
-      .maybeSingle();
+      .limit(1);
 
     if (existingError) throw existingError;
+    const existing = existingRows?.[0] ?? null;
 
-    const { data: memory, error: memoryError } = await supabase
+    const { data: memoryRows, error: memoryError } = await supabase
       .from("cortex_memory")
       .select("current_streak")
       .eq("user_id", userId)
-      .maybeSingle();
+      .limit(1);
     if (memoryError) throw memoryError;
-    const currentStreak = Number(memory?.current_streak ?? 0);
+    const currentStreak = Number(memoryRows?.[0]?.current_streak ?? 0);
 
     if (existing) {
       // Keep the deprecated streak snapshot current for older installed clients.
@@ -152,7 +155,7 @@ export async function GET() {
       exams: exams || [],
     });
 
-    const { data: inserted, error: insertError } = await supabase
+    const { data: insertedRows, error: insertError } = await supabase
       .from("daily_challenges")
       .upsert({
         user_id: userId,
@@ -166,20 +169,22 @@ export async function GET() {
         streak: currentStreak,
       }, { onConflict: "user_id,date", ignoreDuplicates: true })
       .select("id, challenge, completed")
-      .maybeSingle();
+      .limit(1);
 
     if (insertError) throw insertError;
+    const inserted = insertedRows?.[0] ?? null;
 
     // A concurrent request may have created today's row first. Re-read it
     // rather than replacing its completion state or generating a second row.
-    const { data: resolved, error: resolveError } = inserted
-      ? { data: inserted, error: null }
+    const { data: resolvedRows, error: resolveError } = inserted
+      ? { data: [inserted], error: null }
       : await supabase
           .from("daily_challenges")
           .select("id, challenge, completed")
           .eq("user_id", userId)
           .eq("date", today)
-          .single();
+          .limit(1);
+    const resolved = resolvedRows?.[0] ?? null;
 
     if (resolveError || !resolved) throw resolveError || new Error("Challenge could not be created");
 
