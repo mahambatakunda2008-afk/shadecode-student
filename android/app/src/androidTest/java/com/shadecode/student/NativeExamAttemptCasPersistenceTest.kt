@@ -120,8 +120,8 @@ class NativeExamAttemptCasPersistenceTest {
             )
 
             NativeDatabase.MIGRATION_11_12.migrate(db)
-            val localConflict = """{"attemptId":"$legacyAttempt","answersJson":"{\\"q1\\":\\"local\\"}"}"""
-            val cloudConflict = """{"attemptId":"$legacyAttempt","answersJson":"{\\"q1\\":\\"cloud\\"}"}"""
+            val localConflict = """{"attemptId":"$legacyAttempt","answersJson":"{\"q1\":\"local\"}"}"""
+            val cloudConflict = """{"attemptId":"$legacyAttempt","answersJson":"{\"q1\":\"cloud\"}"}"""
             db.execSQL(
                 """
                 INSERT INTO exam_attempt_sync_state (
