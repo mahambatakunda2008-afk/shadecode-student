@@ -36,10 +36,12 @@ The Windows desktop client now has an initial timed Exam Simulation workflow wir
 
 - `DesktopNativeExamApiTest` checks authenticated generation, canonical endpoint selection, request content, 401 refresh, evidence-recorded marking, and the Windows CAS RPC request/revision contract.
 - The Windows exam API now has an authenticated `sync_exam_attempt_cas` RPC adapter with strict operation UUID, learner, status, and server-revision validation.
-- The encrypted Windows attempt store now persists immutable pending operation IDs, base revisions and payloads before network calls; retries reuse the same operation. It acknowledges only the exact operation, retains a local/cloud conflict snapshot, and supports explicit keep-local rebase with a fresh operation ID.
+- The encrypted Windows attempt store now persists immutable pending operation IDs, base revisions and payloads before network calls; retries reuse the same operation.
+- Added authenticated `POST /rest/v1/rpc/get_my_exam_attempts` discovery to the Windows API, including one 401 refresh retry and strict JSON-array response parsing. The server contract returns at most 100 owner-scoped rows; pagination is not available yet.
+- Added an atomic `restoreIfAbsent` store primitive. It encrypts through the same configured protector and refuses to replace any existing local attempt. A focused regression test verifies that a competing cloud snapshot cannot overwrite local answers. It acknowledges only the exact operation, retains a local/cloud conflict snapshot, and supports explicit keep-local rebase with a fresh operation ID.
 - `DesktopExamAttemptCasCoordinator` now orchestrates accepted writes, immutable retries, edits made during an in-flight sync, conflict capture and keep-local rebase. Coordinator tests use a fake transport and do not require a production database.
 - The encrypted local attempt file limit is 2 MB to accommodate both sides of a conflict; each outbound CAS payload remains capped at 900 KB.
-- This is the local/API foundation only: cloud-only restore, UI integration and live RPC validation against the separately tracked migration are still pending.
+- This is still an API/store foundation only: the Windows coordinator does not yet map cloud rows into validated attempt models, expose a cloud-restore picker, or connect sync/restore controls to the UI. Live RPC validation against the separately tracked migration is still pending.
 - Existing `DesktopExamAttemptStoreTest` checks local recovery, learner isolation, terminal submission, local protection behavior and a Windows-only real DPAPI round trip.
 
 ## Verification status
