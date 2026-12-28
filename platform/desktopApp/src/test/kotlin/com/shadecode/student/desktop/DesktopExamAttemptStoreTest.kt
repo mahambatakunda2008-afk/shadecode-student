@@ -65,6 +65,24 @@ class DesktopExamAttemptStoreTest {
     }
 
     @Test
+    fun cloudRestoreIsAtomicAndNeverOverwritesAnExistingLocalAttempt() = withTempDirectory { root ->
+        val store = DesktopExamAttemptStore(root)
+        runBlocking {
+            assertTrue(store.restoreIfAbsent(activeAttempt().copy(serverRevision = 7L)))
+            assertEquals(7L, store.get("learner-a", "attempt-1")!!.serverRevision)
+            val competingCloudCopy = activeAttempt().copy(
+                answersJson = """{"q1":"cloud overwrite"}""",
+                serverRevision = 8L,
+            )
+            assertFalse(store.restoreIfAbsent(competingCloudCopy))
+            assertEquals(
+                """{"q1":"x=4"}""",
+                store.get("learner-a", "attempt-1")!!.answersJson,
+            )
+        }
+    }
+
+    @Test
     fun pendingCasOperationSurvivesReopenAndRetryReusesExactPayload() = withTempDirectory { root ->
         val firstStore = DesktopExamAttemptStore(root)
         val payload = org.json.JSONObject()
