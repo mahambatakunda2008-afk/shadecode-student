@@ -265,6 +265,8 @@ export default function ExamAttemptLocalBridge({ children, subject = "", topic =
             <div key={attempt.attemptId} role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-current">
               <p className="font-semibold">This exam attempt has changes on another device.</p>
               <p className="mt-1 opacity-80">{attempt.subject} · {attempt.topic || "Exam Sim"} · Cloud revision {conflict.serverRevision}{conflict.cloudSnapshot ? ` · ${cloudSubmitted ? "Cloud copy submitted" : "Cloud copy active"}` : " · Cloud copy unavailable"}.</p>
+              <p className="mt-2 opacity-80">This device: {attempt.answers.length} saved answers · {new Date(attempt.updatedAt).toLocaleString()}.</p>
+              {conflict.cloudSnapshot && <p className="mt-1 opacity-80">Cloud: {conflict.cloudSnapshot.answers.length} saved answers · {new Date(conflict.updatedAt).toLocaleString()}.</p>}
               <p className="mt-1 opacity-80">Your local answers are safe. Choose which version should remain. Nothing has been overwritten automatically.</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {conflict.cloudSnapshot && !(localSubmitted && !cloudSubmitted) && (
