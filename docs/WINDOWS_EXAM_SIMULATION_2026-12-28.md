@@ -35,7 +35,10 @@ The Windows desktop client now has an initial timed Exam Simulation workflow wir
 ## Tests added
 
 - `DesktopNativeExamApiTest` checks authenticated generation, canonical endpoint selection, request content, 401 refresh, evidence-recorded marking, and the Windows CAS RPC request/revision contract.
-- The Windows exam API now has an authenticated `sync_exam_attempt_cas` RPC adapter with strict operation UUID, learner, status, and server-revision validation. This is API groundwork only: durable pending-operation staging, conflict retention/resolution, cloud restore and UI integration are still pending.
+- The Windows exam API now has an authenticated `sync_exam_attempt_cas` RPC adapter with strict operation UUID, learner, status, and server-revision validation.
+- The encrypted Windows attempt store now persists immutable pending operation IDs, base revisions and payloads before network calls; retries reuse the same operation. It acknowledges only the exact operation, retains a local/cloud conflict snapshot, and supports explicit keep-local rebase with a fresh operation ID.
+- The encrypted local attempt file limit is 2 MB to accommodate both sides of a conflict; each outbound CAS payload remains capped at 900 KB.
+- This is the local/API foundation only: a coordinator, cloud-only restore, UI integration and live RPC validation against the separately tracked migration are still pending.
 - Existing `DesktopExamAttemptStoreTest` checks local recovery, learner isolation, terminal submission, local protection behavior and a Windows-only real DPAPI round trip.
 
 ## Verification status
