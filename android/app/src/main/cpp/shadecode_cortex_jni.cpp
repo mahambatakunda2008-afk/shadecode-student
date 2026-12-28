@@ -47,6 +47,16 @@ void cleanup() {
     }
 }
 
+bool cleanup_noexcept() noexcept {
+    try { cleanup(); return true; }
+    catch (...) { return false; }
+}
+
+bool backend_free_noexcept() noexcept {
+    try { llama_backend_free(); return true; }
+    catch (...) { return false; }
+}
+
 bool init_batch(int32_t token_capacity, int32_t sequence_capacity) {
     // llama_batch_init() allocates several buffers without checking each
     // allocation. Under memory pressure it can dereference a null seq_id
@@ -223,18 +233,18 @@ Java_com_shadecode_student_LlamaCppRuntime_nativeLoad(JNIEnv * env, jobject, jst
         }
         return runtime_ready() ? JNI_TRUE : JNI_FALSE;
     } catch (const std::bad_alloc &) {
-        cleanup();
-        llama_backend_free();
+        cleanup_noexcept();
+        backend_free_noexcept();
         throw_java_runtime_exception(env, "Not enough memory to initialise the local AI runtime");
         return JNI_FALSE;
     } catch (const std::exception &) {
-        cleanup();
-        llama_backend_free();
+        cleanup_noexcept();
+        backend_free_noexcept();
         throw_java_runtime_exception(env, "The local AI runtime failed during initialisation");
         return JNI_FALSE;
     } catch (...) {
-        cleanup();
-        llama_backend_free();
+        cleanup_noexcept();
+        backend_free_noexcept();
         throw_java_runtime_exception(env, "Unexpected native error during AI runtime initialisation");
         return JNI_FALSE;
     }
@@ -308,8 +318,12 @@ Java_com_shadecode_student_LlamaCppRuntime_nativeUnload(JNIEnv * env, jobject) {
         cleanup();
         llama_backend_free();
     } catch (const std::exception &) {
+        cleanup_noexcept();
+        backend_free_noexcept();
         throw_java_runtime_exception(env, "The local AI runtime failed while unloading");
     } catch (...) {
+        cleanup_noexcept();
+        backend_free_noexcept();
         throw_java_runtime_exception(env, "Unexpected native error while unloading the AI runtime");
     }
 }
