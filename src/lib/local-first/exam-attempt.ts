@@ -99,7 +99,7 @@ export type ExamAttemptCloudSnapshot = {
 export type ExamAttemptSyncState = {
   serverRevision: number;
   pendingOperation?: { operationId: string; baseServerRevision: number };
-  conflict?: { serverRevision: number; cloudSnapshot: ExamAttemptCloudSnapshot; updatedAt: string; deviceId: string };
+  conflict?: { serverRevision: number; cloudSnapshot: ExamAttemptCloudSnapshot | null; updatedAt: string; deviceId: string };
 };
 
 export type LocalExamAttempt = {
