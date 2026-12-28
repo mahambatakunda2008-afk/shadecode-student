@@ -99,6 +99,21 @@ data class NativeExamAttemptSyncStateEntity(
     val updatedAt: Long = System.currentTimeMillis(),
 )
 
+/**
+ * A recovered conflict snapshot kept separately from the single active exam slot.
+ * It is intentionally not synced until a learner explicitly opens/restarts it.
+ */
+@Entity(tableName = "exam_attempt_recovery_copies", indices = [Index(value = ["accountId", "recoveredAt"])])
+data class NativeExamAttemptRecoveryCopyEntity(
+    @PrimaryKey val recoveryId: String,
+    val accountId: String,
+    val sourceArchiveId: String,
+    val originalAttemptId: String,
+    val recoveredAttemptId: String,
+    val payloadJson: String,
+    val recoveredAt: Long,
+)
+
 @Entity(tableName = "exam_attempt_history", indices = [Index(value = ["completedAt"])])
 data class NativeExamHistoryEntity(
     @PrimaryKey val attemptId: String,
@@ -411,6 +426,15 @@ interface NativeExamAttemptConflictArchiveDao {
 }
 
 @androidx.room.Dao
+interface NativeExamAttemptRecoveryCopyDao {
+    @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.ABORT)
+    suspend fun insert(copy: NativeExamAttemptRecoveryCopyEntity)
+
+    @androidx.room.Query("SELECT * FROM exam_attempt_recovery_copies WHERE accountId = :accountId ORDER BY recoveredAt DESC")
+    suspend fun forAccount(accountId: String): List<NativeExamAttemptRecoveryCopyEntity>
+}
+
+@androidx.room.Dao
 interface NativeExamHistoryDao {
     @androidx.room.Query("SELECT * FROM exam_attempt_history ORDER BY completedAt DESC LIMIT 30")
     suspend fun recent(): List<NativeExamHistoryEntity>
@@ -429,8 +453,8 @@ interface NativePracticeAttemptDao {
 }
 
 @Database(
-    entities = [NativeSubjectEntity::class, NativeLessonEntity::class, NativeLessonProgressEntity::class, NativePendingSyncEntity::class, NativeExamAttemptEntity::class, NativeExamAttemptSyncStateEntity::class, NativeExamAttemptConflictArchiveEntity::class, NativeExamHistoryEntity::class, NativePracticeAttemptEntity::class],
-    version = 13,
+    entities = [NativeSubjectEntity::class, NativeLessonEntity::class, NativeLessonProgressEntity::class, NativePendingSyncEntity::class, NativeExamAttemptEntity::class, NativeExamAttemptSyncStateEntity::class, NativeExamAttemptConflictArchiveEntity::class, NativeExamAttemptRecoveryCopyEntity::class, NativeExamHistoryEntity::class, NativePracticeAttemptEntity::class],
+    version = 14,
     exportSchema = false,
 )
 abstract class NativeDatabase : RoomDatabase() {
@@ -441,6 +465,7 @@ abstract class NativeDatabase : RoomDatabase() {
     abstract fun examAttempts(): NativeExamAttemptDao
     abstract fun examAttemptSync(): NativeExamAttemptSyncDao
     abstract fun examAttemptConflictArchive(): NativeExamAttemptConflictArchiveDao
+    abstract fun examAttemptRecoveryCopies(): NativeExamAttemptRecoveryCopyDao
     abstract fun examAttemptResolution(): NativeExamAttemptResolutionDao
     abstract fun examHistory(): NativeExamHistoryDao
     abstract fun practiceAttempts(): NativePracticeAttemptDao
@@ -629,6 +654,24 @@ abstract class NativeDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS exam_attempt_recovery_copies (
+                        recoveryId TEXT NOT NULL,
+                        accountId TEXT NOT NULL,
+                        sourceArchiveId TEXT NOT NULL,
+                        originalAttemptId TEXT NOT NULL,
+                        recoveredAttemptId TEXT NOT NULL,
+                        payloadJson TEXT NOT NULL,
+                        recoveredAt INTEGER NOT NULL,
+                        PRIMARY KEY(recoveryId)
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_exam_attempt_recovery_copies_accountId_recoveredAt ON exam_attempt_recovery_copies(accountId, recoveredAt)")
+            }
+        }
+
         private val instances = java.util.concurrent.ConcurrentHashMap<String, NativeDatabase>()
         @Volatile private var applicationContext: Context? = null
 
@@ -660,7 +703,7 @@ abstract class NativeDatabase : RoomDatabase() {
                 Room.databaseBuilder(app, NativeDatabase::class.java, name)
                     // Version 1 already contains subjects, lesson_progress and pending_sync.
                     // Add the lesson cache without wiping offline progress or queued work.
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
                     .build()
             }
         }
