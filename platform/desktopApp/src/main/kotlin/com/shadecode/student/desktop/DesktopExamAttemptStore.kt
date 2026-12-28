@@ -347,6 +347,36 @@ class DesktopExamAttemptStore internal constructor(
     suspend fun listConflictArchives(learnerId: String, attemptId: String): List<DesktopExamAttemptArchive> =
         get(learnerId, attemptId)?.conflictArchives.orEmpty()
 
+    /** Recover an archived local snapshot as a new independent attempt. */
+    suspend fun restoreArchiveAsCopy(learnerId: String, attemptId: String, archiveId: String): DesktopExamAttempt? = withContext(Dispatchers.IO) {
+        require(learnerId.isNotBlank() && attemptId.isNotBlank() && archiveId.isNotBlank())
+        val sourcePath = pathFor(learnerId, attemptId)
+        if (!Files.isRegularFile(sourcePath)) return@withContext null
+        lockFor(sourcePath).withLock {
+            val current = readRecord(sourcePath)
+            if (current.learnerId != learnerId || current.attemptId != attemptId) return@withLock null
+            val archive = current.conflictArchives.singleOrNull { it.archiveId == archiveId } ?: return@withLock null
+            if (archive.learnerId != learnerId || archive.attemptId != attemptId) return@withLock null
+            val temporary = Files.createTempFile(root, ".shadecode-archive-", ".attempt")
+            try {
+                writeRecord(temporary, archive.localAttemptJson)
+                val archived = readRecord(temporary)
+                require(archived.learnerId == learnerId && archived.attemptId == attemptId) { "Archived exam identity does not match." }
+                val copyId = UUID.randomUUID().toString()
+                val copyPath = pathFor(learnerId, copyId)
+                lockFor(copyPath).withLock {
+                    if (Files.exists(copyPath)) return@withLock null
+                    val recovered = archived.copy(
+                        attemptId = copyId, updatedAtEpochMillis = System.currentTimeMillis(), revision = 1L, serverRevision = 0L,
+                        pendingOperationId = null, pendingBaseServerRevision = null, pendingStatus = null, pendingPayloadJson = null,
+                        localConflictJson = null, cloudConflictJson = null, conflictArchives = emptyList(),
+                    )
+                    writeRecord(copyPath, encode(recovered))
+                    recovered
+                }
+            } finally { Files.deleteIfExists(temporary) }
+        }
+    }
     /** Explicit keep-local choice: stage a new UUID at the observed cloud revision. */
     internal suspend fun rebaseLocalAfterConflict(
         learnerId: String,
