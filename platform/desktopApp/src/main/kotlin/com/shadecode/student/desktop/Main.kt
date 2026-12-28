@@ -38,6 +38,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
+import org.json.JSONArray
+import org.json.JSONObject
 
 private data class DesktopAppServices(
     val localLearningStore: FileLocalLearningStore,
@@ -579,6 +581,95 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
                 "Local learning storage: ${services.localLearningStore.javaClass.simpleName}",
                 style = MaterialTheme.typography.bodySmall,
             )
+        }
+    }
+}
+
+@Composable
+private fun DesktopLocalExamAttempts(
+    learnerId: String,
+    store: DesktopExamAttemptStore,
+) {
+    var attempts by remember(learnerId, store) { mutableStateOf<List<DesktopExamAttempt>>(emptyList()) }
+    var selected by remember(learnerId, store) { mutableStateOf<DesktopExamAttempt?>(null) }
+    var loading by remember(learnerId, store) { mutableStateOf(false) }
+    var loadError by remember(learnerId, store) { mutableStateOf<String?>(null) }
+
+    suspend fun refresh() {
+        loading = true
+        loadError = null
+        try {
+            attempts = withContext(Dispatchers.IO) { store.list(learnerId) }
+            selected = selected?.let { current ->
+                attempts.firstOrNull { it.attemptId == current.attemptId }
+            }
+        } catch (error: Exception) {
+            loadError = error.message ?: "Could not read saved exam attempts."
+        } finally {
+            loading = false
+        }
+    }
+
+    LaunchedEffect(learnerId, store) { refresh() }
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        HorizontalDivider()
+        Text("Saved exam attempts", style = MaterialTheme.typography.titleLarge)
+        Text(
+            "These recovery snapshots are stored on this Windows device and isolated to the signed-in learner.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.secondary,
+        )
+        if (loading) CircularProgressIndicator()
+        if (loadError != null) Text(loadError!!, color = MaterialTheme.colorScheme.error)
+        if (!loading && attempts.isEmpty()) {
+            Text("No saved exam attempts on this device.")
+        }
+        attempts.forEach { attempt ->
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(attempt.subject, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "${attempt.status.name.lowercase().replace('_', ' ')} · revision ${attempt.revision} · " +
+                        "${if (attempt.taking) "${attempt.remainingSeconds / 60} min remaining at last save" else "not currently timed"}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.secondary,
+                )
+                Button(onClick = { selected = attempt }) {
+                    Text(if (selected?.attemptId == attempt.attemptId) "Snapshot selected" else "Inspect saved snapshot")
+                }
+            }
+        }
+        selected?.let { attempt ->
+            HorizontalDivider()
+            val paperTitle = runCatching {
+                JSONObject(attempt.paperJson).optString("title").takeIf { it.isNotBlank() }
+            }.getOrNull() ?: "Saved paper"
+            Text(paperTitle, style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Saved answers and questions are readable here. Full Windows exam-taking, timer controls, submission, marking and cloud sync are not connected yet.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.secondary,
+            )
+            val questions = runCatching { JSONArray(attempt.questionsJson) }.getOrNull()
+            val answers = runCatching { JSONObject(attempt.answersJson) }.getOrNull()
+            if (questions != null) {
+                for (index in 0 until questions.length()) {
+                    val question = questions.optJSONObject(index) ?: continue
+                    val questionId = question.optString("id")
+                    Text("${index + 1}. ${question.optString("question")}")
+                    Text(
+                        "Saved answer: ${answers?.optString(questionId)?.takeIf { it.isNotBlank() } ?: "No answer saved"}",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+            Button(onClick = { selected = null }) { Text("Close snapshot") }
+        }
+        Button(onClick = { kotlinx.coroutines.runBlocking { refresh() } }, enabled = !loading) {
+            Text("Refresh saved attempts")
         }
     }
 }
