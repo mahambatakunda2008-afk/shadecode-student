@@ -159,6 +159,30 @@ internal class DesktopNativeExamApi(
         response
     }
 
+    /** Load at most 100 owner-scoped cloud snapshots through the authenticated RPC. */
+    suspend fun loadMyExamAttemptSnapshots(learnerId: String): org.json.JSONArray = withContext(Dispatchers.IO) {
+        require(learnerId.isNotBlank())
+        val body = "{}"
+        val token = sessions.accessTokenFor(learnerId)
+            ?: throw IllegalStateException("Your session has expired. Sign in again.")
+        fun send(accessToken: String) = transport.post(
+            URI.create(normalizedBaseUrl + "/rest/v1/rpc/get_my_exam_attempts"),
+            anonKey, accessToken, body,
+        )
+        val first = send(token)
+        val result = if (first.status == 401) {
+            val refreshed = sessions.refreshAfterUnauthorized(learnerId, token)
+                ?: throw IllegalStateException("Your session could not be refreshed. Sign in again.")
+            send(refreshed)
+        } else first
+        if (result.status !in 200..299) {
+            val message = runCatching { JSONObject(result.body).optString("message") }.getOrNull()
+            throw IllegalStateException(message?.takeIf { it.isNotBlank() } ?: "Cloud attempt discovery failed (${result.status}).")
+        }
+        runCatching { org.json.JSONArray(result.body) }
+            .getOrElse { throw IllegalStateException("Cloud attempt service returned an invalid snapshot list.") }
+    }
+
     private suspend fun post(path: String, learnerId: String, body: JSONObject): JSONObject {
         val encoded = body.toString()
         require(encoded.toByteArray(StandardCharsets.UTF_8).size <= MAX_REQUEST_BYTES) {
