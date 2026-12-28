@@ -300,6 +300,57 @@ object NativeExamAttemptCasCoordinator {
         return copy
     }
 
+    /**
+     * Activate a previously recovered local copy only when the learner has no active
+     * attempt. The copy remains in the recovery table, and no cloud write is performed.
+     */
+    suspend fun activateRecoveryCopyIfAbsent(
+        context: Context,
+        session: NativeSession,
+        recoveryId: String,
+    ): Boolean = withContext(Dispatchers.IO) {
+        require(session.userId.isNotBlank() && recoveryId.isNotBlank())
+        val db = NativeDatabase.get(context.applicationContext, session.userId)
+        val copy = db.examAttemptRecoveryCopies().forAccount(session.userId)
+            .firstOrNull { it.recoveryId == recoveryId } ?: return@withContext false
+        val payload = JSONObject(copy.payloadJson)
+        require(payload.optString("userId") == session.userId &&
+            payload.optString("attemptId") == copy.recoveredAttemptId
+        ) { "The recovery copy does not belong to this learner." }
+        val status = payload.optString("status", "active")
+        require(status == "active" || status == "submitted") {
+            "The recovery copy has an unsupported exam status."
+        }
+        require(payload.optString("subject").isNotBlank() &&
+            payload.optString("paperJson").isNotBlank() &&
+            payload.optString("questionsJson").isNotBlank()
+        ) { "The recovery copy is missing required exam content." }
+        require(status != "submitted" || !payload.isNull("reportJson")) {
+            "The submitted recovery copy is missing its final report."
+        }
+        require(payload.toString().toByteArray(Charsets.UTF_8).size <= 900_000) {
+            "The recovery copy exceeds the native restore size limit."
+        }
+        val rawQuestions = org.json.JSONArray(payload.optString("questionsJson", "[]"))
+        require(rawQuestions.length() > 0) { "The recovery copy contains no exam questions." }
+        val attempt = NativeExamAttemptEntity(
+            accountId = session.userId,
+            attemptId = copy.recoveredAttemptId,
+            subject = payload.optString("subject"),
+            paperJson = payload.optString("paperJson"),
+            questionsJson = payload.optString("questionsJson"),
+            answersJson = payload.optString("answersJson", "{}"),
+            secondsLeft = payload.optInt("secondsLeft", 0).coerceAtLeast(0),
+            taking = payload.optBoolean("taking", status == "active"),
+            savedAt = payload.optLong("savedAt", copy.recoveredAt),
+            deadlineMillis = payload.optLong("deadlineMillis", 0L).coerceAtLeast(0L),
+            submissionPending = payload.optBoolean("submissionPending", false),
+            currentQuestionIndex = payload.optInt("currentQuestionIndex", 0).coerceIn(0, rawQuestions.length() - 1),
+            reportJson = if (payload.isNull("reportJson")) null else payload.optString("reportJson"),
+        )
+        db.examAttempts().restoreIfAbsent(attempt)
+    }
+
     /** Read cloud snapshots for an explicit restore picker. This method never writes local data. */
     suspend fun listCloudSnapshots(session: NativeSession, api: NativeApi): List<CloudAttemptPreview> {
         val rows = withContext(Dispatchers.IO) { api.loadMyExamAttemptSnapshots(session) }
