@@ -233,6 +233,35 @@ internal fun DesktopExamSimulation(
                     }
                 }) { Text("Keep this device's copy") }
             }
+                Button(enabled = !busy, onClick = {
+                    busy = true
+                    error = null
+                    scope.launch {
+                        try {
+                            // Persist the latest typed answer before taking the atomic archive snapshot.
+                            persistCurrent()
+                            val kept = casCoordinator.keepCloudAfterConflict(learnerId, conflicted.attemptId)
+                            if (!kept) {
+                                notice = "The local attempt changed or the conflict is stale. Nothing was replaced."
+                            } else {
+                                selected = store.get(learnerId, conflicted.attemptId)
+                                selected?.let { snapshot ->
+                                    val json = JSONObject(snapshot.answersJson)
+                                    answers = buildMap {
+                                        val keys = json.keys()
+                                        while (keys.hasNext()) { val key = keys.next(); put(key, json.optString(key)) }
+                                    }
+                                    remainingSeconds = snapshot.remainingSeconds
+                                }
+                                refreshAttempts()
+                                notice = "Cloud version restored. Your previous local work is safely archived on this device."
+                            }
+                        } catch (failure: Exception) {
+                            error = failure.message ?: "Could not keep the cloud version."
+                        } finally { busy = false }
+                    }
+                }) { Text("Keep cloud version") }
+            }
             cloudAttempts.forEach { preview ->
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(modifier = Modifier.weight(1f)) {
