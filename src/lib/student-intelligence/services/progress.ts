@@ -231,7 +231,12 @@ export class ProgressService {
         const completedLessons = lessons.filter((l) => l.completed).length;
         const completionPercentage = totalLessons > 0 ? (completedLessons / totalLessons) * 100 : 0;
         const averageScore = this.calculateAverageScore(lessons);
-        const timeSpent = lessons.reduce((sum, l) => sum + l.timeSpent, 0);
+        const timeTrackingAvailable = lessons.every((lesson) => lesson.timeTrackingAvailable !== false);
+        const attemptTrackingAvailable = lessons.every((lesson) => lesson.attemptTrackingAvailable !== false);
+        const timeSpent = lessons.reduce(
+          (sum, lesson) => sum + (lesson.timeTrackingAvailable === false ? 0 : lesson.timeSpent),
+          0,
+        );
 
         subjectProgress.push({
           subject,
@@ -240,6 +245,8 @@ export class ProgressService {
           completionPercentage,
           averageScore,
           timeSpent,
+          timeTrackingAvailable,
+          attemptTrackingAvailable,
         });
       });
 
