@@ -2,7 +2,7 @@
 
 Date: 2026-12-28
 Branch: `feat/windows-kmp-foundation`
-Status: Android screen integration, manual sync, reconnect retry, explicit cloud restore and keep-local conflict resolution are implemented. Remaining gaps are listed below.
+Status: Android screen integration, manual sync, reconnect retry, explicit cloud restore, keep-local and keep-cloud conflict resolution are implemented in code. Room migration and Keep-cloud instrumentation verification are pending CI. Windows parity and recovery UI remain open.
 
 ## What changed
 
@@ -30,6 +30,8 @@ A separate table avoids changing the existing one-active-attempt-per-account row
 
 No service-role key or Next.js/Vercel endpoint is used by the native client.
 
+Room advances from version 12 to version 13 with `exam_attempt_conflict_archive`. The archive stores the full displaced local attempt payload, cloud revision, timestamp and resolution reason. A dedicated DAO performs archive insertion, cloud activation and CAS conflict clearing in one Room transaction, conditional on the exact conflict snapshots and revision still matching.
+
 The Android Exam Simulation screen is wired to `NativeExamAttemptCasCoordinator`:
 - recovering a local attempt can trigger a sync;
 - a manual **Sync attempt** action is available;
@@ -38,7 +40,8 @@ The Android Exam Simulation screen is wired to `NativeExamAttemptCasCoordinator`
 - cloud-only attempts appear in an explicit restore flow;
 - restore validates learner, attempt, status, paper/questions and payload size, then uses an atomic `restoreIfAbsent` guard so an existing local attempt is never overwritten;
 - a conflict preserves local and cloud snapshots separately;
-- the learner can explicitly keep the local version, which creates a fresh operation ID at the observed cloud revision and retries.
+- the learner can explicitly keep the local version, which creates a fresh operation ID at the observed cloud revision and retries;
+- the learner can explicitly keep the cloud version; Android validates the stored cloud snapshot, archives the full active local attempt, activates the cloud snapshot and clears conflict metadata transactionally. The screen reloads the active attempt after success.
 
 Connectivity callbacks and manual sync are best-effort triggers. They do not guarantee execution while Android has killed the app; durable pending operations remain in Room for the next app open.
 
@@ -54,18 +57,19 @@ Conflicts retain local and cloud snapshots separately. The explicit keep-local m
 
 ## Current-head validation boundary
 
-On commit `3784393e2a365339b8df8989216c79b13b770c99`:
+Previous verified baseline on commit `3784393e2a365339b8df8989216c79b13b770c99`:
 - Android project validation and unit tests passed.
 - Android instrumentation test sources compiled.
 - Debug APK built, installed and launched successfully on the hosted Android emulator.
 - Signed release APK and Play Store AAB built; signature and package-metadata checks passed.
 - Release APK, AAB and checksum artifacts uploaded.
 
-The current-head Android App workflow compiled the instrumentation tests but did not execute the Room CAS instrumentation tests. The migration, immutable-operation persistence and restore-guard tests exist in `NativeExamAttemptCasPersistenceTest`; they still need an emulator instrumentation run. Hosted emulator smoke launch is not equivalent to executing those tests or physical-device acceptance.
+The new current-head test adds a 12→13 archive migration check and a transactional Keep-cloud test covering stale-snapshot rejection, local-answer archival, cloud activation and conflict-state clearing. These tests must pass in the Android emulator instrumentation workflow before this work is considered verified. Hosted emulator smoke launch alone is not equivalent to executing them or physical-device acceptance.
 
 ## Remaining gaps
 
-- **Keep-cloud conflict resolution is not implemented.** Both snapshots remain durable; the current UI offers the explicit keep-local path only. A safe keep-cloud action needs a conflict-history retention decision so displaced local answers remain recoverable.
+- **Windows Keep-cloud parity is not implemented.** The Android path now exists in code, but CI/emulator proof is pending. Windows needs an atomic versioned active+archive envelope and crash/restart tests before enabling the same action.
+- **Archive recovery UI is not implemented.** Android archive rows can be listed from Room, but a user-facing surface to inspect and restore a displaced local attempt remains open.
 - The coordinator targets the one active `exam_attempts` Room row. It does not synchronise the completed history table as a separate archive feed.
 - The cloud restore picker currently loads the RPC's first page (maximum 100 rows); pagination is not exposed by the server contract.
 - Physical two-device sync/conflict/restore acceptance remains required against a test Supabase environment.
