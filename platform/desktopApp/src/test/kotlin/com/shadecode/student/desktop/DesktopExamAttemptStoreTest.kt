@@ -23,6 +23,27 @@ class DesktopExamAttemptStoreTest {
     }
 
     @Test
+    fun protectedStoreDoesNotWriteReadableExamAnswersToDisk() = withTempDirectory { root ->
+        val protector = object : CredentialProtector {
+            override fun protect(plaintext: ByteArray): ByteArray =
+                plaintext.map { (it.toInt() xor 0x5A).toByte() }.toByteArray()
+            override fun unprotect(ciphertext: ByteArray): ByteArray =
+                ciphertext.map { (it.toInt() xor 0x5A).toByte() }.toByteArray()
+        }
+        val store = DesktopExamAttemptStore(root, protector)
+        runBlocking { store.save(activeAttempt()) }
+        val record = Files.list(root.resolve("attempts")).use { files -> files.findFirst().orElseThrow() }
+        val diskBytes = Files.readAllBytes(record)
+        try {
+            assertFalse(diskBytes.toString(Charsets.UTF_8).contains("x=4"))
+        } finally {
+            diskBytes.fill(0)
+        }
+        val restored = runBlocking { DesktopExamAttemptStore(root, protector).get("learner-a", "attempt-1") }
+        assertEquals("x=4", org.json.JSONObject(restored!!.answersJson).getString("q1"))
+    }
+
+    @Test
     fun attemptsAreIsolatedByLearner() = withTempDirectory { root ->
         runBlocking {
             val store = DesktopExamAttemptStore(root)
