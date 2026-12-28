@@ -306,8 +306,8 @@ class NativeExamAttemptCasPersistenceTest {
         val account = "keep-cloud-${UUID.randomUUID()}"
         val attemptId = "attempt-${UUID.randomUUID()}"
         val name = NativeDatabase.databaseName(account)
-        val localPayload = """{"userId":"$account","attemptId":"$attemptId","status":"active","subject":"Mathematics","paperJson":"paper","questionsJson":"questions","answersJson":"{\\"q1\\":\\"local answer\\"}","secondsLeft":420,"taking":true,"savedAt":1000,"deadlineMillis":2000,"submissionPending":false,"currentQuestionIndex":1,"reportJson":null}"""
-        val cloudPayload = """{"userId":"$account","attemptId":"$attemptId","status":"active","subject":"Mathematics","paperJson":"paper","questionsJson":"questions","answersJson":"{\\"q1\\":\\"cloud answer\\"}","secondsLeft":600,"taking":true,"savedAt":1100,"deadlineMillis":2100,"submissionPending":false,"currentQuestionIndex":0,"reportJson":null}"""
+        val localPayload = """{"userId":"$account","attemptId":"$attemptId","status":"active","subject":"Mathematics","paperJson":"paper","questionsJson":"questions","answersJson":"{\"q1\":\"local answer\"}","secondsLeft":420,"taking":true,"savedAt":1000,"deadlineMillis":2000,"submissionPending":false,"currentQuestionIndex":1,"reportJson":null}"""
+        val cloudPayload = """{"userId":"$account","attemptId":"$attemptId","status":"active","subject":"Mathematics","paperJson":"paper","questionsJson":"questions","answersJson":"{\"q1\":\"cloud answer\"}","secondsLeft":600,"taking":true,"savedAt":1100,"deadlineMillis":2100,"submissionPending":false,"currentQuestionIndex":0,"reportJson":null}"""
         val local = NativeExamAttemptEntity(account, attemptId, "Mathematics", "paper", "questions", """{"q1":"local answer"}""", 420, true, 1000, 2000, false, 1, null)
         val cloud = NativeExamAttemptEntity(account, attemptId, "Mathematics", "paper", "questions", """{"q1":"cloud answer"}""", 600, true, 1100, 2100, false, 0, null)
         val revision = 12L
