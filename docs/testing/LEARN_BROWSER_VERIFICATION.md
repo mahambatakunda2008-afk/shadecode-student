@@ -47,6 +47,8 @@ The test is intentionally stronger than a page-load smoke test. It verifies that
 - reaches the Learn UI and generation flow
 - saves the generated lesson to the authenticated learner account
 - writes completion to the server and reopens the same lesson with content and progress intact
+- saves the generated lesson to the authenticated learner account
+- writes completion to the server and reopens the same lesson with content and progress intact
 - produces at least 16 rendered lesson sections
 - contains a meaningful amount of substantive content
 - renders the deep-learning section architecture
