@@ -381,6 +381,9 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
           // click bypasses Playwright's actionability checks and can silently
           // do nothing while the option is temporarily disabled during a save.
           await expect(firstOption).toBeEnabled({ timeout: 15_000 });
+          // The survey can mount after the earlier route-level dismissal while
+          // the learner is choosing an answer. Clear it before the answer click.
+          await dismissOptionalSurvey(page);
           await firstOption.click({ timeout: 15_000 });
         }
         // Answer selection is persisted asynchronously to IndexedDB. Do not
