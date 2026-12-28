@@ -14,7 +14,8 @@ import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.security.MessageDigest
 import java.util.UUID
 
-private const val MAX_DESKTOP_EXAM_ATTEMPT_BYTES = 900_000
+private const val MAX_DESKTOP_EXAM_ATTEMPT_FILE_BYTES = 2_000_000
+private const val MAX_DESKTOP_EXAM_CAS_PAYLOAD_BYTES = 900_000
 
 /**
  * Durable, learner-scoped Windows recovery for an in-progress exam.
@@ -82,7 +83,7 @@ data class DesktopExamAttempt(
         require(!taking || (deadlineEpochMillis > 0L && remainingSeconds > 0)) {
             "A running attempt requires a future deadline and remaining time."
         }
-        require(serializedSize() <= MAX_DESKTOP_EXAM_ATTEMPT_BYTES) { "Exam attempt exceeds the 900 KB local snapshot limit." }
+        require(serializedSize() <= MAX_DESKTOP_EXAM_ATTEMPT_FILE_BYTES) { "Exam attempt exceeds the 900 KB local snapshot limit." }
     }
 
     fun serializedSize(): Int = listOf(
@@ -164,7 +165,7 @@ class DesktopExamAttemptStore internal constructor(
         require(status == "active" || status == "submitted")
         require(payload.optString("userId") == learnerId)
         require(payload.optString("attemptId") == attemptId && payload.optString("status") == status)
-        require(payload.toString().toByteArray(Charsets.UTF_8).size <= MAX_DESKTOP_EXAM_ATTEMPT_BYTES)
+        require(payload.toString().toByteArray(Charsets.UTF_8).size <= MAX_DESKTOP_EXAM_CAS_PAYLOAD_BYTES)
         val path = pathFor(learnerId, attemptId)
         lockFor(path).withLock {
             val current = readRecord(path)
@@ -231,17 +232,18 @@ class DesktopExamAttemptStore internal constructor(
         val path = pathFor(learnerId, attemptId)
         lockFor(path).withLock {
             val current = readRecord(path)
-            val localSnapshot = encode(current.copy(
+            val localSnapshot = JSONObject()
+                .put("attemptId", current.attemptId)
+                .put("localRevision", current.revision)
+                .put("operationId", current.pendingOperationId)
+                .put("updatedAtEpochMillis", current.updatedAtEpochMillis)
+            val conflicted = current.copy(
+                serverRevision = serverRevision,
                 pendingOperationId = null,
                 pendingBaseServerRevision = null,
                 pendingStatus = null,
                 pendingPayloadJson = null,
-                localConflictJson = null,
-                cloudConflictJson = null,
-            ))
-            val conflicted = current.copy(
-                serverRevision = serverRevision,
-                localConflictJson = localSnapshot,
+                localConflictJson = localSnapshot.toString(),
                 cloudConflictJson = cloudSnapshot?.toString(),
                 updatedAtEpochMillis = System.currentTimeMillis(),
             )
@@ -268,7 +270,7 @@ class DesktopExamAttemptStore internal constructor(
             require(cloudStatus != "submitted" || status == "submitted") {
                 "A submitted cloud attempt cannot be replaced by an active local attempt."
             }
-            require(latestLocalPayload.toString().toByteArray(Charsets.UTF_8).size <= MAX_DESKTOP_EXAM_ATTEMPT_BYTES)
+            require(latestLocalPayload.toString().toByteArray(Charsets.UTF_8).size <= MAX_DESKTOP_EXAM_CAS_PAYLOAD_BYTES)
             val operationId = UUID.randomUUID().toString()
             val rebased = current.copy(
                 pendingOperationId = operationId,
@@ -335,8 +337,8 @@ class DesktopExamAttemptStore internal constructor(
             stored.fill(0)
         }
         val jsonText = try {
-            require(plaintext.size <= MAX_DESKTOP_EXAM_ATTEMPT_BYTES) {
-                "Saved exam attempt exceeds the 900 KB snapshot limit."
+            require(plaintext.size <= MAX_DESKTOP_EXAM_ATTEMPT_FILE_BYTES) {
+                "Saved exam attempt file exceeds its 2 MB local limit."
             }
             plaintext.toString(Charsets.UTF_8)
         } finally {
