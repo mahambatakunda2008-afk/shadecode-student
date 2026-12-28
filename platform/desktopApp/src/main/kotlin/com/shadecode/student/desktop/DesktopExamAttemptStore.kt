@@ -67,7 +67,7 @@ data class DesktopExamAttempt(
         .sumOf { it.toByteArray(Charsets.UTF_8).size }
 }
 
-class DesktopExamAttemptStore(
+class DesktopExamAttemptStore internal constructor(
     private val root: Path,
     private val protector: CredentialProtector? = null,
 ) {
