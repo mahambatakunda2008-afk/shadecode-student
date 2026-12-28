@@ -37,8 +37,9 @@ function isCloudAttempt(value: unknown, userId: string, attemptId: string): valu
 }
 
 function cloudPayload(attempt: LocalExamAttempt): ExamAttemptCloudSnapshot {
+  if (!attempt.userId) throw new Error("Exam attempt is missing its authenticated owner.");
   const { sync: _localSync, ...payload } = attempt;
-  return payload;
+  return { ...payload, userId: attempt.userId };
 }
 
 async function requestJson<T>(url: string, token: string, init?: RequestInit): Promise<T> {
