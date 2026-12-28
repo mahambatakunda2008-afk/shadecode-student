@@ -136,6 +136,14 @@ export type LocalExamAttempt = {
 
 const key = (userId: string, attemptId: string) => `exam_attempt:${userId}:${attemptId}`;
 
+function createSyncOperationId(): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (character) => {
+    const value = Math.floor(Math.random() * 16);
+    return (character === "x" ? value : (value & 3) | 8).toString(16);
+  });
+}
+
 function requireUser(userId: string) {
   if (!userId) throw new Error("Exam attempts require an authenticated user");
 }
@@ -171,18 +179,19 @@ export async function saveExamAttempt(userId: string, attempt: LocalExamAttempt)
     // The IndexedDB read/merge/write is one transaction. In particular, an old
     // active snapshot must never reopen an attempt that has already been submitted.
     mergePayload: (existing) => {
-      if (!existing) return payload;
+      if (!existing) return {
+        ...payload,
+        sync: {
+          serverRevision: 0,
+          pendingOperation: { operationId: createSyncOperationId(), baseServerRevision: 0 },
+        },
+      };
       if (existing.attemptId !== attempt.attemptId || (existing.userId && existing.userId !== userId)) {
         throw new Error("Exam attempt identity does not match its owner and attempt");
       }
       if (existing.status === "submitted") return existing;
       const serverRevision = Math.max(0, Math.floor(existing.sync?.serverRevision ?? 0));
-      const operationId = typeof crypto !== "undefined" && "randomUUID" in crypto
-        ? crypto.randomUUID()
-        : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (character) => {
-            const value = Math.floor(Math.random() * 16);
-            return (character === "x" ? value : (value & 3) | 8).toString(16);
-          });
+      const operationId = createSyncOperationId();
       return {
         ...payload,
         sync: {
