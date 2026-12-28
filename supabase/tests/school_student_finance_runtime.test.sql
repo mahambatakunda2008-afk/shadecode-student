@@ -37,6 +37,10 @@ declare
   v_inactive_institution uuid := '20000000-0000-4000-8000-000000000002';
   v_count integer;
   v_id uuid;
+  v_confirmed_payment uuid;
+  v_rejected_payment uuid;
+  v_status text;
+  v_audit_count integer;
 begin
   if not has_function_privilege('authenticated','public.list_my_school_student_institutions()','EXECUTE') then
     raise exception 'Authenticated role cannot execute student institution discovery';
@@ -57,6 +61,12 @@ begin
 
   select count(*) into v_count from public.get_school_fee_ledger(v_institution, v_student);
   if v_count <> 1 then raise exception 'Student ledger should return only the caller''s row, got %', v_count; end if;
+
+  begin
+    perform count(*) from public.get_school_fee_ledger(v_inactive_institution, v_student);
+    raise exception 'Student was able to read a ledger in an institution without an active membership';
+  exception when insufficient_privilege then null;
+  end;
 
   begin
     perform count(*) from public.get_school_fee_ledger(v_institution, v_other);
@@ -85,6 +95,34 @@ begin
   if v_count <> 2 then raise exception 'Administrator should see both institution ledger rows, got %', v_count; end if;
   v_id := public.create_school_fee_charge(v_institution,v_student,2500,'USD','Admin-created test charge',null,now());
   if v_id is null then raise exception 'Authorized administrator charge creation failed'; end if;
+
+  v_confirmed_payment := public.report_school_fee_payment(
+    v_institution,v_student,1200,'USD','Confirm-path test payment',null,now()
+  );
+  perform public.review_school_fee_payment(v_institution,v_confirmed_payment,'confirm');
+  select payment_status into v_status from public.school_fee_ledger_entries where id=v_confirmed_payment;
+  if v_status <> 'confirmed' then raise exception 'Payment confirmation did not persist confirmed status'; end if;
+  if not exists (
+    select 1 from public.school_fee_ledger_entries
+    where id=v_confirmed_payment and confirmed_by=v_admin and confirmed_at is not null
+  ) then raise exception 'Confirmed payment is missing reviewer identity or timestamp'; end if;
+  select count(*) into v_audit_count from public.school_fee_ledger_audit
+    where entry_id=v_confirmed_payment and actor_id=v_admin and action='confirmed_payment';
+  if v_audit_count <> 1 then raise exception 'Confirmed payment audit event missing or duplicated'; end if;
+
+  v_rejected_payment := public.report_school_fee_payment(
+    v_institution,v_student,800,'USD','Reject-path test payment',null,now()
+  );
+  perform public.review_school_fee_payment(v_institution,v_rejected_payment,'reject');
+  select payment_status into v_status from public.school_fee_ledger_entries where id=v_rejected_payment;
+  if v_status <> 'rejected' then raise exception 'Payment rejection did not persist rejected status'; end if;
+  if exists (
+    select 1 from public.school_fee_ledger_entries
+    where id=v_rejected_payment and (confirmed_by is not null or confirmed_at is not null)
+  ) then raise exception 'Rejected payment must not retain confirmation metadata'; end if;
+  select count(*) into v_audit_count from public.school_fee_ledger_audit
+    where entry_id=v_rejected_payment and actor_id=v_admin and action='rejected_payment';
+  if v_audit_count <> 1 then raise exception 'Rejected payment audit event missing or duplicated'; end if;
 
   perform set_config('request.jwt.claim.sub', v_other::text, true);
   select count(*) into v_count from public.list_my_school_student_institutions();
