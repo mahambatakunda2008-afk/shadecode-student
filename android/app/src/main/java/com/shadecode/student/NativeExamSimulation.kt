@@ -539,6 +539,9 @@ fun NativeExamSimulationScreen(
                                             )
                                         }
                                         casConflictPending = false
+                                        val recoveryDb = NativeDatabase.get(context, session.userId)
+                                        conflictArchives = recoveryDb.examAttemptConflictArchive().forAccount(session.userId)
+                                        recoveryCopies = recoveryDb.examAttemptRecoveryCopies().forAccount(session.userId)
                                         casSyncStatus = "Cloud version is now active. This device's previous answers are safely archived on this device."
                                     } else {
                                         casConflictPending = true
