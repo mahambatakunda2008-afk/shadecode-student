@@ -1,7 +1,7 @@
 # Offline Integration Inventory
 
-Date: 2026-12-27
-Status: repository inspection; implementation changes not yet made by this milestone
+Date: 2026-12-28
+Status: source inventory plus web exam-attempt CAS client implementation; database and two-device runtime verification remain pending
 
 ## Verified baseline
 
@@ -24,6 +24,7 @@ The current `src/lib/offline/sync.ts` implementation establishes these lanes:
 3. Retry of locally preserved generated lessons.
 4. Revision-aware `/api/sync` relay for `tasks`, `subjects` and `learn_lessons`.
 5. Separate queued exam-submission synchronization.
+6. Separate server-revision CAS synchronization for Exam Sim attempts via `/api/exam-attempt-sync`. It has durable per-snapshot operation IDs, account-scoped cloud restore, exact-operation acknowledgement, and explicit conflict recovery. The database migration is committed but has not been applied to the connected project; native clients are not yet integrated.
 
 The generic relay explicitly does not cover `study_state`, `study_session`, `education_profile` or `exam_attempt` entities. Exam submissions have their own queue and must not be conflated with general study-state synchronization.
 
@@ -61,6 +62,8 @@ Then select one bounded feature with a clear data contract and add its local-fir
 
 - Complete feature-level local read/write coverage inventory.
 - Idempotent reconnect tests for each supported mutation type.
-- Conflict tests for concurrent edits and account switching.
+- Execute the exam-attempt CAS migration and SQL regression tests against a disposable database, then run database advisors.
+- Two-device exam attempt tests for stale-base conflicts, idempotent retries, account switching and submitted terminal state.
+- Native Android and Windows exam-attempt sync adapters.
 - Cold-start testing after force-close and device restart on Android and Windows.
 - Explicitly documented limitations for any feature that remains online-only.
