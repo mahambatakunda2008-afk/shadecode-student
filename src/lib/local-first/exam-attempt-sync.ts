@@ -15,6 +15,9 @@ type CloudRow = {
   updated_at: string;
 };
 
+const CLOUD_RESTORE_TTL_MS = 5 * 60_000;
+const lastCloudRestoreAtByUser = new Map<string, number>();
+
 type SyncResponse =
   | { status: "accepted" | "already-applied"; serverRevision: number }
   | { status: "conflict"; serverRevision: number; cloudSnapshot: { attemptId: string; deviceId: string; status: "active" | "submitted"; payload: ExamAttemptCloudSnapshot; updatedAt: string } | null };
@@ -210,7 +213,13 @@ export async function syncExamAttempts(
   };
   if (!(await mayContinue())) return { synced: 0, pending: 0, conflicts: 0 };
   let cloudRows: CloudRow[] = [];
-  try { cloudRows = await restoreMissingCloudAttempts(userId, accessToken); } catch { /* Keep local pending writes retryable if cloud restore is temporarily unavailable. */ }
+  const lastRestoreAt = lastCloudRestoreAtByUser.get(userId) ?? 0;
+  if (Date.now() - lastRestoreAt >= CLOUD_RESTORE_TTL_MS) {
+    try {
+      cloudRows = await restoreMissingCloudAttempts(userId, accessToken);
+      lastCloudRestoreAtByUser.set(userId, Date.now());
+    } catch { /* Retry cloud restore on the next reconnect/interval without blocking local uploads. */ }
+  }
   const cloudByAttempt = new Map(cloudRows.map((row) => [row.attempt_id, row]));
   const records = await localFirstStore.list<LocalExamAttempt>("exam_attempt", userId);
   let synced = 0;
