@@ -13,6 +13,7 @@ struct FakeBatch {
 };
 
 struct FailureAllocator {
+    explicit FailureAllocator(int failure_index) : fail_at(failure_index) {}
     int fail_at;
     int calls = 0;
     std::unordered_set<void *> live;
