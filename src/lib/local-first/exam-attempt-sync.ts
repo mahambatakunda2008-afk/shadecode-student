@@ -129,7 +129,7 @@ async function recordAttemptConflict(
   response: Extract<SyncResponse, { status: "conflict" }>,
 ): Promise<void> {
   const cloud = response.cloudSnapshot;
-  if (!cloud || !isCloudAttempt(cloud.payload, userId, attemptId)) return;
+  if (cloud && !isCloudAttempt(cloud.payload, userId, attemptId)) return;
   const id = `exam_attempt:${userId}:${attemptId}`;
   const current = await getExamAttempt(userId, attemptId);
   if (!current) return;
@@ -149,9 +149,9 @@ async function recordAttemptConflict(
           ...(latest.sync ?? { serverRevision: 0 }),
           conflict: {
             serverRevision: response.serverRevision,
-            cloudSnapshot: cloud.payload,
-            updatedAt: cloud.updatedAt,
-            deviceId: cloud.deviceId,
+            cloudSnapshot: cloud?.payload ?? null,
+            updatedAt: cloud?.updatedAt ?? new Date().toISOString(),
+            deviceId: cloud?.deviceId ?? "server",
           },
         },
       };
@@ -173,7 +173,7 @@ export async function syncExamAttempts(
   const mayContinue = async () => {
     try { return await shouldContinue(); } catch { return false; }
   };
-  await restoreMissingCloudAttempts(userId, accessToken);
+  try { await restoreMissingCloudAttempts(userId, accessToken); } catch { /* Keep local pending writes retryable if cloud restore is temporarily unavailable. */ }
   const records = await localFirstStore.list<LocalExamAttempt>("exam_attempt", userId);
   let synced = 0;
   let pending = 0;
@@ -228,7 +228,7 @@ export async function resolveExamAttemptConflict(
   if (!current || !conflict) throw new Error("No exam attempt conflict is available to resolve.");
   const id = `exam_attempt:${userId}:${attemptId}`;
   if (choice === "keep-local") {
-    if (conflict.cloudSnapshot.status === "submitted") {
+    if (conflict.cloudSnapshot?.status === "submitted") {
       throw new Error("A submitted cloud attempt is final. Restore it instead of overwriting it.");
     }
     await localFirstStore.upsert<LocalExamAttempt>({
@@ -247,7 +247,7 @@ export async function resolveExamAttemptConflict(
             serverRevision: conflict.serverRevision,
             pendingOperation: {
               operationId: newOperationId(),
-              baseServerRevision: conflict.serverRevision,
+              baseServerRevision: conflict.cloudSnapshot ? conflict.serverRevision : 0,
             },
           },
         };
@@ -256,6 +256,7 @@ export async function resolveExamAttemptConflict(
     return;
   }
   const cloud = conflict.cloudSnapshot;
+  if (!cloud) throw new Error("There is no cloud snapshot to restore for this conflict.");
   await localFirstStore.upsert<LocalExamAttempt>({
     id,
     entity: "exam_attempt",
