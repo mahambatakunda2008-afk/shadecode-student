@@ -4,6 +4,9 @@
 #include <vector>
 #include <utility>
 #include <cstdlib>
+#include <cstdint>
+#include <limits>
+#include <new>
 #include <unistd.h>
 
 #include "llama.h"
@@ -96,6 +99,89 @@ bool decode(const std::vector<llama_token> & tokens) {
         if (llama_decode(g_context, g_batch) != 0) return false;
     }
     return true;
+}
+
+bool append_utf8_as_utf16(const std::string & input, std::vector<jchar> & output) {
+    // llama.cpp returns standard UTF-8 bytes. JNI NewStringUTF expects
+    // modified UTF-8, so decode explicitly and pass UTF-16 code units to NewString.
+    output.reserve(input.size());
+    size_t i = 0;
+    while (i < input.size()) {
+        const uint8_t first = static_cast<uint8_t>(input[i]);
+        uint32_t codepoint = 0;
+        size_t length = 0;
+        uint32_t minimum = 0;
+
+        if (first <= 0x7F) {
+            codepoint = first;
+            length = 1;
+        } else if (first >= 0xC2 && first <= 0xDF) {
+            codepoint = first & 0x1F;
+            length = 2;
+            minimum = 0x80;
+        } else if (first >= 0xE0 && first <= 0xEF) {
+            codepoint = first & 0x0F;
+            length = 3;
+            minimum = 0x800;
+        } else if (first >= 0xF0 && first <= 0xF4) {
+            codepoint = first & 0x07;
+            length = 4;
+            minimum = 0x10000;
+        } else {
+            output.push_back(static_cast<jchar>(0xFFFD));
+            ++i;
+            continue;
+        }
+
+        bool valid = i + length <= input.size();
+        if (valid) {
+            for (size_t j = 1; j < length; ++j) {
+                const uint8_t next = static_cast<uint8_t>(input[i + j]);
+                if ((next & 0xC0) != 0x80) {
+                    valid = false;
+                    break;
+                }
+                codepoint = (codepoint << 6) | (next & 0x3F);
+            }
+        }
+
+        // Reject overlong encodings, UTF-8 encodings of surrogate values,
+        // and code points outside Unicode. Replace malformed bytes safely.
+        if (!valid || (length > 1 && codepoint < minimum) ||
+            (codepoint >= 0xD800 && codepoint <= 0xDFFF) || codepoint > 0x10FFFF) {
+            output.push_back(static_cast<jchar>(0xFFFD));
+            ++i;
+            continue;
+        }
+
+        if (codepoint <= 0xFFFF) {
+            output.push_back(static_cast<jchar>(codepoint));
+        } else {
+            codepoint -= 0x10000;
+            output.push_back(static_cast<jchar>(0xD800 + (codepoint >> 10)));
+            output.push_back(static_cast<jchar>(0xDC00 + (codepoint & 0x3FF)));
+        }
+        i += length;
+    }
+    return true;
+}
+
+jstring new_java_string_from_utf8(JNIEnv * env, const std::string & utf8) {
+    try {
+        std::vector<jchar> utf16;
+        if (!append_utf8_as_utf16(utf8, utf16)) return nullptr;
+        if (utf16.size() > static_cast<size_t>(std::numeric_limits<jsize>::max())) {
+            jclass errorClass = env->FindClass("java/lang/OutOfMemoryError");
+            if (errorClass) env->ThrowNew(errorClass, "Generated text exceeds Java string limits");
+            return nullptr;
+        }
+        const jchar * chars = utf16.empty() ? nullptr : utf16.data();
+        return env->NewString(chars, static_cast<jsize>(utf16.size()));
+    } catch (const std::bad_alloc &) {
+        jclass errorClass = env->FindClass("java/lang/OutOfMemoryError");
+        if (errorClass) env->ThrowNew(errorClass, "Unable to allocate generated text");
+        return nullptr;
+    }
 }
 
 llama_sampler * create_sampler() {
@@ -224,7 +310,7 @@ Java_com_shadecode_student_LlamaCppRuntime_nativeGenerate(JNIEnv * env, jobject,
         if (llama_decode(g_context, g_batch) != 0) break;
     }
 
-    return env->NewStringUTF(output.c_str());
+    return new_java_string_from_utf8(env, output);
 }
 
 extern "C" JNIEXPORT void JNICALL
