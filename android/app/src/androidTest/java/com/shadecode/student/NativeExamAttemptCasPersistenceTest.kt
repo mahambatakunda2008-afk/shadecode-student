@@ -19,7 +19,7 @@ import java.util.UUID
 @RunWith(AndroidJUnit4::class)
 class NativeExamAttemptCasPersistenceTest {
     @Test
-    fun versionElevenToTwelveMigrationCreatesIsolatedCasStateTableAndIndex() {
+    fun versionElevenToTwelveMigrationPreservesActiveAndCompletedAttemptsAndCreatesCasState() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val name = "exam-cas-migration-${UUID.randomUUID()}.db"
         val configuration = SupportSQLiteOpenHelper.Configuration.builder(context)
@@ -85,6 +85,40 @@ class NativeExamAttemptCasPersistenceTest {
                 ),
             )
 
+            // Version 11 also contains completed attempts in a separate history
+            // table. The CAS metadata migration must leave that archive intact.
+            db.execSQL(
+                """
+                CREATE TABLE exam_attempt_history (
+                    attemptId TEXT NOT NULL,
+                    subject TEXT NOT NULL,
+                    paperJson TEXT NOT NULL,
+                    questionsJson TEXT NOT NULL,
+                    answersJson TEXT NOT NULL,
+                    reportJson TEXT NOT NULL,
+                    completedAt INTEGER NOT NULL,
+                    PRIMARY KEY(attemptId)
+                )
+                """.trimIndent(),
+            )
+            db.execSQL(
+                """
+                INSERT INTO exam_attempt_history (
+                    attemptId, subject, paperJson, questionsJson,
+                    answersJson, reportJson, completedAt
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                """.trimIndent(),
+                arrayOf(
+                    "completed-history-11",
+                    "Computer Science",
+                    """{"title":"Theory Paper"}""",
+                    """[{"id":"cs1"}]""",
+                    """{"cs1":"A"}""",
+                    """{"score":82,"total":100}""",
+                    legacySavedAt + 86_400_000L,
+                ),
+            )
+
             NativeDatabase.MIGRATION_11_12.migrate(db)
 
             db.query(
@@ -104,6 +138,18 @@ class NativeExamAttemptCasPersistenceTest {
                 assertEquals(1, cursor.getInt(cursor.getColumnIndexOrThrow("submissionPending")))
                 assertEquals(1, cursor.getInt(cursor.getColumnIndexOrThrow("currentQuestionIndex")))
                 assertTrue(cursor.isNull(cursor.getColumnIndexOrThrow("reportJson")))
+            }
+            db.query(
+                "SELECT subject, paperJson, questionsJson, answersJson, reportJson, completedAt FROM exam_attempt_history WHERE attemptId = ?",
+                arrayOf("completed-history-11"),
+            ).use { cursor ->
+                assertTrue("The pre-migration completed attempt must remain present.", cursor.moveToFirst())
+                assertEquals("Computer Science", cursor.getString(cursor.getColumnIndexOrThrow("subject")))
+                assertEquals("""{"title":"Theory Paper"}""", cursor.getString(cursor.getColumnIndexOrThrow("paperJson")))
+                assertEquals("""[{"id":"cs1"}]""", cursor.getString(cursor.getColumnIndexOrThrow("questionsJson")))
+                assertEquals("""{"cs1":"A"}""", cursor.getString(cursor.getColumnIndexOrThrow("answersJson")))
+                assertEquals("""{"score":82,"total":100}""", cursor.getString(cursor.getColumnIndexOrThrow("reportJson")))
+                assertEquals(legacySavedAt + 86_400_000L, cursor.getLong(cursor.getColumnIndexOrThrow("completedAt")))
             }
             db.query("PRAGMA table_info(exam_attempt_sync_state)").use { cursor ->
                 val columns = buildList {
