@@ -100,6 +100,16 @@ The current record format version remains compatible with prior records; `confli
 - No PR merge, release, Store submission, or deployment.
 
 
+## Cross-platform archived-attempt recovery checkpoint
+
+Windows now exposes archived local snapshots and can recover one as a fresh local attempt ID while preserving the active cloud-backed attempt and original archive.
+
+Android now has a version-14 Room migration that creates a separate `exam_attempt_recovery_copies` table. The Exam Simulation recovery panel lists conflict archives and lets the learner create a separately identified local copy. The recovery operation validates learner and source-attempt identity, requires the essential exam content, preserves the archived answers and exam state, and never writes to the single active `exam_attempts` row or creates a cloud sync operation. A migration assertion checks the new table/index, and an instrumentation regression test checks that saving a recovery copy leaves the active cloud attempt and its answers unchanged.
+
+**Android limitation:** these recovery copies are safely stored and listed, but the current one-active-attempt exam engine does not yet open a saved recovery copy as a live exam. That requires a deliberate multi-attempt/open-recovery workflow. The UI does not pretend otherwise.
+
+Commits: `1dd5e4f` (Room v14 recovery-copy storage), `eb55424` (validated recovery coordinator), `d4e8e86` (Exam Simulation recovery panel), `5a4e591` (active-attempt preservation test), `695df5d` (migration test). Current-head CI is pending; no test pass is claimed for these new Android changes.
+
 ## Windows archived-attempt recovery checkpoint
 
 The Windows desktop client now exposes archived local snapshots in a recovered-exam-history section. A learner can recover an archive as a separate local attempt with a fresh UUID. The recovery path validates the archive against the signed-in learner and source attempt, resets cloud CAS metadata on the copy, and leaves both the active cloud-backed attempt and original archive unchanged. The UI selects the recovered copy and reloads its saved answers. A store regression test covers separate identity, answer preservation, clean sync/conflict metadata, archive retention, and rejection of an unknown archive ID.
