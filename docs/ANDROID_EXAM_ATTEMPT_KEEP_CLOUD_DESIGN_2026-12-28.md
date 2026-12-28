@@ -98,3 +98,10 @@ The current record format version remains compatible with prior records; `confli
 - No destructive overwrite of local answers.
 - No claim of physical-device acceptance.
 - No PR merge, release, Store submission, or deployment.
+
+
+## Windows archived-attempt recovery checkpoint
+
+The Windows desktop client now exposes archived local snapshots in a recovered-exam-history section. A learner can recover an archive as a separate local attempt with a fresh UUID. The recovery path validates the archive against the signed-in learner and source attempt, resets cloud CAS metadata on the copy, and leaves both the active cloud-backed attempt and original archive unchanged. The UI selects the recovered copy and reloads its saved answers. A store regression test covers separate identity, answer preservation, clean sync/conflict metadata, archive retention, and rejection of an unknown archive ID.
+
+Commits: `77cbc9b` (store recovery), `8265b4e` (recovery UI), `ff22cc5` (regression test), `a2fe863` (refresh archive list after conflict resolution). Current-head CI validation is pending; no pass is claimed for this recovery checkpoint. Android archive recovery UI remains open work.
