@@ -177,7 +177,9 @@ object NativeExamAttemptCasCoordinator {
                 val status = row.optString("status")
                 val payload = row.optJSONObject("payload")
                 if (id.isBlank() || revision <= 0L || status !in setOf("active", "submitted") ||
-                    payload == null || payload.optString("attemptId") != id
+                    payload == null || payload.optString("attemptId") != id ||
+                    payload.optString("userId") != session.userId ||
+                    payload.optString("status") != status
                 ) continue
                 add(
                     CloudAttemptPreview(
@@ -260,7 +262,16 @@ object NativeExamAttemptCasCoordinator {
             for (index in 0 until rows.length()) {
                 val row = rows.optJSONObject(index) ?: continue
                 val id = row.optString("attempt_id")
-                if (id.isNotBlank()) add(id)
+                val revision = row.optLong("server_revision", 0L)
+                val status = row.optString("status")
+                val payload = row.optJSONObject("payload")
+                if (id.isNotBlank() && revision > 0L &&
+                    status in setOf("active", "submitted") &&
+                    row.optString("user_id") == session.userId &&
+                    payload?.optString("attemptId") == id &&
+                    payload.optString("userId") == session.userId &&
+                    payload.optString("status") == status
+                ) add(id)
             }
         }
         return if (ids.isEmpty()) Outcome.NoLocalAttempt else Outcome.CloudOnly(ids)
