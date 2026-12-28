@@ -33,13 +33,13 @@ function configureSupabase() {
     select: vi.fn(),
     eq: vi.fn(),
     upsert: vi.fn(),
-    single: vi.fn(),
+    limit: vi.fn(),
   };
 
   builder.select.mockReturnValue(builder);
   builder.eq.mockReturnValue(builder);
   builder.upsert.mockReturnValue(builder);
-  builder.single.mockResolvedValue({ data: row, error: null });
+  builder.limit.mockResolvedValue({ data: [row], error: null });
 
   createClient.mockReturnValue({
     from: vi.fn().mockReturnValue(builder),
@@ -72,6 +72,24 @@ describe("persistent Cortex memory mapping", () => {
     expect(memory.lastTopic).toBe("Cell structure");
     expect(memory.feedback).toBe("More worked examples, please.");
     expect(hydrateLocalCortexMemory).toHaveBeenCalledWith("learner-1", expect.objectContaining({ weakTopics: ["Photosynthesis"] }), expect.any(Number));
+  });
+
+
+  it("treats a missing first-time learner row as an ordinary empty result", async () => {
+    vi.stubGlobal("window", {});
+    const builder = configureSupabase();
+    builder.limit.mockResolvedValue({ data: [], error: null });
+    getLocalCortexMemory.mockResolvedValue({
+      level: 1, streak: 0, xp: 0, totalTasks: 0, completedTasks: 0,
+      subjects: [], weakTopics: [], weakSubjects: [],
+    });
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    await expect(getMemory("learner-without-memory-row")).resolves.toMatchObject({
+      level: 1, streak: 0, weakTopics: [],
+    });
+    expect(builder.limit).toHaveBeenCalledWith(1);
+    expect(errorLog).not.toHaveBeenCalled();
   });
 
   it("writes practice fields without overwriting formal exam averages", async () => {
