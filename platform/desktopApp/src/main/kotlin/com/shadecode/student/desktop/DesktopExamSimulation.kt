@@ -5,8 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.weight
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -223,7 +222,7 @@ internal fun DesktopExamSimulation(
                             runCatching {
                                 val restored = withContext(Dispatchers.IO) {
                                     store.get(learnerId, attempt.attemptId)
-                                } ?: error("Saved attempt was not found.")
+                                } ?: throw IllegalStateException("Saved attempt was not found.")
                                 selected = restored
                                 answers = JSONObject(restored.answersJson).let { json ->
                                     buildMap {
@@ -302,7 +301,7 @@ internal fun DesktopExamSimulation(
                             busy = true
                             error = null
                             try {
-                                val saved = persistCurrent() ?: error("No active attempt.")
+                                val saved = persistCurrent() ?: throw IllegalStateException("No active attempt.")
                                 val paperId = JSONObject(saved.paperJson).getString("paperId")
                                 val subjectId = JSONObject(saved.paperJson).getString("subjectId")
                                 val report = api!!.mark(
@@ -312,9 +311,8 @@ internal fun DesktopExamSimulation(
                                     paperId = paperId,
                                     attemptId = saved.attemptId,
                                     answers = JSONObject(saved.answersJson),
-                                    timeTakenSeconds = ((saved.startedAtEpochMillis + (exam?.optInt("durationMinutes", 0) ?: 0) * 60_000L) -
-                                        saved.deadlineEpochMillis + (saved.deadlineEpochMillis - System.currentTimeMillis()))
-                                        .coerceAtLeast(0L).div(1000L).toInt().coerceAtMost(14_400),
+                                    timeTakenSeconds = ((System.currentTimeMillis() - saved.startedAtEpochMillis) / 1000L)
+                                        .toInt().coerceIn(0, 14_400),
                                 )
                                 val final = withContext(Dispatchers.IO) {
                                     store.save(
