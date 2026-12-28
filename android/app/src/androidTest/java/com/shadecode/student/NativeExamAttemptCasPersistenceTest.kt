@@ -133,8 +133,9 @@ class NativeExamAttemptCasPersistenceTest {
                 arrayOf<Any?>(legacyAccount, legacyAttempt, 9L, null, null, null, null, localConflict, cloudConflict, legacySavedAt),
             )
             NativeDatabase.MIGRATION_12_13.migrate(db)
+            NativeDatabase.MIGRATION_13_14.migrate(db)
 
-            db.query(
+            db.query("
                 "SELECT attemptId, subject, paperJson, questionsJson, answersJson, secondsLeft, taking, savedAt, deadlineMillis, submissionPending, currentQuestionIndex, reportJson FROM exam_attempts WHERE accountId = ?",
                 arrayOf(legacyAccount),
             ).use { cursor ->
@@ -214,6 +215,24 @@ class NativeExamAttemptCasPersistenceTest {
             db.query("SELECT COUNT(*) AS count FROM exam_attempt_conflict_archive").use { cursor ->
                 assertTrue(cursor.moveToFirst())
                 assertEquals(0, cursor.getInt(cursor.getColumnIndexOrThrow("count")))
+            }
+
+            db.query("PRAGMA table_info(exam_attempt_recovery_copies)").use { cursor ->
+                val columns = buildList {
+                    val index = cursor.getColumnIndex("name")
+                    while (cursor.moveToNext()) add(cursor.getString(index))
+                }
+                assertEquals(
+                    listOf("recoveryId", "accountId", "sourceArchiveId", "originalAttemptId", "recoveredAttemptId", "payloadJson", "recoveredAt"),
+                    columns,
+                )
+            }
+            db.query("PRAGMA index_list(exam_attempt_recovery_copies)").use { cursor ->
+                val names = buildList {
+                    val index = cursor.getColumnIndex("name")
+                    while (cursor.moveToNext()) add(cursor.getString(index))
+                }
+                assertTrue(names.contains("index_exam_attempt_recovery_copies_accountId_recoveredAt"))
             }
         } finally {
             helper.close()
