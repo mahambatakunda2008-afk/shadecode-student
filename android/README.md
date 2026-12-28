@@ -37,6 +37,12 @@ cd android
 
 The Android release workflow always produces an unsigned debug APK for preview/testing. With the persistent signing secrets configured, it also builds a signed release APK and Play Store AAB, verifies their signatures and Android package metadata, and generates a SHA-256 checksum manifest. This signed build path was successfully verified in Android workflow run [#4022](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/50395129364) for source commit `711d9d24ea4556c2523d406cbddbdc098d3bd81c` on 2026-12-19. The APK, AAB and checksum manifest are available from that run's artifacts. The emulator smoke test was skipped in run #4022; a subsequent workflow change (commit `5f84dbac7f56be6a148fd23d35e5d0142de058cf`) makes the emulator install-and-launch check run by default. A successful signed build is not the same as a real-device acceptance test or a published tagged GitHub release.
 
+## Latest verified Android build (2026-12-28)
+
+For source commit `bafc09f221f4b14707f96066f4c8b9b107e4b1eb`, all three GitHub Actions workflows passed: general CI, Android emulator smoke test, and Android App. The Android App workflow compiled instrumentation tests, built the installable debug APK, verified ARMv7 native library packaging, installed and launched the app in an Android emulator, built the signed release APK and Play Store AAB, verified release signatures and package metadata, and uploaded SHA-256 checksums.
+
+Workflow run [#52333574210](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/52333574210) uploaded debug APK, signed release APK, AAB, and checksum artifacts. These are CI artifacts, not a public GitHub release or Google Play publication. The run's successful emulator launch verifies installation/startup only. It does **not** verify Gemma model download, native inference, offline response quality, low-memory behaviour, sustained thermal performance, or recovery on a physical device. Those remain required device-acceptance tests.
+
 ## Production signing
 
 GitHub Actions reads these secrets when a production-signed artifact is required:
@@ -52,7 +58,6 @@ Never commit signing keys, keystores, or Play service-account credentials. Unsig
 
 After the intended changes are merged to `main`, push a tag matching `android-v*`. The Android workflow then builds the APK and AAB and publishes them as a GitHub Release.
 
-
 ## Current release and product work register
 
 See [the subject-personalization and Android release register](../docs/roadmaps/SUBJECT_PERSONALIZATION_AND_ANDROID_RELEASE_REGISTER_2026-10-27.md) for the agreed scope, implementation findings, acceptance criteria, release checklist, and items still incomplete.
@@ -60,7 +65,6 @@ See [the subject-personalization and Android release register](../docs/roadmaps/
 Important release rule: a commit or a successful build is not proof of a production release. Match the build artifact's workflow `head_sha` to the exact source commit. Confirm signing before calling an APK production-ready. Real-device smoke testing and Google Play publication must be reported separately and only after they occur.
 
 The mobile release checklist covers startup, authentication/profile, navigation, offline Snap & Extract, saved-extract search, persistence, supported Android versions/ABIs, and the status of signing credentials. Subject selection and profile personalization must be aligned with the web client; a web-only change does not automatically ship in the native app.
-
 
 ## Learner-account storage isolation
 
