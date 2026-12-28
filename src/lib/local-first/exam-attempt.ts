@@ -179,7 +179,10 @@ export async function saveExamAttempt(userId: string, attempt: LocalExamAttempt)
       const serverRevision = Math.max(0, Math.floor(existing.sync?.serverRevision ?? 0));
       const operationId = typeof crypto !== "undefined" && "randomUUID" in crypto
         ? crypto.randomUUID()
-        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (character) => {
+            const value = Math.floor(Math.random() * 16);
+            return (character === "x" ? value : (value & 3) | 8).toString(16);
+          });
       return {
         ...payload,
         sync: {
