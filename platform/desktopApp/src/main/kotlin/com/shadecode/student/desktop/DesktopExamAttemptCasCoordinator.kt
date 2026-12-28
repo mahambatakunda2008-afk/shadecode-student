@@ -213,6 +213,68 @@ internal class DesktopExamAttemptCasCoordinator(
         }
     }
 
+    /** Keep the exact cloud conflict snapshot, archiving the unchanged local attempt atomically. */
+    suspend fun keepCloudAfterConflict(learnerId: String, attemptId: String): Boolean {
+        require(learnerId.isNotBlank() && attemptId.isNotBlank())
+        val current = store.get(learnerId, attemptId) ?: return false
+        val envelopeJson = current.cloudConflictJson ?: return false
+        val revision = current.serverRevision
+        require(revision > 0L) { "The cloud conflict has no valid server revision." }
+        val envelope = JSONObject(envelopeJson)
+        val payload = envelope.optJSONObject("payload") ?: envelope
+        val cloudUserId = payload.optString("userId", envelope.optString("user_id", envelope.optString("userId")))
+        val status = payload.optString("status", envelope.optString("status"))
+        require(payload.optString("attemptId", envelope.optString("attempt_id")) == attemptId) {
+            "The saved cloud conflict belongs to a different attempt."
+        }
+        require(cloudUserId == learnerId) { "The saved cloud conflict belongs to a different learner." }
+        require(status == "active" || status == "submitted") { "The cloud attempt has an unsupported status." }
+        val subject = payload.optString("subject")
+        val paperJson = payload.optString("paperJson")
+        val questionsJson = payload.optString("questionsJson")
+        val answersJson = payload.optString("answersJson", "{}")
+        val reportJson = if (payload.isNull("reportJson")) null else payload.optString("reportJson")
+        require(subject.isNotBlank() && runCatching { JSONObject(paperJson) }.isSuccess &&
+            runCatching { org.json.JSONArray(questionsJson) }.isSuccess &&
+            runCatching { JSONObject(answersJson) }.isSuccess
+        ) { "The cloud attempt is missing valid exam content." }
+        require(status != "submitted" || reportJson?.let { runCatching { JSONObject(it) }.isSuccess } == true) {
+            "The submitted cloud attempt is missing its valid final report."
+        }
+        require(payload.toString().toByteArray(Charsets.UTF_8).size <= 900_000) {
+            "The cloud attempt exceeds the Windows restore size limit."
+        }
+        val savedAt = payload.optLong("savedAt", System.currentTimeMillis()).coerceAtLeast(0L)
+        val deadline = payload.optLong("deadlineMillis", 0L).coerceAtLeast(0L)
+        val seconds = payload.optInt("secondsLeft", 0).coerceAtLeast(0)
+        val taking = status == "active" && payload.optBoolean("taking", false) && seconds > 0 && deadline > 0L
+        val cloudAttempt = DesktopExamAttempt(
+            learnerId = learnerId,
+            attemptId = attemptId,
+            subject = subject,
+            paperJson = paperJson,
+            questionsJson = questionsJson,
+            answersJson = answersJson,
+            remainingSeconds = if (taking) seconds else 0,
+            taking = taking,
+            startedAtEpochMillis = savedAt,
+            deadlineEpochMillis = if (taking) deadline else 0L,
+            currentQuestionIndex = payload.optInt("currentQuestionIndex", 0).coerceAtLeast(0),
+            status = if (status == "submitted") DesktopExamAttempt.Status.SUBMITTED else DesktopExamAttempt.Status.ACTIVE,
+            reportJson = reportJson,
+            updatedAtEpochMillis = savedAt,
+            serverRevision = revision,
+        )
+        return store.keepCloudAfterConflict(
+            learnerId = learnerId,
+            attemptId = attemptId,
+            expectedLocal = current,
+            expectedCloudSnapshotJson = envelopeJson,
+            cloudServerRevision = revision,
+            cloudAttempt = cloudAttempt,
+        )
+    }
+
     private fun DesktopExamAttempt.toCasPayload(): JSONObject {
         val submitted = reportJson != null
         return JSONObject()
