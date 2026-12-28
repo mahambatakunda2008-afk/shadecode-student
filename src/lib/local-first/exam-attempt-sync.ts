@@ -21,7 +21,10 @@ type SyncResponse =
 
 function newOperationId(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
-  throw new Error("This device cannot create a durable exam sync operation ID.");
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (character) => {
+    const value = Math.floor(Math.random() * 16);
+    return (character === "x" ? value : (value & 3) | 8).toString(16);
+  });
 }
 
 function isCloudAttempt(value: unknown, userId: string, attemptId: string): value is ExamAttemptCloudSnapshot {
@@ -107,7 +110,10 @@ async function acknowledgeAttemptOperation(
       }
       const latestPending = latest.sync?.pendingOperation;
       if (latestPending?.operationId === operationId) return { ...latest, sync };
-      if (!latestPending) return latest;
+      if (!latestPending) return {
+        ...latest,
+        sync: { ...(latest.sync ?? { serverRevision: acceptedRevision }), serverRevision: acceptedRevision },
+      };
       return {
         ...latest,
         sync: {
@@ -173,6 +179,7 @@ export async function syncExamAttempts(
   const mayContinue = async () => {
     try { return await shouldContinue(); } catch { return false; }
   };
+  if (!(await mayContinue())) return { synced: 0, pending: 0, conflicts: 0 };
   try { await restoreMissingCloudAttempts(userId, accessToken); } catch { /* Keep local pending writes retryable if cloud restore is temporarily unavailable. */ }
   const records = await localFirstStore.list<LocalExamAttempt>("exam_attempt", userId);
   let synced = 0;
