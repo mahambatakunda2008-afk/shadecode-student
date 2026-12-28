@@ -19,8 +19,8 @@ async function authenticate(request: Request): Promise<{ db: SupabaseClient; use
   return error || !user ? null : { db, user };
 }
 async function ownsLesson(db: SupabaseClient, userId: string, lessonId: string) {
-  const { data, error } = await db.from("learn_lessons").select("id").eq("id", lessonId).eq("user_id", userId).maybeSingle();
-  return !error && Boolean(data?.id);
+  const { data, error } = await db.from("learn_lessons").select("id").eq("id", lessonId).eq("user_id", userId).limit(1);
+  return !error && Boolean(data?.[0]?.id);
 }
 
 export async function GET(request: Request) {
