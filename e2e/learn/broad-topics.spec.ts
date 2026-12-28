@@ -135,6 +135,23 @@ test.describe("Learn deep-generation browser contract", () => {
       expect(reopened.lesson?.progress).toBe(100);
       await expect(page.getByText(/Completed · \+\d+ XP/)).toBeVisible();
 
+      // The reader must emit a real persisted reading-time event, not merely
+      // update an in-memory timer. The tracker batches these at its 30s tick.
+      const readingTimeWrite = page.waitForResponse((response) => {
+        const request = response.request();
+        if (request.method() !== "POST" || new URL(response.url()).pathname !== "/api/learn/activity") return false;
+        try {
+          const payload = request.postDataJSON();
+          return Array.isArray(payload.events) && payload.events.some((event: { type?: string }) => event?.type === "reading_time");
+        } catch {
+          return false;
+        }
+      }, { timeout: 45_000 });
+      const activityResponse = await readingTimeWrite;
+      expect(activityResponse.ok(), "Reading-time events must be accepted by the authenticated activity API").toBeTruthy();
+      const activityBody = await activityResponse.json();
+      expect(activityBody.accepted).toBeGreaterThan(0);
+
       // Quiz acceptance and recovery: generate a quiz, durably checkpoint the
       // first answer, reload mid-attempt, finish the quiz, then reload the
       // results and verify the account history still contains the attempt.
