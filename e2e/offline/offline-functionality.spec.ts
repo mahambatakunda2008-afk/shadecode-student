@@ -345,6 +345,15 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
   if (!found.href) throw new Error(found.candidates ? `REQUIRED QUIZ RETAKE FIXTURE MISSING: checked ${found.candidates} saved lesson(s): ${found.skipped.join(", ")}` : "REQUIRED QUIZ RETAKE FIXTURE MISSING: the E2E learner has no saved lesson.");
   await page.goto(`${found.href}/quiz`, { waitUntil: "domcontentloaded" });
 
+  // A survey may already have been mounted by the app shell before this route
+  // transition. Close it defensively; the product-level suppression is covered
+  // separately by the active-learning survey tests.
+  const maybeLater = page.getByRole("button", { name: "Maybe later", exact: true });
+  if (await maybeLater.isVisible().catch(() => false)) {
+    await maybeLater.click({ timeout: 5_000 });
+    await expect(maybeLater).toBeHidden({ timeout: 5_000 });
+  }
+
   const answerGroup = page.getByRole("radiogroup", { name: "Answer options" });
   const completed = page.getByText("Quiz Complete");
   await expect.poll(async () =>
