@@ -67,7 +67,10 @@ data class DesktopExamAttempt(
         .sumOf { it.toByteArray(Charsets.UTF_8).size }
 }
 
-class DesktopExamAttemptStore(private val root: Path) {
+class DesktopExamAttemptStore(
+    private val root: Path,
+    private val protector: CredentialProtector? = null,
+) {
     suspend fun save(attempt: DesktopExamAttempt): DesktopExamAttempt = withContext(Dispatchers.IO) {
         val path = pathFor(attempt.learnerId, attempt.attemptId)
         lockFor(path).withLock {
@@ -110,7 +113,7 @@ class DesktopExamAttemptStore(private val root: Path) {
             val iterator = files.iterator()
             while (iterator.hasNext()) {
                 val path = iterator.next()
-                if (!Files.isRegularFile(path) || !path.fileName.toString().endsWith(".json")) continue
+                if (!Files.isRegularFile(path) || !path.fileName.toString().endsWith(".attempt")) continue
                 runCatching { readRecord(path) }.getOrNull()
                     ?.takeIf { it.learnerId == learnerId }
                     ?.let(attempts::add)
@@ -135,7 +138,7 @@ class DesktopExamAttemptStore(private val root: Path) {
     private fun pathFor(learnerId: String, attemptId: String): Path {
         require(learnerId.isNotBlank() && attemptId.isNotBlank())
         val key = sha256("$learnerId\u0000$attemptId")
-        return root.resolve("attempts").resolve("$key.json")
+        return root.resolve("attempts").resolve("$key.attempt")
     }
 
     private fun encode(attempt: DesktopExamAttempt) = JSONObject()
@@ -158,7 +161,21 @@ class DesktopExamAttemptStore(private val root: Path) {
         .toString()
 
     private fun readRecord(path: Path): DesktopExamAttempt {
-        val json = JSONObject(Files.readString(path))
+        val stored = Files.readAllBytes(path)
+        val plaintext = try {
+            protector?.unprotect(stored) ?: stored.copyOf()
+        } finally {
+            stored.fill(0)
+        }
+        val jsonText = try {
+            require(plaintext.size <= MAX_DESKTOP_EXAM_ATTEMPT_BYTES) {
+                "Saved exam attempt exceeds the 900 KB snapshot limit."
+            }
+            plaintext.toString(Charsets.UTF_8)
+        } finally {
+            plaintext.fill(0)
+        }
+        val json = JSONObject(jsonText)
         require(json.optInt("formatVersion") == FORMAT_VERSION) { "Unsupported exam attempt format." }
         return DesktopExamAttempt(
             learnerId = json.getString("learnerId"),
@@ -181,16 +198,27 @@ class DesktopExamAttemptStore(private val root: Path) {
 
     private fun writeRecord(target: Path, value: String) {
         Files.createDirectories(target.parent)
-        val temporary = Files.createTempFile(target.parent, ".shadecode-exam-", ".tmp")
+        val plaintext = value.toByteArray(Charsets.UTF_8)
+        val stored = try {
+            protector?.protect(plaintext) ?: plaintext.copyOf()
+        } finally {
+            plaintext.fill(0)
+        }
         try {
-            Files.writeString(temporary, value)
+            require(stored.isNotEmpty()) { "Exam snapshot protection returned empty data." }
+            val temporary = Files.createTempFile(target.parent, ".shadecode-exam-", ".tmp")
             try {
-                Files.move(temporary, target, ATOMIC_MOVE, REPLACE_EXISTING)
-            } catch (_: AtomicMoveNotSupportedException) {
-                Files.move(temporary, target, REPLACE_EXISTING)
+                Files.write(temporary, stored)
+                try {
+                    Files.move(temporary, target, ATOMIC_MOVE, REPLACE_EXISTING)
+                } catch (_: AtomicMoveNotSupportedException) {
+                    Files.move(temporary, target, REPLACE_EXISTING)
+                }
+            } finally {
+                Files.deleteIfExists(temporary)
             }
         } finally {
-            Files.deleteIfExists(temporary)
+            stored.fill(0)
         }
     }
 
