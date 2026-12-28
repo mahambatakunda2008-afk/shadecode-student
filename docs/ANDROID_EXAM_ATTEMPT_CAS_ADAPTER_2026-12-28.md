@@ -2,7 +2,7 @@
 
 Date: 2026-12-28
 Branch: `feat/windows-kmp-foundation`
-Status: Android screen integration, manual sync, reconnect retry, explicit cloud restore, keep-local and keep-cloud conflict resolution are implemented in code. Room migration and Keep-cloud instrumentation verification are pending CI. Windows parity and recovery UI remain open.
+Status: Android and Windows Keep-cloud conflict resolution are implemented in code with platform-native atomic archive paths and stale-local-write guards. Current-head Android instrumentation and Windows store-test verification are pending CI. User-facing archive recovery UI remains open.
 
 ## What changed
 
@@ -68,8 +68,9 @@ The new current-head test adds a 12→13 archive migration check and a transacti
 
 ## Remaining gaps
 
-- **Windows Keep-cloud parity is not implemented.** The Android path now exists in code, but CI/emulator proof is pending. Windows needs an atomic versioned active+archive envelope and crash/restart tests before enabling the same action.
-- **Archive recovery UI is not implemented.** Android archive rows can be listed from Room, but a user-facing surface to inspect and restore a displaced local attempt remains open.
+- **Current-head verification is pending.** The latest Android transaction guard, Windows atomic active+archive record, coordinator/UI and regression tests must pass the Android instrumentation and Windows Native Foundation workflows before being treated as verified.
+- **Archive recovery UI is not implemented.** Android archive rows can be listed from Room and Windows exposes a local archive-list API, but a user-facing surface to inspect and safely restore a displaced local attempt remains open.
+- Windows archive storage is an additive optional field in the existing record format. A crash/restart regression test covers persistence after a successful Keep-cloud operation; broader failure-injection around atomic replacement remains desirable.
 - The coordinator targets the one active `exam_attempts` Room row. It does not synchronise the completed history table as a separate archive feed.
 - The cloud restore picker currently loads the RPC's first page (maximum 100 rows); pagination is not exposed by the server contract.
 - Physical two-device sync/conflict/restore acceptance remains required against a test Supabase environment.
