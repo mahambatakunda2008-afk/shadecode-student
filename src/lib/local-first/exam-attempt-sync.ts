@@ -221,10 +221,12 @@ export async function syncExamAttempts(
     let attempt = record.payload;
     if (!attempt.sync?.pendingOperation && !attempt.sync?.conflict && (attempt.sync?.serverRevision ?? 0) === 0) {
       const cloud = cloudByAttempt.get(attempt.attemptId);
-      if (cloud && isCloudAttempt(cloud.payload, userId, attempt.attemptId)) {
+      const cloudRevision = Number(cloud?.server_revision);
+      if (cloud && Number.isSafeInteger(cloudRevision) && cloudRevision >= 1 &&
+          isCloudAttempt(cloud.payload, userId, attempt.attemptId)) {
         await recordAttemptConflict(userId, attempt.attemptId, {
           status: "conflict",
-          serverRevision: Number(cloud.server_revision),
+          serverRevision: cloudRevision,
           cloudSnapshot: {
             attemptId: cloud.attempt_id,
             deviceId: cloud.last_device_id,
