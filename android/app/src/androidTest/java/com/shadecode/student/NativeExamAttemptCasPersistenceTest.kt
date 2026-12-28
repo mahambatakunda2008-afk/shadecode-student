@@ -68,7 +68,7 @@ class NativeExamAttemptCasPersistenceTest {
                     submissionPending, currentQuestionIndex, reportJson
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """.trimIndent(),
-                arrayOf(
+                arrayOf<Any?>(
                     legacyAccount,
                     legacyAttempt,
                     "Mathematics",
@@ -108,7 +108,7 @@ class NativeExamAttemptCasPersistenceTest {
                     answersJson, reportJson, completedAt
                 ) VALUES (?, ?, ?, ?, ?, ?, ?)
                 """.trimIndent(),
-                arrayOf(
+                arrayOf<Any?>(
                     "completed-history-11",
                     "Computer Science",
                     """{"title":"Theory Paper"}""",
