@@ -56,13 +56,14 @@ class LlamaCppRuntime(context: Context) : NativeLocalModelRuntime {
         }
     }
 
-    override suspend fun unload(modelId: String) = withContext(Dispatchers.IO) {
+    override suspend fun unload(modelId: String): Unit = withContext(Dispatchers.IO) {
         if (closed.get()) return@withContext
         synchronized(nativeLock) {
             try {
                 if (nativeIsLoaded()) nativeUnload()
             } catch (failure: Exception) {
                 Log.w(TAG, "Native model unload failed", failure)
+                Unit
             }
         }
     }
