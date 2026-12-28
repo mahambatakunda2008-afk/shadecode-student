@@ -12,6 +12,14 @@ internal class DesktopExamAttemptCasCoordinator(
     private val api: DesktopNativeExamApi,
     private val deviceId: String = defaultDeviceId(),
 ) {
+    data class CloudAttemptPreview(
+        val attemptId: String,
+        val serverRevision: Long,
+        val status: String,
+        val subject: String,
+        val updatedAt: String,
+    )
+
     sealed interface Outcome {
         data class Synced(val serverRevision: Long, val followUpPending: Boolean) : Outcome
         data class Conflict(val serverRevision: Long) : Outcome
