@@ -35,6 +35,7 @@ internal fun DesktopExamSimulation(
     subjects: List<DesktopSubject>,
     api: DesktopNativeExamApi?,
     store: DesktopExamAttemptStore,
+    cloudSyncReady: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
     var attempts by remember(learnerId, store) { mutableStateOf<List<DesktopExamAttempt>>(emptyList()) }
@@ -46,6 +47,8 @@ internal fun DesktopExamSimulation(
     var notice by remember(learnerId) { mutableStateOf<String?>(null) }
     val latestAnswers by rememberUpdatedState(answers)
     val latestSelected by rememberUpdatedState(selected)
+    val casCoordinator = remember(api, store) { api?.let { DesktopExamAttemptCasCoordinator(store, it) } }
+    var cloudAttempts by remember(learnerId) { mutableStateOf<List<DesktopExamAttemptCasCoordinator.CloudAttemptPreview>>(emptyList()) }
 
     suspend fun refreshAttempts() {
         attempts = withContext(Dispatchers.IO) { store.list(learnerId) }
@@ -144,6 +147,91 @@ internal fun DesktopExamSimulation(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.secondary,
         )
+        if (api != null && !cloudSyncReady) {
+            Text(
+                "Cross-device exam sync and cloud restore are prepared but locked until the exam-attempt database migration is approved and applied.",
+                color = MaterialTheme.colorScheme.secondary,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        if (api != null && cloudSyncReady && casCoordinator != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(enabled = !busy, onClick = {
+                    busy = true
+                    error = null
+                    scope.launch {
+                        try {
+                            cloudAttempts = casCoordinator.listCloudAttempts(learnerId)
+                            notice = if (cloudAttempts.isEmpty()) "No cloud-only exam attempts were found."
+                                else "Cloud attempts refreshed."
+                        } catch (failure: Exception) {
+                            error = failure.message ?: "Could not load cloud attempts."
+                        } finally { busy = false }
+                    }
+                }) { Text("Find cloud attempts") }
+                if (selected != null) {
+                    Button(enabled = !busy, onClick = {
+                        busy = true
+                        error = null
+                        scope.launch {
+                            try {
+                                when (val outcome = casCoordinator.syncCurrent(learnerId, selected!!.attemptId)) {
+                                    is DesktopExamAttemptCasCoordinator.Outcome.Synced -> {
+                                        selected = store.get(learnerId, selected!!.attemptId)
+                                        refreshAttempts()
+                                        notice = "Exam attempt synced at cloud revision ${outcome.serverRevision}."
+                                    }
+                                    is DesktopExamAttemptCasCoordinator.Outcome.Conflict ->
+                                        notice = "A newer cloud copy exists. Review the conflict before choosing which copy to keep."
+                                    is DesktopExamAttemptCasCoordinator.Outcome.QueuedForRetry ->
+                                        notice = "Sync is queued. Your local answers remain safe."
+                                    DesktopExamAttemptCasCoordinator.Outcome.AlreadyInConflict ->
+                                        notice = "Resolve the existing conflict before syncing again."
+                                    DesktopExamAttemptCasCoordinator.Outcome.NoLocalAttempt ->
+                                        notice = "No local attempt is available to sync."
+                                }
+                            } catch (failure: Exception) {
+                                error = failure.message ?: "Could not sync this attempt."
+                            } finally { busy = false }
+                        }
+                    }) { Text("Sync this attempt") }
+                }
+            }
+            cloudAttempts.forEach { preview ->
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(preview.subject, style = MaterialTheme.typography.titleMedium)
+                        Text("${preview.status} · cloud revision ${preview.serverRevision}",
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                    Button(enabled = !busy && selected == null, onClick = {
+                        busy = true
+                        error = null
+                        scope.launch {
+                            try {
+                                val restored = casCoordinator.restoreCloudAttempt(learnerId, preview.attemptId)
+                                if (!restored) {
+                                    notice = "A local copy already exists. It was not overwritten."
+                                } else {
+                                    refreshAttempts()
+                                    selected = store.get(learnerId, preview.attemptId)
+                                    answers = selected?.let { snapshot ->
+                                        val json = JSONObject(snapshot.answersJson)
+                                        buildMap {
+                                            val keys = json.keys()
+                                            while (keys.hasNext()) { val key = keys.next(); put(key, json.optString(key)) }
+                                        }
+                                    } ?: emptyMap()
+                                    notice = "Cloud attempt restored to this device."
+                                }
+                            } catch (failure: Exception) {
+                                error = failure.message ?: "Could not restore this cloud attempt."
+                            } finally { busy = false }
+                        }
+                    }) { Text("Restore") }
+                }
+            }
+        }
         if (api == null) {
             Text("Exam services are not configured for this Windows session.", color = MaterialTheme.colorScheme.error)
         } else if (selected == null) {
