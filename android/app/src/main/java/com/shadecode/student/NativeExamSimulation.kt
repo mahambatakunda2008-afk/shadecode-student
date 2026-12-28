@@ -1,5 +1,7 @@
 package com.shadecode.student
 
+import android.net.ConnectivityManager
+import android.net.Network
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -161,6 +163,21 @@ fun NativeExamSimulationScreen(
         examHistory = withContext(Dispatchers.IO) { NativeDatabase.get(context, session.userId).examHistory().recent() }
         attemptRestored = true
         if (saved != null) syncExamAttemptNow()
+    }
+
+    // Retry the durable CAS operation when Android reports a network return.
+    DisposableEffect(session.userId) {
+        val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                scope.launch {
+                    delay(750L)
+                    if (attemptRestored) syncExamAttemptNow()
+                }
+            }
+        }
+        runCatching { connectivity.registerDefaultNetworkCallback(callback) }
+        onDispose { runCatching { connectivity.unregisterNetworkCallback(callback) } }
     }
 
     LaunchedEffect(session.userId, report) {
