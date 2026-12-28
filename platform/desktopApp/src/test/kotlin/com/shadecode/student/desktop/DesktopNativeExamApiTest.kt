@@ -88,6 +88,33 @@ class DesktopNativeExamApiTest {
         assertEquals(payload.toString(), body.getJSONObject("p_payload").toString())
     }
 
+    @Test
+    fun cloudAttemptDiscoveryUsesAuthenticatedOwnerScopedRpcAndRefreshesOnce() = runBlocking {
+        val session = FakeSession()
+        val rows = JSONArray().put(
+            JSONObject()
+                .put("attempt_id", "attempt-cloud")
+                .put("server_revision", 7)
+                .put("status", "active")
+                .put("updated_at", "2026-12-28T09:00:00Z")
+                .put("payload", JSONObject().put("subject", "Mathematics"))
+        ).toString()
+        val transport = FakeTransport(
+            DesktopNativeExamHttpResponse(401, """{"message":"expired"}"""),
+            DesktopNativeExamHttpResponse(200, rows),
+        )
+        val api = DesktopNativeExamApi("https://example.supabase.co", "public-anon-key", session, transport)
+
+        val result = api.loadMyExamAttemptSnapshots("learner-1")
+
+        assertEquals(1, result.length())
+        assertEquals("attempt-cloud", result.getJSONObject(0).getString("attempt_id"))
+        assertEquals(1, session.refreshCount)
+        assertEquals(listOf("access-1", "access-2"), transport.tokens)
+        assertTrue(transport.uri.all { it.path.endsWith("/rest/v1/rpc/get_my_exam_attempts") })
+        assertEquals("{}", transport.bodies.last())
+    }
+
     private fun paperResponse(): String {
         val questions = JSONArray()
         repeat(5) { index ->
