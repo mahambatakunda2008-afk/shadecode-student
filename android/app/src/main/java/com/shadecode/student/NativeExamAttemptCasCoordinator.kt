@@ -192,11 +192,13 @@ object NativeExamAttemptCasCoordinator {
             val revision = state.serverRevision
             require(revision > 0L) { "The cloud conflict has no valid server revision." }
 
-            val cloud = JSONObject(expectedCloud)
-            val cloudAttemptId = cloud.optString("attemptId")
-            val cloudUserId = cloud.optString("userId")
-            val status = cloud.optString("status")
-            require(cloudUserId == session.userId && cloudAttemptId == attemptId) {
+            val cloudEnvelope = JSONObject(expectedCloud)
+            val hasPayloadEnvelope = cloudEnvelope.optJSONObject("payload") != null
+            val cloud = cloudEnvelope.optJSONObject("payload") ?: cloudEnvelope
+            val cloudAttemptId = cloud.optString("attemptId", cloudEnvelope.optString("attemptId"))
+            val cloudUserId = cloud.optString("userId", cloudEnvelope.optString("user_id", cloudEnvelope.optString("userId")))
+            val status = cloud.optString("status", cloudEnvelope.optString("status"))
+            require(cloudAttemptId == attemptId && (cloudUserId == session.userId || (hasPayloadEnvelope && cloudUserId.isBlank()))) {
                 "The saved cloud conflict does not belong to this learner and attempt."
             }
             require(status == "active" || status == "submitted") {
