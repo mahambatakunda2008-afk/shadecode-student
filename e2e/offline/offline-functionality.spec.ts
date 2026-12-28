@@ -310,6 +310,9 @@ test("lesson quiz: answers survive offline reload and verify after reconnect", a
 test("lesson quiz: retake creates a fresh attempt without losing the previous result", async ({ page }) => {
   test.setTimeout(240_000);
   await signIn(page);
+  // The signed-in QA learner may have the optional study-feedback prompt queued.
+  // Dismiss it so its fixed overlay cannot intercept quiz controls during this flow.
+  await page.getByRole("button", { name: "Maybe later" }).click({ timeout: 2_000 }).catch(() => undefined);
   await installOfflineLessonFixture(page);
   const observedAttemptIds = new Set<string>();
   const observedHistoryIds = new Set<string>();
