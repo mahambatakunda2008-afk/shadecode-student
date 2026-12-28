@@ -45,6 +45,7 @@ internal fun DesktopExamSimulation(
     var busy by remember(learnerId) { mutableStateOf(false) }
     var error by remember(learnerId) { mutableStateOf<String?>(null) }
     var notice by remember(learnerId) { mutableStateOf<String?>(null) }
+    var archivedAttempts by remember(learnerId, store) { mutableStateOf<List<DesktopExamAttemptArchive>>(emptyList()) }
     val latestAnswers by rememberUpdatedState(answers)
     val latestSelected by rememberUpdatedState(selected)
     val casCoordinator = remember(api, store) { api?.let { DesktopExamAttemptCasCoordinator(store, it) } }
@@ -74,6 +75,11 @@ internal fun DesktopExamSimulation(
     LaunchedEffect(learnerId, store) {
         runCatching { refreshAttempts() }
             .onFailure { error = it.message ?: "Could not load saved exam attempts." }
+    }
+
+    LaunchedEffect(selected?.attemptId, store) {
+        val current = selected
+        archivedAttempts = if (current == null) emptyList() else withContext(Dispatchers.IO) { store.listConflictArchives(learnerId, current.attemptId) }
     }
 
     LaunchedEffect(selected?.attemptId, selected?.deadlineEpochMillis, selected?.status) {
@@ -258,6 +264,35 @@ internal fun DesktopExamSimulation(
                         } finally { busy = false }
                     }
                 }) { Text("Keep cloud version") }
+            }
+            if (archivedAttempts.isNotEmpty()) {
+                Text("Recovered exam history", style = MaterialTheme.typography.titleMedium)
+                Text("Archived answers stay untouched. Recovery creates a separate local attempt and does not replace the current cloud version.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                archivedAttempts.forEach { archive ->
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Archived local attempt", style = MaterialTheme.typography.bodyMedium)
+                            Text("Cloud revision " + archive.cloudServerRevision, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Button(enabled = !busy, onClick = {
+                            busy = true; error = null
+                            scope.launch {
+                                try {
+                                    val recovered = withContext(Dispatchers.IO) { store.restoreArchiveAsCopy(learnerId, archive.attemptId, archive.archiveId) }
+                                    if (recovered == null) notice = "That archive is no longer available. No attempt was changed."
+                                    else {
+                                        refreshAttempts(); selected = recovered
+                                        val json = JSONObject(recovered.answersJson)
+                                        answers = buildMap { val keys = json.keys(); while (keys.hasNext()) { val key = keys.next(); put(key, json.optString(key)) } }
+                                        remainingSeconds = recovered.remainingSeconds
+                                        notice = "Archived work recovered as a separate local attempt. The cloud attempt was not changed."
+                                    }
+                                } catch (failure: Exception) { error = failure.message ?: "Could not recover the archived attempt." }
+                                finally { busy = false }
+                            }
+                        }) { Text("Recover as separate attempt") }
+                    }
+                }
             }
             cloudAttempts.forEach { preview ->
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
