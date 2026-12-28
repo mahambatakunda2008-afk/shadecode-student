@@ -40,6 +40,18 @@ describe("local exam attempt contract", () => {
     expect(attempt.seconds).toBeLessThanOrEqual(attempt.totalSeconds);
   });
 
+  it("creates a durable revision-zero sync operation for a new attempt", async () => {
+    mocks.upsert.mockImplementation(async (input: { mergePayload: (existing: LocalExamAttempt | null) => LocalExamAttempt }) => ({
+      id: "exam_attempt:user-1:exam:test-1",
+      userId: "user-1",
+      payload: input.mergePayload(null),
+    }));
+    const saved = await saveExamAttempt("user-1", validAttempt());
+    expect(saved.payload.sync?.serverRevision).toBe(0);
+    expect(saved.payload.sync?.pendingOperation?.baseServerRevision).toBe(0);
+    expect(saved.payload.sync?.pendingOperation?.operationId).toMatch(/^[0-9a-f-]{36}$/i);
+  });
+
   it("stores answers independently from generated questions", () => {
     const attempt = validAttempt();
     attempt.answers = [{ questionId: 1, answer: "2", timeSpent: 7 }];
