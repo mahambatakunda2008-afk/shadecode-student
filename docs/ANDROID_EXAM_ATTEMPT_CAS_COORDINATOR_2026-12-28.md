@@ -22,13 +22,13 @@ The Android Exam Simulation screen uses the Room-backed attempt store and the au
 All six tracked GitHub Actions workflows passed:
 
 - Android App: unit tests passed; Android instrumentation test sources compiled; debug APK built; ARMv7 runtime packaged; signed release APK and Play Store AAB built and signature/package metadata verified.
-- Android emulator smoke test: debug APK installed and launched on a Pixel 6 emulator; instrumentation report upload step completed.
+- Android emulator workflow: debug APK installed and launched on a Pixel 6 emulator, then `connectedDebugAndroidTest` executed 28 instrumentation tests successfully. This includes the three new CAS persistence tests: migration schema/index creation, refusal to overwrite an existing local attempt during cloud restore, and persistence of the operation UUID/base revision/payload across database reopen.
 - Windows Native Foundation: shared Kotlin tests, Windows local learning storage tests, desktop compilation, MSI/EXE packaging, and CI-only MSIX install/launch/uninstall passed.
 - Windows Store MSIX package: unsigned Store package built and validated.
 - Windows Sherpa-ONNX TTS runtime spike passed.
 - General CI passed.
 
-**Verification boundary:** the Android instrumentation test sources compile, but the workflow does not currently execute the three new Room instrumentation test methods. The separate emulator workflow verifies installation and launch, not those test assertions. The instrumentation test report upload step is not proof that these specific tests ran. A dedicated connected instrumentation-test execution remains required.
+**Verification boundary:** the emulator job log explicitly records `connectedDebugAndroidTest`, “Starting 28 tests”, “Finished 28 tests”, and `BUILD SUCCESSFUL`. The Room CAS persistence tests therefore executed in CI. This does not replace a real two-device sync/conflict/restore acceptance test against a test Supabase environment.
 
 ## Boundaries still open
 
