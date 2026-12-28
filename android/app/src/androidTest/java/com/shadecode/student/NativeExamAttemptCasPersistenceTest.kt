@@ -19,7 +19,7 @@ import java.util.UUID
 @RunWith(AndroidJUnit4::class)
 class NativeExamAttemptCasPersistenceTest {
     @Test
-    fun versionElevenToTwelveMigrationPreservesActiveAndCompletedAttemptsAndCreatesCasState() {
+    fun versionElevenToThirteenMigrationPreservesAttemptsAndCasStateAndCreatesRecoveryArchive() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val name = "exam-cas-migration-${UUID.randomUUID()}.db"
         val configuration = SupportSQLiteOpenHelper.Configuration.builder(context)
@@ -120,6 +120,18 @@ class NativeExamAttemptCasPersistenceTest {
             )
 
             NativeDatabase.MIGRATION_11_12.migrate(db)
+            val localConflict = """{"attemptId":"$legacyAttempt","answersJson":"{\\"q1\\":\\"local\\"}"}"""
+            val cloudConflict = """{"attemptId":"$legacyAttempt","answersJson":"{\\"q1\\":\\"cloud\\"}"}"""
+            db.execSQL(
+                """
+                INSERT INTO exam_attempt_sync_state (
+                    accountId, attemptId, serverRevision, operationId, baseServerRevision,
+                    pendingStatus, pendingPayloadJson, localConflictJson, cloudConflictJson, updatedAt
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """.trimIndent(),
+                arrayOf<Any?>(legacyAccount, legacyAttempt, 9L, null, null, null, null, localConflict, cloudConflict, legacySavedAt),
+            )
+            NativeDatabase.MIGRATION_12_13.migrate(db)
 
             db.query(
                 "SELECT attemptId, subject, paperJson, questionsJson, answersJson, secondsLeft, taking, savedAt, deadlineMillis, submissionPending, currentQuestionIndex, reportJson FROM exam_attempts WHERE accountId = ?",
@@ -171,6 +183,36 @@ class NativeExamAttemptCasPersistenceTest {
                     while (cursor.moveToNext()) add(cursor.getString(index))
                 }
                 assertTrue(names.contains("index_exam_attempt_sync_state_updatedAt"))
+            }
+            db.query(
+                "SELECT serverRevision, localConflictJson, cloudConflictJson FROM exam_attempt_sync_state WHERE accountId = ? AND attemptId = ?",
+                arrayOf(legacyAccount, legacyAttempt),
+            ).use { cursor ->
+                assertTrue("The existing CAS conflict must survive the archive migration.", cursor.moveToFirst())
+                assertEquals(9L, cursor.getLong(cursor.getColumnIndexOrThrow("serverRevision")))
+                assertEquals(localConflict, cursor.getString(cursor.getColumnIndexOrThrow("localConflictJson")))
+                assertEquals(cloudConflict, cursor.getString(cursor.getColumnIndexOrThrow("cloudConflictJson")))
+            }
+            db.query("PRAGMA table_info(exam_attempt_conflict_archive)").use { cursor ->
+                val columns = buildList {
+                    val index = cursor.getColumnIndex("name")
+                    while (cursor.moveToNext()) add(cursor.getString(index))
+                }
+                assertEquals(
+                    listOf("archiveId", "accountId", "attemptId", "localAttemptJson", "cloudServerRevision", "archivedAt", "resolution"),
+                    columns,
+                )
+            }
+            db.query("PRAGMA index_list(exam_attempt_conflict_archive)").use { cursor ->
+                val names = buildList {
+                    val index = cursor.getColumnIndex("name")
+                    while (cursor.moveToNext()) add(cursor.getString(index))
+                }
+                assertTrue(names.contains("index_exam_attempt_conflict_archive_accountId_attemptId_archivedAt"))
+            }
+            db.query("SELECT COUNT(*) AS count FROM exam_attempt_conflict_archive").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(0, cursor.getInt(cursor.getColumnIndexOrThrow("count")))
             }
         } finally {
             helper.close()
