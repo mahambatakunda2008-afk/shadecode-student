@@ -310,9 +310,6 @@ test("lesson quiz: answers survive offline reload and verify after reconnect", a
 test("lesson quiz: retake creates a fresh attempt without losing the previous result", async ({ page }) => {
   test.setTimeout(240_000);
   await signIn(page);
-  // The signed-in QA learner may have the optional study-feedback prompt queued.
-  // Dismiss it so its fixed overlay cannot intercept quiz controls during this flow.
-  await page.getByRole("button", { name: "Maybe later" }).click({ timeout: 2_000 }).catch(() => undefined);
   await installOfflineLessonFixture(page);
   const observedAttemptIds = new Set<string>();
   const observedHistoryIds = new Set<string>();
@@ -347,6 +344,15 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
   );
   if (!found.href) throw new Error(found.candidates ? `REQUIRED QUIZ RETAKE FIXTURE MISSING: checked ${found.candidates} saved lesson(s): ${found.skipped.join(", ")}` : "REQUIRED QUIZ RETAKE FIXTURE MISSING: the E2E learner has no saved lesson.");
   await page.goto(`${found.href}/quiz`, { waitUntil: "domcontentloaded" });
+
+  // The feedback prompt is mounted asynchronously after navigation. Dismiss it
+  // here, after it has had a chance to appear, before any quiz control is clicked.
+  // It is optional UI and must not become a Playwright pointer-interception failure.
+  const feedbackDismiss = page.getByRole("button", { name: "Maybe later" });
+  await feedbackDismiss.waitFor({ state: "visible", timeout: 8_000 }).then(
+    () => feedbackDismiss.click({ timeout: 5_000 }),
+    () => undefined,
+  );
 
   const answerGroup = page.getByRole("radiogroup", { name: "Answer options" });
   const completed = page.getByText("Quiz Complete");
