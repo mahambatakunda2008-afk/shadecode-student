@@ -131,6 +131,7 @@ export default function ExamAttemptLocalBridge({ children, subject = "", topic =
   const [userId, setUserId] = useState<string | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [hydrated, setHydrated] = useState(false);
+  const [hydratedUserId, setHydratedUserId] = useState<string | null>(null);
   const [syncConflicts, setSyncConflicts] = useState<LocalExamAttempt[]>([]);
   const [resolvingConflict, setResolvingConflict] = useState<string | null>(null);
   useEffect(() => {
@@ -152,8 +153,10 @@ export default function ExamAttemptLocalBridge({ children, subject = "", topic =
 
   useEffect(() => {
     if (!authReady) return;
-    if (!userId) { setHydrated(true); return; }
+    if (!userId) { setHydrated(true); setHydratedUserId(null); setSyncConflicts([]); return; }
     let cancelled = false;
+    setHydrated(false);
+    setSyncConflicts([]);
     const hydrate = async () => {
       try {
         const key = `${LEGACY_KEY}:${userId}`;
@@ -179,14 +182,14 @@ export default function ExamAttemptLocalBridge({ children, subject = "", topic =
           if (seeded) { const legacy = JSON.stringify(seeded); try { localStorage.setItem(key, legacy); } catch { /* IndexedDB is the primary recovery store. */ } await saveExamAttempt(userId, toAttempt(seeded, userId)); }
         }
       } catch { /* Local recovery is best-effort and must never make the route hang. */ }
-      finally { if (!cancelled) setHydrated(true); }
+      finally { if (!cancelled) { setHydrated(true); setHydratedUserId(userId); } }
     };
     void hydrate();
     return () => { cancelled = true; };
   }, [authReady, count, level, subject, topic, userId]);
 
   useEffect(() => {
-    if (!authReady || !hydrated || !userId || typeof window === "undefined") return;
+    if (!authReady || !hydrated || !userId || hydratedUserId !== userId || typeof window === "undefined") return;
     let active = true;
     let syncing = false;
     const sync = async () => {
@@ -214,7 +217,7 @@ export default function ExamAttemptLocalBridge({ children, subject = "", topic =
     const retryInterval = window.setInterval(() => { void sync(); }, 30000);
     void sync();
     return () => { active = false; window.removeEventListener("online", onOnline); window.clearInterval(retryInterval); };
-  }, [authReady, hydrated, userId]);
+  }, [authReady, hydrated, hydratedUserId, userId]);
 
   const resolveConflict = async (attemptId: string, choice: "keep-local" | "use-cloud") => {
     if (!userId || resolvingConflict) return;
@@ -241,9 +244,9 @@ export default function ExamAttemptLocalBridge({ children, subject = "", topic =
 
   if (!hydrated) return null;
   return <>
-    {syncConflicts.length > 0 && (
+    {syncConflicts.filter((attempt) => attempt.userId === userId).length > 0 && (
       <section aria-label="Exam attempt sync conflicts" className="mx-auto mb-4 w-full max-w-5xl space-y-3 px-3 sm:px-4">
-        {syncConflicts.map((attempt) => {
+        {syncConflicts.filter((attempt) => attempt.userId === userId).map((attempt) => {
           const conflict = attempt.sync?.conflict;
           if (!conflict) return null;
           const cloudSubmitted = conflict.cloudSnapshot?.status === "submitted";
