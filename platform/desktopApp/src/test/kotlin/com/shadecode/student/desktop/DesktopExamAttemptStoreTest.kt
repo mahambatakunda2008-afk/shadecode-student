@@ -65,6 +65,63 @@ class DesktopExamAttemptStoreTest {
     }
 
     @Test
+    fun pendingCasOperationSurvivesReopenAndRetryReusesExactPayload() = withTempDirectory { root ->
+        val firstStore = DesktopExamAttemptStore(root)
+        val payload = org.json.JSONObject()
+            .put("userId", "learner-a")
+            .put("attemptId", "attempt-1")
+            .put("status", "active")
+            .put("answersJson", """{"q1":"first answer"}""")
+        runBlocking {
+            firstStore.save(activeAttempt())
+            val staged = firstStore.stageSync("learner-a", "attempt-1", "active", payload)
+            val reopened = DesktopExamAttemptStore(root)
+            val retry = reopened.stageSync(
+                "learner-a", "attempt-1", "active",
+                payload.put("answersJson", """{"q1":"newer answer"}"""),
+            )
+            assertEquals(staged.operationId, retry.operationId)
+            assertEquals(staged.baseServerRevision, retry.baseServerRevision)
+            assertEquals("""{"q1":"first answer"}""", retry.payload.getString("answersJson"))
+            assertTrue(reopened.acknowledgeSync("learner-a", "attempt-1", staged.operationId, 1))
+            val saved = reopened.get("learner-a", "attempt-1")!!
+            assertEquals(1L, saved.serverRevision)
+            assertNull(saved.pendingOperationId)
+        }
+    }
+
+    @Test
+    fun conflictKeepsBothSnapshotsAndExplicitRebaseUsesFreshOperation() = withTempDirectory { root ->
+        val store = DesktopExamAttemptStore(root)
+        runBlocking {
+            store.save(activeAttempt())
+            val payload = org.json.JSONObject()
+                .put("userId", "learner-a")
+                .put("attemptId", "attempt-1")
+                .put("status", "active")
+                .put("answersJson", """{"q1":"local"}""")
+            val original = store.stageSync("learner-a", "attempt-1", "active", payload)
+            val cloud = org.json.JSONObject()
+                .put("status", "active")
+                .put("payload", org.json.JSONObject().put("answersJson", """{"q1":"cloud"}"""))
+            store.recordSyncConflict("learner-a", "attempt-1", cloud, 4)
+            val conflicted = store.get("learner-a", "attempt-1")!!
+            assertNotNull(conflicted.localConflictJson)
+            assertEquals("cloud", org.json.JSONObject(conflicted.cloudConflictJson!!).getJSONObject("payload")
+                .getJSONObject("answersJson").getString("q1"))
+
+            val rebased = store.rebaseLocalAfterConflict("learner-a", "attempt-1", "active", payload)
+            assertTrue(rebased.operationId != original.operationId)
+            assertEquals(4L, rebased.baseServerRevision)
+            assertTrue(store.acknowledgeSync("learner-a", "attempt-1", rebased.operationId, 5))
+            val resolved = store.get("learner-a", "attempt-1")!!
+            assertEquals(5L, resolved.serverRevision)
+            assertNull(resolved.localConflictJson)
+            assertNull(resolved.cloudConflictJson)
+        }
+    }
+
+    @Test
     fun attemptsAreIsolatedByLearner() = withTempDirectory { root ->
         runBlocking {
             val store = DesktopExamAttemptStore(root)
