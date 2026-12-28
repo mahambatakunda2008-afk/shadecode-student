@@ -38,7 +38,9 @@ export async function GET(req: Request) {
       console.error("[exam-attempt-sync] Cloud restore failed:", rpcError.message);
       return NextResponse.json({ error: "Exam attempt cloud sync is not available yet." }, { status: 503 });
     }
-    return NextResponse.json({ attempts: Array.isArray(data) ? data : [] });
+    return NextResponse.json({ attempts: Array.isArray(data) ? data : [] }, {
+      headers: { "Cache-Control": "private, no-store" },
+    });
   } catch (error) {
     console.error("[exam-attempt-sync] GET failed:", error);
     return NextResponse.json({ error: "Could not load cloud exam attempts." }, { status: 500 });
@@ -88,7 +90,7 @@ export async function POST(req: Request) {
     if (!data || typeof data !== "object" || !["accepted", "already-applied", "conflict"].includes(data.status)) {
       return NextResponse.json({ error: "The sync service returned an invalid response." }, { status: 502 });
     }
-    return NextResponse.json(data);
+    return NextResponse.json(data, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("[exam-attempt-sync] POST failed:", error);
     return NextResponse.json({ error: "Could not sync this exam attempt." }, { status: 500 });
