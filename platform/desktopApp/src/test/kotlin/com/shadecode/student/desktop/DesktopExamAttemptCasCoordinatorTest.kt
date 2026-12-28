@@ -74,6 +74,58 @@ class DesktopExamAttemptCasCoordinatorTest {
         }
     }
 
+    @Test
+    fun cloudCatalogueAndRestoreValidateSnapshotAndNeverOverwriteLocalAnswers() = withTempDirectory { root ->
+        runBlocking {
+            val store = DesktopExamAttemptStore(root)
+            val cloudPayload = JSONObject()
+                .put("userId", "learner-a")
+                .put("attemptId", "cloud-attempt")
+                .put("status", "active")
+                .put("subject", "Physics")
+                .put("paperJson", """{"paperId":"11111111-1111-4111-8111-111111111111"}""")
+                .put("questionsJson", """[{"id":"q1","question":"Explain the principle of conservation of energy.","marks":2}]""")
+                .put("answersJson", """{"q1":"energy is conserved"}""")
+                .put("secondsLeft", 300)
+                .put("taking", true)
+                .put("savedAt", 1_000)
+                .put("deadlineMillis", System.currentTimeMillis() + 300_000)
+                .put("currentQuestionIndex", 0)
+                .put("reportJson", JSONObject.NULL)
+            val cloudRow = JSONObject()
+                .put("user_id", "learner-a")
+                .put("attempt_id", "cloud-attempt")
+                .put("server_revision", 7)
+                .put("status", "active")
+                .put("payload", cloudPayload)
+                .put("updated_at", "2026-12-28T09:00:00Z")
+            val response = org.json.JSONArray().put(cloudRow).toString()
+            val transport = FakeTransport(
+                DesktopNativeExamHttpResponse(200, response),
+                DesktopNativeExamHttpResponse(200, response),
+            )
+            val api = DesktopNativeExamApi("https://example.supabase.co", "anon", FakeSession(), transport)
+            val coordinator = DesktopExamAttemptCasCoordinator(store, api, "windows-test-device")
+
+            val previews = coordinator.listCloudAttempts("learner-a")
+            assertEquals(1, previews.size)
+            assertEquals("cloud-attempt", previews.single().attemptId)
+            assertEquals(7L, previews.single().serverRevision)
+
+            assertTrue(coordinator.restoreCloudAttempt("learner-a", "cloud-attempt"))
+            val restored = store.get("learner-a", "cloud-attempt")!!
+            assertEquals(7L, restored.serverRevision)
+            assertEquals("Physics", restored.subject)
+            assertEquals("energy is conserved", JSONObject(restored.answersJson).getString("q1"))
+
+            val localEdit = restored.copy(answersJson = """{"q1":"local learner edit"}""")
+            store.save(localEdit)
+            assertEquals(false, coordinator.restoreCloudAttempt("learner-a", "cloud-attempt"))
+            assertEquals("local learner edit", JSONObject(store.get("learner-a", "cloud-attempt")!!.answersJson)
+                .getString("q1"))
+        }
+    }
+
     private fun activeAttempt() = DesktopExamAttempt(
         learnerId = "learner-a",
         attemptId = "attempt-1",
