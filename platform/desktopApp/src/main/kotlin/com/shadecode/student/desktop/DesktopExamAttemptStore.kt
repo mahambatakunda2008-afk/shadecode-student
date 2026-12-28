@@ -80,7 +80,7 @@ class DesktopExamAttemptStore(private val root: Path) {
                 attempt.status == DesktopExamAttempt.Status.SUBMITTED) {
                 "A submitted attempt is terminal and cannot be reopened."
             }
-            val saved = attempt.copy(revision = maxOf(attempt.revision, (previous?.revision ?: -1L) + 1L))
+            val saved = attempt.copy(revision = maxOf(attempt.revision, (previous?.revision ?: 0L) + 1L))
             writeRecord(path, encode(saved))
             saved
         }
