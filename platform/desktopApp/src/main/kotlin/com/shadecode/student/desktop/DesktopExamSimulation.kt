@@ -197,6 +197,35 @@ internal fun DesktopExamSimulation(
                     }) { Text("Sync this attempt") }
                 }
             }
+            selected?.takeIf { it.localConflictJson != null && it.cloudConflictJson != null }?.let { conflicted ->
+                Text(
+                    "This attempt has different local and cloud versions. Keeping this device's copy will create a new cloud revision; the cloud copy will be replaced only after the server accepts it.",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Button(enabled = !busy, onClick = {
+                    busy = true
+                    error = null
+                    scope.launch {
+                        try {
+                            when (val outcome = casCoordinator.keepLocalAfterConflict(learnerId, conflicted.attemptId)) {
+                                is DesktopExamAttemptCasCoordinator.Outcome.Synced -> {
+                                    selected = store.get(learnerId, conflicted.attemptId)
+                                    refreshAttempts()
+                                    notice = "Your local copy was accepted at cloud revision ${outcome.serverRevision}."
+                                }
+                                is DesktopExamAttemptCasCoordinator.Outcome.Conflict ->
+                                    notice = "The cloud changed again. Both versions remain available for review."
+                                is DesktopExamAttemptCasCoordinator.Outcome.QueuedForRetry ->
+                                    notice = "The keep-local operation is saved and will need a retry."
+                                else -> notice = "The conflict could not be resolved yet."
+                            }
+                        } catch (failure: Exception) {
+                            error = failure.message ?: "Could not resolve the exam conflict."
+                        } finally { busy = false }
+                    }
+                }) { Text("Keep this device's copy") }
+            }
             cloudAttempts.forEach { preview ->
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(modifier = Modifier.weight(1f)) {
