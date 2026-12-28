@@ -345,6 +345,24 @@ class NativeExamAttemptCasPersistenceTest {
                 assertEquals("local answer", JSONObject(db.examAttempts().get(account)!!.answersJson).getString("q1"))
                 assertTrue(db.examAttemptConflictArchive().forAccount(account).isEmpty())
 
+                // A concurrent learner save after the coordinator captured its
+                // archive snapshot must win. Keep-cloud must refuse to discard it.
+                db.examAttempts().save(local.copy(answersJson = """{"q1":"newer local answer"}""", savedAt = 3500))
+                assertFalse(
+                    db.examAttemptResolution().keepCloud(
+                        account, attemptId, revision, localPayload, cloudPayload,
+                        archive(), cloud, 3600,
+                    ),
+                )
+                assertEquals(
+                    "newer local answer",
+                    JSONObject(db.examAttempts().get(account)!!.answersJson).getString("q1"),
+                )
+                assertTrue(db.examAttemptConflictArchive().forAccount(account).isEmpty())
+
+                // With the original captured local version restored, the exact
+                // cloud conflict can be resolved and the displaced work archived.
+                db.examAttempts().save(local)
                 assertTrue(
                     db.examAttemptResolution().keepCloud(
                         account, attemptId, revision, localPayload, cloudPayload,
