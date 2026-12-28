@@ -114,12 +114,18 @@ object NativeExamAttemptCasCoordinator {
                         val serverRevision = response.optLong("serverRevision", operation.baseServerRevision)
                             .coerceAtLeast(0L)
                         val cloudSnapshot = response.optJSONObject("cloudSnapshot")
+                        val conflictLocal = withContext(Dispatchers.IO) {
+                            db.examAttempts().get(session.userId)
+                                ?.takeIf { it.attemptId == operation.attemptId }
+                                ?.toCasPayload(session.userId)
+                                ?: operation.payload
+                        }
                         withContext(Dispatchers.IO) {
                             NativeExamAttemptSyncStore.recordConflict(
                                 app,
                                 session.userId,
                                 operation.attemptId,
-                                operation.payload,
+                                conflictLocal,
                                 cloudSnapshot,
                                 serverRevision,
                             )
@@ -203,6 +209,13 @@ object NativeExamAttemptCasCoordinator {
         require(status == "active" || status == "submitted")
         require(payload.optString("userId") == session.userId)
         require(payload.optString("attemptId") == attemptId && payload.optString("status") == status)
+        require(payload.optString("subject").isNotBlank())
+        require(payload.optString("paperJson").isNotBlank() && payload.optString("questionsJson").isNotBlank()) {
+            "The cloud attempt is missing its paper or question data."
+        }
+        require(status != "submitted" || !payload.isNull("reportJson")) {
+            "The submitted cloud attempt is missing its final report and cannot be safely restored."
+        }
         require(payload.toString().toByteArray(Charsets.UTF_8).size <= 900_000) {
             "The cloud attempt exceeds the native restore size limit."
         }
