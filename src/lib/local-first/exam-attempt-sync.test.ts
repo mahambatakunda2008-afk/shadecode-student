@@ -58,10 +58,10 @@ describe("server-authoritative exam attempt sync", () => {
 
   it("sends the exact stored base revision and acknowledges only that operation", async () => {
     const local = attempt();
-    mocks.list.mockResolvedValue([{ id: "exam_attempt:user-1:attempt-1", userId: "user-1", deviceId: "device-a", payload: local }]);
+    mocks.list.mockResolvedValue([{ id: "exam_attempt:user-3:attempt-1", userId: "user-3", deviceId: "device-a", payload: local }]);
     mocks.get.mockResolvedValue(local);
 
-    const result = await syncExamAttempts("user-1", "token", () => true);
+    const result = await syncExamAttempts("user-3", "token", () => true);
     expect(result).toEqual({ synced: 1, pending: 0, conflicts: 0 });
     const fetchMock = vi.mocked(fetch);
     const sent = JSON.parse(String(fetchMock.mock.calls[1][1]?.body));
@@ -76,15 +76,16 @@ describe("server-authoritative exam attempt sync", () => {
   });
 
   it("rebases a newer local edit instead of acknowledging it with the older response", async () => {
-    const sent = attempt();
+    const sent = attempt({ userId: "user-2" });
     const newer = attempt({
+      userId: "user-2",
       answers: [{ questionId: 1, answer: "changed while request was in flight", timeSpent: 8 }],
       sync: { serverRevision: 4, pendingOperation: { operationId: "5f7d6e20-11b2-4f1a-9c2d-123456789abc", baseServerRevision: 4 } },
     });
-    mocks.list.mockResolvedValue([{ id: "exam_attempt:user-1:attempt-1", userId: "user-1", deviceId: "device-a", payload: sent }]);
+    mocks.list.mockResolvedValue([{ id: "exam_attempt:user-2:attempt-1", userId: "user-2", deviceId: "device-a", payload: sent }]);
     mocks.get.mockResolvedValue(newer);
 
-    const result = await syncExamAttempts("user-1", "token", () => true);
+    const result = await syncExamAttempts("user-2", "token", () => true);
     expect(result.synced).toBe(1);
     const input = mocks.upsert.mock.calls[0][0];
     const rebased = input.mergePayload(newer);
@@ -95,8 +96,8 @@ describe("server-authoritative exam attempt sync", () => {
   });
 
   it("preserves local answers and stores a conflicting cloud snapshot separately", async () => {
-    const local = attempt();
-    const cloud = attempt({ answers: [{ questionId: 1, answer: "1", timeSpent: 9 }], sync: undefined });
+    const local = attempt({ userId: "user-3" });
+    const cloud = attempt({ userId: "user-3", answers: [{ questionId: 1, answer: "1", timeSpent: 9 }], sync: undefined });
     vi.mocked(fetch).mockReset()
       .mockResolvedValueOnce(response({ attempts: [] }))
       .mockResolvedValueOnce(response({
@@ -117,7 +118,7 @@ describe("server-authoritative exam attempt sync", () => {
   });
 
   it("does not begin cloud restore after the account guard is cancelled", async () => {
-    const result = await syncExamAttempts("user-1", "token", () => false);
+    const result = await syncExamAttempts("user-4", "token", () => false);
     expect(result).toEqual({ synced: 0, pending: 0, conflicts: 0 });
     expect(fetch).not.toHaveBeenCalled();
   });
