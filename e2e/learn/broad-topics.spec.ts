@@ -106,6 +106,35 @@ test.describe("Learn deep-generation browser contract", () => {
       expect(body).not.toContain("no content yet");
       expect(body.length).toBeGreaterThan(3500);
 
+      const lessonId = new URL(page.url()).pathname.split("/").filter(Boolean).at(-1);
+      expect(lessonId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+
+      // Acceptance: the generated lesson must be durably saved to the learner's
+      // account, completion must reach the server, and a fresh page load must
+      // reopen the same lesson with its content and progress intact.
+      const progressWrite = page.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return url.pathname === "/api/learn" && response.request().method() === "PATCH";
+      });
+      await page.getByRole("button", { name: /Mark Complete/ }).click();
+      const progressResponse = await progressWrite;
+      expect(progressResponse.ok(), "Lesson completion must be acknowledged by the server").toBeTruthy();
+
+      const reopenRead = page.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return url.pathname === "/api/learn" &&
+          url.searchParams.get("lessonId") === lessonId &&
+          response.request().method() === "GET";
+      });
+      await page.reload();
+      const reopenResponse = await reopenRead;
+      expect(reopenResponse.ok(), "The generated lesson must reopen from the authenticated API").toBeTruthy();
+      const reopened = await reopenResponse.json();
+      expect(reopened.lesson?.id).toBe(lessonId);
+      expect(reopened.lesson?.blocks?.length).toBeGreaterThanOrEqual(16);
+      expect(reopened.lesson?.progress).toBe(100);
+      await expect(page.getByText(/Completed · \+\d+ XP/)).toBeVisible();
+
       await page.screenshot({
         path: `test-results/learn-${topic.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.png`,
         fullPage: true,
