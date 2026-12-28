@@ -1,0 +1,26 @@
+name: Native Unicode codec tests
+on:
+  pull_request:
+    paths:
+      - "android/app/src/main/cpp/utf8_codec.h"
+      - "android/app/src/main/cpp/shadecode_cortex_jni.cpp"
+      - "tests/native/utf8_codec_test.cpp"
+      - ".github/workflows/native-utf8-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "android/app/src/main/cpp/utf8_codec.h"
+      - "android/app/src/main/cpp/shadecode_cortex_jni.cpp"
+      - "tests/native/utf8_codec_test.cpp"
+      - ".github/workflows/native-utf8-tests.yml"
+permissions:
+  contents: read
+jobs:
+  unicode-codec:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile standalone C++17 test bench
+        run: c++ -std=c++17 -Wall -Wextra -Werror -pedantic -I android/app/src/main/cpp tests/native/utf8_codec_test.cpp -o utf8_codec_test
+      - name: Run Unicode edge-case tests
+        run: ./utf8_codec_test
