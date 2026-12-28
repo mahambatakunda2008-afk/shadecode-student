@@ -295,7 +295,6 @@ internal fun DesktopExamSimulation(
                     HorizontalDivider()
                 }
                 Button(
-                    enabled = !busy && api != null,
                     onClick = {
                         scope.launch {
                             busy = true
@@ -335,7 +334,7 @@ internal fun DesktopExamSimulation(
                             }
                         }
                     },
-                    enabled = !busy,
+                    enabled = !busy && api != null,
                 ) { if (busy) CircularProgressIndicator() else Text("Submit for marking") }
                 Button(onClick = {
                     scope.launch {
