@@ -15,7 +15,7 @@ Status is based on source inspection of the Windows foundation branch. "Not inte
 | Cortex chat | Not integrated | Android has local-first chat with per-turn cloud consent; desktop has no corresponding destination/runtime. |
 | Study planner | Partial | Authenticated plan, offline quick sessions, week navigation, ICS import/export, local reminders. |
 | OS notifications/background reminder delivery | Partial | Packaged Windows bridge schedules/cancels native toast notifications; unpackaged builds use the experimental Task Scheduler notification-area helper. Local reminders remain authoritative and are checked while the app runs/on next open. CI validates package-identity schedule registration and cancellation, but visible toast delivery, permissions/quiet hours, sleep/wake behavior and physical Windows acceptance remain unverified. |
-| Past papers and exam simulation | Foundation in progress | A durable learner-scoped local exam-attempt store now preserves paper, question, answer, timer, navigation and report snapshots with atomic replacement, monotonic local revisions, and terminal submitted-state protection. The Windows UI, paper catalogue/download flow, timer/answering screen, marking/submission and cloud CAS adapter are not integrated yet. |
+| Past papers and exam simulation | Foundation in progress | A durable learner-scoped local exam-attempt store now preserves paper, question, answer, timer, navigation and report snapshots with atomic replacement, monotonic local revisions, and terminal submitted-state protection. The signed-in Windows workspace now lists local attempts and lets learners inspect saved questions/answers. This is a recovery-snapshot viewer only; paper catalogue/download, timed answering UI, submission/marking and cloud CAS remain unintegrated. |
 | Virtual Lab and practical learning tools | Not integrated | No Windows destination. |
 | Tasks and assignments | Not integrated | No Windows destination. |
 | Timetable | Partial | Planner and calendar groundwork exist; full timetable workflow is not migrated. |
@@ -48,7 +48,7 @@ Each slice must be usable end-to-end, have tests, and preserve the Android app's
    - Keep the desktop feature disabled or clearly unavailable when the canonical backend is not deployed/configured.
 
 4. **Learning and assessment**
-   - Build the Windows Exam Simulation UI on top of the durable local attempt store, then connect the shared paper catalogue, timed answer workspace, submission/marking and CAS sync.
+   - Extend the Windows recovery-snapshot viewer into the full Exam Simulation workflow on the durable local attempt store; reuse the existing `native-exam-sim/generate` and `native-exam-sim/mark` contracts, then connect the shared paper catalogue, timed answer workspace and CAS sync.
    - Migrate tasks, practice, past papers, exam simulation and Virtual Lab in complete vertical slices.
    - Reuse existing server contracts and offline stores where appropriate; do not fork business rules between platforms.
 
