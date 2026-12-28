@@ -47,6 +47,8 @@ The test is intentionally stronger than a page-load smoke test. It verifies that
 - reaches the Learn UI and generation flow
 - saves the generated lesson to the authenticated learner account
 - writes completion to the server and reopens the same lesson with content and progress intact
+- resumes a quiz after a page reload from its saved checkpoint
+- completes a quiz and verifies that account attempt history survives a results-page reload
 - saves the generated lesson to the authenticated learner account
 - writes completion to the server and reopens the same lesson with content and progress intact
 - produces at least 16 rendered lesson sections
