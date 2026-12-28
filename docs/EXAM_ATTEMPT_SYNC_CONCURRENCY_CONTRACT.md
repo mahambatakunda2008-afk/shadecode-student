@@ -87,3 +87,4 @@ The local terminal-state safeguard is now paired with the client CAS adapter des
 - Run the SQL regression file against a disposable database after applying the migration, then run Supabase security/performance advisors.
 - Run the web integration path with two authenticated test accounts/devices: first insert, idempotent retry, stale-base conflict, explicit local/cloud recovery, account switch during request, and submitted terminal-state behavior.
 - Native Android and Windows clients are not yet wired to this API. The endpoint contract is shared and ready for their adapters, but cross-platform sync is not complete.
+- Deletion is deliberately not part of this CAS protocol yet. The existing `deleteExamAttempt` path is a local tombstone only; it does not delete the cloud row. Do not describe cross-device deletion as supported until a server tombstone operation and restore suppression are implemented and tested.
