@@ -77,7 +77,7 @@ internal fun DesktopExamSimulation(
             .onFailure { error = it.message ?: "Could not load saved exam attempts." }
     }
 
-    LaunchedEffect(selected?.attemptId, store) {
+    LaunchedEffect(selected?.attemptId, selected?.revision, store) {
         val current = selected
         archivedAttempts = if (current == null) emptyList() else withContext(Dispatchers.IO) { store.listConflictArchives(learnerId, current.attemptId) }
     }
