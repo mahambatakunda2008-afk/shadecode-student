@@ -1,0 +1,114 @@
+package com.shadecode.student.desktop
+
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
+import java.net.URI
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.Comparator
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class DesktopExamAttemptCasCoordinatorTest {
+    @Test
+    fun acceptedSyncAcknowledgesOnlyStagedOperation() = withTempDirectory { root ->
+        runBlocking {
+            val store = DesktopExamAttemptStore(root)
+            store.save(activeAttempt())
+            val transport = FakeTransport(
+                DesktopNativeExamHttpResponse(200, """{"status":"accepted","serverRevision":1}"""),
+            )
+            val api = DesktopNativeExamApi("https://example.supabase.co", "anon", FakeSession(), transport)
+            val coordinator = DesktopExamAttemptCasCoordinator(store, api, "windows-test-device")
+
+            val outcome = coordinator.syncCurrent("learner-a", "attempt-1")
+
+            assertEquals(DesktopExamAttemptCasCoordinator.Outcome.Synced(1, false), outcome)
+            val saved = store.get("learner-a", "attempt-1")!!
+            assertEquals(1L, saved.serverRevision)
+            assertNull(saved.pendingOperationId)
+            assertEquals(1, transport.bodies.size)
+        }
+    }
+
+    @Test
+    fun conflictPreservesCloudAndLocalThenKeepLocalRebasesAndSyncs() = withTempDirectory { root ->
+        runBlocking {
+            val store = DesktopExamAttemptStore(root)
+            store.save(activeAttempt())
+            val cloud = JSONObject()
+                .put("attemptId", "attempt-1")
+                .put("deviceId", "other-device")
+                .put("status", "active")
+                .put("payload", JSONObject().put("answersJson", """{"q1":"cloud answer"}"""))
+            val transport = FakeTransport(
+                DesktopNativeExamHttpResponse(
+                    200,
+                    JSONObject().put("status", "conflict").put("serverRevision", 4).put("cloudSnapshot", cloud).toString(),
+                ),
+                DesktopNativeExamHttpResponse(200, """{"status":"accepted","serverRevision":5}"""),
+            )
+            val api = DesktopNativeExamApi("https://example.supabase.co", "anon", FakeSession(), transport)
+            val coordinator = DesktopExamAttemptCasCoordinator(store, api, "windows-test-device")
+
+            val conflict = coordinator.syncCurrent("learner-a", "attempt-1")
+            assertEquals(DesktopExamAttemptCasCoordinator.Outcome.Conflict(4), conflict)
+            val conflicted = store.get("learner-a", "attempt-1")!!
+            assertNotNull(conflicted.localConflictJson)
+            assertEquals("cloud answer", JSONObject(conflicted.cloudConflictJson!!)
+                .getJSONObject("payload").getString("answersJson").let { JSONObject(it).getString("q1") })
+
+            val resolved = coordinator.keepLocalAfterConflict("learner-a", "attempt-1")
+            assertEquals(DesktopExamAttemptCasCoordinator.Outcome.Synced(5, false), resolved)
+            val final = store.get("learner-a", "attempt-1")!!
+            assertEquals(5L, final.serverRevision)
+            assertNull(final.localConflictJson)
+            assertNull(final.cloudConflictJson)
+            val firstOperation = JSONObject(transport.bodies[0]).getString("p_operation_id")
+            val rebasedOperation = JSONObject(transport.bodies[1]).getString("p_operation_id")
+            assertTrue(firstOperation != rebasedOperation)
+        }
+    }
+
+    private fun activeAttempt() = DesktopExamAttempt(
+        learnerId = "learner-a",
+        attemptId = "attempt-1",
+        subject = "Mathematics",
+        paperJson = """{"paperId":"11111111-1111-4111-8111-111111111111","subjectId":"subject-1"}""",
+        questionsJson = """[{"id":"q1","question":"Solve the equation 2x=8","marks":2}]""",
+        answersJson = """{"q1":"x=4"}""",
+        remainingSeconds = 500,
+        taking = true,
+        startedAtEpochMillis = 1_000,
+        deadlineEpochMillis = 501_000,
+        currentQuestionIndex = 0,
+        status = DesktopExamAttempt.Status.ACTIVE,
+    )
+
+    private class FakeSession : DesktopProgressSession {
+        override suspend fun accessTokenFor(learnerId: String): String? = "access-token"
+        override suspend fun refreshAfterUnauthorized(learnerId: String, rejectedAccessToken: String): String? = null
+    }
+
+    private class FakeTransport(vararg responses: DesktopNativeExamHttpResponse) : DesktopNativeExamTransport {
+        private val queued = responses.toMutableList()
+        val bodies = mutableListOf<String>()
+        override fun post(uri: URI, anonKey: String, accessToken: String, body: String): DesktopNativeExamHttpResponse {
+            bodies += body
+            return queued.removeAt(0)
+        }
+    }
+
+    private inline fun withTempDirectory(block: (Path) -> Unit) {
+        val root = Files.createTempDirectory("shadecode-exam-cas-test")
+        try { block(root) } finally {
+            Files.walk(root).use { paths ->
+                paths.sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists)
+            }
+        }
+    }
+}
