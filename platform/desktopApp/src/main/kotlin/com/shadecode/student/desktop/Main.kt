@@ -88,7 +88,10 @@ fun main() = application {
     val reminderStore = FileStudyReminderStore(dataDirectory.resolve("study-reminders"))
     val windowsReminderScheduler = if (isWindows) WindowsScheduledReminderScheduler(dataDirectory) else null
     val reminderPreferenceStore = WindowsReminderPreferenceStore(dataDirectory.resolve("reminder-preferences"))
-    val examAttemptStore = DesktopExamAttemptStore(dataDirectory.resolve("exam-attempts"))
+    val examAttemptStore = DesktopExamAttemptStore(
+        dataDirectory.resolve("exam-attempts"),
+        protector = if (isWindows) WindowsDpapiCredentialProtector() else null,
+    )
     val studyPlanRepository = sessionProvider?.let {
         runCatching {
             DesktopStudyPlanRepository(supabaseConfig.url, supabaseConfig.anonKey, it, studyPlanStore)
