@@ -24,8 +24,8 @@
 
 ## Security and scope boundaries
 
-This is local persistence only. It does not yet provide a Windows Exam Simulation screen, paper catalogue/download workflow, countdown UI, answer editor, submission/marking integration, cloud synchronisation, CAS conflict resolution or completed-history feed.
+This is local persistence plus a learner-scoped recovery-snapshot inspection panel in the signed-in Windows workspace. The panel can list attempts and inspect saved questions/answers, but it is not yet a Windows Exam Simulation workflow: paper catalogue/download, countdown UI, editable answer workspace, submission/marking integration, cloud synchronisation, CAS conflict resolution and completed-history feed remain unimplemented.
 
 The store itself does not encrypt answer snapshots. It must be placed under the app's private per-user application-data directory with Windows ACL protection. DPAPI encryption of exam snapshots should be evaluated before claiming at-rest encryption. Credentials remain in the existing DPAPI credential vault and are never written by this store.
 
-The next vertical slice is to expose this store in the Windows Exam Simulation UI, then reuse the canonical exam-paper and submission contracts before adding the Windows CAS adapter. Do not create a second independent marking or scoring implementation.
+The next vertical slice is to turn the recovery panel into the full Windows Exam Simulation workflow by reusing the canonical native contracts: `native-exam-sim/generate` for secured paper generation and `native-exam-sim/mark` for submission/marking. Past-paper catalogue access already uses the authenticated `syllabi` and `past_papers` tables plus `native-exam-paper` signed URLs. Add Windows CAS only after the local exam lifecycle is complete. Do not create a second independent marking or scoring implementation.
