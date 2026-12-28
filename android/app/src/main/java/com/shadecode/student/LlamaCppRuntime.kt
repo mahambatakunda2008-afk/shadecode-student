@@ -48,7 +48,12 @@ class LlamaCppRuntime(context: Context) : NativeLocalModelRuntime {
     override suspend fun unload(modelId: String) = withContext(Dispatchers.IO) {
         if (closed.get()) return@withContext
         synchronized(nativeLock) {
-            if (nativeIsLoaded()) nativeUnload()
+            // JNI owns one process-wide model/context. A wrapper may release it
+            // only when it is the final live wrapper; otherwise another screen
+            // could lose its model between isReady() and generate().
+            if (shouldUnloadSharedNativeRuntime(activeRuntimes) && nativeIsLoaded()) {
+                nativeUnload()
+            }
         }
     }
 
@@ -79,3 +84,7 @@ class LlamaCppRuntime(context: Context) : NativeLocalModelRuntime {
         private const val MAX_PROMPT_CHARS = 12_000
     }
 }
+
+/** True only when unloading cannot invalidate another live runtime wrapper. */
+internal fun shouldUnloadSharedNativeRuntime(activeRuntimes: Int): Boolean =
+    activeRuntimes <= 1
