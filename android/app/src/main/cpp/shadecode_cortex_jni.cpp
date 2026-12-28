@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 #include <utility>
+#include <cstdlib>
 #include <unistd.h>
 
 #include "llama.h"
@@ -40,6 +41,33 @@ void cleanup() {
         llama_model_free(g_model);
         g_model = nullptr;
     }
+}
+
+bool init_batch(int32_t token_capacity, int32_t sequence_capacity) {
+    // llama_batch_init() allocates several buffers without checking each
+    // allocation. Under memory pressure it can dereference a null seq_id
+    // array before returning. Allocate the same public batch layout safely.
+    g_batch = {};
+    g_batch.token = static_cast<llama_token *>(std::calloc(token_capacity, sizeof(llama_token)));
+    g_batch.pos = static_cast<llama_pos *>(std::calloc(token_capacity, sizeof(llama_pos)));
+    g_batch.n_seq_id = static_cast<int32_t *>(std::calloc(token_capacity, sizeof(int32_t)));
+    g_batch.seq_id = static_cast<llama_seq_id **>(
+        std::calloc(static_cast<size_t>(token_capacity) + 1, sizeof(llama_seq_id *)));
+    g_batch.logits = static_cast<int8_t *>(std::calloc(token_capacity, sizeof(int8_t)));
+
+    if (!g_batch.token || !g_batch.pos || !g_batch.n_seq_id ||
+        !g_batch.seq_id || !g_batch.logits) {
+        return false;
+    }
+
+    // calloc leaves a null sentinel at seq_id[token_capacity]. Allocate
+    // entries in order so llama_batch_free() can safely release a partial batch.
+    for (int32_t i = 0; i < token_capacity; ++i) {
+        g_batch.seq_id[i] = static_cast<llama_seq_id *>(
+            std::calloc(sequence_capacity, sizeof(llama_seq_id)));
+        if (!g_batch.seq_id[i]) return false;
+    }
+    return true;
 }
 
 bool runtime_ready() {
@@ -133,9 +161,7 @@ Java_com_shadecode_student_LlamaCppRuntime_nativeLoad(JNIEnv * env, jobject, jst
         return JNI_FALSE;
     }
 
-    g_batch = llama_batch_init(kBatch, 0, 1);
-    if (!g_batch.token || !g_batch.pos || !g_batch.n_seq_id ||
-        !g_batch.seq_id || !g_batch.logits) {
+    if (!init_batch(kBatch, 1)) {
         cleanup();
         llama_backend_free();
         return JNI_FALSE;
