@@ -67,8 +67,11 @@ export class ProgressService {
       }
 
       // Aggregate progress from multiple sources
-      const curriculumProgress = await this.getCurriculumProgress(userId);
+      // Fetch the learner's lesson rows and persisted metrics once. The same
+      // snapshot feeds curriculum and subject summaries, avoiding duplicate
+      // database reads on every progress refresh.
       const lessonProgress = await this.getLessonProgress(userId);
+      const curriculumProgress = await this.getCurriculumProgress(userId, lessonProgress);
       const subjectProgress = await this.getSubjectProgress(userId, lessonProgress);
       const overallCompletion = this.calculateOverallCompletion(lessonProgress);
 
@@ -103,7 +106,7 @@ export class ProgressService {
   /**
    * Get curriculum progress
    */
-  async getCurriculumProgress(userId: string): Promise<CurriculumProgress> {
+  async getCurriculumProgress(userId: string, lessonProgressSnapshot?: LessonProgress[]): Promise<CurriculumProgress> {
     try {
       // Get curriculum state from existing curriculum module
       const curriculumState = await getCurriculumState(userId);
@@ -112,7 +115,7 @@ export class ProgressService {
         return this.getEmptyCurriculumProgress();
       }
 
-      const lessonProgress = await this.getLessonProgress(userId);
+      const lessonProgress = lessonProgressSnapshot ?? await this.getLessonProgress(userId);
       return {
         totalLessons: curriculumState.allLessons.length,
         completedLessons: curriculumState.completedLessons.length,
