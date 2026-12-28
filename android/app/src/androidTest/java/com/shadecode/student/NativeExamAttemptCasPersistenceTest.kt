@@ -464,4 +464,64 @@ class NativeExamAttemptCasPersistenceTest {
         }
     }
 
+
+    @Test
+    fun recoveredCopyActivationOnlyUsesAnEmptyActiveSlot() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val account = "recovery-activation-${UUID.randomUUID()}"
+        val name = NativeDatabase.databaseName(account)
+        val existing = NativeExamAttemptEntity(
+            accountId = account,
+            attemptId = "current-cloud-${UUID.randomUUID()}",
+            subject = "Physics",
+            paperJson = """{"title":"Current paper"}""",
+            questionsJson = """[{"id":"current-q1"}]""",
+            answersJson = """{"current-q1":"keep this answer"}""",
+            secondsLeft = 240,
+            taking = true,
+            savedAt = 9000,
+            deadlineMillis = 10000,
+        )
+        val recovered = NativeExamAttemptEntity(
+            accountId = account,
+            attemptId = "recovered-${UUID.randomUUID()}",
+            subject = "Mathematics",
+            paperJson = """{"title":"Recovered paper"}""",
+            questionsJson = """[{"id":"recovered-q1"}]""",
+            answersJson = """{"recovered-q1":"preserved local answer"}""",
+            secondsLeft = 480,
+            taking = true,
+            savedAt = 8000,
+            deadlineMillis = 9000,
+        )
+        try {
+            val db = Room.databaseBuilder(context, NativeDatabase::class.java, name).build()
+            try {
+                db.examAttempts().save(existing)
+                assertFalse(
+                    "A recovery copy must never replace an already active cloud or local attempt.",
+                    db.examAttempts().restoreIfAbsent(recovered),
+                )
+                val unchanged = db.examAttempts().get(account)
+                assertNotNull(unchanged)
+                assertEquals(existing.attemptId, unchanged?.attemptId)
+                assertEquals(existing.answersJson, unchanged?.answersJson)
+
+                db.examAttempts().clearUnfinished(account)
+                assertTrue(
+                    "A recovery copy can be opened after the active slot is empty.",
+                    db.examAttempts().restoreIfAbsent(recovered),
+                )
+                val opened = db.examAttempts().get(account)
+                assertNotNull(opened)
+                assertEquals(recovered.attemptId, opened?.attemptId)
+                assertEquals(recovered.answersJson, opened?.answersJson)
+            } finally {
+                db.close()
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
+
 }
