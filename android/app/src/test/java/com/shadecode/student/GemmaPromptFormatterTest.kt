@@ -1,6 +1,7 @@
 package com.shadecode.student
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -35,5 +36,12 @@ class GemmaPromptFormatterTest {
 
         assertEquals(12_000, actual.substringAfter("<start_of_turn>user\n").substringBefore("<end_of_turn>").length)
         assertTrue(actual.endsWith("<end_of_turn>\n<start_of_turn>model\n"))
+    }
+
+    @Test
+    fun sharedNativeModelIsNotUnloadedWhileAnotherRuntimeIsActive() {
+        assertFalse(shouldUnloadSharedNativeRuntime(2))
+        assertTrue(shouldUnloadSharedNativeRuntime(1))
+        assertTrue(shouldUnloadSharedNativeRuntime(0))
     }
 }
