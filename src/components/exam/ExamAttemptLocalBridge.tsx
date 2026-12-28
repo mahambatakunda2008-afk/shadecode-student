@@ -182,7 +182,17 @@ export default function ExamAttemptLocalBridge({ children, subject = "", topic =
           if (seeded) { const legacy = JSON.stringify(seeded); try { localStorage.setItem(key, legacy); } catch { /* IndexedDB is the primary recovery store. */ } await saveExamAttempt(userId, toAttempt(seeded, userId)); }
         }
       } catch { /* Local recovery is best-effort and must never make the route hang. */ }
-      finally { if (!cancelled) { setHydrated(true); setHydratedUserId(userId); } }
+      finally {
+        if (!cancelled) {
+          try {
+            const attempts = await localFirstStore.list<LocalExamAttempt>("exam_attempt", userId);
+            if (!cancelled) setSyncConflicts(attempts
+              .filter((record) => record.userId === userId && !record.deletedAt && record.payload?.sync?.conflict)
+              .map((record) => record.payload));
+          } catch { /* A persisted conflict remains in IndexedDB if the list read is temporarily unavailable. */ }
+          if (!cancelled) { setHydrated(true); setHydratedUserId(userId); }
+        }
+      }
     };
     void hydrate();
     return () => { cancelled = true; };
