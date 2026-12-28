@@ -29,6 +29,7 @@ object NativeExamAttemptCasCoordinator {
     sealed interface Outcome {
         data class Synced(val serverRevision: Long, val followUpPending: Boolean) : Outcome
         data class Conflict(val serverRevision: Long) : Outcome
+        data class QueuedForRetry(val serverRevision: Long) : Outcome
         data class CloudOnly(val attemptIds: List<String>) : Outcome
         data object NoLocalAttempt : Outcome
         data object AlreadyInConflict : Outcome
@@ -149,7 +150,7 @@ object NativeExamAttemptCasCoordinator {
         val local = withContext(Dispatchers.IO) { db.examAttempts().get(session.userId) }
             ?: return Outcome.NoLocalAttempt
         val payload = local.toCasPayload(session.userId)
-        withContext(Dispatchers.IO) {
+        val rebased = withContext(Dispatchers.IO) {
             NativeExamAttemptSyncStore.rebaseLocalAfterConflict(
                 context.applicationContext,
                 session.userId,
@@ -158,7 +159,11 @@ object NativeExamAttemptCasCoordinator {
                 payload,
             )
         }
-        return syncCurrent(context, session, api)
+        return try {
+            syncCurrent(context, session, api)
+        } catch (_: Exception) {
+            Outcome.QueuedForRetry(rebased.baseServerRevision)
+        }
     }
 
     /** Read cloud snapshots for an explicit restore picker. This method never writes local data. */
