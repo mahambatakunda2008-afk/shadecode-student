@@ -10,9 +10,8 @@ on:
         description: "Exact subject configured on the E2E account"
         required: true
       base_url:
-        description: "Target app URL (use the immutable Vercel preview URL to verify this branch)"
+        description: "Current active staging/production host URL. Use a historical Vercel URL only for an explicitly labelled historical check."
         required: true
-        default: "https://shadecodestudent.vercel.app"
 
 jobs:
   learn-browser:
