@@ -45,6 +45,8 @@ START_SERVER=1 npm run test:learn:e2e
 The test is intentionally stronger than a page-load smoke test. It verifies that a broad learning request:
 
 - reaches the Learn UI and generation flow
+- saves the generated lesson to the authenticated learner account
+- writes completion to the server and reopens the same lesson with content and progress intact
 - produces at least 16 rendered lesson sections
 - contains a meaningful amount of substantive content
 - renders the deep-learning section architecture
