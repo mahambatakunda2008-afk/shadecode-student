@@ -296,6 +296,7 @@ internal fun DesktopExamSimulation(
                     HorizontalDivider()
                 }
                 Button(
+                    enabled = !busy && api != null,
                     onClick = {
                         scope.launch {
                             busy = true
