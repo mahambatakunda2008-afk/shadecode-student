@@ -74,7 +74,7 @@ data class NativeExamAttemptEntity(
 data class NativeExamAttemptSyncStateEntity(
     val accountId: String,
     val attemptId: String,
-    val serverRevision: Long = 0,
+    @androidx.room.ColumnInfo(defaultValue = "0") val serverRevision: Long = 0,
     val operationId: String? = null,
     val baseServerRevision: Long? = null,
     val pendingStatus: String? = null,
