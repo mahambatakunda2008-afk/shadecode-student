@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -43,6 +44,8 @@ internal fun DesktopExamSimulation(
     var busy by remember(learnerId) { mutableStateOf(false) }
     var error by remember(learnerId) { mutableStateOf<String?>(null) }
     var notice by remember(learnerId) { mutableStateOf<String?>(null) }
+    val latestAnswers by rememberUpdatedState(answers)
+    val latestSelected by rememberUpdatedState(selected)
 
     suspend fun refreshAttempts() {
         attempts = withContext(Dispatchers.IO) { store.list(learnerId) }
@@ -54,7 +57,7 @@ internal fun DesktopExamSimulation(
             ((current.deadlineEpochMillis - System.currentTimeMillis()) / 1000L).toInt().coerceAtLeast(0)
         } else 0
         val snapshot = current.copy(
-            answersJson = JSONObject(answers).toString(),
+            answersJson = JSONObject(latestAnswers).toString(),
             remainingSeconds = remaining,
             taking = current.status == DesktopExamAttempt.Status.ACTIVE && remaining > 0,
             updatedAtEpochMillis = System.currentTimeMillis(),
@@ -81,13 +84,13 @@ internal fun DesktopExamSimulation(
                 .toInt().coerceAtLeast(0)
             remainingSeconds = remaining
             if (remaining == 0) {
-                val latest = selected
+                val latest = latestSelected
                 if (latest != null && latest.attemptId == current.attemptId && latest.taking) {
                     runCatching {
                         val saved = withContext(Dispatchers.IO) {
                             store.save(
                                 latest.copy(
-                                    answersJson = JSONObject(answers).toString(),
+                                    answersJson = JSONObject(latestAnswers).toString(),
                                     remainingSeconds = 0,
                                     taking = false,
                                     updatedAtEpochMillis = System.currentTimeMillis(),
@@ -101,7 +104,7 @@ internal fun DesktopExamSimulation(
                 break
             }
             if (remaining % 15 == 0) {
-                val latest = selected
+                val latest = latestSelected
                 if (latest != null && latest.attemptId == current.attemptId) {
                     runCatching {
                         val saved = withContext(Dispatchers.IO) {
