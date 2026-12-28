@@ -457,6 +457,47 @@ fun NativeExamSimulationScreen(
                         enabled = !casConflictResolving && !casSyncing,
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text(if (casConflictResolving) "Resolving…" else "Keep this device's version") }
+                    OutlinedButton(
+                        onClick = {
+                            casConflictResolving = true
+                            scope.launch {
+                                try {
+                                    val kept = NativeExamAttemptCasCoordinator.keepCloudAfterConflict(context, session, attemptId)
+                                    if (kept) {
+                                        val active = NativeDatabase.get(context, session.userId).examAttempts().get(session.userId)
+                                        if (active != null) {
+                                            applyCloudPayload(
+                                                JSONObject()
+                                                    .put("attemptId", active.attemptId)
+                                                    .put("subject", active.subject)
+                                                    .put("paperJson", active.paperJson)
+                                                    .put("questionsJson", active.questionsJson)
+                                                    .put("answersJson", active.answersJson)
+                                                    .put("secondsLeft", active.secondsLeft)
+                                                    .put("taking", active.taking)
+                                                    .put("deadlineMillis", active.deadlineMillis)
+                                                    .put("submissionPending", active.submissionPending)
+                                                    .put("currentQuestionIndex", active.currentQuestionIndex)
+                                                    .put("reportJson", active.reportJson ?: JSONObject.NULL),
+                                            )
+                                        }
+                                        casConflictPending = false
+                                        casSyncStatus = "Cloud version is now active. This device's previous answers are safely archived on this device."
+                                    } else {
+                                        casConflictPending = true
+                                        casSyncStatus = "The conflict changed or its cloud snapshot is incomplete. Both versions remain untouched."
+                                    }
+                                } catch (e: Exception) {
+                                    casConflictPending = true
+                                    casSyncStatus = e.message ?: "Could not keep the cloud version. Your local attempt remains safe."
+                                } finally {
+                                    casConflictResolving = false
+                                }
+                            }
+                        },
+                        enabled = !casConflictResolving && !casSyncing,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(if (casConflictResolving) "Resolving…" else "Keep cloud version (archive local answers)") }
                 }
             }
         }
