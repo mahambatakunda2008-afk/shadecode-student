@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ProgressService } from "./progress";
+import { ProgressService, aggregateLessonMetrics } from "./progress";
 import type { LessonProgress } from "../types";
 
 const service = new ProgressService();
@@ -35,5 +35,50 @@ describe("ProgressService completion aggregation", () => {
 
   it("uses the mean progress across all lessons", () => {
     expect(calculateWeightedCompletion([lesson(20), lesson(40), lesson(90)])).toBe(50);
+  });
+});
+
+describe("ProgressService persisted lesson metrics", () => {
+  it("sums reading-time events into minutes and ignores section-view events", () => {
+    const metrics = aggregateLessonMetrics(
+      ["lesson-a", "lesson-b"],
+      [
+        { lesson_id: "lesson-a", event_type: "reading_time", duration_seconds: 90 },
+        { lesson_id: "lesson-a", event_type: "section_view", duration_seconds: null },
+        { lesson_id: "lesson-a", event_type: "reading_time", duration_seconds: 30 },
+        { lesson_id: "lesson-b", event_type: "reading_time", duration_seconds: 20 },
+      ],
+      [],
+    );
+    expect(metrics.get("lesson-a")?.timeSpent).toBe(2);
+    expect(metrics.get("lesson-b")?.timeSpent).toBe(0.3);
+  });
+
+  it("counts completed quiz attempts by lesson without reading answer payloads", () => {
+    const metrics = aggregateLessonMetrics(
+      ["lesson-a", "lesson-b"],
+      [],
+      [{ lesson_id: "lesson-a" }, { lesson_id: "lesson-a" }, { lesson_id: "lesson-b" }],
+    );
+    expect(metrics.get("lesson-a")?.attempts).toBe(2);
+    expect(metrics.get("lesson-b")?.attempts).toBe(1);
+  });
+
+  it("returns measured zeros when no persisted activity or completed attempts exist", () => {
+    const metrics = aggregateLessonMetrics(["lesson-a"], [], []);
+    expect(metrics.get("lesson-a")).toEqual({ timeSpent: 0, attempts: 0 });
+  });
+
+  it("ignores malformed or non-positive reading-time values", () => {
+    const metrics = aggregateLessonMetrics(
+      ["lesson-a"],
+      [
+        { lesson_id: "lesson-a", event_type: "reading_time", duration_seconds: 0 },
+        { lesson_id: "lesson-a", event_type: "reading_time", duration_seconds: -10 },
+        { lesson_id: "lesson-a", event_type: "section_view", duration_seconds: 50 },
+      ],
+      [],
+    );
+    expect(metrics.get("lesson-a")?.timeSpent).toBe(0);
   });
 });
