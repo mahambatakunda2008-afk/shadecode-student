@@ -59,8 +59,10 @@ export interface LessonProgress {
   progress: number;
   completed: boolean;
   lastAttempted: string;
-  timeSpent: number;
-  attempts: number;
+  timeSpent: number; // Minutes derived from persisted reading_time events.
+  attempts: number; // Completed server-recorded quiz attempts.
+  timeTrackingAvailable?: boolean;
+  attemptTrackingAvailable?: boolean;
   score?: number;
 }
 
@@ -70,7 +72,9 @@ export interface SubjectProgress {
   completedLessons: number;
   completionPercentage: number;
   averageScore: number;
-  timeSpent: number;
+  timeSpent: number; // Minutes; summed from lesson reading-time events.
+  timeTrackingAvailable?: boolean;
+  attemptTrackingAvailable?: boolean;
 }
 
 /* ─────────────────────────────────────────────
