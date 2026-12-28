@@ -28,12 +28,10 @@ class LlamaCppRuntime(context: Context) : NativeLocalModelRuntime {
         if (!modelManager.gemmaDeviceReadiness().supported) return@withContext false
         val modelPath = modelManager.modelFile(model).absolutePath
         synchronized(nativeLock) {
-            try {
-                nativeIsLoaded() || nativeLoad(modelPath)
-            } catch (failure: Exception) {
-                Log.w(TAG, "Native model readiness check failed", failure)
-                false
-            }
+            guardNativeRuntimeCall(
+                fallback = false,
+                onFailure = { Log.w(TAG, "Native model readiness check failed", it) },
+            ) { nativeIsLoaded() || nativeLoad(modelPath) }
         }
     }
 
@@ -44,14 +42,14 @@ class LlamaCppRuntime(context: Context) : NativeLocalModelRuntime {
         if (!modelManager.gemmaDeviceReadiness().supported) return@withContext null
         val modelPath = modelManager.modelFile(model).absolutePath
         synchronized(nativeLock) {
-            try {
-                if (!nativeIsLoaded() && !nativeLoad(modelPath)) return@synchronized null
+            guardNativeRuntimeCall(
+                fallback = null,
+                onFailure = { Log.w(TAG, "Native response generation failed", it) },
+            ) {
+                if (!nativeIsLoaded() && !nativeLoad(modelPath)) return@guardNativeRuntimeCall null
                 nativeGenerate(formatGemmaPrompt(prompt).take(MAX_PROMPT_CHARS), maxTokens.coerceIn(16, 512))
                     ?.trim()
                     ?.takeIf { it.isNotBlank() }
-            } catch (failure: Exception) {
-                Log.w(TAG, "Native response generation failed", failure)
-                null
             }
         }
     }
@@ -59,10 +57,11 @@ class LlamaCppRuntime(context: Context) : NativeLocalModelRuntime {
     override suspend fun unload(modelId: String): Unit = withContext(Dispatchers.IO) {
         if (closed.get()) return@withContext
         synchronized(nativeLock) {
-            try {
+            guardNativeRuntimeCall(
+                fallback = Unit,
+                onFailure = { Log.w(TAG, "Native model unload failed", it) },
+            ) {
                 if (nativeIsLoaded()) nativeUnload()
-            } catch (failure: Exception) {
-                Log.w(TAG, "Native model unload failed", failure)
                 Unit
             }
         }
@@ -78,10 +77,12 @@ class LlamaCppRuntime(context: Context) : NativeLocalModelRuntime {
                 // A new Verify screen may have opened before this cleanup ran.
                 // Keep the shared process runtime alive while any wrapper is active.
                 if (activeRuntimes == 0) {
-                    try {
+                    guardNativeRuntimeCall(
+                        fallback = Unit,
+                        onFailure = { Log.w(TAG, "Native runtime cleanup failed", it) },
+                    ) {
                         if (nativeIsLoaded()) nativeUnload()
-                    } catch (failure: Exception) {
-                        Log.w(TAG, "Native runtime cleanup failed", failure)
+                        Unit
                     }
                 }
             }
