@@ -213,7 +213,6 @@ class DesktopExamAttemptStore internal constructor(
                 pendingBaseServerRevision = current.serverRevision,
                 pendingStatus = status,
                 pendingPayloadJson = payload.toString(),
-                updatedAtEpochMillis = System.currentTimeMillis(),
             )
             writeRecord(path, encode(staged))
             DesktopExamAttemptPendingSync(attemptId, operationId, current.serverRevision, status, JSONObject(payload.toString()))
@@ -242,7 +241,6 @@ class DesktopExamAttemptStore internal constructor(
                 pendingPayloadJson = null,
                 localConflictJson = null,
                 cloudConflictJson = null,
-                updatedAtEpochMillis = System.currentTimeMillis(),
             )
             writeRecord(path, encode(acknowledged))
             true
@@ -273,7 +271,6 @@ class DesktopExamAttemptStore internal constructor(
                 pendingPayloadJson = null,
                 localConflictJson = localSnapshot.toString(),
                 cloudConflictJson = cloudSnapshot?.toString(),
-                updatedAtEpochMillis = System.currentTimeMillis(),
             )
             writeRecord(path, encode(conflicted))
         }
@@ -305,7 +302,6 @@ class DesktopExamAttemptStore internal constructor(
                 pendingBaseServerRevision = current.serverRevision,
                 pendingStatus = status,
                 pendingPayloadJson = latestLocalPayload.toString(),
-                updatedAtEpochMillis = System.currentTimeMillis(),
             )
             writeRecord(path, encode(rebased))
             DesktopExamAttemptPendingSync(attemptId, operationId, current.serverRevision, status, JSONObject(latestLocalPayload.toString()))
