@@ -147,6 +147,9 @@ object NativeExamAttemptSyncStore {
         require(latestLocalPayload.optString("attemptId") == attemptId)
         require(latestLocalPayload.optString("userId") == accountId)
         require(latestLocalPayload.optString("status") == status)
+        require(latestLocalPayload.toString().toByteArray(Charsets.UTF_8).size <= 900_000) {
+            "Exam attempt snapshot exceeds the 900 KB sync limit."
+        }
         val opId = UUID.randomUUID().toString()
         val revision = current.serverRevision
         store.save(
