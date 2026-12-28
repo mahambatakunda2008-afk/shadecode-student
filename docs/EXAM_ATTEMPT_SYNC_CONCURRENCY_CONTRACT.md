@@ -1,6 +1,6 @@
 # Exam Attempt Sync: Concurrency Contract
 
-Status: implementation contract for R1.2. The server-revision CAS migration and SQL regression test are committed; client integration and database execution remain release gates.
+Status: client implementation and SQL migration are committed on PR #757. Database application/execution and full end-to-end validation remain release gates.
 
 ## Problem
 
@@ -44,7 +44,7 @@ The compare-and-swap must be enforced in SQL, not implemented as a client-side r
 - Reuse the exact operation ID and base server revision on retries.
 - On acceptance, persist the returned server revision as the new base revision, but only acknowledge the exact operation/snapshot that was sent. A newer local edit made during the request remains pending.
 - On conflict, preserve the local snapshot and pending operation. Store the cloud snapshot separately and present an explicit recovery choice. Never silently replace either copy.
-- On account switching, never send, restore, or display another account's attempt. Clear or isolate account-scoped sync state only after local ownership checks.
+- On account switching, never send, restore, or display another account's attempt. The web bridge subscribes to auth changes and cancels the current queue loop; the queue rechecks the active session before each item, after the marking response, and before removing the durable queue entry. Clear or isolate account-scoped sync state only after local ownership checks.
 - Cloud restore may fill a missing local slot, but must never overwrite existing local work.
 
 ## Required acceptance tests
@@ -61,3 +61,31 @@ The compare-and-swap must be enforced in SQL, not implemented as a client-side r
 ## Release gate
 
 Do not enable production sync until the authenticated route, IndexedDB operation persistence, exact-operation acknowledgement, conflict recovery UI, and the tests above agree on this contract. Validate the migration and RPC against a disposable/preview database first. The migration is committed but has not been applied to any database.
+
+## Implemented client path (2026-12-28)
+
+- `LocalExamAttempt.sync` stores the last server revision and a durable UUID operation ID/base revision with the IndexedDB attempt snapshot. New attempts receive revision-zero operations; legacy attempts are enrolled during reconnect.
+- `POST /api/exam-attempt-sync` verifies the Supabase bearer token, validates owner/attempt/status identity and request size, then calls `sync_exam_attempt_cas` using a user-scoped publishable/anon client. The route never uses a service-role key.
+- `GET /api/exam-attempt-sync` calls `get_my_exam_attempts` for account-scoped cloud restore. It only fills missing local slots; existing local work is never replaced during hydration.
+- Accepted/already-applied responses advance the server revision. The client acknowledges only the operation sent. If a newer local edit exists while the request is in flight, it stays pending with a fresh operation ID rebased onto the accepted server revision.
+- Conflicts store the cloud snapshot beside the local attempt and surface an explicit recovery prompt. The learner can restore the cloud copy or keep local work when the cloud attempt is still active. A submitted cloud attempt is terminal and cannot be overwritten by an active local copy.
+- Account checks run before restore and before/after each sync request. The existing exam bridge runs sync on reconnect and its periodic retry loop.
+- Full cloud-list restoration is throttled to once every five minutes per account in the active page session to avoid repeatedly downloading every saved paper on the 30-second retry loop. Pending local snapshots still retry on the normal sync cadence.
+- The CAS migration now revokes direct authenticated table writes. The write RPC is `SECURITY DEFINER` with an explicit `auth.uid()` ownership guard; clients can only read their own main snapshot table through RLS. The operation ledger is not directly exposed.
+- Focused client tests cover revision-zero operation creation, accepted revision acknowledgement, conflict preservation, and cancellation before restore. SQL regression tests also assert that direct table writes are denied.
+
+## Current local-write safeguard
+
+The web local attempt writer now uses the IndexedDB store's atomic payload-merge transaction. It rejects an explicitly mismatched account owner and treats an already-submitted attempt as immutable, including duplicate submitted writes. Regression tests cover both behaviors.
+
+The local terminal-state safeguard is now paired with the client CAS adapter described above. Cross-device sync is still not production-enabled: the migration has not been applied or exercised against a disposable database, and two-device end-to-end validation remains outstanding.
+
+
+## Remaining verification gates (2026-12-28)
+
+- The connected `shadecode-student` Supabase project is active, but its migration history currently does not contain `20261228020000_exam_attempt_server_revision_cas`. The migration is not applied. No production schema changes were made.
+- There is no disposable Supabase branch available in the connected project. Do not apply the migration to production as a substitute for a preview database test.
+- Run the SQL regression file against a disposable database after applying the migration, then run Supabase security/performance advisors.
+- Run the web integration path with two authenticated test accounts/devices: first insert, idempotent retry, stale-base conflict, explicit local/cloud recovery, account switch during request, and submitted terminal-state behavior.
+- Native Android and Windows clients are not yet wired to this API. The endpoint contract is shared and ready for their adapters, but cross-platform sync is not complete.
+- Deletion is deliberately not part of this CAS protocol yet. The existing `deleteExamAttempt` path is a local tombstone only; it does not delete the cloud row. Do not describe cross-device deletion as supported until a server tombstone operation and restore suppression are implemented and tested.

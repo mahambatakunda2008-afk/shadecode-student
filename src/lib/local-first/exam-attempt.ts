@@ -70,6 +70,38 @@ export type ExamAnswerBookletPage = {
   canvas?: string;
 };
 
+export type ExamAttemptCloudSnapshot = {
+  attemptId: string;
+  userId: string;
+  subject: string;
+  topic: string;
+  level: number;
+  count: number;
+  questions: LocalExamQuestion[];
+  answers: LocalExamAnswer[];
+  current: number;
+  seconds: number;
+  totalSeconds: number;
+  startedAt: number;
+  flags: number[];
+  canvas?: string;
+  paperMode?: "question" | "original-paper" | "reconstructed-paper";
+  paperSource?: ExamPaperSource;
+  paperAnnotations?: ExamPaperPageAnnotations[];
+  answerBooklet?: ExamAnswerBookletPage[];
+  paperProof?: string | null;
+  paperSubjectId?: string | null;
+  status: "active" | "submitted";
+  updatedAt: string;
+  submittedAt?: string;
+};
+
+export type ExamAttemptSyncState = {
+  serverRevision: number;
+  pendingOperation?: { operationId: string; baseServerRevision: number };
+  conflict?: { serverRevision: number; cloudSnapshot: ExamAttemptCloudSnapshot | null; updatedAt: string; deviceId: string };
+};
+
 export type LocalExamAttempt = {
   attemptId: string;
   userId?: string;
@@ -98,9 +130,19 @@ export type LocalExamAttempt = {
   status: "active" | "submitted";
   updatedAt: string;
   submittedAt?: string;
+  /** Server sync metadata is local-only and never sent as part of the cloud payload. */
+  sync?: ExamAttemptSyncState;
 };
 
 const key = (userId: string, attemptId: string) => `exam_attempt:${userId}:${attemptId}`;
+
+function createSyncOperationId(): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (character) => {
+    const value = Math.floor(Math.random() * 16);
+    return (character === "x" ? value : (value & 3) | 8).toString(16);
+  });
+}
 
 function requireUser(userId: string) {
   if (!userId) throw new Error("Exam attempts require an authenticated user");
@@ -116,27 +158,50 @@ export async function getExamAttempt(userId: string, attemptId: string): Promise
 export async function saveExamAttempt(userId: string, attempt: LocalExamAttempt): Promise<LocalRecord<LocalExamAttempt>> {
   requireUser(userId);
   if (!attempt.attemptId || !attempt.questions.length) throw new Error("Exam attempt is incomplete");
+  if (attempt.userId && attempt.userId !== userId) throw new Error("Exam attempt owner does not match the active account");
   if (!Number.isFinite(attempt.startedAt) || attempt.startedAt <= 0) throw new Error("Exam attempt has an invalid start time");
   const seconds = Math.max(0, Math.floor(attempt.seconds));
   const totalSeconds = Math.max(seconds, Math.floor(attempt.totalSeconds));
   const current = Math.max(0, Math.min(attempt.questions.length - 1, Math.floor(attempt.current)));
-  const recordId = key(userId, attempt.attemptId);
-  const existing = await localFirstStore.get<LocalExamAttempt>(recordId);
-  if (existing && existing.userId !== userId) throw new Error("Refusing to overwrite another user's exam attempt");
-  await localFirstStore.acknowledgeEntityOperations(userId, "exam_attempt", recordId);
-  const record: LocalRecord<LocalExamAttempt> = {
-    id: recordId,
-    entity: "exam_attempt",
-    entityId: recordId,
+  const payload: LocalExamAttempt = {
+    ...attempt,
     userId,
-    payload: { ...attempt, userId, seconds, totalSeconds, current, updatedAt: new Date().toISOString() },
-    updatedAt: Date.now(),
-    deviceId: existing?.deviceId ?? await localFirstStore.deviceId(),
-    version: (existing?.version ?? 0) + 1,
-    syncVersion: existing?.syncVersion ?? 0,
+    seconds,
+    totalSeconds,
+    current,
+    updatedAt: new Date().toISOString(),
   };
-  await localFirstStore.hydrate(record);
-  return (await localFirstStore.get<LocalExamAttempt>(recordId)) ?? record;
+  return localFirstStore.upsert<LocalExamAttempt>({
+    id: key(userId, attempt.attemptId),
+    entity: "exam_attempt",
+    userId,
+    payload,
+    // The IndexedDB read/merge/write is one transaction. In particular, an old
+    // active snapshot must never reopen an attempt that has already been submitted.
+    mergePayload: (existing) => {
+      if (!existing) return {
+        ...payload,
+        sync: {
+          serverRevision: 0,
+          pendingOperation: { operationId: createSyncOperationId(), baseServerRevision: 0 },
+        },
+      };
+      if (existing.attemptId !== attempt.attemptId || (existing.userId && existing.userId !== userId)) {
+        throw new Error("Exam attempt identity does not match its owner and attempt");
+      }
+      if (existing.status === "submitted") return existing;
+      const serverRevision = Math.max(0, Math.floor(existing.sync?.serverRevision ?? 0));
+      const operationId = createSyncOperationId();
+      return {
+        ...payload,
+        sync: {
+          serverRevision,
+          pendingOperation: { operationId, baseServerRevision: serverRevision },
+          ...(existing.sync?.conflict ? { conflict: existing.sync.conflict } : {}),
+        },
+      };
+    },
+  });
 }
 
 export async function deleteExamAttempt(userId: string, attemptId: string): Promise<void> {

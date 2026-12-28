@@ -23,10 +23,34 @@ export async function saveLocalCortexMemory(userId: string, memory: CortexUserMe
   return localFirstStore.upsert({ id: recordId(userId), entity: "insight", entityId: recordId(userId), userId, payload: normalized });
 }
 
-/** Merge a server snapshot only when it is newer than the local record. */
+/**
+ * Hydrate only a clean local record. Pending device mutations always win;
+ * otherwise retain its local version and let the store compare timestamps.
+ */
 export async function hydrateLocalCortexMemory(userId: string, memory: CortexUserMemory, updatedAt = Date.now()): Promise<void> {
   requireUser(userId);
-  await localFirstStore.hydrate({ id: recordId(userId), entity: "insight", entityId: recordId(userId), userId, payload: memory, version: 0, updatedAt, deviceId: "server" });
+  const id = recordId(userId);
+  const [existing, pending] = await Promise.all([
+    localFirstStore.get<CortexUserMemory>(id),
+    localFirstStore.listPendingOperations(userId),
+  ]);
+  if (existing && existing.userId !== userId) {
+    throw new Error("Refusing to hydrate Cortex memory owned by another user");
+  }
+  if (pending.some((operation) => operation.entity === "insight" && operation.entityId === id)) {
+    return;
+  }
+  await localFirstStore.hydrate({
+    id,
+    entity: "insight",
+    entityId: id,
+    userId,
+    payload: memory,
+    version: existing?.version ?? 0,
+    syncVersion: existing?.syncVersion ?? 0,
+    updatedAt,
+    deviceId: "server",
+  });
 }
 
 export async function clearLocalCortexMemory(userId: string): Promise<void> {

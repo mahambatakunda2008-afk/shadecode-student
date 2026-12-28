@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertCircle, BookOpen, ExternalLink, Loader2, Sparkles, WifiOff } from "lucide-react";
 import { generateTutoringResponse } from "@/lib/cortex/tools/tutor";
+import { persistCortexMemorySnapshot, type CortexMemorySnapshot } from "@/lib/cortex/persist-memory-snapshot";
 
 type ResearchStatus = "not_requested" | "not_configured" | "unavailable" | "available" | "ai_unavailable";
 type PanelStatus = ResearchStatus | "offline" | "local_fallback" | null;
@@ -20,6 +21,7 @@ type CortexResponse = {
   researchStatus?: ResearchStatus;
   sources?: Citation[];
   error?: string;
+  memorySnapshot?: CortexMemorySnapshot;
 };
 
 function statusMessage(status: PanelStatus) {
@@ -161,6 +163,17 @@ export default function CortexResearchPanel({
       if (!response.ok) throw new Error(data.error || "Cortex could not respond (" + response.status + ").");
       if (typeof data.response !== "string" || !data.response.trim()) {
         throw new Error("Cortex returned no tutoring answer. Your topic has not been changed.");
+      }
+
+      // CortexCore runs server-side. Persist its committed memory snapshot on
+      // this device only after rechecking the currently authenticated owner.
+      if (currentTopicRef.current === submittedTopic && currentSubjectRef.current === submittedSubject) {
+        try {
+          await persistCortexMemorySnapshot(userId, data.memorySnapshot);
+        } catch (memoryError) {
+          // A local cache failure must never hide a valid tutoring answer.
+          console.error("[Cortex] could not persist returned learner memory:", memoryError);
+        }
       }
       setAnswer(data.response);
       setSources(Array.isArray(data.sources) ? data.sources.filter((item) =>

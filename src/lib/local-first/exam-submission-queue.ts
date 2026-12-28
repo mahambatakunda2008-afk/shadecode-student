@@ -28,7 +28,22 @@ const syncInFlightByUser = new Map<string, Promise<{ synced: number; pending: nu
 export async function queueExamSubmission(input: PendingExamSubmission) {
   if (!input.userId || !input.attemptId) throw new Error("Queued exam submission requires identity");
   if (!Number.isFinite(Date.parse(input.submittedAt))) throw new Error("Queued exam submission has an invalid timestamp");
-  return localFirstStore.upsert({ id: idFor(input.userId, input.attemptId), entity: "exam_submission", userId: input.userId, payload: input });
+  return localFirstStore.upsert({
+    id: idFor(input.userId, input.attemptId),
+    entity: "exam_submission",
+    userId: input.userId,
+    payload: input,
+    // An attempt ID is the idempotency key. Once a submission is durably
+    // queued, a second tab/device retry must not replace its original answers,
+    // timestamp, or paper evidence with a later payload.
+    mergePayload: (existingPayload) => {
+      if (!existingPayload) return input;
+      if (existingPayload.userId !== input.userId || existingPayload.attemptId !== input.attemptId) {
+        throw new Error("Queued exam submission identity does not match its owner and attempt");
+      }
+      return existingPayload;
+    },
+  });
 }
 
 export async function getQueuedExamSubmission(userId: string, attemptId: string) {
@@ -41,22 +56,38 @@ export async function getQueuedExamSubmission(userId: string, attemptId: string)
  * removed after the server result is saved locally, so a failed write can safely
  * retry against the server's idempotent attempt ledger.
  */
-export function syncQueuedExamSubmissions(userId: string, accessToken: string): Promise<{ synced: number; pending: number }> {
+export function syncQueuedExamSubmissions(
+  userId: string,
+  accessToken: string,
+  shouldContinue: () => boolean | Promise<boolean> = () => true,
+): Promise<{ synced: number; pending: number }> {
   if (!userId || !accessToken) return Promise.resolve({ synced: 0, pending: 0 });
   const existing = syncInFlightByUser.get(userId);
   if (existing) return existing;
-  const run = runQueuedExamSubmissionSync(userId, accessToken);
+  const run = runQueuedExamSubmissionSync(userId, accessToken, shouldContinue);
   syncInFlightByUser.set(userId, run);
   void run.finally(() => { if (syncInFlightByUser.get(userId) === run) syncInFlightByUser.delete(userId); }).catch(() => undefined);
   return run;
 }
 
-async function runQueuedExamSubmissionSync(userId: string, accessToken: string): Promise<{ synced: number; pending: number }> {
+async function runQueuedExamSubmissionSync(
+  userId: string,
+  accessToken: string,
+  shouldContinue: () => boolean | Promise<boolean>,
+): Promise<{ synced: number; pending: number }> {
   const records = await localFirstStore.list<PendingExamSubmission>("exam_submission", userId);
   let synced = 0;
   let pending = 0;
-  for (const record of records) {
+  const mayContinue = async () => {
+    try { return await shouldContinue(); } catch { return false; }
+  };
+  for (let index = 0; index < records.length; index += 1) {
+    const record = records[index];
     if (record.userId !== userId || record.deletedAt || record.payload?.userId !== userId) continue;
+    if (!(await mayContinue())) {
+      pending += records.length - index;
+      break;
+    }
     const item = record.payload;
     if (!item.attemptId || !item.questions?.length || !Array.isArray(item.answers)) continue;
     try {
@@ -84,6 +115,12 @@ async function runQueuedExamSubmissionSync(userId: string, accessToken: string):
       if (item.paperProof && serverResult.paperProvenanceVerified && serverResult.evidenceRecorded !== true) {
         throw new Error("Verified exam evidence is still being finalized; keep the submission queued for retry.");
       }
+      // The account may change while the marking request is in flight. Keep the
+      // durable queue untouched rather than completing another account's session.
+      if (!(await mayContinue())) {
+        pending += records.length - index;
+        break;
+      }
       const local = await getLocalExamResult(userId, item.attemptId);
       const baseRecord = local ?? await submitExamLocally(item);
       await saveExamResult({
@@ -106,6 +143,10 @@ async function runQueuedExamSubmissionSync(userId: string, accessToken: string):
             answerBooklet: item.answerBooklet,
           },
         });
+      if (!(await mayContinue())) {
+        pending += records.length - index;
+        break;
+      }
       await localFirstStore.remove({ id: record.id, entity: "exam_submission", userId });
       synced += 1;
     } catch {

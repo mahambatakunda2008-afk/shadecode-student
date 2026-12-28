@@ -106,6 +106,41 @@ export default function ExperienceStudyPlan() {
 
   useEffect(() => { if (!profileLoading) void load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [profileLoading]);
 
+  // A failed progress POST leaves the completed-session snapshot in IndexedDB.
+  // Retry that snapshot when connectivity returns, without requiring a page reload
+  // or another manual session completion.
+  useEffect(() => {
+    if (!plan) return;
+    let active = true;
+    let syncing = false;
+
+    const retryPendingProgress = async () => {
+      if (!navigator.onLine || syncing) return;
+      syncing = true;
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!active || !session?.user || session.user.id !== plan.userId) return;
+        const synced = await syncStudyPlanProgress(session.user.id, plan.id);
+        if (active && synced) {
+          setCompletedSessions(completedStudyPlanSessions(plan, synced));
+          setProgressError(null);
+        }
+      } catch {
+        if (active) {
+          setProgressError("Saved on this device. Cross-device sync will retry when the connection is available.");
+        }
+      } finally {
+        syncing = false;
+      }
+    };
+
+    window.addEventListener("online", retryPendingProgress);
+    return () => {
+      active = false;
+      window.removeEventListener("online", retryPendingProgress);
+    };
+  }, [plan, supabase]);
+
   const handleGenerate = async (goals: StudyGoals) => {
     setSubmitError(null);
     if (!navigator.onLine) {
