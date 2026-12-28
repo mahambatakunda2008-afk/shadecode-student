@@ -153,7 +153,7 @@ object NativeExamAttemptCasCoordinator {
             .put("deadlineMillis", deadlineMillis)
             .put("submissionPending", submissionPending)
             .put("currentQuestionIndex", currentQuestionIndex)
-            .put("reportJson", reportJson?.let { JSONObject.quote(it) } ?: JSONObject.NULL)
+            .put("reportJson", reportJson ?: JSONObject.NULL)
     }
 
     private fun deviceId(context: Context): String {
