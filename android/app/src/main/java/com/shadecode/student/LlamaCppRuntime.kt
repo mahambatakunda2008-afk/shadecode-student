@@ -39,7 +39,7 @@ class LlamaCppRuntime(context: Context) : NativeLocalModelRuntime {
         val modelPath = modelManager.modelFile(model).absolutePath
         synchronized(nativeLock) {
             if (!nativeIsLoaded() && !nativeLoad(modelPath)) return@synchronized null
-            nativeGenerate(formatGemmaPrompt(prompt).take(MAX_PROMPT_CHARS), maxTokens.coerceIn(16, 512))
+            nativeGenerate(formatGemmaPrompt(prompt.take(MAX_PROMPT_CHARS)), maxTokens.coerceIn(16, 512))
                 ?.trim()
                 ?.takeIf { it.isNotBlank() }
         }
