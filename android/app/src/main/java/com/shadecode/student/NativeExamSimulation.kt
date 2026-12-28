@@ -86,6 +86,10 @@ fun NativeExamSimulationScreen(
     var cloudAttempts by remember(session.userId) { mutableStateOf<List<NativeExamAttemptCasCoordinator.CloudAttemptPreview>>(emptyList()) }
     var cloudRestoreBusy by remember(session.userId) { mutableStateOf(false) }
     var cloudRestoreStatus by remember(session.userId) { mutableStateOf<String?>(null) }
+    var conflictArchives by remember(session.userId) { mutableStateOf<List<NativeExamAttemptConflictArchiveEntity>>(emptyList()) }
+    var recoveryCopies by remember(session.userId) { mutableStateOf<List<NativeExamAttemptRecoveryCopyEntity>>(emptyList()) }
+    var recoveringArchiveId by remember(session.userId) { mutableStateOf<String?>(null) }
+    var recoveryCopyStatus by remember(session.userId) { mutableStateOf<String?>(null) }
 
     fun applyCloudPayload(payload: JSONObject) {
         runCatching {
@@ -170,6 +174,9 @@ fun NativeExamSimulationScreen(
     // Restore an unfinished attempt before enabling autosave, so initial empty Compose state
     // cannot overwrite a saved attempt when Android recreates the activity.
     LaunchedEffect(session.userId) {
+        val recoveryDb = NativeDatabase.get(context, session.userId)
+        conflictArchives = recoveryDb.examAttemptConflictArchive().forAccount(session.userId)
+        recoveryCopies = recoveryDb.examAttemptRecoveryCopies().forAccount(session.userId)
         val saved = NativeExamAttemptStore.read(context, session.userId)
         if (saved != null) {
             runCatching {
@@ -424,6 +431,56 @@ fun NativeExamSimulationScreen(
                 Text(if (casSyncing) "Syncing…" else "Sync attempt")
             }
             casSyncStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f)) }
+        }
+
+        if (conflictArchives.isNotEmpty() || recoveryCopies.isNotEmpty()) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Exam recovery", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Archived answers are kept separately from the active cloud attempt. Recovering creates a new local copy; it does not replace or sync over the active attempt.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    conflictArchives.forEach { archive ->
+                        val archivedSubject = runCatching { JSONObject(archive.localAttemptJson).optString("subject", "Exam") }.getOrDefault("Exam")
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(archivedSubject, fontWeight = FontWeight.Medium)
+                                Text("Archived " + java.text.DateFormat.getDateTimeInstance().format(java.util.Date(archive.archivedAt)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    recoveringArchiveId = archive.archiveId
+                                    scope.launch {
+                                        try {
+                                            val recovered = NativeExamAttemptCasCoordinator.recoverArchiveAsCopy(context, session, archive.archiveId)
+                                            recoveryCopyStatus = if (recovered != null) {
+                                                recoveryCopies = NativeDatabase.get(context, session.userId).examAttemptRecoveryCopies().forAccount(session.userId)
+                                                "A separate local recovery copy was created. The active cloud attempt was not changed."
+                                            } else {
+                                                "This archive is no longer available."
+                                            }
+                                        } catch (e: Exception) {
+                                            recoveryCopyStatus = e.message ?: "Could not create the recovery copy."
+                                        } finally {
+                                            recoveringArchiveId = null
+                                        }
+                                    }
+                                },
+                                enabled = recoveringArchiveId == null,
+                            ) { Text(if (recoveringArchiveId == archive.archiveId) "Copying…" else "Recover as copy") }
+                        }
+                    }
+                    if (recoveryCopies.isNotEmpty()) {
+                        Text("Saved recovery copies: " + recoveryCopies.size, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                        recoveryCopies.take(5).forEach { copy ->
+                            val recoveredSubject = runCatching { JSONObject(copy.payloadJson).optString("subject", "Exam") }.getOrDefault("Exam")
+                            Text("$recoveredSubject · local copy " + copy.recoveredAttemptId.take(8), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    recoveryCopyStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
+            }
         }
 
         if (casConflictPending) {
