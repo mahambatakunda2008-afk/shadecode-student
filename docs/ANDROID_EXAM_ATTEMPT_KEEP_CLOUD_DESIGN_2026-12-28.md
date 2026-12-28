@@ -1,6 +1,6 @@
 # Exam Attempt CAS: Safe “Keep Cloud” Resolution Design
 
-**Status:** Android Room v13 archive schema, transactional Keep-cloud DAO, coordinator validation, UI choice and instrumentation test are implemented in code. CI/emulator verification is pending. Windows parity remains a design requirement.
+**Status:** Android Room v13 archive schema, transactional Keep-cloud DAO, coordinator validation, UI choice and instrumentation regression tests are implemented. Windows now has an atomic active-record + archive implementation, coordinator validation, UI choice and store regression tests. Current-head CI/emulator verification is pending. User-facing archive recovery screens remain open.
 **Date:** 2026-12-28
 **Scope:** Android Room and Windows desktop file-store parity for exam-attempt compare-and-swap (CAS) conflicts.
 
@@ -51,13 +51,13 @@ The database change includes Room migration 12→13 and a migration test proving
 
 ## Windows implementation boundary
 
-Windows currently persists a single attempt record as an atomic file replacement. It also retains the active local attempt and conflict snapshots, and exposes Keep local only.
+Windows stores each attempt as one encrypted (when the Windows credential protector is available), atomically replaced JSON record. The record now carries the active attempt and an optional list of displaced-local archive entries. Older records remain readable because the archive field is optional; writes preserve existing archive entries.
 
-Do not implement Keep cloud as two unrelated file writes (archive first, active replacement second, or vice versa). A process crash between those writes could leave the learner with an ambiguous state.
+The Keep-cloud store operation holds the per-record mutex, verifies that the complete current local attempt still equals the snapshot captured by the coordinator, verifies the recorded cloud conflict JSON and server revision, then writes the cloud attempt plus the full local snapshot archive in one atomic record replacement. It does not use two independent file writes. If a learner edit arrives after the coordinator captured the local snapshot, the operation returns false without replacing the active attempt or adding an archive.
 
-Before enabling Keep cloud on Windows, evolve the persisted record format to hold the active attempt and its displaced-local archive entries in one versioned envelope, written through the existing atomic replacement mechanism. If backward compatibility requires a sidecar journal, the journal must have explicit recovery semantics and crash-injection tests before it is used.
+The Windows coordinator validates learner/attempt identity, status, paper/questions/answers JSON, submitted report requirements and payload size before calling the store. The conflict panel now exposes **Keep cloud version**. Store tests cover successful archive + cloud activation across store recreation and rejection of a stale local snapshot. These tests still require current-head Windows CI execution.
 
-The Windows implementation must validate the cloud payload with the same rules as Android and preserve the original local attempt bytes/fields in the archive.
+The current record format version remains compatible with prior records; `conflictArchives` is an additive optional field. A separate user-facing archive inspection and restore surface is still required.
 
 ## Cross-platform acceptance tests
 
@@ -85,11 +85,10 @@ The Windows implementation must validate the cloud payload with the same rules a
 ## Rollout order
 
 1. Verify the Android archive migration and transactional Keep-cloud instrumentation tests on an emulator.
-2. Refactor the Windows attempt record into a backward-compatible atomic envelope and add crash/restart tests.
-3. Add Windows Keep-cloud coordinator/UI parity.
-4. Add archive listing and explicit local-copy recovery surfaces on both platforms.
-5. Run the full Android, Windows, offline, and general CI suites.
-6. Keep server migration/deployment and physical two-device acceptance as separate gates.
+2. Verify the Windows backward-compatible atomic active+archive record, Keep-cloud coordinator/UI and restart/stale-write tests in CI.
+3. Add archive inspection and explicit local-copy recovery surfaces on both platforms, with restore-as-copy safeguards.
+4. Run the full Android, Windows, offline, and general CI suites on the final head.
+5. Keep server migration/deployment and physical two-device acceptance as separate gates.
 
 ## Explicit non-goals for this checkpoint
 
