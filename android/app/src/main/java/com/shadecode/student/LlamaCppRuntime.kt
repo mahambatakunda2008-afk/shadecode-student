@@ -27,7 +27,7 @@ class LlamaCppRuntime(context: Context) : NativeLocalModelRuntime {
         if (!modelManager.gemmaDeviceReadiness().supported) return@withContext false
         val modelPath = modelManager.modelFile(model).absolutePath
         synchronized(nativeLock) {
-            nativeIsLoaded() || nativeLoad(modelPath)
+            !closed.get() && ensureNativeModelLoaded(modelPath)
         }
     }
 
@@ -38,8 +38,9 @@ class LlamaCppRuntime(context: Context) : NativeLocalModelRuntime {
         if (!modelManager.gemmaDeviceReadiness().supported) return@withContext null
         val modelPath = modelManager.modelFile(model).absolutePath
         synchronized(nativeLock) {
-            if (!nativeIsLoaded() && !nativeLoad(modelPath)) return@synchronized null
-            nativeGenerate(formatGemmaPrompt(prompt).take(MAX_PROMPT_CHARS), maxTokens.coerceIn(16, 512))
+            if (closed.get()) return@synchronized null
+            if (!ensureNativeModelLoaded(modelPath)) return@synchronized null
+            nativeGenerate(formatGemmaPrompt(prompt, MAX_PROMPT_CHARS), maxTokens.coerceIn(16, 512))
                 ?.trim()
                 ?.takeIf { it.isNotBlank() }
         }
@@ -48,7 +49,14 @@ class LlamaCppRuntime(context: Context) : NativeLocalModelRuntime {
     override suspend fun unload(modelId: String) = withContext(Dispatchers.IO) {
         if (closed.get()) return@withContext
         synchronized(nativeLock) {
-            if (nativeIsLoaded()) nativeUnload()
+            if (closed.get()) return@withContext
+            // JNI owns one process-wide model/context. A wrapper may release it
+            // only when it is the final live wrapper; otherwise another screen
+            // could lose its model between isReady() and generate().
+            if (shouldUnloadSharedNativeRuntime(activeRuntimes) && nativeIsLoaded()) {
+                nativeUnload()
+                loadedModelPath = null
+            }
         }
     }
 
@@ -61,9 +69,27 @@ class LlamaCppRuntime(context: Context) : NativeLocalModelRuntime {
                 activeRuntimes = (activeRuntimes - 1).coerceAtLeast(0)
                 // A new Verify screen may have opened before this cleanup ran.
                 // Keep the shared process runtime alive while any wrapper is active.
-                if (activeRuntimes == 0 && nativeIsLoaded()) nativeUnload()
+                if (activeRuntimes == 0) {
+                    if (nativeIsLoaded()) nativeUnload()
+                    loadedModelPath = null
+                }
             }
         }, "cortex-native-unload").start()
+    }
+
+    /** Must be called while holding nativeLock. */
+    private fun ensureNativeModelLoaded(modelPath: String): Boolean {
+        val isLoaded = nativeIsLoaded()
+        if (shouldReuseLoadedNativeModel(isLoaded, loadedModelPath, modelPath)) return true
+
+        // The JNI runtime is process-global. Never silently serve model A for a
+        // request targeting model B, even if a future catalog enables both.
+        if (isLoaded) nativeUnload()
+        loadedModelPath = null
+
+        if (!nativeLoad(modelPath)) return false
+        loadedModelPath = modelPath
+        return true
     }
 
     private external fun nativeLoad(path: String): Boolean
@@ -71,13 +97,23 @@ class LlamaCppRuntime(context: Context) : NativeLocalModelRuntime {
     private external fun nativeGenerate(prompt: String, maxTokens: Int): String?
     private external fun nativeUnload()
 
-    private fun formatGemmaPrompt(prompt: String): String = "<start_of_turn>user\\n$prompt<end_of_turn>\\n<start_of_turn>model\\n"
-
     companion object {
         // JNI owns one process-wide llama.cpp model/context, even if the UI creates
         // multiple runtime wrappers. The lock must therefore be process-wide too.
         private val nativeLock = Any()
         private var activeRuntimes = 0
+        private var loadedModelPath: String? = null
         private const val MAX_PROMPT_CHARS = 12_000
     }
 }
+
+/** True only when unloading cannot invalidate another live runtime wrapper. */
+internal fun shouldUnloadSharedNativeRuntime(activeRuntimes: Int): Boolean =
+    activeRuntimes <= 1
+
+/** Reuse the process-wide native model only when its identity is known and matches. */
+internal fun shouldReuseLoadedNativeModel(
+    isLoaded: Boolean,
+    loadedModelPath: String?,
+    requestedModelPath: String,
+): Boolean = isLoaded && loadedModelPath == requestedModelPath
