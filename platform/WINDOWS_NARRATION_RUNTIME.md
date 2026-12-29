@@ -76,3 +76,8 @@ The desktop foundation now includes `DesktopNarrationVoicePackRelease`, a metada
 
 This is policy groundwork, not a voice catalogue or a downloadable model. No voice assets are bundled, no language is advertised as supported, and no Shona, isiNdebele or Zimbabwean English pack is approved by this change. The runtime installer consent does not grant permission to use or redistribute a voice model. The release-policy tests have been added but still require execution on the current branch head.
 
+
+
+## Metadata-only voice catalogue foundation (2026-12-29)
+
+The desktop module now includes `DesktopNarrationVoicePackCatalogue`. It filters candidate release records through the production approval policy, rejects duplicate ID/version identities, exposes blocked candidates with explicit reasons for diagnostics, and returns selectable releases in deterministic language/ID/version order. The catalogue is intentionally empty by default: no voice is advertised until a future trusted catalogue loader supplies a fully eligible release record. This is not a signed remote catalogue, downloader, installed-pack verifier or playback integration. Tests cover the empty state, filtering, diagnostics and duplicate rejection; current-head execution remains pending.
