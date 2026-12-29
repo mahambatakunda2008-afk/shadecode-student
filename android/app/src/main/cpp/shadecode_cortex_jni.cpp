@@ -16,6 +16,7 @@
 #include "runtime_init_transaction.h"
 #include "inference_recovery.h"
 #include "generation_budget.h"
+#include "generation_loop.h"
 
 namespace {
 constexpr int kContext = 2048;
@@ -271,20 +272,24 @@ Java_com_shadecode_student_LlamaCppRuntime_nativeGenerate(JNIEnv * env, jobject,
         llama_pos position = static_cast<llama_pos>(tokens.size());
         auto * vocab = llama_model_get_vocab(g_model);
 
-        for (size_t i = 0; i < limit; ++i) {
-            const llama_token next = llama_sampler_sample(g_sampler, g_context, -1);
-            llama_sampler_accept(g_sampler, next);
-            if (llama_vocab_is_eog(vocab, next)) break;
-
-            output += common_token_to_piece(g_context, next);
-            common_batch_clear(g_batch);
-            common_batch_add(g_batch, next, position++, {0}, true);
-            if (!shadecode::native::run_with_recovery(
+        const auto generation = shadecode::native::run_generation_loop<llama_token>(
+            limit,
+            [] { return llama_sampler_sample(g_sampler, g_context, -1); },
+            [](llama_token token) { llama_sampler_accept(g_sampler, token); },
+            [vocab](llama_token token) { return llama_vocab_is_eog(vocab, token); },
+            [&position](llama_token token) {
+                common_batch_clear(g_batch);
+                common_batch_add(g_batch, token, position++, {0}, true);
+                return shadecode::native::run_with_recovery(
                     [] { return llama_decode(g_context, g_batch) == 0; },
-                    [] { reset_generation_state(); })) {
-                // Never present a truncated answer as a successful response.
-                return nullptr;
-            }
+                    [] { reset_generation_state(); });
+            });
+
+        // The loop discards all collected tokens on a decode failure. Only
+        // materialise text after a fully successful generation request.
+        if (!generation.success) return nullptr;
+        for (const llama_token token : generation.tokens) {
+            output += common_token_to_piece(g_context, token);
         }
 
         return new_java_string_from_utf8(env, output);
