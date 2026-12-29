@@ -37,7 +37,7 @@ class LlamaCppRuntime(context: Context) : NativeLocalModelRuntime {
     override suspend fun generate(modelId: String, prompt: String, maxTokens: Int): String? = withContext(Dispatchers.Default) {
         val job = currentCoroutineContext()[Job] ?: return@withContext null
         if (closed.get() || !job.isActive) return@withContext null
-        val model = NativeLocalModelCatalog.models.firstOrNull { it.id == modelId && model.enabled } ?: return@withContext null
+        val model = NativeLocalModelCatalog.models.firstOrNull { it.id == modelId && it.enabled } ?: return@withContext null
         if (!modelManager.isInstalled(model)) return@withContext null
         if (!modelManager.gemmaDeviceReadiness().supported) return@withContext null
         val modelPath = modelManager.modelFile(model).absolutePath
