@@ -20,6 +20,7 @@ internal class WindowsSherpaCliNarrationEngine(
     voicePacksDirectory: Path,
     temporaryDirectory: Path,
     voicePacks: Collection<DesktopNarrationVoicePack>,
+    voicePackReleases: Collection<DesktopNarrationVoicePackRelease> = emptyList(),
     defaultVoicePackIdsByLanguage: Map<String, String> = emptyMap(),
     private val processRunner: DesktopNarrationProcessRunner = WindowsSherpaCliProcessRunner(),
     runtimeVerifier: (Path) -> Boolean = WindowsSherpaRuntimeVerifier::verify,
@@ -34,12 +35,20 @@ internal class WindowsSherpaCliNarrationEngine(
         require(it.size == voicePacks.size) { "Voice-pack IDs must be unique." }
     }
 
+    private val approvedReleases = DesktopNarrationVoicePackCatalogue(voicePackReleases)
+        .availableReleases()
+        .associateBy { it.id }
+
     private val runtimeAvailable = isWindows && runtimeVerifier(runtimeRoot)
 
     private val installedVoicePacks: Map<String, ResolvedVoicePack> =
         if (runtimeAvailable) {
             declaredVoicePacks.mapNotNull { (id, voicePack) ->
-                resolveInstalledVoicePack(voicePack)?.let { id to it }
+                val release = approvedReleases[id] ?: return@mapNotNull null
+                if (release.languageTag != voicePack.languageTag || release.modelFormat != "vits") {
+                    return@mapNotNull null
+                }
+                resolveInstalledVoicePack(voicePack, release)?.let { id to it }
             }.toMap()
         } else {
             emptyMap()
@@ -124,6 +133,7 @@ internal class WindowsSherpaCliNarrationEngine(
 
     private fun resolveInstalledVoicePack(
         voicePack: DesktopNarrationVoicePack,
+        release: DesktopNarrationVoicePackRelease,
     ): ResolvedVoicePack? {
         val directory = voicePacksRoot.resolve(voicePack.id).normalize()
         if (!directory.startsWith(voicePacksRoot) || !Files.isDirectory(directory)) return null
@@ -137,10 +147,13 @@ internal class WindowsSherpaCliNarrationEngine(
         ) {
             return null
         }
-        if (!Files.isRegularFile(model) ||
-            !Files.isRegularFile(tokens) ||
-            !Files.isRegularFile(lexicon)
+        if (!Files.isRegularFile(model, java.nio.file.LinkOption.NOFOLLOW_LINKS) ||
+            !Files.isRegularFile(tokens, java.nio.file.LinkOption.NOFOLLOW_LINKS) ||
+            !Files.isRegularFile(lexicon, java.nio.file.LinkOption.NOFOLLOW_LINKS)
         ) {
+            return null
+        }
+        if (sha256(model) != release.modelSha256 || sha256(tokens) != release.tokensSha256) {
             return null
         }
 
@@ -150,6 +163,19 @@ internal class WindowsSherpaCliNarrationEngine(
             tokensPath = tokens,
             lexiconPath = lexicon,
         )
+    }
+
+    private fun sha256(path: Path): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        Files.newInputStream(path).use { input ->
+            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     private data class ResolvedVoicePack(
