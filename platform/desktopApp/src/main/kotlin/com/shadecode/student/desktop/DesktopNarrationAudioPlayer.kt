@@ -25,6 +25,10 @@ internal interface DesktopNarrationAudioSink : AutoCloseable {
 internal class DesktopNarrationAudioPlayer(
     private val sinkFactory: () -> DesktopNarrationAudioSink = { JavaSoundNarrationAudioSink() },
 ) {
+    private companion object {
+        const val MAX_DEVICE_WRITE_BYTES = 1_024
+    }
+
     suspend fun play(engine: DesktopNarrationEngine, request: DesktopNarrationRequest) {
         require(engine.capabilities().supports(request)) {
             "No installed offline voice pack supports the requested language and voice."
@@ -51,7 +55,16 @@ internal class DesktopNarrationAudioPlayer(
                             "Narration sample rate changed during playback."
                         }
                     }
-                    sink.write(chunk.toPcm16LittleEndian())
+                    val pcm = chunk.toPcm16LittleEndian()
+                    // Keep each blocking device write short so cancellation is
+                    // observed frequently even when the audio line is back-pressured.
+                    var offset = 0
+                    while (offset < pcm.size) {
+                        coroutineContext.ensureActive()
+                        val end = minOf(offset + MAX_DEVICE_WRITE_BYTES, pcm.size)
+                        sink.write(pcm.copyOfRange(offset, end))
+                        offset = end
+                    }
                     expectedSequence += 1
                     finalChunkSeen = chunk.lastChunk
                 }
