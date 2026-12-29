@@ -420,6 +420,25 @@ object NativeExamAttemptCasCoordinator {
         require(payload.optString("paperJson").isNotBlank() && payload.optString("questionsJson").isNotBlank()) {
             "The cloud attempt is missing its paper or question data."
         }
+        // Validate everything the exam screen parses before writing the active
+        // row. Otherwise a malformed cloud payload can occupy the only local slot
+        // and then fail when applyCloudPayload tries to open it.
+        require(runCatching { JSONObject(payload.getString("paperJson")) }.isSuccess) {
+            "The cloud attempt contains an unreadable exam paper."
+        }
+        val rawQuestions = runCatching { JSONArray(payload.getString("questionsJson")) }.getOrElse {
+            throw IllegalArgumentException("The cloud attempt contains unreadable exam questions.")
+        }
+        val hasReadableQuestion = (0 until rawQuestions.length()).any { index ->
+            val question = rawQuestions.optJSONObject(index) ?: return@any false
+            question.optString("id").isNotBlank() &&
+                question.optString("question").isNotBlank() &&
+                question.optInt("marks", 0) > 0
+        }
+        require(hasReadableQuestion) { "The cloud attempt contains no readable exam questions." }
+        require(runCatching { JSONObject(payload.optString("answersJson", "{}")) }.isSuccess) {
+            "The cloud attempt contains unreadable saved answers."
+        }
         if (status == "submitted") {
             val reportJson = payload.optString("reportJson")
             require(reportJson.isNotBlank() && runCatching { JSONObject(reportJson) }.isSuccess) {
