@@ -2,6 +2,8 @@ package com.shadecode.student
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -21,25 +23,26 @@ class LlamaCppRuntime(context: Context) : NativeLocalModelRuntime {
     }
 
     override suspend fun isReady(modelId: String): Boolean = withContext(Dispatchers.IO) {
-        if (closed.get()) return@withContext false
+        val job = currentCoroutineContext()[Job] ?: return@withContext false
+        if (closed.get() || !job.isActive) return@withContext false
         val model = NativeLocalModelCatalog.models.firstOrNull { it.id == modelId && it.enabled } ?: return@withContext false
         if (!modelManager.isInstalled(model)) return@withContext false
         if (!modelManager.gemmaDeviceReadiness().supported) return@withContext false
         val modelPath = modelManager.modelFile(model).absolutePath
-        nativeCoordinator.withLock {
-            !closed.get() && ensureNativeModelLoaded(modelPath)
-        }
+        nativeCoordinator.withLockIf({ !closed.get() && job.isActive }) {
+            ensureNativeModelLoaded(modelPath)
+        } ?: false
     }
 
     override suspend fun generate(modelId: String, prompt: String, maxTokens: Int): String? = withContext(Dispatchers.Default) {
-        if (closed.get()) return@withContext null
-        val model = NativeLocalModelCatalog.models.firstOrNull { it.id == modelId && it.enabled } ?: return@withContext null
+        val job = currentCoroutineContext()[Job] ?: return@withContext null
+        if (closed.get() || !job.isActive) return@withContext null
+        val model = NativeLocalModelCatalog.models.firstOrNull { it.id == modelId && model.enabled } ?: return@withContext null
         if (!modelManager.isInstalled(model)) return@withContext null
         if (!modelManager.gemmaDeviceReadiness().supported) return@withContext null
         val modelPath = modelManager.modelFile(model).absolutePath
-        nativeCoordinator.withLock {
-            if (closed.get()) return@withLock null
-            if (!ensureNativeModelLoaded(modelPath)) return@withLock null
+        nativeCoordinator.withLockIf({ !closed.get() && job.isActive }) {
+            if (!ensureNativeModelLoaded(modelPath)) return@withLockIf null
             nativeGenerate(formatGemmaPrompt(prompt, MAX_PROMPT_CHARS), maxTokens.coerceIn(16, 512))
                 ?.trim()
                 ?.takeIf { it.isNotBlank() }
