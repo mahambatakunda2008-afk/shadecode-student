@@ -236,6 +236,29 @@ internal class WindowsSherpaCliNarrationEngineTest {
     }
 
     @Test
+    fun `symbolic linked voice assets are not advertised even when hashes match`() {
+        val workspace = TestWorkspace()
+        try {
+            val runtime = workspace.runtime()
+            val pack = workspace.voicePack(sampleRateHz = 8_000)
+            val directory = workspace.root.resolve("voice-packs").resolve(pack.id).resolve("1.0.0")
+            val outside = workspace.root.resolve("outside-model.onnx")
+            Files.write(outside, Files.readAllBytes(directory.resolve(pack.modelFileName)))
+            Files.delete(directory.resolve(pack.modelFileName))
+            Files.createSymbolicLink(directory.resolve(pack.modelFileName), outside)
+
+            val engine = workspace.engine(
+                runtime, listOf(pack), mapOf("en-US" to pack.id), RecordingRunner { },
+            )
+
+            assertFalse(engine.capabilities().installedVoicePackIds.contains(pack.id))
+            assertTrue(engine.capabilities().supportedLanguageTags.isEmpty())
+        } finally {
+            workspace.close()
+        }
+    }
+
+    @Test
     fun `voice pack filenames cannot escape their directory`() {
         assertFailsWith<IllegalArgumentException> {
             DesktopNarrationVoicePack(
