@@ -78,3 +78,11 @@ CI results are time-specific. Re-check the linked runs before treating any in-pr
 The current P1 source head removes the duplicate Windows exam-attempt panel, restores cached lesson subject IDs and saved progress, removes the adjacent duplicate divider, stages the Store notification helper without modifying the original Compose app image, aligns reminder documentation with the implemented WinRT XML API, and makes exam conflict coordinator outcomes exhaustive.
 
 These changes are committed on `feat/windows-kmp-foundation` and recorded in draft PR #717. **Validation is pending for this exact head**: the last successful Windows Native Foundation and Windows Store MSIX runs are for earlier commits, not this P1 batch. The GitHub connection did not trigger new Actions runs for the commits created through the repository API. Do not treat the earlier green runs as validation of the P1 changes.
+
+
+### Windows offline narration engine core port (2026-12-29)
+
+- Ported the isolated Sherpa CLI engine core, process runner, strict PCM16 WAV reader, voice-pack metadata model, and engine tests from the validated narration spike branch into the active Windows foundation branch.
+- Extended the shared desktop narration capability contract to expose explicit per-language installed defaults. An implicit voice selection is accepted only when that language has an installed, explicitly declared default; otherwise narration fails closed.
+- This is an engine-core integration step only. It does not install a runtime or production voice pack, provide playback controls, or connect the lesson reader. No CI/build/test pass is claimed for this port yet.
+- Source head at this documentation checkpoint: `d582c13a127113dd7e4a60976d3f1c0826ff27ac`. Fresh Windows validation is required before treating the port as build-ready.
