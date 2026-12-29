@@ -153,7 +153,7 @@ begin
   select count(*) into v_count from public.list_my_school_student_institutions();
   if v_count <> 0 then raise exception 'Staff must not be returned as a student membership'; end if;
   select count(*) into v_count from public.get_school_fee_ledger(v_institution, null);
-  if v_count <> 2 then raise exception 'Staff should see both institution ledger rows, got %', v_count; end if;
+  if v_count <> 5 then raise exception 'Staff should see all institution ledger rows, got %', v_count; end if;
   v_id := public.create_school_fee_charge(v_institution,v_student,1750,'USD','Staff-created test charge',null,now());
   if v_id is null then raise exception 'Authorized staff charge creation failed'; end if;
 
