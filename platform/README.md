@@ -146,3 +146,5 @@ The Windows narration engine now gates every advertised voice on a production-el
 
 
 - 2026-12-29 narration hardening follow-up: engine rejects symlinked model/tokens/lexicon assets, and installer rejects symlinked install roots before fetching. Regression tests added. Current-head validation remains pending.
+
+- 2026-12-29: integrated an Offline narration status panel into the desktop app. It reflects engine capabilities and clearly distinguishes missing runtime from a runtime with no approved voice packs. The voice-library control remains disabled until signed catalogue metadata and licensed production voice releases are configured; no playback or downloads are claimed.
