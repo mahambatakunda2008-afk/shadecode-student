@@ -49,7 +49,7 @@ internal data class DesktopNarrationCapabilities(
     fun supports(request: DesktopNarrationRequest): Boolean =
         request.languageTag in supportedLanguageTags &&
             if (request.voicePackId == null) {
-                defaultVoicePackIdsByLanguage[request.languageTag] in installedVoicePackIds
+                defaultVoicePackIdsByLanguage[request.languageTag]?.let { it in installedVoicePackIds } == true
             } else {
                 request.voicePackId in installedVoicePackIds
             }
