@@ -246,11 +246,11 @@ Java_com_shadecode_student_LlamaCppRuntime_nativeGenerate(JNIEnv * env, jobject,
         // Budget against the context that llama.cpp actually created, not the
         // requested target. Some models advertise a shorter training context.
         const size_t contextLimit = static_cast<size_t>(llama_n_ctx(g_context));
-        if (contextLimit <= 16) return nullptr;
+        if (contextLimit <= 2) return nullptr;
 
         // Reserve room for the answer and one safety position. Never force a
         // minimum prompt budget that could exceed a small model context.
-        const size_t availableForGeneration = contextLimit - 1;
+        const size_t availableForGeneration = contextLimit - 2;
         const size_t requestedLimit = static_cast<size_t>(std::max(1, std::min(static_cast<int>(maxTokens), 512)));
         const size_t limit = std::min(requestedLimit, availableForGeneration);
         const size_t promptBudget = contextLimit - limit - 1;
