@@ -14,6 +14,7 @@ import { requestChatCompletion } from "@/lib/ai-core/chat-completion-transport";
 import { requestCloudflareAi } from "@/lib/ai-core/cloudflare-ai";
 import { requestGeminiContent } from "@/lib/ai-core/gemini-transport";
 import { requestOllamaChat } from "@/lib/ai-core/ollama-transport";
+import type { ExecutionMode } from "@/lib/ai-core/execution-mode";
 
 const CF_ACCOUNT = process.env.CLOUDFLARE_ACCOUNT_ID || "6a119f6052c02197d301e50f0d4a56cc";
 // Workers AI retires models over time, so the model must be changeable without a deploy. Only plain @cf/... ids
@@ -90,7 +91,7 @@ export interface CallAIOptions {
    * Explicit execution boundary. local-only never uses hosted providers,
    * curriculum network lookups, or remote usage telemetry.
    */
-  executionMode?: "auto" | "local-only" | "cloud-only";
+  executionMode?: ExecutionMode;
 }
 
 function fetchWithTimeout(url: string, options: RequestInit, timeout: number): Promise<Response> {
