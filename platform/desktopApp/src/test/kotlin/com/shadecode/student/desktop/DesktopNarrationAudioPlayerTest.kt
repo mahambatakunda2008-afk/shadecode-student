@@ -22,13 +22,12 @@ internal class DesktopNarrationAudioPlayerTest {
         player.play(engine, DesktopNarrationRequest("Read this.", "en-US"))
 
         assertEquals(8_000, sink.sampleRateHz)
+        assertEquals(2, sink.writes.size)
         assertContentEquals(
-            listOf(
-                byteArrayOf(0x34, 0x12, 0xfe.toByte(), 0xff.toByte()),
-                byteArrayOf(0x07, 0x00),
-            ),
-            sink.writes,
+            byteArrayOf(0x34, 0x12, 0xfe.toByte(), 0xff.toByte()),
+            sink.writes[0],
         )
+        assertContentEquals(byteArrayOf(0x07, 0x00), sink.writes[1])
         assertTrue(sink.finished)
         assertTrue(sink.closed)
     }
