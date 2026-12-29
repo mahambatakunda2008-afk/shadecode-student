@@ -124,3 +124,13 @@ The Windows narration engine now gates every advertised voice on a production-el
 - Enforces bounded UTF-8 input, exact envelope/payload/release fields, schema version, release-count limit and the existing production approval filter. Duplicate release identities remain rejected by the catalogue.
 - Tests cover authenticated loading, blocked-release filtering, tampering, unsupported schema, unknown fields, malformed UTF-8 and size limits.
 - This is a byte-input loader only. No live endpoint, production key, network retrieval or voice-pack installation is configured. Current-head CI/build/test validation remains pending.
+
+
+### Verified voice-pack installation core (2026-12-29)
+
+- Added a consent-gated voice-pack asset installer for model, tokens and lexicon files.
+- Requires a production-eligible release, HTTPS asset locations, bounded downloads and exact SHA-256 verification against the authenticated release metadata.
+- Uses a fresh staging directory and versioned per-user installation path; other installed versions are preserved and failed staging is cleaned up.
+- Added tests for licence consent, successful installation, asset tampering and non-HTTPS URL rejection.
+- No catalogue endpoint, production signing key, voice asset URL or production voice is configured. The installer is not yet wired to engine pack discovery, learner-facing consent, playback or the lesson reader.
+- Current-head compilation and test execution are pending. Do not treat this source addition as a tested or releasable narration feature.
