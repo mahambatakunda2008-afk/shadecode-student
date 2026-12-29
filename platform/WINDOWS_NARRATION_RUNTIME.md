@@ -91,3 +91,10 @@ The Windows Sherpa engine now requires a production-eligible release record for 
 ### Lexicon integrity gate (2026-12-29)
 
 The voice-pack release record now requires a lexicon SHA-256 in addition to model and tokens hashes. Before a pack is advertised, the Windows engine hashes all three installed assets and requires exact matches to the production-eligible release record. A modified lexicon therefore removes the pack from runtime capabilities, just like a modified model or tokens file. Regression coverage includes a tampered-lexicon fixture and malformed/missing lexicon checksum metadata. This remains source-level implementation; current-head build/test execution is pending. A signed catalogue and trusted installation flow are still required before any production pack can be distributed.
+
+
+### Signed voice-catalogue trust boundary (2026-12-29)
+
+The desktop module now has an Ed25519 detached-signature verifier for future voice-pack catalogue transport envelopes. It verifies the exact bounded payload bytes before any parser is allowed to consume them, uses an injected application trust store, rejects unknown or revoked keys and duplicate key IDs, and fails closed for malformed transport data. The payload is capped at 2 MiB and signatures must be exactly 64 bytes.
+
+No production signing key, private key, remote catalogue URL, or approved voice pack is included. A production public key must be added only through a separately reviewed application release after the private-key custody, signing operation, rotation and emergency-revocation process are established. The catalogue format parser must consume the authenticated bytes directly; it must not parse and re-serialize JSON before verification. The verifier is a trust primitive only and is not yet wired to a network loader or installer. Tests use ephemeral keys generated at runtime and do not establish a production trust identity.
