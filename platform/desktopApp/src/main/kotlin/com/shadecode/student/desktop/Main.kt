@@ -52,6 +52,7 @@ private data class DesktopAppServices(
     val studyPlanRepository: DesktopStudyPlanRepository?,
     val nativeExamApi: DesktopNativeExamApi?,
     val examAttemptStore: DesktopExamAttemptStore,
+    val narrationEngine: DesktopNarrationEngine,
 )
 
 fun main() = application {
@@ -101,6 +102,14 @@ fun main() = application {
             DesktopStudyPlanRepository(supabaseConfig.url, supabaseConfig.anonKey, it, studyPlanStore)
         }.getOrNull()
     }
+    val narrationEngine = WindowsSherpaCliNarrationEngine(
+        runtimeDirectory = dataDirectory.resolve("sherpa-runtime"),
+        voicePacksDirectory = dataDirectory.resolve("voice-packs"),
+        temporaryDirectory = dataDirectory.resolve("narration-temp"),
+        voicePacks = emptyList(),
+        voicePackReleases = emptyList(),
+        isWindows = isWindows,
+    )
     val services = DesktopAppServices(
         localLearningStore = localStore,
         studyPlanStore = studyPlanStore,
@@ -114,6 +123,7 @@ fun main() = application {
         studyPlanRepository = studyPlanRepository,
         nativeExamApi = nativeExamApi,
         examAttemptStore = examAttemptStore,
+        narrationEngine = narrationEngine,
     )
     Window(onCloseRequest = ::exitApplication, title = "Shadecode Student") {
         MaterialTheme {
@@ -235,6 +245,11 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
                 Text("Shared Kotlin domain: ready")
                 Text("Network adapter: " + (networkAdapterAvailable?.let { if (it) "available" else "offline" } ?: ConnectivityState.UNKNOWN.name.lowercase()))
             }
+        }
+
+        item {
+            DesktopNarrationSettings(services.narrationEngine)
+            HorizontalDivider()
         }
 
         when (val state = sessionState) {
