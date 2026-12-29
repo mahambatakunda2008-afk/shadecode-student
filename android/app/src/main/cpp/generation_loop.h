@@ -34,6 +34,13 @@ GenerationLoopResult<Token> run_generation_loop(
             break;
         }
 
+        result.tokens.push_back(token);
+
+        // The final allowed token is already part of the answer. There is no
+        // next sampling step, so decoding it would waste work and could turn a
+        // complete answer into a false failure if that unnecessary decode fails.
+        if (i + 1 == maximum_tokens) break;
+
         if (!decode(token)) {
             // Discard every token from a failed request. Callers must not
             // accidentally surface a partial answer as a successful response.
@@ -41,8 +48,6 @@ GenerationLoopResult<Token> run_generation_loop(
             result.tokens.clear();
             return result;
         }
-
-        result.tokens.push_back(token);
     }
 
     return result;
