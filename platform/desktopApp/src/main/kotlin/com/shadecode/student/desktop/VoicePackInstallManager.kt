@@ -50,6 +50,9 @@ internal class VoicePackInstallManager(
         val destination = packRoot.resolve(release.version).normalize()
         require(destination.startsWith(packRoot)) { "Voice-pack version escapes its installation directory." }
         Files.createDirectories(packRoot)
+        require(!Files.isSymbolicLink(root) && !Files.isSymbolicLink(packRoot)) {
+            "Refusing to install through a symbolic-link voice-pack directory."
+        }
 
         if (isVerifiedInstall(destination, release)) return@withContext destination
 
