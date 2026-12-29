@@ -143,3 +143,6 @@ The Windows narration engine now gates every advertised voice on a production-el
 - Rejects symlinked pack directories, manifests and assets.
 - Updated engine test fixtures for the versioned install layout. The signed catalogue still has no remote endpoint, and learner-facing install/consent and playback controls remain outstanding.
 - Current-head build and test execution remain pending. No validation pass is claimed.
+
+
+- 2026-12-29 narration hardening follow-up: engine rejects symlinked model/tokens/lexicon assets, and installer rejects symlinked install roots before fetching. Regression tests added. Current-head validation remains pending.
