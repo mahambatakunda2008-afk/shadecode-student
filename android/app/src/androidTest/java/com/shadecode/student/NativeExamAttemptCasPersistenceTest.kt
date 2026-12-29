@@ -650,6 +650,59 @@ class NativeExamAttemptCasPersistenceTest {
 
 
     @Test
+    fun keepCloudRejectsSubmittedSnapshotWithUnreadableReportWithoutArchivingLocalWork() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val account = "keep-cloud-bad-report-${UUID.randomUUID()}"
+        val attemptId = "attempt-${UUID.randomUUID()}"
+        val session = NativeSession("test-token", "", account, "learner@example.test")
+        val db = NativeDatabase.get(context, account)
+        val local = NativeExamAttemptEntity(
+            accountId = account,
+            attemptId = attemptId,
+            subject = "Mathematics",
+            paperJson = """{"title":"Local paper"}""",
+            questionsJson = """[{"id":"q1","question":"Solve this","marks":2}]""",
+            answersJson = """{"q1":"local answer"}""",
+            secondsLeft = 120,
+            taking = false,
+            savedAt = 1000,
+            deadlineMillis = 0,
+        )
+        val localPayload = local.toCasPayload(account).toString()
+        val cloudPayload = JSONObject().apply {
+            put("userId", account)
+            put("attemptId", attemptId)
+            put("status", "submitted")
+            put("subject", "Mathematics")
+            put("paperJson", """{"title":"Cloud paper"}""")
+            put("questionsJson", """[{"id":"q1","question":"Solve this","marks":2}]""")
+            put("answersJson", """{"q1":"cloud answer"}""")
+            put("reportJson", "not-json")
+        }.toString()
+        try {
+            db.examAttempts().save(local)
+            db.examAttemptSync().save(
+                NativeExamAttemptSyncStateEntity(
+                    accountId = account,
+                    attemptId = attemptId,
+                    serverRevision = 9,
+                    localConflictJson = localPayload,
+                    cloudConflictJson = cloudPayload,
+                ),
+            )
+            val result = runCatching {
+                NativeExamAttemptCasCoordinator.keepCloudAfterConflict(context, session, attemptId)
+            }
+            assertTrue("A submitted cloud snapshot with an unreadable report must be rejected.", result.isFailure)
+            assertEquals(local.answersJson, db.examAttempts().get(account)?.answersJson)
+            assertTrue(db.examAttemptConflictArchive().forAccount(account).isEmpty())
+        } finally {
+            db.close()
+            context.deleteDatabase(NativeDatabase.databaseName(account))
+        }
+    }
+
+    @Test
     fun coordinatorRejectsSubmittedRecoveryCopyWithUnreadableReportBeforeOccupyingActiveSlot() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val account = "malformed-report-${UUID.randomUUID()}"
