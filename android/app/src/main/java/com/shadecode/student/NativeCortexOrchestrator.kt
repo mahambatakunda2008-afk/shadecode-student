@@ -11,7 +11,14 @@ class NativeCortexOrchestrator(
     private val gguf: NativeLocalModelRuntime = LlamaCppRuntime(NativeRuntimeContext.require()),
     private val cloud: NativeCloudCortex = NativeCloudCortex(),
 ) {
-    suspend fun generateLesson(session: NativeSession, subjectId: String, subject: String, topic: String, level: String, executionMode: NativeExecutionMode = NativeExecutionMode.AUTO): NativeLessonEntity? {
+    suspend fun generateLesson(
+        session: NativeSession,
+        subjectId: String,
+        subject: String,
+        topic: String,
+        level: String,
+        executionMode: NativeExecutionMode = NativeExecutionMode.AUTO,
+    ): NativeLessonEntity? {
         // A recent account-scoped cloud-memory snapshot enriches offline teaching without requiring a connection.
         val learnerMemory = withContext(Dispatchers.IO) {
             runCatching {
@@ -19,16 +26,24 @@ class NativeCortexOrchestrator(
                     .readLearnerMemoryContext(session.userId, subject, topic)
             }.getOrDefault("")
         }
+
         val permission = NativeExecutionPolicy.permissions(executionMode)
         if (permission.mayUseLocal) {
             val model = NativeLocalModelCatalog.recommendedFor(availableRamMb())
             if (model != null && gguf.isReady(model.id)) {
-            gguf.generate(model.id, buildLessonPrompt(subject, topic, level, learnerMemory), 420)
-                ?.let { parseLocalLesson(it, subjectId, topic) }
-                ?.let { return it }
+                gguf.generate(model.id, buildLessonPrompt(subject, topic, level, learnerMemory), 420)
+                    ?.let { parseLocalLesson(it, subjectId, topic) }
+                    ?.let { return it }
+            }
+            local.generateLesson(subject, topic, level, learnerMemory)
+                ?.let { return it.copy(subjectId = subjectId) }
         }
-        local.generateLesson(subject, topic, level, learnerMemory)?.let { return it.copy(subjectId = subjectId) }
-        return withContext(Dispatchers.IO) { cloud.generateLesson(session, subjectId, subject, topic, level) }
+
+        // Strict local-only ends here. It must never quietly fall through to cloud.
+        if (!permission.mayUseCloud) return null
+        return withContext(Dispatchers.IO) {
+            cloud.generateLesson(session, subjectId, subject, topic, level)
+        }
     }
 
     suspend fun warmLocalModel(): Boolean {
@@ -45,14 +60,15 @@ class NativeCortexOrchestrator(
     private fun buildLessonPrompt(subject: String, topic: String, level: String, learnerMemory: String): String = """
 You are Cortex, Shadecode Student's offline teaching engine.
 Teach $topic in $subject to a $level student.
-${if (learnerMemory.isNotBlank()) "Learner context (private, provisional learning signals):\n$learnerMemory\nTreat these as hints, not proof of mastery." else ""}
+${if (learnerMemory.isNotBlank()) "Learner context (private, provisional learning signals):\\n$learnerMemory\\nTreat these as hints, not proof of mastery." else ""}
 Return ONLY JSON with this shape:
 {"title":"specific title","description":"short description","difficulty":"intermediate","blocks":[{"type":"concept|definition|formula|example|checkpoint|misconception|application|practice|summary|tip","title":"heading","content":"substantive teaching content"}]}
 Use 8-12 useful blocks. Teach understanding, not a generic summary. Include precise definitions, intuition, worked reasoning, common mistakes and practice. Use LaTeX for mathematics. Do not invent citations.
 """.trimIndent()
 
     private fun parseLocalLesson(raw: String, subjectId: String, topic: String): NativeLessonEntity? {
-        val start = raw.indexOf('{'); val end = raw.lastIndexOf('}')
+        val start = raw.indexOf('{')
+        val end = raw.lastIndexOf('}')
         if (start < 0 || end <= start) return null
         val json = runCatching { org.json.JSONObject(raw.substring(start, end + 1)) }.getOrNull() ?: return null
         val blocks = json.optJSONArray("blocks") ?: return null
@@ -70,7 +86,16 @@ Use 8-12 useful blocks. Teach understanding, not a generic summary. Include prec
             })
         }
         if (normalized.length() < 8) return null
-        return NativeLessonEntity("local:gguf:${java.util.UUID.randomUUID()}", subjectId, topic.take(500), json.optString("title").ifBlank { topic }.take(255), json.optString("description").take(1000), json.optString("difficulty").ifBlank { "intermediate" }.take(40), normalized.toString(), 0f)
+        return NativeLessonEntity(
+            "local:gguf:${java.util.UUID.randomUUID()}",
+            subjectId,
+            topic.take(500),
+            json.optString("title").ifBlank { topic }.take(255),
+            json.optString("description").take(1000),
+            json.optString("difficulty").ifBlank { "intermediate" }.take(40),
+            normalized.toString(),
+            0f,
+        )
     }
 
     /**
