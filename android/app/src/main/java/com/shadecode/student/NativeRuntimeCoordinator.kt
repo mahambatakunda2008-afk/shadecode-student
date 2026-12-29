@@ -19,7 +19,8 @@ internal class NativeRuntimeCoordinator {
     /**
      * Checks cancellation/closure only after acquiring the native gate. A
      * coroutine cancelled while waiting therefore never starts JNI work.
-     * Once action begins, native inference remains non-interruptible.
+     * Active inference has a separate request-scoped cancellation signal; this
+     * gate still serializes all access to the process-wide native runtime.
      */
     fun <T> withLockIf(shouldProceed: () -> Boolean, action: () -> T): T? =
         synchronized(lock) {
