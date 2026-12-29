@@ -61,7 +61,7 @@ This remains an incremental native-client foundation, not a feature-complete Win
 
 ## Validation record
 
-Latest previously validated branch head: `aad6192c95a654f3057b8861a12cd05e01aacea4`. Current P1 source head: `3eef2970415e5b10cdc23d6fd7bb2536c1ea71ec`.
+Latest previously validated branch head: `aad6192c95a654f3057b8861a12cd05e01aacea4`. Current P1 source head at this checkpoint: `f39efa9946c0c05e4cdf016c536928997c9eb02c`.
 
 - General CI run [#51931852909](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/51931852909): passed typecheck, lint, tests and production build on this head.
 - Windows Store MSIX validation run [#51931853586](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/51931853586): passed package build and validation using a CI test identity. Artifact SHA-256: `e748f0ddcb52bc4646bcaf826c4e77065150b2481eb2f63860bb7f610e014916`. This is not a Partner Center submission package.
