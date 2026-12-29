@@ -34,6 +34,44 @@ class LlamaCppRuntimeLifecycleTest {
     }
 
     @Test
+    fun nativeOperationsAreSerializedByTheSharedCoordinator() {
+        val coordinator = NativeRuntimeCoordinator()
+        val firstEntered = CountDownLatch(1)
+        val allowFirstToFinish = CountDownLatch(1)
+        val secondEntered = CountDownLatch(1)
+        val activeOperations = AtomicInteger(0)
+        val maximumConcurrentOperations = AtomicInteger(0)
+
+        fun operation(entered: CountDownLatch, waitForRelease: Boolean) = Thread {
+            coordinator.withLock {
+                val active = activeOperations.incrementAndGet()
+                maximumConcurrentOperations.updateAndGet { previous -> maxOf(previous, active) }
+                entered.countDown()
+                if (waitForRelease) {
+                    check(allowFirstToFinish.await(2, TimeUnit.SECONDS))
+                }
+                activeOperations.decrementAndGet()
+            }
+        }
+
+        val first = operation(firstEntered, true)
+        val second = operation(secondEntered, false)
+        first.start()
+        assertTrue(firstEntered.await(1, TimeUnit.SECONDS))
+        second.start()
+
+        // The second call must remain outside the critical section until the first exits.
+        assertFalse(secondEntered.await(100, TimeUnit.MILLISECONDS))
+        allowFirstToFinish.countDown()
+        assertTrue(secondEntered.await(1, TimeUnit.SECONDS))
+        first.join(1_000)
+        second.join(1_000)
+
+        assertEquals(1, maximumConcurrentOperations.get())
+        assertEquals(0, activeOperations.get())
+    }
+
+    @Test
     fun finalReleaseWaitsForAnInFlightNativeOperation() {
         val coordinator = NativeRuntimeCoordinator()
         coordinator.acquire()
