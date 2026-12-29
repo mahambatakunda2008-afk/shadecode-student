@@ -61,7 +61,7 @@ This remains an incremental native-client foundation, not a feature-complete Win
 
 ## Validation record
 
-Latest recorded branch head: `aad6192c95a654f3057b8861a12cd05e01aacea4`.
+Latest previously validated branch head: `aad6192c95a654f3057b8861a12cd05e01aacea4`. Current P1 source head: `3eef2970415e5b10cdc23d6fd7bb2536c1ea71ec`.
 
 - General CI run [#51931852909](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/51931852909): passed typecheck, lint, tests and production build on this head.
 - Windows Store MSIX validation run [#51931853586](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/51931853586): passed package build and validation using a CI test identity. Artifact SHA-256: `e748f0ddcb52bc4646bcaf826c4e77065150b2481eb2f63860bb7f610e014916`. This is not a Partner Center submission package.
@@ -71,3 +71,10 @@ Latest recorded branch head: `aad6192c95a654f3057b8861a12cd05e01aacea4`.
 - The Android sync worker now re-reads the learner-scoped pending queue after each acknowledgement, so a newer coalesced progress snapshot is not stranded behind a stale one-shot queue snapshot. Commit: `aad6192c95a654f3057b8861a12cd05e01aacea4`.
 
 CI results are time-specific. Re-check the linked runs before treating any in-progress job as passed. Hosted-runner package validation does not replace physical Windows or Android learner acceptance. This branch remains a draft PR and is not merged.
+
+
+### P1 continuation update (2026-12-29)
+
+The current P1 source head removes the duplicate Windows exam-attempt panel, restores cached lesson subject IDs and saved progress, removes the adjacent duplicate divider, stages the Store notification helper without modifying the original Compose app image, aligns reminder documentation with the implemented WinRT XML API, and makes exam conflict coordinator outcomes exhaustive.
+
+These changes are committed on `feat/windows-kmp-foundation` and recorded in draft PR #717. **Validation is pending for this exact head**: the last successful Windows Native Foundation and Windows Store MSIX runs are for earlier commits, not this P1 batch. The GitHub connection did not trigger new Actions runs for the commits created through the repository API. Do not treat the earlier green runs as validation of the P1 changes.
