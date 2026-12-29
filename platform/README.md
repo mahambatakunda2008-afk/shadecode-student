@@ -117,3 +117,10 @@ The Windows narration engine now gates every advertised voice on a production-el
 - No production signing key, private key, remote catalogue endpoint or voice pack is included. Production key custody, signing, rotation and emergency revocation must be established before a real trust key is shipped.
 - This is a verifier primitive only. It is not yet connected to catalogue parsing, network retrieval, voice-pack installation or playback.
 - Added ephemeral-key tests for valid signatures, tampering, unknown/revoked keys, malformed transport data and duplicate trust IDs. Current-head CI/build/test validation is still pending.
+
+
+### Signed voice catalogue loader (2026-12-29)
+- Connected the Ed25519 verifier to a strict version-1 JSON catalogue loader. The detached signature is checked against exact payload bytes before JSON parsing.
+- Enforces bounded UTF-8 input, exact envelope/payload/release fields, schema version, release-count limit and the existing production approval filter. Duplicate release identities remain rejected by the catalogue.
+- Tests cover authenticated loading, blocked-release filtering, tampering, unsupported schema, unknown fields, malformed UTF-8 and size limits.
+- This is a byte-input loader only. No live endpoint, production key, network retrieval or voice-pack installation is configured. Current-head CI/build/test validation remains pending.
