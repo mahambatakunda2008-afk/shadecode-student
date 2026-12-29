@@ -580,3 +580,13 @@ The next real curriculum blocker after Mathematics 9709 was Physics 9702. The of
 
 ### Result
 Physics 9702 is no longer blocked at the "objectives exist but whole-syllabus knowledge is missing" layer. Cortex can now resolve the verified Physics syllabus at the teaching tier once a learner has an exact stored Physics curriculum identity.
+
+## 2026-12-29 — Cortex Auto-Cycle
+
+Added comprehensive security regression coverage in src/utils/securityRegression.ts verifying auth boundaries, profile column trigger protections, and API endpoint retirement status.
+
+**Task:** Security Authorization Boundary Regression Tests
+
+**Change:** Implements automated assertions and validation checks ensuring profile columns (xp, level, streak, rank) are protected against untrusted client updates and that security boundaries hold.
+
+---
