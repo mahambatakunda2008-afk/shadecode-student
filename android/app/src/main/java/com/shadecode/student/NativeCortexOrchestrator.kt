@@ -27,23 +27,24 @@ class NativeCortexOrchestrator(
             }.getOrDefault("")
         }
 
-        val permission = NativeExecutionPolicy.permissions(executionMode)
-        if (permission.mayUseLocal) {
-            val model = NativeLocalModelCatalog.recommendedFor(availableRamMb())
-            if (model != null && gguf.isReady(model.id)) {
-                gguf.generate(model.id, buildLessonPrompt(subject, topic, level, learnerMemory), 420)
-                    ?.let { parseLocalLesson(it, subjectId, topic) }
-                    ?.let { return it }
-            }
-            local.generateLesson(subject, topic, level, learnerMemory)
-                ?.let { return it.copy(subjectId = subjectId) }
-        }
-
-        // Strict local-only ends here. It must never quietly fall through to cloud.
-        if (!permission.mayUseCloud) return null
-        return withContext(Dispatchers.IO) {
-            cloud.generateLesson(session, subjectId, subject, topic, level)
-        }
+        return executeNativeWithPolicy(
+            executionMode,
+            local = {
+                val model = NativeLocalModelCatalog.recommendedFor(availableRamMb())
+                if (model != null && gguf.isReady(model.id)) {
+                    gguf.generate(model.id, buildLessonPrompt(subject, topic, level, learnerMemory), 420)
+                        ?.let { parseLocalLesson(it, subjectId, topic) }
+                        ?.let { return@executeNativeWithPolicy it }
+                }
+                local.generateLesson(subject, topic, level, learnerMemory)
+                    ?.let { it.copy(subjectId = subjectId) }
+            },
+            cloud = {
+                withContext(Dispatchers.IO) {
+                    cloud.generateLesson(session, subjectId, subject, topic, level)
+                }
+            },
+        )
     }
 
     suspend fun warmLocalModel(
