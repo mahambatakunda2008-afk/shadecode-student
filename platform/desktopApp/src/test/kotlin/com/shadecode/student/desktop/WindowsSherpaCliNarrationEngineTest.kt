@@ -217,11 +217,17 @@ internal class WindowsSherpaCliNarrationEngineTest {
             val approvedEngine = workspace.engine(runtime, listOf(pack), mapOf("en-US" to pack.id), RecordingRunner { })
             assertTrue(approvedEngine.capabilities().installedVoicePackIds.contains(pack.id))
 
+            val approvedLexiconHash = workspace.sha256(
+                workspace.root.resolve("voice-packs").resolve(pack.id).resolve(pack.lexiconFileName),
+            )
             Files.writeString(
                 workspace.root.resolve("voice-packs").resolve(pack.id).resolve(pack.lexiconFileName),
                 "tampered lexicon",
             )
-            val engineAfterTamper = workspace.engine(runtime, listOf(pack), mapOf("en-US" to pack.id), RecordingRunner { })
+            val engineAfterTamper = workspace.engine(
+                runtime, listOf(pack), mapOf("en-US" to pack.id), RecordingRunner { },
+                expectedLexiconSha256 = approvedLexiconHash,
+            )
             assertFalse(engineAfterTamper.capabilities().installedVoicePackIds.contains(pack.id))
             assertTrue(engineAfterTamper.capabilities().supportedLanguageTags.isEmpty())
         } finally {
@@ -293,6 +299,7 @@ internal class WindowsSherpaCliNarrationEngineTest {
             defaults: Map<String, String>,
             runner: DesktopNarrationProcessRunner,
             approved: Boolean = true,
+            expectedLexiconSha256: String? = null,
         ): WindowsSherpaCliNarrationEngine {
             val releases = voicePacks.map { pack ->
                 val directory = root.resolve("voice-packs").resolve(pack.id)
@@ -303,7 +310,7 @@ internal class WindowsSherpaCliNarrationEngineTest {
                     modelFormat = "vits",
                     modelSha256 = sha256(directory.resolve(pack.modelFileName)),
                     tokensSha256 = sha256(directory.resolve(pack.tokensFileName)),
-                    lexiconSha256 = sha256(directory.resolve(pack.lexiconFileName)),
+                    lexiconSha256 = expectedLexiconSha256 ?: sha256(directory.resolve(pack.lexiconFileName)),
                     licenceName = "Test model licence",
                     licenceUrl = "https://example.org/model-licence",
                     licenceSummary = "Test-only permission fixture.",
@@ -334,7 +341,7 @@ internal class WindowsSherpaCliNarrationEngineTest {
         )
         }
 
-        private fun sha256(path: Path): String {
+        fun sha256(path: Path): String {
             val digest = java.security.MessageDigest.getInstance("SHA-256")
             digest.update(Files.readAllBytes(path))
             return digest.digest().joinToString("") { "%02x".format(it) }
