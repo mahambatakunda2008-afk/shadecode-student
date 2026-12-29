@@ -126,6 +126,40 @@ class DesktopExamAttemptCasCoordinatorTest {
         }
     }
 
+    @Test
+    fun editDuringInFlightSyncTriggersFollowUpOperation() = withTempDirectory { root ->
+        runBlocking {
+            val store = DesktopExamAttemptStore(root)
+            store.save(activeAttempt())
+            val transport = object : DesktopNativeExamTransport {
+                val bodies = mutableListOf<String>()
+                override fun post(uri: URI, anonKey: String, accessToken: String, body: String): DesktopNativeExamHttpResponse {
+                    bodies += body
+                    return if (bodies.size == 1) {
+                        runBlocking {
+                            store.save(activeAttempt().copy(answersJson = """{"q1":"x=4 revised"}"""))
+                        }
+                        DesktopNativeExamHttpResponse(200, """{"status":"accepted","serverRevision":1}""")
+                    } else {
+                        DesktopNativeExamHttpResponse(200, """{"status":"accepted","serverRevision":2}""")
+                    }
+                }
+            }
+            val api = DesktopNativeExamApi("https://example.supabase.co", "anon", FakeSession(), transport)
+            val coordinator = DesktopExamAttemptCasCoordinator(store, api, "windows-test-device")
+
+            val outcome = coordinator.syncCurrent("learner-a", "attempt-1")
+
+            assertEquals(DesktopExamAttemptCasCoordinator.Outcome.Synced(2, false), outcome)
+            assertEquals(2, transport.bodies.size)
+            val firstAnswers = JSONObject(transport.bodies[0]).getJSONObject("p_payload").getString("answersJson")
+            val secondAnswers = JSONObject(transport.bodies[1]).getJSONObject("p_payload").getString("answersJson")
+            assertEquals("""{"q1":"x=4"}""", firstAnswers)
+            assertEquals("""{"q1":"x=4 revised"}""", secondAnswers)
+            assertEquals(2L, store.get("learner-a", "attempt-1")!!.serverRevision)
+        }
+    }
+
     private fun activeAttempt() = DesktopExamAttempt(
         learnerId = "learner-a",
         attemptId = "attempt-1",

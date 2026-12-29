@@ -173,7 +173,7 @@ internal class DesktopExamAttemptCasCoordinator(
                         completed = true
                         val latest = store.get(learnerId, attemptId)
                             ?: return@withLock Outcome.Synced(revision, false)
-                        if (latest.toCasPayload().toString() == operation.payload.toString()) {
+                        if (casPayloadContentMatches(latest.toCasPayload(), operation.payload)) {
                             return@withLock Outcome.Synced(revision, false)
                         }
                     }
@@ -292,6 +292,12 @@ internal class DesktopExamAttemptCasCoordinator(
             .put("submissionPending", false)
             .put("currentQuestionIndex", currentQuestionIndex)
             .put("reportJson", reportJson ?: JSONObject.NULL)
+    }
+
+    internal fun casPayloadContentMatches(left: JSONObject, right: JSONObject): Boolean {
+        val leftCopy = JSONObject(left.toString()).apply { remove("savedAt") }
+        val rightCopy = JSONObject(right.toString()).apply { remove("savedAt") }
+        return leftCopy.similar(rightCopy)
     }
 
     companion object {

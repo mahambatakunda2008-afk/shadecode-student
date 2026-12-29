@@ -29,6 +29,47 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
+internal fun buildExamCheckpointSnapshot(
+    current: DesktopExamAttempt,
+    latestAnswers: Map<String, String>,
+    nowEpochMillis: Long,
+): DesktopExamAttempt {
+    val remaining = if (current.deadlineEpochMillis > 0L) {
+        ((current.deadlineEpochMillis - nowEpochMillis) / 1000L).toInt().coerceAtLeast(0)
+    } else 0
+    return current.copy(
+        answersJson = JSONObject(latestAnswers).toString(),
+        remainingSeconds = remaining,
+        taking = current.status == DesktopExamAttempt.Status.ACTIVE && remaining > 0,
+        updatedAtEpochMillis = nowEpochMillis,
+    )
+}
+
+internal sealed interface ExamBackNavigationResult {
+    data object Closed : ExamBackNavigationResult
+    data class PersistFailed(val error: Throwable) : ExamBackNavigationResult
+}
+
+internal suspend fun flushActiveExamBeforeBack(
+    current: DesktopExamAttempt?,
+    latestAnswers: Map<String, String>,
+    nowEpochMillis: Long = System.currentTimeMillis(),
+    persist: suspend (DesktopExamAttempt) -> DesktopExamAttempt,
+): ExamBackNavigationResult {
+    if (current == null || current.status != DesktopExamAttempt.Status.ACTIVE) {
+        return ExamBackNavigationResult.Closed
+    }
+    val snapshot = buildExamCheckpointSnapshot(current, latestAnswers, nowEpochMillis)
+    return try {
+        persist(snapshot)
+        ExamBackNavigationResult.Closed
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (failure: Exception) {
+        ExamBackNavigationResult.PersistFailed(failure)
+    }
+}
+
 @Composable
 internal fun DesktopExamSimulation(
     learnerId: String,
@@ -56,18 +97,12 @@ internal fun DesktopExamSimulation(
     }
 
     suspend fun persistCurrent(): DesktopExamAttempt? {
-        val current = selected ?: return null
-        val remaining = if (current.deadlineEpochMillis > 0L) {
-            ((current.deadlineEpochMillis - System.currentTimeMillis()) / 1000L).toInt().coerceAtLeast(0)
-        } else 0
-        val snapshot = current.copy(
-            answersJson = JSONObject(latestAnswers).toString(),
-            remainingSeconds = remaining,
-            taking = current.status == DesktopExamAttempt.Status.ACTIVE && remaining > 0,
-            updatedAtEpochMillis = System.currentTimeMillis(),
-        )
+        val current = latestSelected ?: return null
+        val snapshot = buildExamCheckpointSnapshot(current, latestAnswers, System.currentTimeMillis())
         val saved = withContext(Dispatchers.IO) { store.save(snapshot) }
-        selected = saved
+        if (latestSelected?.attemptId == saved.attemptId) {
+            selected = saved
+        }
         refreshAttempts()
         return saved
     }
@@ -94,19 +129,21 @@ internal fun DesktopExamSimulation(
             remainingSeconds = remaining
             if (remaining == 0) {
                 val latest = latestSelected
-                if (latest != null && latest.attemptId == current.attemptId && latest.taking) {
+                if (latest != null && latest.attemptId == current.attemptId &&
+                    latest.status == DesktopExamAttempt.Status.ACTIVE && latest.taking
+                ) {
                     runCatching {
-                        val saved = withContext(Dispatchers.IO) {
-                            store.save(
-                                latest.copy(
-                                    answersJson = JSONObject(latestAnswers).toString(),
-                                    remainingSeconds = 0,
-                                    taking = false,
-                                    updatedAtEpochMillis = System.currentTimeMillis(),
-                                ),
-                            )
+                        val snapshot = buildExamCheckpointSnapshot(
+                            latest,
+                            latestAnswers,
+                            System.currentTimeMillis(),
+                        ).copy(remainingSeconds = 0, taking = false)
+                        val saved = withContext(Dispatchers.IO) { store.save(snapshot) }
+                        if (latestSelected?.attemptId == current.attemptId &&
+                            latestSelected?.status == DesktopExamAttempt.Status.ACTIVE
+                        ) {
+                            selected = saved
                         }
-                        selected = saved
                         refreshAttempts()
                     }.onFailure { error = it.message ?: "Could not save the expired attempt." }
                 }
@@ -114,19 +151,21 @@ internal fun DesktopExamSimulation(
             }
             if (remaining % 15 == 0) {
                 val latest = latestSelected
-                if (latest != null && latest.attemptId == current.attemptId) {
+                if (latest != null && latest.attemptId == current.attemptId &&
+                    latest.status == DesktopExamAttempt.Status.ACTIVE
+                ) {
                     runCatching {
-                        val saved = withContext(Dispatchers.IO) {
-                            store.save(
-                                latest.copy(
-                                    answersJson = JSONObject(answers).toString(),
-                                    remainingSeconds = remaining,
-                                    taking = true,
-                                    updatedAtEpochMillis = System.currentTimeMillis(),
-                                ),
-                            )
+                        val snapshot = buildExamCheckpointSnapshot(
+                            latest,
+                            latestAnswers,
+                            System.currentTimeMillis(),
+                        )
+                        val saved = withContext(Dispatchers.IO) { store.save(snapshot) }
+                        if (latestSelected?.attemptId == current.attemptId &&
+                            latestSelected?.status == DesktopExamAttempt.Status.ACTIVE
+                        ) {
+                            selected = saved
                         }
-                        selected = saved
                     }.onFailure { error = it.message ?: "Could not checkpoint the running attempt." }
                 }
             }
@@ -553,7 +592,38 @@ internal fun DesktopExamSimulation(
                     }
                 }
             }
-            Button(onClick = { selected = null; answers = emptyMap(); error = null }) {
+            Button(
+                enabled = !busy,
+                onClick = {
+                    scope.launch {
+                        busy = true
+                        try {
+                            val result = flushActiveExamBeforeBack(
+                                current = latestSelected,
+                                latestAnswers = latestAnswers,
+                                persist = { snapshot ->
+                                    val saved = withContext(Dispatchers.IO) { store.save(snapshot) }
+                                    refreshAttempts()
+                                    saved
+                                },
+                            )
+                            when (result) {
+                                ExamBackNavigationResult.Closed -> {
+                                    selected = null
+                                    answers = emptyMap()
+                                    error = null
+                                }
+                                is ExamBackNavigationResult.PersistFailed -> {
+                                    error = result.error.message
+                                        ?: "Could not save your latest answers before leaving. Your exam remains open."
+                                }
+                            }
+                        } finally {
+                            busy = false
+                        }
+                    }
+                },
+            ) {
                 Text("Back to Exam Simulation")
             }
         }
