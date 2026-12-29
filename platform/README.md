@@ -106,3 +106,6 @@ These changes are committed on `feat/windows-kmp-foundation` and recorded in dra
 
 The Windows offline narration work now includes a metadata-only voice-pack production policy. A future pack must carry independent model and dataset provenance/licence records, checksums, attribution, redistribution and commercial-use permission, and explicit production approval. This does not add or approve any voice model; see [the narration runtime contract](WINDOWS_NARRATION_RUNTIME.md). Current-branch validation remains pending.
 
+
+
+The Windows narration engine now gates every advertised voice on a production-eligible release record and exact SHA-256 matches for its model, tokens and lexicon files. The catalogue remains empty by default; no production voice assets or language packs are included. See [the narration runtime contract](WINDOWS_NARRATION_RUNTIME.md). This source change has not yet been validated on the current branch head.
