@@ -86,3 +86,11 @@ These changes are committed on `feat/windows-kmp-foundation` and recorded in dra
 - Extended the shared desktop narration capability contract to expose explicit per-language installed defaults. An implicit voice selection is accepted only when that language has an installed, explicitly declared default; otherwise narration fails closed.
 - This is an engine-core integration step only. It does not install a runtime or production voice pack, provide playback controls, or connect the lesson reader. No CI/build/test pass is claimed for this port yet.
 - Source head at this documentation checkpoint: `d582c13a127113dd7e4a60976d3f1c0826ff27ac`. Fresh Windows validation is required before treating the port as build-ready.
+
+
+### Windows narration runtime integrity gate (2026-12-29)
+
+- Added a fail-closed runtime verifier used by the Windows narration engine before it advertises offline capability.
+- It checks the CLI executable's expected byte length, rejects symlinks, requires the exact two-DLL runtime dependency set, and verifies the pinned byte lengths and SHA-256 values of `onnxruntime.dll` and `onnxruntime_providers_shared.dll`.
+- Added focused tests for accepted payloads, unexpected DLLs, modified DLLs, executable-size mismatch, and symlink rejection. The engine tests inject a lightweight fixture verifier so they remain independent of proprietary/large native binaries.
+- The upstream archive SHA-256 remains the installer's required trust anchor. A learner-initiated installer and executable hash pin are still outstanding. No build or test run has been executed on this API-authored commit batch.
