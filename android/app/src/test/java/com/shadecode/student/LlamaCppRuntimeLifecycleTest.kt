@@ -72,6 +72,45 @@ class LlamaCppRuntimeLifecycleTest {
     }
 
     @Test
+    fun cancelledQueuedOperationDoesNotEnterNativeCode() {
+        val coordinator = NativeRuntimeCoordinator()
+        val firstEntered = CountDownLatch(1)
+        val allowFirstToFinish = CountDownLatch(1)
+        val secondAttempting = CountDownLatch(1)
+        val secondFinished = CountDownLatch(1)
+        val cancelled = AtomicBoolean(false)
+        val actionRan = AtomicBoolean(false)
+
+        val first = Thread {
+            coordinator.withLock {
+                firstEntered.countDown()
+                check(allowFirstToFinish.await(2, TimeUnit.SECONDS))
+            }
+        }
+        first.start()
+        assertTrue(firstEntered.await(1, TimeUnit.SECONDS))
+
+        val second = Thread {
+            secondAttempting.countDown()
+            coordinator.withLockIf({ !cancelled.get() }) {
+                actionRan.set(true)
+            }
+            secondFinished.countDown()
+        }
+        second.start()
+        assertTrue(secondAttempting.await(1, TimeUnit.SECONDS))
+
+        // Cancellation occurs while the request is blocked behind active inference.
+        cancelled.set(true)
+        allowFirstToFinish.countDown()
+
+        assertTrue(secondFinished.await(1, TimeUnit.SECONDS))
+        first.join(1_000)
+        second.join(1_000)
+        assertFalse(actionRan.get())
+    }
+
+    @Test
     fun finalReleaseWaitsForAnInFlightNativeOperation() {
         val coordinator = NativeRuntimeCoordinator()
         coordinator.acquire()
