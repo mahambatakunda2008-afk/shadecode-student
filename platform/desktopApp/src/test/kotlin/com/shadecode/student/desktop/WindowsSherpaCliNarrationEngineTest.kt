@@ -218,10 +218,10 @@ internal class WindowsSherpaCliNarrationEngineTest {
             assertTrue(approvedEngine.capabilities().installedVoicePackIds.contains(pack.id))
 
             val approvedLexiconHash = workspace.sha256(
-                workspace.root.resolve("voice-packs").resolve(pack.id).resolve(pack.lexiconFileName),
+                workspace.root.resolve("voice-packs").resolve(pack.id).resolve("1.0.0").resolve(pack.lexiconFileName),
             )
             Files.writeString(
-                workspace.root.resolve("voice-packs").resolve(pack.id).resolve(pack.lexiconFileName),
+                workspace.root.resolve("voice-packs").resolve(pack.id).resolve("1.0.0").resolve(pack.lexiconFileName),
                 "tampered lexicon",
             )
             val engineAfterTamper = workspace.engine(
@@ -285,7 +285,7 @@ internal class WindowsSherpaCliNarrationEngineTest {
                 sampleRateHz = sampleRateHz,
                 speakerId = 0,
             )
-            val directory = root.resolve("voice-packs").resolve(pack.id)
+            val directory = root.resolve("voice-packs").resolve(pack.id).resolve("1.0.0")
             Files.createDirectories(directory)
             Files.write(directory.resolve(pack.modelFileName), byteArrayOf(1))
             Files.writeString(directory.resolve(pack.tokensFileName), "test tokens")
@@ -302,7 +302,7 @@ internal class WindowsSherpaCliNarrationEngineTest {
             expectedLexiconSha256: String? = null,
         ): WindowsSherpaCliNarrationEngine {
             val releases = voicePacks.map { pack ->
-                val directory = root.resolve("voice-packs").resolve(pack.id)
+                val directory = root.resolve("voice-packs").resolve(pack.id).resolve("1.0.0")
                 DesktopNarrationVoicePackRelease(
                     id = pack.id,
                     version = "1.0.0",
@@ -322,7 +322,19 @@ internal class WindowsSherpaCliNarrationEngineTest {
                     redistributionAllowed = true,
                     commercialUseAllowed = true,
                     approvedForProduction = approved,
-                )
+                ).also { release ->
+                    val properties = java.util.Properties().apply {
+                        setProperty("id", release.id)
+                        setProperty("version", release.version)
+                        setProperty("languageTag", release.languageTag)
+                        setProperty("modelSha256", release.modelSha256)
+                        setProperty("tokensSha256", release.tokensSha256)
+                        setProperty("lexiconSha256", release.lexiconSha256)
+                    }
+                    Files.newOutputStream(directory.resolve("voice-pack.properties")).use {
+                        properties.store(it, "test fixture")
+                    }
+                }
             }
             return WindowsSherpaCliNarrationEngine(
             runtimeDirectory = runtimeDirectory,
