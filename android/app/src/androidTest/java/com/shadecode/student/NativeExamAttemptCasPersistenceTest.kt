@@ -829,4 +829,71 @@ class NativeExamAttemptCasPersistenceTest {
             context.deleteDatabase(NativeDatabase.databaseName(account))
         }
     }
+
+    @Test
+    fun keepCloudRejectsUnreadableQuestionsWithoutReplacingLocalAnswers() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val account = "keep-cloud-bad-questions-${UUID.randomUUID()}"
+        val attemptId = "attempt-${UUID.randomUUID()}"
+        val session = NativeSession("test-token", "", account, "learner@example.test")
+        val db = NativeDatabase.get(context, account)
+        val local = NativeExamAttemptEntity(
+            accountId = account,
+            attemptId = attemptId,
+            subject = "Mathematics",
+            paperJson = """{"title":"Local paper"}""",
+            questionsJson = """[{"id":"q1","question":"Solve this","marks":2}]""",
+            answersJson = """{"q1":"local answer"}""",
+            secondsLeft = 120,
+            taking = false,
+            savedAt = 1000,
+            deadlineMillis = 0,
+        )
+        val localPayload = JSONObject().apply {
+            put("userId", account)
+            put("attemptId", attemptId)
+            put("status", "active")
+            put("subject", local.subject)
+            put("paperJson", local.paperJson)
+            put("questionsJson", local.questionsJson)
+            put("answersJson", local.answersJson)
+            put("secondsLeft", local.secondsLeft)
+            put("taking", local.taking)
+            put("savedAt", local.savedAt)
+            put("deadlineMillis", local.deadlineMillis)
+            put("submissionPending", local.submissionPending)
+            put("currentQuestionIndex", local.currentQuestionIndex)
+            put("reportJson", JSONObject.NULL)
+        }.toString()
+        val cloudPayload = JSONObject().apply {
+            put("userId", account)
+            put("attemptId", attemptId)
+            put("status", "active")
+            put("subject", "Mathematics")
+            put("paperJson", """{"title":"Cloud paper"}""")
+            put("questionsJson", """[{"id":"","question":"","marks":0}]""")
+            put("answersJson", """{"q1":"cloud answer"}""")
+        }.toString()
+        try {
+            db.examAttempts().save(local)
+            db.examAttemptSync().save(
+                NativeExamAttemptSyncStateEntity(
+                    accountId = account,
+                    attemptId = attemptId,
+                    serverRevision = 9,
+                    localConflictJson = localPayload,
+                    cloudConflictJson = cloudPayload,
+                ),
+            )
+            val result = runCatching {
+                NativeExamAttemptCasCoordinator.keepCloudAfterConflict(context, session, attemptId)
+            }
+            assertTrue("Unreadable cloud questions must be rejected.", result.isFailure)
+            assertEquals(local.answersJson, db.examAttempts().get(account)?.answersJson)
+            assertTrue(db.examAttemptConflictArchive().forAccount(account).isEmpty())
+        } finally {
+            db.close()
+            context.deleteDatabase(NativeDatabase.databaseName(account))
+        }
+    }
 \n}\n
