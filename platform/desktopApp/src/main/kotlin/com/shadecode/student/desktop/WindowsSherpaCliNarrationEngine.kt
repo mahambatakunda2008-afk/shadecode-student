@@ -6,6 +6,8 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.LinkOption
+import java.util.Properties
 
 /**
  * Windows x64 offline narration engine backed by Sherpa's self-contained CLI.
@@ -135,8 +137,19 @@ internal class WindowsSherpaCliNarrationEngine(
         voicePack: DesktopNarrationVoicePack,
         release: DesktopNarrationVoicePackRelease,
     ): ResolvedVoicePack? {
-        val directory = voicePacksRoot.resolve(voicePack.id).normalize()
-        if (!directory.startsWith(voicePacksRoot) || !Files.isDirectory(directory)) return null
+        val packRoot = voicePacksRoot.resolve(voicePack.id).normalize()
+        if (!packRoot.startsWith(voicePacksRoot) ||
+            !Files.isDirectory(packRoot, LinkOption.NOFOLLOW_LINKS) ||
+            Files.isSymbolicLink(packRoot)
+        ) return null
+
+        val directory = packRoot.resolve(release.version).normalize()
+        if (!directory.startsWith(packRoot) ||
+            !Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS) ||
+            Files.isSymbolicLink(directory)
+        ) return null
+
+        if (!manifestMatches(directory, release)) return null
 
         val model = directory.resolve(voicePack.modelFileName).normalize()
         val tokens = directory.resolve(voicePack.tokensFileName).normalize()
@@ -147,9 +160,9 @@ internal class WindowsSherpaCliNarrationEngine(
         ) {
             return null
         }
-        if (!Files.isRegularFile(model, java.nio.file.LinkOption.NOFOLLOW_LINKS) ||
-            !Files.isRegularFile(tokens, java.nio.file.LinkOption.NOFOLLOW_LINKS) ||
-            !Files.isRegularFile(lexicon, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+        if (!Files.isRegularFile(model, LinkOption.NOFOLLOW_LINKS) && !Files.isSymbolicLink(model) ||
+            !Files.isRegularFile(tokens, LinkOption.NOFOLLOW_LINKS) && !Files.isSymbolicLink(tokens) ||
+            !Files.isRegularFile(lexicon, LinkOption.NOFOLLOW_LINKS) && !Files.isSymbolicLink(lexicon)
         ) {
             return null
         }
@@ -167,6 +180,25 @@ internal class WindowsSherpaCliNarrationEngine(
             lexiconPath = lexicon,
         )
     }
+
+
+    private fun manifestMatches(
+        directory: Path,
+        release: DesktopNarrationVoicePackRelease,
+    ): Boolean = runCatching {
+        val manifestPath = directory.resolve("voice-pack.properties")
+        if (!Files.isRegularFile(manifestPath, LinkOption.NOFOLLOW_LINKS) ||
+            Files.isSymbolicLink(manifestPath)
+        ) return false
+        val properties = Properties()
+        Files.newInputStream(manifestPath).use(properties::load)
+        properties.getProperty("id") == release.id &&
+            properties.getProperty("version") == release.version &&
+            properties.getProperty("languageTag") == release.languageTag &&
+            properties.getProperty("modelSha256") == release.modelSha256 &&
+            properties.getProperty("tokensSha256") == release.tokensSha256 &&
+            properties.getProperty("lexiconSha256") == release.lexiconSha256
+    }.getOrDefault(false)
 
     private fun sha256(path: Path): String {
         val digest = java.security.MessageDigest.getInstance("SHA-256")
