@@ -36,6 +36,13 @@ begin
   if not has_function_privilege('authenticated', v_signature, 'EXECUTE') then
     raise exception 'Authenticated users cannot execute focus completion';
   end if;
+
+  if has_function_privilege('anon', 'public.increment_profile_xp(uuid,integer)', 'EXECUTE') then
+    raise exception 'Anonymous users can execute the legacy arbitrary XP helper';
+  end if;
+  if has_function_privilege('authenticated', 'public.increment_profile_xp(uuid,integer)', 'EXECUTE') then
+    raise exception 'Authenticated users can choose arbitrary XP amounts through the legacy helper';
+  end if;
 end $$;
 
 -- Prove that a retry cannot duplicate XP and break modes award none.
