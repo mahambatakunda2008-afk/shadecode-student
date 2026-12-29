@@ -638,7 +638,7 @@ class NativeExamAttemptCasPersistenceTest {
                     recoveryId,
                 ),
             )
-            assertNull(otherDb.examAttempts().get(other))
+            assertEquals(null, otherDb.examAttempts().get(other))
             assertEquals(1, ownerDb.examAttemptRecoveryCopies().forAccount(owner).size)
         } finally {
             ownerDb.close()
