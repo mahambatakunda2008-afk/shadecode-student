@@ -69,3 +69,10 @@ The installer core is not yet connected to a learner-facing settings flow. The r
 ## Evidence source
 
 The detailed source audit and CI run references are maintained on the isolated narration spike branch in `docs/architecture/SHERPA_ONNX_WINDOWS_RUNTIME_DEPENDENCY_AUDIT_2026-12-27.md` and `docs/architecture/WINDOWS_SHADECODE_AUDIO_RUNTIME_PLAN_2026-12-26.md`. This contract records the verified pins on the active Windows foundation branch; it does not claim that the installer, voice-pack approval, playback or lesson integration is implemented.
+
+## Voice-pack production approval contract (2026-12-29)
+
+The desktop foundation now includes `DesktopNarrationVoicePackRelease`, a metadata-only policy record for future voice-pack releases. It requires independent model and dataset licence details, HTTPS provenance links, model/tokens SHA-256 values, attribution, redistribution permission, commercial-use permission and an explicit production approval. Its validator reports blockers and fails closed until every gate is satisfied.
+
+This is policy groundwork, not a voice catalogue or a downloadable model. No voice assets are bundled, no language is advertised as supported, and no Shona, isiNdebele or Zimbabwean English pack is approved by this change. The runtime installer consent does not grant permission to use or redistribute a voice model. The release-policy tests have been added but still require execution on the current branch head.
+
