@@ -25,6 +25,35 @@ describe("callAI provider fallback chain", () => {
   });
   afterEach(() => vi.unstubAllEnvs());
 
+  it("keeps local-only requests local even when hosted providers are configured", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "gemini-key");
+    vi.stubEnv("GROQ_API_KEY", "groq-key");
+    vi.stubEnv("OPENROUTER_API_KEY", "or-key");
+    const { callAI } = await import("./ai");
+    const result = await callAI("Explain quadratic equations", 500, {
+      executionMode: "local-only",
+      userId: "student-1",
+    });
+    expect(result).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    const { getVerifiedCurriculumPromptContext } = await import("@/lib/curriculum/ai-grounding");
+    const { logAIUsage } = await import("@/lib/ai/tracker");
+    expect(getVerifiedCurriculumPromptContext).not.toHaveBeenCalled();
+    expect(logAIUsage).not.toHaveBeenCalled();
+  });
+
+  it("does not treat a non-loopback Ollama endpoint as local-only execution", async () => {
+    vi.stubEnv("OLLAMA_BASE_URL", "https://remote.example");
+    vi.stubEnv("GEMINI_API_KEY", "gemini-key");
+    const { callAI } = await import("./ai");
+    const result = await callAI("Explain quadratic equations", 500, {
+      executionMode: "local-only",
+    });
+    expect(result).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("calls Groq and returns its text when it is the only configured provider", async () => {
     vi.stubEnv("GROQ_API_KEY", "test-key");
     fetchMock.mockResolvedValue(jsonResponse({ choices: [{ message: { content: "a full lesson from groq" } }] }));
