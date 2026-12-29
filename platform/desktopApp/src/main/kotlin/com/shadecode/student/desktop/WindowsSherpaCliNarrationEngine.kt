@@ -137,6 +137,10 @@ internal class WindowsSherpaCliNarrationEngine(
         voicePack: DesktopNarrationVoicePack,
         release: DesktopNarrationVoicePackRelease,
     ): ResolvedVoicePack? {
+        // Reject a redirected pack root itself, not just symlinks below it.
+        // Otherwise a valid-looking child directory could resolve outside the
+        // app-managed voice-pack location through a symlinked parent.
+        if (Files.isSymbolicLink(voicePacksRoot)) return null
         val packRoot = voicePacksRoot.resolve(voicePack.id).normalize()
         if (!packRoot.startsWith(voicePacksRoot) ||
             !Files.isDirectory(packRoot, LinkOption.NOFOLLOW_LINKS) ||
