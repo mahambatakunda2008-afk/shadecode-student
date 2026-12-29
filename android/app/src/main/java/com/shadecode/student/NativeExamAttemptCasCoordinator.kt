@@ -498,18 +498,15 @@ object NativeExamAttemptCasCoordinator {
             reportJson = if (payload.isNull("reportJson")) null else payload.optString("reportJson"),
         )
         val db = NativeDatabase.get(context.applicationContext, session.userId)
-        val inserted = db.examAttempts().restoreIfAbsent(attempt)
-        if (inserted) {
-            db.examAttemptSync().save(
-                NativeExamAttemptSyncStateEntity(
-                    accountId = session.userId,
-                    attemptId = attemptId,
-                    serverRevision = revision,
-                    updatedAt = System.currentTimeMillis(),
-                ),
-            )
-        }
-        inserted
+        db.examAttemptResolution().restoreCloudIfAbsent(
+            attempt = attempt,
+            state = NativeExamAttemptSyncStateEntity(
+                accountId = session.userId,
+                attemptId = attemptId,
+                serverRevision = revision,
+                updatedAt = System.currentTimeMillis(),
+            ),
+        )
     }
 
     private suspend fun cloudOnlyOrEmpty(session: NativeSession, api: NativeApi): Outcome {
