@@ -17,7 +17,7 @@ The Windows release plan is Store-first: build a dedicated MSIX package from the
 
 Microsoft Partner Center account type must match the publisher's legal status. Shadecode is not yet incorporated, so do not create an Individual account merely as a workaround if the intended publisher is Shadecode as a business. Account creation, app reservation, certification, and submission are not claimed as complete.
 
-See [Windows Store distribution](WINDOWS_STORE_DISTRIBUTION.md) and [Windows study reminders](WINDOWS_REMINDER_SERVICE.md). The Store-first package identity is also the preferred foundation for scheduled Windows notifications.
+See [Windows Store distribution](WINDOWS_STORE_DISTRIBUTION.md), [Windows study reminders](WINDOWS_REMINDER_SERVICE.md), and the [Windows offline narration runtime contract](WINDOWS_NARRATION_RUNTIME.md). The Store-first package identity is also the preferred foundation for scheduled Windows notifications.
 
 ## Windows local learning storage
 
