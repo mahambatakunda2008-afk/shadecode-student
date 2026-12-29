@@ -13,6 +13,8 @@ on:
       - "tests/native/runtime_init_transaction_test.cpp"
       - "android/app/src/main/cpp/generation_budget.h"
       - "android/app/src/main/cpp/generation_loop.h"
+      - "android/app/src/main/cpp/generation_cancellation.h"
+      - "tests/native/generation_cancellation_test.cpp"
       - "tests/native/generation_budget_test.cpp"
       - "tests/native/generation_loop_test.cpp"
       - ".github/workflows/native-utf8-tests.yml"
@@ -64,3 +66,7 @@ jobs:
         run: c++ -std=c++17 -Wall -Wextra -Werror -pedantic -I android/app/src/main/cpp tests/native/generation_loop_test.cpp -o generation_loop_test
       - name: Run generation stop, limit, and failure tests
         run: ./generation_loop_test
+      - name: Compile request-scoped cancellation test bench
+        run: c++ -std=c++17 -Wall -Wextra -Werror -pedantic -I android/app/src/main/cpp tests/native/generation_cancellation_test.cpp -o generation_cancellation_test
+      - name: Run request-scoped cancellation tests
+        run: ./generation_cancellation_test
