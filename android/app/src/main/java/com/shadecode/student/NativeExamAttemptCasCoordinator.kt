@@ -207,6 +207,21 @@ object NativeExamAttemptCasCoordinator {
             require(cloud.optString("subject").isNotBlank() &&
                 cloud.optString("paperJson").isNotBlank() && cloud.optString("questionsJson").isNotBlank()
             ) { "The cloud attempt is missing required exam content." }
+            require(runCatching { JSONObject(cloud.getString("paperJson")) }.isSuccess) {
+                "The cloud attempt contains an unreadable exam paper."
+            }
+            val cloudQuestions = runCatching { JSONArray(cloud.getString("questionsJson")) }.getOrElse {
+                throw IllegalArgumentException("The cloud attempt contains unreadable exam questions.")
+            }
+            require((0 until cloudQuestions.length()).any { index ->
+                val question = cloudQuestions.optJSONObject(index) ?: return@any false
+                question.optString("id").isNotBlank() &&
+                    question.optString("question").isNotBlank() &&
+                    question.optInt("marks", 0) > 0
+            }) { "The cloud attempt contains no readable exam questions." }
+            require(runCatching { JSONObject(cloud.optString("answersJson", "{}")) }.isSuccess) {
+                "The cloud attempt contains unreadable saved answers."
+            }
             if (status == "submitted") {
                 val reportJson = cloud.optString("reportJson")
                 require(reportJson.isNotBlank() && runCatching { JSONObject(reportJson) }.isSuccess) {
@@ -328,6 +343,12 @@ object NativeExamAttemptCasCoordinator {
             payload.optString("paperJson").isNotBlank() &&
             payload.optString("questionsJson").isNotBlank()
         ) { "The recovery copy is missing required exam content." }
+        require(runCatching { JSONObject(payload.getString("paperJson")) }.isSuccess) {
+            "The recovery copy contains an unreadable exam paper."
+        }
+        require(runCatching { JSONObject(payload.optString("answersJson", "{}")) }.isSuccess) {
+            "The recovery copy contains unreadable saved answers."
+        }
         if (status == "submitted") {
             val reportJson = payload.optString("reportJson")
             require(reportJson.isNotBlank() && runCatching { JSONObject(reportJson) }.isSuccess) {
