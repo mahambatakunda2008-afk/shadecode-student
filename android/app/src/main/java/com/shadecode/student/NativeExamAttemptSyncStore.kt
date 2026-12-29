@@ -138,9 +138,13 @@ object NativeExamAttemptSyncStore {
         require(!current.localConflictJson.isNullOrBlank()) {
             "The local conflict snapshot is missing."
         }
-        val cloudWasSubmitted = current.cloudConflictJson
-            ?.let { runCatching { JSONObject(it).optString("status") == "submitted" }.getOrDefault(false) }
-            ?: false
+        val cloudWasSubmitted = current.cloudConflictJson?.let { raw ->
+            runCatching {
+                val envelope = JSONObject(raw)
+                envelope.optString("status") == "submitted" ||
+                    envelope.optJSONObject("payload")?.optString("status") == "submitted"
+            }.getOrDefault(false)
+        } ?: false
         require(!cloudWasSubmitted || status == "submitted") {
             "A submitted cloud attempt is terminal and cannot be reopened as active."
         }
