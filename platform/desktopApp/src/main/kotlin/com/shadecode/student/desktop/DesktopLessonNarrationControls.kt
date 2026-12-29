@@ -41,7 +41,8 @@ internal fun DesktopLessonNarrationControls(
     engine: DesktopNarrationEngine,
 ) {
     val capabilities = engine.capabilities()
-    val languageTag = capabilities.defaultVoicePackIdsByLanguage.keys.sorted().firstOrNull()
+    val defaultLanguages = capabilities.defaultVoicePackIdsByLanguage.keys.sorted()
+    val languageTag = defaultLanguages.singleOrNull()
     val text = remember(block) { desktopNarrationTextForBlock(block) }
     val request = remember(text, languageTag) {
         languageTag?.takeIf { text.isNotBlank() }?.let { tag ->
@@ -94,7 +95,8 @@ internal fun DesktopLessonNarrationControls(
             Text(
                 when {
                     text.isBlank() -> "This section has no readable text."
-                    languageTag == null -> "Narration is unavailable until an approved offline voice and default language are installed."
+                    defaultLanguages.isEmpty() -> "Narration is unavailable until an approved offline voice and default language are installed."
+                    languageTag == null -> "Choose a narration language when multiple approved offline voices are installed."
                     else -> "No configured default voice supports $languageTag."
                 },
                 style = MaterialTheme.typography.labelSmall,
