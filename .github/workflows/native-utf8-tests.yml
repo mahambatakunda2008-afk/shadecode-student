@@ -7,6 +7,8 @@ on:
       - "tests/native/utf8_codec_test.cpp"
       - "android/app/src/main/cpp/batch_storage.h"
       - "tests/native/batch_storage_test.cpp"
+      - "android/app/src/main/cpp/runtime_init_transaction.h"
+      - "tests/native/runtime_init_transaction_test.cpp"
       - ".github/workflows/native-utf8-tests.yml"
   push:
     branches: [main]
@@ -14,6 +16,10 @@ on:
       - "android/app/src/main/cpp/utf8_codec.h"
       - "android/app/src/main/cpp/shadecode_cortex_jni.cpp"
       - "tests/native/utf8_codec_test.cpp"
+      - "android/app/src/main/cpp/batch_storage.h"
+      - "tests/native/batch_storage_test.cpp"
+      - "android/app/src/main/cpp/runtime_init_transaction.h"
+      - "tests/native/runtime_init_transaction_test.cpp"
       - ".github/workflows/native-utf8-tests.yml"
 permissions:
   contents: read
@@ -30,3 +36,7 @@ jobs:
         run: c++ -std=c++17 -Wall -Wextra -Werror -pedantic -I android/app/src/main/cpp tests/native/batch_storage_test.cpp -o batch_storage_test
       - name: Run partial allocation failure tests
         run: ./batch_storage_test
+      - name: Compile runtime rollback and retry test bench
+        run: c++ -std=c++17 -Wall -Wextra -Werror -pedantic -I android/app/src/main/cpp tests/native/runtime_init_transaction_test.cpp -o runtime_init_transaction_test
+      - name: Run runtime rollback and retry tests
+        run: ./runtime_init_transaction_test
