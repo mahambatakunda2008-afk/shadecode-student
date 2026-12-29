@@ -7,6 +7,8 @@
 #include <limits>
 #include <new>
 #include <exception>
+#include <atomic>
+#include <cstdint>
 #include <unistd.h>
 
 #include "llama.h"
@@ -27,6 +29,16 @@ llama_model * g_model = nullptr;
 llama_context * g_context = nullptr;
 llama_batch g_batch{};
 llama_sampler * g_sampler = nullptr;
+std::atomic<uint64_t> g_active_generation_id{0};
+std::atomic<uint64_t> g_cancelled_generation_id{0};
+
+// Called by llama.cpp's CPU graph executor. It reads atomics only and never
+// touches JNI or mutable llama state, so it is safe from worker threads.
+bool generation_cancelled(void *) {
+    const uint64_t active = g_active_generation_id.load(std::memory_order_acquire);
+    return active != 0 &&
+        g_cancelled_generation_id.load(std::memory_order_acquire) == active;
+}
 
 bool batch_has_storage() {
     return g_batch.token || g_batch.embd || g_batch.pos || g_batch.n_seq_id ||
@@ -201,6 +213,8 @@ Java_com_shadecode_student_LlamaCppRuntime_nativeLoad(JNIEnv * env, jobject, jst
         const int cores = static_cast<int>(sysconf(_SC_NPROCESSORS_ONLN));
         contextParams.n_threads = std::max(2, std::min(kMaxThreads, cores - 1));
         contextParams.n_threads_batch = contextParams.n_threads;
+        contextParams.abort_callback = generation_cancelled;
+        contextParams.abort_callback_data = nullptr;
 
         g_context = llama_init_from_model(g_model, contextParams);
         if (!g_context) {
@@ -236,14 +250,20 @@ Java_com_shadecode_student_LlamaCppRuntime_nativeIsLoaded(JNIEnv *, jobject) {
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_com_shadecode_student_LlamaCppRuntime_nativeGenerate(JNIEnv * env, jobject, jstring prompt, jint maxTokens) {
+Java_com_shadecode_student_LlamaCppRuntime_nativeGenerate(JNIEnv * env, jobject, jstring prompt, jint maxTokens, jlong generationId) {
     try {
+        const uint64_t requestId = static_cast<uint64_t>(generationId);
+        if (requestId == 0 || g_active_generation_id.load(std::memory_order_acquire) != requestId ||
+            generation_cancelled(nullptr)) return nullptr;
         if (!runtime_ready()) return nullptr;
 
         std::string text;
         if (!jstring_to_string(env, prompt, text)) return nullptr;
         auto tokens = common_tokenize(g_context, text, true, true);
-        if (tokens.empty()) return nullptr;
+        if (generation_cancelled(nullptr) || tokens.empty()) {
+            reset_generation_state();
+            return nullptr;
+        }
 
         // Budget against llama.cpp's actual context. Keep at least one prompt
         // token and one spare position, even for unusually small model contexts.
@@ -263,7 +283,7 @@ Java_com_shadecode_student_LlamaCppRuntime_nativeGenerate(JNIEnv * env, jobject,
         }
 
         reset_generation_state();
-        if (!decode(tokens)) {
+        if (!decode(tokens) || generation_cancelled(nullptr)) {
             reset_generation_state();
             return nullptr;
         }
@@ -283,7 +303,13 @@ Java_com_shadecode_student_LlamaCppRuntime_nativeGenerate(JNIEnv * env, jobject,
                 return shadecode::native::run_with_recovery(
                     [] { return llama_decode(g_context, g_batch) == 0; },
                     [] { reset_generation_state(); });
-            });
+            },
+            [] { return generation_cancelled(nullptr); });
+
+        if (generation.cancelled || generation_cancelled(nullptr)) {
+            reset_generation_state();
+            return nullptr;
+        }
 
         // The loop discards all collected tokens on a decode failure. Only
         // materialise text after a fully successful generation request.
@@ -302,6 +328,35 @@ Java_com_shadecode_student_LlamaCppRuntime_nativeGenerate(JNIEnv * env, jobject,
     } catch (...) {
         throw_java_runtime_exception(env, "Unexpected native error while generating a response");
         return nullptr;
+    }
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_shadecode_student_LlamaCppRuntime_nativeBeginGeneration(JNIEnv *, jobject, jlong generationId) {
+    const uint64_t requestId = static_cast<uint64_t>(generationId);
+    if (requestId == 0) return JNI_FALSE;
+    g_cancelled_generation_id.store(0, std::memory_order_release);
+    g_active_generation_id.store(requestId, std::memory_order_release);
+    return JNI_TRUE;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_shadecode_student_LlamaCppRuntime_nativeCancelGeneration(JNIEnv *, jobject, jlong generationId) {
+    const uint64_t requestId = static_cast<uint64_t>(generationId);
+    if (requestId != 0 && g_active_generation_id.load(std::memory_order_acquire) == requestId) {
+        g_cancelled_generation_id.store(requestId, std::memory_order_release);
+    }
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_shadecode_student_LlamaCppRuntime_nativeEndGeneration(JNIEnv *, jobject, jlong generationId) {
+    const uint64_t requestId = static_cast<uint64_t>(generationId);
+    uint64_t expected = requestId;
+    if (requestId != 0 && g_active_generation_id.compare_exchange_strong(
+            expected, 0, std::memory_order_acq_rel)) {
+        uint64_t cancelled = requestId;
+        g_cancelled_generation_id.compare_exchange_strong(
+            cancelled, 0, std::memory_order_acq_rel);
     }
 }
 
