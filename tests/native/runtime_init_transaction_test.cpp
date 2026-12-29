@@ -1,7 +1,6 @@
 #include "runtime_init_transaction.h"
 
 #include <iostream>
-#include <vector>
 
 struct FakeRuntime {
     bool backend = false;
