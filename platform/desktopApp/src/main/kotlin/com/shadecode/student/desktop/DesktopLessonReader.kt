@@ -151,6 +151,7 @@ internal fun DesktopLessonReader(
     onBack: () -> Unit,
     onProgressChanged: (Float) -> Unit,
     onProgressSaved: suspend (LearningProgress) -> Int = { 0 },
+    narrationEngine: DesktopNarrationEngine,
 ) {
     val blocks = remember(lesson.blocksJson) { parseDesktopLessonBlocks(lesson.blocksJson) }
     var currentIndex by remember(learnerId, lesson.id) { mutableIntStateOf(0) }
@@ -229,6 +230,10 @@ internal fun DesktopLessonReader(
     ) {
         OutlinedButton(onClick = onBack) { Text("← Back to lessons") }
         Text(lesson.title, style = MaterialTheme.typography.headlineSmall)
+        DesktopLessonNarrationControls(
+            block = blocks.getOrNull(currentIndex),
+            engine = narrationEngine,
+        )
         Text(
             "${lesson.subjectName} · ${lesson.difficulty}",
             style = MaterialTheme.typography.bodySmall,
