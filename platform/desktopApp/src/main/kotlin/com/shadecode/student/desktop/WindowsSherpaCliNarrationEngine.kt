@@ -153,7 +153,10 @@ internal class WindowsSherpaCliNarrationEngine(
         ) {
             return null
         }
-        if (sha256(model) != release.modelSha256 || sha256(tokens) != release.tokensSha256) {
+        if (sha256(model) != release.modelSha256 ||
+            sha256(tokens) != release.tokensSha256 ||
+            sha256(lexicon) != release.lexiconSha256
+        ) {
             return null
         }
 
