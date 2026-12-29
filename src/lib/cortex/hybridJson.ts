@@ -3,6 +3,7 @@
 import { generateBrowserLocal, getBrowserLocalModelStatus } from "@/lib/cortex/localModel";
 import { firstSuccessful } from "@/lib/cortex/hybridRuntime";
 import { assertCortexObject, parseCortexJson } from "@/lib/cortex/outputContract";
+import type { ExecutionMode } from "@/lib/ai-core/execution-mode";
 
 export interface HybridJsonRequest<T> {
   localPrompt: string;
@@ -11,7 +12,7 @@ export interface HybridJsonRequest<T> {
   localMaxTokens?: number;
   preferParallel?: boolean;
   /** Explicit execution preference; local-only never invokes the cloud callback. */
-  executionMode?: "auto" | "local-only" | "cloud-only";
+  executionMode?: ExecutionMode;
   repair?: (value: unknown, failure: unknown) => Promise<T>;
 }
 
