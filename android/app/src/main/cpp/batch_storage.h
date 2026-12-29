@@ -2,7 +2,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <type_traits>
-#include <type_traits>
 
 namespace shadecode::native {
 
