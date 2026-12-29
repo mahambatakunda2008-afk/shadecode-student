@@ -157,3 +157,8 @@ The Windows narration engine now gates every advertised voice on a production-el
 - An injectable sink enables tests without a physical audio device.
 - This does not enable learner playback yet: the desktop app still has no configured production signing key, remote catalogue endpoint or approved production voice, and the voice-library control remains disabled. Current-head build and tests are pending; no pass is claimed.
 - See [the Windows narration runtime contract](WINDOWS_NARRATION_RUNTIME.md).
+
+
+### Windows lesson narration control (2026-12-29)
+
+The native lesson reader now includes a per-section narration control connected to the local PCM16 audio player. It assembles a bounded request from the current teaching block and enables playback only when the engine exposes an installed default voice for a supported language. Stop/cancellation is wired to the playback session. The production catalogue remains empty, so the control is currently disabled with an explanatory status; no cloud or operating-system speech fallback is used. Section text preparation tests were added. Current-head build/test validation and physical Windows audio acceptance remain pending.
