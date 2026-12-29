@@ -43,6 +43,21 @@ describe("callAI provider fallback chain", () => {
     expect(logAIUsage).not.toHaveBeenCalled();
   });
 
+  it("uses only loopback Ollama in local-only mode when a local runtime is ready", async () => {
+    vi.stubEnv("OLLAMA_BASE_URL", "http://127.0.0.1:11434");
+    vi.stubEnv("GEMINI_API_KEY", "gemini-key");
+    vi.stubEnv("GROQ_API_KEY", "groq-key");
+    fetchMock.mockResolvedValue(jsonResponse({
+      message: { content: "This explanation came from the local Ollama runtime." },
+    }));
+    const { callAI } = await import("./ai");
+    await expect(callAI("Explain quadratics", 500, {
+      executionMode: "local-only",
+    })).resolves.toBe("This explanation came from the local Ollama runtime.");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe("http://127.0.0.1:11434/api/chat");
+  });
+
   it("does not treat a non-loopback Ollama endpoint as local-only execution", async () => {
     vi.stubEnv("OLLAMA_BASE_URL", "https://remote.example");
     vi.stubEnv("GEMINI_API_KEY", "gemini-key");
