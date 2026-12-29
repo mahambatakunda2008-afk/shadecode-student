@@ -35,11 +35,15 @@ internal data class DesktopNarrationCapabilities(
     val offline: Boolean,
     val supportedLanguageTags: Set<String>,
     val installedVoicePackIds: Set<String>,
+    val defaultVoicePackIdsByLanguage: Map<String, String> = emptyMap(),
 ) {
     init {
         require(runtimeId.matches(Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$")))
         require(supportedLanguageTags.all { it.matches(Regex("^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$")) })
         require(installedVoicePackIds.all { it.matches(Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$")) })
+        require(defaultVoicePackIdsByLanguage.all { (languageTag, voicePackId) ->
+            languageTag in supportedLanguageTags && voicePackId in installedVoicePackIds
+        }) { "Default voice packs must be installed and support their declared language." }
     }
 
     fun supports(request: DesktopNarrationRequest): Boolean =
