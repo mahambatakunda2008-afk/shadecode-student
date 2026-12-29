@@ -138,3 +138,13 @@ The engine still receives its approved release records and local voice metadata 
 - No voice catalogue endpoint, production signing key or approved production voice is currently configured. The voice-library control therefore remains disabled; the panel does not download assets, collect licence acceptance or attempt playback.
 - Added unit coverage for missing-runtime, runtime-without-approved-voices and installed-language status states.
 - This is an honest integration/status milestone, not a completed narration feature. Voice selection, licence review, download flow, audio playback and end-to-end verification remain outstanding.
+
+
+### Local PCM playback pipeline (2026-12-29)
+
+- Added `DesktopNarrationAudioPlayer`, which collects the engine's mono PCM16 chunks and writes them to the local Java Sound output line. Audio is played directly from memory; no rendered WAV is retained by the playback layer.
+- The player checks contiguous sequence numbers, a stable sample rate, and the presence of a final chunk before reporting completion. Samples are converted explicitly to little-endian PCM16 bytes.
+- The audio sink is injectable, allowing ordering, byte conversion, unsupported-voice gating and cleanup tests to run without a physical sound device.
+- Sink cleanup runs in a `finally` block on normal completion and failures. A real Windows audio-device test, cancellation under a blocked device write, and physical playback acceptance remain outstanding.
+- This is a playback pipeline primitive only. The app still configures an empty production voice catalogue, so the learner-facing panel cannot start narration and no voice can currently be selected or installed. No cloud or OS speech fallback is introduced.
+- Added unit tests for ordered playback, PCM byte order, sequence gaps, sample-rate changes, missing final chunks and unsupported requests. Current-head compilation and test execution are pending; no pass is claimed.
