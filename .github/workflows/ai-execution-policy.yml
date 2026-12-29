@@ -9,6 +9,8 @@ on:
       - "src/lib/ai-core/provider-plan.test.ts"
       - "src/lib/ai-core/provider-registry.ts"
       - "src/lib/ai-core/provider-registry.test.ts"
+      - "src/lib/cortex/hybridJson.ts"
+      - "src/lib/cortex/hybridJson.test.ts"
       - ".github/workflows/ai-execution-policy.yml"
   push:
     branches: [main]
@@ -37,4 +39,4 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Verify provider policy and callAI execution boundaries
-        run: npx vitest run src/lib/ai-core/provider-plan.test.ts src/lib/ai-core/provider-registry.test.ts src/lib/ai.provider-chain.test.ts
+        run: npx vitest run src/lib/ai-core/provider-plan.test.ts src/lib/ai-core/provider-registry.test.ts src/lib/ai.provider-chain.test.ts src/lib/cortex/hybridJson.test.ts
