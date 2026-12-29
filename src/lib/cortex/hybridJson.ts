@@ -10,6 +10,8 @@ export interface HybridJsonRequest<T> {
   validate: (value: unknown) => value is T;
   localMaxTokens?: number;
   preferParallel?: boolean;
+  /** Explicit execution preference; local-only never invokes the cloud callback. */
+  executionMode?: "auto" | "local-only" | "cloud-only";
   repair?: (value: unknown, failure: unknown) => Promise<T>;
 }
 
@@ -34,6 +36,18 @@ export async function runHybridJson<T>(request: HybridJsonRequest<T>): Promise<T
   const canParallel = localReady && (request.preferParallel ?? true);
 
   const local = () => runLocal(request, request.validate);
+
+  if (request.executionMode === "local-only") {
+    if (!localReady) {
+      throw new Error("Local Cortex is not ready. Prepare the local model before selecting local-only execution.");
+    }
+    return local();
+  }
+
+  if (request.executionMode === "cloud-only") {
+    return request.cloud(new AbortController().signal);
+  }
+
   if (canParallel) {
     const controller = new AbortController();
     try {
