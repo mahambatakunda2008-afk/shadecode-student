@@ -150,3 +150,13 @@ The engine still receives its approved release records and local voice metadata 
 - Sink cleanup runs in a `finally` block on normal completion and failures. A real Windows audio-device test, cancellation under a blocked device write, and physical playback acceptance remain outstanding.
 - This is a playback pipeline primitive only. The app still configures an empty production voice catalogue, so the learner-facing panel cannot start narration and no voice can currently be selected or installed. No cloud or OS speech fallback is introduced.
 - Added unit tests for ordered playback, PCM byte order, sequence gaps, sample-rate changes, missing final chunks and unsupported requests. Current-head compilation and test execution are pending; no pass is claimed.
+
+
+### Lesson-reader playback control wiring (2026-12-29)
+
+- Connected the existing local PCM16 playback player to the Windows lesson reader through a per-section **Listen to this section** control.
+- The reader builds a bounded narration request from the current section's heading, teaching text, formula, worked example, steps and explanation. The request is capped at the engine's 12,000-character limit.
+- Playback is enabled only when the engine advertises an installed default voice for a supported language. With the current empty production catalogue, the control remains disabled and explains why; it does not fall back to Windows OS speech or a cloud provider.
+- When enabled by a future approved installation, playback runs in a coroutine and exposes a stop action. The audio player owns and closes the output sink when playback finishes, fails or is cancelled.
+- Added focused tests for section text assembly, omission of empty fields and the request-length bound.
+- This wires the learner experience to the playback pipeline but does not create a usable voice catalogue. No approved production voice or language is configured. Current-head compile/test validation and physical Windows audio acceptance remain pending.
