@@ -80,11 +80,23 @@ internal class VoicePackInstallManager(
                 "The staged voice pack failed its final integrity check."
             }
 
+            var backup: Path? = null
             if (Files.exists(destination, LinkOption.NOFOLLOW_LINKS)) {
                 require(!Files.isSymbolicLink(destination)) { "Refusing to replace a symbolic-link voice-pack directory." }
-                deleteTree(destination)
+                backup = packRoot.resolve(".previous-${UUID.randomUUID()}")
+                Files.move(destination, backup, StandardCopyOption.ATOMIC_MOVE)
             }
-            Files.move(staging, destination, StandardCopyOption.ATOMIC_MOVE)
+            try {
+                Files.move(staging, destination, StandardCopyOption.ATOMIC_MOVE)
+            } catch (failure: Throwable) {
+                if (backup != null && Files.exists(backup, LinkOption.NOFOLLOW_LINKS) &&
+                    !Files.exists(destination, LinkOption.NOFOLLOW_LINKS)
+                ) {
+                    Files.move(backup, destination, StandardCopyOption.ATOMIC_MOVE)
+                }
+                throw failure
+            }
+            backup?.let { previous -> runCatching { deleteTree(previous) } }
             destination
         } finally {
             if (Files.exists(staging, LinkOption.NOFOLLOW_LINKS)) deleteTree(staging)
