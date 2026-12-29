@@ -90,7 +90,7 @@ export interface CallAIOptions {
    * Explicit execution boundary. local-only never uses hosted providers,
    * curriculum network lookups, or remote usage telemetry.
    */
-  executionMode?: "auto" | "local-only" | "remote-only";
+  executionMode?: "auto" | "local-only" | "cloud-only";
 }
 
 function fetchWithTimeout(url: string, options: RequestInit, timeout: number): Promise<Response> {
@@ -198,7 +198,7 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
     },
     policy: {
       preferLocal: Boolean(options.preferLocal),
-      remoteOnly: options.executionMode === "remote-only" ||
+      remoteOnly: options.executionMode === "cloud-only" ||
         (options.executionMode !== "local-only" && Boolean(options.remoteOnly)),
       localOnly,
       allowPaidAI: ALLOW_PAID_AI,
