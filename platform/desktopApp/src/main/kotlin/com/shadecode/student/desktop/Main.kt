@@ -397,6 +397,7 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
                             learnerId = state.learner.id,
                             lesson = selectedLesson!!,
                             localStore = services.localLearningStore,
+                            narrationEngine = services.narrationEngine,
                             onBack = { selectedLesson = null },
                             onProgressChanged = { updatedProgress ->
                                 selectedLesson = selectedLesson?.copy(progress = updatedProgress)
