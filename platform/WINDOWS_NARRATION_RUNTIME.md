@@ -86,3 +86,8 @@ The desktop module now includes `DesktopNarrationVoicePackCatalogue`. It filters
 ### Engine enforcement of voice-pack approval (2026-12-29)
 
 The Windows Sherpa engine now requires a production-eligible release record for every installed voice it advertises. It matches the approved release ID, language tag and VITS format, then verifies the installed model and tokens SHA-256 values against that record before exposing the pack through runtime capabilities. Missing, blocked, mismatched or modified packs are omitted and cannot be selected. This closes the previous gap where callers could pass arbitrary local voice-pack metadata directly to the engine. The lexicon is still required to exist but is not yet independently checksum-pinned; a future release manifest must add that before production voice installation is enabled. Tests now include an unapproved-pack rejection case. Current-head compilation and test execution remain pending.
+
+
+### Lexicon integrity gate (2026-12-29)
+
+The voice-pack release record now requires a lexicon SHA-256 in addition to model and tokens hashes. Before a pack is advertised, the Windows engine hashes all three installed assets and requires exact matches to the production-eligible release record. A modified lexicon therefore removes the pack from runtime capabilities, just like a modified model or tokens file. Regression coverage includes a tampered-lexicon fixture and malformed/missing lexicon checksum metadata. This remains source-level implementation; current-head build/test execution is pending. A signed catalogue and trusted installation flow are still required before any production pack can be distributed.
